@@ -210,7 +210,7 @@ export default function UsersPage() {
     });
   }, [users, roleFilter, statusFilter, search]);
 
-  const page = usePagination(filteredUsers, 10);
+  const page = usePagination(filteredUsers, 15);
 
   const eligibleUsers = useMemo(
     () =>

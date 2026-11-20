@@ -196,7 +196,7 @@ router.get('/events', requirePermission('notifications.view'), (req, res) => {
 });
 
 router.get('/', requirePermission('notifications.view'), async (req, res, next) => {
-  const parsed = z.coerce.number().int().min(1).max(100).default(50).safeParse(req.query.limit ?? 50);
+  const parsed = z.coerce.number().int().min(1).max(500).default(50).safeParse(req.query.limit ?? 50);
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Batas notifikasi tidak valid.' } });
   try {
     const singleQuery = await pool.request()

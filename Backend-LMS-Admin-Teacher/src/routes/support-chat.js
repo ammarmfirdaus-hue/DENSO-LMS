@@ -185,7 +185,7 @@ router.get('/messages', async (req, res, next) => {
     }
 
     const afterId = Math.max(0, Number(req.query.after_id || 0) || 0);
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit || 50) || 50));
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit || 50) || 50));
 
     const result = await pool.request()
       .input('student_id', sql.BigInt, targetStudentId)

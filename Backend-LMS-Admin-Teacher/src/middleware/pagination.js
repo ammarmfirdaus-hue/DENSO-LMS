@@ -1,4 +1,5 @@
 const MAX_PAGE_SIZE = 100;
+const MAX_LIMIT = 500;
 const MAX_PAGE = 1_000_000;
 
 function parsePositiveInteger(value, name, max) {
@@ -17,7 +18,7 @@ function paginationMiddleware(req, res, next) {
   }
 
   const page = hasPage ? parsePositiveInteger(req.query.page, 'page', MAX_PAGE) : { value: 1 };
-  const limit = hasLimit ? parsePositiveInteger(req.query.limit, 'limit', MAX_PAGE_SIZE) : { value: 10 };
+  const limit = hasLimit ? parsePositiveInteger(req.query.limit, 'limit', MAX_LIMIT) : { value: 10 };
   const error = page.error || limit.error;
   if (error) return res.status(400).json({ error: { code: 'INVALID_PAGINATION', message: error } });
   req.pagination = { enabled: true, page: page.value, limit: limit.value };
