@@ -28,10 +28,14 @@ async function deleteMaterial(item, ownerNpk) {
   try {
     if (published) {
       await new sql.Request(tx).input('id', sql.BigInt, id)
+        .query('DELETE FROM dbo.material_review_links WHERE submission_id IN (SELECT submission_id FROM dbo.material_submissions WHERE published_material_id = @id)');
+      await new sql.Request(tx).input('id', sql.BigInt, id)
         .query('DELETE FROM dbo.material_submissions WHERE published_material_id=@id');
       await new sql.Request(tx).input('id', sql.BigInt, id)
         .query('DELETE FROM dbo.course_materials WHERE material_id=@id');
     } else {
+      await new sql.Request(tx).input('id', sql.BigInt, id)
+        .query('DELETE FROM dbo.material_review_links WHERE submission_id=@id');
       if (row.published_material_id) await new sql.Request(tx).input('id', sql.BigInt, row.published_material_id)
         .query('DELETE FROM dbo.course_materials WHERE material_id=@id');
       await new sql.Request(tx).input('id', sql.BigInt, id)

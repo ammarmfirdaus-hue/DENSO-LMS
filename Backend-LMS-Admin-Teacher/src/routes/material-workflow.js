@@ -703,6 +703,9 @@ router.delete('/published/:materialId', authenticate, requirePermission('materia
     await transaction.begin();
     try {
       await new sql.Request(transaction).input('matId', sql.BigInt, materialId.data)
+        .query(`DELETE FROM dbo.material_review_links WHERE submission_id IN (SELECT submission_id FROM dbo.material_submissions WHERE published_material_id = @matId)`);
+
+      await new sql.Request(transaction).input('matId', sql.BigInt, materialId.data)
         .query(`DELETE FROM dbo.material_submissions WHERE published_material_id = @matId`);
 
       await new sql.Request(transaction).input('matId', sql.BigInt, materialId.data)
@@ -751,6 +754,9 @@ router.delete('/submissions/:id', authenticate, requirePermission('materials.del
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
     try {
+      await new sql.Request(transaction).input('id', sql.BigInt, id.data)
+        .query(`DELETE FROM dbo.material_review_links WHERE submission_id = @id`);
+
       if (item.published_material_id) {
         await new sql.Request(transaction).input('matId', sql.BigInt, item.published_material_id)
           .query(`DELETE FROM dbo.course_materials WHERE material_id = @matId`);
