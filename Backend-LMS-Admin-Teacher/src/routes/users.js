@@ -144,13 +144,13 @@ router.delete('/:npk', requirePermission('users.manage'), async (req, res, next)
     if (await deleteStudentAccount(npk.data)) return res.json({ deleted: true, deactivated: false });
     if (req.user.role === 'teacher') return res.status(404).json({ error: { code: 'STUDENT_NOT_FOUND', message: 'Akun Student tidak ditemukan.' } });
     const tx = new sql.Transaction(pool);
-    await tx.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+    await tx.begin(sql.ISOLATION_LEVEL.READ_COMMITTED);
     try {
       const request = new sql.Request(tx).input('npk', sql.VarChar(50), npk.data);
-      const target = await request.query(`SELECT role,status FROM dbo.employee_accounts WITH (UPDLOCK,HOLDLOCK) WHERE employee_npk=@npk`);
+      const target = await request.query(`SELECT role,status FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE employee_npk=@npk`);
       if (!target.recordset.length) { await tx.rollback(); return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } }); }
       if (target.recordset[0].role === 'admin' && target.recordset[0].status === 'active') {
-        const admins = await new sql.Request(tx).query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WITH (UPDLOCK,HOLDLOCK) WHERE role='admin' AND status='active'`);
+        const admins = await new sql.Request(tx).query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE role='admin' AND status='active'`);
         if (admins.recordset[0].total <= 1) { await tx.rollback(); return res.status(409).json({ error: { code: 'LAST_ADMIN', message: 'Admin aktif terakhir tidak dapat dinonaktifkan.' } }); }
       }
       if (target.recordset[0].role === 'reviewer') {

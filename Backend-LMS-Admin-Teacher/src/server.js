@@ -62,8 +62,14 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
-const trustedOrigins = new Set([env.FRONTEND_ORIGIN, env.STUDENT_APP_URL].map(value => {
-  try { return new URL(value).origin; } catch { return ''; }
+const trustedOrigins = new Set([env.FRONTEND_ORIGIN, env.STUDENT_APP_URL].flatMap(value => {
+  try {
+    const u = new URL(value);
+    const origins = [u.origin];
+    if (u.hostname === '127.0.0.1') origins.push(`${u.protocol}//localhost:${u.port}`);
+    if (u.hostname === 'localhost') origins.push(`${u.protocol}//127.0.0.1:${u.port}`);
+    return origins;
+  } catch { return []; }
 }));
 app.use(cors({
   origin(origin, callback) {

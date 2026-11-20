@@ -28,8 +28,14 @@ const studentAccountType = req => req.user?.mode === 'teacher_student' && req.us
 
 function trustedWriteOrigin(req, res, next) {
   const origin = req.get('origin');
-  const allowed = [env.FRONTEND_ORIGIN, env.STUDENT_APP_URL].map(value => {
-    try { return new URL(value).origin; } catch { return ''; }
+  const allowed = [env.FRONTEND_ORIGIN, env.STUDENT_APP_URL].flatMap(value => {
+    try {
+      const u = new URL(value);
+      const res = [u.origin];
+      if (u.hostname === '127.0.0.1') res.push(`${u.protocol}//localhost:${u.port}`);
+      if (u.hostname === 'localhost') res.push(`${u.protocol}//127.0.0.1:${u.port}`);
+      return res;
+    } catch { return []; }
   });
   if (!origin || !allowed.includes(origin)) return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan forum ditolak.' } });
   next();
