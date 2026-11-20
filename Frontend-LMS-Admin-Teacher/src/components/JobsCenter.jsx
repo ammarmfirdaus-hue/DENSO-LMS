@@ -41,10 +41,15 @@ function clampPosition(left, top, element) {
 }
 
 function mergeJobSnapshot(previous, incoming) {
-  if (Number(previous?.job_id) !== Number(incoming?.job_id)) return incoming;
-  const previousTime = Date.parse(previous?.updated_at || '');
-  const incomingTime = Date.parse(incoming?.updated_at || '');
-  if (Number.isFinite(previousTime) && Number.isFinite(incomingTime) && previousTime > incomingTime) return previous;
+  if (!previous) return incoming;
+  if (!incoming) return previous;
+  if (Number(previous.job_id) !== Number(incoming.job_id)) return incoming;
+  const isIncomingSettled = !activeStatuses.has(incoming.status);
+  const isPreviousSettled = !activeStatuses.has(previous.status);
+  if (isIncomingSettled && !isPreviousSettled) return { ...previous, ...incoming };
+  const previousTime = Date.parse(previous.updated_at || '');
+  const incomingTime = Date.parse(incoming.updated_at || '');
+  if (Number.isFinite(previousTime) && Number.isFinite(incomingTime) && previousTime > incomingTime && !isIncomingSettled) return previous;
   return { ...previous, ...incoming };
 }
 
@@ -83,6 +88,14 @@ export default function JobsCenter({ role }) {
   const dragRef = useRef(null);
   const lastAutoShownJobIdRef = useRef(0);
   const jobIdRef = useRef(null);
+  const settledDispatchedRef = useRef(new Set());
+
+  function notifyJobSettled(targetJobId) {
+    const id = Number(targetJobId);
+    if (!id || settledDispatchedRef.current.has(id)) return;
+    settledDispatchedRef.current.add(id);
+    window.dispatchEvent(new CustomEvent('dls_job_settled', { detail: { jobId: id } }));
+  }
 
   useEffect(() => {
     jobIdRef.current = jobId;
@@ -97,17 +110,32 @@ export default function JobsCenter({ role }) {
     try {
       const nextJobs = (await api('/jobs')).jobs || [];
       setJobs(nextJobs);
+
+      nextJobs.forEach(j => {
+        if (!activeStatuses.has(j.status)) {
+          if (Number(j.job_id) === Number(jobIdRef.current)) {
+            notifyJobSettled(j.job_id);
+          }
+        }
+      });
+
+      const currentActive = nextJobs.find(item => Number(item.job_id) === Number(jobIdRef.current) && activeStatuses.has(item.status));
       const activeJob = nextJobs.find(item => activeStatuses.has(item.status));
       const savedId = Number(preferredJobId || jobIdRef.current || localStorage.getItem('dls_active_job_id'));
       const selected = (preferredJobId && nextJobs.find(item => Number(item.job_id) === Number(preferredJobId)))
+        || currentActive
         || activeJob
         || nextJobs.find(item => Number(item.job_id) === savedId)
         || nextJobs[0];
+
       if (selected) {
         const nextId = Number(selected.job_id);
         setJobId(nextId);
         setJob(previous => mergeJobSnapshot(previous, selected));
         localStorage.setItem('dls_active_job_id', String(nextId));
+        if (!activeStatuses.has(selected.status)) {
+          notifyJobSettled(nextId);
+        }
         if (activeStatuses.has(selected.status) && lastAutoShownJobIdRef.current !== nextId) {
           lastAutoShownJobIdRef.current = nextId;
           setHidden(false);
@@ -123,14 +151,25 @@ export default function JobsCenter({ role }) {
 
   useEffect(() => {
     refreshJobs();
-    const timer = setInterval(() => refreshJobs(), 2500);
+    const timer = setInterval(() => refreshJobs(), 2000);
     const onJobCreated = event => {
       const nextId = Number(event?.detail?.jobId || event?.detail?.job?.job_id || 0);
       if (nextId > 0) {
         lastAutoShownJobIdRef.current = nextId;
         setJobId(nextId);
         if (event?.detail?.job) {
-          setJob(previous => mergeJobSnapshot(previous, event.detail.job));
+          setJob(event.detail.job);
+        } else {
+          setJob({
+            job_id: nextId,
+            status: 'queued',
+            total_items: event?.detail?.total || 1,
+            processed_items: 0,
+            success_count: 0,
+            failure_count: 0,
+            current_item: null,
+            updated_at: new Date().toISOString()
+          });
         }
         setHidden(false);
         setExpanded(true);
@@ -152,31 +191,83 @@ export default function JobsCenter({ role }) {
   useEffect(() => {
     if (!jobId) return undefined;
     let mounted = true;
+    let fallbackTimer = null;
+    let lastEventCursor = 0;
+
     setEvents([]);
-    api(`/jobs/${jobId}/events?after=0`).then(result => {
+
+    const pollJobEvents = async () => {
+      try {
+        const result = await api(`/jobs/${jobId}/events?after=${lastEventCursor}`);
+        if (!mounted) return;
+        if (result.job) {
+          setJob(previous => mergeJobSnapshot(previous, result.job));
+          if (!activeStatuses.has(result.job.status)) {
+            notifyJobSettled(jobId);
+            if (fallbackTimer) clearInterval(fallbackTimer);
+          }
+        }
+        if (Array.isArray(result.events) && result.events.length > 0) {
+          setEvents(previous => mergeJobEvents(previous, result.events));
+          const maxId = Math.max(...result.events.map(e => Number(e.event_id) || 0));
+          if (maxId > lastEventCursor) lastEventCursor = maxId;
+          result.events.forEach(item => {
+            if (item.item_status === 'completed' || item.item_status === 'failed') {
+              window.dispatchEvent(new CustomEvent('dls_job_item_settled', { detail: { jobId, item } }));
+            }
+          });
+        }
+      } catch { /* fallback polling silently handles errors */ }
+    };
+
+    pollJobEvents();
+
+    let stream = null;
+    try {
+      stream = new EventSource(`${API_BASE}/jobs/${jobId}/stream`, { withCredentials: true });
+      stream.addEventListener('progress', event => {
+        try {
+          const value = JSON.parse(event.data);
+          setJob(previous => mergeJobSnapshot(previous, { ...value, job_id: jobId }));
+          if (!activeStatuses.has(value.status)) {
+            notifyJobSettled(jobId);
+            refreshJobs();
+          }
+        } catch {}
+      });
+      stream.addEventListener('item', event => {
+        try {
+          const item = JSON.parse(event.data);
+          const eventId = Number(item.event_id) || 0;
+          if (eventId > lastEventCursor) lastEventCursor = eventId;
+          setEvents(previous => mergeJobEvents(previous, [item]));
+          if (item.item_status === 'completed' || item.item_status === 'failed') {
+            window.dispatchEvent(new CustomEvent('dls_job_item_settled', { detail: { jobId, item } }));
+          }
+        } catch {}
+      });
+      stream.addEventListener('settled', () => {
+        try { stream.close(); } catch {}
+        notifyJobSettled(jobId);
+        refreshJobs();
+      });
+      stream.onerror = () => {
+        // SSE error: fallback polling keeps processing smoothly
+      };
+    } catch {}
+
+    fallbackTimer = setInterval(() => {
       if (!mounted) return;
-      setJob(previous => mergeJobSnapshot(previous, result.job));
-      setEvents(previous => mergeJobEvents(previous, result.events || []));
-    }).catch(() => {});
-    const stream = new EventSource(`${API_BASE}/jobs/${jobId}/stream`, { withCredentials: true });
-    stream.addEventListener('progress', event => {
-      const value = JSON.parse(event.data);
-      setJob(previous => mergeJobSnapshot(previous, { ...value, job_id: jobId }));
-      if (['completed', 'completed_with_errors', 'stopped', 'failed'].includes(value.status)) refreshJobs();
-    });
-    stream.addEventListener('item', event => {
-      const item = JSON.parse(event.data);
-      setEvents(previous => mergeJobEvents(previous, [item]));
-      if (item.item_status === 'completed' || item.item_status === 'failed') {
-        window.dispatchEvent(new CustomEvent('dls_job_item_settled', { detail: { jobId, item } }));
+      pollJobEvents();
+    }, 1200);
+
+    return () => {
+      mounted = false;
+      if (fallbackTimer) clearInterval(fallbackTimer);
+      if (stream) {
+        try { stream.close(); } catch {}
       }
-    });
-    stream.addEventListener('settled', () => {
-      stream.close();
-      refreshJobs();
-      window.dispatchEvent(new CustomEvent('dls_job_settled', { detail: { jobId } }));
-    });
-    return () => { mounted = false; stream.close(); };
+    };
   }, [jobId]);
 
   useEffect(() => {

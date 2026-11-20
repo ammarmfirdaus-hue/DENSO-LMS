@@ -25,7 +25,7 @@ router.get('/', requirePermission('activity.view'), async (req, res, next) => {
   try {
     const request = addOwner(pool.request(), req);
     const result = await request.query(`SELECT TOP (30) job_id,job_type,status,created_by,created_by_role,total_items,processed_items,
-      success_count,failure_count,current_item,created_at,updated_at,finished_at FROM dbo.lms_admin_jobs
+      success_count,failure_count,current_item,created_at,updated_at,finished_at FROM dbo.lms_admin_jobs WITH (NOLOCK)
       WHERE 1=1${accessClause(req)} ORDER BY job_id DESC`);
     res.json({ jobs: result.recordset });
   } catch (error) { next(error); }
@@ -157,12 +157,12 @@ router.get('/:id/events', async (req, res, next) => {
   try {
     const owner = addOwner(pool.request().input('id', sql.BigInt, jobId.data), req);
     const job = await owner.query(`SELECT job_id,status,total_items,processed_items,success_count,failure_count,current_item,updated_at
-      FROM dbo.lms_admin_jobs WHERE job_id=@id${accessClause(req)}`);
+      FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE job_id=@id${accessClause(req)}`);
     if (!job.recordset.length) return res.status(404).json({ error: { code: 'JOB_NOT_FOUND', message: 'Job tidak ditemukan.' } });
     const after = parseEventCursor(req);
     if (after === null) return res.status(400).json({ error: { code: 'INVALID_EVENT_CURSOR', message: 'Cursor event tidak valid.' } });
     const events = await pool.request().input('id', sql.BigInt, jobId.data).input('after', sql.BigInt, after)
-      .query(`SELECT event_id,item_no,item_label,item_status,message,created_at FROM dbo.lms_admin_job_events
+      .query(`SELECT event_id,item_no,item_label,item_status,message,created_at FROM dbo.lms_admin_job_events WITH (NOLOCK)
         WHERE job_id=@id AND event_id>@after ORDER BY event_id`);
     res.json({ job: job.recordset[0], events: events.recordset });
   } catch (error) { next(error); }
@@ -173,7 +173,7 @@ router.get('/:id/stream', async (req, res, next) => {
   if (!jobId.success) return res.status(400).end();
   try {
     const request = addOwner(pool.request().input('id', sql.BigInt, jobId.data), req);
-    const found = await request.query(`SELECT job_id FROM dbo.lms_admin_jobs WHERE job_id=@id${accessClause(req)}`);
+    const found = await request.query(`SELECT job_id FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE job_id=@id${accessClause(req)}`);
     if (!found.recordset.length) return res.status(404).end();
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders?.();
@@ -192,9 +192,9 @@ router.get('/:id/stream', async (req, res, next) => {
       polling = true;
       try {
         const status = await pool.request().input('id', sql.BigInt, jobId.data)
-          .query(`SELECT status,total_items,processed_items,success_count,failure_count,current_item,updated_at FROM dbo.lms_admin_jobs WHERE job_id=@id`);
+          .query(`SELECT status,total_items,processed_items,success_count,failure_count,current_item,updated_at FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE job_id=@id`);
         const events = await pool.request().input('id', sql.BigInt, jobId.data).input('after', sql.BigInt, after)
-          .query(`SELECT event_id,item_no,item_label,item_status,message,created_at FROM dbo.lms_admin_job_events WHERE job_id=@id AND event_id>@after ORDER BY event_id`);
+          .query(`SELECT event_id,item_no,item_label,item_status,message,created_at FROM dbo.lms_admin_job_events WITH (NOLOCK) WHERE job_id=@id AND event_id>@after ORDER BY event_id`);
         if (!status.recordset.length) { res.write('event: gone\ndata: {}\n\n'); res.end(); cleanup(); return; }
         res.write(`event: progress\ndata: ${JSON.stringify(status.recordset[0])}\n\n`);
         for (const event of events.recordset) {
@@ -202,7 +202,11 @@ router.get('/:id/stream', async (req, res, next) => {
           res.write(`id: ${after}\nevent: item\ndata: ${JSON.stringify(event)}\n\n`);
         }
         if (['stopped', 'completed', 'completed_with_errors', 'failed'].includes(status.recordset[0].status)) {
-          res.write('event: settled\ndata: {}\n\n'); res.end(); cleanup();
+          res.write('event: settled\ndata: {}\n\n');
+          setTimeout(() => {
+            if (!res.writableEnded) res.end();
+            cleanup();
+          }, 100);
         }
       } catch {
         if (!closed && !res.writableEnded && !res.destroyed) res.write(': keep-alive\n\n');

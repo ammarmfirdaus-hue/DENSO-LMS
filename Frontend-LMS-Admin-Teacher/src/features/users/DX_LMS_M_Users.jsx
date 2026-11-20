@@ -174,7 +174,11 @@ export default function UsersPage() {
   useEffect(() => {
     const refreshAfterQueue = () => load();
     window.addEventListener('dls_job_settled', refreshAfterQueue);
-    return () => window.removeEventListener('dls_job_settled', refreshAfterQueue);
+    window.addEventListener('dls_job_item_settled', refreshAfterQueue);
+    return () => {
+      window.removeEventListener('dls_job_settled', refreshAfterQueue);
+      window.removeEventListener('dls_job_item_settled', refreshAfterQueue);
+    };
   }, []);
 
   async function update(event) {

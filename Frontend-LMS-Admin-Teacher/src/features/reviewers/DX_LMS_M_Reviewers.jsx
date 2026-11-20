@@ -72,7 +72,11 @@ export default function ReviewersPage() {
 
   useEffect(() => {
     window.addEventListener('dls_job_settled', load);
-    return () => window.removeEventListener('dls_job_settled', load);
+    window.addEventListener('dls_job_item_settled', load);
+    return () => {
+      window.removeEventListener('dls_job_settled', load);
+      window.removeEventListener('dls_job_item_settled', load);
+    };
   }, []);
 
   useEffect(() => {

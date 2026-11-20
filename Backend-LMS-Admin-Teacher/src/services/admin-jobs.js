@@ -46,16 +46,23 @@ async function createJob({ ownerNpk, ownerRole, type, items }) {
 
 function registerJobHandler(type, handler) { handlers.set(type, handler); }
 
-async function claimJob() {
+let lastRecoveryAt = 0;
+async function recoverInterruptedJobs() {
+  if (Date.now() - lastRecoveryAt < 30000) return;
+  lastRecoveryAt = Date.now();
   await pool.request().query(`
-    UPDATE dbo.lms_admin_jobs
+    UPDATE dbo.lms_admin_jobs WITH (ROWLOCK)
     SET status='queued', updated_at=SYSUTCDATETIME()
     WHERE status='running' AND DATEDIFF(minute, updated_at, SYSUTCDATETIME()) >= 3
   `).catch(() => {});
+}
+
+async function claimJob() {
+  await recoverInterruptedJobs();
 
   const result = await pool.request().query(`;WITH next_job AS (
       SELECT TOP (1) * FROM dbo.lms_admin_jobs WITH (UPDLOCK,READPAST,ROWLOCK)
-      WHERE status='queued' ORDER BY job_id
+      WHERE status='queued' ORDER BY job_id ASC
     )
     UPDATE next_job SET status='running',started_at=COALESCE(started_at,SYSUTCDATETIME()),updated_at=SYSUTCDATETIME()
     OUTPUT INSERTED.job_id,INSERTED.job_type,INSERTED.payload_ciphertext,INSERTED.payload_iv,INSERTED.payload_tag,
@@ -65,7 +72,7 @@ async function claimJob() {
 
 async function isStopping(jobId) {
   const result = await pool.request().input('id', sql.BigInt, jobId)
-    .query(`SELECT status FROM dbo.lms_admin_jobs WHERE job_id=@id`);
+    .query(`SELECT status FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE job_id=@id`);
   return !result.recordset.length || result.recordset[0].status === 'stopping';
 }
 
