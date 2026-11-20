@@ -2,7 +2,7 @@ const express = require('express');
 const { z } = require('zod');
 const { sql, pool } = require('../config/database');
 const { authenticate, requirePermission } = require('../middleware/auth');
-const { createJob, stopJob, resumeJob } = require('../services/admin-jobs');
+const { createJob, stopJob, resumeJob, deleteJob, clearCompletedJobs } = require('../services/admin-jobs');
 const { listStudentAccounts } = require('../services/student-auth');
 
 const router = express.Router();
@@ -234,6 +234,23 @@ router.post('/:id/resume', async (req, res, next) => {
     const resumed = await resumeJob(jobId.data, req.user.sub, req.user.role === 'admin');
     if (!resumed) return res.status(409).json({ error: { code: 'JOB_NOT_RESUMABLE', message: 'Job tidak ditemukan atau tidak memiliki item tersisa.' } });
     res.json({ resumed: true });
+  } catch (error) { next(error); }
+});
+
+router.delete('/completed', async (req, res, next) => {
+  try {
+    const cleared = await clearCompletedJobs(req.user.sub, req.user.role === 'admin');
+    res.json({ success: true, cleared, message: `${cleared} antrean riwayat selesai berhasil dibersihkan.` });
+  } catch (error) { next(error); }
+});
+
+router.delete('/:id', async (req, res, next) => {
+  const jobId = z.coerce.number().int().positive().safeParse(req.params.id);
+  if (!jobId.success) return res.status(400).json({ error: { code: 'INVALID_JOB_ID', message: 'ID job tidak valid.' } });
+  try {
+    const deleted = await deleteJob(jobId.data, req.user.sub, req.user.role === 'admin');
+    if (!deleted) return res.status(409).json({ error: { code: 'JOB_NOT_DELETABLE', message: 'Job tidak ditemukan atau sedang berjalan.' } });
+    res.json({ success: true, message: 'Antrean berhasil dihapus dari riwayat.' });
   } catch (error) { next(error); }
 });
 

@@ -40,12 +40,19 @@ async function createJob({ ownerNpk, ownerRole, type, items }) {
       OUTPUT INSERTED.job_id VALUES(@type,@owner,@role,@ciphertext,@iv,@tag,@total)`);
   const id = result.recordset[0].job_id;
   await appendEvent(id, 0, `Job ${type} masuk antrean (${items.length} item)`, 'processing', 'Menunggu worker.');
+  setImmediate(() => drainQueue());
   return id;
 }
 
 function registerJobHandler(type, handler) { handlers.set(type, handler); }
 
 async function claimJob() {
+  await pool.request().query(`
+    UPDATE dbo.lms_admin_jobs
+    SET status='queued', updated_at=SYSUTCDATETIME()
+    WHERE status='running' AND DATEDIFF(minute, updated_at, SYSUTCDATETIME()) >= 3
+  `).catch(() => {});
+
   const result = await pool.request().query(`;WITH next_job AS (
       SELECT TOP (1) * FROM dbo.lms_admin_jobs WITH (UPDLOCK,READPAST,ROWLOCK)
       WHERE status='queued' ORDER BY job_id
@@ -126,8 +133,9 @@ async function drainQueue() {
   if (!running || inFlight) return;
   inFlight = true;
   try {
-    const job = await claimJob();
-    if (job) {
+    while (running) {
+      const job = await claimJob();
+      if (!job) break;
       try { await processJob(job); }
       catch (error) {
         await pool.request().input('id', sql.BigInt, job.job_id)
@@ -189,4 +197,22 @@ async function resumeJob(jobId, ownerNpk, isAdmin) {
   return true;
 }
 
-module.exports = { createJob, registerJobHandler, startAdminJobWorker, stopJob, resumeJob };
+async function deleteJob(jobId, ownerNpk, isAdmin) {
+  const result = await pool.request().input('id', sql.BigInt, jobId).input('owner', sql.VarChar(50), ownerNpk)
+    .input('isAdmin', sql.Bit, isAdmin)
+    .query(`DELETE FROM dbo.lms_admin_jobs
+      OUTPUT DELETED.job_id WHERE job_id=@id AND (@isAdmin=1 OR created_by=@owner)
+        AND status NOT IN ('running','stopping')`);
+  return result.recordset.length > 0;
+}
+
+async function clearCompletedJobs(ownerNpk, isAdmin) {
+  const result = await pool.request().input('owner', sql.VarChar(50), ownerNpk)
+    .input('isAdmin', sql.Bit, isAdmin)
+    .query(`DELETE FROM dbo.lms_admin_jobs
+      OUTPUT DELETED.job_id WHERE (@isAdmin=1 OR created_by=@owner)
+        AND status IN ('completed','completed_with_errors','failed','stopped')`);
+  return result.recordset.length;
+}
+
+module.exports = { createJob, registerJobHandler, startAdminJobWorker, stopJob, resumeJob, deleteJob, clearCompletedJobs };

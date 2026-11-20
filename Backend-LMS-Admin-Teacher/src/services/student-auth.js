@@ -174,68 +174,54 @@ async function createStudentAccount({ npk, fullname, email, passwordHash, status
     error.status = 503;
     throw error;
   }
-  const connection = await mysql.createConnection({
-    host: env.STUDENT_DB_HOST, port: env.STUDENT_DB_PORT, database: env.STUDENT_DB_NAME,
-    user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD,
-    charset: 'utf8mb4', timezone: 'Z'
-  });
-  try {
-    await connection.execute(
-      `INSERT INTO student_accounts(npk,fullname,email,password_hash,status) VALUES(?,?,?,?,?)`,
-      [npk, fullname, email, passwordHash, status]
-    );
-  } finally { await connection.end(); }
+  await getStudentManagementPool().execute(
+    `INSERT INTO student_accounts(npk,fullname,email,password_hash,status) VALUES(?,?,?,?,?)`,
+    [npk, fullname, email, passwordHash, status]
+  );
 }
 
 async function listStudentAccounts() {
-  const connection = await mysql.createConnection({
-    host: env.STUDENT_DB_HOST, port: env.STUDENT_DB_PORT, database: env.STUDENT_DB_NAME,
-    user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD,
-    charset: 'utf8mb4', timezone: 'Z'
-  });
-  try {
-    const [rows] = await connection.query(`SELECT npk AS employee_npk,fullname,email,'student' AS role,status,department,position_name,created_at
-      FROM student_accounts WHERE account_type='student' ORDER BY fullname`);
-    return rows;
-  } finally { await connection.end(); }
+  const [rows] = await getStudentManagementPool().query(
+    `SELECT npk AS employee_npk,fullname,email,'student' AS role,status,department,position_name,created_at
+     FROM student_accounts WHERE account_type='student' ORDER BY fullname`
+  );
+  return rows;
 }
 
 async function updateStudentAccount(npk, { fullname, email, status, passwordHash }) {
-  const connection = await mysql.createConnection({ host: env.STUDENT_DB_HOST, port: env.STUDENT_DB_PORT,
-    database: env.STUDENT_DB_NAME, user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD, charset: 'utf8mb4' });
-  try {
-    const [existing] = await connection.execute("SELECT student_id FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1", [npk]);
-    if (!existing.length) return false;
-    const [result] = await connection.execute(`UPDATE student_accounts SET fullname=?,email=?,status=?,
-      password_hash=COALESCE(?,password_hash),updated_at=CURRENT_TIMESTAMP WHERE npk=? AND account_type='student'`,
-    [fullname, email, status, passwordHash, npk]);
-    return true;
-  } finally { await connection.end(); }
+  const pool = getStudentManagementPool();
+  const [existing] = await pool.execute("SELECT student_id FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1", [npk]);
+  if (!existing.length) return false;
+  await pool.execute(
+    `UPDATE student_accounts SET fullname=?,email=?,status=?,
+     password_hash=COALESCE(?,password_hash),updated_at=CURRENT_TIMESTAMP WHERE npk=? AND account_type='student'`,
+    [fullname, email, status, passwordHash, npk]
+  );
+  return true;
 }
 
 async function getStudentAccountState(npk) {
-  const connection = await mysql.createConnection({ host: env.STUDENT_DB_HOST, port: env.STUDENT_DB_PORT,
-    database: env.STUDENT_DB_NAME, user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD, charset: 'utf8mb4' });
-  try {
-    const [rows] = await connection.execute("SELECT status,password_hash,fullname,email FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1", [npk]);
-    return rows[0] ? { status: rows[0].status, hasPassword: Boolean(rows[0].password_hash), fullname: rows[0].fullname, email: rows[0].email, role: 'student' } : null;
-  } finally { await connection.end(); }
+  const [rows] = await getStudentManagementPool().execute(
+    "SELECT status,password_hash,fullname,email FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
+    [npk]
+  );
+  return rows[0] ? { status: rows[0].status, hasPassword: Boolean(rows[0].password_hash), fullname: rows[0].fullname, email: rows[0].email, role: 'student' } : null;
 }
 
 async function deactivateStudentAccount(npk) {
-  const connection = await mysql.createConnection({ host: env.STUDENT_DB_HOST, port: env.STUDENT_DB_PORT,
-    database: env.STUDENT_DB_NAME, user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD, charset: 'utf8mb4' });
-  try {
-    const [result] = await connection.execute(`UPDATE student_accounts SET status='inactive',updated_at=CURRENT_TIMESTAMP WHERE npk=? AND account_type='student'`, [npk]);
-    return result.affectedRows > 0;
-  } finally { await connection.end(); }
+  const [result] = await getStudentManagementPool().execute(
+    `UPDATE student_accounts SET status='inactive',updated_at=CURRENT_TIMESTAMP WHERE npk=? AND account_type='student'`,
+    [npk]
+  );
+  return result.affectedRows > 0;
 }
 
 async function deleteStudentAccount(npk) {
-  const connection = await mysql.createConnection({ host: env.STUDENT_DB_HOST, port: env.STUDENT_DB_PORT,
-    database: env.STUDENT_DB_NAME, user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD, charset: 'utf8mb4' });
   try {
-    const [result] = await connection.execute("DELETE FROM student_accounts WHERE npk=? AND account_type='student'", [npk]);
+    const [result] = await getStudentManagementPool().execute(
+      "DELETE FROM student_accounts WHERE npk=? AND account_type='student'",
+      [npk]
+    );
     return result.affectedRows > 0;
   } catch (error) {
     if (error.code === 'ER_ROW_IS_REFERENCED_2' || error.errno === 1451) {
@@ -244,7 +230,7 @@ async function deleteStudentAccount(npk) {
       throw blocked;
     }
     throw error;
-  } finally { await connection.end(); }
+  }
 }
 
 async function getStudentAccountForPromotion(npk) {

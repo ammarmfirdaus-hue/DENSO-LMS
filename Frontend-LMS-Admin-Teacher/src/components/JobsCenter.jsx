@@ -237,6 +237,62 @@ export default function JobsCenter({ role }) {
     finally { setBusy(false); }
   }
 
+  async function handleClearCompleted() {
+    setBusy(true);
+    setControlError('');
+    try {
+      await api('/jobs/completed', { method: 'DELETE' });
+      const nextJobs = (await api('/jobs')).jobs || [];
+      setJobs(nextJobs);
+      const activeJob = nextJobs.find(item => activeStatuses.has(item.status));
+      if (activeJob) {
+        setJobId(Number(activeJob.job_id));
+        setJob(activeJob);
+        localStorage.setItem('dls_active_job_id', String(activeJob.job_id));
+      } else {
+        localStorage.removeItem('dls_active_job_id');
+        setJobId(null);
+        setJob(null);
+        setHidden(true);
+      }
+    } catch (error) {
+      setControlError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteJob(event, targetJobId) {
+    event.stopPropagation();
+    setBusy(true);
+    setControlError('');
+    try {
+      await api(`/jobs/${targetJobId}`, { method: 'DELETE' });
+      const nextJobs = (await api('/jobs')).jobs || [];
+      setJobs(nextJobs);
+      if (Number(currentJob?.job_id) === Number(targetJobId)) {
+        const nextTarget = nextJobs.find(item => activeStatuses.has(item.status)) || nextJobs[0] || null;
+        if (nextTarget) {
+          setJobId(Number(nextTarget.job_id));
+          setJob(nextTarget);
+          localStorage.setItem('dls_active_job_id', String(nextTarget.job_id));
+        } else {
+          localStorage.removeItem('dls_active_job_id');
+          setJobId(null);
+          setJob(null);
+          setHidden(true);
+        }
+      }
+    } catch (error) {
+      setControlError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const activeJobList = useMemo(() => jobs.filter(item => activeStatuses.has(item.status)), [jobs]);
+  const completedJobList = useMemo(() => jobs.filter(item => !activeStatuses.has(item.status)), [jobs]);
+
   if (!currentJob) return null;
   const percent = currentJob.total_items ? Math.min(100, Math.round((currentJob.processed_items / currentJob.total_items) * 100)) : 0;
   const isActive = activeStatuses.has(currentJob.status);
@@ -365,38 +421,111 @@ export default function JobsCenter({ role }) {
 
     {/* Job selector dropdown */}
     {showJobSelector && (
-      <div className="max-h-48 overflow-y-auto border-b border-outline bg-slate-50 p-1.5 dark:border-slate-700 dark:bg-slate-900">
-        <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Pilih Antrean Lain ({jobs.length})</p>
-        <div className="space-y-1">
-          {jobs.map(item => {
-            const isSelected = Number(item.job_id) === Number(currentJob.job_id);
-            return (
-              <button
-                key={item.job_id}
-                type="button"
-                data-dls-action-ignore="true"
-                onClick={() => {
-                  setJobId(Number(item.job_id));
-                  setJob(item);
-                  localStorage.setItem('dls_active_job_id', String(item.job_id));
-                  setShowJobSelector(false);
-                }}
-                className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
-                  isSelected
-                    ? 'bg-primary text-white font-semibold'
-                    : 'text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-800'
-                }`}
-              >
-                <span className="truncate">
-                  #{item.job_id} · {jobTypeLabels[item.job_type] || item.job_type}
-                </span>
-                <span className="text-[10px] opacity-80 shrink-0 ml-1.5">
-                  {statusLabels[item.status] || item.status}
-                </span>
-              </button>
-            );
-          })}
+      <div className="max-h-56 overflow-y-auto border-b border-outline bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-center justify-between pb-1.5 pt-0.5 border-b border-slate-200 dark:border-slate-800 mb-1.5">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Daftar Antrean ({jobs.length})
+          </span>
+          {completedJobList.length > 0 && (
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              disabled={busy}
+              onClick={handleClearCompleted}
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-red-600 hover:text-red-700 dark:text-red-400 hover:underline cursor-pointer disabled:opacity-50"
+              title="Hapus semua antrean yang sudah selesai"
+            >
+              <span className="material-symbol text-xs">delete_sweep</span>
+              Bersihkan Selesai
+            </button>
+          )}
         </div>
+
+        {activeJobList.length > 0 && (
+          <div className="mb-2">
+            <p className="px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              Antrean Berjalan / Menunggu ({activeJobList.length})
+            </p>
+            <div className="space-y-1">
+              {activeJobList.map(item => {
+                const isSelected = Number(item.job_id) === Number(currentJob.job_id);
+                return (
+                  <button
+                    key={item.job_id}
+                    type="button"
+                    data-dls-action-ignore="true"
+                    onClick={() => {
+                      setJobId(Number(item.job_id));
+                      setJob(item);
+                      localStorage.setItem('dls_active_job_id', String(item.job_id));
+                      setShowJobSelector(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
+                      isSelected
+                        ? 'bg-primary text-white font-semibold'
+                        : 'text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="truncate">
+                      #{item.job_id} · {jobTypeLabels[item.job_type] || item.job_type}
+                    </span>
+                    <span className="text-[10px] opacity-80 shrink-0 ml-1.5 font-medium">
+                      {statusLabels[item.status] || item.status}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {completedJobList.length > 0 && (
+          <div>
+            <p className="px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-400">
+              Riwayat Selesai ({completedJobList.length})
+            </p>
+            <div className="space-y-1">
+              {completedJobList.map(item => {
+                const isSelected = Number(item.job_id) === Number(currentJob.job_id);
+                return (
+                  <div
+                    key={item.job_id}
+                    onClick={() => {
+                      setJobId(Number(item.job_id));
+                      setJob(item);
+                      localStorage.setItem('dls_active_job_id', String(item.job_id));
+                      setShowJobSelector(false);
+                    }}
+                    className={`group flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[11px] cursor-pointer transition ${
+                      isSelected
+                        ? 'bg-slate-200 dark:bg-slate-800 font-semibold text-slate-900 dark:text-white'
+                        : 'text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                    }`}
+                  >
+                    <span className="truncate">
+                      #{item.job_id} · {jobTypeLabels[item.job_type] || item.job_type}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0 ml-1.5">
+                      <span className="text-[10px] opacity-75">
+                        {statusLabels[item.status] || item.status}
+                      </span>
+                      <button
+                        type="button"
+                        data-dls-action-ignore="true"
+                        disabled={busy}
+                        onClick={(e) => handleDeleteJob(e, item.job_id)}
+                        title="Hapus riwayat antrean ini"
+                        className="rounded p-0.5 text-slate-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/50 dark:hover:text-red-300 transition"
+                      >
+                        <span className="material-symbol text-xs">delete</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     )}
 
@@ -416,31 +545,52 @@ export default function JobsCenter({ role }) {
           </p>
         )
       ) : (
-        <div className="mt-2 flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
-          {currentJob.status === 'completed' && (
-            <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
-              <span className="material-symbol text-[15px]" aria-hidden="true">check_circle</span>
-              Seluruh {currentJob.total_items} item berhasil selesai.
-            </span>
-          )}
-          {currentJob.status === 'completed_with_errors' && (
-            <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
-              <span className="material-symbol text-[15px]" aria-hidden="true">warning</span>
-              Selesai ({currentJob.failure_count} kendala, {currentJob.success_count} berhasil).
-            </span>
-          )}
-          {currentJob.status === 'failed' && (
-            <span className="flex items-center gap-1 text-red-600 dark:text-red-400 font-semibold">
-              <span className="material-symbol text-[15px]" aria-hidden="true">error</span>
-              Antrean terhenti dengan kegagalan.
-            </span>
-          )}
-          {currentJob.status === 'stopped' && (
-            <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400 font-semibold">
-              <span className="material-symbol text-[15px]" aria-hidden="true">pause_circle</span>
-              Antrean dihentikan oleh pengguna.
-            </span>
-          )}
+        <div className="mt-2 flex items-center justify-between gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+          <div className="flex items-center gap-1 min-w-0">
+            {currentJob.status === 'completed' && (
+              <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold truncate">
+                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">check_circle</span>
+                Seluruh {currentJob.total_items} item berhasil selesai.
+              </span>
+            )}
+            {currentJob.status === 'completed_with_errors' && (
+              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold truncate">
+                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">warning</span>
+                Selesai ({currentJob.failure_count} kendala, {currentJob.success_count} berhasil).
+              </span>
+            )}
+            {currentJob.status === 'failed' && (
+              <span className="flex items-center gap-1 text-red-600 dark:text-red-400 font-semibold truncate">
+                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">error</span>
+                Antrean terhenti dengan kegagalan.
+              </span>
+            )}
+            {currentJob.status === 'stopped' && (
+              <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400 font-semibold truncate">
+                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">pause_circle</span>
+                Antrean dihentikan oleh pengguna.
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={() => {
+              try { localStorage.removeItem('dls_active_job_id'); } catch {}
+              const remainingActive = jobs.find(item => activeStatuses.has(item.status));
+              if (remainingActive) {
+                setJobId(Number(remainingActive.job_id));
+                setJob(remainingActive);
+                localStorage.setItem('dls_active_job_id', String(remainingActive.job_id));
+              } else {
+                setHidden(true);
+              }
+            }}
+            title="Tutup banner antrean ini"
+            className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold text-slate-500 hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white transition"
+          >
+            Tutup
+          </button>
         </div>
       )}
 
