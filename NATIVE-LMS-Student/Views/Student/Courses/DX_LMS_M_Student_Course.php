@@ -230,7 +230,7 @@
             let currentPage = 1;
 
             function updateUI() {
-                const itemsPerPage = Number(pageSizeSelect?.value) || 10;
+                const itemsPerPage = Number(pageSizeSelect?.value) || 15;
                 /** Memperbarui antarmuka penanda (chip) filter. */
                 chips.forEach(chip => {
                     const f = chip.dataset.filter;
@@ -290,7 +290,7 @@
                 });
 
                 const pagContainer = document.getElementById('paginationContainer');
-                if (visibleCards.length > 0) {
+                if (visibleCards.length > itemsPerPage) {
                     pagContainer?.classList.remove('hidden');
                     const pageIndicator = document.getElementById('pageIndicator');
                     const prevPageBtn = document.getElementById('prevPageBtn');

@@ -130,7 +130,7 @@
 
   function render() {
     const result = filteredItems();
-    const pageSize = Number(pageSizeSelect?.value) || 10;
+    const pageSize = Number(pageSizeSelect?.value) || 15;
     const totalPages = Math.ceil(result.length / pageSize) || 1;
     if (currentPage > totalPages) currentPage = totalPages;
     if (currentPage < 1) currentPage = 1;
@@ -156,7 +156,7 @@
     }
 
     if (pagContainer) {
-      if (result.length > 0) {
+      if (result.length > pageSize) {
         pagContainer.classList.remove('hidden');
         if (pageIndicator) pageIndicator.textContent = `Halaman ${currentPage} dari ${totalPages}`;
         if (prevPageBtn) prevPageBtn.disabled = currentPage === 1;
@@ -265,7 +265,7 @@
   });
 
   nextPageBtn?.addEventListener('click', () => {
-    const pageSize = Number(pageSizeSelect?.value) || 10;
+    const pageSize = Number(pageSizeSelect?.value) || 15;
     const totalPages = Math.ceil(filteredItems().length / pageSize) || 1;
     if (currentPage < totalPages) {
       currentPage++;

@@ -235,7 +235,7 @@ $courses = array_map(static function (array $course): array {
         });
 
         function updateUI() {
-            const itemsPerPage = Number(pageSizeSelect?.value) || 10;
+            const itemsPerPage = Number(pageSizeSelect?.value) || 15;
             const query = (dashboardSearch?.value || '').trim().toLocaleLowerCase('id');
             const courseCards = Array.from(document.querySelectorAll('#course-results .course-card'));
             filteredCards = courseCards.filter(card => {
@@ -267,7 +267,7 @@ $courses = array_map(static function (array $course): array {
             });
 
             const pagContainer = document.getElementById('paginationContainer');
-            if (filteredCards.length > 0) {
+            if (filteredCards.length > itemsPerPage) {
                 pagContainer.classList.remove('hidden');
                 document.getElementById('pageIndicator').textContent = 'Halaman ' + currentPage + ' dari ' + maxPage;
                 document.getElementById('prevPageBtn').disabled = currentPage === 1;
@@ -295,7 +295,7 @@ $courses = array_map(static function (array $course): array {
         });
 
         document.getElementById('nextPageBtn').addEventListener('click', () => {
-            const itemsPerPage = Number(pageSizeSelect?.value) || 10;
+            const itemsPerPage = Number(pageSizeSelect?.value) || 15;
             const maxPage = Math.ceil(filteredCards.length / itemsPerPage);
             if (currentPage < maxPage) {
                 currentPage++;

@@ -45,7 +45,7 @@ function parseApiPagination(array $query): ?array
     if (!$hasPage && !$hasLimit) return null;
 
     $page = $hasPage ? filter_var($query['page'], FILTER_VALIDATE_INT) : 1;
-    $limit = $hasLimit ? filter_var($query['limit'], FILTER_VALIDATE_INT) : 10;
+    $limit = $hasLimit ? filter_var($query['limit'], FILTER_VALIDATE_INT) : 15;
     if ($page === false || $page < 1 || $page > 1000000 || $limit === false || $limit < 1 || $limit > 100) {
         return ['error' => 'Parameter page harus positif dan limit harus antara 1 sampai 100.'];
     }

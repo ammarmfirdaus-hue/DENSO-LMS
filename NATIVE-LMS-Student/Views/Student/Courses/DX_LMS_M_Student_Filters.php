@@ -149,7 +149,7 @@ $courses = array_map(static function (array $course): array {
             let currentPage = 1;
 
             function getItemsPerPage() {
-                return Number(pageSizeSelect?.value) || 10;
+                return Number(pageSizeSelect?.value) || 15;
             }
 
             function renderCourses(resetPage = false) {
@@ -256,7 +256,7 @@ $courses = array_map(static function (array $course): array {
 
                 /** Mengatur komponen visual untuk fitur pembagian halaman. */
                 const pagContainer = document.getElementById('paginationContainer');
-                if (currentFilteredCourses.length > 0) {
+                if (currentFilteredCourses.length > itemsPerPage) {
                     pagContainer.classList.remove('hidden');
                     document.getElementById('pageIndicator').textContent = 'Halaman ' + currentPage + ' dari ' + maxPage;
                     document.getElementById('prevPageBtn').disabled = currentPage === 1;

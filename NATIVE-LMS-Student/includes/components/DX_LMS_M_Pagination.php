@@ -2,10 +2,10 @@
     <label class="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
         <span>Tampilkan:</span>
         <select id="pageSizeSelect" class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-red-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" aria-label="Jumlah baris per halaman">
-            <option value="5">5 / hal</option>
-            <option value="10" selected>10 / hal</option>
+            <option value="15" selected>15 / hal</option>
             <option value="25">25 / hal</option>
             <option value="50">50 / hal</option>
+            <option value="100">100 / hal</option>
         </select>
     </label>
     <div class="flex items-center justify-between gap-2 sm:justify-end">
@@ -21,7 +21,12 @@
         if (!select) return;
         const allowed = Array.from(select.options, option => option.value);
         const saved = localStorage.getItem('dls-list-page-size');
-        if (allowed.includes(saved)) select.value = saved;
+        if (allowed.includes(saved) && Number(saved) >= 15) {
+            select.value = saved;
+        } else {
+            select.value = '15';
+            localStorage.setItem('dls-list-page-size', '15');
+        }
         select.addEventListener('change', () => localStorage.setItem('dls-list-page-size', select.value));
     })();
 </script>

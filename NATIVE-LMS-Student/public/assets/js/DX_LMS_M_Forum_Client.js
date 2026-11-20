@@ -164,7 +164,7 @@
     const prevPageBtn = document.getElementById('prevPageBtn');
     const nextPageBtn = document.getElementById('nextPageBtn');
 
-    const pageSize = Number(pageSizeSelect?.value) || 10;
+    const pageSize = Number(pageSizeSelect?.value) || 15;
     const totalPages = Math.ceil(threads.length / pageSize) || 1;
     if (categoryPage > totalPages) categoryPage = totalPages;
     if (categoryPage < 1) categoryPage = 1;
@@ -189,7 +189,7 @@
     }
 
     if (pagContainer) {
-      if (threads.length > 5) {
+      if (threads.length > pageSize) {
         pagContainer.classList.remove('hidden');
         if (pageIndicator) pageIndicator.textContent = `Halaman ${categoryPage} dari ${totalPages}`;
         if (prevPageBtn) prevPageBtn.disabled = categoryPage === 1;

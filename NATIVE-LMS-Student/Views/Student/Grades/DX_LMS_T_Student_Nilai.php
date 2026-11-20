@@ -67,7 +67,7 @@ $grades = is_array($grades ?? null) ? $grades : [];
                     function render() {
                         const q = (quickSearch?.value || '').trim().toLocaleLowerCase('id');
                         const matched = rows.filter(r => !q || r.textContent.toLocaleLowerCase('id').includes(q));
-                        const pageSize = Number(pageSizeSelect?.value) || 10;
+                        const pageSize = Number(pageSizeSelect?.value) || 15;
                         const totalPages = Math.ceil(matched.length / pageSize) || 1;
                         if (currentPage > totalPages) currentPage = totalPages;
                         if (currentPage < 1) currentPage = 1;
@@ -75,7 +75,7 @@ $grades = is_array($grades ?? null) ? $grades : [];
                         const end = start + pageSize;
                         rows.forEach(r => { r.style.display = 'none'; });
                         matched.slice(start, end).forEach(r => { r.style.display = ''; });
-                        if (matched.length > 5) {
+                        if (matched.length > pageSize) {
                             pagContainer?.classList.remove('hidden');
                             if (pageIndicator) pageIndicator.textContent = 'Halaman ' + currentPage + ' dari ' + totalPages;
                             if (prevPageBtn) prevPageBtn.disabled = (currentPage === 1);
@@ -89,7 +89,7 @@ $grades = is_array($grades ?? null) ? $grades : [];
                     pageSizeSelect?.addEventListener('change', () => { currentPage = 1; render(); });
                     prevPageBtn?.addEventListener('click', () => { if (currentPage > 1) { currentPage--; render(); } });
                     nextPageBtn?.addEventListener('click', () => {
-                        const pageSize = Number(pageSizeSelect?.value) || 10;
+                        const pageSize = Number(pageSizeSelect?.value) || 15;
                         const totalPages = Math.ceil(rows.length / pageSize) || 1;
                         if (currentPage < totalPages) { currentPage++; render(); }
                     });

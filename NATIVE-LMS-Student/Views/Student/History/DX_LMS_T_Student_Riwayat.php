@@ -120,7 +120,7 @@ $active_tab = 'riwayat'; ?>
             let currentPage = 1;
 
             function updateUI() {
-                const itemsPerPage = Number(pageSizeSelect?.value) || 10;
+                const itemsPerPage = Number(pageSizeSelect?.value) || 15;
                 const query = (searchInput ? searchInput.value.toLowerCase().trim() : '');
 
                 let visibleCards = [];
@@ -152,7 +152,7 @@ $active_tab = 'riwayat'; ?>
                 });
 
                 const pagContainer = document.getElementById('paginationContainer');
-                if (visibleCards.length > 0) {
+                if (visibleCards.length > itemsPerPage) {
                     pagContainer.classList.remove('hidden');
                     document.getElementById('pageIndicator').textContent = 'Halaman ' + currentPage + ' dari ' + maxPage;
                     document.getElementById('prevPageBtn').disabled = currentPage === 1;

@@ -903,13 +903,13 @@ $all_sessions_completed = $all_sessions_completed ?? false;
             const renderSessions = () => {
                 const query = (search?.value || '').trim().toLocaleLowerCase('id');
                 const matching = sessions.filter(session => session.textContent.toLocaleLowerCase('id').includes(query));
-                const size = Number(pageSize?.value) || 10;
+                const size = Number(pageSize?.value) || 15;
                 const pages = Math.max(1, Math.ceil(matching.length / size));
                 page = Math.min(Math.max(page, 1), pages);
                 sessions.forEach(session => { session.hidden = true; });
                 matching.slice((page - 1) * size, page * size).forEach(session => { session.hidden = false; });
                 if (pagination) {
-                    pagination.classList.toggle('hidden', matching.length === 0);
+                    pagination.classList.toggle('hidden', matching.length <= size);
                     document.getElementById('pageIndicator').textContent = `Halaman ${page} dari ${pages}`;
                     document.getElementById('prevPageBtn').disabled = page === 1;
                     document.getElementById('nextPageBtn').disabled = page === pages;
