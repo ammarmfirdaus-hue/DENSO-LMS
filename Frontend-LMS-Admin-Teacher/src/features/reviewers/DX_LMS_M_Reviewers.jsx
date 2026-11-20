@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   Edit3,
   Mail,
+  Pencil,
   ShieldCheck,
   Trash2,
   UserPlus,
