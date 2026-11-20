@@ -1,40 +1,43 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import {
   ArrowRightLeft,
   CheckCircle2,
   Download,
-  FileCheck2,
+  Edit3,
   GraduationCap,
   Mail,
   Pencil,
   Presentation,
   ShieldCheck,
-  Table,
   Trash2,
   Upload,
-  UserCog,
-  UserMinus,
-  UserX,
-  Users
+  UserCheck,
+  UserPlus,
+  Users,
+  UserX
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { hasPermission } from '../../utils/access-control';
-import ListFilterBar from '../../components/ListFilterBar';
-import Pagination, { usePagination } from '../../components/Pagination';
-import PageHeader from '../../components/PageHeader';
-import StatCard from '../../components/StatCard';
-import Card from '../../components/Card';
-import StatusBadge from '../../components/StatusBadge';
 import Button from '../../components/Button';
+import Card from '../../components/Card';
 import DataTable from '../../components/DataTable';
+import ListFilterBar from '../../components/ListFilterBar';
 import Modal from '../../components/Modal';
+import PageHeader from '../../components/PageHeader';
+import Pagination, { usePagination } from '../../components/Pagination';
 import SearchableSelect from '../../components/SearchableSelect';
+import StatCard from '../../components/StatCard';
+import StatusBadge from '../../components/StatusBadge';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
 
 const FIELD_CLASS =
-  'h-10 rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+  'mt-1 h-10 w-full rounded-md border border-outline/80 bg-white px-3 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+
+const DISABLED_FIELD_CLASS =
+  'mt-1 h-10 w-full cursor-not-allowed rounded-md border border-outline/50 bg-surface-low px-3 text-sm text-muted dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-400';
+
 const IMPORT_COLUMNS = ['npk', 'fullname', 'email', 'role', 'status', 'password'];
 
 function csvCell(value) {
@@ -92,76 +95,65 @@ function downloadCsv(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
-/**
- * Halaman Manajemen Pengguna Portal untuk peran Admin dan Teacher.
- */
+const ROLE_COLOR_STYLES = {
+  admin: {
+    avatarBg: 'bg-red-500/10 text-red-600 dark:bg-red-950/40 dark:text-red-300',
+    border: 'border-red-200 dark:border-red-900/50'
+  },
+  reviewer: {
+    avatarBg: 'bg-[#173e67]/10 text-[#173e67] dark:bg-sky-900/40 dark:text-sky-300',
+    border: 'border-sky-200 dark:border-sky-900/50'
+  },
+  teacher: {
+    avatarBg: 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300',
+    border: 'border-emerald-200 dark:border-emerald-900/50'
+  },
+  student: {
+    avatarBg: 'bg-blue-500/10 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300',
+    border: 'border-blue-200 dark:border-blue-900/50'
+  }
+};
+
 export default function UsersPage() {
   const currentUser = useOutletContext();
+  const location = useLocation();
   const navigate = useNavigate();
   const isAdmin = currentUser?.role === 'admin';
-  const canManageUserAccounts = hasPermission(currentUser, 'users.manage');
+  const canManageUsers = hasPermission(currentUser, 'users.manage');
+
   const [users, setUsers] = useState([]);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useQueryParamState('role', 'all');
+  const [statusFilter, setStatusFilter] = useQueryParamState('status', 'all');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sendImportEmail, setSendImportEmail] = useState(false);
   const [selectedUsers, setSelectedUsers] = useState(() => new Set());
   const importInput = useRef(null);
-  const [search, setSearch] = useState('');
-  const [role, setRole] = useQueryParamState('role', 'all');
-  const [status, setStatus] = useQueryParamState('status', 'all');
-  const [editing, setEditing] = useState(null);
-  const [editRole, setEditRole] = useState('');
-  const [editStatus, setEditStatus] = useState('');
-  const [transferTarget, setTransferTarget] = useState(null);
+  const [sendImportEmail, setSendImportEmail] = useState(false);
+
+  // Modals state
+  const [showCreateUserModal, setShowCreateUserModal] = useState(false);
+  const [showCreateReviewerModal, setShowCreateReviewerModal] = useState(false);
+  const [createUserRole, setCreateUserRole] = useState('student');
+  const [editTarget, setEditTarget] = useState(null);
+  const [editRole, setEditRole] = useState('student');
+  const [editStatus, setEditStatus] = useState('active');
   const [emailTarget, setEmailTarget] = useState(null);
+  const [transferTarget, setTransferTarget] = useState(null);
   const [viewingUser, setViewingUser] = useState(null);
-
-  const filteredUsers = useMemo(
-    () =>
-      users.filter(
-        (user) =>
-          (role === 'all' || user.role === role) &&
-          (status === 'all' || user.status === status) &&
-          `${user.fullname} ${user.employee_npk} ${user.email} ${user.role}`
-            .toLowerCase()
-            .includes(search.trim().toLowerCase())
-      ),
-    [users, role, status, search]
-  );
-
-  const summary = useMemo(
-    () => ({
-      total: users.length,
-      active: users.filter((user) => user.status === 'active').length,
-      inactive: users.filter((user) => user.status !== 'active').length,
-      students: users.filter((user) => user.role === 'student').length,
-      teachers: users.filter((user) => user.role === 'teacher').length,
-      admins: users.filter((user) => user.role === 'admin').length,
-      reviewers: users.filter((user) => user.role === 'reviewer').length
-    }),
-    [users]
-  );
-
-  const activeReviewers = useMemo(
-    () => users.filter((user) => user.role === 'reviewer' && user.status === 'active'),
-    [users]
-  );
-
-  const userPage = usePagination(filteredUsers);
-  const activeFilteredUsers = filteredUsers.filter((user) => user.status === 'active');
-  const selectedActiveUsers = activeFilteredUsers.filter((user) =>
-    selectedUsers.has(String(user.employee_npk))
-  );
 
   async function load() {
     setLoading(true);
     try {
-      setUsers((await api('/users')).users || []);
+      const result = await api('/users');
+      setUsers(Array.isArray(result?.users) ? result.users : []);
       setError('');
     } catch (e) {
-      setError(e.message);
-      showAlert.error('Gagal Memuat Data Pengguna', e.message);
+      setError(e.message || 'Gagal memuat daftar pengguna.');
+      setUsers([]);
+      showAlert.error('Gagal Memuat Pengguna', e.message);
     } finally {
       setLoading(false);
     }
@@ -172,190 +164,296 @@ export default function UsersPage() {
   }, []);
 
   useEffect(() => {
-    const refreshAfterQueue = () => load();
-    window.addEventListener('dls_job_settled', refreshAfterQueue);
-    window.addEventListener('dls_job_item_settled', refreshAfterQueue);
+    const handleJobSettled = () => load();
+    window.addEventListener('dls_job_settled', handleJobSettled);
+    window.addEventListener('dls_job_item_settled', handleJobSettled);
     return () => {
-      window.removeEventListener('dls_job_settled', refreshAfterQueue);
-      window.removeEventListener('dls_job_item_settled', refreshAfterQueue);
+      window.removeEventListener('dls_job_settled', handleJobSettled);
+      window.removeEventListener('dls_job_item_settled', handleJobSettled);
     };
   }, []);
 
-  async function update(event) {
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const action = params.get('action');
+    if (action === 'create-reviewer' || location.hash === '#create-reviewer') {
+      setShowCreateReviewerModal(true);
+    } else if (action === 'create-user' || action === 'create' || location.hash === '#create-user') {
+      setShowCreateUserModal(true);
+    }
+  }, [location.search, location.hash]);
+
+  const summary = useMemo(() => {
+    const total = users.length;
+    const active = users.filter((u) => u.status === 'active').length;
+    const inactive = users.filter((u) => u.status !== 'active').length;
+    const reviewers = users.filter((u) => u.role === 'reviewer').length;
+    const students = users.filter((u) => u.role === 'student').length;
+    const teachers = users.filter((u) => u.role === 'teacher').length;
+    const admins = users.filter((u) => u.role === 'admin').length;
+    return { total, active, inactive, reviewers, students, teachers, admins };
+  }, [users]);
+
+  const activeReviewers = useMemo(
+    () => users.filter((u) => u.role === 'reviewer' && u.status === 'active'),
+    [users]
+  );
+
+  const filteredUsers = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    return (users || []).filter((u) => {
+      if (!u) return false;
+      const matchRole = roleFilter === 'all' || u.role === roleFilter;
+      const matchStatus = statusFilter === 'all' || u.status === statusFilter;
+      const term = `${u.fullname || ''} ${u.employee_npk || ''} ${u.email || ''} ${u.department || ''} ${u.position || ''} ${u.role || ''} ${u.phone_number || ''}`.toLowerCase();
+      return matchRole && matchStatus && (!keyword || term.includes(keyword));
+    });
+  }, [users, roleFilter, statusFilter, search]);
+
+  const page = usePagination(filteredUsers, 10);
+
+  const eligibleUsers = useMemo(
+    () =>
+      filteredUsers.filter((u) => {
+        if (!u || u.employee_npk === currentUser?.npk) return false;
+        if (u.role === 'reviewer' && Number(u.active_reviews || 0) > 0) return false;
+        return true;
+      }),
+    [filteredUsers, currentUser?.npk]
+  );
+
+  const selectedEligibleUsers = useMemo(
+    () => eligibleUsers.filter((u) => selectedUsers.has(String(u.employee_npk))),
+    [eligibleUsers, selectedUsers]
+  );
+
+  const allEligibleSelected =
+    eligibleUsers.length > 0 && selectedEligibleUsers.length === eligibleUsers.length;
+
+  function toggleAllEligibleUsers() {
+    setSelectedUsers((prev) => {
+      const next = new Set(prev);
+      if (allEligibleSelected) {
+        eligibleUsers.forEach((u) => next.delete(String(u.employee_npk)));
+      } else {
+        eligibleUsers.forEach((u) => next.add(String(u.employee_npk)));
+      }
+      return next;
+    });
+  }
+
+  function toggleSelectUser(npk) {
+    setSelectedUsers((prev) => {
+      const next = new Set(prev);
+      const key = String(npk);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  // Handle Create Regular User (Student, Teacher, Admin)
+  async function handleCreateUser(event) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const data = Object.fromEntries(formData);
-    data.sendEmail = data.sendEmail === 'on';
-    const targetReviewerNpk = formData.get('targetReviewerNpk');
-    if (targetReviewerNpk) data.targetReviewerNpk = targetReviewerNpk;
-    const isStudentPromotion = editing.role === 'student' && data.role === 'teacher';
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    values.role = createUserRole;
+    values.sendEmail = values.sendEmail === 'on';
+
+    setBusy(true);
+    setError('');
+    setNotice('');
+
+    try {
+      if (values.sendEmail) {
+        await api('/jobs/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            items: [
+              {
+                ...values,
+                action: 'upsert',
+                status: 'active',
+                label: `${values.fullname} (${values.npk})`
+              }
+            ]
+          })
+        });
+        showAlert.success(
+          'Pembuatan Akun Masuk Antrean',
+          `Akun ${values.npk} akan dibuat dan kredensial dikirim ke ${values.email}.`
+        );
+      } else {
+        await api('/users', {
+          method: 'POST',
+          body: JSON.stringify(values)
+        });
+        showAlert.success('Pengguna Dibuat', `Akun ${values.fullname} (${values.role}) berhasil ditambahkan.`);
+      }
+
+      setShowCreateUserModal(false);
+      form.reset();
+      await load();
+    } catch (e) {
+      setError(e.message || 'Gagal menambahkan pengguna baru.');
+      showAlert.error('Gagal Membuat Pengguna', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Handle Create Reviewer (HRD / Reviewer)
+  async function handleCreateReviewer(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    values.role = 'reviewer';
+    values.sendEmail = values.sendEmail === 'on';
+
+    setBusy(true);
+    setError('');
+    setNotice('');
+
+    try {
+      if (values.sendEmail) {
+        await api('/jobs/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            items: [
+              {
+                ...values,
+                action: 'upsert',
+                status: 'active',
+                label: `${values.fullname} (${values.npk})`
+              }
+            ]
+          })
+        });
+        showAlert.success(
+          'Akun Reviewer Masuk Antrean',
+          `Akun reviewer ${values.npk} akan dibuat dan kredensial dikirim ke ${values.email}.`
+        );
+      } else {
+        await api('/reviewers', {
+          method: 'POST',
+          body: JSON.stringify(values)
+        });
+        showAlert.success('Reviewer Dibuat', `Akun reviewer ${values.fullname} berhasil ditambahkan.`);
+      }
+
+      setShowCreateReviewerModal(false);
+      form.reset();
+      await load();
+    } catch (e) {
+      setError(e.message || 'Gagal menambahkan reviewer baru.');
+      showAlert.error('Gagal Membuat Reviewer', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Handle Update User or Reviewer
+  async function handleUpdate(event) {
+    event.preventDefault();
+    if (!editTarget) return;
+
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    values.role = editRole;
+    values.status = editStatus;
+    values.sendEmail = values.sendEmail === 'on';
+
+    const targetReviewerNpk = form.targetReviewerNpk?.value;
+    if (targetReviewerNpk) values.targetReviewerNpk = targetReviewerNpk;
+
+    const isStudentPromotion = editTarget.role === 'student' && editRole === 'teacher';
     if (isStudentPromotion) {
       const confirmed = await showAlert.confirm({
         title: 'Promosikan Student menjadi Teacher?',
-        text: `Akun ${editing.fullname} akan memakai role Teacher. Riwayat course tetap tersimpan dan bisa digunakan melalui Mode Belajar.`,
+        text: `Akun ${editTarget.fullname} akan memakai role Teacher. Riwayat course tetap tersimpan dan bisa diakses melalui Mode Belajar.`,
         confirmText: 'Promosikan ke Teacher',
         cancelText: 'Batal',
         icon: 'question'
       });
       if (!confirmed) return;
     }
-    if (data.sendEmail && data.password.length < 12) {
-      showAlert.error(
-        'Kata Sandi Baru Diperlukan',
-        'Isi kata sandi baru minimal 12 karakter agar email berisi kata sandi yang dapat langsung digunakan.'
-      );
+
+    if (values.sendEmail && values.password && values.password.length < 12) {
+      showAlert.error('Kata Sandi Kurang Panjang', 'Kata sandi minimal 12 karakter jika ingin dikirim via email.');
       return;
     }
 
     setBusy(true);
     setError('');
+    setNotice('');
+
     try {
       const result =
-        data.sendEmail && !isStudentPromotion
+        values.sendEmail && !isStudentPromotion
           ? await api('/jobs/users', {
               method: 'POST',
               body: JSON.stringify({
                 items: [
                   {
-                    ...data,
+                    ...values,
                     action: 'upsert',
-                    npk: editing.employee_npk,
-                    label: `${data.fullname} (${editing.employee_npk})`
+                    npk: editTarget.employee_npk,
+                    label: `${values.fullname} (${editTarget.employee_npk})`
                   }
                 ]
               })
             })
-          : await api(`/users/${encodeURIComponent(editing.employee_npk)}`, {
+          : await api(`/users/${encodeURIComponent(editTarget.employee_npk)}`, {
               method: 'PUT',
-              body: JSON.stringify(data)
+              body: JSON.stringify(values)
             });
-      setEditing(null);
+
+      setEditTarget(null);
       await load();
-      if (data.sendEmail && !isStudentPromotion) {
+
+      if (values.sendEmail && !isStudentPromotion) {
         showAlert.success(
-          'Perubahan dan Email Masuk Antrean',
-          `Perubahan akun ${editing.employee_npk} dan email kredensial akan diproses berurutan.`
+          'Perubahan Masuk Antrean',
+          `Perubahan akun ${editTarget.employee_npk} dan email kredensial akan diproses di latar belakang.`
         );
       } else if (isStudentPromotion) {
-        const emailMessage = data.sendEmail
-          ? result.email?.sent
-            ? ' Email NPK dan kata sandi baru juga berhasil dikirim.'
-            : ` Email belum terkirim: ${result.email?.reason || 'periksa konfigurasi SMTP.'}`
-          : '';
-        showAlert.success(
-          'Student Dipromosikan',
-          `Akun ${editing.employee_npk} sekarang ber-role Teacher. Riwayat belajarnya tetap tersimpan.${emailMessage}`
-        );
+        showAlert.success('Student Dipromosikan', `Akun ${editTarget.employee_npk} sekarang berstatus Teacher.`);
       } else {
-        showAlert.success('Perubahan Disimpan', `Akun ${data.fullname} berhasil diperbarui.`);
+        showAlert.success('Perubahan Disimpan', `Data akun ${values.fullname} berhasil diperbarui.`);
       }
     } catch (e) {
-      setError(e.message);
-      showAlert.error('Gagal Memperbarui Pengguna', e.message);
+      setError(e.message || 'Gagal memperbarui akun.');
+      showAlert.error('Gagal Memperbarui Akun', e.message);
     } finally {
       setBusy(false);
     }
   }
 
-  async function sendAccountEmail(event) {
-    event.preventDefault();
-    if (!emailTarget) return;
-    const password = new FormData(event.currentTarget).get('password');
-    setBusy(true);
-    setError('');
-    try {
-      await api('/jobs/users', {
-        method: 'POST',
-        body: JSON.stringify({
-          items: [
-            {
-              action: 'email',
-              npk: emailTarget.employee_npk,
-              fullname: emailTarget.fullname,
-              email: emailTarget.email,
-              role: emailTarget.role,
-              status: emailTarget.status,
-              password,
-              label: `${emailTarget.fullname} (${emailTarget.employee_npk})`
-            }
-          ]
-        })
-      });
-      setEmailTarget(null);
-      showAlert.success(
-        'Email Masuk Antrean',
-        `NPK dan kata sandi baru akan dikirim ke ${emailTarget.email}. Kata sandi akun akan diganti.`
-      );
-    } catch (e) {
-      setError(e.message);
-      showAlert.error('Gagal Mengirim Email', e.message);
-    } finally {
-      setBusy(false);
+  // Handle Deactivate Account
+  async function handleDeactivate(user) {
+    if (user.employee_npk === currentUser?.npk) {
+      showAlert.error('Operasi Ditolak', 'Anda tidak dapat menonaktifkan akun sendiri.');
+      return;
     }
-  }
 
-  async function handleTransferReviewTasks(event) {
-    event.preventDefault();
-    if (!transferTarget) return;
-    const targetReviewerNpk = new FormData(event.currentTarget).get('targetReviewerNpk');
-    if (!targetReviewerNpk) return;
-    setBusy(true);
-    setError('');
-    try {
-      if (transferTarget.pendingAction === 'deactivate') {
-        await api(`/reviewers/${encodeURIComponent(transferTarget.employee_npk)}`, {
-          method: 'DELETE',
-          body: JSON.stringify({ targetReviewerNpk })
-        });
-        showAlert.success('Reviewer Dinonaktifkan', `Tugas review dialihkan dan akun ${transferTarget.fullname} berhasil dinonaktifkan.`);
-      } else if (transferTarget.pendingAction === 'delete') {
-        await api(`/users/${encodeURIComponent(transferTarget.employee_npk)}`, {
-          method: 'DELETE',
-          body: JSON.stringify({ targetReviewerNpk })
-        });
-        showAlert.success('Reviewer Diproses', `Tugas review dialihkan dan akun ${transferTarget.fullname} berhasil diproses.`);
-      } else {
-        const res = await api(`/reviewers/${encodeURIComponent(transferTarget.employee_npk)}/transfer-review-tasks`, {
-          method: 'POST',
-          body: JSON.stringify({ targetReviewerNpk })
-        });
-        showAlert.success('Tugas Review Dialihkan', res.message || 'Tugas review berhasil dialihkan ke reviewer pengganti.');
-      }
-      setTransferTarget(null);
-      await load();
-    } catch (err) {
-      setError(err.message);
-      showAlert.error('Gagal Mengalihkan Tugas Review', err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function deactivateUser(user) {
-    if (user.role === 'reviewer') {
-      const choice = await showAlert.confirm({
-        title: 'Nonaktifkan Reviewer?',
-        text: `Apakah Anda ingin mengalihkan tugas review aktif akun ${user.fullname} ke reviewer pengganti terlebih dahulu?`,
-        confirmText: 'Pilih Pengganti & Nonaktifkan',
-        cancelText: 'Nonaktifkan Langsung',
-        icon: 'question'
-      });
-      if (choice) {
-        setTransferTarget({ ...user, pendingAction: 'deactivate' });
-        return;
-      }
+    if (user.role === 'reviewer' && Number(user.active_reviews || 0) > 0) {
+      setTransferTarget({ ...user, pendingAction: 'deactivate' });
+      return;
     }
 
     const confirmed = await showAlert.confirm({
-      title: 'Nonaktifkan Pengguna?',
-      text: `Akun ${user.fullname} tidak dapat login. Data dan seluruh riwayatnya tetap disimpan.`,
+      title: 'Nonaktifkan Akun?',
+      text: `Akun ${user.fullname} (${user.employee_npk}) tidak akan dapat masuk ke portal. Data dan riwayat tetap tersimpan.`,
       confirmText: 'Ya, Nonaktifkan',
       cancelText: 'Batal',
-      danger: true
+      icon: 'warning'
     });
     if (!confirmed) return;
+
     setBusy(true);
     setError('');
+    setNotice('');
+
     try {
       await api('/jobs/users', {
         method: 'POST',
@@ -364,53 +462,83 @@ export default function UsersPage() {
             {
               action: 'deactivate',
               npk: user.employee_npk,
-              label: `${user.fullname} (${user.employee_npk})`,
-              role: user.role
+              fullname: user.fullname,
+              email: user.email,
+              role: user.role,
+              label: `${user.fullname} (${user.employee_npk})`
             }
           ]
         })
       });
       showAlert.success(
         'Penonaktifan Masuk Antrean',
-        `Akun ${user.fullname} akan diproses dan statusnya tampil secara realtime.`
+        `Akun ${user.fullname} sedang diproses untuk dinonaktifkan.`
       );
+      setSelectedUsers((prev) => {
+        const next = new Set(prev);
+        next.delete(String(user.employee_npk));
+        return next;
+      });
+      await load();
     } catch (e) {
-      if (user.role === 'reviewer' && (e.code === 'REVIEWER_HAS_PENDING_WORK' || e.message?.includes('review'))) {
-        setTransferTarget({ ...user, pendingAction: 'deactivate' });
-      } else {
-        setError(e.message);
-        showAlert.error('Gagal Menghapus Pengguna', e.message);
-      }
+      setError(e.message || 'Gagal menonaktifkan akun.');
+      showAlert.error('Gagal Menonaktifkan Akun', e.message);
     } finally {
       setBusy(false);
     }
   }
 
-  async function deleteUser(user) {
-    if (user.role === 'reviewer') {
-      const choice = await showAlert.confirm({
-        title: 'Hapus / Nonaktifkan Reviewer?',
-        text: `Apakah Anda ingin mengalihkan tugas review aktif akun ${user.fullname} ke reviewer pengganti sebelum diproses?`,
-        confirmText: 'Pilih Pengganti & Proses',
-        cancelText: 'Proses Langsung',
-        icon: 'question'
+  // Handle Reactivate Account
+  async function handleReactivate(user) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+
+    try {
+      await api(`/users/${encodeURIComponent(user.employee_npk)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          fullname: user.fullname,
+          email: user.email,
+          role: user.role,
+          status: 'active'
+        })
       });
-      if (choice) {
-        setTransferTarget({ ...user, pendingAction: 'delete' });
-        return;
-      }
+      showAlert.success('Akun Diaktifkan', `Akses masuk untuk ${user.fullname} berhasil dipulihkan.`);
+      await load();
+    } catch (e) {
+      setError(e.message || 'Gagal mengaktifkan akun.');
+      showAlert.error('Gagal Mengaktifkan Akun', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Handle Hard Delete
+  async function handleDelete(user) {
+    if (user.employee_npk === currentUser?.npk) {
+      showAlert.error('Operasi Ditolak', 'Anda tidak dapat menghapus akun sendiri.');
+      return;
+    }
+
+    if (user.role === 'reviewer' && Number(user.active_reviews || 0) > 0) {
+      setTransferTarget({ ...user, pendingAction: 'delete' });
+      return;
     }
 
     const confirmed = await showAlert.confirm({
-      title: 'Hapus Pengguna Permanen?',
-      text: `Akun ${user.fullname} akan dihapus jika tidak memiliki riwayat terkait. Jika ada riwayat, akun otomatis dinonaktifkan agar seluruh riwayat tetap tersimpan.`,
-      confirmText: 'Hapus / Nonaktifkan',
+      title: 'Hapus Akun Pengguna?',
+      text: `Akun ${user.fullname} (${user.employee_npk}) akan dihapus secara permanen jika tidak memiliki riwayat materi/tugas.`,
+      confirmText: 'Ya, Hapus Akun',
       cancelText: 'Batal',
-      danger: true
+      icon: 'warning'
     });
     if (!confirmed) return;
+
     setBusy(true);
     setError('');
+    setNotice('');
+
     try {
       await api('/jobs/users', {
         method: 'POST',
@@ -419,812 +547,1184 @@ export default function UsersPage() {
             {
               action: 'delete',
               npk: user.employee_npk,
-              label: `${user.fullname} (${user.employee_npk})`,
-              role: user.role
+              fullname: user.fullname,
+              email: user.email,
+              role: user.role,
+              label: `${user.fullname} (${user.employee_npk})`
             }
           ]
         })
       });
-      setSelectedUsers((previous) => {
-        const next = new Set(previous);
-        next.delete(String(user.employee_npk));
-        return next;
-      });
-      showAlert.success(
-        'Penghapusan Masuk Antrean',
-        `Penghapusan akun ${user.fullname} diproses; progresnya dapat dipantau di antrean.`
-      );
-    } catch (e) {
-      if (user.role === 'reviewer' && (e.code === 'REVIEWER_HAS_PENDING_WORK' || e.message?.includes('review'))) {
-        setTransferTarget({ ...user, pendingAction: 'delete' });
-      } else {
-        setError(e.message);
-        showAlert.error('Gagal Menghapus Pengguna', e.message);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function reactivateUser(user) {
-    const confirmed = await showAlert.confirm({
-      title: 'Aktifkan Kembali Pengguna?',
-      text: `Akun ${user.fullname} akan dapat login kembali menggunakan NPK dan kata sandi sebelumnya.`,
-      confirmText: 'Ya, Aktifkan',
-      cancelText: 'Batal',
-      icon: 'question'
-    });
-    if (!confirmed) return;
-    setBusy(true);
-    setError('');
-    try {
-      await api(`/users/${encodeURIComponent(user.employee_npk)}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          fullname: user.fullname,
-          email: user.email,
-          role: user.role,
-          status: 'active',
-          password: ''
-        })
-      });
-      setSelectedUsers((previous) => {
-        const next = new Set(previous);
+      showAlert.success('Penghapusan Masuk Antrean', `Penghapusan akun ${user.fullname} sedang diproses.`);
+      setSelectedUsers((prev) => {
+        const next = new Set(prev);
         next.delete(String(user.employee_npk));
         return next;
       });
       await load();
-      showAlert.success('Pengguna Diaktifkan', `Akun ${user.fullname} sekarang aktif kembali.`);
     } catch (e) {
-      setError(e.message);
-      showAlert.error('Gagal Mengaktifkan Pengguna', e.message);
+      setError(e.message || 'Gagal menghapus akun.');
+      showAlert.error('Gagal Menghapus Akun', e.message);
     } finally {
       setBusy(false);
     }
   }
 
-  function toggleUserSelection(npk) {
-    setSelectedUsers((previous) => {
-      const next = new Set(previous);
-      if (next.has(String(npk))) next.delete(String(npk));
-      else next.add(String(npk));
-      return next;
-    });
-  }
+  // Handle Transfer Review Tasks
+  async function handleTransferReviewTasks(event) {
+    event.preventDefault();
+    if (!transferTarget) return;
 
-  function toggleAllFilteredUsers() {
-    setSelectedUsers((previous) => {
-      const next = new Set(previous);
-      const allSelected =
-        activeFilteredUsers.length > 0 &&
-        activeFilteredUsers.every((user) => next.has(String(user.employee_npk)));
-      activeFilteredUsers.forEach((user) =>
-        allSelected
-          ? next.delete(String(user.employee_npk))
-          : next.add(String(user.employee_npk))
-      );
-      return next;
-    });
-  }
+    const targetReviewerNpk = event.currentTarget.targetReviewerNpk?.value;
+    if (!targetReviewerNpk) {
+      showAlert.error('Pilih Reviewer Pengganti', 'Silakan pilih reviewer pengganti aktif.');
+      return;
+    }
 
-  async function removeSelectedUsers() {
-    if (!selectedActiveUsers.length) return;
-    const confirmed = await showAlert.confirm({
-      title: `Hapus ${selectedActiveUsers.length} pengguna?`,
-      text: 'Akun tanpa riwayat terkait akan dihapus permanen. Akun yang memiliki riwayat otomatis dinonaktifkan agar riwayat tetap tersimpan.',
-      confirmText: `Proses ${selectedActiveUsers.length} Akun`,
-      cancelText: 'Batal',
-      danger: true
-    });
-    if (!confirmed) return;
     setBusy(true);
     setError('');
+    setNotice('');
+
     try {
-      const result = await api('/jobs/users', {
+      await api(`/reviewers/${encodeURIComponent(transferTarget.employee_npk)}/transfer`, {
+        method: 'POST',
+        body: JSON.stringify({ targetReviewerNpk })
+      });
+
+      if (transferTarget.pendingAction === 'deactivate') {
+        await api('/jobs/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            items: [
+              {
+                action: 'deactivate',
+                npk: transferTarget.employee_npk,
+                fullname: transferTarget.fullname,
+                email: transferTarget.email,
+                role: transferTarget.role,
+                label: `${transferTarget.fullname} (${transferTarget.employee_npk})`
+              }
+            ]
+          })
+        });
+        showAlert.success(
+          'Tugas Dialihkan & Akun Dinonaktifkan',
+          `Seluruh tugas aktif dialihkan dan akun ${transferTarget.fullname} dinonaktifkan.`
+        );
+      } else if (transferTarget.pendingAction === 'delete') {
+        await api('/jobs/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            items: [
+              {
+                action: 'delete',
+                npk: transferTarget.employee_npk,
+                fullname: transferTarget.fullname,
+                email: transferTarget.email,
+                role: transferTarget.role,
+                label: `${transferTarget.fullname} (${transferTarget.employee_npk})`
+              }
+            ]
+          })
+        });
+        showAlert.success(
+          'Tugas Dialihkan & Akun Dihapus',
+          `Seluruh tugas aktif dialihkan dan akun ${transferTarget.fullname} dihapus.`
+        );
+      } else {
+        showAlert.success(
+          'Tugas Review Berhasil Dialihkan',
+          `Seluruh antrean review aktif dari ${transferTarget.fullname} dialihkan ke reviewer pengganti.`
+        );
+      }
+
+      setTransferTarget(null);
+      await load();
+    } catch (e) {
+      setError(e.message || 'Gagal mengalihkan tugas review.');
+      showAlert.error('Gagal Mengalihkan Tugas', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Handle Send Credential Email
+  async function handleSendEmail(event) {
+    event.preventDefault();
+    if (!emailTarget) return;
+
+    const password = event.currentTarget.password.value;
+    if (password.length < 12) {
+      showAlert.error('Kata Sandi Kurang Panjang', 'Kata sandi baru minimal 12 karakter.');
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    setNotice('');
+
+    try {
+      await api('/jobs/users', {
         method: 'POST',
         body: JSON.stringify({
-          items: selectedActiveUsers.map((user) => ({
+          items: [
+            {
+              action: 'upsert',
+              npk: emailTarget.employee_npk,
+              fullname: emailTarget.fullname,
+              email: emailTarget.email,
+              role: emailTarget.role,
+              status: emailTarget.status,
+              password,
+              sendEmail: true,
+              label: `${emailTarget.fullname} (${emailTarget.employee_npk})`
+            }
+          ]
+        })
+      });
+
+      showAlert.success(
+        'Pengiriman Email Masuk Antrean',
+        `Kredensial akun untuk ${emailTarget.fullname} akan dikirim ke ${emailTarget.email}.`
+      );
+      setEmailTarget(null);
+      await load();
+    } catch (e) {
+      setError(e.message || 'Gagal mengirim email kredensial.');
+      showAlert.error('Gagal Mengirim Email', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Handle Bulk Delete
+  async function handleBulkDelete() {
+    if (!selectedEligibleUsers.length) return;
+    const confirmed = await showAlert.confirm({
+      title: `Hapus ${selectedEligibleUsers.length} Akun Terpilih?`,
+      text: 'Akun terpilih akan dihapus melalui antrean latar belakang. Akun dengan riwayat akan tetap aman.',
+      confirmText: `Hapus ${selectedEligibleUsers.length} Akun`,
+      cancelText: 'Batal',
+      icon: 'warning'
+    });
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError('');
+    setNotice('');
+
+    try {
+      await api('/jobs/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: selectedEligibleUsers.map((u) => ({
             action: 'delete',
-            npk: user.employee_npk,
-            label: `${user.fullname} (${user.employee_npk})`,
-            role: user.role
+            npk: u.employee_npk,
+            fullname: u.fullname,
+            email: u.email,
+            role: u.role,
+            label: `${u.fullname} (${u.employee_npk})`
           }))
         })
       });
-      setSelectedUsers(new Set());
       showAlert.success(
-        'Penghapusan Masuk Antrean',
-        `${result.total} akun akan diproses satu per satu. Progress tetap tersimpan jika halaman dimuat ulang.`
+        'Antrean Hapus Dibuat',
+        `${selectedEligibleUsers.length} akun dijadwalkan untuk dihapus secara berurutan.`
       );
+      setSelectedUsers(new Set());
+      await load();
     } catch (e) {
-      setError(e.message);
-      showAlert.error('Gagal Membuat Antrean Hapus', e.message);
+      setError(e.message || 'Gagal memproses antrean hapus.');
+      showAlert.error('Gagal Memproses Antrean', e.message);
     } finally {
       setBusy(false);
     }
   }
 
-  async function deactivateSelectedUsers() {
-    if (!selectedActiveUsers.length) return;
-    const confirmed = await showAlert.confirm({
-      title: `Nonaktifkan ${selectedActiveUsers.length} pengguna?`,
-      text: 'Akun tidak dapat login kembali sampai diaktifkan. Riwayat tetap tersimpan.',
-      confirmText: 'Nonaktifkan Terpilih',
-      cancelText: 'Batal',
-      danger: true
-    });
-    if (!confirmed) return;
-    setBusy(true);
-    setError('');
-    try {
-      const items = selectedActiveUsers.map((user) => ({
-        action: 'deactivate',
-        npk: user.employee_npk,
-        role: user.role,
-        label: `${user.fullname} (${user.employee_npk})`
-      }));
-      await api('/jobs/users', { method: 'POST', body: JSON.stringify({ items }) });
-      setSelectedUsers(new Set());
-      showAlert.success(
-        'Penonaktifan Masuk Antrean',
-        `${items.length} akun akan diproses secara berurutan.`
-      );
-    } catch (e) {
-      setError(e.message);
-      showAlert.error('Gagal Menonaktifkan Pengguna', e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function exportUsers() {
-    const columns = [
-      'npk',
-      'fullname',
-      'email',
-      'role',
-      'status',
-      'department',
-      'position',
-      'phone_number',
-      'created_at',
-      'password'
-    ];
+  // Handle Export CSV
+  function handleExportCsv() {
     const rows = [
-      columns,
-      ...filteredUsers.map((user) =>
-        columns.map((column) =>
-          column === 'npk' ? user.employee_npk : column === 'password' ? '' : user[column] ?? ''
-        )
-      )
+      ['NPK', 'Nama Lengkap', 'Email', 'Role', 'Status', 'Departemen', 'Jabatan', 'Telepon', 'Tugas Review Aktif'],
+      ...filteredUsers.map((u) => [
+        u.employee_npk || '',
+        u.fullname || '',
+        u.email || '',
+        u.role || '',
+        u.status || '',
+        u.department || '',
+        u.position || '',
+        u.phone_number || '',
+        u.role === 'reviewer' ? u.active_reviews || 0 : ''
+      ])
     ];
-    downloadCsv('kelola-pengguna.csv', rows);
+    downloadCsv(`pengguna-denso-lms-${new Date().toISOString().slice(0, 10)}.csv`, rows);
   }
 
-  function downloadImportTemplate() {
-    downloadCsv('template-impor-pengguna.csv', [IMPORT_COLUMNS]);
-  }
-
-  async function importUsers(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    setBusy(true);
-    setError('');
-    try {
-      if (!file.name.toLowerCase().endsWith('.csv')) {
-        throw new Error('Gunakan file CSV. Unduh template CSV dari halaman ini.');
-      }
-      const rows = parseCsv(await file.text());
-      const seen = new Set();
-      const existingByNpk = new Map(
-        users.map((user) => [String(user.employee_npk).toLowerCase(), user])
-      );
-      for (const row of rows) {
-        row.npk = row.npk.trim();
-        row.fullname = row.fullname.trim();
-        row.email = row.email.trim();
-        row.role = row.role.toLowerCase() || 'student';
-        row.status = row.status.toLowerCase() || 'active';
-        const key = row.npk.toLowerCase();
-        if (!row.npk || !row.fullname || !row.email) {
-          throw new Error(`Baris ${row._row}: NPK, fullname, dan email wajib diisi.`);
-        }
-        if (seen.has(key)) {
-          throw new Error(`Baris ${row._row}: NPK ${row.npk} muncul lebih dari sekali.`);
-        }
-        seen.add(key);
-        if (!['student', 'teacher', 'admin', 'reviewer'].includes(row.role)) {
-          throw new Error(`Baris ${row._row}: role harus student, teacher, admin, atau reviewer.`);
-        }
-        if (!['active', 'inactive'].includes(row.status)) {
-          throw new Error(`Baris ${row._row}: status harus active atau inactive.`);
-        }
-        const current = existingByNpk.get(key);
-        if (current && (current.role === 'student') !== (row.role === 'student')) {
-          throw new Error(
-            `Baris ${row._row}: akun tidak dapat dipindahkan antara database Student dan pegawai.`
-          );
-        }
-        if (!current && row.password.length < 12) {
-          throw new Error(`Baris ${row._row}: akun baru wajib memiliki password minimal 12 karakter.`);
-        }
-        if (sendImportEmail && (!row.password || row.status !== 'active')) {
-          throw new Error(
-            `Baris ${row._row}: email akun memerlukan password baru dan status active.`
-          );
-        }
-      }
-      const confirmed = await showAlert.confirm({
-        title: 'Impor Data Pengguna?',
-        text: `${rows.length} baris akan diproses. NPK yang sudah ada akan diperbarui; akun baru akan dibuat.`,
-        confirmText: 'Ya, Impor',
-        cancelText: 'Batal',
-        icon: 'question'
-      });
-      if (!confirmed) return;
-      const items = rows.map((row) => ({
-        action: 'upsert',
-        npk: row.npk,
-        label: `${row.fullname} (${row.npk})`,
-        fullname: row.fullname,
-        email: row.email,
-        role: row.role,
-        status: row.status,
-        password: row.password,
-        sendEmail: sendImportEmail
-      }));
-      const result = await api('/jobs/users', { method: 'POST', body: JSON.stringify({ items }) });
-      showAlert.success(
-        'Impor Masuk Antrean',
-        `${result.total} baris akan diproses berurutan. ${sendImportEmail ? 'Email dikirim sesuai antrean.' : ''} Progress tersedia setelah halaman dimuat ulang.`
-      );
-    } catch (importError) {
-      setError(importError.message);
-      showAlert.error('Gagal Mengimpor Pengguna', importError.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const columns = [
+    {
+      key: 'select',
+      className: 'w-11 px-4',
+      label: (
+        <input
+          type="checkbox"
+          aria-label="Pilih semua pengguna aktif pada hasil filter"
+          disabled={!eligibleUsers.length || busy}
+          checked={allEligibleSelected}
+          onChange={toggleAllEligibleUsers}
+          className="h-4 w-4 rounded border-outline accent-primary"
+        />
+      )
+    },
+    { key: 'user', label: 'Pengguna / Reviewer', className: 'min-w-[280px]' },
+    { key: 'role', label: 'Peran & Departemen', className: 'min-w-[200px]' },
+    { key: 'contact', label: 'Kontak', className: 'min-w-[210px]' },
+    { key: 'status', label: 'Status', align: 'center', className: 'w-28 whitespace-nowrap' },
+    { key: 'reviews', label: 'Tugas Review', align: 'center', className: 'w-32 whitespace-nowrap' },
+    { key: 'actions', label: 'Aksi', align: 'right', className: 'min-w-[236px] whitespace-nowrap' }
+  ];
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader
-        eyebrow="Administrasi Akses"
-        title="Manajemen Pengguna"
-        description={
-          isAdmin
-            ? 'Kelola akun Student, Teacher, Admin, dan Reviewer secara terpusat.'
-            : 'Kelola akun Student: perbarui data, aktifkan kembali, atau nonaktifkan akses.'
-        }
+        eyebrow="Administrasi & Manajemen"
+        title="Kelola Pengguna"
+        description="Kelola akun pengguna portal LMS (Student, Teacher, Admin) serta Reviewer HRD/Manajemen dalam satu halaman terpusat."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-lg border border-outline/60 bg-surface-lowest px-3.5 py-2 text-xs font-semibold text-on-surface-variant dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-              <Users className="size-3.5 text-primary" />
-              {summary.total} total akun terdaftar
-            </span>
-            {isAdmin && (
-              <Button
-                type="button"
-                size="sm"
-                id="add-user"
-                icon="person_add"
-                onClick={() => navigate('/users/new')}
-              >
-                Tambah Pengguna
-              </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={<Download className="h-4 w-4" />}
+              onClick={handleExportCsv}
+              disabled={loading || !users.length}
+            >
+              Export CSV
+            </Button>
+            {canManageUsers && (
+              <>
+                <Button
+                  type="button"
+                  variant="primary"
+                  icon={<UserPlus className="h-4 w-4" />}
+                  onClick={() => {
+                    setShowCreateUserModal(true);
+                    setError('');
+                    setNotice('');
+                  }}
+                >
+                  Tambah Pengguna
+                </Button>
+                <Button
+                  type="button"
+                  icon={<ShieldCheck className="h-4 w-4" />}
+                  className="!border-sky-600 !bg-sky-600 !text-white hover:!bg-sky-700 dark:!border-sky-500 dark:!bg-sky-600 dark:hover:!bg-sky-500"
+                  onClick={() => {
+                    setShowCreateReviewerModal(true);
+                    setError('');
+                    setNotice('');
+                  }}
+                >
+                  Tambah Reviewer
+                </Button>
+              </>
             )}
           </div>
         }
       />
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-        >
-          {error}
-        </div>
-      )}
-
-      {/* Ringkasan Statistik Pengguna */}
-      <section
-        aria-label="Ringkasan pengguna"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
+      {/* 4 StatCards with Reviewer page visual style */}
+      <section aria-label="Ringkasan Pengguna" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total Akun"
+          label="Total Pengguna"
           to="/users#users-list"
           value={summary.total}
-          icon={<Users className="size-5" />}
+          icon={<Users className="h-5 w-5" />}
           tone="primary"
+          subtext="Seluruh akun terdaftar di portal"
           loading={loading}
         />
         <StatCard
-          label="Aktif"
-          to="/users?status=active#users-list"
-          value={summary.active}
-          icon={<ShieldCheck className="size-5" />}
-          tone="tertiary"
-          loading={loading}
-        />
-        <StatCard
-          label="Nonaktif"
-          to="/users?status=inactive#users-list"
-          value={summary.inactive}
-          icon={<UserX className="size-5" />}
-          tone="warning"
-          loading={loading}
-        />
-        <StatCard
-          label="Student"
-          to="/users?role=student#users-list"
-          value={summary.students}
-          icon={<GraduationCap className="size-5" />}
-          tone="info"
-          loading={loading}
-        />
-        <StatCard
-          label="Teacher"
-          to="/users?role=teacher#users-list"
-          value={summary.teachers}
-          icon={<Presentation className="size-5" />}
-          tone="tertiary"
-          loading={loading}
-        />
-        <StatCard
-          label="Admin"
-          to="/users?role=admin#users-list"
-          value={summary.admins}
-          icon={<UserCog className="size-5" />}
-          tone="primary"
-          loading={loading}
-        />
-        <StatCard
-          label="Reviewer"
+          label="Reviewer (HRD)"
           to="/users?role=reviewer#users-list"
           value={summary.reviewers}
-          icon={<FileCheck2 className="size-5" />}
+          icon={<ShieldCheck className="h-5 w-5" />}
+          tone="tertiary"
+          subtext="Akses persetujuan materi"
+          loading={loading}
+        />
+        <StatCard
+          label="Student & Teacher"
+          to="/users?role=student#users-list"
+          value={summary.students + summary.teachers}
+          icon={<GraduationCap className="h-5 w-5" />}
           tone="secondary"
+          subtext={`${summary.students} student · ${summary.teachers} teacher`}
+          loading={loading}
+        />
+        <StatCard
+          label="Akun Non-aktif"
+          to="/users?status=inactive#users-list"
+          value={summary.inactive}
+          icon={<UserX className="h-5 w-5" />}
+          tone="warning"
+          subtext="Akses portal dinonaktifkan"
           loading={loading}
         />
       </section>
 
-      {/* Tabel Daftar Pengguna */}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200"
+        >
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200"
+        >
+          {notice}
+        </div>
+      )}
+
+      {/* Card Table Container matching Reviewer layout */}
       <Card
         id="users-list"
         className="scroll-mt-20"
+        title="Daftar Akun Pengguna & Reviewer"
+        subtitle="Data identitas, peran, status, dan penugasan seluruh akun portal."
         noPadding
-        title="Daftar Pengguna"
-        subtitle={`Menampilkan ${filteredUsers.length} dari ${users.length} akun.`}
         action={
-          <div className="flex flex-wrap gap-2">
-            {selectedActiveUsers.length > 0 && (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="danger"
-                  disabled={busy}
-                  icon={<Trash2 className="size-3.5" />}
-                  onClick={removeSelectedUsers}
-                >
-                  Hapus Terpilih ({selectedActiveUsers.length})
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  icon={<UserMinus className="size-3.5 text-amber-600" />}
-                  onClick={deactivateSelectedUsers}
-                >
-                  Nonaktifkan Terpilih
-                </Button>
-              </>
-            )}
-
-            {isAdmin && (
-              <>
-                <input
-                  ref={importInput}
-                  type="file"
-                  accept=".csv,text/csv"
-                  onChange={importUsers}
-                  className="hidden"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  icon={<Upload className="size-3.5" />}
-                  onClick={() => importInput.current?.click()}
-                >
-                  Impor CSV
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  icon={<Download className="size-3.5" />}
-                  onClick={downloadImportTemplate}
-                >
-                  Template
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy || !filteredUsers.length}
-                  icon={<Table className="size-3.5" />}
-                  onClick={exportUsers}
-                >
-                  Ekspor CSV
-                </Button>
-              </>
-            )}
+          <span className="inline-flex items-center rounded-full border border-outline/40 bg-surface-low px-3 py-1 text-xs font-semibold tabular-nums text-secondary dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
+            {filteredUsers.length} dari {users.length} akun
+          </span>
+        }
+        footer={
+          <div className="px-2">
+            <Pagination
+              {...page}
+              onPageChange={page.setPage}
+              onPageSizeChange={page.setPageSize}
+            />
           </div>
         }
       >
-        <div className="space-y-3 border-b border-outline/40 p-5 pb-4 dark:border-slate-800">
-          <p className="text-xs leading-5 text-muted">
-            Berkas CSV dapat dibuka di Excel. Impor memakai kolom NPK, nama, email, role, status, dan password (minimal 12 karakter untuk akun baru).
-          </p>
-
-          {isAdmin && (
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-on-surface-variant">
-              <input
-                type="checkbox"
-                checked={sendImportEmail}
-                onChange={(event) => setSendImportEmail(event.target.checked)}
-                className="size-4 rounded accent-primary"
-              />
-              Kirim email NPK dan kata sandi untuk tiap baris impor (kata sandi baru wajib diisi)
-            </label>
-          )}
+        <div className="space-y-4 p-4 sm:p-6">
+          {/* Quick Role Tabs */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-outline/30 pb-3 dark:border-slate-800">
+            {[
+              { id: 'all', label: 'Semua Peran', count: summary.total },
+              { id: 'reviewer', label: 'Reviewer (HRD)', count: summary.reviewers },
+              { id: 'student', label: 'Student', count: summary.students },
+              { id: 'teacher', label: 'Teacher', count: summary.teachers },
+              { id: 'admin', label: 'Admin', count: summary.admins }
+            ].map((tab) => {
+              const active = roleFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setRoleFilter(tab.id)}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-primary text-white shadow-sm'
+                      : 'bg-surface-low text-secondary hover:bg-surface-low/80 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-outline/20 text-muted dark:bg-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
           <ListFilterBar
             search={search}
             onSearch={setSearch}
-            placeholder="Cari nama, NPK, atau alamat email..."
-            filter={role}
-            onFilter={setRole}
-            label="Filter role"
+            placeholder="Cari nama, NPK, email, jabatan, departemen, atau peran..."
+            filter={statusFilter}
+            onFilter={setStatusFilter}
+            label="Filter Status"
             options={[
-              { value: 'all', label: 'Semua role' },
-              { value: 'student', label: 'Student' },
-              { value: 'teacher', label: 'Teacher' },
-              { value: 'admin', label: 'Admin' },
-              { value: 'reviewer', label: 'Reviewer' }
+              { value: 'all', label: 'Semua Status' },
+              { value: 'active', label: 'Hanya Aktif' },
+              { value: 'inactive', label: 'Hanya Non-aktif' }
             ]}
           />
+
+          {selectedEligibleUsers.length > 0 && (
+            <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/90 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-red-900/70 dark:bg-red-950/35">
+              <p className="text-sm font-medium text-red-900 dark:text-red-200">
+                {selectedEligibleUsers.length} akun dipilih untuk diproses dalam antrean hapus.
+              </p>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                icon={<Trash2 className="h-4 w-4" />}
+                disabled={busy}
+                onClick={handleBulkDelete}
+                className="w-full sm:w-auto"
+              >
+                Hapus Terpilih ({selectedEligibleUsers.length})
+              </Button>
+            </div>
+          )}
         </div>
 
         <DataTable
-          columns={[
-            {
-              key: 'select',
-              label: (
-                <input
-                  type="checkbox"
-                  aria-label="Pilih semua pengguna aktif hasil filter"
-                  disabled={!activeFilteredUsers.length || busy}
-                  checked={
-                    activeFilteredUsers.length > 0 &&
-                    selectedActiveUsers.length === activeFilteredUsers.length
-                  }
-                  onChange={toggleAllFilteredUsers}
-                  className="size-4 rounded accent-primary"
-                />
-              ),
-              className: 'w-11'
-            },
-            { key: 'user', label: 'Pengguna' },
-            { key: 'email', label: 'Email' },
-            { key: 'role', label: 'Role' },
-            { key: 'status', label: 'Status' },
-            { key: 'actions', label: 'Aksi', className: 'text-right' }
-          ]}
+          columns={columns}
+          data={page.data}
           loading={loading}
-          empty={!filteredUsers.length}
-          emptyMessage="Tidak ada pengguna yang cocok dengan pencarian atau filter."
-          ariaLabel="Tabel daftar pengguna"
-          className="mx-4 mb-4 rounded-lg shadow-none sm:mx-6 sm:mb-5"
+          emptyText="Tidak ada data akun pengguna yang cocok dengan kriteria filter."
         >
-          {userPage.pagedItems.map((user) => (
-            <tr
-              key={user.employee_npk}
-              onClick={(e) => {
-                if (e.target.closest('input, button, a, select')) return;
-                setViewingUser(user);
-              }}
-              className="cursor-pointer transition hover:bg-surface-low/70 dark:hover:bg-slate-800/40"
-              title="Klik untuk melihat detail pengguna"
-            >
-              <td>
-                {user.status === 'active' && (
+          {page.data.map((user) => {
+            const isSelf = user.employee_npk === currentUser?.npk;
+            const isReviewer = user.role === 'reviewer';
+            const activeReviews = Number(user.active_reviews || 0);
+            const hasActiveReviews = isReviewer && activeReviews > 0;
+            const isSelected = selectedUsers.has(String(user.employee_npk));
+            const canSelect = !isSelf && (!isReviewer || !hasActiveReviews);
+            const style = ROLE_COLOR_STYLES[user.role] || ROLE_COLOR_STYLES.student;
+
+            return (
+              <tr
+                key={user.employee_npk}
+                className={`group transition hover:bg-surface-low/50 dark:hover:bg-slate-800/50 ${
+                  isSelected ? 'bg-primary/5 dark:bg-red-950/20' : ''
+                }`}
+              >
+                {/* Checkbox */}
+                <td className="px-4 py-3.5 align-middle">
                   <input
                     type="checkbox"
-                    aria-label={`Pilih ${user.fullname}`}
-                    disabled={busy}
-                    checked={selectedUsers.has(String(user.employee_npk))}
-                    onChange={() => toggleUserSelection(user.employee_npk)}
-                    className="size-4 rounded accent-primary"
+                    aria-label={`Pilih akun ${user.fullname}`}
+                    disabled={!canSelect || busy}
+                    checked={isSelected}
+                    onChange={() => toggleSelectUser(user.employee_npk)}
+                    className="h-4 w-4 rounded border-outline accent-primary"
                   />
-                )}
-              </td>
-              <td>
-                <p className="font-semibold text-on-surface">{user.fullname}</p>
-                <p className="mt-0.5 font-mono text-xs text-muted">NPK: {user.employee_npk}</p>
-              </td>
-              <td className="text-on-surface-variant">{user.email || '—'}</td>
-              <td>
-                <StatusBadge status={user.role} />
-              </td>
-              <td>
-                <StatusBadge status={user.status} dot />
-              </td>
-              <td className="min-w-[232px] text-right align-middle">
-                {canManageUserAccounts && (
-                  <div className="ml-auto grid w-[220px] grid-cols-2 gap-1.5">
+                </td>
+
+                {/* User / Reviewer info */}
+                <td className="px-4 py-3.5 align-middle">
+                  <button
+                    type="button"
+                    onClick={() => setViewingUser(user)}
+                    className="flex items-center gap-3 text-left group-hover:opacity-90"
+                  >
+                    <div
+                      className={`grid size-10 shrink-0 place-items-center rounded-xl font-bold text-sm ${style.avatarBg}`}
+                    >
+                      {user.fullname?.charAt(0)?.toUpperCase() || 'U'}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-on-surface hover:text-primary transition truncate">
+                          {user.fullname}
+                        </span>
+                        {isSelf && (
+                          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                            Anda
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="font-mono text-xs text-muted">
+                          {user.employee_npk}
+                        </span>
+                        <span className="text-xs text-muted/70 truncate">
+                          {user.email || '—'}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                </td>
+
+                {/* Peran & Departemen */}
+                <td className="px-4 py-3.5 align-middle">
+                  <div className="space-y-1">
+                    <StatusBadge status={user.role} />
+                    <div className="text-xs text-muted">
+                      {user.department || (user.role === 'student' ? 'Student' : 'Umum')}
+                      {user.position ? ` · ${user.position}` : ''}
+                    </div>
+                  </div>
+                </td>
+
+                {/* Kontak */}
+                <td className="px-4 py-3.5 align-middle">
+                  <div className="space-y-0.5 text-xs">
+                    <div className="text-on-surface font-medium truncate">
+                      {user.email || '—'}
+                    </div>
+                    <div className="text-muted font-mono">
+                      {user.phone_number || '—'}
+                    </div>
+                  </div>
+                </td>
+
+                {/* Status */}
+                <td className="px-4 py-3.5 align-middle text-center">
+                  <StatusBadge status={user.status} dot />
+                </td>
+
+                {/* Tugas Review */}
+                <td className="px-4 py-3.5 align-middle text-center">
+                  {isReviewer ? (
+                    hasActiveReviews ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                        {user.total_reviews || 0}
+                        <span className="text-[10px] font-normal">({activeReviews} aktif)</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-surface-low px-2 py-0.5 text-xs font-semibold text-secondary dark:bg-slate-800 dark:text-slate-300">
+                        {user.total_reviews || 0}
+                      </span>
+                    )
+                  ) : (
+                    <span className="text-xs text-muted">—</span>
+                  )}
+                </td>
+
+                {/* Aksi */}
+                <td className="px-4 py-3.5 align-middle text-right">
+                  <div className="flex items-center justify-end gap-1.5">
+                    {/* Tombol Edit */}
                     <Button
                       type="button"
+                      variant="primary"
                       size="xs"
-                      variant="info"
+                      icon={<Edit3 className="h-3.5 w-3.5" />}
                       disabled={busy}
-                      icon={<Pencil className="size-3.5" />}
                       onClick={() => {
-                        setEditing(user);
+                        setEditTarget(user);
                         setEditRole(user.role);
                         setEditStatus(user.status);
+                        setError('');
+                        setNotice('');
                       }}
-                      className="w-full justify-center"
+                      className="!border-sky-600 !bg-sky-600 !text-white hover:!bg-sky-700 dark:!border-sky-500 dark:!bg-sky-600 dark:hover:!bg-sky-500"
                     >
                       Edit
                     </Button>
 
-                    {isAdmin && (
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="indigo"
-                        disabled={busy}
-                        icon={<Mail className="size-3.5" />}
-                        onClick={() => setEmailTarget(user)}
-                        className="w-full justify-center"
-                      >
-                        Email
-                      </Button>
-                    )}
-
+                    {/* Tombol Email / Aktifkan */}
                     {user.status === 'active' ? (
                       <Button
                         type="button"
+                        variant="primary"
                         size="xs"
-                        variant="warning"
-                        disabled={busy}
-                        icon={<UserMinus className="size-3.5" />}
-                        onClick={() => deactivateUser(user)}
-                        className="w-full justify-center"
+                        icon={<Mail className="h-3.5 w-3.5" />}
+                        disabled={busy || !user.email}
+                        onClick={() => setEmailTarget(user)}
+                        className="!border-indigo-600 !bg-indigo-600 !text-white hover:!bg-indigo-700 dark:!border-indigo-500 dark:!bg-indigo-600 dark:hover:!bg-indigo-500"
                       >
-                        Nonaktif
+                        Email
                       </Button>
                     ) : (
                       <Button
                         type="button"
+                        variant="primary"
                         size="xs"
-                        variant="success"
+                        icon={<CheckCircle2 className="h-3.5 w-3.5" />}
                         disabled={busy}
-                        icon={<CheckCircle2 className="size-3.5" />}
-                        onClick={() => reactivateUser(user)}
-                        className="w-full justify-center"
+                        onClick={() => handleReactivate(user)}
+                        className="!border-emerald-600 !bg-emerald-600 !text-white hover:!bg-emerald-700 dark:!border-emerald-500 dark:!bg-emerald-600 dark:hover:!bg-emerald-500"
                       >
                         Aktifkan
                       </Button>
                     )}
 
-                    {(isAdmin || user.role === 'student') && (
+                    {/* Tombol Alihkan (Khusus Reviewer dengan Tugas Aktif) */}
+                    {isReviewer && user.status === 'active' && (
                       <Button
                         type="button"
+                        variant="primary"
                         size="xs"
-                        variant="danger"
-                        disabled={busy}
-                        icon={<Trash2 className="size-3.5" />}
-                        onClick={() => deleteUser(user)}
-                        title="Hapus akun pengguna"
-                        className="w-full justify-center"
+                        icon={<ArrowRightLeft className="h-3.5 w-3.5" />}
+                        disabled={busy || !hasActiveReviews}
+                        title={
+                          hasActiveReviews
+                            ? 'Alihkan seluruh tugas review aktif ke reviewer lain.'
+                            : 'Tidak ada tugas review aktif untuk dialihkan.'
+                        }
+                        onClick={() => {
+                          setTransferTarget(user);
+                          setError('');
+                          setNotice('');
+                        }}
+                        className="!border-violet-600 !bg-violet-600 !text-white hover:!bg-violet-700 dark:!border-violet-500 dark:!bg-violet-600 dark:hover:!bg-violet-500"
                       >
-                        Hapus
+                        Alihkan
                       </Button>
                     )}
 
-                    {user.role === 'reviewer' && (
+                    {/* Tombol Nonaktifkan */}
+                    {user.status === 'active' && (
                       <Button
                         type="button"
+                        variant="primary"
                         size="xs"
-                        variant="teal"
-                        disabled={busy}
-                        icon={<ArrowRightLeft className="size-3.5" />}
-                        onClick={() => setTransferTarget(user)}
-                        title="Alihkan tugas review ke reviewer lain"
-                        className="col-span-2 w-full justify-center"
+                        icon={<UserX className="h-3.5 w-3.5" />}
+                        disabled={busy || isSelf}
+                        title={
+                          isSelf
+                            ? 'Anda tidak dapat menonaktifkan akun sendiri.'
+                            : 'Nonaktifkan akses pengguna'
+                        }
+                        onClick={() => handleDeactivate(user)}
+                        className="!border-amber-600 !bg-amber-600 !text-white hover:!bg-amber-700 dark:!border-amber-500 dark:!bg-amber-600 dark:hover:!bg-amber-500"
                       >
-                        Alihkan Tugas Review
+                        Nonaktifkan
                       </Button>
                     )}
+
+                    {/* Tombol Hapus */}
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="xs"
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                      disabled={busy || isSelf}
+                      title={
+                        isSelf
+                          ? 'Anda tidak dapat menghapus akun sendiri.'
+                          : 'Hapus akun pengguna'
+                      }
+                      onClick={() => handleDelete(user)}
+                      className="!border-red-600 !bg-red-600 !text-white hover:!bg-red-700 dark:!border-red-500 dark:!bg-red-600 dark:hover:!bg-red-500"
+                    >
+                      Hapus
+                    </Button>
                   </div>
-                )}
-              </td>
-            </tr>
-          ))}
+                </td>
+              </tr>
+            );
+          })}
         </DataTable>
-
-        <Pagination
-          {...userPage}
-          onPageChange={userPage.setPage}
-          onPageSizeChange={userPage.setPageSize}
-        />
       </Card>
 
-      {/* Modal Edit Pengguna */}
+      {/* ============================================================== */}
+      {/* MODAL 1: Tambah Pengguna Baru (Student, Teacher, Admin)        */}
+      {/* ============================================================== */}
       <Modal
-        isOpen={Boolean(editing)}
-        onClose={() => setEditing(null)}
-        title="Edit Pengguna"
-        subtitle={editing ? `NPK: ${editing.employee_npk}` : ''}
-        maxWidth="max-w-lg"
+        isOpen={showCreateUserModal}
+        onClose={() => !busy && setShowCreateUserModal(false)}
+        title="Tambah Pengguna Baru"
+        subtitle="Daftarkan akun pengguna baru untuk Student, Teacher, atau Admin."
+        maxWidth="lg"
       >
-        {editing && (
-          <form onSubmit={update} className="space-y-4">
-            <input
-              required
-              name="fullname"
-              defaultValue={editing.fullname}
-              maxLength="150"
-              placeholder="Nama lengkap"
-              className={`${FIELD_CLASS} w-full`}
-            />
-            <input
-              required
-              type="email"
-              name="email"
-              defaultValue={editing.email}
-              maxLength="254"
-              placeholder="Email kerja"
-              className={`${FIELD_CLASS} w-full`}
-            />
+        <form onSubmit={handleCreateUser} className="space-y-4">
+          {/* Role Picker */}
+          <div>
+            <label className="block text-xs font-semibold text-secondary dark:text-slate-300 mb-2">
+              Pilih Peran Pengguna *
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'student', label: 'Student', desc: 'Peserta Belajar', Icon: GraduationCap },
+                { id: 'teacher', label: 'Teacher', desc: 'Instruktur / Guru', Icon: Presentation },
+                { id: 'admin', label: 'Admin', desc: 'Pengelola Sistem', Icon: ShieldCheck }
+              ].map((r) => {
+                const active = createUserRole === r.id;
+                const Icon = r.Icon;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => setCreateUserRole(r.id)}
+                    className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-center transition ${
+                      active
+                        ? 'border-primary bg-primary/10 text-primary dark:border-red-500 dark:bg-red-950/40 dark:text-red-300'
+                        : 'border-outline/50 bg-surface-lowest text-secondary hover:border-outline dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                    }`}
+                  >
+                    <Icon className="size-5" />
+                    <span className="text-xs font-bold">{r.label}</span>
+                    <span className="text-[10px] text-muted">{r.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              {editing.role === 'student' && isAdmin ? (
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                NPK *
+              </span>
+              <input
+                name="npk"
+                required
+                maxLength="50"
+                placeholder={createUserRole === 'student' ? 'Contoh: 2024001' : 'Contoh: T-202401'}
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Nama Lengkap *
+              </span>
+              <input
+                name="fullname"
+                required
+                maxLength="150"
+                placeholder="Contoh: Dimas Pratama"
+                className={FIELD_CLASS}
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Alamat Email *
+              </span>
+              <input
+                type="email"
+                name="email"
+                required
+                maxLength="254"
+                placeholder="user@denso.co.id"
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Kata Sandi Awal *
+              </span>
+              <input
+                type="password"
+                name="password"
+                required
+                minLength="12"
+                maxLength="200"
+                placeholder="Minimal 12 karakter"
+                className={FIELD_CLASS}
+              />
+            </label>
+          </div>
+
+          {createUserRole !== 'student' && (
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  Departemen / Divisi
+                </span>
+                <input
+                  name="department"
+                  maxLength="100"
+                  placeholder="Contoh: Production / Engineering"
+                  className={FIELD_CLASS}
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  Jabatan / Posisi
+                </span>
+                <input
+                  name="position"
+                  maxLength="100"
+                  placeholder="Contoh: Lead Trainer"
+                  className={FIELD_CLASS}
+                />
+              </label>
+            </div>
+          )}
+
+          <label className="block">
+            <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+              Nomor Telepon / WhatsApp
+            </span>
+            <input
+              name="phoneNumber"
+              maxLength="30"
+              placeholder="Contoh: 081234567890"
+              className={FIELD_CLASS}
+            />
+          </label>
+
+          <label className="flex items-center gap-2 pt-1 text-xs text-secondary dark:text-slate-300">
+            <input
+              type="checkbox"
+              name="sendEmail"
+              className="h-4 w-4 rounded border-outline accent-primary"
+            />
+            <span>Kirim data akun & kredensial ke email pengguna</span>
+          </label>
+
+          <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-700/70">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setShowCreateUserModal(false)}
+            >
+              Batal
+            </Button>
+            <Button type="submit" loading={busy} disabled={busy}>
+              {busy ? 'Menyimpan...' : 'Simpan Pengguna'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ============================================================== */}
+      {/* MODAL 2: Tambah Reviewer Baru (HRD / Reviewer)                */}
+      {/* ============================================================== */}
+      <Modal
+        isOpen={showCreateReviewerModal}
+        onClose={() => !busy && setShowCreateReviewerModal(false)}
+        title="Tambah Reviewer Baru"
+        subtitle="Daftarkan akun reviewer (HRD / Pimpinan perusahaan yang meninjau materi)."
+        maxWidth="lg"
+      >
+        <form onSubmit={handleCreateReviewer} className="space-y-4">
+          <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-3.5 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
+            <strong>Kewenangan Reviewer:</strong> Akun ini akan memiliki wewenang khusus untuk meninjau, menyetujui, atau meminta revisi materi pembelajaran sebelum diterbitkan ke seluruh student.
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                NPK Reviewer *
+              </span>
+              <input
+                name="npk"
+                required
+                maxLength="50"
+                placeholder="Contoh: DLS-REV-01"
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Nama Lengkap *
+              </span>
+              <input
+                name="fullname"
+                required
+                maxLength="150"
+                placeholder="Contoh: Budi Hartono, S.Psi"
+                className={FIELD_CLASS}
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Email Kerja (Perusahaan) *
+              </span>
+              <input
+                type="email"
+                name="email"
+                required
+                maxLength="254"
+                placeholder="reviewer@denso.co.id"
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Kata Sandi Awal *
+              </span>
+              <input
+                type="password"
+                name="password"
+                required
+                minLength="12"
+                maxLength="200"
+                placeholder="Minimal 12 karakter"
+                className={FIELD_CLASS}
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Jabatan / Posisi
+              </span>
+              <input
+                name="position"
+                maxLength="100"
+                placeholder="Contoh: HRD Manager / Section Head"
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Departemen / Divisi
+              </span>
+              <input
+                name="department"
+                maxLength="100"
+                placeholder="Contoh: Human Resource & GA"
+                className={FIELD_CLASS}
+              />
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+              Nomor Telepon / WhatsApp
+            </span>
+            <input
+              name="phoneNumber"
+              maxLength="30"
+              placeholder="Contoh: 081234567890"
+              className={FIELD_CLASS}
+            />
+          </label>
+
+          <label className="flex items-center gap-2 pt-1 text-xs text-secondary dark:text-slate-300">
+            <input
+              type="checkbox"
+              name="sendEmail"
+              className="h-4 w-4 rounded border-outline accent-primary"
+            />
+            <span>Kirim data akun & kredensial ke email reviewer</span>
+          </label>
+
+          <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-700/70">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setShowCreateReviewerModal(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              loading={busy}
+              disabled={busy}
+              className="!border-sky-600 !bg-sky-600 !text-white hover:!bg-sky-700 dark:!border-sky-500 dark:!bg-sky-600 dark:hover:!bg-sky-500"
+            >
+              {busy ? 'Menyimpan...' : 'Simpan Akun Reviewer'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ============================================================== */}
+      {/* MODAL 3: Edit Akun (Universal Pengguna / Reviewer)            */}
+      {/* ============================================================== */}
+      <Modal
+        isOpen={Boolean(editTarget)}
+        onClose={() => !busy && setEditTarget(null)}
+        title={editTarget?.role === 'reviewer' ? 'Edit Akun Reviewer' : 'Edit Akun Pengguna'}
+        subtitle={
+          editTarget
+            ? `Perbarui data profil & status akun ${editTarget.fullname} (${editTarget.employee_npk}).`
+            : ''
+        }
+        maxWidth="lg"
+      >
+        {editTarget && (
+          <form key={editTarget.employee_npk} onSubmit={handleUpdate} className="space-y-4">
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  NPK (Tetap)
+                </span>
+                <input disabled value={editTarget.employee_npk} className={DISABLED_FIELD_CLASS} />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  Nama Lengkap *
+                </span>
+                <input
+                  name="fullname"
+                  required
+                  defaultValue={editTarget.fullname}
+                  maxLength="150"
+                  className={FIELD_CLASS}
+                />
+              </label>
+            </div>
+
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  Alamat Email *
+                </span>
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  defaultValue={editTarget.email}
+                  maxLength="254"
+                  className={FIELD_CLASS}
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  Status Akun
+                </span>
+                <select
+                  name="status"
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value)}
+                  className={FIELD_CLASS}
+                >
+                  <option value="active">Aktif</option>
+                  <option value="inactive">Non-aktif</option>
+                </select>
+              </label>
+            </div>
+
+            {/* Role Selector (if admin) */}
+            {isAdmin && editTarget.employee_npk !== currentUser?.npk && (
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  Peran Akun
+                </span>
                 <select
                   name="role"
                   value={editRole}
                   onChange={(e) => setEditRole(e.target.value)}
-                  className={`${FIELD_CLASS} w-full`}
+                  className={FIELD_CLASS}
                 >
                   <option value="student">Student</option>
                   <option value="teacher">Teacher</option>
-                </select>
-              ) : editing.role === 'student' ? (
-                <>
-                  <input type="hidden" name="role" value="student" />
-                  <select disabled value="student" className={`${FIELD_CLASS} w-full opacity-60`}>
-                    <option value="student">Student</option>
-                  </select>
-                </>
-              ) : (
-                <select
-                  name="role"
-                  value={editRole}
-                  onChange={(e) => setEditRole(e.target.value)}
-                  className={`${FIELD_CLASS} w-full`}
-                >
-                  <option value="teacher">Teacher</option>
+                  <option value="reviewer">Reviewer (HRD)</option>
                   <option value="admin">Admin</option>
-                  <option value="reviewer">Reviewer</option>
                 </select>
-              )}
+              </label>
+            )}
 
-              <select
-                name="status"
-                value={editStatus}
-                onChange={(e) => setEditStatus(e.target.value)}
-                className={`${FIELD_CLASS} w-full`}
-              >
-                <option value="active">Aktif</option>
-                <option value="inactive">Non-aktif</option>
-              </select>
-            </div>
-
-            {editing.role === 'reviewer' && (editStatus === 'inactive' || editRole !== 'reviewer') && (
+            {/* Warning if reviewer with active reviews is being set to inactive */}
+            {editTarget.role === 'reviewer' && editStatus === 'inactive' && Number(editTarget.active_reviews) > 0 && (
               <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3.5 dark:border-amber-800 dark:bg-amber-950/35">
                 <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-                  Reviewer mungkin memiliki tugas review aktif. Pilih reviewer pengganti untuk mentransfer seluruh tugasnya:
+                  Perhatian: Reviewer ini memiliki {editTarget.active_reviews} tugas review aktif.
+                  Pilih reviewer pengganti untuk mentransfer seluruh tugas aktif sebelum dinonaktifkan: *
                 </p>
                 <SearchableSelect
                   name="targetReviewerNpk"
                   title="Pilih Reviewer Pengganti"
-                  className={`${FIELD_CLASS} w-full`}
-                  placeholder="Cari reviewer pengganti aktif..."
+                  required
+                  className={FIELD_CLASS}
+                  placeholder="Cari reviewer pengganti yang aktif..."
                   options={activeReviewers
-                    .filter((r) => r.employee_npk !== editing.employee_npk)
+                    .filter((r) => r.employee_npk !== editTarget.employee_npk)
                     .map((r) => ({
                       value: r.employee_npk,
-                      label: `${r.fullname} (${r.employee_npk})`
+                      label: `${r.fullname} (${r.employee_npk}) — ${r.active_reviews || 0} tugas aktif`
                     }))}
                 />
               </div>
             )}
 
-            {editing.role === 'student' && isAdmin && (
-              <p className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-on-surface-variant dark:bg-red-950/30">
-                Mengubah role Student menjadi Teacher tetap mempertahankan enrollment dan riwayat belajar.
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  Jabatan / Posisi
+                </span>
+                <input
+                  name="position"
+                  defaultValue={editTarget.position || ''}
+                  maxLength="100"
+                  placeholder="Contoh: HRD Manager / Staf"
+                  className={FIELD_CLASS}
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  Departemen / Divisi
+                </span>
+                <input
+                  name="department"
+                  defaultValue={editTarget.department || ''}
+                  maxLength="100"
+                  placeholder="Contoh: Production / HRD"
+                  className={FIELD_CLASS}
+                />
+              </label>
+            </div>
+
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Nomor Telepon / WhatsApp
+              </span>
+              <input
+                name="phoneNumber"
+                defaultValue={editTarget.phone_number || ''}
+                maxLength="30"
+                placeholder="Contoh: 081234567890"
+                className={FIELD_CLASS}
+              />
+            </label>
+
+            <div className="rounded-xl border border-outline/60 bg-surface-low/60 p-3.5 dark:border-slate-700/70 dark:bg-slate-800/40">
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  Ganti Kata Sandi (Opsional)
+                </span>
+                <input
+                  type="password"
+                  name="password"
+                  minLength="12"
+                  maxLength="200"
+                  placeholder="Kosongkan jika tidak ingin mengubah kata sandi"
+                  className={FIELD_CLASS}
+                />
+              </label>
+              <p className="mt-1.5 text-[11px] text-muted">
+                Minimal 12 karakter jika ingin mengganti kata sandi.
               </p>
-            )}
+            </div>
 
-            <input
-              type="password"
-              name="password"
-              minLength="12"
-              maxLength="200"
-              autoComplete="new-password"
-              placeholder="Kata sandi baru (opsional, min. 12 karakter)"
-              className={`${FIELD_CLASS} w-full`}
-            />
-
-            {isAdmin && (
-              <div className="space-y-1.5">
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-on-surface-variant">
-                  <input
-                    type="checkbox"
-                    name="sendEmail"
-                    defaultChecked={editing.sendCredentials}
-                    className="size-4 accent-primary"
-                  />
-                  Kirim NPK dan kata sandi baru saat menyimpan
-                </label>
-                <p className="text-xs leading-5 text-muted">
-                  Kosongkan kata sandi bila tidak ingin mengganti. Bila kirim email dicentang, kata sandi baru minimal 12 karakter wajib diisi.
-                </p>
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 border-t border-outline/40 pt-3 dark:border-slate-800">
-              <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+            <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-700/70">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setEditTarget(null)}
+              >
                 Batal
               </Button>
-              <Button type="submit" variant="primary" disabled={busy} loading={busy}>
-                Simpan Perubahan
+              <Button type="submit" loading={busy} disabled={busy}>
+                {busy ? 'Menyimpan...' : 'Perbarui Akun'}
               </Button>
             </div>
           </form>
         )}
       </Modal>
 
-      {/* Modal Kirim Data Akun */}
+      {/* ============================================================== */}
+      {/* MODAL 4: Kirim Kredensial Email                                */}
+      {/* ============================================================== */}
       <Modal
         isOpen={Boolean(emailTarget)}
-        onClose={() => setEmailTarget(null)}
-        title="Kirim Data Akun"
+        onClose={() => !busy && setEmailTarget(null)}
+        title="Kirim Data Akun & Kredensial"
         subtitle={emailTarget ? `${emailTarget.fullname} · NPK: ${emailTarget.employee_npk}` : ''}
-        maxWidth="max-w-md"
+        maxWidth="md"
       >
         {emailTarget && (
-          <form onSubmit={sendAccountEmail} className="space-y-4">
-            <p className="rounded-lg border border-outline/50 bg-surface-low/60 p-3.5 text-xs leading-5 text-on-surface-variant dark:border-slate-700 dark:bg-slate-800/50">
-              Email akan dikirim ke <strong>{emailTarget.email || '—'}</strong> berisi NPK dan kata sandi baru di bawah ini (kata sandi lama tersimpan terenkripsi sehingga akan diperbarui).
+          <form key={emailTarget.employee_npk} onSubmit={handleSendEmail} className="space-y-4">
+            <p className="rounded-xl border border-outline/60 bg-surface-low/70 p-4 text-sm leading-6 text-secondary dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+              Email dikirim ke <strong className="text-on-surface">{emailTarget.email}</strong> beserta NPK dan kata sandi baru yang dapat langsung digunakan untuk login.
             </p>
-
-            {emailTarget.status !== 'active' && (
-              <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300">
-                Aktifkan akun terlebih dahulu sebelum mengirim kredensial.
-              </p>
-            )}
-
-            <label className="block text-xs font-bold text-on-surface-variant">
-              Kata Sandi Baru *
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Kata sandi baru *
+              </span>
               <input
                 required
                 type="password"
@@ -1233,20 +1733,19 @@ export default function UsersPage() {
                 maxLength="200"
                 autoComplete="new-password"
                 placeholder="Minimal 12 karakter"
-                className={`${FIELD_CLASS} mt-1.5 w-full`}
+                className={FIELD_CLASS}
               />
             </label>
-
-            <div className="flex justify-end gap-2 border-t border-outline/40 pt-3 dark:border-slate-800">
-              <Button type="button" variant="outline" disabled={busy} onClick={() => setEmailTarget(null)}>
+            <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-700/70">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setEmailTarget(null)}
+              >
                 Batal
               </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={busy || !emailTarget.email || emailTarget.status !== 'active'}
-                loading={busy}
-              >
+              <Button type="submit" loading={busy} disabled={busy}>
                 {busy ? 'Memproses...' : 'Ganti & Kirim Email'}
               </Button>
             </div>
@@ -1254,7 +1753,9 @@ export default function UsersPage() {
         )}
       </Modal>
 
-      {/* Modal Alihkan Tugas Review */}
+      {/* ============================================================== */}
+      {/* MODAL 5: Alihkan Tugas Review (Reviewer Only)                  */}
+      {/* ============================================================== */}
       <Modal
         isOpen={Boolean(transferTarget)}
         onClose={() => !busy && setTransferTarget(null)}
@@ -1267,41 +1768,41 @@ export default function UsersPage() {
         }
         subtitle={
           transferTarget
-            ? `${transferTarget.fullname} (${transferTarget.employee_npk})`
+            ? `${transferTarget.fullname} memiliki ${transferTarget.active_reviews || 0} tugas review aktif.`
             : ''
         }
-        maxWidth="max-w-md"
+        maxWidth="md"
       >
         {transferTarget && (
-          <form onSubmit={handleTransferReviewTasks} className="space-y-4">
-            <p className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs leading-5 text-amber-900 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-200">
+          <form key={transferTarget.employee_npk} onSubmit={handleTransferReviewTasks} className="space-y-4">
+            <p className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-sm leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-200">
               {transferTarget.pendingAction
-                ? `Seluruh tugas review yang masih berjalan pada akun ${transferTarget.fullname} akan dialihkan ke reviewer pengganti sebelum akun ${transferTarget.pendingAction === 'delete' ? 'dihapus / dinonaktifkan' : 'dinonaktifkan'}.`
-                : `Pindahkan seluruh antrean tugas review dari ${transferTarget.fullname} ke reviewer lain yang aktif.`}
+                ? `Reviewer ini memiliki ${transferTarget.active_reviews || 0} tugas review aktif. Seluruh tugas aktif akan dialihkan ke reviewer pengganti sebelum akun ${transferTarget.pendingAction === 'delete' ? 'dihapus / dinonaktifkan' : 'dinonaktifkan'}.`
+                : 'Seluruh materi yang masih menunggu peninjauan akan dipindahkan ke reviewer tujuan yang dipilih di bawah ini.'}
             </p>
             <label className="block">
               <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                Pilih Reviewer Pengganti *
+                Reviewer Tujuan / Pengganti *
               </span>
               <SearchableSelect
                 name="targetReviewerNpk"
-                title="Pilih Reviewer Pengganti"
+                title="Pilih Reviewer Tujuan"
                 required
-                className={`${FIELD_CLASS} w-full mt-1`}
-                placeholder="Cari reviewer pengganti aktif..."
+                className={FIELD_CLASS}
+                placeholder="Cari nama atau NPK reviewer..."
                 options={activeReviewers
                   .filter((r) => r.employee_npk !== transferTarget.employee_npk)
                   .map((r) => ({
                     value: r.employee_npk,
-                    label: `${r.fullname} (${r.employee_npk})`
+                    label: `${r.fullname} (${r.employee_npk}) — ${r.active_reviews || 0} tugas aktif`
                   }))}
               />
             </label>
-            <div className="flex justify-end gap-2 border-t border-outline/40 pt-3 dark:border-slate-800">
+            <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-700/70">
               <Button type="button" variant="outline" disabled={busy} onClick={() => setTransferTarget(null)}>
                 Batal
               </Button>
-              <Button type="submit" variant="primary" disabled={busy} loading={busy} icon={<ArrowRightLeft className="size-3.5" />}>
+              <Button type="submit" loading={busy} disabled={busy} icon={<ArrowRightLeft className="h-4 w-4" />}>
                 {busy
                   ? 'Memproses...'
                   : transferTarget.pendingAction === 'deactivate'
@@ -1315,18 +1816,24 @@ export default function UsersPage() {
         )}
       </Modal>
 
-      {/* Modal Detail Pengguna */}
+      {/* ============================================================== */}
+      {/* MODAL 6: Detail Pengguna / Reviewer                            */}
+      {/* ============================================================== */}
       <Modal
         isOpen={Boolean(viewingUser)}
         onClose={() => setViewingUser(null)}
-        title="Detail Pengguna"
+        title="Detail Akun"
         subtitle="Informasi lengkap akun dan profil pengguna portal LMS."
         maxWidth="lg"
       >
         {viewingUser && (
           <div className="space-y-5">
             <div className="flex items-center gap-4 rounded-xl border border-outline/60 bg-surface-low/40 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-              <div className="grid size-14 shrink-0 place-items-center rounded-xl bg-primary/10 text-xl font-bold text-primary dark:bg-red-950/40 dark:text-red-300">
+              <div
+                className={`grid size-14 shrink-0 place-items-center rounded-xl text-xl font-bold ${
+                  ROLE_COLOR_STYLES[viewingUser.role]?.avatarBg || 'bg-primary/10 text-primary'
+                }`}
+              >
                 {viewingUser.fullname?.charAt(0)?.toUpperCase() || 'U'}
               </div>
               <div className="min-w-0 flex-1">
@@ -1340,6 +1847,11 @@ export default function UsersPage() {
                   <span className="rounded-md bg-surface-low px-2 py-0.5 text-xs font-medium text-muted dark:bg-slate-800 dark:text-slate-300">
                     {viewingUser.department || (viewingUser.role === 'student' ? 'Student' : 'Umum')}
                   </span>
+                  {viewingUser.position && (
+                    <span className="rounded-md bg-surface-low px-2 py-0.5 text-xs font-medium text-on-surface dark:bg-slate-800">
+                      {viewingUser.position}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -1359,14 +1871,25 @@ export default function UsersPage() {
                 </span>
               </div>
 
-              <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900">
-                <span className="text-muted block">Jabatan / Posisi</span>
-                <span className="font-semibold text-on-surface mt-0.5 block">
-                  {viewingUser.position || (viewingUser.role === 'student' ? 'Peserta Belajar' : 'Staf')}
-                </span>
-              </div>
+              {viewingUser.role === 'reviewer' && (
+                <>
+                  <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <span className="text-muted block">Tugas Review Aktif</span>
+                    <span className="font-bold text-primary mt-0.5 block text-sm">
+                      {Number(viewingUser.active_reviews || 0)} tugas
+                    </span>
+                  </div>
 
-              <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <span className="text-muted block">Total Materi Ditinjau</span>
+                    <span className="font-bold text-on-surface mt-0.5 block text-sm">
+                      {Number(viewingUser.total_reviews || 0)} materi
+                    </span>
+                  </div>
+                </>
+              )}
+
+              <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900 sm:col-span-2">
                 <span className="text-muted block">Terdaftar Pada</span>
                 <span className="font-semibold text-on-surface mt-0.5 block">
                   {viewingUser.created_at
@@ -1380,7 +1903,7 @@ export default function UsersPage() {
             </div>
 
             <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-800">
-              {canManageUserAccounts && (
+              {canManageUsers && (
                 <Button
                   type="button"
                   variant="outline"
@@ -1389,7 +1912,7 @@ export default function UsersPage() {
                   onClick={() => {
                     const u = viewingUser;
                     setViewingUser(null);
-                    setEditing(u);
+                    setEditTarget(u);
                     setEditRole(u.role);
                     setEditStatus(u.status);
                   }}

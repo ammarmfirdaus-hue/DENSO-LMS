@@ -168,9 +168,9 @@ function Application() {
           <Route path="certificates" element={['admin', 'teacher'].includes(String(session?.role || '').toLowerCase()) ? <CertificatesPage session={session} /> : <Navigate to={fallbackRoute || '/'} replace />} />
           <Route path="support-chat" element={String(session?.role || '').toLowerCase() === 'admin' ? <SupportChatPage /> : <Navigate to={fallbackRoute || '/'} replace />} />
           <Route path="enrollments" element={protect(['enrollments.view', 'enrollments.decide', 'enrollments.recommend'], <EnrollmentsPage />)} />
-          <Route path="reviewers" element={protect(['reviewers.view', 'reviewers.manage'], <ReviewersPage />)} />
+          <Route path="reviewers" element={<Navigate to="/users?role=reviewer" replace />} />
           <Route path="users" element={protect(['users.view', 'users.manage'], <UsersPage />)} />
-          <Route path="users/new" element={protect('users.manage', <CreateUserPage />)} />
+          <Route path="users/new" element={<Navigate to="/users?action=create-user#create-user" replace />} />
           <Route path="roles" element={protect('roles.manage', <RolesPage onPermissionsUpdated={refreshSession} />)} />
           <Route path="settings/api" element={protect('settings.api', <ApiSettingsPage />)} />
           <Route path="settings/backup" element={protect('settings.api', <BackupPage />)} />

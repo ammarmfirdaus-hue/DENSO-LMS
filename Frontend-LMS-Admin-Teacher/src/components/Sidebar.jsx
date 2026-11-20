@@ -114,31 +114,19 @@ const MENU_GROUPS = [
         ]
       },
       {
-        id: 'reviewers',
-        baseTo: '/reviewers',
-        Icon: ShieldCheck,
-        label: 'Kelola Reviewer',
-        permission: ['reviewers.view', 'reviewers.manage'],
-        children: [
-          { to: '/reviewers#reviewers-list', label: 'Semua Reviewer' },
-          { to: '/reviewers?status=active#reviewers-list', label: 'Reviewer Aktif' },
-          { to: '/reviewers?status=inactive#reviewers-list', label: 'Reviewer Nonaktif' },
-          { to: '/reviewers?action=create#create-reviewer', label: '+ Tambah Reviewer Baru', permission: 'reviewers.manage' }
-        ]
-      },
-      {
         id: 'users',
         baseTo: '/users',
         Icon: Users,
         label: 'Kelola Pengguna',
-        permission: ['users.view', 'users.manage'],
+        permission: ['users.view', 'users.manage', 'reviewers.view', 'reviewers.manage'],
         children: [
           { to: '/users#users-list', label: 'Semua Pengguna' },
+          { to: '/users?role=reviewer#users-list', label: 'Reviewer (HRD)' },
           { to: '/users?role=student#users-list', label: 'Daftar Student' },
           { to: '/users?role=teacher#users-list', label: 'Daftar Teacher' },
-          { to: '/users?role=reviewer#users-list', label: 'Daftar Reviewer' },
           { to: '/users?role=admin#users-list', label: 'Daftar Admin' },
-          { to: '/users/new', label: '+ Tambah Pengguna', permission: 'users.manage' }
+          { to: '/users?action=create-user#create-user', label: '+ Tambah Pengguna', permission: 'users.manage' },
+          { to: '/users?action=create-reviewer#create-reviewer', label: '+ Tambah Reviewer Baru', permission: ['reviewers.manage', 'users.manage'] }
         ]
       },
       {

@@ -15,7 +15,21 @@ router.get('/', requirePermission('users.view'), async (req, res, next) => {
   try {
     const students = await listStudentAccounts();
     const employees = req.user.role === 'admin'
-      ? (await pool.request().query(`SELECT employee_npk,fullname,email,role,status,department,position,phone_number,created_at FROM dbo.employee_accounts`)).recordset
+      ? (await pool.request().query(`
+          SELECT 
+            ea.employee_npk,
+            ea.fullname,
+            ea.email,
+            ea.role,
+            ea.status,
+            ea.department,
+            ea.position,
+            ea.phone_number,
+            ea.created_at,
+            ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk), 0) AS total_reviews,
+            ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk AND ms.status = 'pending_review'), 0) AS active_reviews
+          FROM dbo.employee_accounts ea
+        `)).recordset
       : [];
     const combined = [...employees, ...students].sort((a, b) => String(a.fullname).localeCompare(String(b.fullname)));
     const page = paginateCollection(req, combined);
@@ -29,6 +43,9 @@ const userUpdateSchema = z.object({
   role: z.enum(['student', 'admin', 'teacher', 'reviewer']),
   status: z.enum(['active', 'inactive']),
   password: z.union([z.string().min(12).max(200), z.literal('')]).optional().default(''),
+  department: z.string().trim().max(100).optional(),
+  position: z.string().trim().max(100).optional(),
+  phoneNumber: z.string().trim().max(30).optional(),
   sendEmail: z.boolean().optional().default(false),
   targetReviewerNpk: z.string().trim().min(1).max(50).optional()
 }).strict();
@@ -120,10 +137,21 @@ router.put('/:npk', requirePermission('users.manage'), async (req, res, next) =>
     const result = await pool.request().input('npk', sql.VarChar(50), npk.data)
       .input('name', sql.NVarChar(150), data.fullname).input('email', sql.NVarChar(254), data.email)
       .input('role', sql.VarChar(20), data.role).input('status', sql.VarChar(20), data.status)
+      .input('dept', sql.NVarChar(100), data.department !== undefined ? data.department : null)
+      .input('pos', sql.NVarChar(100), data.position !== undefined ? data.position : null)
+      .input('phone', sql.VarChar(30), data.phoneNumber !== undefined ? data.phoneNumber : null)
       .input('hasPassword', sql.Bit, Boolean(hash)).input('hash', sql.VarChar(255), hash)
-      .query(`UPDATE dbo.employee_accounts SET fullname=@name,email=@email,role=@role,status=@status,
-        password_hash=CASE WHEN @hasPassword=1 THEN @hash ELSE password_hash END,updated_at=SYSUTCDATETIME()
-        OUTPUT INSERTED.employee_npk,INSERTED.fullname,INSERTED.email,INSERTED.role,INSERTED.status
+      .query(`UPDATE dbo.employee_accounts SET
+        fullname=@name,
+        email=@email,
+        role=@role,
+        status=@status,
+        department=COALESCE(@dept, department),
+        position=COALESCE(@pos, position),
+        phone_number=COALESCE(@phone, phone_number),
+        password_hash=CASE WHEN @hasPassword=1 THEN @hash ELSE password_hash END,
+        updated_at=SYSUTCDATETIME()
+        OUTPUT INSERTED.employee_npk,INSERTED.fullname,INSERTED.email,INSERTED.role,INSERTED.status,INSERTED.department,INSERTED.position,INSERTED.phone_number
         WHERE employee_npk=@npk;`);
     const user = result.recordset[0];
     if (!user) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
@@ -183,9 +211,17 @@ router.delete('/:npk', requirePermission('users.manage'), async (req, res, next)
 });
 
 router.post('/', requirePermission('users.manage'), async (req, res, next) => {
-  const parsed = z.object({ npk: z.string().trim().min(1).max(50), fullname: z.string().trim().min(2).max(150),
-    email: z.string().trim().email().max(254), password: z.string().min(12).max(200), role: z.enum(['student','admin','teacher','reviewer']),
-    sendEmail: z.boolean().optional().default(false) }).safeParse(req.body);
+  const parsed = z.object({
+    npk: z.string().trim().min(1).max(50),
+    fullname: z.string().trim().min(2).max(150),
+    email: z.string().trim().email().max(254),
+    password: z.string().min(12).max(200),
+    role: z.enum(['student', 'admin', 'teacher', 'reviewer']),
+    department: z.string().trim().max(100).optional().default(''),
+    position: z.string().trim().max(100).optional().default(''),
+    phoneNumber: z.string().trim().max(30).optional().default(''),
+    sendEmail: z.boolean().optional().default(false)
+  }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Data akun tidak valid; kata sandi minimal 12 karakter.' } });
   try {
     const data = parsed.data;
@@ -197,7 +233,11 @@ router.post('/', requirePermission('users.manage'), async (req, res, next) => {
     }
     await pool.request().input('npk', sql.VarChar(50), data.npk).input('name', sql.NVarChar(150), data.fullname)
       .input('email', sql.NVarChar(254), data.email).input('hash', sql.VarChar(255), hash).input('role', sql.VarChar(20), data.role)
-      .query(`INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role) VALUES(@npk,@name,@email,@hash,@role)`);
+      .input('dept', sql.NVarChar(100), data.department || null)
+      .input('pos', sql.NVarChar(100), data.position || null)
+      .input('phone', sql.VarChar(30), data.phoneNumber || null)
+      .query(`INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,department,position,phone_number)
+              VALUES(@npk,@name,@email,@hash,@role,@dept,@pos,@phone)`);
     const email = data.sendEmail ? await sendCredentialsEmail(data) : { sent: false };
     res.status(201).json({ user: { npk: data.npk, fullname: data.fullname, email: data.email, role: data.role }, email });
   } catch (error) { if (error.number === 2627 || error.number === 2601 || error.code === 'ER_DUP_ENTRY') error.status = 409; next(error); }
