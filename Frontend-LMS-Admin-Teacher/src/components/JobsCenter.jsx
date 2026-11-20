@@ -95,6 +95,11 @@ export default function JobsCenter({ role }) {
     jobIdRef.current = jobId;
   }, [jobId]);
 
+  const currentJob = useMemo(() => {
+    if (Number(job?.job_id) === Number(jobId)) return job;
+    return jobs.find(item => Number(item.job_id) === Number(jobId)) || job;
+  }, [jobs, jobId, job]);
+
   useEffect(() => {
     if (!currentJob || activeStatuses.has(currentJob.status)) return undefined;
     const hasActiveOtherJob = jobs.some(j => activeStatuses.has(j.status));
@@ -105,11 +110,6 @@ export default function JobsCenter({ role }) {
     }, 6000);
     return () => clearTimeout(timer);
   }, [currentJob?.status, currentJob?.job_id, jobs]);
-
-  const currentJob = useMemo(() => {
-    if (Number(job?.job_id) === Number(jobId)) return job;
-    return jobs.find(item => Number(item.job_id) === Number(jobId)) || job;
-  }, [jobs, jobId, job]);
 
   async function refreshJobs(preferredJobId = null) {
     try {
