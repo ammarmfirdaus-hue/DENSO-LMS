@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  Clock,
   Download,
   ExternalLink,
   File,
@@ -416,6 +417,13 @@ export default function SubmissionPreviewModal({
                   Setujui Review
                 </Button>
               </>
+            )}
+
+            {!canReviewMaterial && submission.status === 'pending_review' && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
+                <Clock className="size-3.5" />
+                Menunggu keputusan reviewer ({submission.reviewer_name || submission.reviewer_email || 'Reviewer'})
+              </span>
             )}
 
             {(canPublishMaterial ?? isAdmin) && submission.status === 'approved' && (

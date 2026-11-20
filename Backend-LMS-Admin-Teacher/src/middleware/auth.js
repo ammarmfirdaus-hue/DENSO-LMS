@@ -38,7 +38,8 @@ async function authenticate(req, res, next) {
   const cookieToken = isStudentPortal
     ? (studentCookieToken || sharedCookieToken)
     : sharedCookieToken;
-  const tokens = [scheme === 'Bearer' ? token : '', cookieToken].filter(Boolean);
+  const queryToken = typeof req.query?.token === 'string' ? req.query.token : '';
+  const tokens = [scheme === 'Bearer' ? token : '', cookieToken, queryToken].filter(Boolean);
   if (!tokens.length) return res.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Silakan masuk kembali.' } });
   for (const candidate of tokens) {
     try {

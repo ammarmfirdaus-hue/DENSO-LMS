@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, API_BASE } from '../api/client';
+import { api, API_BASE, authToken } from '../api/client';
 
 const activeStatuses = new Set(['queued', 'running', 'stopping']);
 const statusLabels = {
@@ -44,12 +44,6 @@ function mergeJobSnapshot(previous, incoming) {
   if (!previous) return incoming;
   if (!incoming) return previous;
   if (Number(previous.job_id) !== Number(incoming.job_id)) return incoming;
-  const isIncomingSettled = !activeStatuses.has(incoming.status);
-  const isPreviousSettled = !activeStatuses.has(previous.status);
-  if (isIncomingSettled && !isPreviousSettled) return { ...previous, ...incoming };
-  const previousTime = Date.parse(previous.updated_at || '');
-  const incomingTime = Date.parse(incoming.updated_at || '');
-  if (Number.isFinite(previousTime) && Number.isFinite(incomingTime) && previousTime > incomingTime && !isIncomingSettled) return previous;
   return { ...previous, ...incoming };
 }
 
@@ -100,6 +94,17 @@ export default function JobsCenter({ role }) {
   useEffect(() => {
     jobIdRef.current = jobId;
   }, [jobId]);
+
+  useEffect(() => {
+    if (!currentJob || activeStatuses.has(currentJob.status)) return undefined;
+    const hasActiveOtherJob = jobs.some(j => activeStatuses.has(j.status));
+    if (hasActiveOtherJob) return undefined;
+    const timer = setTimeout(() => {
+      setHidden(true);
+      try { localStorage.removeItem('dls_active_job_id'); } catch {}
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [currentJob?.status, currentJob?.job_id, jobs]);
 
   const currentJob = useMemo(() => {
     if (Number(job?.job_id) === Number(jobId)) return job;
@@ -224,7 +229,9 @@ export default function JobsCenter({ role }) {
 
     let stream = null;
     try {
-      stream = new EventSource(`${API_BASE}/jobs/${jobId}/stream`, { withCredentials: true });
+      const token = authToken.get();
+      const streamUrl = `${API_BASE}/jobs/${jobId}/stream${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+      stream = new EventSource(streamUrl, { withCredentials: true });
       stream.addEventListener('progress', event => {
         try {
           const value = JSON.parse(event.data);
@@ -506,7 +513,19 @@ export default function JobsCenter({ role }) {
         {['stopped', 'failed'].includes(currentJob.status) && currentJob.processed_items < currentJob.total_items && <button type="button" data-dls-action-ignore="true" disabled={busy} onClick={() => control('resume')} title="Lanjutkan antrean" aria-label="Lanjutkan antrean" className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary disabled:opacity-50 transition"><span className="material-symbol text-xs">play_arrow</span></button>}
         {isActive && <button type="button" data-dls-action-ignore="true" disabled={busy || currentJob.status === 'stopping'} onClick={() => control('stop')} title="Hentikan antrean" aria-label="Hentikan antrean" className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary disabled:opacity-50 transition"><span className="material-symbol text-xs">stop</span></button>}
         <button type="button" data-dls-action-ignore="true" onClick={() => setExpanded(value => !value)} title={expanded ? 'Ciutkan progress' : 'Tampilkan progress'} aria-label={expanded ? 'Ciutkan progress' : 'Tampilkan progress'} className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition"><span className="material-symbol text-xs">{expanded ? 'expand_more' : 'expand_less'}</span></button>
-        <button type="button" data-dls-action-ignore="true" onClick={() => setHidden(true)} title="Sembunyikan antrean" aria-label="Sembunyikan modal antrean" className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition"><span className="material-symbol text-xs" aria-hidden="true">visibility_off</span></button>
+        <button
+          type="button"
+          data-dls-action-ignore="true"
+          onClick={() => {
+            try { localStorage.removeItem('dls_active_job_id'); } catch {}
+            setHidden(true);
+          }}
+          title="Tutup antrean"
+          aria-label="Tutup modal antrean"
+          className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition"
+        >
+          <span className="material-symbol text-xs" aria-hidden="true">close</span>
+        </button>
       </div>
     </div>
 

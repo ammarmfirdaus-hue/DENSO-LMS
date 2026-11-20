@@ -69,13 +69,13 @@ function registerUserJobHandler(register) {
         throw new Error('Akun Student tidak ditemukan.');
       }
       const tx = new sql.Transaction(pool);
-      await tx.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+      await tx.begin(sql.ISOLATION_LEVEL.READ_COMMITTED);
       try {
         const target = await new sql.Request(tx).input('npk', sql.VarChar(50), npk)
-          .query(`SELECT role,status FROM dbo.employee_accounts WITH (UPDLOCK,HOLDLOCK) WHERE employee_npk=@npk`);
+          .query(`SELECT role,status FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE employee_npk=@npk`);
         if (!target.recordset.length) { await tx.rollback(); throw new Error('Pengguna tidak ditemukan atau sudah tidak aktif.'); }
         if (target.recordset[0].role === 'admin' && target.recordset[0].status === 'active') {
-          const admins = await new sql.Request(tx).query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WITH (UPDLOCK,HOLDLOCK) WHERE role='admin' AND status='active'`);
+          const admins = await new sql.Request(tx).query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE role='admin' AND status='active'`);
           if (admins.recordset[0].total <= 1) { await tx.rollback(); throw new Error('Admin aktif terakhir tidak dapat dinonaktifkan.'); }
         }
         if (target.recordset[0].role === 'reviewer') {

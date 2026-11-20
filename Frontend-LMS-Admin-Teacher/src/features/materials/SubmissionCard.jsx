@@ -5,6 +5,7 @@ import {
   BookOpen,
   Camera,
   CheckCircle2,
+  Clock,
   Eye,
   File,
   FileBadge,
@@ -226,7 +227,7 @@ export default function SubmissionCard({
   const [reviewerEmail, setReviewerEmail] = useState('');
   const allowSendReview = canSendToReviewer ?? isAdmin;
   const allowPublish = canPublishMaterial ?? isAdmin;
-  const allowReview = Boolean(canReviewMaterial);
+  const allowReview = Boolean(currentUser?.role === 'reviewer' && canReviewMaterial);
   const allowDeleteAll = canDeleteAll ?? isAdmin;
   const isSubmitter = item.submitted_by === currentUser?.npk;
   const canTeacherEdit = !allowSendReview && isSubmitter && item.status === 'rejected';
@@ -481,6 +482,13 @@ export default function SubmissionCard({
                   Tolak Review
                 </Button>
               </>
+            )}
+
+            {!allowReview && item.status === 'pending_review' && (
+              <div className="col-span-2 flex items-center justify-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
+                <Clock className="size-3.5" />
+                <span>Menunggu keputusan reviewer</span>
+              </div>
             )}
 
             {allowPublish && item.status === 'approved' && (

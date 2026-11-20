@@ -68,7 +68,7 @@ export default function MaterialsPage() {
   const isAdmin = user?.role === 'admin';
   const canSubmitMaterial = hasPermission(user, 'materials.submit');
   const canSendToReviewer = hasPermission(user, 'materials.send_to_reviewer');
-  const canReviewMaterial = hasPermission(user, 'materials.review');
+  const canReviewMaterial = user?.role === 'reviewer' && hasPermission(user, 'materials.review');
   const canPublishMaterial = hasPermission(user, 'materials.publish');
   const canDeleteMaterial = hasPermission(user, 'materials.delete');
   const canBulkManage = isAdmin || canSendToReviewer || canPublishMaterial;
