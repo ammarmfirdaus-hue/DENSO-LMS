@@ -52,10 +52,11 @@ export default function ReviewersPage() {
   async function load() {
     try {
       const result = await api('/reviewers');
-      setReviewers(result.reviewers || []);
+      setReviewers(Array.isArray(result?.reviewers) ? result.reviewers : []);
       setError('');
     } catch (e) {
-      setError(e.message);
+      setError(e.message || 'Gagal memuat daftar reviewer.');
+      setReviewers([]);
       showAlert.error('Gagal Memuat Daftar Reviewer', e.message);
     } finally {
       setLoading(false);
@@ -82,29 +83,30 @@ export default function ReviewersPage() {
 
   const filteredReviewers = useMemo(() => {
     const keyword = search.trim().toLowerCase();
-    return reviewers.filter((r) => {
+    return (reviewers || []).filter((r) => {
+      if (!r) return false;
       const matchStatus = statusFilter === 'all' || r.status === statusFilter;
-      const term = `${r.fullname} ${r.employee_npk} ${r.email} ${r.department || ''} ${r.position || ''} ${r.phone_number || ''}`.toLowerCase();
+      const term = `${r.fullname || ''} ${r.employee_npk || ''} ${r.email || ''} ${r.department || ''} ${r.position || ''} ${r.phone_number || ''}`.toLowerCase();
       return matchStatus && (!keyword || term.includes(keyword));
     });
   }, [reviewers, statusFilter, search]);
 
   const page = usePagination(filteredReviewers, 10);
   const eligibleReviewers = useMemo(
-    () => filteredReviewers.filter((reviewer) => reviewer.status === 'active' && Number(reviewer.active_reviews) === 0),
+    () => filteredReviewers.filter((reviewer) => reviewer?.status === 'active' && Number(reviewer?.active_reviews || 0) === 0),
     [filteredReviewers]
   );
   const selectedEligibleReviewers = useMemo(
-    () => eligibleReviewers.filter((reviewer) => selectedReviewers.has(String(reviewer.employee_npk))),
+    () => eligibleReviewers.filter((reviewer) => selectedReviewers.has(String(reviewer?.employee_npk))),
     [eligibleReviewers, selectedReviewers]
   );
 
   const summary = useMemo(
     () => ({
-      total: reviewers.length,
-      active: reviewers.filter((r) => r.status === 'active').length,
-      inactive: reviewers.filter((r) => r.status === 'inactive').length,
-      totalReviews: reviewers.reduce((sum, r) => sum + (Number(r.total_reviews) || 0), 0)
+      total: (reviewers || []).length,
+      active: (reviewers || []).filter((r) => r?.status === 'active').length,
+      inactive: (reviewers || []).filter((r) => r?.status === 'inactive').length,
+      totalReviews: (reviewers || []).reduce((sum, r) => sum + (Number(r?.total_reviews) || 0), 0)
     }),
     [reviewers]
   );

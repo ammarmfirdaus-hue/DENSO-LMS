@@ -25,13 +25,14 @@ function paginationMiddleware(req, res, next) {
 }
 
 function paginateCollection(req, rows) {
-  if (!req.pagination?.enabled) return { data: rows, pagination: null };
-  const total = rows.length;
+  const safeRows = Array.isArray(rows) ? rows : [];
+  if (!req?.pagination?.enabled) return { data: safeRows, pagination: null };
+  const total = safeRows.length;
   const totalPages = Math.max(1, Math.ceil(total / req.pagination.limit));
   const page = Math.min(req.pagination.page, totalPages);
   const startIndex = (page - 1) * req.pagination.limit;
   return {
-    data: rows.slice(startIndex, startIndex + req.pagination.limit),
+    data: safeRows.slice(startIndex, startIndex + req.pagination.limit),
     pagination: {
       page,
       limit: req.pagination.limit,

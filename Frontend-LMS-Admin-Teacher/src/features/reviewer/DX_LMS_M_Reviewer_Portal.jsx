@@ -17,6 +17,7 @@ import StatusBadge from '../../components/StatusBadge';
 import showAlert from '../../utils/alert';
 
 const REVIEW_TOKEN_KEY = 'dls_reviewer_portal_token';
+const REVIEW_INFO_KEY = 'dls_reviewer_portal_info';
 let consumeLinkKey = '';
 let consumeLinkPromise = null;
 
@@ -41,7 +42,14 @@ export default function ReviewerPortalPage() {
   const { token: linkToken } = useParams();
   const navigate = useNavigate();
   const [sessionToken, setSessionToken] = useState(() => sessionStorage.getItem(REVIEW_TOKEN_KEY));
-  const [reviewer, setReviewer] = useState(null);
+  const [reviewer, setReviewer] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem(REVIEW_INFO_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [items, setItems] = useState([]);
   const [selected, setSelected] = useState(null);
   const [fileUrl, setFileUrl] = useState('');
@@ -69,8 +77,11 @@ export default function ReviewerPortalPage() {
         const result = await consumeLinkPromise;
         if (!active) return;
         sessionStorage.setItem(REVIEW_TOKEN_KEY, result.token);
+        if (result.reviewer) {
+          sessionStorage.setItem(REVIEW_INFO_KEY, JSON.stringify(result.reviewer));
+          setReviewer(result.reviewer);
+        }
         setSessionToken(result.token);
-        setReviewer(result.reviewer);
         navigate('/review', { replace: true });
       } catch (e) {
         if (active) {
@@ -176,6 +187,7 @@ export default function ReviewerPortalPage() {
   function endSession() {
     previewRequest.current += 1;
     sessionStorage.removeItem(REVIEW_TOKEN_KEY);
+    sessionStorage.removeItem(REVIEW_INFO_KEY);
     setSessionToken(null);
     setReviewer(null);
     setSelected(null);

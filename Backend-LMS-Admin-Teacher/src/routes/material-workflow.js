@@ -62,11 +62,11 @@ function isReviewSession(req) {
   return req.user?.role === 'reviewer' && req.user?.scope === 'reviewer_portal';
 }
 
-router.get('/reviewers', authenticate, requirePermission('reviewers.view', 'materials.send_to_reviewer'), async (_req, res, next) => {
+router.get('/reviewers', authenticate, requirePermission('reviewers.view', 'reviewers.manage', 'materials.send_to_reviewer'), async (_req, res, next) => {
   try {
     const result = await pool.request().query(`SELECT employee_npk,fullname,email,department,position,phone_number FROM dbo.employee_accounts
       WHERE role='reviewer' AND status='active' ORDER BY fullname`);
-    res.json({ reviewers: result.recordset });
+    res.json({ reviewers: Array.isArray(result?.recordset) ? result.recordset : [] });
   } catch (error) { next(error); }
 });
 
@@ -179,11 +179,12 @@ router.get('/submissions', authenticate, requirePermission('materials.view', 'ma
       LEFT JOIN dbo.employee_accounts reviewer ON reviewer.employee_npk=ms.reviewer_npk
       WHERE (@isAdmin=1 OR ms.submitted_by=@npk OR (@isReviewer=1 AND (ms.reviewer_npk=@npk OR ms.status='pending_review')))
       ORDER BY ms.created_at DESC`);
-    const page = paginateCollection(req, result.recordset.map(item => ({
+    const records = Array.isArray(result?.recordset) ? result.recordset : [];
+    const page = paginateCollection(req, records.map(item => ({
       ...item,
-      course_public_id: encodePublicId('course', item.course_id)
+      course_public_id: item.course_id ? encodePublicId('course', item.course_id) : null
     })));
-    res.json({ submissions: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
+    res.json({ submissions: page.data || [], ...(page.pagination ? { pagination: page.pagination } : {}) });
   } catch (error) { next(error); }
 });
 
@@ -507,17 +508,18 @@ router.get('/reviewer/submissions', authenticate, requirePermission('materials.r
   try {
     const canWideReview = req.user.role === 'admin' || !isReviewSession(req);
     const result = await pool.request()
-      .input('npk', sql.VarChar(50), req.user.sub)
+      .input('npk', sql.VarChar(50), req.user.sub || '')
       .input('wide', sql.Bit, canWideReview ? 1 : 0)
       .query(`SELECT ms.submission_id,ms.title,ms.material_type,ms.content,ms.original_file_name,ms.status,
         ms.reviewer_comment,ms.created_at,c.course_code,c.title AS course_title,s.title AS session_title,
         submitter.fullname AS submitter_name
         FROM dbo.material_submissions ms JOIN dbo.course_sessions s ON s.session_id=ms.session_id
-        JOIN dbo.courses c ON c.course_id=s.course_id JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
+        JOIN dbo.courses c ON c.course_id=s.course_id LEFT JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
         WHERE ms.reviewer_npk=@npk OR (@wide=1 AND ms.status='pending_review')
         ORDER BY CASE WHEN ms.status='pending_review' THEN 0 ELSE 1 END,ms.created_at DESC`);
-    const page = paginateCollection(req, result.recordset);
-    res.json({ submissions: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
+    const records = Array.isArray(result?.recordset) ? result.recordset : [];
+    const page = paginateCollection(req, records);
+    res.json({ submissions: page.data || [], ...(page.pagination ? { pagination: page.pagination } : {}) });
   } catch (error) { next(error); }
 });
 
@@ -526,13 +528,13 @@ router.get('/reviewer/submissions/:id', authenticate, requirePermission('materia
   if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID materi tidak valid.' } });
   try {
     const canWideReview = req.user.role === 'admin' || !isReviewSession(req);
-    const result = await pool.request().input('id', sql.BigInt, id.data).input('npk', sql.VarChar(50), req.user.sub)
+    const result = await pool.request().input('id', sql.BigInt, id.data).input('npk', sql.VarChar(50), req.user.sub || '')
       .input('wide', sql.Bit, canWideReview ? 1 : 0)
       .query(`SELECT ms.submission_id,ms.title,ms.material_type,ms.content,ms.file_path,ms.original_file_name,ms.status,
         ms.reviewer_comment,ms.created_at,c.course_code,c.title AS course_title,s.title AS session_title,
         submitter.fullname AS submitter_name
         FROM dbo.material_submissions ms JOIN dbo.course_sessions s ON s.session_id=ms.session_id
-        JOIN dbo.courses c ON c.course_id=s.course_id JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
+        JOIN dbo.courses c ON c.course_id=s.course_id LEFT JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
         WHERE ms.submission_id=@id AND (ms.reviewer_npk=@npk OR @wide=1)`);
     if (!result.recordset[0]) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Materi tidak ditemukan.' } });
     const submission = result.recordset[0];

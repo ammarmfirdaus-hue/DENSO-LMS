@@ -17,7 +17,7 @@ router.use(authenticate);
  * GET /api/v1/reviewers
  * Mengambil seluruh daftar reviewer beserta statistik review aktif.
  */
-router.get('/', requirePermission('reviewers.view'), async (req, res, next) => {
+router.get('/', requirePermission('reviewers.view', 'reviewers.manage'), async (req, res, next) => {
   try {
     const result = await pool.request().query(`
       SELECT 
@@ -31,16 +31,17 @@ router.get('/', requirePermission('reviewers.view'), async (req, res, next) => {
         ea.status,
         ea.created_at,
         ea.updated_at,
-        (SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk) AS total_reviews,
-        (SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk AND ms.status = 'pending_review') AS active_reviews
+        ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk), 0) AS total_reviews,
+        ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk AND ms.status = 'pending_review'), 0) AS active_reviews
       FROM dbo.employee_accounts ea
       WHERE ea.role = 'reviewer'
       ORDER BY ea.status ASC, ea.fullname ASC
     `);
 
-    const page = paginateCollection(req, result.recordset);
+    const recordset = Array.isArray(result?.recordset) ? result.recordset : [];
+    const page = paginateCollection(req, recordset);
     res.json({
-      reviewers: page.data,
+      reviewers: page.data || [],
       ...(page.pagination ? { pagination: page.pagination } : {})
     });
   } catch (error) {

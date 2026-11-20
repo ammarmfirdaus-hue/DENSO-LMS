@@ -48,7 +48,7 @@ router.get('/menu-badges', async (req, res, next) => {
       } else if (isReviewer) {
         const matRes = await pool.request()
           .input('npk', sql.VarChar(50), npk)
-          .query(`SELECT COUNT_BIG(*) AS count FROM dbo.material_submissions WITH (NOLOCK) WHERE status = 'pending_reviewer' AND reviewer_npk = @npk`);
+          .query(`SELECT COUNT_BIG(*) AS count FROM dbo.material_submissions WITH (NOLOCK) WHERE status = 'pending_review' AND reviewer_npk = @npk`);
         const matCount = Number(matRes.recordset[0]?.count || 0);
         if (matCount > 0) badges['materials'] = matCount > 99 ? '99+' : matCount;
       }
