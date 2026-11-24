@@ -184,12 +184,15 @@ test('Student SSO cookie opens every registered page without server errors', { s
     }).toString();
     const forumPage = await fetch(forumPageUrl, { headers: { Cookie: cookie }, redirect: 'manual' });
     assert.equal(forumPage.status, 200, 'Student can open the discussion form for a session from Course detail');
+    const forumPageHtml = await forumPage.text();
+    const apiCourseCode = forumPageHtml.match(/data-course-code="([^"]+)"/)?.[1] || forumCourse;
+    const apiSessionCode = forumPageHtml.match(/data-session-code="([^"]+)"/)?.[1] || forumSession;
 
-    const forumStatus = await apiRequest(`/forum/courses/${encodeURIComponent(forumCourse)}/sessions/${encodeURIComponent(forumSession)}`, studentToken);
+    const forumStatus = await apiRequest(`/forum/courses/${encodeURIComponent(apiCourseCode)}/sessions/${encodeURIComponent(apiSessionCode)}`, studentToken);
     assert.equal(forumStatus.status, 200, JSON.stringify(forumStatus.body.error || {}));
     assert.equal(typeof forumStatus.body.isOpen, 'boolean', 'forum status endpoint returns an explicit open/closed state');
 
-    const forumCreate = await apiRequest(`/forum/courses/${encodeURIComponent(forumCourse)}/sessions/${encodeURIComponent(forumSession)}/threads`, studentToken, {
+    const forumCreate = await apiRequest(`/forum/courses/${encodeURIComponent(apiCourseCode)}/sessions/${encodeURIComponent(apiSessionCode)}/threads`, studentToken, {
       method: 'POST', headers: { Origin: appUrl, 'Content-Type': 'application/json' }, body: '{}'
     });
     assert.equal(forumCreate.status, 400, 'discussion endpoint is reachable and rejects an empty form before writes');
