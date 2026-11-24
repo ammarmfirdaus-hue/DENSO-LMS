@@ -87,6 +87,7 @@ function startAppSession(): void
     ini_set('session.use_trans_sid', '0');
     ini_set('session.cookie_httponly', '1');
     ini_set('session.cookie_samesite', 'Lax');
+    ini_set('session.gc_maxlifetime', '259200');
     session_name(SESSION_NAME);
     session_set_cookie_params([
         'httponly' => true,
@@ -202,7 +203,7 @@ function setSsoBrowserCookie(string $token, bool $rememberMe = false): void
     if (!preg_match('/^[A-Za-z0-9_-]{3,64}$/', $cookieName)) return;
     $claims = verifySsoToken($token);
     $isTeacherMode = ($claims['mode'] ?? '') === 'teacher_student';
-    $maxAge = $isTeacherMode ? 1800 : ($rememberMe ? 30 * 86400 : 28800);
+    $maxAge = $isTeacherMode ? 1800 : ($rememberMe ? 3 * 86400 : 28800);
     $options = [
         'expires' => time() + $maxAge,
         'path' => '/',
@@ -242,8 +243,9 @@ function clearSsoBrowserCookie(): void
  * Menginisialisasi variabel sesi $_SESSION untuk student yang berhasil masuk.
  *
  * @param array $claims Klaim payload terverifikasi dari token JWT.
+ * @param bool $rememberMe Apakah opsi Ingat Saya aktif (memperpanjang sesi hingga 3 hari).
  */
-function createStudentSession(array $claims): void
+function createStudentSession(array $claims, bool $rememberMe = false): void
 {
     startAppSession();
     session_regenerate_id(true);
@@ -253,6 +255,7 @@ function createStudentSession(array $claims): void
     $_SESSION['role'] = 'student';
     $_SESSION['sso_mode'] = (string) ($claims['mode'] ?? '');
     $_SESSION['user'] = ['npk' => $_SESSION['student_npk'], 'name' => $_SESSION['student_name'], 'role' => 'student', 'mode' => $_SESSION['sso_mode']];
+    $_SESSION['remember_me'] = $rememberMe;
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     $_SESSION['_last_activity'] = time();
     $_SESSION['_session_created'] = time();
@@ -267,12 +270,20 @@ function requireStudent(): void
 {
     startAppSession();
     $now = time();
-    $inactivityLimit = 1800; // 30 minutes
-    $isTimedOut = isset($_SESSION['_last_activity']) && ($now - (int) $_SESSION['_last_activity']) > $inactivityLimit;
-    $isFingerprintTampered = isset($_SESSION['_fingerprint']) && !hash_equals((string) $_SESSION['_fingerprint'], hash_hmac('sha256', (string) ($_SERVER['HTTP_USER_AGENT'] ?? 'none'), SSO_JWT_SECRET));
 
     $claims = verifySsoToken(readStudentSsoToken());
     $identity = $claims && ($claims['role'] ?? '') === 'student' ? ssoStudentAccountState($claims) : null;
+
+    // Jika sesi PHP kosong namun token SSO masih berlaku (misal saat browser dibuka kembali dengan Ingat Saya aktif),
+    // pulihkan sesi secara otomatis tanpa memaksa login ulang.
+    if (empty($_SESSION['student_id']) && $claims && ($claims['role'] ?? '') === 'student' && $identity) {
+        createStudentSession($claims, true);
+    }
+
+    $isRememberMe = !empty($_SESSION['remember_me']);
+    $inactivityLimit = $isRememberMe ? (3 * 86400) : 1800; // 3 hari saat Ingat Saya aktif, 30 menit sesi reguler
+    $isTimedOut = isset($_SESSION['_last_activity']) && ($now - (int) $_SESSION['_last_activity']) > $inactivityLimit;
+    $isFingerprintTampered = isset($_SESSION['_fingerprint']) && !hash_equals((string) $_SESSION['_fingerprint'], hash_hmac('sha256', (string) ($_SERVER['HTTP_USER_AGENT'] ?? 'none'), SSO_JWT_SECRET));
     $promotedToTeacher = $identity === null && $claims && ($claims['role'] ?? '') === 'student'
         && ($claims['mode'] ?? '') !== 'teacher_student'
         && (int) ($claims['student_id'] ?? 0) > 0;

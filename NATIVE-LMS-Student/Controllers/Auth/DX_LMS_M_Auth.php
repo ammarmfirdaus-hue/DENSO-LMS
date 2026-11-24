@@ -13,7 +13,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         }
         $claims = verifySsoToken(readStudentSsoToken());
         if ($claims && ($claims['role'] ?? '') === 'student' && isSsoStudentIdentityActive($claims)) {
-            createStudentSession($claims);
+            createStudentSession($claims, true);
             header('Location: /?route=/student', true, 303);
             exit;
         }
@@ -99,10 +99,10 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         }
         $pdo->prepare('UPDATE login_rate_limits SET attempts=0,locked_until=NULL,window_started_at=UTC_TIMESTAMP() WHERE ip_hash=:ip')->execute(['ip' => $ipHash]);
         setSsoBrowserCookie($ssoToken, $rememberMe);
-        createStudentSession($claims);
+        createStudentSession($claims, $rememberMe);
         if ($rememberMe && session_id() !== '') {
             setcookie(session_name(), session_id(), [
-                'expires' => time() + (30 * 86400),
+                'expires' => time() + (3 * 86400),
                 'path' => '/',
                 'secure' => APP_ENV === 'production',
                 'httponly' => true,
