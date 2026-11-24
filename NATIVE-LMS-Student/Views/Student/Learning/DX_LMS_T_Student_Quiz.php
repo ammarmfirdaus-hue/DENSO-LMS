@@ -90,7 +90,7 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
     </header>
 
     <main class="dls-main dls-quiz-main flex-1 w-full bg-surface-container-low p-container-margin">
-        <div class="w-full max-w-3xl mx-auto mt-[18px] mb-[24px]">
+        <div class="w-full max-w-none mt-[18px] mb-[24px]">
             <?php if ($isRealCourseQuiz): ?>
             <div class="fd-card-elevated mb-[18px] rounded-[12px] bg-white p-[18px] shadow-[0_4px_12px_rgba(0,0,0,0.12)] sm:p-[24px]">
                 <div class="flex items-start gap-[12px]"><span class="material-symbols-outlined shrink-0 text-[32px] text-[#DC2626]">quiz</span><div class="min-w-0"><p class="inline-block rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#525252]"><?= e($course['title']) ?></p><h2 class="fd-h2 mt-[6px] text-[#171717]"><?= e($realQuiz['title'] ?? 'Quiz Course') ?></h2><p class="mt-[6px] text-[14px] leading-[22px] text-[#525252]"><?= e($realQuiz['description'] ?? '') ?></p></div></div>

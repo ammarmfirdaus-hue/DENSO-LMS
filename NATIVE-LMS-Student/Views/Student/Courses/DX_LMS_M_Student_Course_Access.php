@@ -17,7 +17,7 @@ $isRejected = $accessStatus === 'rejected';
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
     <main data-student-access-page class="dls-main-sub flex w-full min-w-0 flex-1 flex-col">
-      <div class="dls-access-layout mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-[18px]">
+      <div class="dls-access-layout flex w-full max-w-none min-w-0 flex-col gap-[18px]">
         <a href="?route=/student/courses" class="fd-btn fd-btn-ghost fd-btn-sm w-fit max-w-full rounded-full text-[13px] font-semibold text-[#525252] hover:text-[#171717]"><span class="material-symbols-outlined shrink-0" aria-hidden="true">arrow_back</span><span>Kembali ke My Course</span></a>
         <article class="fd-card-elevated min-w-0 overflow-hidden rounded-[12px] bg-white shadow-[0_4px_12px_rgba(0,0,0,0.12)]">
             <div class="fd-on-dark relative overflow-hidden bg-[#171717] px-[18px] py-[24px] text-white sm:px-[24px]" style="background-image: radial-gradient(circle at 88% 18%, rgba(220,38,38,0.28), transparent 52%), linear-gradient(135deg, #262626 0%, #171717 100%);">
@@ -42,7 +42,7 @@ $isRejected = $accessStatus === 'rejected';
                     <div class="min-w-0 flex-1">
                         <p class="inline-block rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/80"><?= e((string) ($course['category'] ?? 'Course')) ?> · Akses Course</p>
                         <h1 class="fd-h1 mt-[8px] text-[24px] font-bold leading-[30px] text-white sm:text-[28px] sm:leading-[34px]"><?= e((string) ($course['title'] ?? 'Course')) ?></h1>
-                        <?php if (!empty($course['description'])): ?><p class="mt-[8px] max-w-3xl whitespace-pre-wrap text-[14px] leading-[22px] text-white/80"><?= e((string) $course['description']) ?></p><?php endif; ?>
+                        <?php if (!empty($course['description'])): ?><p class="mt-[8px] max-w-none whitespace-pre-wrap text-[14px] leading-[22px] text-white/80"><?= e((string) $course['description']) ?></p><?php endif; ?>
                     </div>
                 </div>
             </div>

@@ -323,7 +323,7 @@ export default function ReviewerPortalPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="w-full max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.05em] text-primary">VALIDASI KONTEN</p>
@@ -348,7 +348,7 @@ export default function ReviewerPortalPage() {
           </p>
         )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(320px,370px)_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(380px,440px)_minmax(0,1fr)]">
           <section className={`${listOrder} dls-card-surface min-w-0 overflow-hidden rounded-xl`}>
             <div className="border-b border-outline p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.05em] text-muted">Antrean Review</p>

@@ -41,7 +41,7 @@ $active_tab = 'profil'; ?>
         include APP_ROOT . '/includes/components/DX_LMS_M_Workspace_Topbar.php';
         ?>
 
-        <div class="w-full max-w-4xl mx-auto flex flex-col gap-5">
+        <div class="w-full max-w-none flex flex-col gap-5">
 
             <!-- Top Profile Card -->
             <section class="lms-card bg-surface rounded-2xl overflow-hidden">

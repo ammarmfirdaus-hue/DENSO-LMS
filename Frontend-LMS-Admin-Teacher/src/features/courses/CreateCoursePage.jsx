@@ -87,7 +87,7 @@ export default function CreateCoursePage() {
   if (!canCreateCourse) return null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="w-full max-w-none space-y-6">
       <PageHeader
         eyebrow="Manajemen Pembelajaran"
         title="Buat Course Baru"

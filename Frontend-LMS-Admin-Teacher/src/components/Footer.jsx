@@ -57,7 +57,7 @@ export default function Footer() {
 
   return (
     <footer className="mt-16 border-t border-outline/60 bg-surface-lowest text-muted transition-colors dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-400">
-      <div className="mx-auto w-full max-w-[1400px] px-4 py-10 sm:px-6 lg:px-8 space-y-8">
+      <div className="w-full max-w-none px-4 py-10 sm:px-6 lg:px-8 2xl:px-10 space-y-8">
         <div className="grid gap-8 lg:grid-cols-12">
           {/* Kolom 1: Profil Perusahaan DENSO (4 Kolom) */}
           <div className="space-y-3 lg:col-span-4">
@@ -71,7 +71,7 @@ export default function Footer() {
               </span>
             </div>
 
-            <p className="max-w-sm text-xs leading-relaxed text-muted dark:text-slate-400">
+            <p className="max-w-md text-xs leading-relaxed text-muted dark:text-slate-400">
               Platform pembelajaran digital karyawan PT DENSO INDONESIA untuk pengembangan kompetensi teknis dan standar industri manufaktur.
             </p>
 

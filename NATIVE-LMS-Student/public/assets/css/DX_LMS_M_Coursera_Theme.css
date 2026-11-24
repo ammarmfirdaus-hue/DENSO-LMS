@@ -975,7 +975,7 @@ main .dls-course-hero > div:last-child {
 }
 
 main .dls-course-hero h2 {
-    max-width: 900px;
+    max-width: 100%;
     margin-bottom: 20px !important;
     color: #fff !important;
     font-size: clamp(28px, 4vw, 48px) !important;
@@ -986,7 +986,7 @@ main .dls-course-hero h2 {
 }
 
 main .dls-course-hero > div:last-child > div {
-    max-width: 600px;
+    max-width: 100%;
 }
 
 main .dls-course-hero > div:last-child > div > div:first-child {
@@ -1021,7 +1021,7 @@ main .dls-course-summary h3 {
 }
 
 main .dls-course-summary p {
-    max-width: 1000px;
+    max-width: 100%;
     color: var(--crs-text-muted) !important;
     font-size: 14px;
     line-height: 1.75;

@@ -293,7 +293,8 @@ body.dls-fullscreen-quiz main.dls-quiz-main {
 }
 
 .dls-content-wrap {
-  max-width: 1200px;
+  max-width: none;
+  width: 100%;
   margin: 0 auto;
 }
 

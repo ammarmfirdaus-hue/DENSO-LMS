@@ -26,7 +26,7 @@ export default function PageHeader({
           {badge && <div className="shrink-0">{badge}</div>}
         </div>
         {description && (
-          <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted">
+          <p className="mt-1.5 max-w-5xl text-sm leading-relaxed text-muted">
             {description}
           </p>
         )}

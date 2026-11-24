@@ -104,8 +104,8 @@ if (!function_exists('formatMonthYear')) {
     <!-- Main Content -->
     <main class="dls-main flex-1 px-container-margin py-5 flex flex-col gap-5 pb-32 mt-14 lg:ml-[240px] lg:w-[calc(100%-240px)]">
 
-        <!-- Max width container for larger screens -->
-        <div class="max-w-[900px] w-full mx-auto flex flex-col gap-5">
+        <!-- Fluid full-width container across all screens -->
+        <div class="w-full max-w-none flex flex-col gap-5">
 
             <!-- ===== SECTION 1: PROFILE HEADER ===== -->
             <section class="relative bg-surface-container-lowest rounded-2xl overflow-hidden shadow-[0_4px_24px_0_rgba(0,0,0,0.06)] border border-outline-variant/40">

@@ -269,7 +269,7 @@ export default function HelpCenterPage() {
 
       {/* Hero Search Bar */}
       <div className="dls-card-surface rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-surface-low to-surface-lowest border border-outline/60 dark:from-slate-900 dark:to-slate-950">
-        <div className="max-w-2xl mx-auto text-center space-y-3">
+        <div className="max-w-4xl mx-auto text-center space-y-3">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
             <HelpCircle className="size-3.5" /> Bantuan &amp; Dokumentasi
           </span>

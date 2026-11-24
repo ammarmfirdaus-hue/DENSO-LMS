@@ -432,7 +432,7 @@ export default function CoursesPage() {
         />
 
         {filteredCourses.length ? (
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {coursePage.pagedItems.map((course) => (
               <article
                 key={course.course_id}

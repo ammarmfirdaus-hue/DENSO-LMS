@@ -14,7 +14,7 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Header.php'; ?>
 
     <main class="dls-main min-w-0 px-4 pb-24 pt-20 lg:ml-[240px] lg:px-8 lg:pb-10">
-        <div class="mx-auto min-w-0 max-w-5xl">
+        <div class="w-full min-w-0 max-w-none">
             <?php
             $topbar_title = 'Notifikasi';
             $topbar_subtitle = 'Pengumuman dan pengingat terkait pembelajaran Anda.';
@@ -31,7 +31,7 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
                 ?>
             </div>
                     
-        <section class="w-full max-w-5xl">
+        <section class="w-full max-w-none">
             <div class="flex flex-nowrap items-center gap-3 overflow-x-auto rounded-xl border border-[#E5E7EB] bg-white p-3 shadow-sm">
 
                 <!-- Search -->

@@ -440,7 +440,7 @@ export default function QuizzesPage() {
             </div>
           )}
 
-          <section className="grid gap-4 lg:grid-cols-2" aria-label="Daftar quiz per course">
+          <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Daftar quiz per course">
             {quizPage.pagedItems.map((course) => {
               const quiz = course.quiz;
               const statusLabel =

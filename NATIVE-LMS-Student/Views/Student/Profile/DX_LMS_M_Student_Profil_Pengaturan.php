@@ -77,7 +77,7 @@ $lh = $loginHistory ?? [];
 
     <!-- Main Content -->
     <main class="dls-main flex-1 px-container-margin py-5 flex flex-col gap-5 pb-32 mt-14 lg:ml-[240px] lg:w-[calc(100%-240px)]">
-        <div class="max-w-[800px] w-full mx-auto flex flex-col gap-5">
+        <div class="w-full max-w-none flex flex-col gap-5">
 
             <!-- ===== SECTION 1: KEAMANAN AKUN ===== -->
             <section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">

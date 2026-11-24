@@ -335,8 +335,8 @@ export default function AppLayout({ user: initialUser, onLogout }) {
           </div>
         </header>
 
-        {/* Workspace Container: 1400px max-width, 32px desktop padding */}
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        {/* Workspace Container: Full-width fluid responsive layout across all resolutions */}
+        <main className="w-full max-w-none flex-1 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
           <GlobalSearchEnhancer />
           <Suspense fallback={<PageSkeleton />}>
             <Outlet context={user} />

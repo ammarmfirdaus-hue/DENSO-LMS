@@ -470,10 +470,10 @@ export default function CourseDetailPage() {
               <span className="font-mono text-slate-200">{course.course_code}</span>
             </div>
 
-            <h1 className="mt-3 max-w-3xl text-2xl font-bold leading-tight text-white md:text-3xl">
+            <h1 className="mt-3 max-w-5xl text-2xl font-bold leading-tight text-white md:text-3xl">
               {course.title}
             </h1>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-300">
+            <p className="mt-2 max-w-5xl text-sm leading-relaxed text-slate-300">
               {course.description || 'Belum ada deskripsi ringkas untuk course ini.'}
             </p>
 

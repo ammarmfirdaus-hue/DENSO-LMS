@@ -624,7 +624,7 @@ export default function MaterialsPage() {
         </div>
 
         {page.pagedItems.length ? (
-          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {page.pagedItems.map((item) => (
               <div key={item.submission_id} className="relative">
                 {canBulkManage && canDeleteMaterial && item.status !== 'published' && (
@@ -775,7 +775,7 @@ export default function MaterialsPage() {
         </div>
 
         {finalPage.pagedItems.length ? (
-          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {finalPage.pagedItems.map((item) => {
               const IconComp = TYPE_ICON[item.material_type] || FileText;
               const canDelete =

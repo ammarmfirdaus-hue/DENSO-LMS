@@ -12,7 +12,7 @@ $backUrl = $categoryUrl;
 <body class="dls-app-shell min-h-screen bg-surface text-on-surface antialiased">
     <?php $header_title = 'Mulai Diskusi'; $show_back = true; $back_url = $backUrl; include APP_ROOT . '/includes/components/DX_LMS_M_Header.php'; ?>
     <main class="dls-main min-w-0 px-4 pb-24 pt-20 lg:ml-[240px] lg:px-8 lg:pb-10">
-        <div class="mx-auto min-w-0 max-w-2xl">
+        <div class="w-full min-w-0 max-w-none">
             <p class="break-words text-[13px] font-medium text-[#525252]"><?= e($course['title']) ?> <span class="px-1">/</span> <?= e($session['title']) ?></p>
             <h1 class="fd-h1 mt-[6px] text-[#171717]">Mulai diskusi</h1>
             <p class="fd-body mt-[6px] text-[#525252]">Ajukan pertanyaan atau bagikan pengalaman yang relevan dengan sesi ini.</p>

@@ -115,7 +115,7 @@ export default function CreateUserPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="w-full max-w-none space-y-6">
       <PageHeader
         eyebrow="Administrasi Pengguna"
         title="Tambah Pengguna Baru"

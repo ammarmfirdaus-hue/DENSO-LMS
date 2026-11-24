@@ -11,7 +11,7 @@ $grades = is_array($grades ?? null) ? $grades : [];
 <body class="dls-app-shell min-h-screen bg-surface text-on-surface antialiased">
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Header.php'; ?>
     <main class="dls-main min-w-0 px-4 pb-24 pt-20 lg:ml-[240px] lg:px-8 lg:pb-10">
-        <div class="mx-auto min-w-0 max-w-5xl">
+        <div class="w-full min-w-0 max-w-none">
             <?php
             $topbar_title = 'Nilai Saya';
             $topbar_subtitle = 'Rekapitulasi nilai Quiz Course dan progres belajar Anda.';

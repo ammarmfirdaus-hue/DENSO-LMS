@@ -14,7 +14,7 @@ $backUrl = '?route=/student/forum/category&course_id=' . rawurlencode(publicCour
 <body class="dls-app-shell min-h-screen bg-surface text-on-surface antialiased">
     <?php $header_title = 'Diskusi'; $show_back = true; $back_url = $backUrl; include APP_ROOT . '/includes/components/DX_LMS_M_Header.php'; ?>
     <main class="dls-main min-w-0 px-4 pb-24 pt-20 lg:ml-[240px] lg:px-8 lg:pb-10">
-        <div class="mx-auto min-w-0 max-w-3xl">
+        <div class="w-full min-w-0 max-w-none">
             <p class="mb-[18px] break-words text-[13px] font-medium text-[#525252]"><?= e($course['title']) ?> <span class="px-1">/</span> Diskusi sesi</p>
             <div data-forum-view="thread" data-thread-id="<?= e((string) $threadId) ?>" data-course-code="<?= e((string) $courseId) ?>" data-session-code="<?= e((string) $sessionId) ?>" data-read-only="<?= $isRiwayat ? 'true' : 'false' ?>">
                 <p data-forum-message hidden class="mb-[12px]"></p>

@@ -146,11 +146,11 @@
     min-height: 100dvh;
 }
 
-/* Constrain ultra-wide screens for reading comfort */
+/* Fluid full-width screens across all resolutions including 2K/ultrawide */
 @media (min-width: 1440px) {
     .dls-app-shell {
-        max-width: 1440px;
-        box-shadow: 0 0 40px rgba(0, 0, 0, 0.05);
+        max-width: none;
+        width: 100%;
         background-color: var(--dls-surface);
     }
     body {

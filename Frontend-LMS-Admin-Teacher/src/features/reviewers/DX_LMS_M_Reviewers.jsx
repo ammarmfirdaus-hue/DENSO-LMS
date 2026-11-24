@@ -471,7 +471,7 @@ export default function ReviewersPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="w-full max-w-none space-y-6">
       <PageHeader
         eyebrow="Administrasi & Manajemen"
         title="Kelola Reviewer"

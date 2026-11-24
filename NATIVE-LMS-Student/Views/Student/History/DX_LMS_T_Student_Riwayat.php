@@ -75,13 +75,13 @@ $active_tab = 'riwayat'; ?>
                     Memuat...
                 </span>
             </div>
-            <div id="student-certificates-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-[14px]">
+            <div id="student-certificates-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-[14px]">
                 <div class="lms-card p-4 text-[13px] text-[#64748B]">Memuat sertifikat &amp; penghargaan Anda...</div>
             </div>
         </section>
 
         <!-- Course List -->
-        <section id="course-results" class="px-container-margin grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-[18px] pt-2">
+        <section id="course-results" class="px-container-margin grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-2">
             <?php
             $card_context = 'riwayat';
             foreach ($completedCourses as $c):

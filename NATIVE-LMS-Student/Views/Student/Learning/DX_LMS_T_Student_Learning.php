@@ -184,7 +184,7 @@ $isVideoEmbed = $materialType === 'video'
 
     <!-- Main Content Area -->
     <main class="dls-main flex-1 w-full bg-[#FAFAFA] dark:bg-slate-900 overflow-y-auto content-scroll relative flex flex-col items-center transition-all duration-300 pt-[68px] pb-[88px]">
-        <div class="w-full xl:max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 flex-1 flex flex-col fade-in pb-10">
+        <div class="w-full max-w-none px-4 sm:px-6 lg:px-8 2xl:px-10 flex-1 flex flex-col fade-in pb-10">
             <?php if (!empty($completionError)): ?><p role="alert" class="mt-[18px] rounded-[12px] bg-[#FEE2E2] p-[14px] text-[14px] font-medium text-[#B91C1C]"><?= e($completionError) ?></p><?php endif; ?>
             <?php if (($_GET['completed'] ?? '') === '1'): ?><p role="status" class="mt-[18px] rounded-[12px] bg-[#DCFCE7] p-[14px] text-[14px] font-medium text-[#15803D]"><span class="material-symbols-outlined mr-1.5 align-middle text-[#16A34A]">check_circle</span>Materi ditandai selesai. Lanjutkan ke materi berikutnya.</p><?php endif; ?>
             <?php if ($materialType === 'video'): ?>

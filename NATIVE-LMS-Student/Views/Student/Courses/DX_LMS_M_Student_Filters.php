@@ -64,7 +64,7 @@ $courses = array_map(static function (array $course): array {
         </section>
 
         <!-- Hasil Course dinamis -->
-        <section id="course-results" class="filter-course-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-[6px] content-start pb-[24px]" aria-live="polite" aria-label="Daftar course">
+        <section id="course-results" class="filter-course-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-[6px] content-start pb-[24px]" aria-live="polite" aria-label="Daftar course">
             <?php foreach ($courses as $course): ?>
             <?php
                 $courseIcon = $course['thumbnail_icon'] ?? 'school';

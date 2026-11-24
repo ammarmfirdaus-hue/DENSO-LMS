@@ -38,7 +38,7 @@ body.dls-app-shell, body.bg-surface, body.bg-background {
 #bottomNavBar a[aria-label] { min-height: 48px; }
 .dls-main {
     width: 100%;
-    max-width: 1600px;
+    max-width: none;
     margin-inline: auto;
     padding-top: 88px !important;
     padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important;
@@ -46,7 +46,7 @@ body.dls-app-shell, body.bg-surface, body.bg-background {
 }
 .dls-main-sub {
     width: 100%;
-    max-width: 1600px;
+    max-width: none;
     margin-inline: auto;
     padding-top: 88px !important;
     padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important;

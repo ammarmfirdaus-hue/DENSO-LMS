@@ -109,7 +109,7 @@
         </section>
 
         <!-- Courses List -->
-        <section id="course-results" data-api-course-list class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-[18px] pt-[6px]">
+        <section id="course-results" data-api-course-list class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-[6px]">
             <?php
             $card_context = 'course';
             foreach ($courses as $c):
