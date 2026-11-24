@@ -167,13 +167,6 @@ $isVideoEmbed = $materialType === 'video'
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
 
-    <!-- Sidebar / Bottom Nav Component -->
-    <?php
-    $hide_right_panel = true;
-    $active_tab = isset($course['status']) && $course['status'] === 'selesai' ? 'riwayat' : 'course';
-    include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php';
-    ?>
-
     <!-- Progress Indicator (Di bawah header standar) -->
     <div id="learningProgressBar" class="dls-learning-progress-track fixed top-14 left-0 w-full lg:left-[240px] lg:w-[calc(100%-240px)] bg-[#F5F5F5] dark:bg-slate-800 h-1.5 z-30 transition-all duration-300">
         <?php $progressPercent = !empty($isLiveCourse)
@@ -183,7 +176,7 @@ $isVideoEmbed = $materialType === 'video'
     </div>
 
     <!-- Main Content Area -->
-    <main class="dls-main flex-1 w-full bg-[#FAFAFA] dark:bg-slate-900 overflow-y-auto content-scroll relative flex flex-col items-center transition-all duration-300 pt-[68px] pb-[88px]">
+    <main class="dls-main flex-1 w-full bg-[#FAFAFA] dark:bg-slate-900 overflow-y-auto content-scroll relative flex flex-col transition-all duration-300 pt-[68px] pb-[88px]">
         <div class="w-full max-w-none px-4 sm:px-6 lg:px-8 2xl:px-10 flex-1 flex flex-col fade-in pb-10">
             <?php if (!empty($completionError)): ?><p role="alert" class="mt-[18px] rounded-[12px] bg-[#FEE2E2] p-[14px] text-[14px] font-medium text-[#B91C1C]"><?= e($completionError) ?></p><?php endif; ?>
             <?php if (($_GET['completed'] ?? '') === '1'): ?><p role="status" class="mt-[18px] rounded-[12px] bg-[#DCFCE7] p-[14px] text-[14px] font-medium text-[#15803D]"><span class="material-symbols-outlined mr-1.5 align-middle text-[#16A34A]">check_circle</span>Materi ditandai selesai. Lanjutkan ke materi berikutnya.</p><?php endif; ?>
@@ -471,6 +464,13 @@ $isVideoEmbed = $materialType === 'video'
 
         </div>
     </main>
+
+    <!-- Sidebar / Bottom Nav Component -->
+    <?php
+    $hide_right_panel = true;
+    $active_tab = isset($course['status']) && $course['status'] === 'selesai' ? 'riwayat' : 'course';
+    include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php';
+    ?>
 
     <!-- SweetAlert2 & DLS Helpers (loaded with defer for optimal performance) -->
     <script>

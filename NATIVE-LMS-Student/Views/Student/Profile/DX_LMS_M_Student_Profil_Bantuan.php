@@ -53,9 +53,6 @@ $active_tab = 'profil'; ?>
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
 
-    <!-- Bottom Nav -->
-    <?php include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
-
     <!-- Main Content -->
     <main class="dls-main flex-1 px-container-margin py-5 flex flex-col gap-5 pb-32 mt-14 lg:ml-[240px] lg:w-[calc(100%-240px)]">
         <div class="w-full max-w-none flex flex-col gap-5">
@@ -293,6 +290,9 @@ $active_tab = 'profil'; ?>
 
         </div><!-- /max-w-3xl -->
     </main>
+
+    <!-- Bottom Nav -->
+    <?php include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
 
     <script>
         /** Komponen antarmuka tanya-jawab yang dapat diperluas. */

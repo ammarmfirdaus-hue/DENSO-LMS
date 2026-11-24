@@ -85,11 +85,13 @@ body.dls-app-shell .fd-h3 {
     /* Center Scrollable Rounded Canvas */
     body.dls-app-shell main.dls-main,
     body.dls-app-shell main.dls-main-sub {
+        display: flex !important;
+        flex-direction: column !important;
         margin: 14px 18px 14px calc(var(--lms-sidebar-w) + 6px) !important;
         width: auto !important;
         max-width: none !important;
         min-width: 0;
-        min-height: calc(100vh - 28px);
+        min-height: calc(100vh - 28px) !important;
         overflow: visible !important;
         transform: none !important;
         background:
@@ -97,7 +99,7 @@ body.dls-app-shell .fd-h3 {
             radial-gradient(circle at 5% 15%, rgba(37, 99, 235, 0.04) 0%, transparent 34%),
             var(--lms-canvas) !important;
         border-radius: 28px !important;
-        padding: 24px 28px 40px !important;
+        padding: 24px 28px 32px !important;
         box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04);
     }
 
@@ -165,6 +167,9 @@ body.dls-app-shell .fd-h3 {
 
     body.dls-app-shell main.dls-main,
     body.dls-app-shell main.dls-main-sub {
+        display: flex !important;
+        flex-direction: column !important;
+        min-height: 100dvh !important;
         margin: 0 !important;
         width: 100% !important;
         padding: 74px 14px 104px !important;

@@ -10,11 +10,19 @@
 $footer_base_path = (string) ($base_path ?? '');
 $current_year = date('Y');
 ?>
-<footer id="dlsStudentFooter" class="lms-card dls-student-footer mt-8 mb-4 p-5 sm:p-7 transition-colors" role="contentinfo">
+<footer id="dlsStudentFooter" class="lms-card dls-student-footer mt-auto mb-2 p-5 sm:p-7 transition-colors" role="contentinfo">
     <style>
         .dls-student-footer {
             width: 100%;
             box-sizing: border-box;
+            margin-top: auto !important;
+            flex-shrink: 0;
+        }
+        #dlsStudentFooterSpacer {
+            flex: 1 0 28px;
+            min-height: 28px;
+            width: 100%;
+            pointer-events: none;
         }
         .dls-footer-grid {
             display: grid;
@@ -266,17 +274,26 @@ $current_year = date('Y');
     function injectStudentFooter() {
         var footer = document.getElementById('dlsStudentFooter');
         if (!footer) return;
-        var container = document.querySelector('main:not([data-student-dashboard]) > div.max-w-5xl, main:not([data-student-dashboard]) > div.max-w-4xl, main:not([data-student-dashboard]) > div.max-w-3xl, main:not([data-student-dashboard]) > div[class*="max-w-"]');
-        var target = container || document.querySelector('main.dls-main, main.dls-main-sub, main[data-student-dashboard], main');
-        if (target && footer.parentElement !== target) {
+        var target = document.querySelector('main.dls-main, main.dls-main-sub, main[data-student-dashboard], main');
+        if (!target) return;
+        var spacer = document.getElementById('dlsStudentFooterSpacer');
+        if (!spacer) {
+            spacer = document.createElement('div');
+            spacer.id = 'dlsStudentFooterSpacer';
+            spacer.setAttribute('aria-hidden', 'true');
+        }
+        if (spacer.parentElement !== target || spacer.nextElementSibling !== footer) {
+            target.appendChild(spacer);
+        }
+        if (footer.parentElement !== target || target.lastElementChild !== footer) {
             target.appendChild(footer);
         }
     }
+    injectStudentFooter();
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', injectStudentFooter);
-    } else {
-        injectStudentFooter();
     }
+    window.addEventListener('load', injectStudentFooter);
 
     window.dlsStudentZoomMap = function(delta) {
         studentMapZoom = Math.min(19, Math.max(10, studentMapZoom + delta));

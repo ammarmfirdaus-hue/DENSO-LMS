@@ -98,9 +98,6 @@ if (!function_exists('formatMonthYear')) {
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
 
-    <!-- Bottom Nav -->
-    <?php include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
-
     <!-- Main Content -->
     <main class="dls-main flex-1 px-container-margin py-5 flex flex-col gap-5 pb-32 mt-14 lg:ml-[240px] lg:w-[calc(100%-240px)]">
 
@@ -348,6 +345,9 @@ if (!function_exists('formatMonthYear')) {
 
         </div><!-- /max-w-3xl -->
     </main>
+
+    <!-- Bottom Nav -->
+    <?php include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
 
     <script>
         document.getElementById('btnProfilHubungiAdmin')?.addEventListener('click', function() {
