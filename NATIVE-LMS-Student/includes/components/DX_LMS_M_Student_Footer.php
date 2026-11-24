@@ -116,10 +116,20 @@ $current_year = date('Y');
                 Platform pembelajaran dan pelatihan digital mandiri karyawan untuk mendukung keunggulan operasional, keselamatan kerja (K3), dan inovasi berkelanjutan.
             </p>
 
-            <div class="pt-1">
+            <div class="pt-1 space-y-2">
                 <div class="dls-footer-badge">
                     <span class="material-symbols-outlined text-[15px] text-[#DC2626]">support_agent</span>
                     <span>Helpdesk: 07:30 – 16:30 WIB</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                    <span class="inline-flex items-center gap-1">
+                        <span class="material-symbols-outlined text-[13px]">call</span>
+                        <span>(021) 651-2279</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1">
+                        <span class="material-symbols-outlined text-[13px]">mail</span>
+                        <span>lms-support@denso.co.id</span>
+                    </span>
                 </div>
             </div>
         </div>

@@ -170,7 +170,7 @@ $base_path = '';
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <label for="inputRememberMe" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;" class="text-[13px] font-medium text-[#404040] dark:text-slate-300">
                         <input type="checkbox" name="remember_me" id="inputRememberMe" value="1" style="width:16px;height:16px;min-width:16px;min-height:16px;padding:0;margin:0;border:none;background:transparent;box-shadow:none;outline:none;accent-color:#DC2626;cursor:pointer;flex-shrink:0;">
-                        <span>Ingat saya (3 hari)</span>
+                        <span>Ingat saya</span>
                     </label>
                     <p class="text-[12px] leading-[18px] text-[#737373] dark:text-slate-400">Perlu reset password? Hubungi Admin LMS.</p>
                 </div>

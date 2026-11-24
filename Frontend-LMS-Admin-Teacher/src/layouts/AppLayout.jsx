@@ -336,13 +336,14 @@ export default function AppLayout({ user: initialUser, onLogout }) {
         </header>
 
         {/* Workspace Container: Full-width fluid responsive layout across all resolutions */}
-        <main className="w-full max-w-none flex-1 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
+        <main className="w-full max-w-none flex-1 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10 flex flex-col">
           <GlobalSearchEnhancer />
           <Suspense fallback={<PageSkeleton />}>
             <Outlet context={user} />
           </Suspense>
+          <div className="flex-1 min-h-7 pointer-events-none" aria-hidden="true" />
+          <Footer />
         </main>
-        <Footer />
       </div>
 
       {/* Live Toast Notification */}
