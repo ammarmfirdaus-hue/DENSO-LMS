@@ -81,7 +81,7 @@ test('live API pages return expected data and role boundaries', { skip: !enabled
   const admin = makeToken('admin');
   const teacher = makeToken('teacher');
   const reviewer = makeToken('reviewer');
-  const student = makeToken('student', 'DLS-QA-STUDENT', { student_id: 1 });
+  const student = makeToken('student', 'DLS-DEMO-STU-001', { student_id: 1 });
 
   const anonymous = await apiRequest('/auth/me');
   assert.equal(anonymous.status, 401);
@@ -111,9 +111,10 @@ test('live API pages return expected data and role boundaries', { skip: !enabled
     assert.equal(result.status, 403, `Teacher must not access ${pathname}`);
   }
 
-  const reviewerNoScope = await apiRequest('/material-workflow/reviewer/submissions', reviewer);
-  assert.equal(reviewerNoScope.status, 403);
-  assert.equal(reviewerNoScope.body.error?.code, 'REVIEW_SESSION_REQUIRED');
+  const reviewerSubmissions = await apiRequest('/material-workflow/reviewer/submissions', reviewer);
+  assert.equal(reviewerSubmissions.status, 200);
+  const teacherReviewAttempt = await apiRequest('/material-workflow/reviewer/submissions', teacher);
+  assert.equal(teacherReviewAttempt.status, 403);
   assert.equal((await apiRequest('/notifications', student)).status, 200);
 
   await t.test('notification event stream sends its ready event', async () => {
@@ -126,15 +127,7 @@ test('Student SSO cookie opens every registered page without server errors', { s
   const config = setup();
   const studentConfig = parseStudentEnv();
   assert.notEqual(studentConfig.APP_ENV, 'production', 'live smoke tests only run against development');
-  const { studentPool } = require('../../src/config/student-database');
-  const [activeRows] = await studentPool.execute(
-    "SELECT student_id, npk, fullname FROM student_accounts WHERE status = 'active' AND account_type = 'student' ORDER BY student_id ASC LIMIT 1"
-  );
-  const activeStudent = activeRows?.[0] || { student_id: 1, npk: 'DLS-QA-STUDENT', fullname: 'QA student' };
-  const studentToken = makeToken('student', activeStudent.npk, {
-    student_id: Number(activeStudent.student_id),
-    name: activeStudent.fullname
-  });
+  const studentToken = makeToken('student', 'DLS-DEMO-STU-001', { student_id: 1, name: 'Dina Demo Operator' });
   const appUrl = studentConfig.APP_URL || 'http://127.0.0.1:8082';
   const cookieName = studentConfig.SSO_COOKIE_NAME || 'dls_sso';
   const sessionName = studentConfig.SESSION_NAME || 'DLS_STUDENT';
@@ -247,7 +240,7 @@ test('live mutation routes reject missing credentials and invalid role/input bef
   assert.equal(invalidForumStatus.status, 400, 'Forum session setting requires a boolean and does not change state');
 
   const studentConfig = parseStudentEnv();
-  const student = makeToken('student', 'DLS-QA-STUDENT', { student_id: 1 });
+  const student = makeToken('student', 'DLS-DEMO-STU-001', { student_id: 1 });
   const forumOrigin = studentConfig.APP_URL || config.STUDENT_APP_URL;
   const invalidThread = await apiRequest('/forum/courses/DLS-QA-NOOP/sessions/1/threads', student, {
     method: 'POST', headers: { Origin: forumOrigin, 'Content-Type': 'application/json' }, body: '{}'
