@@ -17,6 +17,7 @@ export default function CreateCoursePage() {
   const user = useOutletContext();
   const navigate = useNavigate();
   const canCreateCourse = hasPermission(user, 'courses.create');
+  const canAssignTrainer = hasPermission(user, 'courses.assign_trainer');
   const [trainers, setTrainers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -26,12 +27,15 @@ export default function CreateCoursePage() {
   const coverInputRef = useRef(null);
 
   useEffect(() => {
-    if (!canCreateCourse) return;
+    if (!canCreateCourse || !canAssignTrainer) {
+      setLoading(false);
+      return;
+    }
     api('/material-workflow/trainers')
       .then((result) => setTrainers(result.trainers || []))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [canCreateCourse]);
+  }, [canCreateCourse, canAssignTrainer]);
 
   useEffect(() => () => coverPreview && URL.revokeObjectURL(coverPreview), [coverPreview]);
 

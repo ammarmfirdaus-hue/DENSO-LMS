@@ -211,6 +211,9 @@ router.delete('/:npk', requirePermission('users.manage'), async (req, res, next)
 });
 
 router.post('/', requirePermission('users.manage'), async (req, res, next) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Hanya Admin yang dapat membuat akun pengguna baru.' } });
+  }
   const parsed = z.object({
     npk: z.string().trim().min(1).max(50),
     fullname: z.string().trim().min(2).max(150),

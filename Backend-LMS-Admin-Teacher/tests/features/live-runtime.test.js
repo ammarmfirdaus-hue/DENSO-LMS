@@ -126,7 +126,15 @@ test('Student SSO cookie opens every registered page without server errors', { s
   const config = setup();
   const studentConfig = parseStudentEnv();
   assert.notEqual(studentConfig.APP_ENV, 'production', 'live smoke tests only run against development');
-  const studentToken = makeToken('student', 'DLS-QA-STUDENT', { student_id: 1 });
+  const { studentPool } = require('../../src/config/student-database');
+  const [activeRows] = await studentPool.execute(
+    "SELECT student_id, npk, fullname FROM student_accounts WHERE status = 'active' AND account_type = 'student' ORDER BY student_id ASC LIMIT 1"
+  );
+  const activeStudent = activeRows?.[0] || { student_id: 1, npk: 'DLS-QA-STUDENT', fullname: 'QA student' };
+  const studentToken = makeToken('student', activeStudent.npk, {
+    student_id: Number(activeStudent.student_id),
+    name: activeStudent.fullname
+  });
   const appUrl = studentConfig.APP_URL || 'http://127.0.0.1:8082';
   const cookieName = studentConfig.SSO_COOKIE_NAME || 'dls_sso';
   const sessionName = studentConfig.SESSION_NAME || 'DLS_STUDENT';

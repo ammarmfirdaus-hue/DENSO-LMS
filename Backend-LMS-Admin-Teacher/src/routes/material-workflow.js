@@ -70,7 +70,7 @@ router.get('/reviewers', authenticate, requirePermission('reviewers.view', 'revi
   } catch (error) { next(error); }
 });
 
-router.get('/trainers', authenticate, requirePermission('courses.assign_trainer', 'courses.create'), async (_req, res, next) => {
+router.get('/trainers', authenticate, requirePermission('courses.assign_trainer'), async (_req, res, next) => {
   try {
     const result = await pool.request().query(`SELECT employee_npk,fullname FROM dbo.employee_accounts
       WHERE role='teacher' AND status='active' ORDER BY fullname`);

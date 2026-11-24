@@ -114,7 +114,7 @@ export default function CoursesPage() {
     try {
       const courseResult = await api('/dashboard/courses');
       setCourses(courseResult.courses || []);
-      if (canCreateCourse || canAssignTrainer) {
+      if (canAssignTrainer) {
         const trainerResult = await api('/material-workflow/trainers');
         setTrainers(trainerResult.trainers || []);
       }
