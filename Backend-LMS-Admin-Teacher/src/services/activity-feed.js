@@ -45,13 +45,15 @@ async function getActivityFeed(role, limit = MAX_ACTIVITY_ITEMS) {
       const isFailed = row.item_status === 'failed';
       const isStopped = row.item_status === 'stopped';
       const statusLabel = isFailed ? 'Gagal' : isStopped ? 'Dihentikan' : 'Berhasil';
-      const jobTypeLabel = row.job_type === 'demo_account_email'
-        ? 'Email Akun Demo'
-        : row.job_type === 'users'
-          ? 'Kelola Akun'
-          : row.job_type === 'records_delete'
-            ? 'Hapus Data Massal'
-            : (row.job_type || 'Antrean');
+      const jobTypeMap = {
+        demo_account_email: 'Email Akun Demo',
+        users: 'Kelola Pengguna',
+        records_delete: 'Hapus Data Massal',
+        enrollments_decision: 'Persetujuan Course',
+        notifications_broadcast: 'Notifikasi Broadcast',
+        backup_restore: 'Pemulihan Data Backup'
+      };
+      const jobTypeLabel = jobTypeMap[row.job_type] || row.job_type || 'Antrean';
       const detailMsg = row.message ? `: ${row.message}` : '';
       return {
         activity_id: `job-event-${row.event_id}`,

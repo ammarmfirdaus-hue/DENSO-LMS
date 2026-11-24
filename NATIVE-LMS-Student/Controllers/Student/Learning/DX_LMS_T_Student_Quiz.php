@@ -123,30 +123,32 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
             exit();
         }
 
-        /** Mengambil data lengkap soal dari bank soal berdasarkan ID yang diberikan. */
-        $bank = DX_LMS_M_Student_Data::getQuestionBank();
-        $fullQuestions = [];
-        if (!empty($quizData['questions'])) {
-            foreach ($quizData['questions'] as $qId) {
-                if (isset($bank[$qId])) {
-                    $q = $bank[$qId];
-                    $fullQuestions[] = $q;
+        if (!$isRealCourseQuiz) {
+            /** Mengambil data lengkap soal dari bank soal berdasarkan ID yang diberikan. */
+            $bank = DX_LMS_M_Student_Data::getQuestionBank();
+            $fullQuestions = [];
+            if (!empty($quizData['questions'])) {
+                foreach ($quizData['questions'] as $qId) {
+                    if (isset($bank[$qId])) {
+                        $q = $bank[$qId];
+                        $fullQuestions[] = $q;
+                    }
                 }
             }
+
+            /** Mengurutkan daftar soal: format Pilihan Ganda ditampilkan sebelum soal uraian (Essay). */
+            usort($fullQuestions, function ($a, $b) {
+                $isEssayA = in_array($a['type'], ['essay', 'essay_image']) ? 1 : 0;
+                $isEssayB = in_array($b['type'], ['essay', 'essay_image']) ? 1 : 0;
+                /** Mengurutkan daftar berdasarkan identitas (ID) jika format soal sama. */
+                if ($isEssayA === $isEssayB) {
+                    return $a['id'] <=> $b['id'];
+                }
+                return $isEssayA <=> $isEssayB;
+            });
+
+            $quizData['full_questions'] = $fullQuestions;
         }
-
-        /** Mengurutkan daftar soal: format Pilihan Ganda ditampilkan sebelum soal uraian (Essay). */
-        usort($fullQuestions, function ($a, $b) {
-            $isEssayA = in_array($a['type'], ['essay', 'essay_image']) ? 1 : 0;
-            $isEssayB = in_array($b['type'], ['essay', 'essay_image']) ? 1 : 0;
-            /** Mengurutkan daftar berdasarkan identitas (ID) jika format soal sama. */
-            if ($isEssayA === $isEssayB) {
-                return $a['id'] <=> $b['id'];
-            }
-            return $isEssayA <=> $isEssayB;
-        });
-
-        $quizData['full_questions'] = $fullQuestions;
 
         /** Mengaktifkan mode riwayat (hanya-baca). */
         $isHistoryMode = $isRealCourseQuiz && !empty($realQuiz['attempt']);

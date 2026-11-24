@@ -39,11 +39,20 @@ final class DX_LMS_M_Request_Middleware
         }
         $origin = trim((string) ($_SERVER['HTTP_ORIGIN'] ?? ''));
         if ($origin !== '') {
-            $allowed = array_filter([
+            $baseUrls = array_filter([
                 rtrim((string) APP_URL, '/'),
                 rtrim((string) SSO_FRONTEND_URL, '/'),
             ]);
-            if (!in_array($origin, $allowed, true)) {
+            $allowed = [];
+            foreach ($baseUrls as $baseUrl) {
+                $allowed[] = $baseUrl;
+                if (str_contains($baseUrl, '://127.0.0.1')) {
+                    $allowed[] = str_replace('://127.0.0.1', '://localhost', $baseUrl);
+                } elseif (str_contains($baseUrl, '://localhost')) {
+                    $allowed[] = str_replace('://localhost', '://127.0.0.1', $baseUrl);
+                }
+            }
+            if (!in_array($origin, array_unique($allowed), true)) {
                 http_response_code(403);
                 exit('Origin tidak diizinkan.');
             }

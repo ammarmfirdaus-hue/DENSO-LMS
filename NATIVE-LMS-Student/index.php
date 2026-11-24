@@ -21,7 +21,14 @@ $apiParts = parse_url(SSO_API_URL);
 $apiOrigin = isset($apiParts['scheme'], $apiParts['host'])
     ? $apiParts['scheme'] . '://' . $apiParts['host'] . (isset($apiParts['port']) ? ':' . $apiParts['port'] : '')
     : "'self'";
-header("Content-Security-Policy: base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' {$apiOrigin}; img-src 'self' data: {$apiOrigin} https://*.google.com https://*.googleapis.com; frame-src 'self' https://maps.google.com https://www.google.com https://youtube.com https://www.youtube.com https://youtube-nocookie.com https://www.youtube-nocookie.com https://youtu.be https://www.youtu.be https://vimeo.com https://www.vimeo.com https://player.vimeo.com");
+$apiOriginsList = [$apiOrigin];
+if (str_contains($apiOrigin, '://127.0.0.1')) {
+    $apiOriginsList[] = str_replace('://127.0.0.1', '://localhost', $apiOrigin);
+} elseif (str_contains($apiOrigin, '://localhost')) {
+    $apiOriginsList[] = str_replace('://localhost', '://127.0.0.1', $apiOrigin);
+}
+$apiOriginsCsp = implode(' ', array_unique($apiOriginsList));
+header("Content-Security-Policy: base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' {$apiOriginsCsp}; img-src 'self' data: {$apiOriginsCsp} https://*.google.com https://*.googleapis.com; media-src 'self' data: blob: {$apiOriginsCsp}; frame-src 'self' {$apiOriginsCsp} https://maps.google.com https://www.google.com https://youtube.com https://www.youtube.com https://youtube-nocookie.com https://www.youtube-nocookie.com https://youtu.be https://www.youtu.be https://vimeo.com https://www.vimeo.com https://player.vimeo.com");
 if (APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')) {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }

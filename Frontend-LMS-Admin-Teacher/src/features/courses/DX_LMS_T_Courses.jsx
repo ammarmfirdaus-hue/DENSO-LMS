@@ -86,11 +86,20 @@ export default function CoursesPage() {
   const filteredCourses = useMemo(
     () =>
       courses.filter(
-        (course) =>
-          (category === 'all' || course.category === category) &&
-          `${course.course_code} ${course.title} ${course.description || ''} ${course.assigned_trainer_name || ''}`
-            .toLowerCase()
-            .includes(courseSearch.trim().toLowerCase())
+        (course) => {
+          const isOptionalFilter = category === 'Pilihan' || category === 'Opsional';
+          const isOptionalCourse = course.category === 'Pilihan' || course.category === 'Opsional';
+          const categoryMatch =
+            category === 'all' ||
+            course.category === category ||
+            (isOptionalFilter && isOptionalCourse);
+          return (
+            categoryMatch &&
+            `${course.course_code} ${course.title} ${course.description || ''} ${course.assigned_trainer_name || ''}`
+              .toLowerCase()
+              .includes(courseSearch.trim().toLowerCase())
+          );
+        }
       ),
     [courses, category, courseSearch]
   );
@@ -420,14 +429,13 @@ export default function CoursesPage() {
           search={courseSearch}
           onSearch={setCourseSearch}
           placeholder="Cari kode course, judul, deskripsi, atau trainer..."
-          filter={category}
+          filter={category === 'Pilihan' ? 'Opsional' : category}
           onFilter={setCategory}
           label="Filter kategori"
           options={[
             { value: 'all', label: 'Semua kategori' },
-            ...Array.from(
-              new Set(['Wajib', 'Opsional', ...courses.map((course) => course.category).filter(Boolean)])
-            ).map((value) => ({ value, label: value }))
+            { value: 'Wajib', label: 'Wajib' },
+            { value: 'Opsional', label: 'Opsional / Pilihan' }
           ]}
         />
 

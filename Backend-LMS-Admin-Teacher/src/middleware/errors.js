@@ -16,7 +16,7 @@ function errorHandler(error, req, res, _next) {
       resource,
       message: `${req?.method || 'REQ'} ${cleanPath} failed: ${error.message || 'Internal error'}`,
       requestId: req?.requestId,
-      user: req?.user?.npk || req?.user?.id,
+      user: req?.user?.sub || req?.user?.npk || req?.user?.id,
       error
     });
   } else if (status === 400 || status === 413 || status === 422) {
@@ -26,15 +26,16 @@ function errorHandler(error, req, res, _next) {
       resource,
       message: `${req?.method || 'REQ'} ${cleanPath} (${status}): ${error.message || 'Validation error'}`,
       requestId: req?.requestId,
-      user: req?.user?.npk || req?.user?.id
+      user: req?.user?.sub || req?.user?.npk || req?.user?.id
     });
   }
+  const isParseError = error instanceof SyntaxError || error.type === 'entity.parse.failed';
   const message = error.code === 'LIMIT_FILE_SIZE'
     ? 'Ukuran file melebihi batas upload.'
     : status === 413
       ? 'Ukuran request melebihi batas.'
       : status === 400
-        ? 'Format JSON/request tidak valid.'
+        ? (isParseError || !error.message ? 'Format JSON/request tidak valid.' : error.message)
         : (status >= 500 ? 'Terjadi kesalahan pada server.' : error.message);
   res.status(status).json({
     error: { code: status >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR', message }

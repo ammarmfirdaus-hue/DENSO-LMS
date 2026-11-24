@@ -79,7 +79,7 @@ const courseInput = z.object({
   courseCode: z.string().trim().min(2).max(30),
   title: z.string().trim().min(2).max(200),
   description: z.string().trim().max(4000).default(''),
-  category: z.enum(['Wajib', 'Pilihan']).default('Wajib'),
+  category: z.enum(['Wajib', 'Pilihan', 'Opsional']).default('Wajib').transform(val => (val === 'Opsional' ? 'Pilihan' : val)),
   trainerNpk: z.string().trim().max(50).optional().default('')
 });
 

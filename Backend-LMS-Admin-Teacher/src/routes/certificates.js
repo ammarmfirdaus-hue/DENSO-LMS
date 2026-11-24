@@ -5,6 +5,7 @@ const { z } = require('zod');
 const { sql, pool } = require('../config/database');
 const env = require('../config/env');
 const { authenticate, allowRoles } = require('../middleware/auth');
+const { paginateCollection } = require('../middleware/pagination');
 const { materialUpload, uploadDirectory, hasExpectedFileSignature } = require('../middleware/material-upload');
 const { uploadLimiter } = require('../middleware/rate-limit');
 const { publishNotificationEvent } = require('../services/notification-events');
@@ -123,7 +124,8 @@ router.get('/', allowRoles('admin', 'teacher', 'student'), async (req, res, next
       ORDER BY issued_at DESC, certificate_id DESC
     `);
 
-    return res.json({ items: result.recordset, data: result.recordset });
+    const page = paginateCollection(req, result.recordset);
+    return res.json({ items: page.data, data: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
   } catch (err) {
     return next(err);
   }
@@ -224,25 +226,35 @@ router.post('/', trustedWriteOrigin, allowRoles('admin', 'teacher'), uploadLimit
 
     const typeLabel = award_type === 'award' ? 'Penghargaan' : (award_type === 'document' ? 'Dokumen' : 'Sertifikat');
     try {
+      const notifTitle = `${typeLabel} Baru: ${title}`;
+      const notifMessage = `Anda menerima ${typeLabel.toLowerCase()} "${title}"${courseTitle ? ` untuk course ${courseTitle}` : ''} dari ${issuerName}. Buka menu Riwayat untuk melihat dan mengunduh dokumen.`;
+
       await pool.request()
-        .input('target_role', sql.VarChar(20), 'student')
-        .input('target_npk', sql.VarChar(50), String(student.employee_npk))
+        .input('audience_role', sql.VarChar(20), 'student')
+        .input('recipient_npk', sql.VarChar(50), String(student.employee_npk))
         .input('category', sql.VarChar(30), 'course')
-        .input('title', sql.NVarChar(200), `${typeLabel} Baru: ${title}`)
-        .input('message', sql.NVarChar(1000), `Anda menerima ${typeLabel.toLowerCase()} "${title}" dari ${issuerName}. Buka menu Riwayat untuk melihat dan mengunduh dokumen.`)
+        .input('priority', sql.VarChar(20), 'important')
+        .input('title', sql.NVarChar(180), notifTitle.slice(0, 180))
+        .input('message', sql.NVarChar(2000), notifMessage.slice(0, 2000))
         .input('sender_npk', sql.VarChar(50), issuerNpk)
+        .input('sender_role', sql.VarChar(20), String(req.user?.role || 'staff'))
         .input('sender_name', sql.NVarChar(150), issuerName)
         .query(`
           INSERT INTO dbo.lms_notifications (
-            target_role, target_npk, category, title, message,
-            is_important, delivery_mode, sender_npk, sender_name
+            audience_role, recipient_npk, title, message, category, priority,
+            sender_npk, sender_role, sender_name, email_requested, show_popup
           )
           VALUES (
-            @target_role, @target_npk, @category, @title, @message,
-            1, 'normal', @sender_npk, @sender_name
+            @audience_role, @recipient_npk, @title, @message, @category, @priority,
+            @sender_npk, @sender_role, @sender_name, 0, 1
           )
         `);
-      publishNotificationEvent({ targetRole: 'student', targetNpk: String(student.employee_npk) });
+      publishNotificationEvent({
+        roles: ['student'],
+        recipientNpk: String(student.employee_npk),
+        type: 'notification_created',
+        showPopup: true
+      });
     } catch (_notifErr) {
       // Non-blocking notification failure
     }

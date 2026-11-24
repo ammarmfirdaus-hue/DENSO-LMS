@@ -158,7 +158,16 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             exit('Portal Teacher belum dapat dibuka. Pastikan backend aktif dan akun Teacher masih aktif.');
         }
 
-        setSsoBrowserCookie($ssoToken);
+        clearSsoBrowserCookie();
+        $staffCookieOptions = [
+            'expires' => time() + 28800,
+            'path' => '/',
+            'secure' => APP_ENV === 'production',
+            'httponly' => true,
+            'samesite' => 'Lax'
+        ];
+        if (SSO_COOKIE_DOMAIN !== '') $staffCookieOptions['domain'] = SSO_COOKIE_DOMAIN;
+        setcookie(SSO_COOKIE_NAME, $ssoToken, $staffCookieOptions);
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();

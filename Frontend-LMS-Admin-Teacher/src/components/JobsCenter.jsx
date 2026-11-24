@@ -16,6 +16,7 @@ const jobTypeLabels = {
   records_delete: 'Hapus Data Massal',
   enrollments_decision: 'Persetujuan Course',
   notifications_broadcast: 'Notifikasi Broadcast',
+  backup_restore: 'Pemulihan Data Backup',
   demo_account_email: 'Email Akun Demo'
 };
 const positionStorageKey = 'dls_jobs_center_position';

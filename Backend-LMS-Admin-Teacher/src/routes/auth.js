@@ -45,8 +45,13 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 function hasOrigin(req, expectedUrl) {
   const origin = req.get('origin');
   if (!origin) return false;
-  try { return new URL(origin).origin === new URL(expectedUrl).origin; }
-  catch { return false; }
+  try {
+    const u = new URL(expectedUrl);
+    const allowed = [u.origin];
+    if (u.hostname === '127.0.0.1') allowed.push(`${u.protocol}//localhost:${u.port}`);
+    if (u.hostname === 'localhost') allowed.push(`${u.protocol}//127.0.0.1:${u.port}`);
+    return allowed.includes(new URL(origin).origin);
+  } catch { return false; }
 }
 
 router.post('/student-mode', authenticate, allowRoles('teacher'), async (req, res, next) => {

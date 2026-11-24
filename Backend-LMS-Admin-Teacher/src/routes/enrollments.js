@@ -12,9 +12,16 @@ router.use(authenticate);
 
 function trustedStaffOrigin(req, res, next) {
   const origin = req.get('origin');
-  let allowedOrigin = '';
-  try { allowedOrigin = new URL(env.FRONTEND_ORIGIN).origin; } catch { /* env schema already validates it */ }
-  if (!origin || origin !== allowedOrigin) {
+  const allowed = [env.FRONTEND_ORIGIN].flatMap(value => {
+    try {
+      const u = new URL(value);
+      const list = [u.origin];
+      if (u.hostname === '127.0.0.1') list.push(`${u.protocol}//localhost:${u.port}`);
+      if (u.hostname === 'localhost') list.push(`${u.protocol}//127.0.0.1:${u.port}`);
+      return list;
+    } catch { return []; }
+  });
+  if (!origin || !allowed.includes(origin)) {
     return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan pengelolaan enrollment ditolak.' } });
   }
   next();
@@ -22,9 +29,12 @@ function trustedStaffOrigin(req, res, next) {
 
 router.get('/options', requirePermission('enrollments.recommend', 'enrollments.decide'), async (req, res, next) => {
   try {
-    const courses = await pool.request().input('npk', sql.VarChar(50), req.user.sub)
+    const isAdminScope = req.user.role !== 'teacher';
+    const courses = await pool.request()
+      .input('isAdmin', sql.Bit, isAdminScope)
+      .input('npk', sql.VarChar(50), req.user.sub)
       .query(`SELECT course_code,title FROM dbo.courses
-        WHERE status='active' AND (created_by=@npk OR assigned_trainer_npk=@npk)
+        WHERE status='active' AND (@isAdmin=1 OR created_by=@npk OR assigned_trainer_npk=@npk)
         ORDER BY title`);
     const students = await listActiveStudents(req.query.studentSearch || '', 50);
     res.json({ courses: courses.recordset, students });

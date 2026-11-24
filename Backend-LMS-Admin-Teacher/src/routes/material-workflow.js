@@ -6,7 +6,7 @@ const jwt = require('jsonwebtoken');
 const { z } = require('zod');
 const { sql, pool } = require('../config/database');
 const env = require('../config/env');
-const { authenticate, allowRoles, requirePermission } = require('../middleware/auth');
+const { authenticate, allowRoles, requirePermission, requestHasPermission } = require('../middleware/auth');
 const { materialUpload, uploadDirectory, hasExpectedFileSignature } = require('../middleware/material-upload');
 const { uploadLimiter } = require('../middleware/rate-limit');
 const { paginateCollection } = require('../middleware/pagination');
@@ -584,10 +584,13 @@ router.get('/submissions/:id/file', authenticate, requirePermission('materials.v
   const id = z.coerce.number().int().positive().safeParse(req.params.id);
   if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID materi tidak valid.' } });
   try {
+    const isAdmin = req.user.role === 'admin' ? 1 : 0;
+    const isReviewer = req.user.role === 'reviewer' ? 1 : 0;
     const result = await pool.request().input('id', sql.BigInt, id.data).input('npk', sql.VarChar(50), req.user.sub)
-      .input('isAdmin', sql.Bit, req.user.role === 'admin')
+      .input('isAdmin', sql.Bit, isAdmin)
+      .input('isReviewer', sql.Bit, isReviewer)
       .query(`SELECT ms.file_path FROM dbo.material_submissions ms WHERE ms.submission_id=@id
-        AND (@isAdmin=1 OR ms.submitted_by=@npk)`);
+        AND (@isAdmin=1 OR ms.submitted_by=@npk OR (@isReviewer=1 AND (ms.reviewer_npk=@npk OR ms.status='pending_review')))`);
     if (!result.recordset[0]) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File materi tidak ditemukan.' } });
     return sendStoredFile(res, result.recordset[0]);
   } catch (error) { next(error); }
@@ -670,7 +673,8 @@ router.get('/published', authenticate, requirePermission('materials.view', 'cour
         item.course_created_by === req.user.sub
     }));
 
-    res.json({ materials });
+    const page = paginateCollection(req, materials);
+    res.json({ materials: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
   } catch (error) { next(error); }
 });
 
