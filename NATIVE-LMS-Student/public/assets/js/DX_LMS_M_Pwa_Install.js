@@ -33,7 +33,7 @@
 
     function registerServiceWorker() {
         if (!('serviceWorker' in navigator)) return;
-        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function (error) {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function (error) {
             console.warn('PWA service worker belum dapat diaktifkan.', error);
         });
     }
@@ -57,7 +57,7 @@
         modal.setAttribute('data-open', 'false');
         modal.innerHTML = [
             '<section class="dls-pwa-dialog" role="dialog" aria-modal="true" aria-labelledby="dls-pwa-title" aria-describedby="dls-pwa-copy" tabindex="-1">',
-            '<img class="dls-pwa-icon" src="/assets/img/icon/dls-student-pwa-192.png" alt="">',
+            '<img class="dls-pwa-icon" src="assets/img/icon/dls-student-pwa-192.png" alt="">',
             '<h2 class="dls-pwa-title" id="dls-pwa-title">Akses LMS lebih praktis</h2>',
             '<p class="dls-pwa-copy" id="dls-pwa-copy">Pasang DENSO LMS di perangkat Anda agar bisa dibuka seperti aplikasi, langsung dari layar utama.</p>',
             '<div class="dls-pwa-steps" data-ios-steps hidden>Di browser iPhone/iPad, ketuk tombol <strong>Bagikan</strong>, lalu pilih <strong>Tambahkan ke Layar Utama</strong>.</div>',

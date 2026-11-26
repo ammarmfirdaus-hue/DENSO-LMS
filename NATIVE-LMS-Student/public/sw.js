@@ -1,16 +1,20 @@
 'use strict';
 
 const CACHE_PREFIX = 'dls-student-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v1';
-const OFFLINE_URL = '/offline.html';
+const CACHE_NAME = CACHE_PREFIX + 'v2';
+const SCOPE_PATH = new URL(self.registration.scope).pathname.replace(/\/?$/, '/');
+const OFFLINE_URL = SCOPE_PATH + 'offline.html';
+const MANIFEST_URL = SCOPE_PATH + 'manifest.webmanifest';
+const ASSETS_PREFIX = SCOPE_PATH + 'assets/';
+const SW_URL = SCOPE_PATH + 'sw.js';
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME)
             .then((cache) => cache.addAll([
                 OFFLINE_URL,
-                '/manifest.webmanifest',
-                '/assets/img/icon/dls-student-pwa-192.png'
+                MANIFEST_URL,
+                ASSETS_PREFIX + 'img/icon/dls-student-pwa-192.png'
             ]))
             .then(() => self.skipWaiting())
     );
@@ -31,15 +35,14 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(request.url);
 
     if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-    if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
+    if (url.pathname.startsWith('/api/') || url.pathname === SW_URL) return;
 
     if (request.mode === 'navigate') {
-        // Never persist personalized PHP pages or session-specific responses.
         event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
         return;
     }
 
-    const isStaticAsset = url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest';
+    const isStaticAsset = url.pathname.startsWith(ASSETS_PREFIX) || url.pathname === MANIFEST_URL;
     if (!isStaticAsset) return;
 
     const update = fetch(request).then((response) => {

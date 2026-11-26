@@ -3,18 +3,30 @@ declare(strict_types=1);
 require_once __DIR__ . '/Database.php';
 
 /**
+ * Mengubah URL aset API (thumbnail course, file materi) agar selalu mengarah ke SSO_API_URL aktif
+ * (menghindari Mixed Content / pelanggaran CSP jika database menyimpan URL 127.0.0.1 atau tunnel lama).
+ */
+function resolvePublicApiAssetUrl(?string $rawUrl): ?string
+{
+    $value = trim((string) $rawUrl);
+    if ($value === '') return null;
+    $apiBase = defined('SSO_API_URL') ? rtrim((string) SSO_API_URL, '/') : '';
+    if (preg_match('/^https?:\/\//i', $value) === 1) {
+        if ($apiBase !== '' && preg_match('#^https?://(?:127\.0\.0\.1|localhost|[^/]+\.trycloudflare\.com)(?::\d+)?/api/v1(/.*)$#i', $value, $matches) === 1) {
+            return $apiBase . $matches[1];
+        }
+        return $value;
+    }
+    if ($apiBase === '') return null;
+    return $apiBase . (str_starts_with($value, '/') ? $value : '/' . $value);
+}
+
+/**
  * Mengubah nilai thumbnail_path course dari MySQL menjadi URL gambar lengkap yang dapat dimuat browser.
  */
 function resolveCourseThumbnailUrl(?string $thumbnailPath): ?string
 {
-    $value = trim((string) $thumbnailPath);
-    if ($value === '') return null;
-    if (preg_match('/^https?:\/\//i', $value) === 1) {
-        return $value;
-    }
-    $apiBase = defined('SSO_API_URL') ? rtrim((string) SSO_API_URL, '/') : '';
-    if ($apiBase === '') return null;
-    return $apiBase . (str_starts_with($value, '/') ? $value : '/' . $value);
+    return resolvePublicApiAssetUrl($thumbnailPath);
 }
 
 /**
@@ -164,10 +176,11 @@ function publishedStudentCourse(string $courseCode, int $studentId): ?array
                 }
                 if (preg_match('/^[A-Za-z0-9_-]{6,20}$/', $videoId)) $displayUrl = 'https://www.youtube-nocookie.com/embed/' . $videoId;
             }
+            $resolvedMaterialUrl = resolvePublicApiAssetUrl((string) ($material['file_path'] ?? '')) ?? '';
             $sessionsById[$sessionKey]['materials'][] = [
                 'id' => (string) $material['material_id'], 'title' => $material['title'], 'type' => $type,
-                'content' => $content, 'file_url' => (string) ($material['file_path'] ?? ''),
-                'file_path' => (string) ($material['file_path'] ?? ''), 'filename' => $material['title'],
+                'content' => $content, 'file_url' => $resolvedMaterialUrl,
+                'file_path' => $resolvedMaterialUrl, 'filename' => $material['title'],
                 'url' => in_array($type, ['video', 'link'], true) ? $displayUrl : '',
                 'status' => ($item['material_progress_status'] ?? '') === 'completed' ? 'selesai' : (($item['material_progress_status'] ?? '') === 'in_progress' ? 'sedang_dipelajari' : 'belum_dimulai'),
                 'material_id' => (int) $item['material_id'], 'duration' => $type === 'pdf' || $type === 'office' ? 'Dokumen' : 'Materi',
