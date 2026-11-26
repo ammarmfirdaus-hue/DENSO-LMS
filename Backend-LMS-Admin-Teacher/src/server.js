@@ -40,6 +40,7 @@ installProcessErrorHandlers();
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 // Hanya percayai satu hop proxy yang didefinisikan oleh deployment. Ini membuat
 // key rate-limit memakai IP klien yang benar tanpa menerima header spoofing mentah.
 

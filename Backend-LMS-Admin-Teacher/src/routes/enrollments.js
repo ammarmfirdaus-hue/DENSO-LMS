@@ -10,18 +10,10 @@ const { paginateCollection } = require('../middleware/pagination');
 const router = express.Router();
 router.use(authenticate);
 
+const { isAllowedOrigin } = require('../middleware/trusted-origin');
+
 function trustedStaffOrigin(req, res, next) {
-  const origin = req.get('origin');
-  const allowed = [env.FRONTEND_ORIGIN].flatMap(value => {
-    try {
-      const u = new URL(value);
-      const list = [u.origin];
-      if (u.hostname === '127.0.0.1') list.push(`${u.protocol}//localhost:${u.port}`);
-      if (u.hostname === 'localhost') list.push(`${u.protocol}//127.0.0.1:${u.port}`);
-      return list;
-    } catch { return []; }
-  });
-  if (!origin || !allowed.includes(origin)) {
+  if (!isAllowedOrigin(req, [env.FRONTEND_ORIGIN])) {
     return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan pengelolaan enrollment ditolak.' } });
   }
   next();

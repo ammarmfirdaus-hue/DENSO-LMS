@@ -42,16 +42,10 @@ router.post('/login', loginLimiter, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+const { isAllowedOrigin } = require('../middleware/trusted-origin');
+
 function hasOrigin(req, expectedUrl) {
-  const origin = req.get('origin');
-  if (!origin) return false;
-  try {
-    const u = new URL(expectedUrl);
-    const allowed = [u.origin];
-    if (u.hostname === '127.0.0.1') allowed.push(`${u.protocol}//localhost:${u.port}`);
-    if (u.hostname === 'localhost') allowed.push(`${u.protocol}//127.0.0.1:${u.port}`);
-    return allowed.includes(new URL(origin).origin);
-  } catch { return false; }
+  return isAllowedOrigin(req, [expectedUrl]);
 }
 
 router.post('/student-mode', authenticate, allowRoles('teacher'), async (req, res, next) => {

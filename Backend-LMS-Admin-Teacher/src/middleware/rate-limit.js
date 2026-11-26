@@ -1,11 +1,10 @@
 const rateLimit = require('express-rate-limit');
+const { ipKeyGenerator } = rateLimit;
 
 function clientIpKey(req) {
   const cfIp = String(req.headers?.['cf-connecting-ip'] || '').split(',')[0].trim();
-  if (cfIp) return cfIp;
-  const xff = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
-  if (xff) return xff;
-  return req.ip || 'unknown';
+  const rawIp = cfIp || req.ip || '127.0.0.1';
+  return typeof ipKeyGenerator === 'function' ? ipKeyGenerator(rawIp) : rawIp;
 }
 
 function buildLimiter({ windowMs, limit, message, keyGenerator, skip }) {
@@ -14,6 +13,7 @@ function buildLimiter({ windowMs, limit, message, keyGenerator, skip }) {
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    validate: { xForwardedForHeader: false, keyGeneratorIpFallback: false },
     keyGenerator: keyGenerator || clientIpKey,
     ...(skip ? { skip } : {}),
     handler: (_req, res, _next, options) => res.status(options.statusCode).json({
