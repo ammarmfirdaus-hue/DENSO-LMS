@@ -154,7 +154,8 @@ final class DX_LMS_M_Request_Middleware
         header('Retry-After: ' . $retryAfter);
         header('Cache-Control: no-store');
 
-        if (str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/api/')) {
+        $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+        if (str_starts_with($requestUri, '/api/') || (defined('APP_BASE_PATH') && APP_BASE_PATH !== '' && str_starts_with($requestUri, APP_BASE_PATH . '/api/'))) {
             jsonResponse(['error' => ['code' => 'RATE_LIMITED', 'message' => 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.']], 429);
         }
 

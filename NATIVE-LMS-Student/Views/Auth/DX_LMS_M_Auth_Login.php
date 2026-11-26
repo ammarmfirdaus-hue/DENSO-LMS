@@ -336,7 +336,7 @@ $base_path = '';
                         footer: payload.footer
                     });
                     if (window.history && window.history.replaceState) {
-                        window.history.replaceState(null, '', '/?route=/login');
+                        window.history.replaceState(null, '', './?route=/login');
                     }
                 };
                 if (window.DLS) run(window.DLS);

@@ -125,7 +125,7 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
         if (cachedCourses !== null) return cachedCourses;
         cachedCourses = [];
         try {
-            var res = await fetch('/api/index.php?resource=courses', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+            var res = await fetch('api/index.php?resource=courses', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
             if (res.ok) {
                 var json = await res.json();
                 var rows = Array.isArray(json.data) ? json.data : [];

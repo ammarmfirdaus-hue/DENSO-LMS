@@ -305,7 +305,8 @@ function requireStudent(): void
         if (!$claims || ($claims['role'] ?? '') === 'student') {
             clearSsoBrowserCookie();
         }
-        if (str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/api/')) {
+        $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+        if (str_starts_with($requestUri, '/api/') || (defined('APP_BASE_PATH') && APP_BASE_PATH !== '' && str_starts_with($requestUri, APP_BASE_PATH . '/api/'))) {
             jsonResponse(['error' => ['code' => 'UNAUTHENTICATED', 'message' => 'Silakan masuk kembali.']], 401);
         }
         if ($promotedToTeacher) {

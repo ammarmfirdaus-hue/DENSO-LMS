@@ -35,7 +35,7 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(request.url);
 
     if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-    if (url.pathname.startsWith('/api/') || url.pathname === SW_URL) return;
+    if (url.pathname.startsWith(SCOPE_PATH + 'api/') || url.pathname.startsWith('/api/') || url.pathname === SW_URL) return;
 
     if (request.mode === 'navigate') {
         event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));

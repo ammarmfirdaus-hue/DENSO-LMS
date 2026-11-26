@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const endpoint = '/api/index.php?resource=';
+  const endpoint = 'api/index.php?resource=';
 
   async function get(resource) {
     const response = await window.dlsFetch(endpoint + encodeURIComponent(resource), {
