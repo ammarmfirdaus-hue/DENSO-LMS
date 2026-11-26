@@ -60,9 +60,14 @@ app.use(requestLoggerMiddleware());
 
 app.use(helmet({
   crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
-const trustedOrigins = new Set([env.FRONTEND_ORIGIN, env.STUDENT_APP_URL].flatMap(value => {
+const extraOrigins = String(process.env.CORS_EXTRA_ORIGINS || '')
+  .split(',')
+  .map(v => v.trim())
+  .filter(Boolean);
+const trustedOrigins = new Set([env.FRONTEND_ORIGIN, env.STUDENT_APP_URL, ...extraOrigins].flatMap(value => {
   try {
     const u = new URL(value);
     const origins = [u.origin];

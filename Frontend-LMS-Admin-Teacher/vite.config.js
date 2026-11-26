@@ -5,8 +5,19 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const apiTarget = env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:3001';
+  const basePath = env.VITE_BASE_PATH || '/';
+  const normalizedBase = basePath.endsWith('/') ? basePath : `${basePath}/`;
+  const rewritePublicAssetsInCss = {
+    name: 'rewrite-public-assets-in-css',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.endsWith('.css') || normalizedBase === '/') return null;
+      return code.replace(/url\((['"]?)\/assets\//g, `url($1${normalizedBase}assets/`);
+    }
+  };
   return {
-    plugins: [react(), tailwindcss()],
+    base: normalizedBase,
+    plugins: [rewritePublicAssetsInCss, react(), tailwindcss()],
     server: {
       host: '127.0.0.1',
       port: 5173,

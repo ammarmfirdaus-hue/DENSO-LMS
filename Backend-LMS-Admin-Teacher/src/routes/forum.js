@@ -383,7 +383,11 @@ router.get('/uploads/:filename', requirePermission('forum.view'), async (req, re
     if (roleOf(req) === 'student' && !(await canAccessSession(req, attachment.course_code, attachment.session_code || ''))) return res.sendStatus(404);
     const filePath = path.join(uploadDirectory, filename.data);
     await fs.access(filePath);
-    res.set({ 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+    res.set({
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+      'Cache-Control': 'private, max-age=300',
+      'X-Content-Type-Options': 'nosniff'
+    });
     res.type(path.extname(filePath));
     res.sendFile(filePath, error => { if (error && !res.headersSent) next(error); });
   } catch (error) { if (error.code === 'ENOENT') return res.sendStatus(404); next(error); }

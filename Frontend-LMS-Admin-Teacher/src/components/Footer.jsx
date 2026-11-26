@@ -76,12 +76,12 @@ export default function Footer() {
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">
             <img
-              src="/assets/img/icon/denso-vector-logo.png"
+              src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
               alt="Logo DENSO"
               className="w-8 h-8 object-contain shrink-0 dark:hidden"
             />
             <img
-              src="/assets/img/icon/denso-vector-logo-dark.png"
+              src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
               alt="Logo DENSO"
               className="w-8 h-8 object-contain shrink-0 hidden dark:block"
             />

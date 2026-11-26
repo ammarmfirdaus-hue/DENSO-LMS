@@ -184,4 +184,5 @@ function Application() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<React.StrictMode><BrowserRouter><Application /></BrowserRouter><PwaInstallPrompt /></React.StrictMode>);
+const routerBasename = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') || '/';
+createRoot(document.getElementById('root')).render(<React.StrictMode><BrowserRouter basename={routerBasename}><Application /></BrowserRouter><PwaInstallPrompt /></React.StrictMode>);

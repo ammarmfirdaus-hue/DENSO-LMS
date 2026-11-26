@@ -98,6 +98,7 @@ function resolveConfiguredApiUrl(string $bootstrapUrl): string
 if (!defined('APP_ROOT')) define('APP_ROOT', dirname(__DIR__));
 define('APP_ENV', envValue('APP_ENV', 'development'));
 define('APP_URL', envValue('APP_URL', 'http://127.0.0.1:8082'));
+define('APP_BASE_PATH', rtrim((string) (parse_url(APP_URL, PHP_URL_PATH) ?? ''), '/'));
 define('DB_HOST', envValue('DB_HOST', '127.0.0.1'));
 define('DB_PORT', envValue('DB_PORT', '3306'));
 define('DB_NAME', envValue('DB_NAME', 'dls_student'));

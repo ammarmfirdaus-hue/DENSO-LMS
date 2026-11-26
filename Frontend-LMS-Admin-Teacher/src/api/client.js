@@ -1,11 +1,22 @@
-const configuredApiBase = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const runtimeWindowApiBase = (typeof window !== 'undefined' && typeof window.__DLS_API_BASE_URL__ === 'string'
+  ? window.__DLS_API_BASE_URL__
+  : '').replace(/\/$/, '');
+const configuredApiBase = runtimeWindowApiBase || (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const localApiBase = /^http:\/\/(?:127\.0\.0\.1|localhost):3001\/api\/v1$/i;
 const API_BASE_KEY = 'dls_admin_api_base_url';
 const defaultApiBase = import.meta.env?.DEV && (!configuredApiBase || localApiBase.test(configuredApiBase))
   ? '/api/v1'
   : (configuredApiBase || '/api/v1');
 let API_BASE = defaultApiBase;
-try { API_BASE = localStorage.getItem(API_BASE_KEY) || defaultApiBase; } catch { /* Browser storage may be disabled. */ }
+try {
+  const stored = localStorage.getItem(API_BASE_KEY);
+  const isRemoteHost = typeof window !== 'undefined' && !/^(127\.0\.0\.1|localhost)$/i.test(window.location.hostname);
+  if (runtimeWindowApiBase) {
+    API_BASE = runtimeWindowApiBase;
+  } else if (stored && !(isRemoteHost && localApiBase.test(stored))) {
+    API_BASE = stored;
+  }
+} catch { /* Browser storage may be disabled. */ }
 
 // Route local UI traffic through Vite so browser requests stay same-origin and
 // do not depend on CORS or whether the page was opened via localhost/127.0.0.1.

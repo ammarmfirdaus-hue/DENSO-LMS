@@ -8,13 +8,13 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
     {
         startAppSession();
         if (!empty($_SESSION['student_id'])) {
-            header('Location: /?route=/student', true, 303);
+            header('Location: ' . APP_BASE_PATH . '/?route=/student', true, 303);
             exit;
         }
         $claims = verifySsoToken(readStudentSsoToken());
         if ($claims && ($claims['role'] ?? '') === 'student' && isSsoStudentIdentityActive($claims)) {
             createStudentSession($claims, true);
-            header('Location: /?route=/student', true, 303);
+            header('Location: ' . APP_BASE_PATH . '/?route=/student', true, 303);
             exit;
         }
         // Admin/Teacher sessions on port 5173 share the 127.0.0.1 host cookie in dev;
@@ -33,7 +33,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         $npkInput = $_POST['npk'] ?? '';
         $passwordInput = $_POST['password'] ?? '';
         if (!is_string($npkInput) || !is_string($passwordInput)) {
-            header('Location: /?route=/login&error=invalid', true, 303);
+            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=invalid', true, 303);
             exit;
         }
         $npk = trim($npkInput);
@@ -42,7 +42,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         // Bcrypt rejects NUL bytes; reject them before either password_hash() or
         // password_verify() can receive attacker-controlled input.
         if ($npk === '' || strlen($npk) > 254 || $password === '' || strlen($password) > 200 || str_contains($password, "\0")) {
-            header('Location: /?route=/login&error=invalid', true, 303);
+            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=invalid', true, 303);
             exit;
         }
         $pdo = db();
@@ -55,7 +55,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         $rateState = $rate->fetch();
         if ($rateState && $rateState['locked_until'] && strtotime($rateState['locked_until'] . ' UTC') > time()) {
             $pdo->commit();
-            header('Location: /?route=/login&error=rate', true, 303);
+            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=rate', true, 303);
             exit;
         }
         $pdo->commit();
@@ -82,7 +82,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         // An unavailable API is a service error, not a bad password. Do not
         // consume the student's login attempts while the backend is offline.
         if (!is_string($responseBody) || !is_array($response) || ($upstreamStatus ?? 0) === 0 || ($upstreamStatus ?? 0) >= 500) {
-            header('Location: /?route=/login&error=sso', true, 303);
+            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=sso', true, 303);
             exit;
         }
         $claims = $ssoToken !== '' ? verifySsoToken($ssoToken) : null;
@@ -91,10 +91,10 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             if (($response['error']['code'] ?? '') === 'INVALID_CREDENTIALS') {
                 $pdo->prepare("UPDATE login_rate_limits SET attempts=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,1,attempts+1),window_started_at=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,UTC_TIMESTAMP(),window_started_at),locked_until=IF(attempts+1>=8,UTC_TIMESTAMP() + INTERVAL 15 MINUTE,NULL) WHERE ip_hash=:ip")
                     ->execute(['ip' => $ipHash]);
-                header('Location: /?route=/login&error=1', true, 303);
+                header('Location: ' . APP_BASE_PATH . '/?route=/login&error=1', true, 303);
                 exit;
             }
-            header('Location: /?route=/login&error=sso', true, 303);
+            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=sso', true, 303);
             exit;
         }
         $pdo->prepare('UPDATE login_rate_limits SET attempts=0,locked_until=NULL,window_started_at=UTC_TIMESTAMP() WHERE ip_hash=:ip')->execute(['ip' => $ipHash]);
@@ -109,7 +109,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
                 'samesite' => 'Lax',
             ]);
         }
-        header('Location: /?route=/student', true, 303);
+        header('Location: ' . APP_BASE_PATH . '/?route=/student', true, 303);
         exit;
     }
 
@@ -206,7 +206,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
         }
         session_destroy();
-        header('Location: /?route=/login&logged_out=1', true, 303);
+        header('Location: ' . APP_BASE_PATH . '/?route=/login&logged_out=1', true, 303);
         exit;
     }
 }

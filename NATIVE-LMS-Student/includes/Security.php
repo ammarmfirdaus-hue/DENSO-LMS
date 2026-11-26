@@ -313,7 +313,7 @@ function requireStudent(): void
             exit;
         }
         $errorCode = $isTimedOut ? 'timeout' : 'unauthorized';
-        header('Location: /?route=/login&error=' . $errorCode, true, 303);
+        header('Location: ' . APP_BASE_PATH . '/?route=/login&error=' . $errorCode, true, 303);
         exit;
     }
     $_SESSION['_last_activity'] = $now;

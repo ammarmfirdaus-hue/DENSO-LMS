@@ -35,6 +35,21 @@ function issueToken(claims, expiresIn = env.JWT_TTL) {
   });
 }
 
+function cookieSecurityOptions(res) {
+  const req = res?.req;
+  const forwardedProto = String(req?.get?.('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  const origin = String(req?.get?.('origin') || '');
+  const isHttps = env.NODE_ENV === 'production' || Boolean(req?.secure) || forwardedProto === 'https' || origin.startsWith('https://');
+  const isCrossSiteHttps = isHttps && origin.startsWith('https://') && !/^https:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin);
+  return {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: isCrossSiteHttps ? 'none' : 'lax',
+    path: '/',
+    ...(env.SSO_COOKIE_DOMAIN ? { domain: env.SSO_COOKIE_DOMAIN } : {})
+  };
+}
+
 function setSsoCookie(res, token, options = {}) {
   const decoded = jwt.decode(token);
   const { iat: _iat, exp: _exp, aud: _aud, iss: _iss, ...claims } = decoded || {};
@@ -51,23 +66,13 @@ function setSsoCookie(res, token, options = {}) {
     algorithm: 'HS256', expiresIn, issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
   });
   res.cookie(env.SSO_COOKIE_NAME, sessionToken, {
-    httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    ...(env.SSO_COOKIE_DOMAIN ? { domain: env.SSO_COOKIE_DOMAIN } : {}),
+    ...cookieSecurityOptions(res),
     maxAge
   });
 }
 
 function clearSsoCookie(res) {
-  res.clearCookie(env.SSO_COOKIE_NAME, {
-    httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    ...(env.SSO_COOKIE_DOMAIN ? { domain: env.SSO_COOKIE_DOMAIN } : {})
-  });
+  res.clearCookie(env.SSO_COOKIE_NAME, cookieSecurityOptions(res));
 }
 
 module.exports = { login, issueToken, setSsoCookie, clearSsoCookie };

@@ -47,7 +47,7 @@ export default function LoginPage({ onLogin }) {
         {/* Background Image */}
         <div
           className="absolute inset-0 bg-cover bg-left bg-no-repeat z-0 opacity-100"
-          style={{ backgroundImage: `url('/assets/img/login/DX_LMS_M_Login.png')` }}
+          style={{ backgroundImage: `url('${import.meta.env.BASE_URL}assets/img/login/DX_LMS_M_Login.png')` }}
         />
 
         {/* Premium Dark Overlay */}
@@ -61,7 +61,7 @@ export default function LoginPage({ onLogin }) {
               {/* Logo */}
               <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
                 <img
-                  src="/assets/img/icon/denso-vector-logo.png"
+                  src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
                   alt="Logo DENSO"
                   className="size-full object-contain"
                 />
@@ -127,7 +127,7 @@ export default function LoginPage({ onLogin }) {
         {/* Logo */}
         <div className="text-center mb-8">
           <img
-            src="/assets/img/icon/denso-vector-logo.png"
+            src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
             alt="Logo DENSO"
             className="mx-auto mb-3 size-20 rounded-2xl bg-white object-contain shadow-sm ring-1 ring-black/5 p-2"
           />

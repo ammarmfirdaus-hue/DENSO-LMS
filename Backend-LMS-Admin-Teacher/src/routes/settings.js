@@ -16,7 +16,17 @@ const router = express.Router();
 const backupUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } });
 
 // Bootstrap endpoint lets the admin frontend discover its database-persisted API URL.
-router.get('/runtime-config', (_req, res) => res.json({ apiBaseUrl: getApiBaseUrl() }));
+router.get('/runtime-config', (req, res) => {
+  const configured = getApiBaseUrl();
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  const proto = String(req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+  const isLoopbackConfigured = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(configured);
+  const isExternalHost = host && !/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host);
+  const apiBaseUrl = (isLoopbackConfigured && isExternalHost)
+    ? `${proto}://${host}/api/v1`
+    : configured;
+  res.json({ apiBaseUrl });
+});
 
 router.use(authenticate, requirePermission('settings.api'));
 

@@ -622,7 +622,7 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
         >
           <Link to="/" onClick={() => onClose?.()} className="flex min-w-0 items-center gap-2.5">
             <img
-              src="/assets/img/icon/denso-vector-logo-dark.png"
+              src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
               alt="Logo DENSO"
               className="size-8 shrink-0 object-contain"
             />

@@ -67,7 +67,7 @@ export default function PwaInstallPrompt() {
         tabIndex={-1}
         onKeyDown={handleDialogKeyDown}
       >
-        <img className="dls-pwa-icon" src="/assets/img/icon/dls-admin-teacher-192.png" alt="" />
+        <img className="dls-pwa-icon" src={`${import.meta.env.BASE_URL}assets/img/icon/dls-admin-teacher-192.png`} alt="" />
         <h2 className="dls-pwa-title" id="dls-pwa-title">Akses LMS lebih praktis</h2>
         <p className="dls-pwa-copy" id="dls-pwa-description">
           {isIOSPrompt

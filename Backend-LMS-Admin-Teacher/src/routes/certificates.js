@@ -290,6 +290,7 @@ router.get('/:id/file', allowRoles('admin', 'teacher', 'student'), async (req, r
     const disposition = String(req.query.download || '') === '1' ? 'attachment' : 'inline';
     res.setHeader('Content-Type', row.mime_type || 'application/octet-stream');
     res.setHeader('Content-Disposition', `${disposition}; filename="${sanitizeFilename(row.original_filename)}"`);
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     return res.sendFile(fullPath);
   } catch (err) {

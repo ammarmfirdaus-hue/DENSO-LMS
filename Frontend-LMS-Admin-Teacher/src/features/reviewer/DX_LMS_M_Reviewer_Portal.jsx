@@ -294,7 +294,7 @@ export default function ReviewerPortalPage() {
       <header className="dls-shell-chrome sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/10 bg-[#10141a]/92 px-4 text-white backdrop-blur-md sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <img
-            src="/assets/img/icon/denso-vector-logo.png"
+            src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
             alt="DENSO"
             className="size-8 shrink-0 rounded-md bg-white p-0.5 object-contain"
           />
@@ -536,7 +536,7 @@ function PortalMessage({ title, message, loading = false }) {
     <main className="grid min-h-dvh place-items-center bg-surface p-4 sm:p-8">
       <section className="dls-card-surface w-full max-w-lg rounded-xl p-8 text-center">
         <img
-          src="/assets/img/icon/denso-vector-logo.png"
+          src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
           alt="DENSO"
           className="mx-auto size-14 rounded-xl border border-outline bg-white p-1.5 object-contain"
         />

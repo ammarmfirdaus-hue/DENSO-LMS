@@ -11,7 +11,8 @@ export function registerPwaServiceWorker() {
     return;
   }
 
-  navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((error) => {
+  const base = import.meta.env.BASE_URL || '/';
+  navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch((error) => {
     console.debug('PWA service worker tidak aktif pada origin ini.', error);
   });
 }
