@@ -45,11 +45,16 @@ final class DX_LMS_M_Request_Middleware
             ]);
             $allowed = [];
             foreach ($baseUrls as $baseUrl) {
-                $allowed[] = $baseUrl;
-                if (str_contains($baseUrl, '://127.0.0.1')) {
-                    $allowed[] = str_replace('://127.0.0.1', '://localhost', $baseUrl);
-                } elseif (str_contains($baseUrl, '://localhost')) {
-                    $allowed[] = str_replace('://localhost', '://127.0.0.1', $baseUrl);
+                $parts = parse_url($baseUrl);
+                if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+                    continue;
+                }
+                $originOnly = $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
+                $allowed[] = $originOnly;
+                if ($parts['host'] === '127.0.0.1') {
+                    $allowed[] = $parts['scheme'] . '://localhost' . (isset($parts['port']) ? ':' . $parts['port'] : '');
+                } elseif ($parts['host'] === 'localhost') {
+                    $allowed[] = $parts['scheme'] . '://127.0.0.1' . (isset($parts['port']) ? ':' . $parts['port'] : '');
                 }
             }
             if (!in_array($origin, array_unique($allowed), true)) {
