@@ -32,7 +32,7 @@ async function authenticate(req, res, next) {
   const value = req.get('authorization') || '';
   const [scheme, token] = value.split(' ');
   const origin = `${req.get('origin') || ''} ${req.get('referer') || ''}`.toLowerCase();
-  const isStudentPortal = origin.includes(':8082') || origin.includes('/?route=/');
+  const isStudentPortal = origin.includes(':8082') || origin.includes('/?route=/') || origin.includes('/denso_student');
   const studentCookieToken = readCookie(req, `${env.SSO_COOKIE_NAME}_student`);
   const sharedCookieToken = readCookie(req, env.SSO_COOKIE_NAME);
   const cookieToken = isStudentPortal

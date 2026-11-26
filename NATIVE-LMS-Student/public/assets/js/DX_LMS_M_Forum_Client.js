@@ -234,13 +234,25 @@
       }
     } catch (error) { showMessage(error.message); }
   }
-  function connectRealtime() {
+  async function connectRealtime() {
     if (!apiBase || !courseCode || !sessionCode || readOnly) return;
     eventSource?.close();
     const query = new URLSearchParams({ courseCode, sessionCode });
+    if (typeof window.dlsGetCrossOriginToken === 'function') {
+      const token = await window.dlsGetCrossOriginToken();
+      if (token) query.set('token', token);
+    }
     eventSource = new EventSource(`${apiBase}/forum/events?${query}`, { withCredentials: true });
-    eventSource.addEventListener('ready', refresh);
+    let forumSseErrors = 0;
+    eventSource.addEventListener('ready', () => { forumSseErrors = 0; refresh(); });
     eventSource.addEventListener('forum', refresh);
+    eventSource.onerror = () => {
+      forumSseErrors += 1;
+      if (forumSseErrors >= 3 && eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
+    };
   }
   function wireNewTopic() {
     const form = root.querySelector('[data-forum-new-form]');

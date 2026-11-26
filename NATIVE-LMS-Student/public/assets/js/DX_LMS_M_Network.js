@@ -2,6 +2,48 @@
   'use strict';
 
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let cachedCrossOriginToken = null;
+  let tokenPromise = null;
+
+  function getApiOrigin() {
+    const meta = document.querySelector('meta[name="dls-api-base"]');
+    const raw = String(meta?.getAttribute('content') || '').trim();
+    if (!raw) return '';
+    try { return new URL(raw, window.location.href).origin; } catch { return ''; }
+  }
+
+  function isCrossOriginApiUrl(input) {
+    const apiOrigin = getApiOrigin();
+    if (!apiOrigin || apiOrigin === window.location.origin) return false;
+    try {
+      const targetUrl = typeof input === 'string' ? new URL(input, window.location.href) : new URL(input.url, window.location.href);
+      return targetUrl.origin === apiOrigin;
+    } catch { return false; }
+  }
+
+  window.dlsGetCrossOriginToken = async function dlsGetCrossOriginToken() {
+    const apiOrigin = getApiOrigin();
+    if (!apiOrigin || apiOrigin === window.location.origin) return '';
+    if (cachedCrossOriginToken !== null) return cachedCrossOriginToken;
+    if (!tokenPromise) {
+      tokenPromise = fetch('api/index.php?resource=sso-token', {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store'
+      })
+        .then(res => (res.ok ? res.json() : null))
+        .then(payload => {
+          cachedCrossOriginToken = String(payload?.data?.token || '');
+          return cachedCrossOriginToken;
+        })
+        .catch(() => {
+          cachedCrossOriginToken = '';
+          return '';
+        });
+    }
+    return tokenPromise;
+  };
 
   // Retry transient failures for safe reads only. POST/PATCH/DELETE requests
   // are never replayed, because the server may already have completed them.
@@ -11,6 +53,17 @@
     const safeRead = method === 'GET' || method === 'HEAD';
     const retryLimit = Number.isInteger(retries) ? Math.max(0, retries) : (safeRead ? 2 : 0);
     let lastError;
+
+    // Attach Bearer token in-memory when Student Portal calls cross-origin Backend API
+    // (e.g. dimaserlan.my.id -> trycloudflare.com where cookies are not shared across domains).
+    if (isCrossOriginApiUrl(input)) {
+      const headers = new Headers(requestOptions.headers || {});
+      if (!headers.has('Authorization')) {
+        const token = await window.dlsGetCrossOriginToken();
+        if (token) headers.set('Authorization', `Bearer ${token}`);
+      }
+      requestOptions.headers = headers;
+    }
 
     for (let attempt = 0; attempt <= (safeRead ? retryLimit : 0); attempt += 1) {
       const controller = new AbortController();

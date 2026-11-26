@@ -1,12 +1,20 @@
 const rateLimit = require('express-rate-limit');
 
+function clientIpKey(req) {
+  const cfIp = String(req.headers?.['cf-connecting-ip'] || '').split(',')[0].trim();
+  if (cfIp) return cfIp;
+  const xff = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+  if (xff) return xff;
+  return req.ip || 'unknown';
+}
+
 function buildLimiter({ windowMs, limit, message, keyGenerator, skip }) {
   return rateLimit({
     windowMs,
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    ...(keyGenerator ? { keyGenerator } : {}),
+    keyGenerator: keyGenerator || clientIpKey,
     ...(skip ? { skip } : {}),
     handler: (_req, res, _next, options) => res.status(options.statusCode).json({
       error: { code: 'RATE_LIMITED', message },
@@ -17,7 +25,8 @@ function buildLimiter({ windowMs, limit, message, keyGenerator, skip }) {
 
 const apiLimiter = buildLimiter({
   windowMs: 60 * 1000,
-  limit: 300,
+  limit: 600,
+  skip: req => req.method === 'OPTIONS',
   message: 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.'
 });
 

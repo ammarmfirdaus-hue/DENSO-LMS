@@ -262,49 +262,74 @@
       const response = await window.dlsFetch(`${apiBase}/notifications/unread-count`, {
         credentials: 'include', headers: { Accept: 'application/json' }, cache: 'no-store'
       });
-      if (!response.ok) return;
+      if (!response.ok) return false;
       const result = await response.json();
       updateBadges(result.unreadCount, notify);
-    } catch { /* The server count is refreshed when the API is reachable. */ }
+      return true;
+    } catch {
+      /* The server count is refreshed when the API is reachable. */
+      return false;
+    }
   }
 
-  refresh(false);
-  const events = new EventSource(`${apiBase}/notifications/events`, { withCredentials: true });
-  events.addEventListener('ready', async () => {
-    refresh(false);
-    try {
-      const latest = await getLatestNotification();
-      if (latest) {
-        if (latestNotificationId === null) latestNotificationId = latest.notification_id ?? null;
-        if ((latest.show_popup === true || latest.show_popup === 1) && !latest.is_read) {
-          const seenKey = `dls_seen_modal_${latest.notification_id}`;
-          if (!sessionStorage.getItem(seenKey)) {
-            showNotificationModal(latest);
+  let events = null;
+  let sseErrorCount = 0;
+
+  async function startEventStream() {
+    const ok = await refresh(false);
+    if (!ok) return;
+    let streamUrl = `${apiBase}/notifications/events`;
+    if (typeof window.dlsGetCrossOriginToken === 'function') {
+      const token = await window.dlsGetCrossOriginToken();
+      if (token) streamUrl += `?token=${encodeURIComponent(token)}`;
+    }
+    events = new EventSource(streamUrl, { withCredentials: true });
+    events.addEventListener('ready', async () => {
+      sseErrorCount = 0;
+      refresh(false);
+      try {
+        const latest = await getLatestNotification();
+        if (latest) {
+          if (latestNotificationId === null) latestNotificationId = latest.notification_id ?? null;
+          if ((latest.show_popup === true || latest.show_popup === 1) && !latest.is_read) {
+            const seenKey = `dls_seen_modal_${latest.notification_id}`;
+            if (!sessionStorage.getItem(seenKey)) {
+              showNotificationModal(latest);
+            }
           }
         }
+      } catch { /* Retry through the event stream later. */ }
+    });
+    events.addEventListener('notification', event => {
+      refresh();
+      let detail = {};
+      try { detail = JSON.parse(event.data || '{}'); } catch {}
+      if (detail.type !== 'notification_created') return;
+      getLatestNotification().then(notification => {
+        if (!notification) return;
+        const currentId = String(notification.notification_id);
+        if (latestNotificationId !== null && String(latestNotificationId) === currentId) return;
+        latestNotificationId = currentId;
+        if (notification.show_popup === true || notification.show_popup === 1) {
+          showNotificationModal(notification);
+        } else {
+          showNotificationToast(notification);
+        }
+      }).catch(() => {});
+    });
+    events.onerror = () => {
+      sseErrorCount += 1;
+      if (sseErrorCount >= 3 && events) {
+        events.close();
+        events = null;
       }
-    } catch { /* Retry through the event stream later. */ }
-  });
-  events.addEventListener('notification', event => {
-    refresh();
-    let detail = {};
-    try { detail = JSON.parse(event.data || '{}'); } catch {}
-    if (detail.type !== 'notification_created') return;
-    getLatestNotification().then(notification => {
-      if (!notification) return;
-      const currentId = String(notification.notification_id);
-      if (latestNotificationId !== null && String(latestNotificationId) === currentId) return;
-      latestNotificationId = currentId;
-      if (notification.show_popup === true || notification.show_popup === 1) {
-        showNotificationModal(notification);
-      } else {
-        showNotificationToast(notification);
-      }
-    }).catch(() => {});
-  });
-  window.addEventListener('focus', refresh);
+    };
+  }
+
+  startEventStream();
+  window.addEventListener('focus', () => refresh());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refresh();
   });
-  window.addEventListener('pagehide', () => events.close(), { once: true });
+  window.addEventListener('pagehide', () => { if (events) events.close(); }, { once: true });
 })();

@@ -204,8 +204,13 @@ export default function AppLayout({ user: initialUser, onLogout }) {
     };
     refreshCount();
     const events = new EventSource(`${API_BASE}/notifications/events`, { withCredentials: true });
-    events.addEventListener('ready', () => { refreshCount(); primeLatestNotification(); });
+    let notifSseErrors = 0;
+    events.addEventListener('ready', () => { notifSseErrors = 0; refreshCount(); primeLatestNotification(); });
     events.addEventListener('notification', syncNotifications);
+    events.onerror = () => {
+      notifSseErrors += 1;
+      if (notifSseErrors >= 3) events.close();
+    };
     window.addEventListener('focus', refreshCount);
     return () => {
       mounted = false;
@@ -233,7 +238,9 @@ export default function AppLayout({ user: initialUser, onLogout }) {
   useEffect(() => {
     if (!canViewActivity) return;
     const events = new EventSource(`${API_BASE}/dashboard/activity/events`, { withCredentials: true });
+    let actSseErrors = 0;
     const handleActivity = event => {
+      actSseErrors = 0;
       let activity;
       try { activity = JSON.parse(event.data); } catch { return; }
       window.dispatchEvent(new CustomEvent('dls_activity_changed', { detail: activity }));
@@ -242,6 +249,10 @@ export default function AppLayout({ user: initialUser, onLogout }) {
       toastTimer.current = window.setTimeout(() => setActivityToast(null), 6000);
     };
     events.addEventListener('activity', handleActivity);
+    events.onerror = () => {
+      actSseErrors += 1;
+      if (actSseErrors >= 3) events.close();
+    };
     return () => {
       events.close();
       window.clearTimeout(toastTimer.current);

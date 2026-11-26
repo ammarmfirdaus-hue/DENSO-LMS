@@ -127,13 +127,13 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
 <link rel="stylesheet" href="<?= $base_path ?>assets/vendor/driverjs/driver.css">
 <script src="<?= $base_path ?>assets/vendor/driverjs/driver.js.iife.js" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Student_User_Guide.js" defer></script>
-<script src="<?= $base_path ?>assets/js/DX_LMS_M_Network.js" defer></script>
-<script src="<?= $base_path ?>assets/js/DX_LMS_M_Student_Api.js" defer></script>
+<script src="<?= $base_path ?>assets/js/DX_LMS_M_Network.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Network.js') ?>" defer></script>
+<script src="<?= $base_path ?>assets/js/DX_LMS_M_Student_Api.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_Api.js') ?>" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Helpers.js" defer></script>
-<script src="<?= $base_path ?>assets/js/DX_LMS_M_Notifications_Badge.js" defer></script>
+<script src="<?= $base_path ?>assets/js/DX_LMS_M_Notifications_Badge.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Notifications_Badge.js') ?>" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Action_Controls.js" defer></script>
-<script src="<?= htmlspecialchars($base_path . 'assets/js/DX_LMS_M_Pwa_Install.js', ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($base_path . 'assets/js/DX_LMS_M_Pwa_Install.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Pwa_Install.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
 
 <!-- =====================================================
      Dark Mode Early Initialization (Prevent FOUC) & DLS Theme Controller

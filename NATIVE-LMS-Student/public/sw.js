@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'dls-student-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v2';
+const CACHE_NAME = CACHE_PREFIX + 'v3';
 const SCOPE_PATH = new URL(self.registration.scope).pathname.replace(/\/?$/, '/');
 const OFFLINE_URL = SCOPE_PATH + 'offline.html';
 const MANIFEST_URL = SCOPE_PATH + 'manifest.webmanifest';

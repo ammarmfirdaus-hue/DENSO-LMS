@@ -6,6 +6,10 @@
     const response = await window.dlsFetch(endpoint + encodeURIComponent(resource), {
       method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store'
     });
+    const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+    if (!contentType.includes('application/json')) {
+      throw new Error('Respons server bukan JSON yang valid. Muat ulang halaman atau masuk kembali.');
+    }
     const payload = await response.json();
     if (!response.ok) throw new Error(payload?.error?.message || 'Data tidak dapat dimuat.');
     return payload.data;
@@ -65,7 +69,7 @@
       progressTrack.append(progressBar);
       const action = document.createElement('a');
       action.className = 'dls-course-link mt-4 inline-flex items-center justify-center rounded-xl border border-primary bg-white px-4 py-3 text-sm font-semibold text-primary';
-      action.href = `/?route=/student/course/detail&id=${encodeURIComponent(course.course_code)}`;
+      action.href = `./?route=/student/course/detail&id=${encodeURIComponent(course.course_code)}`;
       action.textContent = course.has_access ? 'Buka course' : course.access_status === 'pending' ? 'Menunggu persetujuan Admin' : course.access_status === 'rejected' ? 'Lihat alasan & ajukan ulang' : 'Minta akses course';
       card.append(badge, title, code, description, progress, progressTrack, action);
       target.append(card);

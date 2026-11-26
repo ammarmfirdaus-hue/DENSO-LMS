@@ -25,6 +25,11 @@ try {
     }
     if ($resource === 'dashboard') jsonResponse(['data' => apiDashboard((int) $_SESSION['student_id'])]);
     if ($resource === 'me') jsonResponse(['data' => ['npk' => $_SESSION['student_npk'], 'fullname' => $_SESSION['student_name']]]);
+    if ($resource === 'sso-token') {
+        $token = readStudentSsoToken();
+        if ($token === '') jsonResponse(['error' => ['code' => 'UNAUTHENTICATED', 'message' => 'Silakan masuk kembali.']], 401);
+        jsonResponse(['data' => ['token' => $token]]);
+    }
     jsonResponse(['error' => ['code' => 'NOT_FOUND', 'message' => 'Resource tidak tersedia.']], 404);
 } catch (Throwable $error) {
     error_log($error->__toString());

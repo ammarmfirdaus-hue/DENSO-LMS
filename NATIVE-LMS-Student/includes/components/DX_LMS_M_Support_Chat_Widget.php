@@ -546,7 +546,7 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
       }, 6000);
     }
 
-    function startRealtime() {
+    async function startRealtime() {
       if (!apiBase) return;
       if (typeof window.EventSource !== 'function') {
         startPollingFallback();
@@ -555,9 +555,16 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
       if (sseSource) return;
 
       try {
-        sseSource = new EventSource(apiBase + '/support-chat/stream', { withCredentials: true });
+        var streamUrl = apiBase + '/support-chat/stream';
+        if (typeof window.dlsGetCrossOriginToken === 'function') {
+          var crossToken = await window.dlsGetCrossOriginToken();
+          if (crossToken) streamUrl += '?token=' + encodeURIComponent(crossToken);
+        }
+        sseSource = new EventSource(streamUrl, { withCredentials: true });
+        var chatSseErrors = 0;
 
         sseSource.addEventListener('ready', function (evt) {
+          chatSseErrors = 0;
           try {
             var data = JSON.parse(evt.data || '{}');
             var p = data.presence || data.admin_presence;
@@ -565,6 +572,14 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
             showNotice('', false);
           } catch (_e) {}
         });
+
+        sseSource.onerror = function () {
+          chatSseErrors += 1;
+          if (chatSseErrors >= 3 && sseSource) {
+            sseSource.close();
+            sseSource = null;
+          }
+        };
 
         sseSource.addEventListener('presence', function (evt) {
           try {
