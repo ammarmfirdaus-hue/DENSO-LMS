@@ -26,8 +26,14 @@ $tabs = [
     [
         'id' => 'course',
         'icon' => 'school',
-        'label' => 'Course',
+        'label' => 'My Course',
         'href' => '?route=' . $route_prefix . '/courses',
+    ],
+    [
+        'id' => 'catalog',
+        'icon' => 'explore',
+        'label' => 'Catalog',
+        'href' => '?route=' . $route_prefix . '/catalog',
     ],
     [
         'id' => 'nilai',

@@ -1,0 +1,94 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: denso-lms-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-DimasErlan123}"
+      MSSQL_PID: "Express"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: denso-lms-sqlserver-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      SQLSERVER_HOST: "sqlserver"
+      SQLSERVER_PORT: "1433"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-DimasErlan123}"
+    volumes:
+      - ./database/init-sqlserver.sql:/init/init-sqlserver.sql:ro
+      - ./database/init-sqlserver.sh:/init/init-sqlserver.sh:ro
+      - ./Backend-LMS-Admin-Teacher/.env:/init/backend.env:ro
+    entrypoint: ["/bin/sh", "/init/init-sqlserver.sh"]
+    restart: "no"
+
+  backend:
+    build:
+      context: ./Backend-LMS-Admin-Teacher
+      dockerfile: Dockerfile
+    container_name: denso-lms-backend
+    ports:
+      - "3001:3001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      HOST: "0.0.0.0"
+      DB_SERVER: "sqlserver"
+      STUDENT_DB_HOST: "host.docker.internal"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      sqlserver-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./Backend-LMS-Admin-Teacher/.env:/app/Backend-LMS-Admin-Teacher/.env:ro
+      - ./Backend-LMS-Admin-Teacher/uploads:/app/Backend-LMS-Admin-Teacher/uploads
+      - ./database:/app/database:ro
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./Frontend-LMS-Admin-Teacher
+      dockerfile: Dockerfile
+    container_name: denso-lms-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    volumes:
+      - ./Frontend-LMS-Admin-Teacher/.env:/app/Frontend-LMS-Admin-Teacher/.env:ro
+    restart: unless-stopped
+
+  student:
+    build:
+      context: ./NATIVE-LMS-Student
+      dockerfile: Dockerfile
+    container_name: denso-lms-student
+    ports:
+      - "8082:8082"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DB_HOST: "host.docker.internal"
+      SSO_INTERNAL_API_URL: "http://backend:3001/api/v1"
+    depends_on:
+      - backend
+    volumes:
+      - ./NATIVE-LMS-Student/.env:/app/NATIVE-LMS-Student/.env:ro
+    restart: unless-stopped
+
+volumes:
+  sqlserver_data:

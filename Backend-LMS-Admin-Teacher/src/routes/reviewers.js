@@ -28,6 +28,7 @@ router.get('/', requirePermission('reviewers.view', 'reviewers.manage'), async (
         ea.department,
         ea.position,
         ea.phone_number,
+        ea.avatar_path,
         ea.status,
         ea.created_at,
         ea.updated_at,

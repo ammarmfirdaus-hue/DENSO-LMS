@@ -413,25 +413,21 @@ export default function DX_LMS_T_Certificates({ session }) {
                       </td>
                       <td className="py-3.5 px-4 align-top text-right">
                         <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                          <a href={viewUrl} target="_blank" rel="noopener noreferrer">
-                            <Button variant="info" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                              Lihat
-                            </Button>
+                          <a href={viewUrl} target="_blank" rel="noopener noreferrer" title="Lihat sertifikat" aria-label={`Lihat sertifikat ${item.student_name}`}>
+                            <Button variant="info" size="xs" icon={<ExternalLink className="w-3.5 h-3.5" />} />
                           </a>
-                          <a href={downloadUrl} download={item.original_filename || true}>
-                            <Button variant="teal" size="sm" icon={<Download className="w-3.5 h-3.5" />}>
-                              Unduh
-                            </Button>
+                          <a href={downloadUrl} download={item.original_filename || true} title="Unduh sertifikat" aria-label={`Unduh sertifikat ${item.student_name}`}>
+                            <Button variant="teal" size="xs" icon={<Download className="w-3.5 h-3.5" />} />
                           </a>
                           {canDelete && (
                             <Button
                               variant="danger"
-                              size="sm"
+                              size="xs"
+                              title="Hapus sertifikat"
+                              aria-label={`Hapus sertifikat ${item.student_name}`}
                               icon={<Trash2 className="w-3.5 h-3.5" />}
                               onClick={() => handleDelete(item)}
-                            >
-                              Hapus
-                            </Button>
+                            />
                           )}
                         </div>
                       </td>

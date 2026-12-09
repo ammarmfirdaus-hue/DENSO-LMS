@@ -222,86 +222,35 @@ export default function ActivityPage() {
         title="Log Aktivitas & Antrean"
         subtitle={`Menampilkan ${filtered.length} dari ${items.length} catatan aktivitas terbaru.`}
       >
-        <div className="space-y-4 border-b border-outline/40 p-5 dark:border-slate-800">
-          {/* Quick Filter Tabs */}
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter status aktivitas">
-            <button
-              type="button"
-              role="tab"
-              data-dls-action-ignore="true"
-              aria-selected={statusTab === 'all'}
-              onClick={() => setStatusTab('all')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                statusTab === 'all'
-                  ? 'bg-primary text-white shadow-xs'
-                  : 'border border-outline/60 bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300'
-              }`}
-            >
-              <History className="size-3.5" />
-              Semua Catatan ({items.length})
-            </button>
+        <div className="border-b border-outline/40 p-5 dark:border-slate-800">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div className="flex-1">
+              <ListFilterBar
+                search={search}
+                onSearch={setSearch}
+                placeholder="Cari aktivitas, NPK, nomor antrean, kendala, atau tanggal..."
+                filter={type}
+                onFilter={setType}
+                label="Filter jenis aktivitas"
+                options={[
+                  { value: 'all', label: 'Semua jenis' },
+                  ...types.map((value) => ({ value, label: value }))
+                ]}
+              />
+            </div>
 
-            <button
-              type="button"
-              role="tab"
-              data-dls-action-ignore="true"
-              aria-selected={statusTab === 'jobs'}
-              onClick={() => setStatusTab('jobs')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                statusTab === 'jobs'
-                  ? 'bg-secondary text-white shadow-xs'
-                  : 'border border-outline/60 bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300'
-              }`}
+            <select
+              value={statusTab}
+              onChange={(e) => setStatusTab(e.target.value)}
+              aria-label="Filter status aktivitas"
+              className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm font-semibold text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 lg:w-64 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
-              <Activity className="size-3.5" />
-              Log Antrean &amp; Job ({completedJobsCount + failedJobsCount})
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              data-dls-action-ignore="true"
-              aria-selected={statusTab === 'failed'}
-              onClick={() => setStatusTab('failed')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                statusTab === 'failed'
-                  ? 'bg-red-700 text-white shadow-xs'
-                  : 'border border-red-200 bg-red-50/70 text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300'
-              }`}
-            >
-              <XCircle className="size-3.5" />
-              Kendala / Gagal ({failedJobsCount})
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              data-dls-action-ignore="true"
-              aria-selected={statusTab === 'completed'}
-              onClick={() => setStatusTab('completed')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                statusTab === 'completed'
-                  ? 'bg-tertiary text-white shadow-xs'
-                  : 'border border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300'
-              }`}
-            >
-              <CheckCircle2 className="size-3.5" />
-              Berhasil ({completedJobsCount})
-            </button>
+              <option value="all">Semua Catatan ({items.length})</option>
+              <option value="jobs">Log Antrean &amp; Job ({completedJobsCount + failedJobsCount})</option>
+              <option value="failed">Kendala / Gagal ({failedJobsCount})</option>
+              <option value="completed">Berhasil ({completedJobsCount})</option>
+            </select>
           </div>
-
-          <ListFilterBar
-            search={search}
-            onSearch={setSearch}
-            placeholder="Cari aktivitas, NPK, nomor antrean, kendala, atau tanggal..."
-            filter={type}
-            onFilter={setType}
-            label="Filter jenis aktivitas"
-            options={[
-              { value: 'all', label: 'Semua jenis' },
-              ...types.map((value) => ({ value, label: value }))
-            ]}
-          />
         </div>
 
         {/* List Aktivitas */}

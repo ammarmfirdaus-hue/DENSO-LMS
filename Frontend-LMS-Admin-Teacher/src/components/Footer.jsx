@@ -76,21 +76,21 @@ export default function Footer() {
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">
             <img
-              src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
-              alt="Logo DENSO"
+              src={`${import.meta.env.BASE_URL}assets/img/icon/brand-placeholder.svg`}
+              alt="Logo ##"
               className="w-8 h-8 object-contain shrink-0 dark:hidden"
             />
             <img
-              src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
-              alt="Logo DENSO"
+              src={`${import.meta.env.BASE_URL}assets/img/icon/brand-placeholder.svg`}
+              alt="Logo ##"
               className="w-8 h-8 object-contain shrink-0 hidden dark:block"
             />
             <div>
               <span className="block font-bold text-[14.5px] tracking-tight text-[#181824] dark:text-white leading-tight">
-                DENSO Learning Management
+                ## Learning Management
               </span>
               <span className="block text-[10.5px] font-semibold text-[#DC2626] uppercase tracking-wider">
-                PT DENSO INDONESIA
+                ##
               </span>
             </div>
           </div>
@@ -111,7 +111,7 @@ export default function Footer() {
               </span>
               <span className="inline-flex items-center gap-1">
                 <Mail className="size-3 text-[#64748B] dark:text-[#94A3B8]" />
-                <span>lms-support@denso.co.id</span>
+                <span>lms-support@##.co.id</span>
               </span>
             </div>
           </div>
@@ -192,7 +192,7 @@ export default function Footer() {
                 className="inline-flex items-center gap-2 text-[12.5px] text-[#64748B] dark:text-[#94A3B8] hover:text-[#DC2626] dark:hover:text-[#EF4444] transition-all duration-150 hover:translate-x-0.5"
               >
                 <MessageSquare className="size-3.5 shrink-0" />
-                <span>Live Chat Siswa</span>
+                <span>Live Chat Help</span>
               </Link>
             </li>
             <li>
@@ -284,7 +284,7 @@ export default function Footer() {
       {/* Bar Bagian Bawah: Hak Cipta */}
       <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[11.5px] text-[#94A3B8]">
         <p>
-          &copy; {currentYear} <strong>PT DENSO INDONESIA</strong>. Hak Cipta Dilindungi.
+          &copy; {currentYear} <strong>##</strong>. Hak Cipta Dilindungi.
         </p>
         <div className="flex items-center gap-3">
           <Link

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useOutletContext } from 'react-router-dom';
+import { Link, useLocation, useOutletContext } from 'react-router-dom';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -475,65 +475,19 @@ export default function MaterialsPage() {
   return (
     <div className="space-y-6 pb-8">
       <PageHeader
-        eyebrow="Alur Persetujuan & Publikasi"
-        title="Materi & Persetujuan"
-        description="Tinjau pengajuan materi pengajar, kirim evaluasi ke reviewer, terbitkan konten disetujui, dan kelola seluruh materi final di student."
+        eyebrow="Daftar Konten Course (Baca-Saja)"
+        title="Daftar Materi Course"
+        description="Seluruh tambah konten, edit, pengurutan materi, dan review kini dilakukan terpusat di halaman Detail Course."
         actions={
-          canSubmitMaterial ? (
-            <Button
-              variant="primary"
-              icon={<Plus className="size-4" />}
-              onClick={() => setShowSubmitModal(true)}
-            >
-              Ajukan Materi Baru
-            </Button>
-          ) : null
+          <Link
+            to="/courses"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-primary/90"
+          >
+            <Eye className="size-4" />
+            <span>Buka Halaman Course</span>
+          </Link>
         }
       />
-
-      {/* Ringkasan Pipeline */}
-      <section aria-label="Ringkasan status materi" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <StatCard
-          label="Menunggu Admin"
-          value={summary.waitingAdmin}
-          icon={<Clock className="size-5" />}
-          tone="warning"
-          to="/materials?status=pending_admin#materials-submissions"
-          loading={loading}
-        />
-        <StatCard
-          label="Sedang Direview"
-          value={summary.waitingReview}
-          icon={<Eye className="size-5" />}
-          tone="info"
-          to="/materials?status=pending_review#materials-submissions"
-          loading={loading}
-        />
-        <StatCard
-          label="Perlu Diperbaiki"
-          value={summary.rejected}
-          icon={<RotateCcw className="size-5" />}
-          tone="primary"
-          to="/materials?status=rejected#materials-submissions"
-          loading={loading}
-        />
-        <StatCard
-          label="Siap Diterbitkan"
-          value={summary.readyToPublish}
-          icon={<UploadCloud className="size-5" />}
-          tone="secondary"
-          to="/materials?status=approved#materials-submissions"
-          loading={loading}
-        />
-        <StatCard
-          label="Materi Final Terbit"
-          value={summary.totalFinal}
-          icon={<CheckCircle2 className="size-5" />}
-          tone="tertiary"
-          to="/materials?view=published#published-materials-section"
-          loading={loading}
-        />
-      </section>
 
       {error && (
         <div
@@ -553,142 +507,7 @@ export default function MaterialsPage() {
         </div>
       )}
 
-      {/* Bagian 1: Antrean & Pengajuan Materi */}
-      <Card
-        id="materials-submissions"
-        className="scroll-mt-20"
-        noPadding
-        title="Antrean & Pengajuan Materi"
-        subtitle="Materi terkunci selama ditinjau Admin atau Reviewer, dan dapat diperbaiki jika dikembalikan."
-        action={
-          <span className="rounded-full bg-surface-low px-3 py-1 text-xs font-semibold text-on-surface-variant dark:bg-slate-800 dark:text-slate-200">
-            {filteredSubmissions.length} dari {submissions.length} antrean
-          </span>
-        }
-      >
-        <div className="border-b border-outline/40 p-5 pb-4 dark:border-slate-800">
-          <ListFilterBar
-            search={search}
-            onSearch={setSearch}
-            placeholder="Cari judul pengajuan, course, sesi, atau nama pengaju..."
-            filter={status}
-            onFilter={setStatus}
-            label="Filter status antrean"
-            options={statusOptions}
-          />
-
-          {canBulkManage && canDeleteMaterial && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline/50 bg-surface-low/60 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-on-surface-variant sm:text-sm">
-                <input
-                  type="checkbox"
-                  disabled={!selectableSubmissions.length || busy}
-                  checked={
-                    selectableSubmissions.length > 0 &&
-                    selectedFilteredSubmissions.length === selectableSubmissions.length
-                  }
-                  onChange={() =>
-                    toggleAllSelected(
-                      setSelectedSubmissions,
-                      selectableSubmissions.map((item) => ({ id: item.submission_id })),
-                      selectedSubmissions
-                    )
-                  }
-                  className="size-4 rounded accent-primary"
-                />
-                Pilih semua pengajuan yang tampil ({selectableSubmissions.length})
-              </label>
-
-              {selectedFilteredSubmissions.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="danger"
-                  disabled={busy}
-                  icon={<Trash2 className="size-4" />}
-                  onClick={() =>
-                    bulkDeleteMaterials(
-                      selectedFilteredSubmissions.map((item) => ({
-                        ...item,
-                        id: item.submission_id
-                      })),
-                      'material_submission',
-                      setSelectedSubmissions
-                    )
-                  }
-                >
-                  Hapus Terpilih ({selectedFilteredSubmissions.length})
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {page.pagedItems.length ? (
-          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {page.pagedItems.map((item) => (
-              <div key={item.submission_id} className="relative">
-                {canBulkManage && canDeleteMaterial && item.status !== 'published' && (
-                  <label
-                    className="absolute left-3 top-3 z-10 inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-outline/60 bg-surface-lowest shadow-xs dark:border-slate-700 dark:bg-slate-900"
-                    title="Pilih pengajuan"
-                  >
-                    <input
-                      type="checkbox"
-                      aria-label={`Pilih pengajuan ${item.title}`}
-                      disabled={busy}
-                      checked={selectedSubmissions.has(String(item.submission_id))}
-                      onChange={() => toggleSelected(setSelectedSubmissions, item.submission_id)}
-                      className="size-4 accent-primary"
-                    />
-                  </label>
-                )}
-
-                <SubmissionCard
-                  item={item}
-                  currentUser={user}
-                  isAdmin={isAdmin}
-                  canSendToReviewer={canSendToReviewer}
-                  canPublishMaterial={canPublishMaterial}
-                  canReviewMaterial={canReviewMaterial}
-                  canDeleteAll={canBulkManage && canDeleteMaterial}
-                  reviewers={reviewers}
-                  busy={busy}
-                  onPreview={() => setPreviewingSubmission(item)}
-                  onEdit={() => setEditingSubmission(item)}
-                  onReject={() => {
-                    setRejectingSubmission(item);
-                    setRejectComment('');
-                  }}
-                  onSendReview={(event) => sendReview(event, item.submission_id)}
-                  onReviewerApprove={() => handleReviewerApprove(item)}
-                  onReviewerReject={() => {
-                    setReviewRejectingSubmission(item);
-                    setReviewRejectComment('');
-                  }}
-                  onPublish={() => publish(item.submission_id)}
-                  onDelete={() => handleDeleteSubmission(item)}
-                />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="px-6 py-12 text-center">
-            <Inbox className="mx-auto size-10 text-muted/60" />
-            <h3 className="mt-3 text-base font-bold text-on-surface">
-              {submissions.length ? 'Tidak ada pengajuan yang cocok' : 'Antrean pengajuan masih kosong'}
-            </h3>
-            <p className="mx-auto mt-1 max-w-md text-xs text-muted">
-              {submissions.length
-                ? 'Ubah kata kunci pencarian atau pilih status lain untuk melihat data.'
-                : 'Materi baru yang diajukan trainer akan tampil di sini untuk proses tinjauan.'}
-            </p>
-          </div>
-        )}
-
-        <Pagination {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} />
-      </Card>
-
-      {/* Bagian 2: Materi Final / Terbit ke Student */}
+      {/* Daftar Materi Course (Mode Baca-Saja) */}
       <div id="published-materials-section" className="scroll-mt-20">
       <Card
         noPadding
@@ -868,16 +687,13 @@ export default function MaterialsPage() {
                     >
                       Lihat Detail
                     </Button>
-
-                    {canDelete && (
-                      <Button
-                        size="xs"
-                        variant="danger"
-                        onClick={() => setDeletingMaterial(item)}
-                        icon={<Trash2 className="size-3.5" />}
-                        title="Hapus materi final ini dari LMS & student"
-                        aria-label={`Hapus materi final ${item.title}`}
-                      />
+                    {item.course_id && (
+                      <Link
+                        to={`/courses/${item.course_id}`}
+                        className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2.5 text-xs font-semibold text-primary transition hover:bg-primary/10"
+                      >
+                        Detail Course
+                      </Link>
                     )}
                   </div>
                 </article>

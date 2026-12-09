@@ -1,14 +1,35 @@
 const express = require('express');
 const crypto = require('node:crypto');
+const fs = require('node:fs/promises');
+const path = require('node:path');
 const { ipKeyGenerator } = require('express-rate-limit');
 const { z } = require('zod');
-const { buildLimiter } = require('../middleware/rate-limit');
+const { buildLimiter, uploadLimiter } = require('../middleware/rate-limit');
 const { login, issueToken, setSsoCookie, clearSsoCookie } = require('../services/auth');
 const { authenticate, allowRoles } = require('../middleware/auth');
 const env = require('../config/env');
 const { pool, sql } = require('../config/database');
-const { ensureTeacherShadowAccount } = require('../services/student-auth');
+const { ensureTeacherShadowAccount, getStudentManagementPool } = require('../services/student-auth');
 const { getRoleAccessProfile } = require('../services/role-permissions');
+const { courseCoverUpload } = require('../middleware/forum-upload');
+const {
+  AVATAR_PREFIX,
+  AVATAR_FILENAME_REGEX,
+  resolveAvatarFilePath,
+  saveAccountAvatar,
+  deleteAccountAvatar
+} = require('../services/avatar');
+
+function isStaffProfileComplete(rec) {
+  if (!rec) return false;
+  return Boolean(
+    String(rec.fullname || '').trim() &&
+    String(rec.email || '').trim() &&
+    String(rec.department || '').trim() &&
+    String(rec.position || '').trim() &&
+    String(rec.phone_number || '').trim()
+  );
+}
 
 const router = express.Router();
 const loginLimiter = buildLimiter({
@@ -87,14 +108,49 @@ router.post('/teacher-mode', authenticate, allowRoles('student'), async (req, re
   } catch (error) { next(error); }
 });
 
+router.get('/avatars/:filename', async (req, res, next) => {
+  const filename = z.string().regex(AVATAR_FILENAME_REGEX).safeParse(req.params.filename);
+  if (!filename.success) return res.sendStatus(404);
+  try {
+    const filePath = resolveAvatarFilePath(`${AVATAR_PREFIX}${filename.data}`);
+    if (!filePath) return res.sendStatus(404);
+    await fs.access(filePath);
+    res.set({
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+      'Cache-Control': 'public, max-age=300',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    res.type(path.extname(filePath));
+    res.sendFile(filePath, error => { if (error && !res.headersSent) next(error); });
+  } catch (error) {
+    if (error.code === 'ENOENT') return res.sendStatus(404);
+    next(error);
+  }
+});
+
 router.get('/me', authenticate, async (req, res, next) => {
   if (req.user.role === 'student') {
     const accessProfile = await getRoleAccessProfile('student');
+    let stu = null;
+    try {
+      const mPool = getStudentManagementPool();
+      if (mPool) {
+        const [rows] = await mPool.execute(
+          'SELECT fullname, email, department, position_name, avatar_path FROM student_accounts WHERE npk=? LIMIT 1',
+          [req.user.sub]
+        );
+        stu = rows[0] || null;
+      }
+    } catch {}
     return res.json({
       user: {
         npk: req.user.sub,
-        name: req.user.name || req.user.sub,
-        email: '',
+        name: stu?.fullname || req.user.name || req.user.sub,
+        email: stu?.email || '',
+        department: stu?.department || '',
+        position: stu?.position_name || '',
+        avatar_path: stu?.avatar_path || null,
+        profileComplete: Boolean(stu?.fullname && stu?.email && stu?.department && stu?.position_name),
         role: 'student',
         canAccessStaffPortal: accessProfile.canAccessStaffPortal,
         permissions: accessProfile.permissions
@@ -104,7 +160,7 @@ router.get('/me', authenticate, async (req, res, next) => {
   try {
     const result = await pool.request()
       .input('npk', sql.VarChar(50), req.user.sub)
-      .query(`SELECT employee_npk, fullname, email, role, status FROM dbo.employee_accounts WHERE employee_npk = @npk`);
+      .query(`SELECT employee_npk, fullname, email, role, status, department, position, phone_number, avatar_path FROM dbo.employee_accounts WHERE employee_npk = @npk`);
     const record = result.recordset[0];
     const effectiveRole = record?.role || req.user.role;
     const accessProfile = req.user?.scope === 'reviewer_portal'
@@ -115,6 +171,11 @@ router.get('/me', authenticate, async (req, res, next) => {
         npk: req.user.sub,
         name: record?.fullname || req.user.name,
         email: record?.email || '',
+        department: record?.department || '',
+        position: record?.position || '',
+        phone_number: record?.phone_number || '',
+        avatar_path: record?.avatar_path || null,
+        profileComplete: req.user?.scope === 'reviewer_portal' ? true : isStaffProfileComplete(record),
         role: effectiveRole,
         canAccessStaffPortal: accessProfile.canAccessStaffPortal,
         permissions: accessProfile.permissions
@@ -127,6 +188,7 @@ router.get('/me', authenticate, async (req, res, next) => {
         npk: req.user.sub,
         name: req.user.name,
         role: req.user.role,
+        profileComplete: true,
         canAccessStaffPortal: accessProfile.canAccessStaffPortal,
         permissions: accessProfile.permissions
       }
@@ -134,30 +196,55 @@ router.get('/me', authenticate, async (req, res, next) => {
   }
 });
 
+router.post('/profile/avatar', authenticate, uploadLimiter, courseCoverUpload.single('image'), async (req, res, next) => {
+  try {
+    const avatarPath = await saveAccountAvatar({
+      npk: req.user.sub,
+      isStudent: req.user.role === 'student',
+      file: req.file
+    });
+    res.status(201).json({ avatarPath });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/profile/avatar', authenticate, async (req, res, next) => {
+  try {
+    await deleteAccountAvatar({
+      npk: req.user.sub,
+      isStudent: req.user.role === 'student'
+    });
+    res.json({ deleted: true });
+  } catch (error) { next(error); }
+});
+
 router.put('/profile', authenticate, allowRoles('admin', 'teacher', 'reviewer'), async (req, res, next) => {
   const bcrypt = require('bcryptjs');
   const { pool, sql } = require('../config/database');
   const profileSchema = z.object({
     fullname: z.string().trim().min(2).max(150),
-    email: z.string().trim().email().max(254).optional(),
+    email: z.string().trim().email().max(254),
+    department: z.string().trim().min(2).max(120),
+    position: z.string().trim().min(2).max(120),
+    phoneNumber: z.string().trim().min(6).max(30),
     currentPassword: z.string().optional(),
     newPassword: z.string().min(8).max(200).optional(),
   });
 
   const parsed = profileSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Data yang dikirim tidak valid.' } });
+    return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Lengkapi Nama, Email, Departemen, Jabatan, dan Nomor HP dengan benar.' } });
   }
 
-  const { fullname, email, currentPassword, newPassword } = parsed.data;
+  const { fullname, email, department, position, phoneNumber, currentPassword, newPassword } = parsed.data;
   const npk = req.user.sub;
 
   try {
-    // Cari akun sekarang
     const accountResult = await pool.request()
       .input('npk', sql.VarChar(50), npk)
-      .query(`SELECT password_hash FROM dbo.employee_accounts WHERE employee_npk = @npk`);
-    
+      .query(`SELECT password_hash, avatar_path FROM dbo.employee_accounts WHERE employee_npk = @npk`);
+
     if (!accountResult.recordset.length) {
       return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Akun tidak ditemukan.' } });
     }
@@ -178,13 +265,13 @@ router.put('/profile', authenticate, allowRoles('admin', 'teacher', 'reviewer'),
 
     const reqUpdate = pool.request()
       .input('npk', sql.VarChar(50), npk)
-      .input('name', sql.NVarChar(150), fullname);
+      .input('name', sql.NVarChar(150), fullname)
+      .input('email', sql.NVarChar(254), email)
+      .input('dept', sql.NVarChar(120), department)
+      .input('pos', sql.NVarChar(120), position)
+      .input('phone', sql.VarChar(30), phoneNumber);
 
-    let query = `UPDATE dbo.employee_accounts SET fullname = @name`;
-    if (email) {
-      reqUpdate.input('email', sql.NVarChar(254), email);
-      query += `, email = @email`;
-    }
+    let query = `UPDATE dbo.employee_accounts SET fullname=@name, email=@email, department=@dept, position=@pos, phone_number=@phone, updated_at=SYSUTCDATETIME()`;
     if (newHash) {
       reqUpdate.input('hash', sql.VarChar(255), newHash);
       query += `, password_hash = @hash`;
@@ -198,7 +285,12 @@ router.put('/profile', authenticate, allowRoles('admin', 'teacher', 'reviewer'),
       user: {
         npk,
         name: fullname,
-        email: email || '',
+        email,
+        department,
+        position,
+        phone_number: phoneNumber,
+        avatar_path: accountResult.recordset[0].avatar_path || null,
+        profileComplete: true,
         role: req.user.role
       }
     });

@@ -65,9 +65,10 @@ The migration set is based on the tables actually queried by the two current app
 
 ### Admin/Teacher SQL Server
 
-- `employee_accounts`: staff identity, credentials, admin/teacher/reviewer role, reviewer profile, active status, and timestamps.
-- `courses`: catalog, category/status, cover thumbnail path, creator/updater, and assigned trainer.
-- `course_sessions`, `course_materials`: course structure and published learning content.
+- `employee_accounts`: staff identity, credentials, admin/teacher/reviewer role, reviewer profile, `avatar_path`, active status, and timestamps.
+- `courses`: catalog, category/status, `enrollment_scope` (`all`/`specific`), `review_status`, course-level reviewer/publish metadata, cover thumbnail path, creator/updater, and assigned trainer.
+- `course_target_students`, `course_review_links`: targeted student assignments for `specific` courses and hashed one-use course-level review links.
+- `course_sessions`, `course_materials`: course structure (with `session_category`: `pretest`, `modul`, `posttest`) and published learning content (including `original_file_name`).
 - `activity_logs`, `student_progress_snapshots`: staff activity and synchronized student progress, automatic quiz scores, editable course scores (0–100), feedback, grader, and grading time.
 - `material_submissions`, `material_review_links`: material submission, moderation state, reviewer assignment, hashed one-use review links, comments, and publication reference.
 - `forum_threads`, `forum_replies`, `forum_likes`, `forum_session_settings`: real-time discussion, attachments, visibility, likes, and per-session write state.
@@ -80,11 +81,11 @@ The migration set is based on the tables actually queried by the two current app
 
 ### Student MySQL
 
-- `student_accounts`: Student identity, credentials, profile fields, `account_type` (`student` or non-login `teacher_shadow`), status, and timestamps. Teacher study mode uses the shadow identity to preserve course history without changing the SQL Server employee role.
-- `courses`, `course_enrollments`: synchronized catalog and per-student enrollment/progress/completion, separate course and quiz scores, feedback, and grading time.
+- `student_accounts`: Student identity, credentials, profile fields, `avatar_path`, `account_type` (`student` or non-login `teacher_shadow`), status, and timestamps. Teacher study mode uses the shadow identity to preserve course history without changing the SQL Server employee role.
+- `courses`, `course_enrollments`: synchronized catalog (including `enrollment_scope`) and per-student enrollment/progress/completion, separate course and quiz scores, feedback, and grading time.
 - `course_enrollment_requests`: Student access requests and Teacher recommendations, Admin decision and reason, request history, and a unique generated key that prevents two pending requests for the same student-course pair.
-- `course_quizzes`, `course_quiz_questions`, `course_quiz_attempts`: one course quiz, ordered multiple-choice questions and options, and a unique single attempt per student/course.
-- `course_sessions`, `course_materials`: synchronized course structure/content, including unique source IDs and an active marker that archives removed source materials without erasing learning history.
+- `course_quizzes`, `course_quiz_questions`, `course_quiz_attempts`: course post-tests and per-session module quizzes (`quiz_type`, `session_id`), multi-type questions (`pg`, `essay`, `file_upload`, `image_path`, `answer_key`), and attempts per student/quiz.
+- `course_sessions`, `course_materials`: synchronized course structure/content (including `session_category`: `pretest`, `modul`, `posttest`), unique source IDs, and an active marker that archives removed source materials without erasing learning history.
 - `material_progress`: per-student material completion state.
 - `activity_logs`: Student activity history.
 - `login_rate_limits`: hashed-IP login throttling window and lock state.

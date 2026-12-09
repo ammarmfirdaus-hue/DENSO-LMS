@@ -647,7 +647,7 @@ router.get('/published', authenticate, requirePermission('materials.view', 'cour
         m.sort_order,
         m.created_at,
         ms.submission_id,
-        ms.original_file_name,
+        COALESCE(m.original_file_name, ms.original_file_name) AS original_file_name,
         ms.submitted_by,
         submitter.fullname AS submitter_name,
         c.course_id,
@@ -790,18 +790,20 @@ router.get('/published/:materialId/file', authenticate, allowRoles('student', 'a
   const materialId = z.coerce.number().int().positive().safeParse(req.params.materialId);
   if (!materialId.success) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Materi tidak ditemukan.' } });
   try {
-    if (req.user.role !== 'student' && !(await requestHasPermission(req, 'materials.view', 'courses.view'))) {
+    if (req.user.role !== 'student' && !(await requestHasPermission(req, 'materials.view', 'courses.view', 'materials.review'))) {
       return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Peran akun Anda tidak memiliki hak akses untuk melihat file materi.' } });
     }
     const result = await pool.request().input('id', sql.BigInt, materialId.data)
-      .query(`SELECT ms.file_path,c.course_code,c.created_by,c.assigned_trainer_npk FROM dbo.material_submissions ms
-        JOIN dbo.course_sessions s ON s.session_id=ms.session_id JOIN dbo.courses c ON c.course_id=s.course_id
-        WHERE ms.published_material_id=@id AND ms.status='published'`);
+      .query(`SELECT m.file_path,c.course_code,c.created_by,c.assigned_trainer_npk,c.review_status
+        FROM dbo.course_materials m
+        JOIN dbo.course_sessions s ON s.session_id=m.session_id
+        JOIN dbo.courses c ON c.course_id=s.course_id
+        WHERE m.material_id=@id`);
     if (!result.recordset[0]) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File materi tidak tersedia.' } });
     const material = result.recordset[0];
     if (req.user.role === 'student') {
       const studentAccountType = req.user.mode === 'teacher_student' && req.user.source_role === 'teacher' ? 'teacher_shadow' : 'student';
-      if (!await studentHasCourseAccess(Number(req.user.student_id), material.course_code, studentAccountType)) {
+      if ((material.review_status || 'published') !== 'published' || !await studentHasCourseAccess(Number(req.user.student_id), material.course_code, studentAccountType)) {
         return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File materi tidak tersedia.' } });
       }
     } else if (!['admin', 'teacher', 'reviewer'].includes(req.user.role)) {

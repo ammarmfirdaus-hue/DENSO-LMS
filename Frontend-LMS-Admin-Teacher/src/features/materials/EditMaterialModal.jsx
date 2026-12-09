@@ -7,12 +7,8 @@ import showAlert from '../../utils/alert';
 
 const MATERIAL_TYPES = [
   { value: 'text', label: 'Materi Teks' },
-  { value: 'video', label: 'Video (YouTube / File)' },
-  { value: 'pdf', label: 'Dokumen PDF' },
-  { value: 'document', label: 'Dokumen Office / ODF' },
-  { value: 'image', label: 'Gambar' },
-  { value: 'audio', label: 'Audio' },
-  { value: 'link', label: 'Tautan HTTPS' }
+  { value: 'video', label: 'Video (URL / Upload)' },
+  { value: 'document', label: 'Dokumen (PDF / Office)' }
 ];
 
 const FIELD_CLASS =
@@ -23,12 +19,15 @@ const FIELD_CLASS =
  * Mendukung TinyMCE untuk tipe "text".
  */
 export default function EditMaterialModal({ submission, onClose, onSuccess }) {
-  const [type, setType] = useState(submission?.material_type || 'text');
-  const isInitialYt = Boolean(
-    submission?.content && /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)/i.test(submission.content)
+  const initialType = submission?.material_type === 'pdf' ? 'document' : (submission?.material_type || 'text');
+  const [type, setType] = useState(
+    ['text', 'video', 'document'].includes(initialType) ? initialType : 'document'
+  );
+  const isInitialUrl = Boolean(
+    submission?.content && /^https?:\/\//i.test(submission.content.trim())
   );
   const [videoSource, setVideoSource] = useState(
-    isInitialYt ? 'youtube' : submission?.file_path ? 'file' : 'youtube'
+    isInitialUrl ? 'youtube' : submission?.file_path ? 'file' : 'youtube'
   );
   const [htmlContent, setHtmlContent] = useState(submission?.content || '');
   const [urlInput, setUrlInput] = useState(submission?.content || '');
@@ -69,24 +68,9 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
         setUrlInput(normalized);
       }
       try {
-        const parsed = new URL(normalized);
-        const validHosts = [
-          'youtube.com',
-          'www.youtube.com',
-          'm.youtube.com',
-          'youtu.be',
-          'www.youtube-nocookie.com',
-          'youtube-nocookie.com'
-        ];
-        if (!validHosts.includes(parsed.hostname.toLowerCase())) {
-          showAlert.warning(
-            'URL YouTube Tidak Valid',
-            'Pastikan URL berasal dari YouTube (youtube.com atau youtu.be).'
-          );
-          return;
-        }
+        new URL(normalized);
       } catch {
-        showAlert.warning('Tautan Tidak Valid', 'Format URL YouTube tidak valid.');
+        showAlert.warning('URL Tidak Valid', 'Format URL video tidak valid.');
         return;
       }
       finalContent = normalized;
@@ -110,9 +94,20 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
     if (isText || showUrlInput) {
       formData.set('content', finalContent);
     }
+    const uploadedFile = formData.get('file');
+    if (type === 'document') {
+      if (uploadedFile instanceof File && uploadedFile.size > 0) {
+        formData.set('type', uploadedFile.type === 'application/pdf' || /\.pdf$/i.test(uploadedFile.name) ? 'pdf' : 'document');
+      } else if (submission?.material_type === 'pdf') {
+        formData.set('type', 'pdf');
+      }
+    }
 
     try {
-      const result = await api(`/material-workflow/submissions/${submission.submission_id}`, {
+      const endpoint = submission.directCourseMaterial && submission.material_id
+        ? `/courses/materials/${submission.material_id}`
+        : `/material-workflow/submissions/${submission.submission_id}`;
+      const result = await api(endpoint, {
         method: 'PUT',
         body: formData
       });

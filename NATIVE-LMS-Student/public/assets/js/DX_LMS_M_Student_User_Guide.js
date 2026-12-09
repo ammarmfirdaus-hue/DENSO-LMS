@@ -649,20 +649,9 @@
     };
 
     function initStudentFloatingBubble() {
-        if (document.getElementById('tour-student-guide-btn')) return;
-
-        var bubble = document.createElement('div');
-        bubble.id = 'tour-student-guide-btn';
-        bubble.setAttribute('role', 'button');
-        bubble.setAttribute('tabindex', '0');
-        bubble.setAttribute('aria-label', 'Buka Panduan Interaktif');
-        bubble.title = 'Panduan Interaktif Halaman (Klik / Geser)';
-        bubble.className = 'dls-student-floating-guide-bubble';
-        bubble.innerHTML =
-            '<div class="dls-bubble-inner">' +
-                '<span class="dls-bubble-symbol">?</span>' +
-            '</div>';
-        document.body.appendChild(bubble);
+        var existingHeaderBtn = document.getElementById('tour-student-guide-btn');
+        if (!existingHeaderBtn) return;
+        var bubble = existingHeaderBtn;
 
         var menu = document.createElement('div');
         menu.id = 'dls-student-guide-menu';
@@ -795,100 +784,9 @@
             if (e.key === 'Escape') closeMenu();
         });
 
-        var savedPos = null;
-        try {
-            var raw = localStorage.getItem('dls_student_guide_pos');
-            if (raw) savedPos = JSON.parse(raw);
-        } catch(e) {}
-
-        function clamp(x, y) {
-            var m = 12;
-            var w = bubble.offsetWidth || 48;
-            var h = bubble.offsetHeight || 48;
-            var maxX = Math.max(m, window.innerWidth - w - m);
-            var maxY = Math.max(m, window.innerHeight - h - m);
-            return {
-                x: Math.min(Math.max(m, x), maxX),
-                y: Math.min(Math.max(m, y), maxY)
-            };
-        }
-
-        if (savedPos && typeof savedPos.x === 'number' && typeof savedPos.y === 'number') {
-            var c = clamp(savedPos.x, savedPos.y);
-            bubble.style.left = c.x + 'px';
-            bubble.style.top = c.y + 'px';
-            bubble.style.right = 'auto';
-            bubble.style.bottom = 'auto';
-        }
-
-        var drag = null;
-
-        bubble.addEventListener('pointerdown', function(e) {
-            if (e.button !== 0 && e.pointerType === 'mouse') return;
-            var rect = bubble.getBoundingClientRect();
-            drag = {
-                id: e.pointerId,
-                startX: e.clientX,
-                startY: e.clientY,
-                initialLeft: rect.left,
-                initialTop: rect.top,
-                hasMoved: false
-            };
-            try { bubble.setPointerCapture(e.pointerId); } catch(err) {}
-        });
-
-        bubble.addEventListener('pointermove', function(e) {
-            if (!drag || drag.id !== e.pointerId) return;
-            var dx = e.clientX - drag.startX;
-            var dy = e.clientY - drag.startY;
-            if (!drag.hasMoved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
-                drag.hasMoved = true;
-                bubble.classList.add('is-dragging');
-                closeMenu();
-            }
-            if (drag.hasMoved) {
-                var c = clamp(drag.initialLeft + dx, drag.initialTop + dy);
-                bubble.style.left = c.x + 'px';
-                bubble.style.top = c.y + 'px';
-                bubble.style.right = 'auto';
-                bubble.style.bottom = 'auto';
-            }
-        });
-
-        function endDrag(e) {
-            if (!drag || drag.id !== e.pointerId) return;
-            var moved = drag.hasMoved;
-            try { if (bubble.hasPointerCapture(e.pointerId)) bubble.releasePointerCapture(e.pointerId); } catch(err) {}
-            bubble.classList.remove('is-dragging');
-            drag = null;
-
-            if (moved) {
-                var rect = bubble.getBoundingClientRect();
-                try {
-                    localStorage.setItem('dls_student_guide_pos', JSON.stringify({ x: rect.left, y: rect.top }));
-                } catch(err) {}
-            } else {
-                toggleMenu();
-            }
-        }
-
-        bubble.addEventListener('pointerup', endDrag);
-        bubble.addEventListener('pointercancel', endDrag);
-
-        bubble.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                toggleMenu();
-            }
-        });
-
-        window.addEventListener('resize', function() {
-            var rect = bubble.getBoundingClientRect();
-            var c = clamp(rect.left, rect.top);
-            bubble.style.left = c.x + 'px';
-            bubble.style.top = c.y + 'px';
-            bubble.style.right = 'auto';
-            bubble.style.bottom = 'auto';
+        bubble.addEventListener('click', function(e) {
+            e.stopPropagation();
+            toggleMenu();
         });
     }
 

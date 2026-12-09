@@ -26,6 +26,7 @@ import {
   MapPin
 } from 'lucide-react';
 import ProfileModal from './ProfileModal';
+import UserAvatar from './UserAvatar';
 import showAlert from '../utils/alert';
 import { getInitialTheme, toggleTheme } from '../utils/theme';
 import { hasPermission, resolveRoleLabel } from '../utils/access-control';
@@ -49,35 +50,19 @@ const MENU_GROUPS = [
         permission: 'courses.view',
         children: [
           { to: '/courses#courses-list', label: 'Semua Course' },
-          { to: '/courses?category=Wajib#courses-list', label: 'Course Wajib' },
-          { to: '/courses?category=Opsional#courses-list', label: 'Course Opsional' },
-          { to: '/courses#create-course', label: '+ Buat Course Baru', permission: 'courses.create' }
+          { to: '/courses?category=Wajib#courses-list', label: 'Mandatory (My Course)' },
+          { to: '/courses?category=Opsional#courses-list', label: 'Opsional (Catalog)' },
+          { to: '/courses/create', label: '+ Buat Course & Post Test', permission: 'courses.create' }
         ]
       },
       {
         id: 'materials',
         baseTo: '/materials',
         Icon: FileCheck2,
-        label: 'Kelola Materi',
+        label: 'Daftar Materi (Info)',
         permission: 'materials.view',
         children: [
-          { to: '/materials#materials-submissions', label: 'Semua Pengajuan' },
-          { to: '/materials?status=pending_admin#materials-submissions', label: 'Menunggu Admin' },
-          { to: '/materials?status=pending_review#materials-submissions', label: 'Sedang Direview' },
-          { to: '/materials?view=published#published-materials-section', label: 'Materi Final Terbit' },
-          { to: '/materials?action=submit#submit-material', label: '+ Ajukan Materi Baru', permission: 'materials.submit' }
-        ]
-      },
-      {
-        id: 'quizzes',
-        baseTo: '/quizzes',
-        Icon: HelpCircle,
-        label: 'Kelola Quiz',
-        permission: 'quizzes.view',
-        children: [
-          { to: '/quizzes#quizzes-list', label: 'Semua Quiz' },
-          { to: '/quizzes?status=published#quizzes-list', label: 'Quiz Terbit' },
-          { to: '/quizzes?status=draft#quizzes-list', label: 'Draft / Belum Dibuat' }
+          { to: '/materials?view=published#published-materials-section', label: 'Materi Terpasang di Course' }
         ]
       },
       {
@@ -90,7 +75,7 @@ const MENU_GROUPS = [
         children: [
           { to: '/grades#grades-list', label: 'Rekap Semua Nilai' },
           { to: '/grades?status=completed#grades-list', label: 'Course Selesai' },
-          { to: '/grades?status=in_progress#grades-list', label: 'Sedang Berjalan' },
+          { to: '/grades?status=active#grades-list', label: 'Sedang Berjalan' },
           { to: '/certificates', label: 'Sertifikat & Penghargaan', adminOrTeacherOnly: true }
         ]
       }
@@ -109,7 +94,7 @@ const MENU_GROUPS = [
         children: [
           { to: '/grades#grades-list', label: 'Rekap Semua Nilai' },
           { to: '/grades?status=completed#grades-list', label: 'Course Selesai' },
-          { to: '/grades?status=in_progress#grades-list', label: 'Sedang Berjalan' },
+          { to: '/grades?status=active#grades-list', label: 'Sedang Berjalan' },
           { to: '/certificates', label: 'Sertifikat & Penghargaan', adminOrTeacherOnly: true }
         ]
       },
@@ -127,20 +112,6 @@ const MENU_GROUPS = [
           { to: '/users?role=admin#users-list', label: 'Daftar Admin' },
           { to: '/users?action=create-user#create-user', label: '+ Tambah Pengguna', permission: 'users.manage' },
           { to: '/users?action=create-reviewer#create-reviewer', label: '+ Tambah Reviewer Baru', permission: ['reviewers.manage', 'users.manage'] }
-        ]
-      },
-      {
-        id: 'enrollments',
-        baseTo: '/enrollments',
-        Icon: UserCheck,
-        label: 'Persetujuan Course',
-        permission: ['enrollments.view', 'enrollments.decide', 'enrollments.recommend'],
-        children: [
-          { to: '/enrollments#enrollments-list', label: 'Semua Permintaan' },
-          { to: '/enrollments?status=pending#enrollments-list', label: 'Menunggu Keputusan' },
-          { to: '/enrollments?status=approved#enrollments-list', label: 'Sudah Disetujui' },
-          { to: '/enrollments?status=rejected#enrollments-list', label: 'Ditolak' },
-          { to: '/enrollments#recommend-student', label: '+ Rekomendasikan Student', permission: 'enrollments.recommend' }
         ]
       },
       { id: 'roles', to: '/roles', Icon: KeyRound, label: 'Role & Hak Akses', permission: 'roles.manage' },
@@ -202,24 +173,8 @@ const MENU_GROUPS = [
         id: 'support-chat',
         to: '/support-chat',
         Icon: MessagesSquare,
-        label: 'Live Chat Siswa',
+        label: 'Live Chat Help',
         adminOnly: true
-      }
-    ]
-  },
-  {
-    title: 'Bantuan & Lokasi',
-    links: [
-      {
-        id: 'help-center',
-        baseTo: '/help',
-        Icon: HelpCircle,
-        label: 'Panduan & Bantuan',
-        children: [
-          { to: '/help', label: 'Ringkasan Panduan', end: true },
-          { to: '/help#overview', label: 'Panduan Modul LMS' },
-          { to: '/help#faq', label: 'Tanya Jawab (FAQ)' }
-        ]
       }
     ]
   }
@@ -552,7 +507,7 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
     setShowDropup(false);
     const confirmed = await showAlert.confirm({
       title: 'Keluar dari Sistem?',
-      text: 'Apakah Anda yakin ingin mengakhiri sesi masuk pada DENSO Learning Management System?',
+      text: 'Apakah Anda yakin ingin mengakhiri sesi masuk pada ## Learning Management System?',
       confirmText: 'Ya, Keluar',
       cancelText: 'Tetap Masuk',
       danger: true,
@@ -622,14 +577,14 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
         >
           <Link to="/" onClick={() => onClose?.()} className="flex min-w-0 items-center gap-2.5">
             <img
-              src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
-              alt="Logo DENSO"
+              src={`${import.meta.env.BASE_URL}assets/img/icon/brand-placeholder.svg`}
+              alt="Logo ##"
               className="size-8 shrink-0 object-contain"
             />
             {isExpanded && (
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold tracking-tight text-white">
-                  DENSO <span className="text-red-400">LMS</span>
+                  ## <span className="text-red-400">LMS</span>
                 </p>
                 <p className="truncate text-[11px] text-white/60">Pengelola &amp; Pengajar</p>
               </div>
@@ -939,9 +894,14 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
               isExpanded ? 'gap-2.5 p-2 text-left' : 'justify-center p-2'
             }`}
           >
-            <div className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-xs font-bold text-white">
-              {user?.name?.slice(0, 1).toUpperCase() || 'U'}
-            </div>
+            <UserAvatar
+              name={user?.name}
+              avatarPath={user?.avatar_path}
+              sizeClass="size-8"
+              roundedClass="rounded-md"
+              textClass="text-xs font-bold"
+              fallbackClass="bg-primary text-white"
+            />
             {isExpanded && (
               <>
                 <div className="min-w-0 flex-1">

@@ -23,6 +23,7 @@ import PageHeader from '../../components/PageHeader';
 import Pagination, { usePagination } from '../../components/Pagination';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
+import UserAvatar from '../../components/UserAvatar';
 import SearchableSelect from '../../components/SearchableSelect';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
@@ -655,9 +656,13 @@ export default function ReviewersPage() {
                 </td>
                 <td className="min-w-[280px] px-4 py-3.5">
                   <div className="flex items-center gap-3">
-                    <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#173e67]/10 text-sm font-bold text-[#173e67] dark:bg-sky-900/40 dark:text-sky-300">
-                      {reviewer.fullname?.charAt(0)?.toUpperCase() || 'R'}
-                    </div>
+                    <UserAvatar
+                      name={reviewer.fullname}
+                      avatarPath={reviewer.avatar_path}
+                      sizeClass="size-9"
+                      roundedClass="rounded-lg"
+                      fallbackClass="bg-[#173e67]/10 text-[#173e67] dark:bg-sky-900/40 dark:text-sky-300"
+                    />
                     <div className="min-w-0">
                       <p className="whitespace-nowrap font-semibold text-on-surface">
                         {reviewer.fullname}
@@ -693,24 +698,24 @@ export default function ReviewersPage() {
                     />
                   )}
                 </td>
-                <td className="min-w-[236px] px-4 py-3.5 text-right align-middle">
-                  <div className="ml-auto grid w-[220px] grid-cols-2 gap-1.5">
+                <td className="px-4 py-3.5 text-right align-middle">
+                  <div className="inline-flex items-center justify-end gap-1.5">
                     <Button
                       type="button"
                       variant="primary"
                       size="xs"
                       icon={<Edit3 className="h-3.5 w-3.5" />}
                       disabled={busy}
+                      title="Edit reviewer"
+                      aria-label={`Edit ${reviewer.fullname}`}
                       onClick={() => {
                         setEditTarget(reviewer);
                         setEditStatus(reviewer.status);
                         setError('');
                         setNotice('');
                       }}
-                      className="w-full justify-center !border-sky-600 !bg-sky-600 !text-white hover:!bg-sky-700 dark:!border-sky-500 dark:!bg-sky-600 dark:hover:!bg-sky-500"
-                    >
-                      Edit
-                    </Button>
+                      className="!border-sky-600 !bg-sky-600 !text-white hover:!bg-sky-700 dark:!border-sky-500 dark:!bg-sky-600 dark:hover:!bg-sky-500"
+                    />
 
                     {reviewer.status === 'active' ? (
                       <Button
@@ -719,11 +724,11 @@ export default function ReviewersPage() {
                         size="xs"
                         icon={<Mail className="h-3.5 w-3.5" />}
                         disabled={busy || !reviewer.email}
+                        title="Kirim email kredensial"
+                        aria-label={`Email ${reviewer.fullname}`}
                         onClick={() => setEmailTarget(reviewer)}
-                        className="w-full justify-center !border-indigo-600 !bg-indigo-600 !text-white hover:!bg-indigo-700 dark:!border-indigo-500 dark:!bg-indigo-600 dark:hover:!bg-indigo-500"
-                      >
-                        Email
-                      </Button>
+                        className="!border-indigo-600 !bg-indigo-600 !text-white hover:!bg-indigo-700 dark:!border-indigo-500 dark:!bg-indigo-600 dark:hover:!bg-indigo-500"
+                      />
                     ) : (
                       <Button
                         type="button"
@@ -731,11 +736,11 @@ export default function ReviewersPage() {
                         size="xs"
                         icon={<CheckCircle2 className="h-3.5 w-3.5" />}
                         disabled={busy}
+                        title="Aktifkan reviewer"
+                        aria-label={`Aktifkan ${reviewer.fullname}`}
                         onClick={() => handleReactivate(reviewer)}
-                        className="w-full justify-center !border-emerald-600 !bg-emerald-600 !text-white hover:!bg-emerald-700 dark:!border-emerald-500 dark:!bg-emerald-600 dark:hover:!bg-emerald-500"
-                      >
-                        Aktifkan
-                      </Button>
+                        className="!border-emerald-600 !bg-emerald-600 !text-white hover:!bg-emerald-700 dark:!border-emerald-500 dark:!bg-emerald-600 dark:hover:!bg-emerald-500"
+                      />
                     )}
 
                     {reviewer.status === 'active' && (
@@ -750,15 +755,14 @@ export default function ReviewersPage() {
                             ? 'Alihkan seluruh tugas review aktif ke reviewer lain.'
                             : 'Tidak ada tugas review aktif untuk dialihkan.'
                         }
+                        aria-label={`Alihkan tugas ${reviewer.fullname}`}
                         onClick={() => {
                           setTransferTarget(reviewer);
                           setError('');
                           setNotice('');
                         }}
-                        className="w-full justify-center !border-violet-600 !bg-violet-600 !text-white hover:!bg-violet-700 dark:!border-violet-500 dark:!bg-violet-600 dark:hover:!bg-violet-500"
-                      >
-                        Alihkan
-                      </Button>
+                        className="!border-violet-600 !bg-violet-600 !text-white hover:!bg-violet-700 dark:!border-violet-500 dark:!bg-violet-600 dark:hover:!bg-violet-500"
+                      />
                     )}
 
                     {reviewer.status === 'active' && (
@@ -773,11 +777,10 @@ export default function ReviewersPage() {
                             ? 'Selesaikan atau alihkan tugas review aktif terlebih dahulu.'
                             : 'Nonaktifkan akses reviewer'
                         }
+                        aria-label={`Nonaktifkan ${reviewer.fullname}`}
                         onClick={() => handleDelete(reviewer)}
-                        className="w-full justify-center !border-amber-600 !bg-amber-600 !text-white hover:!bg-amber-700 dark:!border-amber-500 dark:!bg-amber-600 dark:hover:!bg-amber-500"
-                      >
-                        Nonaktifkan
-                      </Button>
+                        className="!border-amber-600 !bg-amber-600 !text-white hover:!bg-amber-700 dark:!border-amber-500 dark:!bg-amber-600 dark:hover:!bg-amber-500"
+                      />
                     )}
 
                     <Button
@@ -791,11 +794,10 @@ export default function ReviewersPage() {
                           ? 'Reviewer masih memiliki tugas review aktif.'
                           : 'Hapus akun secara permanen jika tidak memiliki riwayat terkait.'
                       }
+                      aria-label={`Hapus ${reviewer.fullname}`}
                       onClick={() => handleHardDelete(reviewer)}
-                      className="w-full justify-center !border-red-600 !bg-red-600 !text-white hover:!bg-red-700 dark:!border-red-500 dark:!bg-red-600 dark:hover:!bg-red-500"
-                    >
-                      Hapus
-                    </Button>
+                      className="!border-red-600 !bg-red-600 !text-white hover:!bg-red-700 dark:!border-red-500 dark:!bg-red-600 dark:hover:!bg-red-500"
+                    />
                   </div>
                 </td>
               </tr>

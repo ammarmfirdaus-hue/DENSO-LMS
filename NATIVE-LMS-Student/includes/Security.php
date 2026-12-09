@@ -271,7 +271,9 @@ function requireStudent(): void
     startAppSession();
     $now = time();
 
-    $claims = verifySsoToken(readStudentSsoToken());
+    $rawSsoToken = readStudentSsoToken();
+    $hadPriorSession = !empty($_SESSION['student_id']) || $rawSsoToken !== '';
+    $claims = verifySsoToken($rawSsoToken);
     $identity = $claims && ($claims['role'] ?? '') === 'student' ? ssoStudentAccountState($claims) : null;
 
     // Jika sesi PHP kosong namun token SSO masih berlaku (misal saat browser dibuka kembali dengan Ingat Saya aktif),
@@ -313,8 +315,15 @@ function requireStudent(): void
             header('Location: ' . SSO_FRONTEND_URL, true, 303);
             exit;
         }
-        $errorCode = $isTimedOut ? 'timeout' : 'unauthorized';
-        header('Location: ' . APP_BASE_PATH . '/?route=/login&error=' . $errorCode, true, 303);
+        if ($isTimedOut) {
+            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=timeout', true, 303);
+            exit;
+        }
+        if ($hadPriorSession) {
+            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=unauthorized', true, 303);
+            exit;
+        }
+        header('Location: ' . APP_BASE_PATH . '/?route=/login', true, 303);
         exit;
     }
     $_SESSION['_last_activity'] = $now;

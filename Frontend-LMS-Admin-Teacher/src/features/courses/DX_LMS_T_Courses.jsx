@@ -289,131 +289,6 @@ export default function CoursesPage() {
         />
       </section>
 
-      {/* Form Pembuatan Course */}
-      {false && canCreateCourse && (
-        <div id="create-course" className="scroll-mt-20">
-          <Card
-            title="Buat Course Baru"
-            subtitle="Course dan trainer yang ditugaskan akan langsung tersinkron ke sistem student."
-          >
-            <form onSubmit={createCourse} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-                  Kode Course *
-                </label>
-                <input
-                  name="courseCode"
-                  required
-                  maxLength="30"
-                  placeholder="Contoh: DENSO-SEC-01"
-                  className={FIELD_CLASS}
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-                  Judul Course *
-                </label>
-                <input
-                  name="title"
-                  required
-                  maxLength="200"
-                  placeholder="Masukkan judul pelatihan"
-                  className={FIELD_CLASS}
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-                  Kategori
-                </label>
-                <select name="category" className={FIELD_CLASS}>
-                  <option value="Wajib">Wajib</option>
-                  <option value="Pilihan">Pilihan</option>
-                </select>
-              </div>
-
-              <div className="md:col-span-2 xl:col-span-1">
-                <label className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-                  Deskripsi Ringkas
-                </label>
-                <input
-                  name="description"
-                  maxLength="4000"
-                  placeholder="Tujuan dan cakupan materi course"
-                  className={FIELD_CLASS}
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-                  Trainer Penanggung Jawab
-                </label>
-                <SearchableSelect
-                  name="trainerNpk"
-                  title="Pilih Trainer Penanggung Jawab"
-                  className={FIELD_CLASS}
-                  placeholder="Cari trainer (opsional)..."
-                  options={trainers.map((t) => ({
-                    value: t.employee_npk,
-                    label: `${t.fullname} (${t.employee_npk})`
-                  }))}
-                />
-              </div>
-
-              <div className="md:col-span-2 xl:col-span-3">
-                <label className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-                  Foto Sampul Course (Opsional · JPG/PNG/GIF/WebP, maks. 5 MB)
-                </label>
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-outline bg-surface-lowest px-3.5 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                    <ImagePlus className="size-4 text-primary" />
-                    <span>{coverFile ? coverFile.name : 'Pilih Foto Sampul'}</span>
-                    <input
-                      ref={coverInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/gif,image/webp"
-                      onChange={handleSelectCover}
-                      className="sr-only"
-                    />
-                  </label>
-                  {coverPreview && (
-                    <div className="flex items-center gap-2 rounded-lg border border-outline/60 bg-surface-low p-1.5 dark:border-slate-700 dark:bg-slate-800/70">
-                      <img
-                        src={coverPreview}
-                        alt="Pratinjau sampul course"
-                        className="h-12 w-20 rounded object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={clearSelectedCover}
-                        data-dls-action-ignore="true"
-                        aria-label="Hapus foto sampul terpilih"
-                        className="grid size-7 place-items-center rounded text-muted transition hover:bg-red-500/10 hover:text-red-500"
-                      >
-                        <X className="size-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-end md:col-span-2 xl:col-span-3 xl:justify-end">
-                <Button
-                  type="submit"
-                  disabled={busy}
-                  loading={busy}
-                  icon={<Plus className="size-4" />}
-                  className="w-full xl:w-auto xl:min-w-44"
-                >
-                  Buat Course
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </div>
-      )}
-
       {/* Katalog & Pencarian */}
       <section id="courses-list" className="scroll-mt-20 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -449,12 +324,34 @@ export default function CoursesPage() {
                 <CourseCoverThumbnail course={course} />
 
                 <div className="flex flex-1 flex-col p-5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="rounded-md border border-outline/40 bg-surface-low px-2.5 py-0.5 font-mono text-xs font-bold text-on-surface-variant dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                       {course.course_code}
                     </span>
-                    <StatusBadge status={course.category} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge
+                        status={course.category}
+                        label={course.category === 'Wajib' ? 'Mandatory' : 'Opsional'}
+                      />
+                      <StatusBadge
+                        status={course.review_status === 'published' ? 'published' : course.review_status === 'revision_requested' ? 'rejected' : 'pending_review'}
+                        label={
+                          {
+                            draft: 'Draft',
+                            pending_admin: 'Menunggu Admin',
+                            pending_review: 'Direview',
+                            revision_requested: 'Perlu Revisi',
+                            approved: 'Disetujui',
+                            published: 'Published'
+                          }[course.review_status || 'published'] || 'Published'
+                        }
+                        dot
+                      />
+                    </div>
                   </div>
+                  <p className="mt-1.5 text-[11px] font-medium text-muted">
+                    Target: {course.enrollment_scope === 'specific' ? `Specific (${course.target_student_count || 0} student)` : 'All Student'}
+                  </p>
 
                   <h3 className="mt-3 text-base font-bold leading-snug text-on-surface">
                     <Link

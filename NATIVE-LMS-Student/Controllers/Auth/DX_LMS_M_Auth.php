@@ -67,7 +67,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             'timeout' => 10,
             'ignore_errors' => true
         ], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
-        $responseBody = @file_get_contents(SSO_API_URL . '/auth/login', false, $context);
+        $responseBody = @file_get_contents(SSO_INTERNAL_API_URL . '/auth/login', false, $context);
         $response = is_string($responseBody) ? json_decode($responseBody, true) : null;
         $ssoToken = '';
         foreach (($http_response_header ?? []) as $responseHeader) {
@@ -142,7 +142,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             'timeout' => 10,
             'ignore_errors' => true,
         ], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
-        $responseBody = @file_get_contents(SSO_API_URL . '/auth/teacher-mode', false, $context);
+        $responseBody = @file_get_contents(SSO_INTERNAL_API_URL . '/auth/teacher-mode', false, $context);
         $upstreamStatus = 0;
         $ssoToken = '';
         foreach (($http_response_header ?? []) as $responseHeader) {

@@ -1221,13 +1221,23 @@ class DX_LMS_M_Student_Data
         $studentId = (int) ($_SESSION['student_id'] ?? 0);
         if ($studentId > 0) {
             require_once APP_ROOT . '/includes/Database.php';
-            $statement = db()->prepare('SELECT npk,fullname,email,department,position_name,status FROM student_accounts WHERE student_id=:student_id LIMIT 1');
+            $statement = db()->prepare('SELECT npk,fullname,email,department,position_name,avatar_path,status FROM student_accounts WHERE student_id=:student_id LIMIT 1');
             $statement->execute(['student_id' => $studentId]);
             $account = $statement->fetch();
             if ($account) {
+                $rawAvatar = trim((string) ($account['avatar_path'] ?? ''));
+                $photoUrl = '';
+                if ($rawAvatar !== '') {
+                    if (str_starts_with($rawAvatar, 'http://') || str_starts_with($rawAvatar, 'https://') || str_starts_with($rawAvatar, '/uploads/')) {
+                        $photoUrl = $rawAvatar;
+                    } else {
+                        $apiBase = rtrim((string) (getenv('ADMIN_API_BASE_URL') ?: 'http://127.0.0.1:4000/api/v1'), '/');
+                        $photoUrl = $apiBase . (str_starts_with($rawAvatar, '/') ? $rawAvatar : '/' . $rawAvatar);
+                    }
+                }
                 return [
-                    'npk' => $account['npk'], 'fullname' => $account['fullname'], 'email' => $account['email'],
-                    'phone' => '', 'photo_url' => '', 'role' => 'Student', 'position' => $account['position_name'] ?? '',
+                    'npk' => $account['npk'], 'name' => $account['fullname'], 'fullname' => $account['fullname'], 'email' => $account['email'],
+                    'phone' => '', 'photo_url' => $photoUrl, 'avatar_path' => $rawAvatar, 'role' => 'Student', 'position' => $account['position_name'] ?? '',
                     'golongan' => '', 'golongan_label' => '', 'department' => $account['department'] ?? '',
                     'division' => '', 'section' => '', 'status' => $account['status'] === 'active' ? 'Aktif' : 'Nonaktif',
                     'join_date' => '', 'direct_supervisor' => '', 'work_location' => '',

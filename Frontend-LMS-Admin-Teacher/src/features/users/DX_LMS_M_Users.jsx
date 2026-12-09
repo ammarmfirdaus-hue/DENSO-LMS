@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import {
   ArrowRightLeft,
+  Camera,
   CheckCircle2,
   Download,
   Edit3,
@@ -29,7 +30,9 @@ import Pagination, { usePagination } from '../../components/Pagination';
 import SearchableSelect from '../../components/SearchableSelect';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
+import UserAvatar from '../../components/UserAvatar';
 import showAlert from '../../utils/alert';
+import { compressImageToWebP } from '../../utils/compress-forum-image';
 import { useQueryParamState } from '../../utils/useQueryParamState';
 
 const FIELD_CLASS =
@@ -140,6 +143,7 @@ export default function UsersPage() {
   const [editTarget, setEditTarget] = useState(null);
   const [editRole, setEditRole] = useState('student');
   const [editStatus, setEditStatus] = useState('active');
+  const [uploadingTargetAvatar, setUploadingTargetAvatar] = useState(false);
   const [emailTarget, setEmailTarget] = useState(null);
   const [transferTarget, setTransferTarget] = useState(null);
   const [viewingUser, setViewingUser] = useState(null);
@@ -352,6 +356,53 @@ export default function UsersPage() {
     }
   }
 
+  async function handleUploadTargetAvatar(file) {
+    if (!editTarget || !file) return;
+    setUploadingTargetAvatar(true);
+    try {
+      const webpFile = await compressImageToWebP(file);
+      const fd = new FormData();
+      fd.append('image', webpFile, webpFile.name);
+      const res = await api(`/users/${encodeURIComponent(editTarget.employee_npk)}/avatar`, {
+        method: 'POST',
+        body: fd
+      });
+      const nextAvatar = res.avatarPath || null;
+      setEditTarget((prev) => (prev ? { ...prev, avatar_path: nextAvatar } : prev));
+      setUsers((prev) =>
+        prev.map((u) => (u.employee_npk === editTarget.employee_npk ? { ...u, avatar_path: nextAvatar } : u))
+      );
+      if (editTarget.employee_npk === currentUser?.npk) {
+        window.dispatchEvent(new CustomEvent('dls_profile_updated', { detail: { avatar_path: nextAvatar } }));
+      }
+      showAlert.success('Foto Profil Diperbarui', `Foto profil ${editTarget.fullname} berhasil diperbarui.`);
+    } catch (e) {
+      showAlert.error('Gagal Mengunggah Foto', e.message || 'Pastikan format JPG, PNG, GIF, atau WebP.');
+    } finally {
+      setUploadingTargetAvatar(false);
+    }
+  }
+
+  async function handleRemoveTargetAvatar() {
+    if (!editTarget) return;
+    setUploadingTargetAvatar(true);
+    try {
+      await api(`/users/${encodeURIComponent(editTarget.employee_npk)}/avatar`, { method: 'DELETE' });
+      setEditTarget((prev) => (prev ? { ...prev, avatar_path: null } : prev));
+      setUsers((prev) =>
+        prev.map((u) => (u.employee_npk === editTarget.employee_npk ? { ...u, avatar_path: null } : u))
+      );
+      if (editTarget.employee_npk === currentUser?.npk) {
+        window.dispatchEvent(new CustomEvent('dls_profile_updated', { detail: { avatar_path: null } }));
+      }
+      showAlert.success('Foto Profil Dihapus', `Foto profil ${editTarget.fullname} telah dihapus.`);
+    } catch (e) {
+      showAlert.error('Gagal Menghapus Foto', e.message);
+    } finally {
+      setUploadingTargetAvatar(false);
+    }
+  }
+
   // Handle Update User or Reviewer
   async function handleUpdate(event) {
     event.preventDefault();
@@ -407,6 +458,20 @@ export default function UsersPage() {
               method: 'PUT',
               body: JSON.stringify(values)
             });
+
+      if (editTarget.employee_npk === currentUser?.npk && !values.sendEmail) {
+        window.dispatchEvent(
+          new CustomEvent('dls_profile_updated', {
+            detail: {
+              name: values.fullname,
+              email: values.email,
+              department: values.department,
+              position: values.position,
+              phone_number: values.phoneNumber
+            }
+          })
+        );
+      }
 
       setEditTarget(null);
       await load();
@@ -985,11 +1050,11 @@ export default function UsersPage() {
 
         <DataTable
           columns={columns}
-          data={page.data}
+          data={page.pagedItems}
           loading={loading}
           emptyText="Tidak ada data akun pengguna yang cocok dengan kriteria filter."
         >
-          {page.data.map((user) => {
+          {page.pagedItems.map((user) => {
             const isSelf = user.employee_npk === currentUser?.npk;
             const isReviewer = user.role === 'reviewer';
             const activeReviews = Number(user.active_reviews || 0);
@@ -1024,11 +1089,11 @@ export default function UsersPage() {
                     onClick={() => setViewingUser(user)}
                     className="flex items-center gap-3 text-left group-hover:opacity-90"
                   >
-                    <div
-                      className={`grid size-10 shrink-0 place-items-center rounded-xl font-bold text-sm ${style.avatarBg}`}
-                    >
-                      {user.fullname?.charAt(0)?.toUpperCase() || 'U'}
-                    </div>
+                    <UserAvatar
+                      name={user.fullname}
+                      avatarPath={user.avatar_path}
+                      fallbackClass={style.avatarBg}
+                    />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-on-surface hover:text-primary transition truncate">
@@ -1108,6 +1173,8 @@ export default function UsersPage() {
                       size="xs"
                       icon={<Edit3 className="h-3.5 w-3.5" />}
                       disabled={busy}
+                      title="Edit akun pengguna"
+                      aria-label={`Edit ${user.fullname}`}
                       onClick={() => {
                         setEditTarget(user);
                         setEditRole(user.role);
@@ -1116,9 +1183,7 @@ export default function UsersPage() {
                         setNotice('');
                       }}
                       className="!border-sky-600 !bg-sky-600 !text-white hover:!bg-sky-700 dark:!border-sky-500 dark:!bg-sky-600 dark:hover:!bg-sky-500"
-                    >
-                      Edit
-                    </Button>
+                    />
 
                     {/* Tombol Email / Aktifkan */}
                     {user.status === 'active' ? (
@@ -1128,11 +1193,11 @@ export default function UsersPage() {
                         size="xs"
                         icon={<Mail className="h-3.5 w-3.5" />}
                         disabled={busy || !user.email}
+                        title="Kirim kredensial / email ke pengguna"
+                        aria-label={`Email ${user.fullname}`}
                         onClick={() => setEmailTarget(user)}
                         className="!border-indigo-600 !bg-indigo-600 !text-white hover:!bg-indigo-700 dark:!border-indigo-500 dark:!bg-indigo-600 dark:hover:!bg-indigo-500"
-                      >
-                        Email
-                      </Button>
+                      />
                     ) : (
                       <Button
                         type="button"
@@ -1140,11 +1205,11 @@ export default function UsersPage() {
                         size="xs"
                         icon={<CheckCircle2 className="h-3.5 w-3.5" />}
                         disabled={busy}
+                        title="Aktifkan kembali akun"
+                        aria-label={`Aktifkan ${user.fullname}`}
                         onClick={() => handleReactivate(user)}
                         className="!border-emerald-600 !bg-emerald-600 !text-white hover:!bg-emerald-700 dark:!border-emerald-500 dark:!bg-emerald-600 dark:hover:!bg-emerald-500"
-                      >
-                        Aktifkan
-                      </Button>
+                      />
                     )}
 
                     {/* Tombol Alihkan (Khusus Reviewer dengan Tugas Aktif) */}
@@ -1160,15 +1225,14 @@ export default function UsersPage() {
                             ? 'Alihkan seluruh tugas review aktif ke reviewer lain.'
                             : 'Tidak ada tugas review aktif untuk dialihkan.'
                         }
+                        aria-label={`Alihkan tugas ${user.fullname}`}
                         onClick={() => {
                           setTransferTarget(user);
                           setError('');
                           setNotice('');
                         }}
                         className="!border-violet-600 !bg-violet-600 !text-white hover:!bg-violet-700 dark:!border-violet-500 dark:!bg-violet-600 dark:hover:!bg-violet-500"
-                      >
-                        Alihkan
-                      </Button>
+                      />
                     )}
 
                     {/* Tombol Nonaktifkan */}
@@ -1184,11 +1248,10 @@ export default function UsersPage() {
                             ? 'Anda tidak dapat menonaktifkan akun sendiri.'
                             : 'Nonaktifkan akses pengguna'
                         }
+                        aria-label={`Nonaktifkan ${user.fullname}`}
                         onClick={() => handleDeactivate(user)}
                         className="!border-amber-600 !bg-amber-600 !text-white hover:!bg-amber-700 dark:!border-amber-500 dark:!bg-amber-600 dark:hover:!bg-amber-500"
-                      >
-                        Nonaktifkan
-                      </Button>
+                      />
                     )}
 
                     {/* Tombol Hapus */}
@@ -1203,11 +1266,10 @@ export default function UsersPage() {
                           ? 'Anda tidak dapat menghapus akun sendiri.'
                           : 'Hapus akun pengguna'
                       }
+                      aria-label={`Hapus ${user.fullname}`}
                       onClick={() => handleDelete(user)}
                       className="!border-red-600 !bg-red-600 !text-white hover:!bg-red-700 dark:!border-red-500 dark:!bg-red-600 dark:hover:!bg-red-500"
-                    >
-                      Hapus
-                    </Button>
+                    />
                   </div>
                 </td>
               </tr>
@@ -1525,87 +1587,146 @@ export default function UsersPage() {
       {/* ============================================================== */}
       <Modal
         isOpen={Boolean(editTarget)}
-        onClose={() => !busy && setEditTarget(null)}
+        onClose={() => !busy && !uploadingTargetAvatar && setEditTarget(null)}
         title={editTarget?.role === 'reviewer' ? 'Edit Akun Reviewer' : 'Edit Akun Pengguna'}
         subtitle={
           editTarget
-            ? `Perbarui data profil & status akun ${editTarget.fullname} (${editTarget.employee_npk}).`
+            ? `Perbarui foto profil, identitas, peran, organisasi, dan kredensial ${editTarget.fullname} (${editTarget.employee_npk}).`
             : ''
         }
-        maxWidth="lg"
+        maxWidth="2xl"
       >
         {editTarget && (
-          <form key={editTarget.employee_npk} onSubmit={handleUpdate} className="space-y-4">
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                  NPK (Tetap)
-                </span>
-                <input disabled value={editTarget.employee_npk} className={DISABLED_FIELD_CLASS} />
-              </label>
-              <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                  Nama Lengkap *
-                </span>
-                <input
-                  name="fullname"
-                  required
-                  defaultValue={editTarget.fullname}
-                  maxLength="150"
-                  className={FIELD_CLASS}
+          <form key={editTarget.employee_npk} onSubmit={handleUpdate} className="space-y-5">
+            {/* Bagian 1: Foto Profil */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline/70 bg-surface-low/60 p-4 dark:border-slate-700/80 dark:bg-slate-800/40">
+              <div className="flex items-center gap-3.5">
+                <UserAvatar
+                  name={editTarget.fullname}
+                  avatarPath={editTarget.avatar_path}
+                  sizeClass="size-14"
+                  roundedClass="rounded-xl"
+                  textClass="text-lg font-bold"
+                  fallbackClass={ROLE_COLOR_STYLES[editTarget.role]?.avatarBg || 'bg-primary/10 text-primary'}
                 />
-              </label>
+                <div>
+                  <p className="text-sm font-semibold text-on-surface">Foto Profil Pengguna</p>
+                  <p className="text-xs text-muted">Format JPG, PNG, GIF, atau WebP (otomatis dikonversi ke WebP).</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-white px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-slate-700 dark:bg-slate-900">
+                  <Camera className="size-3.5 text-primary" />
+                  <span>
+                    {uploadingTargetAvatar
+                      ? 'Mengunggah…'
+                      : editTarget.avatar_path
+                      ? 'Ganti Foto'
+                      : 'Unggah Foto'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    disabled={uploadingTargetAvatar || busy}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) handleUploadTargetAvatar(file);
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+                {editTarget.avatar_path && (
+                  <button
+                    type="button"
+                    disabled={uploadingTargetAvatar || busy}
+                    onClick={handleRemoveTargetAvatar}
+                    title="Hapus foto profil"
+                    className="grid size-9 cursor-pointer place-items-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/30"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                  Alamat Email *
-                </span>
-                <input
-                  type="email"
-                  name="email"
-                  required
-                  defaultValue={editTarget.email}
-                  maxLength="254"
-                  className={FIELD_CLASS}
-                />
-              </label>
-              <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                  Status Akun
-                </span>
-                <select
-                  name="status"
-                  value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value)}
-                  className={FIELD_CLASS}
-                >
-                  <option value="active">Aktif</option>
-                  <option value="inactive">Non-aktif</option>
-                </select>
-              </label>
-            </div>
+            {/* Bagian 2: Identitas & Hak Akses */}
+            <div className="space-y-3.5 rounded-xl border border-outline/60 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/60">
+              <h4 className="text-xs font-semibold uppercase tracking-[0.05em] text-muted">Identitas & Hak Akses</h4>
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    NPK (Tetap)
+                  </span>
+                  <input disabled value={editTarget.employee_npk} className={DISABLED_FIELD_CLASS} />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    Nama Lengkap *
+                  </span>
+                  <input
+                    name="fullname"
+                    required
+                    defaultValue={editTarget.fullname}
+                    maxLength="150"
+                    className={FIELD_CLASS}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    Alamat Email *
+                  </span>
+                  <input
+                    type="email"
+                    name="email"
+                    required
+                    defaultValue={editTarget.email}
+                    maxLength="254"
+                    className={FIELD_CLASS}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    Status Akun
+                  </span>
+                  <select
+                    name="status"
+                    value={editStatus}
+                    disabled={editTarget.employee_npk === currentUser?.npk}
+                    onChange={(e) => setEditStatus(e.target.value)}
+                    className={editTarget.employee_npk === currentUser?.npk ? DISABLED_FIELD_CLASS : FIELD_CLASS}
+                  >
+                    <option value="active">Aktif</option>
+                    <option value="inactive">Non-aktif</option>
+                  </select>
+                </label>
+              </div>
 
-            {/* Role Selector (if admin) */}
-            {isAdmin && editTarget.employee_npk !== currentUser?.npk && (
-              <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                  Peran Akun
-                </span>
-                <select
-                  name="role"
-                  value={editRole}
-                  onChange={(e) => setEditRole(e.target.value)}
-                  className={FIELD_CLASS}
-                >
-                  <option value="student">Student</option>
-                  <option value="teacher">Teacher</option>
-                  <option value="reviewer">Reviewer (HRD)</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </label>
-            )}
+              {isAdmin && (
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    Peran Akun
+                  </span>
+                  <select
+                    name="role"
+                    value={editRole}
+                    disabled={editTarget.employee_npk === currentUser?.npk}
+                    onChange={(e) => setEditRole(e.target.value)}
+                    className={editTarget.employee_npk === currentUser?.npk ? DISABLED_FIELD_CLASS : FIELD_CLASS}
+                  >
+                    <option value="student">Student</option>
+                    <option value="teacher">Teacher</option>
+                    <option value="reviewer">Reviewer (HRD)</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  {editTarget.employee_npk === currentUser?.npk && (
+                    <span className="mt-1 block text-[11px] text-muted">
+                      Peran dan status akun yang sedang digunakan tidak dapat diubah sendiri.
+                    </span>
+                  )}
+                </label>
+              )}
+            </div>
 
             {/* Warning if reviewer with active reviews is being set to inactive */}
             {editTarget.role === 'reviewer' && editStatus === 'inactive' && Number(editTarget.active_reviews) > 0 && (
@@ -1630,47 +1751,55 @@ export default function UsersPage() {
               </div>
             )}
 
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                  Jabatan / Posisi
-                </span>
-                <input
-                  name="position"
-                  defaultValue={editTarget.position || ''}
-                  maxLength="100"
-                  placeholder="Contoh: HRD Manager / Staf"
-                  className={FIELD_CLASS}
-                />
-              </label>
-              <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                  Departemen / Divisi
-                </span>
-                <input
-                  name="department"
-                  defaultValue={editTarget.department || ''}
-                  maxLength="100"
-                  placeholder="Contoh: Production / HRD"
-                  className={FIELD_CLASS}
-                />
-              </label>
+            {/* Bagian 3: Informasi Organisasi & Kontak */}
+            <div className="space-y-3.5 rounded-xl border border-outline/60 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/60">
+              <h4 className="text-xs font-semibold uppercase tracking-[0.05em] text-muted">Informasi Organisasi & Kontak</h4>
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    Jabatan / Posisi
+                  </span>
+                  <input
+                    name="position"
+                    defaultValue={editTarget.position || ''}
+                    maxLength="100"
+                    placeholder="Contoh: HRD Manager / Operator / Staf"
+                    className={FIELD_CLASS}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    Departemen / Divisi
+                  </span>
+                  <input
+                    name="department"
+                    defaultValue={editTarget.department || ''}
+                    maxLength="100"
+                    placeholder="Contoh: Production / HRD / Engineering"
+                    className={FIELD_CLASS}
+                  />
+                </label>
+              </div>
+
+              {editRole !== 'student' && (
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    Nomor Telepon / WhatsApp
+                  </span>
+                  <input
+                    name="phoneNumber"
+                    defaultValue={editTarget.phone_number || ''}
+                    maxLength="30"
+                    placeholder="Contoh: 081234567890"
+                    className={FIELD_CLASS}
+                  />
+                </label>
+              )}
             </div>
 
-            <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                Nomor Telepon / WhatsApp
-              </span>
-              <input
-                name="phoneNumber"
-                defaultValue={editTarget.phone_number || ''}
-                maxLength="30"
-                placeholder="Contoh: 081234567890"
-                className={FIELD_CLASS}
-              />
-            </label>
-
-            <div className="rounded-xl border border-outline/60 bg-surface-low/60 p-3.5 dark:border-slate-700/70 dark:bg-slate-800/40">
+            {/* Bagian 4: Keamanan & Kredensial */}
+            <div className="space-y-3 rounded-xl border border-outline/60 bg-surface-low/60 p-4 dark:border-slate-700/70 dark:bg-slate-800/40">
+              <h4 className="text-xs font-semibold uppercase tracking-[0.05em] text-muted">Keamanan & Kredensial</h4>
               <label className="block">
                 <span className="text-xs font-semibold text-secondary dark:text-slate-300">
                   Ganti Kata Sandi (Opsional)
@@ -1684,21 +1813,32 @@ export default function UsersPage() {
                   className={FIELD_CLASS}
                 />
               </label>
-              <p className="mt-1.5 text-[11px] text-muted">
+              <p className="text-[11px] text-muted">
                 Minimal 12 karakter jika ingin mengganti kata sandi.
               </p>
+              {isAdmin && (
+                <label className="flex items-center gap-2 pt-1 text-xs font-medium text-on-surface">
+                  <input
+                    type="checkbox"
+                    name="sendEmail"
+                    disabled={editStatus !== 'active'}
+                    className="size-4 rounded border-outline text-primary focus:ring-primary"
+                  />
+                  <span>Kirim email pemberitahuan kredensial akun setelah disimpan</span>
+                </label>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-700/70">
               <Button
                 type="button"
                 variant="outline"
-                disabled={busy}
+                disabled={busy || uploadingTargetAvatar}
                 onClick={() => setEditTarget(null)}
               >
                 Batal
               </Button>
-              <Button type="submit" loading={busy} disabled={busy}>
+              <Button type="submit" loading={busy} disabled={busy || uploadingTargetAvatar}>
                 {busy ? 'Menyimpan...' : 'Perbarui Akun'}
               </Button>
             </div>
@@ -1829,13 +1969,14 @@ export default function UsersPage() {
         {viewingUser && (
           <div className="space-y-5">
             <div className="flex items-center gap-4 rounded-xl border border-outline/60 bg-surface-low/40 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-              <div
-                className={`grid size-14 shrink-0 place-items-center rounded-xl text-xl font-bold ${
-                  ROLE_COLOR_STYLES[viewingUser.role]?.avatarBg || 'bg-primary/10 text-primary'
-                }`}
-              >
-                {viewingUser.fullname?.charAt(0)?.toUpperCase() || 'U'}
-              </div>
+              <UserAvatar
+                name={viewingUser.fullname}
+                avatarPath={viewingUser.avatar_path}
+                sizeClass="size-14"
+                roundedClass="rounded-xl"
+                textClass="text-xl font-bold"
+                fallbackClass={ROLE_COLOR_STYLES[viewingUser.role]?.avatarBg || 'bg-primary/10 text-primary'}
+              />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-base font-bold text-on-surface truncate">{viewingUser.fullname}</h3>

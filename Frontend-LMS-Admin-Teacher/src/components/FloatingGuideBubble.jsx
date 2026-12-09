@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getPageGuideInfo, startUserGuide } from '../utils/userGuide';
 
-export default function FloatingGuideBubble({ role }) {
+export default function FloatingGuideBubble({ role, inlineHeader = true }) {
   const { pathname } = useLocation();
   const bubbleRef = useRef(null);
   const menuRef = useRef(null);
@@ -208,7 +208,9 @@ export default function FloatingGuideBubble({ role }) {
   const openLeft = !rect || rect.left > window.innerWidth / 2;
   const openUp = !rect || rect.top > window.innerHeight / 2;
 
-  const menuPositionStyle = isSmallScreen
+  const menuPositionStyle = inlineHeader
+    ? { position: 'fixed', zIndex: 60, top: '70px', right: '16px', width: 'min(340px, calc(100vw - 24px))' }
+    : isSmallScreen
     ? {
         position: 'fixed',
         zIndex: 60,
@@ -301,6 +303,20 @@ export default function FloatingGuideBubble({ role }) {
         </div>
       )}
 
+      {inlineHeader ? (
+        <button
+          ref={bubbleRef}
+          id="tour-guide-btn"
+          type="button"
+          data-dls-action-ignore="true"
+          onClick={toggleMenu}
+          aria-label="Panduan Interaktif Halaman"
+          title="Panduan Interaktif Halaman"
+          className="relative grid size-10 cursor-pointer place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 active:scale-95"
+        >
+          <span className="text-base font-bold leading-none select-none font-sans">?</span>
+        </button>
+      ) : (
       <div
         ref={bubbleRef}
         id="tour-guide-btn"
@@ -342,6 +358,7 @@ export default function FloatingGuideBubble({ role }) {
           </span>
         </div>
       </div>
+      )}
     </>
   );
 }

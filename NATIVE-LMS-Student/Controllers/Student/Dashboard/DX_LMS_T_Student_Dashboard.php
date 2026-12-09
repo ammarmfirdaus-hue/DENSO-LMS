@@ -24,6 +24,19 @@ class DX_LMS_T_Student_Dashboard extends DX_LMS_M_Controller
             exit();
         }
 
+        if (!empty($_SESSION['student_id'])) {
+            $profile = DX_LMS_M_Student_Data::getEmployeeProfile();
+            if (
+                trim((string) ($profile['fullname'] ?? '')) === '' ||
+                trim((string) ($profile['email'] ?? '')) === '' ||
+                trim((string) ($profile['department'] ?? '')) === '' ||
+                trim((string) ($profile['position'] ?? '')) === ''
+            ) {
+                header('Location: ?route=/student/profil/detail&complete_profile=1', true, 303);
+                exit();
+            }
+        }
+
         /** Mengambil data dari basis data terpusat (Single Source of Truth). */
         $stats = DX_LMS_M_Student_Data::getStats();
         $allCourses = DX_LMS_M_Student_Data::getCourses();

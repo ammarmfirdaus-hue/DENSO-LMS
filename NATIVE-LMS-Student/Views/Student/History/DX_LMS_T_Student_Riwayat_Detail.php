@@ -150,7 +150,7 @@ $nilaiFa = (int) ($course['quiz_score'] ?? 100);
                     <div class="p-[16px] flex items-center gap-[12px]">
                         <span class="material-symbols-outlined text-[#16A34A]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
                         <div class="flex-1">
-                            <p class="text-[14px] font-semibold text-[#171717]">Lulus Final Assessment (Min. Skor 75)</p>
+                            <p class="text-[14px] font-semibold text-[#171717]">Lulus Post Test (Min. Skor 75)</p>
                             <p class="text-[12px] text-[#525252] mt-0.5">Skor tercapai: <strong class="fd-mono text-[#171717]"><?= $nilaiFa ?></strong></p>
                         </div>
                     </div>
@@ -275,9 +275,8 @@ $nilaiFa = (int) ($course['quiz_score'] ?? 100);
         <?php elseif ($tab === 'quiz'): ?>
         <!-- Content Area: Quiz (Read Only, Completed) -->
         <div class="p-[18px] sm:p-[24px] flex flex-col gap-[12px] mt-[6px] animate-fade-in-up">
-            <?php if (!empty($course['quiz']) || !empty($course['final_assessment'])): ?>
-
             <?php if (!empty($course['quiz'])): ?>
+
             <?php $quiz = $course['quiz']; ?>
             <div class="fd-list rounded-[12px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08)] overflow-hidden w-full">
                 <a href="?route=/student/quiz&id=<?= e($coursePublicId) ?>&type=quiz" class="fd-list-row w-full text-left group">
@@ -285,51 +284,17 @@ $nilaiFa = (int) ($course['quiz_score'] ?? 100);
                         <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">quiz</span>
                     </div>
                     <div class="flex-1 min-w-0">
-                        <h3 class="fd-h4 text-[#171717] mb-[2px]">Quiz Course</h3>
+                        <h3 class="fd-h4 text-[#171717] mb-[2px]">Post Test Course</h3>
                         <p class="fd-body text-[#525252]">
-                            <span class="fd-mono"><?= count($quiz['questions'] ?? []) ?></span> Pertanyaan · Skor Tertinggi: <strong class="fd-mono text-[#171717]"><?= e((string) ($quiz['score'] ?? '100')) ?></strong>
+                            <span class="fd-mono"><?= count($quiz['questions'] ?? []) ?></span> Pertanyaan · Skor Post Test: <strong class="fd-mono text-[#171717]"><?= e((string) ($quiz['score'] ?? ($course['quiz_score'] ?? '100'))) ?></strong>
                         </p>
                     </div>
                     <div class="shrink-0 flex items-center gap-[8px]">
-                        <span class="fd-btn fd-btn-secondary fd-btn-sm rounded-full">Ulangi</span>
+                        <span class="fd-btn fd-btn-secondary fd-btn-sm rounded-full">Lihat Hasil</span>
                         <span class="material-symbols-outlined text-[#16A34A] text-[20px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
                     </div>
                 </a>
             </div>
-            <?php endif; ?>
-
-            <?php if (!empty($course['final_assessment'])): ?>
-            <?php $fa = $course['final_assessment']; $isPassed = ($fa['nilai'] ?? null) !== null && $fa['nilai'] >= 75; ?>
-            <div class="fd-list rounded-[12px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08)] overflow-hidden w-full <?= $isPassed ? 'opacity-90' : '' ?>">
-                <a href="<?= !$isPassed ? '?route=/student/quiz&id=' . e($coursePublicId) . '&type=final_assessment' : 'javascript:void(0)' ?>" class="fd-list-row w-full text-left <?= $isPassed ? 'cursor-default' : '' ?>">
-                    <div class="fd-list-thumb <?= $isPassed ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF2F2] text-[#DC2626]' ?>">
-                        <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' <?= $isPassed ? '1' : '0' ?>;">military_tech</span>
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <div class="flex items-center gap-[8px] mb-[2px]">
-                            <h3 class="fd-h4 text-[#171717]">Final Assessment</h3>
-                            <?php if ($isPassed): ?>
-                            <span class="fd-chip fd-chip-success text-[10px]">Lulus</span>
-                            <?php elseif (($fa['nilai'] ?? null) !== null && $fa['nilai'] < 75): ?>
-                            <span class="fd-chip fd-chip-error text-[10px]">Remedial</span>
-                            <?php endif; ?>
-                        </div>
-                        <p class="fd-body text-[#525252]">
-                            <span class="fd-mono"><?= count($fa['questions'] ?? []) ?></span> Pertanyaan · Nilai: <strong class="fd-mono text-[#171717]"><?= e((string) ($fa['nilai'] ?? '100')) ?></strong> (Min. 75)
-                        </p>
-                    </div>
-                    <div class="shrink-0">
-                        <?php if ($isPassed): ?>
-                        <span class="material-symbols-outlined text-[#16A34A] text-[20px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
-                        <?php else: ?>
-                        <span class="w-9 h-9 rounded-full bg-[#DC2626] text-white flex items-center justify-center">
-                            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-                        </span>
-                        <?php endif; ?>
-                    </div>
-                </a>
-            </div>
-            <?php endif; ?>
 
             <?php else: ?>
             <div class="fd-card rounded-[12px] bg-white p-[32px] text-center text-[#737373] shadow-[0_1px_3px_rgba(0,0,0,0.08)]">

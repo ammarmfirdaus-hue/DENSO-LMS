@@ -77,7 +77,7 @@ function makeZip(files) {
 }
 
 export function buildGradesXlsx(rows, exportedAt = new Date()) {
-  const headers = ['NPK Student', 'Kode Course', 'Nama Course', 'Nilai Quiz', 'Nilai Course', 'Umpan Balik', 'Progres', 'Status', 'Tanggal Penilaian', 'Dinilai Oleh'];
+  const headers = ['NPK Student', 'Kode Course', 'Nama Course', 'Nilai Post Test', 'Nilai Course', 'Umpan Balik', 'Progres', 'Status', 'Tanggal Penilaian', 'Dinilai Oleh'];
   const widths = [18, 18, 34, 13, 13, 48, 13, 18, 24, 24];
   const lastDataRow = Math.max(5, rows.length + 4);
   const exportTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' }).format(exportedAt);

@@ -23,21 +23,14 @@ import TinyEditor from '../../components/TinyEditor';
 import showAlert from '../../utils/alert';
 
 const MATERIAL_TYPES = [
-  { value: 'text', label: 'Materi Teks', Icon: FileText },
-  { value: 'video', label: 'Video / YouTube', Icon: PlayCircle },
-  { value: 'pdf', label: 'Dokumen PDF', Icon: FileBadge },
-  { value: 'image', label: 'Gambar', Icon: Image },
-  { value: 'document', label: 'Dokumen Office', Icon: File },
-  { value: 'audio', label: 'Audio', Icon: Headphones },
-  { value: 'link', label: 'Tautan HTTPS', Icon: Link2 }
+  { value: 'text', label: 'Materi Teks', desc: 'Artikel & format kaya', Icon: FileText },
+  { value: 'video', label: 'Video', desc: 'URL atau unggah langsung', Icon: PlayCircle },
+  { value: 'document', label: 'Dokumen', desc: 'PDF, Word, PPT, Excel', Icon: FileBadge }
 ];
 
 const ACCEPT_MAP = {
-  pdf: '.pdf',
-  image: '.png,.jpg,.jpeg,.gif,.webp',
-  video: '.mp4,.webm,.mov,.ogv',
-  audio: '.mp3,.wav,.ogg,.m4a',
-  document: '.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp'
+  video: '.mp4,.webm,.mov,.ogv,.m4v',
+  document: '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp'
 };
 
 const FIELD_CLASS =
@@ -50,7 +43,10 @@ export default function SubmitMaterialModal({
   onClose,
   onSuccess,
   initialCourseId = '',
-  initialSessionId = ''
+  initialSessionId = '',
+  initialCourseTitle = '',
+  initialSessionTitle = '',
+  directCourseMode = Boolean(initialCourseId && initialSessionId)
 }) {
   const [courses, setCourses] = useState([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
@@ -70,7 +66,7 @@ export default function SubmitMaterialModal({
 
   const [title, setTitle] = useState('');
   const [type, setType] = useState('text');
-  const [videoSource, setVideoSource] = useState('youtube');
+  const [videoSource, setVideoSource] = useState('url');
   const [htmlContent, setHtmlContent] = useState('');
   const [urlInput, setUrlInput] = useState('');
   const [file, setFile] = useState(null);
@@ -186,9 +182,9 @@ export default function SubmitMaterialModal({
   }
 
   const isText = type === 'text';
-  const needsUrl = type === 'link' || (type === 'video' && videoSource === 'youtube');
+  const needsUrl = type === 'video' && videoSource === 'url';
   const needsFile =
-    ['pdf', 'image', 'document', 'audio'].includes(type) ||
+    type === 'document' ||
     (type === 'video' && videoSource === 'file');
 
   async function handleSubmit(e, continueAdding = false) {
@@ -217,14 +213,15 @@ export default function SubmitMaterialModal({
     }
 
     let finalContent = isText ? htmlContent : '';
+    let resolvedType = type;
 
     if (type === 'video') {
-      if (videoSource === 'youtube') {
+      if (videoSource === 'url') {
         let normalized = urlInput.trim();
         if (!normalized) {
           showAlert.warning(
-            'Tautan YouTube Diperlukan',
-            'Silakan masukkan URL YouTube yang valid (diawali https://).'
+            'URL Video Diperlukan',
+            'Silakan masukkan URL video yang valid (YouTube, Vimeo, atau tautan MP4).'
           );
           return;
         }
@@ -233,49 +230,26 @@ export default function SubmitMaterialModal({
           setUrlInput(normalized);
         }
         try {
-          const parsed = new URL(normalized);
-          const validHosts = [
-            'youtube.com',
-            'www.youtube.com',
-            'm.youtube.com',
-            'youtu.be',
-            'www.youtube-nocookie.com',
-            'youtube-nocookie.com'
-          ];
-          if (!validHosts.includes(parsed.hostname.toLowerCase())) {
-            showAlert.warning(
-              'URL YouTube Tidak Valid',
-              'Pastikan URL berasal dari YouTube (youtube.com atau youtu.be).'
-            );
-            return;
-          }
+          new URL(normalized);
         } catch {
-          showAlert.warning('Tautan Tidak Valid', 'Format URL YouTube tidak valid.');
+          showAlert.warning('URL Tidak Valid', 'Format URL video tidak valid.');
           return;
         }
         finalContent = normalized;
       } else if (videoSource === 'file' && !file) {
-        showAlert.warning('File Video Diperlukan', 'Silakan pilih file video (MP4/WebM) dari komputer.');
+        showAlert.warning('File Video Diperlukan', 'Silakan pilih file video (MP4/WebM/MOV) dari komputer.');
         return;
       }
     }
 
-    if (type === 'link') {
-      let normalized = urlInput.trim();
-      if (!normalized) {
-        showAlert.warning('Tautan URL Diperlukan', 'Silakan masukkan tautan web yang valid.');
+    if (type === 'document') {
+      if (!file) {
+        showAlert.warning('File Dokumen Diperlukan', 'Silakan unggah file dokumen (PDF/Word/PPT/Excel).');
         return;
       }
-      if (!/^https?:\/\//i.test(normalized)) {
-        normalized = 'https://' + normalized;
-        setUrlInput(normalized);
+      if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+        resolvedType = 'pdf';
       }
-      finalContent = normalized;
-    }
-
-    if (['pdf', 'image', 'document', 'audio'].includes(type) && !file) {
-      showAlert.warning('File Diperlukan', `Silakan unggah file ${type.toUpperCase()} materi.`);
-      return;
     }
 
     setBusy(true);
@@ -284,14 +258,18 @@ export default function SubmitMaterialModal({
     try {
       const formData = new FormData();
       formData.set('title', trimmedTitle);
-      formData.set('type', type);
+      formData.set('type', resolvedType);
       formData.set('content', finalContent);
       formData.set('sortOrder', '0');
       if (needsFile && file) {
         formData.set('file', file);
       }
 
-      await api(`/material-workflow/sessions/${selectedSessionId}/submissions`, {
+      const endpoint = directCourseMode
+        ? `/courses/sessions/${selectedSessionId}/materials`
+        : `/material-workflow/sessions/${selectedSessionId}/submissions`;
+
+      await api(endpoint, {
         method: 'POST',
         body: formData
       });
@@ -356,18 +334,20 @@ export default function SubmitMaterialModal({
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h3 className="text-base font-bold text-on-surface sm:text-lg">
-                  Tambah &amp; Ajukan Materi Pembelajaran
+                  {directCourseMode ? 'Tambah Konten ke Sesi' : 'Tambah & Ajukan Materi Pembelajaran'}
                 </h3>
                 {submittedCount > 0 && (
                   <StatusBadge
                     status="success"
-                    label={`${submittedCount} materi tersimpan`}
+                    label={`${submittedCount} konten tersimpan`}
                     dot
                   />
                 )}
               </div>
               <p className="text-xs text-muted">
-                Pilih course &amp; sesi untuk mengajukan satu atau beberapa materi ke antrean persetujuan Admin.
+                {directCourseMode
+                  ? 'Konten langsung tersimpan ke dalam sesi course ini (urutan dapat diatur ulang kapan saja).'
+                  : 'Pilih course & sesi untuk mengajukan satu atau beberapa materi ke antrean persetujuan Admin.'}
               </p>
             </div>
           </div>
@@ -409,6 +389,18 @@ export default function SubmitMaterialModal({
           )}
 
           {/* Pilih Course & Sesi */}
+          {directCourseMode ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-outline/40 bg-surface-low/50 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+              <span className="font-semibold text-muted">Target Konten:</span>
+              <span className="rounded-md bg-surface-lowest px-2.5 py-1 font-bold text-on-surface ring-1 ring-outline/40 dark:bg-slate-900 dark:text-slate-100">
+                Course: {initialCourseTitle || selectedCourseId}
+              </span>
+              <span className="text-muted">›</span>
+              <span className="rounded-md bg-primary/10 px-2.5 py-1 font-bold text-primary dark:bg-red-950/50 dark:text-red-300">
+                Sesi: {initialSessionTitle || selectedSessionId}
+              </span>
+            </div>
+          ) : (
           <div className="rounded-xl border border-outline/40 bg-surface-low/50 p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-800/40">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
@@ -496,6 +488,7 @@ export default function SubmitMaterialModal({
               </div>
             </div>
           </div>
+          )}
 
           {/* Judul Materi */}
           <div>
@@ -517,9 +510,9 @@ export default function SubmitMaterialModal({
           {/* Pilihan Tipe Materi */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-              Pilih Tipe Materi <span className="text-primary">*</span>
+              Pilih Tipe Konten <span className="text-primary">*</span>
             </label>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {MATERIAL_TYPES.map((t) => {
                 const isSelected = type === t.value;
                 const IconComp = t.Icon;
@@ -528,15 +521,30 @@ export default function SubmitMaterialModal({
                     key={t.value}
                     type="button"
                     data-dls-action-ignore="true"
-                    onClick={() => setType(t.value)}
-                    className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border p-3 text-center text-xs transition ${
+                    onClick={() => {
+                      setType(t.value);
+                      setFile(null);
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                    }}
+                    className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
                       isSelected
-                        ? 'border-primary bg-primary/10 font-bold text-primary ring-2 ring-primary/20 dark:bg-red-950/40 dark:text-red-300'
+                        ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/20 dark:bg-red-950/40 dark:text-red-300'
                         : 'border-outline/50 bg-surface-lowest text-on-surface-variant hover:border-outline-strong hover:bg-surface-low dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                     }`}
                   >
-                    <IconComp className="size-4 shrink-0" />
-                    <span className="line-clamp-2 text-[11px] leading-tight">{t.label}</span>
+                    <span
+                      className={`grid size-9 shrink-0 place-items-center rounded-lg ${
+                        isSelected
+                          ? 'bg-primary text-white'
+                          : 'bg-surface-low text-muted dark:bg-slate-800'
+                      }`}
+                    >
+                      <IconComp className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <span className="block text-xs font-bold leading-tight">{t.label}</span>
+                      <span className="mt-0.5 block text-[11px] font-normal text-muted">{t.desc}</span>
+                    </div>
                   </button>
                 );
               })}
@@ -549,19 +557,19 @@ export default function SubmitMaterialModal({
               <p className="mb-2 text-xs font-bold text-on-surface-variant">
                 Pilih Sumber Video <span className="text-primary">*</span>
               </p>
-              <div className="grid max-w-md grid-cols-2 gap-2.5">
+              <div className="grid max-w-lg grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   data-dls-action-ignore="true"
-                  onClick={() => setVideoSource('youtube')}
+                  onClick={() => setVideoSource('url')}
                   className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                    videoSource === 'youtube'
+                    videoSource === 'url'
                       ? 'bg-primary text-white shadow-xs'
                       : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >
                   <PlayCircle className="size-4" />
-                  Link YouTube (HTTPS)
+                  URL Video (YouTube / Link)
                 </button>
                 <button
                   type="button"
@@ -574,7 +582,7 @@ export default function SubmitMaterialModal({
                   }`}
                 >
                   <Film className="size-4" />
-                  Unggah File Video (MP4)
+                  Unggah File Video
                 </button>
               </div>
             </div>
@@ -599,7 +607,7 @@ export default function SubmitMaterialModal({
           {needsUrl && (
             <div>
               <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-                {type === 'link' ? 'URL Tautan HTTPS *' : 'Link Video YouTube HTTPS *'}
+                URL Video (YouTube / Vimeo / Tautan Video) *
               </label>
               <input
                 type="url"
@@ -607,17 +615,11 @@ export default function SubmitMaterialModal({
                 maxLength={2000}
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                placeholder={
-                  type === 'link'
-                    ? 'https://contoh.com/materi'
-                    : 'https://www.youtube.com/watch?v=... atau https://youtu.be/...'
-                }
+                placeholder="https://www.youtube.com/watch?v=... atau https://.../video.mp4"
                 className={FIELD_CLASS}
               />
               <p className="mt-1 text-[11px] text-muted">
-                {type === 'video'
-                  ? 'Video YouTube akan disematkan langsung untuk dapat diputar oleh student.'
-                  : 'Tautan eksternal yang dapat diakses langsung oleh student.'}
+                Video akan disematkan dan dapat diputar langsung di dalam modal detail maupun portal student.
               </p>
             </div>
           )}
@@ -626,7 +628,7 @@ export default function SubmitMaterialModal({
           {needsFile && (
             <div>
               <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-                Unggah File {type === 'video' ? 'Video (MP4/WebM)' : type.toUpperCase()}{' '}
+                Unggah File {type === 'video' ? 'Video (MP4 / WebM / MOV)' : 'Dokumen (PDF / Word / PPT / Excel)'}{' '}
                 <span className="text-primary">*</span>
               </label>
               <div

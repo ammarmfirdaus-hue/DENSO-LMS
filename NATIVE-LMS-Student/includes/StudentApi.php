@@ -38,7 +38,7 @@ function resolveCourseThumbnailUrl(?string $thumbnailPath): ?string
 function apiCourses(int $studentId): array
 {
     if ($studentId < 1) return [];
-    $query = db()->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.thumbnail_path,
+    $query = db()->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.enrollment_scope,c.thumbnail_path,
       COALESCE(e.progress,0) AS progress,COALESCE(e.enrollment_status,'available') AS enrollment_status,
       CASE WHEN e.enrollment_status IN ('active','completed') THEN 1 ELSE 0 END AS has_access,
       access_request.status AS access_status,access_request.request_type,access_request.request_note,access_request.decision_note
@@ -102,7 +102,7 @@ function apiStudentGrades(int $studentId): array
 function publishedStudentCourse(string $courseCode, int $studentId): ?array
 {
     if ($studentId < 1) return null;
-    $query = db()->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.thumbnail_path,c.created_at,c.updated_at,
+    $query = db()->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.enrollment_scope,c.thumbnail_path,c.created_at,c.updated_at,
       COALESCE(e.progress,0) AS progress,COALESCE(e.enrollment_status,'available') AS enrollment_status,e.quiz_score,
       CASE WHEN e.enrollment_status IN ('active','completed') THEN 1 ELSE 0 END AS has_access,
       access_request.status AS access_status,access_request.request_type,access_request.request_note,access_request.decision_note
@@ -278,7 +278,7 @@ function apiStudentCourseQuizDetails(string $courseCode, int $studentId): ?array
     $materialCounts = $materialState->fetch() ?: ['total' => 0, 'completed' => 0];
     $allMaterialsCompleted = (int) $materialCounts['total'] > 0 && (int) $materialCounts['completed'] === (int) $materialCounts['total'];
     $summary = apiStudentCourseQuizSummary($courseCode, $studentId, $allMaterialsCompleted);
-    $questionQuery = db()->prepare("SELECT question_id,question_text,options,sort_order
+    $questionQuery = db()->prepare("SELECT question_id,question_text,options,sort_order,image_path
       FROM course_quiz_questions WHERE quiz_id=:quiz_id ORDER BY sort_order,question_id");
     $questionQuery->execute(['quiz_id' => $quiz['quiz_id']]);
     $questions = [];
@@ -288,6 +288,7 @@ function apiStudentCourseQuizDetails(string $courseCode, int $studentId): ?array
         $questions[] = [
             'id' => (int) $question['question_id'], 'question' => $question['question_text'],
             'options' => array_values($options), 'type' => 'pg', 'weight' => 1,
+            'image_path' => $question['image_path'] ?? null,
         ];
     }
     return [
@@ -447,7 +448,7 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
     $connection = db();
     $connection->beginTransaction();
     try {
-        $quizQuery = $connection->prepare("SELECT quiz.quiz_id,quiz.course_id,quiz.status FROM course_quizzes quiz
+        $quizQuery = $connection->prepare("SELECT quiz.quiz_id,quiz.course_id,quiz.status,quiz.passing_score FROM course_quizzes quiz
           JOIN courses course ON course.course_id=quiz.course_id AND course.status='active'
           JOIN student_accounts student ON student.student_id=:student_id AND student.status='active'
           JOIN course_enrollments enrollment ON enrollment.course_id=course.course_id AND enrollment.student_id=student.student_id
@@ -505,10 +506,19 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
             'correct_count' => $correctCount, 'total_questions' => count($questions),
             'answers' => json_encode($answerSnapshot, JSON_THROW_ON_ERROR),
         ]);
-        $gradeQuery = $connection->prepare('UPDATE course_enrollments SET quiz_score=:score WHERE student_id=:student_id AND course_id=:course_id');
+        $passingScore = (float) ($quiz['passing_score'] ?? 75);
+        $passed = $score >= $passingScore;
+        if ($passed) {
+            $gradeQuery = $connection->prepare("UPDATE course_enrollments
+              SET quiz_score=:score, enrollment_status='completed', progress=100,
+                  completed_at=COALESCE(completed_at, UTC_TIMESTAMP())
+              WHERE student_id=:student_id AND course_id=:course_id");
+        } else {
+            $gradeQuery = $connection->prepare('UPDATE course_enrollments SET quiz_score=:score WHERE student_id=:student_id AND course_id=:course_id');
+        }
         $gradeQuery->execute(['score' => $score, 'student_id' => $studentId, 'course_id' => $quiz['course_id']]);
         $connection->commit();
-        return ['score' => $score, 'correct_count' => $correctCount, 'total_questions' => count($questions)];
+        return ['score' => $score, 'passing_score' => $passingScore, 'passed' => $passed, 'correct_count' => $correctCount, 'total_questions' => count($questions)];
     } catch (Throwable $error) {
         if ($connection->inTransaction()) $connection->rollBack();
         if ($error instanceof PDOException && (string) ($error->errorInfo[1] ?? '') === '1062') {
@@ -516,6 +526,35 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
         }
         throw $error;
     }
+}
+
+/**
+ * Mendaftarkan student secara langsung (instant enroll) ke course Opsional / Catalog.
+ *
+ * @param string $courseCode Kode course.
+ * @param int $studentId ID student.
+ * @return array<string, mixed>
+ */
+function apiInstantEnrollOptionalCourse(string $courseCode, int $studentId): array
+{
+    if ($studentId < 1) {
+        throw new RuntimeException('Sesi Student tidak valid.');
+    }
+    $connection = db();
+    $courseQuery = $connection->prepare("SELECT course_id, category FROM courses WHERE course_code=:code AND status='active' LIMIT 1");
+    $courseQuery->execute(['code' => $courseCode]);
+    $course = $courseQuery->fetch();
+    if (!$course) {
+        throw new RuntimeException('Course tidak ditemukan atau belum aktif.');
+    }
+    $stmt = $connection->prepare("INSERT INTO course_enrollments (course_id, student_id, enrollment_status, progress, enrolled_at)
+      VALUES (:course_id, :student_id, 'active', 0, UTC_TIMESTAMP())
+      ON DUPLICATE KEY UPDATE enrollment_status = IF(enrollment_status = 'completed', 'completed', 'active')");
+    $stmt->execute([
+        'course_id' => (int) $course['course_id'],
+        'student_id' => $studentId,
+    ]);
+    return ['course_code' => $courseCode, 'enrolled' => true];
 }
 
 /**

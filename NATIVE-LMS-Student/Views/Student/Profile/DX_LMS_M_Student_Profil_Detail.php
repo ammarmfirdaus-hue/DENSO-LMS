@@ -103,22 +103,39 @@ if (!function_exists('formatMonthYear')) {
 
         <!-- Fluid full-width container across all screens -->
         <div class="w-full max-w-none flex flex-col gap-5">
+            <?php if (($_GET['complete_profile'] ?? '') === '1'): ?>
+            <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-900">
+                <strong>Lengkapi Profil Wajib:</strong> Data profil Anda (Nama, Email, Departemen, atau Jabatan) masih ada yang kosong. Silakan lengkapi di bawah ini sebelum melanjutkan.
+            </div>
+            <?php endif; ?>
+            <?php if (!empty($profileError)): ?>
+            <div class="rounded-xl border border-red-300 bg-red-50 p-4 text-sm font-medium text-red-800">
+                <?= e((string) $profileError) ?>
+            </div>
+            <?php endif; ?>
+            <?php if (!empty($profileSaved)): ?>
+            <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
+                Profil dan foto profil berhasil diperbarui.
+            </div>
+            <?php endif; ?>
 
-            <!-- ===== SECTION 1: PROFILE HEADER ===== -->
+            <!-- ===== SECTION 1: PROFILE HEADER & PHOTO UPLOAD ===== -->
             <section class="relative bg-surface-container-lowest rounded-2xl overflow-hidden shadow-[0_4px_24px_0_rgba(0,0,0,0.06)] border border-outline-variant/40">
                 <div class="absolute inset-0 pointer-events-none">
                     <div class="absolute -right-20 -top-20 w-56 h-56 bg-primary/5 rounded-full blur-3xl"></div>
                     <div class="absolute -left-12 -bottom-12 w-40 h-40 bg-secondary/5 rounded-full blur-2xl"></div>
                 </div>
                 <div class="relative z-10 p-6 flex flex-col items-center text-center">
-                    <!-- Photo with edit button -->
+                    <?php $hasPhoto = trim((string) ($p['photo_url'] ?? '')) !== ''; ?>
                     <div class="relative mb-4">
-                        <div class="w-24 h-24 rounded-full overflow-hidden border-[3px] border-surface-container-high shadow-lg">
-                            <img alt="<?= e($p['name'] ?? '') ?>" class="w-full h-full object-cover" src="<?= e(
-    $p['photo_url'] ?? '',
-) ?>">
+                        <div class="w-24 h-24 rounded-full overflow-hidden border-[3px] border-surface-container-high shadow-lg bg-primary/10 flex items-center justify-center">
+                            <?php if ($hasPhoto): ?>
+                            <img alt="<?= e($p['name'] ?? '') ?>" class="w-full h-full object-cover" src="<?= e($p['photo_url']) ?>">
+                            <?php else: ?>
+                            <span class="text-2xl font-bold text-primary"><?= e(strtoupper(substr((string) ($p['name'] ?? 'S'), 0, 1))) ?></span>
+                            <?php endif; ?>
                         </div>
-                        <button class="absolute bottom-0 right-0 w-8 h-8 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-md hover:bg-primary/90 transition-colors active:scale-95" title="Ubah Foto Profil">
+                        <button type="button" onclick="document.getElementById('studentAvatarInput')?.click()" class="absolute bottom-0 right-0 w-8 h-8 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-md hover:bg-primary/90 transition-colors active:scale-95 cursor-pointer" title="Ubah Foto Profil">
                             <span class="material-symbols-outlined text-[16px]">photo_camera</span>
                         </button>
                     </div>
@@ -137,6 +154,43 @@ if (!function_exists('formatMonthYear')) {
                         </span>
                     </div>
                 </div>
+            </section>
+
+            <!-- ===== FORM LENGKAPI / UBAH PROFIL & FOTO ===== -->
+            <section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
+                <div class="p-4 border-b border-outline-variant/20 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary text-[20px]" style="font-variation-settings:'FILL' 1;">edit_square</span>
+                    <h2 class="font-headline-sm text-on-surface font-bold text-[15px]">Kelengkapan Data &amp; Foto Profil</h2>
+                </div>
+                <form method="POST" action="?route=/student/profil/detail" enctype="multipart/form-data" class="p-4 grid gap-4 sm:grid-cols-2">
+                    <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
+                    <div class="sm:col-span-2">
+                        <label for="studentAvatarInput" class="block text-xs font-semibold text-on-surface-variant mb-1">Foto Profil (Opsional · JPG/PNG/WebP maks. 5 MB)</label>
+                        <input id="studentAvatarInput" type="file" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp" class="block w-full text-xs text-on-surface file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:font-semibold file:text-primary hover:file:bg-primary/20">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">Nama Lengkap *</label>
+                        <input type="text" name="fullname" required maxlength="150" value="<?= e((string) ($p['fullname'] ?? ($p['name'] ?? ''))) ?>" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">Email *</label>
+                        <input type="email" name="email" required maxlength="254" value="<?= e((string) ($p['email'] ?? '')) ?>" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">Departemen *</label>
+                        <input type="text" name="department" required maxlength="120" value="<?= e((string) ($p['department'] ?? '')) ?>" placeholder="Contoh: Production / QA / HRD" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">Jabatan / Posisi *</label>
+                        <input type="text" name="position" required maxlength="120" value="<?= e((string) ($p['position'] ?? '')) ?>" placeholder="Contoh: Operator / Leader / Staff" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                    </div>
+                    <div class="sm:col-span-2 flex justify-end">
+                        <button type="submit" class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-white hover:bg-primary/90">
+                            <span class="material-symbols-outlined text-[18px]">save</span>
+                            Simpan Profil
+                        </button>
+                    </div>
+                </form>
             </section>
 
             <!-- ===== SECTION 2: INFORMASI PRIBADI ===== -->

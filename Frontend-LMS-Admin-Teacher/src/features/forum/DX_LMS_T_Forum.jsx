@@ -453,40 +453,6 @@ export default function ForumPage() {
               )}
             </div>
           </Card>
-
-          {/* Filter Cepat */}
-          {selectedSession && (
-            <Card title="Saring Diskusi" subtitle="Fokus ke topik yang perlu perhatian">
-              <div className="flex flex-col gap-1.5">
-                {[
-                  { key: 'all', label: 'Semua Topik', count: summary.total },
-                  { key: 'unanswered', label: 'Belum Dijawab', count: summary.unanswered },
-                  { key: 'visible', label: 'Terbuka', count: threads.filter((t) => t.status === 'visible').length },
-                  { key: 'locked', label: 'Ditutup', count: summary.locked },
-                  { key: 'hidden', label: 'Disembunyikan', count: threads.filter((t) => t.status === 'hidden').length }
-                ].map((tab) => {
-                  const active = statusFilter === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setStatusFilter(tab.key)}
-                      className={`flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                        active
-                          ? 'bg-primary/10 text-primary'
-                          : 'text-on-surface-variant hover:bg-surface-low dark:hover:bg-slate-800/70'
-                      }`}
-                    >
-                      <span>{tab.label}</span>
-                      <span className="rounded-full bg-surface-lowest px-2 py-0.5 font-mono text-[11px] text-muted dark:bg-slate-900">
-                        {tab.count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-          )}
         </aside>
 
         {/* Area Feed Utama */}

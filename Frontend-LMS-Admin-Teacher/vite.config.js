@@ -15,9 +15,19 @@ export default defineConfig(({ mode }) => {
       return code.replace(/url\((['"]?)\/assets\//g, `url($1${normalizedBase}assets/`);
     }
   };
+  const injectLiveCodeHighlight = {
+    name: 'inject-live-code-highlight',
+    apply: 'serve',
+    transformIndexHtml(html) {
+      return html.replace(
+        '</body>',
+        '<script src="http://127.0.0.1:47821/client.js" defer></script></body>'
+      );
+    }
+  };
   return {
     base: normalizedBase,
-    plugins: [rewritePublicAssetsInCss, react(), tailwindcss()],
+    plugins: [rewritePublicAssetsInCss, injectLiveCodeHighlight, react(), tailwindcss()],
     server: {
       host: '127.0.0.1',
       port: 5173,

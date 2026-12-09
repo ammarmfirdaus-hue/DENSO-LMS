@@ -1,8 +1,6 @@
 import {
   CheckCircle2,
   Clock,
-  Download,
-  ExternalLink,
   File,
   FileBadge,
   FileText,
@@ -15,27 +13,9 @@ import {
   X,
   XCircle
 } from 'lucide-react';
-import { API_BASE } from '../../api/client';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
-
-function youtubeEmbed(url) {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    if (parsed.hostname.includes('youtu.be')) {
-      const id = parsed.pathname.replace(/^\//, '');
-      return id ? `https://www.youtube-nocookie.com/embed/${id}` : null;
-    }
-    if (parsed.hostname.includes('youtube.com')) {
-      const id = parsed.searchParams.get('v');
-      return id ? `https://www.youtube-nocookie.com/embed/${id}` : null;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
+import MaterialContentPreview from './MaterialContentPreview';
 
 const TYPE_CONFIG = {
   text: { label: 'Materi Teks', Icon: FileText },
@@ -81,10 +61,6 @@ export default function SubmissionPreviewModal({
   };
   const TypeIcon = typeMeta.Icon;
 
-  const fileUrl = `${API_BASE}/material-workflow/submissions/${submission.submission_id}/file`;
-  const ytEmbedUrl = submission.material_type === 'video' ? youtubeEmbed(submission.content) : null;
-  const hasFile = Boolean(submission.original_file_name || submission.file_path);
-
   return (
     <div
       role="dialog"
@@ -94,7 +70,7 @@ export default function SubmissionPreviewModal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="dls-card-surface relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl shadow-2xl">
+      <div className="dls-card-surface relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl shadow-2xl">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-outline/40 bg-surface-low/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/60">
           <div className="flex items-start gap-3">
@@ -173,182 +149,15 @@ export default function SubmissionPreviewModal({
 
         {/* Body Pratinjau Konten */}
         <div className="flex-1 space-y-4 overflow-y-auto p-6">
-          {submission.material_type === 'text' && (
-            <div className="rounded-xl border border-outline/50 bg-surface-low/30 p-6 dark:border-slate-800 dark:bg-slate-900/50">
-              <div className="mb-3 flex items-center justify-between border-b border-outline/30 pb-2 dark:border-slate-800">
-                <span className="text-xs font-bold uppercase tracking-wider text-muted">
-                  Isi Materi Bacaan / Artikel
-                </span>
-                <span className="text-xs text-muted">Format Teks Terstruktur</span>
-              </div>
-              {submission.content ? (
-                <div
-                  className="prose prose-sm max-w-none space-y-3 leading-relaxed text-on-surface dark:prose-invert [&_blockquote]:border-l-4 [&_blockquote]:border-primary [&_blockquote]:pl-4 [&_blockquote]:italic [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-bold [&_img]:max-w-full [&_img]:rounded-xl [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-outline/50 [&_td]:p-2 [&_th]:border [&_th]:border-outline/50 [&_th]:p-2 [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: submission.content }}
-                />
-              ) : (
-                <p className="text-sm italic text-muted">Materi ini belum memiliki isi konten teks.</p>
-              )}
-            </div>
-          )}
-
-          {submission.material_type === 'video' && (
-            <div className="space-y-4">
-              {ytEmbedUrl ? (
-                <div className="overflow-hidden rounded-xl border border-outline/50 bg-black shadow-sm">
-                  <div className="relative aspect-video w-full">
-                    <iframe
-                      src={ytEmbedUrl}
-                      title={submission.title}
-                      className="absolute inset-0 size-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </div>
-                  <div className="flex items-center justify-between bg-slate-900 px-4 py-2.5 text-xs text-slate-300">
-                    <span>Sumber: YouTube</span>
-                    <a
-                      href={submission.content}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-red-400 hover:underline"
-                    >
-                      Buka di YouTube
-                      <ExternalLink className="size-3.5" />
-                    </a>
-                  </div>
-                </div>
-              ) : hasFile ? (
-                <div className="overflow-hidden rounded-xl border border-outline/50 bg-black shadow-sm">
-                  <video
-                    controls
-                    controlsList="nodownload"
-                    className="max-h-[480px] w-full"
-                    src={fileUrl}
-                  >
-                    Browser Anda tidak mendukung pemutar video HTML5.
-                  </video>
-                  <div className="flex items-center justify-between bg-slate-900 px-4 py-2.5 text-xs text-slate-300">
-                    <span>File Video: {submission.original_file_name || 'video'}</span>
-                    <a
-                      href={fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-red-400 hover:underline"
-                    >
-                      Buka di Tab Baru
-                      <ExternalLink className="size-3.5" />
-                    </a>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-outline p-8 text-center text-sm text-muted">
-                  Tautan atau file video tidak ditemukan.
-                </div>
-              )}
-            </div>
-          )}
-
-          {submission.material_type === 'pdf' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between rounded-lg border border-outline/50 bg-surface-low/60 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-800/60">
-                <span className="truncate text-xs font-semibold text-on-surface">
-                  Dokumen: {submission.original_file_name || 'document.pdf'}
-                </span>
-                <a
-                  href={fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-primary-container"
-                >
-                  <ExternalLink className="size-3.5" />
-                  Buka di Tab Baru
-                </a>
-              </div>
-              <div className="overflow-hidden rounded-xl border border-outline/50 bg-white dark:border-slate-800">
-                <iframe
-                  src={fileUrl}
-                  title={submission.title}
-                  className="h-[520px] w-full border-0"
-                />
-              </div>
-            </div>
-          )}
-
-          {submission.material_type === 'image' && (
-            <div className="overflow-hidden rounded-xl border border-outline/50 bg-surface-low/30 p-4 text-center dark:border-slate-800 dark:bg-slate-900/40">
-              <img
-                src={fileUrl}
-                alt={submission.title}
-                className="mx-auto max-h-[500px] w-auto rounded-lg object-contain shadow-xs"
-              />
-              <p className="mt-3 text-xs text-muted">{submission.original_file_name}</p>
-            </div>
-          )}
-
-          {submission.material_type === 'audio' && (
-            <div className="rounded-xl border border-outline/50 bg-surface-low/50 p-6 dark:border-slate-800 dark:bg-slate-900/50">
-              <div className="mb-4 flex items-center gap-4">
-                <Headphones className="size-8 shrink-0 text-purple-600 dark:text-purple-400" />
-                <div>
-                  <h4 className="font-bold text-on-surface">{submission.title}</h4>
-                  <p className="text-xs text-muted">
-                    {submission.original_file_name || 'Audio Pembelajaran'}
-                  </p>
-                </div>
-              </div>
-              <audio controls className="w-full" src={fileUrl}>
-                Browser Anda tidak mendukung pemutar audio.
-              </audio>
-            </div>
-          )}
-
-          {submission.material_type === 'document' && (
-            <div className="rounded-xl border border-outline/50 bg-surface-low/30 p-6 dark:border-slate-800 dark:bg-slate-900/50">
-              <div className="flex flex-col items-center gap-4 sm:flex-row">
-                <File className="size-10 shrink-0 text-blue-600 dark:text-blue-400" />
-                <div className="min-w-0 flex-1 text-center sm:text-left">
-                  <h4 className="text-base font-bold text-on-surface">{submission.title}</h4>
-                  <p className="mt-1 truncate text-xs text-muted">
-                    File: {submission.original_file_name || 'Dokumen Pelatihan'}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted">
-                    Dokumen Office / ODF dapat diunduh untuk ditinjau.
-                  </p>
-                </div>
-                <a
-                  href={fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-container"
-                >
-                  <Download className="size-4" />
-                  Unduh Dokumen
-                </a>
-              </div>
-            </div>
-          )}
-
-          {submission.material_type === 'link' && (
-            <div className="rounded-xl border border-outline/50 bg-surface-low/30 p-6 dark:border-slate-800 dark:bg-slate-900/50">
-              <div className="flex items-start gap-4">
-                <Link2 className="size-8 shrink-0 text-teal-600 dark:text-teal-400" />
-                <div className="min-w-0 flex-1">
-                  <h4 className="font-bold text-on-surface">{submission.title}</h4>
-                  <p className="mt-1 text-xs text-muted">Tautan Web Eksternal:</p>
-                  <a
-                    href={submission.content}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 inline-flex max-w-full items-center gap-2 break-all rounded-lg border border-teal-200 bg-teal-50/70 px-3.5 py-2 text-xs font-semibold text-teal-900 transition hover:bg-teal-100 dark:border-teal-900/60 dark:bg-teal-950/40 dark:text-teal-200"
-                  >
-                    <span className="truncate">{submission.content}</span>
-                    <ExternalLink className="size-3.5 shrink-0" />
-                  </a>
-                </div>
-              </div>
-            </div>
-          )}
+          <MaterialContentPreview
+            material={{
+              ...submission,
+              fileUrl:
+                submission.original_file_name || submission.file_path
+                  ? `/material-workflow/submissions/${submission.submission_id}/file`
+                  : null
+            }}
+          />
         </div>
 
         {/* Footer Actions */}

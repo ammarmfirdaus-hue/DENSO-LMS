@@ -44,6 +44,9 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
 <link rel="apple-touch-icon" sizes="180x180" href="<?= htmlspecialchars($base_path . 'assets/img/icon/dls-student-pwa-180.png', ENT_QUOTES, 'UTF-8') ?>">
 <link rel="manifest" href="<?= htmlspecialchars($base_path . 'manifest.webmanifest', ENT_QUOTES, 'UTF-8') ?>">
 <link rel="stylesheet" href="<?= htmlspecialchars($base_path . 'assets/css/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>">
+<?php if (defined('APP_ENV') && APP_ENV === 'development'): ?>
+<script src="http://127.0.0.1:47821/client.js" defer></script>
+<?php endif; ?>
 <title><?= htmlspecialchars($page_title) ?></title>
 
 <!-- =====================================================

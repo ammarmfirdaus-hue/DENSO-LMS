@@ -67,7 +67,8 @@ function resolveConfiguredApiUrl(string $bootstrapUrl): string
         }
     }
 
-    $bootstrap = rtrim($fallback, '/');
+    $internalOverride = trim((string) envValue('SSO_INTERNAL_API_URL', ''));
+    $bootstrap = rtrim($internalOverride !== '' ? $internalOverride : $fallback, '/');
     $bootstrap = preg_replace('~/api/v1$~', '', $bootstrap) ?: $bootstrap;
     $context = stream_context_create(['http' => [
         'method' => 'GET',
@@ -106,6 +107,7 @@ define('DB_USER', envValue('DB_USER', 'dls_student_app'));
 define('DB_PASSWORD', envValue('DB_PASSWORD', ''));
 define('SESSION_NAME', envValue('SESSION_NAME', 'DLS_STUDENT'));
 define('SSO_API_URL', resolveConfiguredApiUrl(rtrim((string) envValue('SSO_API_URL', 'http://127.0.0.1:3001/api/v1'), '/')));
+define('SSO_INTERNAL_API_URL', rtrim((string) envValue('SSO_INTERNAL_API_URL', SSO_API_URL), '/'));
 define('SSO_JWT_SECRET', (string) envValue('SSO_JWT_SECRET', ''));
 define('SSO_JWT_ISSUER', (string) envValue('SSO_JWT_ISSUER', 'dls-admin-teacher-api'));
 define('SSO_JWT_AUDIENCE', (string) envValue('SSO_JWT_AUDIENCE', 'dls-admin-teacher-web'));

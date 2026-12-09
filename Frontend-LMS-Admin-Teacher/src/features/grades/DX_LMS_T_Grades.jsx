@@ -18,6 +18,7 @@ import StatCard from '../../components/StatCard';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
+import UserAvatar from '../../components/UserAvatar';
 import DataTable from '../../components/DataTable';
 import Modal from '../../components/Modal';
 import showAlert from '../../utils/alert';
@@ -86,22 +87,44 @@ export default function GradesPage() {
     return () => window.removeEventListener('dls_job_settled', load);
   }, []);
 
+  const [categoryFilter, setCategoryFilter] = useQueryParamState('category', 'all');
+  const [courseFilter, setCourseFilter] = useQueryParamState('course', 'all');
+  const [passFilter, setPassFilter] = useQueryParamState('pass', 'all');
+
   const statuses = useMemo(
     () =>
-      [...new Set(['completed', 'in_progress', ...rows.map((row) => row.enrollment_status).filter(Boolean)])].sort(),
+      [...new Set(['completed', 'active', ...rows.map((row) => row.enrollment_status).filter(Boolean)])].sort(),
     [rows]
   );
+
+  const courseOptions = useMemo(() => {
+    const map = new Map();
+    for (const r of rows) {
+      if (r.course_code && !map.has(r.course_code)) {
+        map.set(r.course_code, r.course_title || r.course_code);
+      }
+    }
+    return Array.from(map.entries()).map(([code, title]) => ({ code, title }));
+  }, [rows]);
 
   const filtered = useMemo(
     () =>
       rows.filter(
-        (row) =>
-          (status === 'all' || row.enrollment_status === status) &&
-          `${row.student_npk} ${row.course_title || ''} ${row.course_code || ''} ${row.enrollment_status}`
+        (row) => {
+          const catMatch =
+            categoryFilter === 'all' ||
+            row.category === categoryFilter ||
+            (categoryFilter === 'Opsional' && row.category === 'Pilihan');
+          const courseMatch = courseFilter === 'all' || row.course_code === courseFilter;
+          const passMatch = passFilter === 'all' || row.pass_status === passFilter;
+          const statusMatch = status === 'all' || row.enrollment_status === status;
+          const searchMatch = `${row.student_npk} ${row.student_name || ''} ${row.department || ''} ${row.course_title || ''} ${row.course_code || ''} ${row.category || ''} ${row.enrollment_status}`
             .toLowerCase()
-            .includes(search.trim().toLowerCase())
+            .includes(search.trim().toLowerCase());
+          return catMatch && courseMatch && passMatch && statusMatch && searchMatch;
+        }
       ),
-    [rows, search, status]
+    [rows, search, status, categoryFilter, courseFilter, passFilter]
   );
 
   const page = usePagination(filtered);
@@ -297,9 +320,9 @@ export default function GradesPage() {
           }
         ]
       : []),
-    { key: 'npk', label: 'NPK Student' },
-    { key: 'course', label: 'Course' },
-    { key: 'quiz', label: 'Nilai Quiz' },
+    { key: 'npk', label: 'Student', className: 'w-[280px] min-w-[280px]' },
+    { key: 'course', label: 'Course & Kategori' },
+    { key: 'quiz', label: 'Nilai Post Test' },
     { key: 'score', label: 'Nilai Course' },
     { key: 'progress', label: 'Progres Belajar' },
     { key: 'status', label: 'Status' },
@@ -312,7 +335,7 @@ export default function GradesPage() {
       <PageHeader
         eyebrow="Penilaian & Progres"
         title="Kelola Nilai"
-        description="Pantau snapshot nilai quiz, penilaian course, dan progres belajar student yang tersinkronisasi."
+        description="Pantau snapshot nilai Post Test, penilaian course, dan progres belajar student yang tersinkronisasi."
         actions={
           <Button
             type="button"
@@ -408,15 +431,61 @@ export default function GradesPage() {
           <ListFilterBar
             search={search}
             onSearch={setSearch}
-            placeholder="Cari NPK student atau judul/kode course..."
+            placeholder="Cari NPK, nama student, departemen, atau judul/kode course..."
             filter={status}
             onFilter={setStatus}
-            label="Filter status"
+            label="Filter status belajar"
             options={[
               { value: 'all', label: 'Semua status' },
-              ...statuses.map((value) => ({ value, label: value }))
+              ...statuses.map((value) => ({
+                value,
+                label: value === 'completed' ? 'Selesai' : value === 'active' ? 'Aktif' : value
+              }))
             ]}
           />
+
+          <div className="grid gap-3 pt-1 sm:grid-cols-3">
+            <label className="block text-xs font-semibold text-on-surface-variant">
+              Kategori Course
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="mt-1 h-9 w-full rounded-md border border-outline bg-surface-lowest px-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="all">Semua Kategori</option>
+                <option value="Wajib">Mandatory (Wajib)</option>
+                <option value="Pilihan">Opsional (Catalog)</option>
+              </select>
+            </label>
+            <label className="block text-xs font-semibold text-on-surface-variant">
+              Filter Course
+              <select
+                value={courseFilter}
+                onChange={(e) => setCourseFilter(e.target.value)}
+                className="mt-1 h-9 w-full rounded-md border border-outline bg-surface-lowest px-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="all">Semua Course</option>
+                {courseOptions.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.title} ({c.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs font-semibold text-on-surface-variant">
+              Status Post Test
+              <select
+                value={passFilter}
+                onChange={(e) => setPassFilter(e.target.value)}
+                className="mt-1 h-9 w-full rounded-md border border-outline bg-surface-lowest px-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="all">Semua Hasil Post Test</option>
+                <option value="passed">Lulus Post Test</option>
+                <option value="failed">Belum Lulus</option>
+                <option value="not_taken">Belum Mengerjakan</option>
+              </select>
+            </label>
+          </div>
         </div>
 
         <DataTable
@@ -453,11 +522,28 @@ export default function GradesPage() {
                   />
                 </td>
               )}
-              <td className="font-mono text-xs font-bold text-on-surface">{row.student_npk}</td>
               <td>
-                <p className="font-semibold text-on-surface">
-                  {row.course_title || row.course_code}
-                </p>
+                <div className="flex items-center gap-2.5">
+                  <UserAvatar
+                    name={row.student_name || row.student_npk}
+                    avatarPath={row.student_avatar}
+                    sizeClass="size-8"
+                    roundedClass="rounded-lg"
+                    textClass="text-xs font-bold"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-on-surface">{row.student_name || row.student_npk}</p>
+                    <p className="font-mono text-[11px] text-muted">{row.student_npk}</p>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="font-semibold text-on-surface">
+                    {row.course_title || row.course_code}
+                  </p>
+                  <StatusBadge status={row.category || 'Wajib'} label={row.category === 'Pilihan' ? 'Opsional' : 'Mandatory'} />
+                </div>
                 {row.course_title && (
                   <p className="font-mono text-[11px] text-muted">{row.course_code}</p>
                 )}
@@ -517,6 +603,8 @@ export default function GradesPage() {
                       size="xs"
                       variant="outline"
                       disabled={busy}
+                      title="Edit nilai"
+                      aria-label={`Edit nilai ${row.student_npk}`}
                       icon={<Pencil className="size-3.5" />}
                       onClick={() =>
                         setEditing({
@@ -525,9 +613,7 @@ export default function GradesPage() {
                           feedback: row.grade_feedback || ''
                         })
                       }
-                    >
-                      Edit Nilai
-                    </Button>
+                    />
                   )}
 
                   {canSendNotification && (
@@ -536,14 +622,14 @@ export default function GradesPage() {
                       size="xs"
                       variant="outline"
                       disabled={busy}
+                      title="Kirim pesan ke student"
+                      aria-label={`Kirim pesan ke ${row.student_npk}`}
                       icon={<Mail className="size-3.5" />}
                       onClick={() => {
                         setNotifying(row);
                         setSendEmail(false);
                       }}
-                    >
-                      Kirim Pesan
-                    </Button>
+                    />
                   )}
 
                   {isAdmin && (

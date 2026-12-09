@@ -35,7 +35,9 @@ $cThumb = (string) ($c['thumbnail'] ?? '');
                 <span class="material-symbols-outlined" style="font-size: 32px; font-variation-settings: 'FILL' 1;"><?= e($cIcon) ?></span>
             </span>
         </div>
-        <?php if ($cardContext !== 'riwayat' && !$hasAccess): ?>
+        <?php if ($cardContext === 'catalog' && !$hasAccess): ?>
+        <div class="fd-chip fd-chip-info absolute top-[12px] left-[12px] shadow-sm">Opsional · Terbuka</div>
+        <?php elseif ($cardContext !== 'riwayat' && !$hasAccess): ?>
         <?php $accessLabel = $accessStatus === 'pending' ? 'Menunggu Admin' : ($accessStatus === 'rejected' ? 'Ditolak · Ajukan ulang' : 'Perlu persetujuan'); ?>
         <div class="fd-chip <?= $accessStatus === 'rejected' ? 'fd-chip-error' : ($accessStatus === 'pending' ? 'fd-chip-warning' : 'fd-chip-info') ?> absolute top-[12px] left-[12px] shadow-sm"><?= e($accessLabel) ?></div>
         <?php elseif ($cStatus !== 'selesai'): ?>
@@ -85,10 +87,15 @@ $cThumb = (string) ($c['thumbnail'] ?? '');
             </div>
         </div>
 
-        <?php if ($cardContext !== 'riwayat' && !$hasAccess): ?>
-        <button onclick="window.location.href='?route=/student/course/detail&id=<?= e($publicCourseId) ?>'" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#DC2626] mt-1.5 cursor-pointer">
-            <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">lock_open</span><?= $accessStatus === 'pending' ? 'Lihat Status Permintaan' : ($accessStatus === 'rejected' ? 'Ajukan Ulang' : 'Minta Akses Course') ?>
-        </button>
+        <?php if ($cardContext === 'catalog' && !$hasAccess): ?>
+        <form method="POST" action="?route=/student/course/enroll" class="mt-1.5">
+            <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
+            <input type="hidden" name="course_code" value="<?= e((string) ($c['id'] ?? '')) ?>">
+            <input type="hidden" name="public_id" value="<?= e($publicCourseId) ?>">
+            <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#DC2626] px-4 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#B91C1C] cursor-pointer">
+                <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">add_circle</span>Daftar Sekarang
+            </button>
+        </form>
         <?php elseif ($cStatus === 'sedang_dipelajari'): ?>
         <button onclick="window.location.href='?route=/student/course/detail&id=<?= e($publicCourseId) ?>'" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#DC2626] px-4 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#B91C1C] mt-1.5 cursor-pointer">
             Lanjutkan Belajar

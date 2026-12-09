@@ -152,4 +152,81 @@ async function decideEnrollmentRequest({ requestId, action, adminNpk, note }) {
   } finally { connection.release(); }
 }
 
-module.exports = { listActiveStudents, createTeacherRecommendation, listEnrollmentRequests, decideEnrollmentRequest };
+async function enrollCourseAudience({ courseCode, scope = 'all', studentNpks = [] }) {
+  const pool = getStudentManagementPool();
+  if (!pool) return { enrolled: 0 };
+  const [courseRows] = await pool.execute('SELECT course_id FROM courses WHERE course_code=? LIMIT 1', [courseCode]);
+  if (!courseRows.length) return { enrolled: 0 };
+  const courseId = courseRows[0].course_id;
+
+  if (scope === 'all') {
+    const [res] = await pool.execute(
+      `INSERT IGNORE INTO course_enrollments(student_id, course_id, progress, enrollment_status)
+       SELECT student_id, ?, 0, 'active'
+       FROM student_accounts
+       WHERE account_type='student' AND status='active'`,
+      [courseId]
+    );
+    await pool.execute(
+      `UPDATE course_enrollments e
+       JOIN student_accounts s ON s.student_id=e.student_id
+       SET e.enrollment_status='active'
+       WHERE e.course_id=? AND s.account_type='student' AND s.status='active' AND e.enrollment_status='dropped'`,
+      [courseId]
+    );
+    return { enrolled: Number(res.affectedRows || 0) };
+  }
+
+  const cleanNpks = Array.from(new Set((studentNpks || []).map(v => String(v || '').trim()).filter(Boolean)));
+  if (!cleanNpks.length) return { enrolled: 0 };
+
+  let total = 0;
+  for (let i = 0; i < cleanNpks.length; i += 200) {
+    const batch = cleanNpks.slice(i, i + 200);
+    const placeholders = batch.map(() => '?').join(',');
+    const [res] = await pool.execute(
+      `INSERT IGNORE INTO course_enrollments(student_id, course_id, progress, enrollment_status)
+       SELECT student_id, ?, 0, 'active'
+       FROM student_accounts
+       WHERE account_type='student' AND status='active' AND npk IN (${placeholders})`,
+      [courseId, ...batch]
+    );
+    total += Number(res.affectedRows || 0);
+    await pool.execute(
+      `UPDATE course_enrollments e
+       JOIN student_accounts s ON s.student_id=e.student_id
+       SET e.enrollment_status='active'
+       WHERE e.course_id=? AND s.account_type='student' AND s.status='active'
+         AND s.npk IN (${placeholders}) AND e.enrollment_status='dropped'`,
+      [courseId, ...batch]
+    );
+  }
+  return { enrolled: total };
+}
+
+async function enrollStudentInAllScopeCourses(studentNpk) {
+  const pool = getStudentManagementPool();
+  if (!pool || !studentNpk) return { enrolled: 0 };
+  const [students] = await pool.execute(
+    "SELECT student_id FROM student_accounts WHERE npk=? AND account_type='student' AND status='active' LIMIT 1",
+    [studentNpk]
+  );
+  if (!students.length) return { enrolled: 0 };
+  const [res] = await pool.execute(
+    `INSERT IGNORE INTO course_enrollments(student_id, course_id, progress, enrollment_status)
+     SELECT ?, course_id, 0, 'active'
+     FROM courses
+     WHERE status='active' AND enrollment_scope='all'`,
+    [students[0].student_id]
+  );
+  return { enrolled: Number(res.affectedRows || 0) };
+}
+
+module.exports = {
+  listActiveStudents,
+  createTeacherRecommendation,
+  listEnrollmentRequests,
+  decideEnrollmentRequest,
+  enrollCourseAudience,
+  enrollStudentInAllScopeCourses
+};

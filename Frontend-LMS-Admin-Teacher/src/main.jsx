@@ -119,6 +119,7 @@ function Application() {
       <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#0f141c] dark:text-slate-400">Memuat portal reviewer...</div>}>
         <Routes>
           <Route path="/review" element={<ReviewerPortalPage />} />
+          <Route path="/review/course" element={<ReviewerPortalPage />} />
           <Route path="/review/:token" element={<ReviewerPortalPage />} />
           <Route path="*" element={<Navigate to="/review" replace />} />
         </Routes>
@@ -156,18 +157,19 @@ function Application() {
           <Route index element={hasPermission(session, 'dashboard.view') ? <DashboardPage /> : (fallbackRoute ? <Navigate to={fallbackRoute} replace /> : <DashboardPage />)} />
           <Route path="courses" element={protect('courses.view', <CoursesPage />)} />
           <Route path="courses/new" element={protect('courses.create', <CreateCoursePage />)} />
+          <Route path="courses/create" element={protect('courses.create', <CreateCoursePage />)} />
           <Route path="courses/view/:publicId" element={protect('courses.view', <CourseDetailPage />)} />
           {/* Legacy route remains readable for old bookmarks; all new links use opaque IDs. */}
           <Route path="courses/:id" element={protect('courses.view', <CourseDetailPage />)} />
           <Route path="materials" element={protect('materials.view', <MaterialsPage />)} />
-          <Route path="quizzes" element={protect('quizzes.view', <QuizzesPage />)} />
+          <Route path="quizzes" element={<Navigate to="/courses" replace />} />
           <Route path="activity" element={protect('activity.view', <ActivityPage />)} />
           <Route path="grades" element={protect('grades.view', <GradesPage />)} />
           <Route path="forum" element={protect('forum.view', <ForumPage />)} />
           <Route path="notifications" element={protect('notifications.view', <NotificationsPage />)} />
           <Route path="certificates" element={['admin', 'teacher'].includes(String(session?.role || '').toLowerCase()) ? <CertificatesPage session={session} /> : <Navigate to={fallbackRoute || '/'} replace />} />
           <Route path="support-chat" element={String(session?.role || '').toLowerCase() === 'admin' ? <SupportChatPage /> : <Navigate to={fallbackRoute || '/'} replace />} />
-          <Route path="enrollments" element={protect(['enrollments.view', 'enrollments.decide', 'enrollments.recommend'], <EnrollmentsPage />)} />
+          <Route path="enrollments" element={<Navigate to="/courses" replace />} />
           <Route path="reviewers" element={<Navigate to="/users?role=reviewer" replace />} />
           <Route path="users" element={protect(['users.view', 'users.manage'], <UsersPage />)} />
           <Route path="users/new" element={<Navigate to="/users?action=create-user#create-user" replace />} />
@@ -175,7 +177,7 @@ function Application() {
           <Route path="settings/api" element={protect('settings.api', <ApiSettingsPage />)} />
           <Route path="settings/backup" element={protect('settings.api', <BackupPage />)} />
           <Route path="settings/backup/restore" element={protect('settings.api', <BackupRestorePage />)} />
-          <Route path="help" element={<HelpCenterPage />} />
+          <Route path="help" element={<Navigate to="/" replace />} />
           <Route path="locations" element={<Navigate to="/#denso-footer-map" replace />} />
           <Route path="*" element={<Navigate to={fallbackRoute || '/'} replace />} />
         </Route>

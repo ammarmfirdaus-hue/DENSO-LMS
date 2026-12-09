@@ -42,6 +42,15 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
       <div class="dls-chat-header-actions">
         <button
           type="button"
+          id="tour-student-guide-btn"
+          class="dls-chat-icon-btn"
+          title="Panduan Interaktif Halaman"
+          aria-label="Panduan Interaktif Halaman"
+        >
+          <span class="material-symbols-outlined">help</span>
+        </button>
+        <button
+          type="button"
           id="dlsSupportMinimizeBtn"
           class="dls-chat-icon-btn"
           title="Perkecil"

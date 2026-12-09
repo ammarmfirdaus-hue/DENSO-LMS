@@ -129,7 +129,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                 ) ?>&tab=quiz" class="dls-course-tab flex-1 py-[10px] px-[14px] text-center text-[14px] rounded-full whitespace-nowrap transition-all <?= $tab === 'quiz'
     ? 'is-active bg-[#DC2626] text-white font-semibold'
     : 'text-[#525252] hover:text-[#171717]' ?>">
-                    <span class="truncate">Quiz</span>
+                    <span class="truncate">Post Test</span>
                 </a>
                 <a href="?route=/student/course/detail&id=<?= e(
                     $coursePublicId,
@@ -571,7 +571,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
             <?php if (!empty($course['quiz'])): ?>
             <?php $quiz = $course['quiz']; ?>
             <?php $quizQuestionCount = (int) ($quiz['question_count'] ?? count($quiz['questions'] ?? [])); ?>
-            <!-- Quiz -->
+            <!-- Post Test (Tahap Akhir Course) -->
             <div class="fd-list rounded-[12px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08)] overflow-hidden w-full">
                 <a href="<?= $quiz['status'] !== 'terkunci'
                     ? '?route=/student/quiz&id=' . e($coursePublicId) . '&type=quiz'
@@ -589,9 +589,9 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                     </div>
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-[8px] flex-wrap">
-                            <h3 class="fd-h4 text-[#171717]"><?= e($quiz['title'] ?? 'Quiz Course') ?></h3>
+                            <h3 class="fd-h4 text-[#171717]"><?= e($quiz['title'] ?? 'Post Test Course') ?></h3>
                             <?php if ($quiz['status'] === 'terkunci'): ?>
-                            <span class="fd-chip fd-chip-error">Terkunci</span>
+                            <span class="fd-chip fd-chip-error">Terkunci (Selesaikan 100% Materi)</span>
                             <?php elseif ($quiz['status'] === 'selesai'): ?>
                             <span class="fd-chip fd-chip-success">Selesai</span>
                             <?php else: ?>
@@ -599,8 +599,8 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                             <?php endif; ?>
                         </div>
                         <p class="fd-mono text-[13px] text-[#525252] mt-[3px]">
-                            <?= $quizQuestionCount > 0 ? $quizQuestionCount . ' Pertanyaan' : (!empty($quiz['has_quiz']) ? 'Soal belum tersedia' : 'Quiz belum dibuat') ?>
-                            <?= $quiz['status'] === 'selesai' && $quiz['score'] !== null ? ' · Nilai: ' . e($quiz['score']) : '' ?>
+                            <?= $quizQuestionCount > 0 ? $quizQuestionCount . ' Pertanyaan' : (!empty($quiz['has_quiz']) ? 'Soal belum tersedia' : 'Post Test belum dibuat') ?>
+                            <?= $quiz['status'] === 'selesai' && $quiz['score'] !== null ? ' · Nilai Post Test: ' . e($quiz['score']) : '' ?>
                         </p>
                     </div>
                     <div class="shrink-0">
@@ -609,78 +609,15 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                         <?php elseif ($quiz['status'] === 'terkunci'): ?>
                         <span class="material-symbols-outlined text-[#737373]">lock</span>
                         <?php else: ?>
-                        <span class="fd-btn fd-btn-primary fd-btn-sm rounded-full">Mulai <span class="material-symbols-outlined text-[16px]">arrow_forward</span></span>
+                        <span class="fd-btn fd-btn-primary fd-btn-sm rounded-full">Mulai Post Test <span class="material-symbols-outlined text-[16px]">arrow_forward</span></span>
                         <?php endif; ?>
                     </div>
                 </a>
             </div>
-            <?php endif; ?>
-
-            <?php if (!empty($course['final_assessment'])): ?>
-            <?php $fa = $course['final_assessment']; ?>
-            <?php
-            $isQuizCompleted = empty($course['quiz']['has_quiz']) || $course['quiz']['status'] === 'selesai';
-            $faStatus =
-                $all_sessions_completed && $isQuizCompleted
-                    ? ($fa['status'] === 'terkunci'
-                        ? 'belum_dimulai'
-                        : $fa['status'])
-                    : 'terkunci';
-            $finalScore = $fa['nilai'] ?? null;
-            $isPassed = $finalScore !== null && $finalScore >= 75;
-            ?>
-            <!-- Final Assessment -->
-            <div class="fd-list rounded-[12px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08)] overflow-hidden w-full <?= $faStatus ===
-            'terkunci'
-                ? 'opacity-65'
-                : '' ?>">
-                <a href="<?= $faStatus !== 'terkunci' && !$isPassed
-                    ? '?route=/student/quiz&id=' . e($coursePublicId) . '&type=final_assessment'
-                    : 'javascript:void(0)' ?>" class="fd-list-row w-full text-left <?= $faStatus === 'terkunci' || $isPassed
-    ? 'cursor-not-allowed'
-    : 'is-selected' ?>">
-                    <div class="fd-list-thumb <?= $faStatus === 'terkunci'
-                        ? 'bg-[#F5F5F5] text-[#737373]'
-                        : ($isPassed ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF2F2] text-[#DC2626]') ?>">
-                        <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' <?= $isPassed
-                            ? '1'
-                            : '0' ?>;">military_tech</span>
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <div class="flex items-center gap-[8px] flex-wrap">
-                            <h3 class="fd-h4 text-[#171717]">Final Assessment</h3>
-                            <?php if ($faStatus === 'terkunci'): ?>
-                            <span class="fd-chip fd-chip-error">Terkunci</span>
-                            <?php elseif ($isPassed): ?>
-                            <span class="fd-chip fd-chip-success">Lulus</span>
-                            <?php elseif ($finalScore !== null && $finalScore < 75): ?>
-                            <span class="fd-chip fd-chip-error">Remedial</span>
-                            <?php else: ?>
-                            <span class="fd-chip fd-chip-info">Siap Dikerjakan</span>
-                            <?php endif; ?>
-                        </div>
-                        <p class="fd-mono text-[13px] text-[#525252] mt-[3px]">
-                            <?= count($fa['questions']) > 0 ? count($fa['questions']) . ' Pertanyaan' : 'Soal belum tersedia' ?>
-                            <?= $finalScore !== null ? ' · Nilai akhir: ' . e($finalScore) : '' ?>
-                        </p>
-                    </div>
-                    <div class="shrink-0">
-                        <?php if ($isPassed): ?>
-                        <span class="material-symbols-outlined text-[#16A34A]">verified</span>
-                        <?php elseif ($faStatus === 'terkunci'): ?>
-                        <span class="material-symbols-outlined text-[#737373]">lock</span>
-                        <?php else: ?>
-                        <span class="fd-btn fd-btn-primary fd-btn-sm rounded-full">Mulai <span class="material-symbols-outlined text-[16px]">arrow_forward</span></span>
-                        <?php endif; ?>
-                    </div>
-                </a>
-            </div>
-            <?php endif; ?>
-
-            <?php if (empty($course['quiz']) && empty($course['final_assessment'])): ?>
+            <?php else: ?>
             <div class="fd-card rounded-[12px] bg-white p-[24px] text-center text-[#525252]">
                 <span class="material-symbols-outlined text-4xl mb-2 opacity-50">assignment</span>
-                <p class="fd-body">Tidak ada quiz atau assessment untuk course ini.</p>
+                <p class="fd-body">Post Test belum tersedia untuk course ini.</p>
             </div>
             <?php endif; ?>
 
@@ -749,16 +686,17 @@ $all_sessions_completed = $all_sessions_completed ?? false;
         <?php elseif ($tab === 'capaian'): ?>
         <!-- Content Area: Capaian Pembelajaran -->
         <?php
-        $fa = $course['final_assessment'] ?? ['nilai' => 0];
-        $nilaiFa = $fa['nilai'] ?? 0;
-        $isFaLulus = $nilaiFa >= 75;
+        $quizInfo = $course['quiz'] ?? [];
+        $passingScore = (float) ($quizInfo['passing_score'] ?? 75);
+        $nilaiFa = (float) ($quizInfo['score'] ?? ($course['quiz_score'] ?? 0));
+        $isFaLulus = ($quizInfo['status'] ?? '') === 'selesai' && $nilaiFa >= $passingScore;
         $progress = (int) ($course['progress'] ?? 0);
         $is100 = $progress === 100;
         $isCoursePassed = $isFaLulus && $is100;
 
         $scoreColorClass = 'text-[#EF4444]';
         $scoreStrokeColor = '#EF4444';
-        if ($nilaiFa >= 75) {
+        if ($nilaiFa >= $passingScore) {
             $scoreColorClass = 'text-[#16A34A]';
             $scoreStrokeColor = '#16A34A';
         } elseif ($nilaiFa >= 50) {
@@ -809,7 +747,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                             <?= $isFaLulus ? 'check_circle' : 'radio_button_unchecked' ?>
                         </span>
                         <div class="flex-1">
-                            <p class="text-[14px] font-semibold text-[#171717]">Lulus Final Assessment (Min. Skor 75)</p>
+                            <p class="text-[14px] font-semibold text-[#171717]">Lulus Post Test (Min. Skor <?= e((string) $passingScore) ?>)</p>
                             <p class="text-[12px] text-[#525252] mt-0.5">Skor saat ini: <strong class="fd-mono text-[#171717]"><?= e((string) $nilaiFa) ?></strong></p>
                         </div>
                     </div>

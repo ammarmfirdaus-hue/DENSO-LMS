@@ -2,21 +2,55 @@
 /**
  * Kelas Pengontrol Modul Pembelajaran (Student Course Controller).
  *
- * Menangani logika tampilan dan pengelolaan daftar pelatihan (course)
- * yang dapat diakses oleh pengguna dengan peran sebagai 'Student'.
+ * Memisahkan tampilan My Course (course Mandatory + Opsional yang sudah diikuti)
+ * dan Catalog (course Opsional yang belum diikuti dengan pendaftaran instan).
  */
 class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
 {
-    /**
-     * Menampilkan Halaman Utama Daftar Pelatihan (Course).
-     *
-     * Mengambil daftar seluruh pelatihan yang tersedia (atau yang terdaftar untuk siswa),
-     * menyaring pelatihan yang belum selesai, dan menyiapkan filter pencarian secara acak
-     * sebelum merender tampilan utama daftar kelas.
-     *
-     * @return void Merender antarmuka daftar pelatihan untuk entitas siswa.
-     */
     public function index()
+    {
+        $this->renderCourseList('my_course');
+    }
+
+    public function catalog()
+    {
+        $this->renderCourseList('catalog');
+    }
+
+    /**
+     * Pendaftaran instan 1-klik untuk course Opsional (Catalog) tanpa persetujuan admin.
+     */
+    public function enroll()
+    {
+        startAppSession();
+        if (!isset($_SESSION['user']) || ($_SESSION['user']['role'] ?? '') !== 'student') {
+            header('Location: ?route=/login');
+            exit();
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf()) {
+            http_response_code(403);
+            exit('Permintaan tidak valid. Muat ulang halaman lalu coba kembali.');
+        }
+        $courseCode = trim((string) ($_POST['course_code'] ?? ''));
+        $publicId = trim((string) ($_POST['public_id'] ?? ''));
+        if ($courseCode === '') {
+            header('Location: ?route=/student/catalog', true, 303);
+            exit();
+        }
+        try {
+            require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
+            apiInstantEnrollOptionalCourse($courseCode, (int) ($_SESSION['student_id'] ?? 0));
+            $targetId = $publicId !== '' ? $publicId : publicCourseId($courseCode);
+            header('Location: ?route=/student/course/detail&id=' . rawurlencode($targetId) . '&enrolled=1', true, 303);
+            exit();
+        } catch (Throwable $error) {
+            error_log('Instant optional enroll failed: ' . $error->getMessage());
+            header('Location: ?route=/student/catalog&enroll_error=1', true, 303);
+            exit();
+        }
+    }
+
+    private function renderCourseList(string $mode): void
     {
         startAppSession();
         if (!isset($_SESSION['user']) || ($_SESSION['user']['role'] ?? '') !== 'student') {
@@ -24,54 +58,53 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
             exit();
         }
 
-        /** Mengambil data kursus yang belum selesai dari basis data terpusat. */
         $allCourses = DX_LMS_M_Student_Data::getCourses();
+        $isCatalog = $mode === 'catalog';
+
         $courses = array_values(
-            array_filter($allCourses, function ($c) {
-                return $c['status'] !== 'selesai';
+            array_filter($allCourses, static function ($c) use ($isCatalog) {
+                $cat = strtolower(trim((string) ($c['category'] ?? '')));
+                $isOptional = in_array($cat, ['pilihan', 'opsional', 'optional'], true);
+                $hasAccess = !empty($c['has_access']);
+                if ($isCatalog) {
+                    return $isOptional && !$hasAccess;
+                }
+                return $hasAccess && ($c['status'] ?? '') !== 'selesai';
             }),
         );
 
-        /** Mengurutkan daftar: status 'sedang_dipelajari' berada di urutan atas, dilanjutkan dengan 'belum_dimulai'. */
-        usort($courses, function ($a, $b) {
+        usort($courses, static function ($a, $b) {
             $statusOrder = ['sedang_dipelajari' => 1, 'belum_dimulai' => 2];
-            $orderA = $statusOrder[$a['status']] ?? 3;
-            $orderB = $statusOrder[$b['status']] ?? 3;
-
+            $orderA = $statusOrder[$a['status'] ?? ''] ?? 3;
+            $orderB = $statusOrder[$b['status'] ?? ''] ?? 3;
             if ($orderA !== $orderB) {
                 return $orderA <=> $orderB;
             }
-            /** Jika status sama, urutkan berdasarkan tingkat kemajuan (progress) secara menurun (descending). */
             return ($b['progress'] ?? 0) <=> ($a['progress'] ?? 0);
         });
 
-        /** Menyiapkan filter unik dengan urutan stabil agar navigasi tidak berubah setiap kali halaman dimuat. */
         $allFilters = [];
-        foreach ($allCourses as $c) {
+        foreach ($courses as $c) {
             if (!empty($c['filters'])) {
                 foreach ($c['filters'] as $f) {
                     $allFilters[] = $f;
                 }
             }
         }
-        $allFilters = array_unique($allFilters);
-        $allFilters = array_filter($allFilters, function ($f) {
-            return strtolower($f) !== 'semua';
-        });
+        $allFilters = array_unique(array_filter($allFilters, static fn($f) => strtolower((string) $f) !== 'semua'));
         sort($allFilters, SORT_NATURAL | SORT_FLAG_CASE);
         $quickFilters = array_slice(array_values($allFilters), 0, 6);
 
         $stats = DX_LMS_M_Student_Data::getStats();
 
-        $data = [
-            'active_tab' => 'course',
+        $this->view('DX_LMS_M_Student_Course', [
+            'active_tab' => $isCatalog ? 'catalog' : 'course',
+            'page_mode' => $mode,
             'base_path' => '',
             'filters' => $quickFilters,
             'courses' => $courses,
             'all_courses' => $allCourses,
             'stats' => $stats,
-        ];
-
-        $this->view('DX_LMS_M_Student_Course', $data);
+        ]);
     }
 }

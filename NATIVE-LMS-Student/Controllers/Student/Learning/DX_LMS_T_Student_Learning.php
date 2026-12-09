@@ -153,6 +153,7 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
         $data = [
             'course' => $course,
             'session' => $currentSession,
+            'sessionNumber' => $sessionIndex + 1,
             'material' => $currentMaterial,
             'materialIndex' => $materialIndex,
             'totalMaterials' => count($currentSession['materials']),

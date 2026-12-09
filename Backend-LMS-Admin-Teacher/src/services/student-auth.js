@@ -168,36 +168,45 @@ async function getActiveStudentRecipient(npk) {
   return rows[0] || null;
 }
 
-async function createStudentAccount({ npk, fullname, email, passwordHash, status = 'active' }) {
+async function createStudentAccount({ npk, fullname, email, passwordHash, status = 'active', department = null, position = null }) {
   if (env.NODE_ENV === 'production' && !env.STUDENT_DB_PASSWORD) {
     const error = new Error('Kredensial database Student belum dikonfigurasi.');
     error.status = 503;
     throw error;
   }
   await getStudentManagementPool().execute(
-    `INSERT INTO student_accounts(npk,fullname,email,password_hash,status) VALUES(?,?,?,?,?)`,
-    [npk, fullname, email, passwordHash, status]
+    `INSERT INTO student_accounts(npk,fullname,email,password_hash,status,department,position_name) VALUES(?,?,?,?,?,?,?)`,
+    [npk, fullname, email, passwordHash, status, department || null, position || null]
   );
 }
 
 async function listStudentAccounts() {
   const [rows] = await getStudentManagementPool().query(
-    `SELECT npk AS employee_npk,fullname,email,'student' AS role,status,department,position_name,created_at
+    `SELECT npk AS employee_npk,fullname,email,'student' AS role,status,department,position_name AS position,avatar_path,created_at
      FROM student_accounts WHERE account_type='student' ORDER BY fullname`
   );
   return rows;
 }
 
-async function updateStudentAccount(npk, { fullname, email, status, passwordHash }) {
+async function updateStudentAccount(npk, { fullname, email, status, passwordHash, department, position }) {
   const pool = getStudentManagementPool();
-  const [existing] = await pool.execute("SELECT student_id FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1", [npk]);
-  if (!existing.length) return false;
-  await pool.execute(
-    `UPDATE student_accounts SET fullname=?,email=?,status=?,
-     password_hash=COALESCE(?,password_hash),updated_at=CURRENT_TIMESTAMP WHERE npk=? AND account_type='student'`,
-    [fullname, email, status, passwordHash, npk]
+  const [existing] = await pool.execute(
+    "SELECT student_id, department, position_name, avatar_path FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
+    [npk]
   );
-  return true;
+  if (!existing.length) return null;
+  const nextDept = department !== undefined ? (department || null) : existing[0].department;
+  const nextPos = position !== undefined ? (position || null) : existing[0].position_name;
+  await pool.execute(
+    `UPDATE student_accounts SET fullname=?,email=?,status=?,department=?,position_name=?,
+     password_hash=COALESCE(?,password_hash),updated_at=CURRENT_TIMESTAMP WHERE npk=? AND account_type='student'`,
+    [fullname, email, status, nextDept, nextPos, passwordHash, npk]
+  );
+  return {
+    department: nextDept,
+    position: nextPos,
+    avatar_path: existing[0].avatar_path || null
+  };
 }
 
 async function getStudentAccountState(npk) {
@@ -235,7 +244,7 @@ async function deleteStudentAccount(npk) {
 
 async function getStudentAccountForPromotion(npk) {
   const [rows] = await getStudentManagementPool().execute(
-    "SELECT student_id,npk,fullname,email,password_hash,status FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
+    "SELECT student_id,npk,fullname,email,password_hash,status,department,position_name,avatar_path FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
     [npk]
   );
   return rows[0] || null;

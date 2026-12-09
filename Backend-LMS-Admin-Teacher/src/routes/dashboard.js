@@ -38,19 +38,19 @@ router.get('/menu-badges', async (req, res, next) => {
       if (notifCount > 0) badges['notifications'] = notifCount > 99 ? '99+' : notifCount;
     } catch {}
 
-    // 2. Materi menunggu persetujuan (Admin: pending_admin, Reviewer: pending_reviewer)
+    // 2. Course menunggu persetujuan / review (Admin: pending_admin, Reviewer: pending_review)
     try {
       if (isAdmin) {
-        const matRes = await pool.request()
-          .query(`SELECT COUNT_BIG(*) AS count FROM dbo.material_submissions WITH (NOLOCK) WHERE status = 'pending_admin'`);
-        const matCount = Number(matRes.recordset[0]?.count || 0);
-        if (matCount > 0) badges['materials'] = matCount > 99 ? '99+' : matCount;
+        const crsRes = await pool.request()
+          .query(`SELECT COUNT_BIG(*) AS count FROM dbo.courses WITH (NOLOCK) WHERE status='active' AND review_status = 'pending_admin'`);
+        const crsCount = Number(crsRes.recordset[0]?.count || 0);
+        if (crsCount > 0) badges['courses'] = crsCount > 99 ? '99+' : crsCount;
       } else if (isReviewer) {
-        const matRes = await pool.request()
+        const crsRes = await pool.request()
           .input('npk', sql.VarChar(50), npk)
-          .query(`SELECT COUNT_BIG(*) AS count FROM dbo.material_submissions WITH (NOLOCK) WHERE status = 'pending_review' AND reviewer_npk = @npk`);
-        const matCount = Number(matRes.recordset[0]?.count || 0);
-        if (matCount > 0) badges['materials'] = matCount > 99 ? '99+' : matCount;
+          .query(`SELECT COUNT_BIG(*) AS count FROM dbo.courses WITH (NOLOCK) WHERE status='active' AND review_status = 'pending_review' AND reviewer_npk = @npk`);
+        const crsCount = Number(crsRes.recordset[0]?.count || 0);
+        if (crsCount > 0) badges['courses'] = crsCount > 99 ? '99+' : crsCount;
       }
     } catch {}
 

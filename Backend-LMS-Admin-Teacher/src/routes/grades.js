@@ -3,7 +3,7 @@ const { z } = require('zod');
 const { sql, pool } = require('../config/database');
 const { authenticate, requirePermission } = require('../middleware/auth');
 const { paginateCollection } = require('../middleware/pagination');
-const { getActiveStudentRecipient } = require('../services/student-auth');
+const { getActiveStudentRecipient, getStudentManagementPool } = require('../services/student-auth');
 const { isMailConfigured } = require('../services/notification-mail');
 const { publishNotificationEvent } = require('../services/notification-events');
 const { syncStudentGradeNow } = require('../services/student-sync');
@@ -50,15 +50,53 @@ router.get('/', requirePermission('grades.view'), async (req, res, next) => {
       .input('teacher', sql.VarChar(50), req.user.sub);
     const npk = String(req.query.npk || '').trim();
     const course = String(req.query.course || '').trim();
+    const category = String(req.query.category || '').trim();
     let filter = '';
     if (npk) { request.input('npk', sql.VarChar(50), npk); filter += ' AND p.student_npk=@npk'; }
     if (course) { request.input('course', sql.VarChar(30), course); filter += ' AND p.course_code=@course'; }
-    const result = await request.query(`SELECT TOP 500 p.student_npk,p.course_code,c.title AS course_title,
+    if (['Wajib', 'Pilihan'].includes(category)) {
+      request.input('category', sql.VarChar(20), category);
+      filter += ' AND c.category=@category';
+    }
+    const result = await request.query(`SELECT TOP 500 p.student_npk,p.course_code,c.title AS course_title,c.category,
       p.progress,p.enrollment_status,p.score,p.quiz_score,p.grade_feedback,p.graded_by,p.graded_at,p.source_updated_at,p.synced_at
       FROM dbo.student_progress_snapshots p LEFT JOIN dbo.courses c ON c.course_code=p.course_code
       WHERE (@isAdmin=1 OR c.created_by=@teacher OR c.assigned_trainer_npk=@teacher) ${filter}
       ORDER BY p.source_updated_at DESC,p.student_npk,p.course_code`);
-    const page = paginateCollection(req, result.recordset);
+
+    let studentMap = new Map();
+    let passingMap = new Map();
+    const studentPool = getStudentManagementPool();
+    if (studentPool && result.recordset.length) {
+      try {
+        const [stuRows] = await studentPool.query('SELECT npk,fullname,department,avatar_path FROM student_accounts');
+        studentMap = new Map(stuRows.map(s => [s.npk, s]));
+        const [quizRows] = await studentPool.query('SELECT c.course_code,q.passing_score FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id');
+        passingMap = new Map(quizRows.map(q => [q.course_code, Number(q.passing_score ?? 75)]));
+      } catch {}
+    }
+
+    const enriched = result.recordset.map(row => {
+      const stu = studentMap.get(row.student_npk);
+      const passingScore = passingMap.get(row.course_code) ?? 75;
+      const effectiveScore = row.quiz_score !== null && row.quiz_score !== undefined
+        ? Number(row.quiz_score)
+        : (row.score !== null && row.score !== undefined ? Number(row.score) : null);
+      const passStatus = effectiveScore === null
+        ? 'not_taken'
+        : (effectiveScore >= passingScore ? 'passed' : 'failed');
+      return {
+        ...row,
+        category: row.category || 'Wajib',
+        student_name: stu?.fullname || row.student_npk,
+        department: stu?.department || '',
+        student_avatar: stu?.avatar_path || null,
+        passing_score: passingScore,
+        pass_status: passStatus
+      };
+    });
+
+    const page = paginateCollection(req, enriched);
     res.json({ grades: page.data, source: 'student-mysql-sync', ...(page.pagination ? { pagination: page.pagination } : {}) });
   } catch (error) { next(error); }
 });

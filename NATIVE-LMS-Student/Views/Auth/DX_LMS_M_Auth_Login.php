@@ -138,10 +138,46 @@ $base_path = '';
             <!-- Login Form -->
             <form class="w-full max-w-sm space-y-4" method="POST" action="?route=/auth/process" id="loginForm">
                 <input type="hidden" name="_csrf" value="<?= e($csrf_token ?? '') ?>">
-                <?php if (isset($_GET['error'])): ?>
-                <div class="flex items-center gap-[12px] rounded-[12px] bg-[#FEE2E2] p-[12px] text-[#EF4444]">
-                    <span class="material-symbols-outlined shrink-0" style="font-size:20px;">error</span>
-                    <span class="text-[13px] font-medium leading-[18px]"><?= ($_GET['error'] ?? '') === 'sso' ? 'Layanan masuk tunggal tidak tersedia. Coba lagi beberapa saat.' : 'NPK/email atau password salah.' ?></span>
+                <?php
+                $loginErrorCode = isset($_GET['error']) && is_string($_GET['error']) ? trim($_GET['error']) : '';
+                $inlineAlertMap = [
+                    '1' => [
+                        'style' => 'background-color:#FEE2E2;color:#DC2626;',
+                        'icon' => 'error',
+                        'message' => 'NPK/email atau password salah.'
+                    ],
+                    'invalid' => [
+                        'style' => 'background-color:#FEF3C7;color:#B45309;',
+                        'icon' => 'warning',
+                        'message' => 'Harap isi kolom NPK/email dan kata sandi dengan format yang benar.'
+                    ],
+                    'rate' => [
+                        'style' => 'background-color:#FEF3C7;color:#B45309;',
+                        'icon' => 'warning',
+                        'message' => 'Terlalu banyak percobaan masuk. Silakan tunggu 15 menit.'
+                    ],
+                    'sso' => [
+                        'style' => 'background-color:#FEE2E2;color:#DC2626;',
+                        'icon' => 'error',
+                        'message' => 'Layanan masuk tunggal tidak tersedia. Coba lagi beberapa saat.'
+                    ],
+                    'timeout' => [
+                        'style' => 'background-color:#E0F2FE;color:#0369A1;',
+                        'icon' => 'info',
+                        'message' => 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.'
+                    ],
+                    'unauthorized' => [
+                        'style' => 'background-color:#E0F2FE;color:#0369A1;',
+                        'icon' => 'info',
+                        'message' => 'Silakan masuk menggunakan akun siswa Anda untuk melanjutkan.'
+                    ],
+                ];
+                $inlineAlert = $inlineAlertMap[$loginErrorCode] ?? null;
+                ?>
+                <?php if ($inlineAlert !== null): ?>
+                <div class="flex items-center gap-[12px] rounded-[12px] p-[12px]" style="<?= $inlineAlert['style'] ?>">
+                    <span class="material-symbols-outlined shrink-0" style="font-size:20px;"><?= $inlineAlert['icon'] ?></span>
+                    <span class="text-[13px] font-medium leading-[18px]"><?= e($inlineAlert['message']) ?></span>
                 </div>
                 <?php endif; ?>
 
@@ -275,8 +311,8 @@ $base_path = '';
                     'confirmText' => 'Oke, Mengerti',
                     'footer' => 'Terima kasih telah belajar di DENSO Learning Portal'
                 ];
-            } elseif (isset($_GET['error'])) {
-                $errCode = (string) ($_GET['error'] ?? '');
+            } elseif (isset($_GET['error']) && is_string($_GET['error']) && trim($_GET['error']) !== '') {
+                $errCode = trim($_GET['error']);
                 $errorMap = [
                     '1' => [
                         'type' => 'error',
@@ -317,16 +353,14 @@ $base_path = '';
                         'confirmText' => 'Baik'
                     ]
                 ];
-                $authModalPayload = $errorMap[$errCode] ?? [
-                    'type' => 'error',
-                    'title' => 'Gagal Masuk ke Portal',
-                    'text' => 'Terjadi kendala saat memproses permintaan login Anda. Silakan coba kembali.',
-                    'confirmText' => 'Mengerti'
-                ];
+                $authModalPayload = $errorMap[$errCode] ?? null;
             }
             if ($authModalPayload !== null):
             ?>
             (function showAuthModal() {
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', './?route=/login');
+                }
                 var payload = <?= json_encode($authModalPayload, JSON_UNESCAPED_UNICODE) ?>;
                 var run = function(DLS) {
                     if (!DLS) return;
@@ -335,9 +369,6 @@ $base_path = '';
                         confirmText: payload.confirmText,
                         footer: payload.footer
                     });
-                    if (window.history && window.history.replaceState) {
-                        window.history.replaceState(null, '', './?route=/login');
-                    }
                 };
                 if (window.DLS) run(window.DLS);
                 else window.addEventListener('DLSReady', function() { run(window.DLS); }, { once: true });

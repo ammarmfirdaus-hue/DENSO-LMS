@@ -4,7 +4,7 @@ const { sql, pool } = require('../config/database');
 const env = require('../config/env');
 const { authenticate, requirePermission } = require('../middleware/auth');
 const { publishNotificationEvent } = require('../services/notification-events');
-const { listActiveStudents, createTeacherRecommendation, listEnrollmentRequests, decideEnrollmentRequest } = require('../services/course-enrollments');
+const { listActiveStudents, createTeacherRecommendation, listEnrollmentRequests, decideEnrollmentRequest, enrollCourseAudience } = require('../services/course-enrollments');
 const { paginateCollection } = require('../middleware/pagination');
 
 const router = express.Router();
@@ -87,6 +87,45 @@ router.post('/:requestId/decision', requirePermission('enrollments.decide'), tru
       console.error('Course enrollment decision notification failed:', notificationError.code || 'NOTIFICATION_ERROR');
     }
     res.json({ requestId: requestId.data, status: parsed.data.action });
+  } catch (error) { next(error); }
+});
+
+router.post('/bulk', requirePermission('enrollments.decide', 'enrollments.recommend'), trustedStaffOrigin, async (req, res, next) => {
+  const parsed = z.object({
+    courseCode: z.string().trim().min(2).max(30),
+    scope: z.enum(['all', 'specific']),
+    studentNpks: z.array(z.string().trim().min(1).max(50)).max(1000).optional().default([])
+  }).strict().safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Pilih course, cakupan (All/Specific), dan daftar Student yang valid.' } });
+  if (parsed.data.scope === 'specific' && parsed.data.studentNpks.length === 0) {
+    return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Pilih minimal satu Student untuk enrollment spesifik.' } });
+  }
+  try {
+    const { courseCode, scope, studentNpks } = parsed.data;
+    const isAdminScope = req.user.role !== 'teacher';
+    const accessible = await pool.request().input('npk', sql.VarChar(50), req.user.sub)
+      .input('code', sql.VarChar(30), courseCode).input('wide', sql.Bit, isAdminScope)
+      .query(`SELECT TOP 1 course_id, course_code, review_status FROM dbo.courses
+        WHERE course_code=@code AND status='active' AND (@wide=1 OR created_by=@npk OR assigned_trainer_npk=@npk)`);
+    const course = accessible.recordset[0];
+    if (!course) return res.status(404).json({ error: { code: 'COURSE_NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
+
+    await pool.request().input('cid', sql.BigInt, course.course_id).input('scope', sql.VarChar(20), scope)
+      .query('UPDATE dbo.courses SET enrollment_scope=@scope, updated_at=SYSUTCDATETIME() WHERE course_id=@cid');
+
+    if (scope === 'specific') {
+      await pool.request().input('cid', sql.BigInt, course.course_id).query('DELETE FROM dbo.course_target_students WHERE course_id=@cid');
+      for (const sNpk of Array.from(new Set(studentNpks))) {
+        await pool.request().input('cid', sql.BigInt, course.course_id).input('snpk', sql.VarChar(50), sNpk).input('by', sql.VarChar(50), req.user.sub)
+          .query('INSERT INTO dbo.course_target_students(course_id, student_npk, added_by) VALUES(@cid, @snpk, @by)');
+      }
+    }
+
+    let result = { enrolled: 0 };
+    if ((course.review_status || 'published') === 'published') {
+      result = await enrollCourseAudience({ courseCode, scope, studentNpks });
+    }
+    res.json({ saved: true, scope, enrolled: result.enrolled, pendingPublish: (course.review_status || 'published') !== 'published' });
   } catch (error) { next(error); }
 });
 

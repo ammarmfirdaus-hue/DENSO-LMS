@@ -1,25 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   BookOpen,
   CalendarDays,
+  CheckCircle2,
+  ClipboardCheck,
   Clock,
+  Edit3,
   ExternalLink,
   Eye,
   File,
   FileBadge,
   FileText,
+  GripVertical,
   Headphones,
   Image,
   ImagePlus,
+  Layers,
   Link2,
   Lock,
   PlayCircle,
   Plus,
+  Save,
   Send,
   Trash2,
-  Upload
+  Upload,
+  Users
 } from 'lucide-react';
 import { api, API_BASE, fetchApi, resolveCourseThumbnailUrl } from '../../api/client';
 import ListFilterBar from '../../components/ListFilterBar';
@@ -27,14 +36,27 @@ import Pagination, { usePagination } from '../../components/Pagination';
 import StatCard from '../../components/StatCard';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
+import SearchableSelect from '../../components/SearchableSelect';
 import StatusBadge from '../../components/StatusBadge';
 import Modal from '../../components/Modal';
 import EditMaterialModal from '../materials/EditMaterialModal';
 import SubmitMaterialModal from '../materials/SubmitMaterialModal';
 import FinalMaterialDetailModal from '../materials/FinalMaterialDetailModal';
+import TargetStudentSelector from './TargetStudentSelector';
+import PostTestEditor, { emptyPostTestQuestion } from '../quizzes/PostTestEditor';
 import showAlert from '../../utils/alert';
 import { compressImageToWebP } from '../../utils/compress-forum-image';
 import { hasPermission } from '../../utils/access-control';
+import { useQueryParamState } from '../../utils/useQueryParamState';
+
+const COURSE_REVIEW_LABELS = {
+  draft: 'Draft',
+  pending_admin: 'Menunggu Admin',
+  pending_review: 'Menunggu Reviewer',
+  revision_requested: 'Perlu Revisi',
+  approved: 'Disetujui Reviewer',
+  published: 'Published (Aktif)'
+};
 
 const STATUS_LABEL = {
   pending_admin: 'Menunggu admin',
@@ -93,7 +115,7 @@ export default function CourseDetailPage() {
   const [submissionStatus, setSubmissionStatus] = useState('all');
 
   const [editingSubmission, setEditingSubmission] = useState(null);
-  const [submitModalSessionId, setSubmitModalSessionId] = useState(null);
+  const [submitModalSession, setSubmitModalSession] = useState(null);
   const [rejectingSubmission, setRejectingSubmission] = useState(null);
   const [rejectComment, setRejectComment] = useState('');
   const [selectedDetailMaterial, setSelectedDetailMaterial] = useState(null);
@@ -101,11 +123,38 @@ export default function CourseDetailPage() {
   const [coverImgFailed, setCoverImgFailed] = useState(false);
   const coverInputRef = useRef(null);
 
+  const [enrollmentScope, setEnrollmentScope] = useState('all');
+  const [targetStudentNpks, setTargetStudentNpks] = useState([]);
+  const [postTest, setPostTest] = useState({
+    title: 'Post Test Evaluasi Akhir',
+    description: '',
+    passingScore: 75,
+    status: 'published',
+    questions: [emptyPostTestQuestion()]
+  });
+  const [hasExistingQuiz, setHasExistingQuiz] = useState(false);
+  const [reviewers, setReviewers] = useState([]);
+  const [selectedReviewerEmail, setSelectedReviewerEmail] = useState('');
+  const [adminReviewComment, setAdminReviewComment] = useState('');
+  const [dragMaterial, setDragMaterial] = useState(null);
+  const [activeTab, setActiveTab] = useQueryParamState('tab', 'sessions');
+  const [showAddSessionModal, setShowAddSessionModal] = useState(false);
+  const [newSessionCategory, setNewSessionCategory] = useState('modul');
+  const [moduleQuizzes, setModuleQuizzes] = useState({});
+  const [moduleQuizModalSession, setModuleQuizModalSession] = useState(null);
+  const [moduleQuizDraft, setModuleQuizDraft] = useState({
+    title: 'Quiz Modul',
+    description: '',
+    passingScore: 75,
+    status: 'published',
+    questions: []
+  });
+
   async function deleteFinalMaterial(mat) {
     const confirmed = await showAlert.confirm({
-      title: 'Hapus Materi Final?',
-      text: `Apakah Anda yakin ingin menghapus materi final "${mat.title}"? Materi ini akan ditarik dari tampilan student dan dihapus secara permanen.`,
-      confirmText: 'Ya, Hapus Materi',
+      title: 'Hapus Konten Materi?',
+      text: `Apakah Anda yakin ingin menghapus konten "${mat.title}"?`,
+      confirmText: 'Ya, Hapus Konten',
       cancelText: 'Batal',
       danger: true
     });
@@ -115,14 +164,14 @@ export default function CourseDetailPage() {
     setError('');
     setNotice('');
     try {
-      const res = await api(`/material-workflow/published/${mat.material_id}`, { method: 'DELETE' });
-      setNotice(res.message || 'Materi berhasil dihapus.');
-      showAlert.success('Materi Final Dihapus', res.message || 'Materi berhasil ditarik dari student.');
+      await api(`/courses/materials/${mat.material_id}`, { method: 'DELETE' });
+      setNotice('Konten materi berhasil dihapus.');
+      showAlert.success('Konten Dihapus', `"${mat.title}" telah dihapus dari sesi.`);
       setSelectedDetailMaterial(null);
       await load();
     } catch (e) {
       setError(e.message);
-      showAlert.error('Gagal Menghapus Materi', e.message);
+      showAlert.error('Gagal Menghapus Konten', e.message);
     } finally {
       setBusy(false);
     }
@@ -132,11 +181,260 @@ export default function CourseDetailPage() {
     try {
       const response = await api(`/courses/${id}/detail`);
       setDetail(response);
+      setEnrollmentScope(response.course?.enrollment_scope || 'all');
+      setTargetStudentNpks((response.targetStudents || []).map((s) => s.npk));
+      setModuleQuizzes(response.moduleQuizzes || {});
+      if (response.quiz) {
+        setHasExistingQuiz(true);
+        setPostTest({
+          title: response.quiz.title || 'Post Test Evaluasi Akhir',
+          description: response.quiz.description || '',
+          passingScore: Number(response.quiz.passing_score ?? 75),
+          status: response.quiz.status || 'published',
+          questions: (response.quiz.questions || []).length
+            ? response.quiz.questions.map((q) => ({
+                questionType: q.question_type || 'pg',
+                text: q.text || '',
+                imagePath: q.image_path || null,
+                options: Array.isArray(q.options) ? q.options : [],
+                correctOption: Number(q.correct_option ?? 0),
+                answerKey: q.answer_key || null
+              }))
+            : []
+        });
+      } else {
+        setHasExistingQuiz(false);
+      }
+      if (canSendToReviewer) {
+        api('/material-workflow/reviewers').then((r) => setReviewers(r.reviewers || [])).catch(() => {});
+      }
       setCoverImgFailed(false);
       setError('');
     } catch (e) {
       setError(e.message);
       showAlert.error('Gagal Memuat Detail Course', e.message);
+    }
+  }
+
+  async function reorderSessionMaterials(sessionId, orderedIds) {
+    setBusy(true);
+    try {
+      await api(`/courses/sessions/${sessionId}/materials/reorder`, {
+        method: 'PUT',
+        body: JSON.stringify({ materialIds: orderedIds })
+      });
+      await load();
+    } catch (e) {
+      showAlert.error('Gagal Mengubah Urutan', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function moveMaterial(session, matIndex, delta) {
+    const mats = [...(session.materials || [])];
+    const targetIdx = matIndex + delta;
+    if (targetIdx < 0 || targetIdx >= mats.length) return;
+    const [moved] = mats.splice(matIndex, 1);
+    mats.splice(targetIdx, 0, moved);
+    await reorderSessionMaterials(session.session_id, mats.map((m) => m.material_id));
+  }
+
+  async function saveEnrollmentTarget() {
+    if (enrollmentScope === 'specific' && targetStudentNpks.length === 0) {
+      showAlert.warning('Pilih Student', 'Pilih minimal satu student untuk target Specific.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api(`/courses/${id}/enrollment-scope`, {
+        method: 'PUT',
+        body: JSON.stringify({ enrollmentScope, targetStudentNpks })
+      });
+      showAlert.success(
+        'Target Enrollment Disimpan',
+        res.enrolled > 0
+          ? `Pengaturan disimpan dan ${res.enrolled} student langsung terdaftar.`
+          : 'Pengaturan target enrollment berhasil diperbarui.'
+      );
+      await load();
+    } catch (e) {
+      showAlert.error('Gagal Menyimpan Target Enrollment', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function normalizeQuizQuestions(rawQuestions = []) {
+    return (rawQuestions || [])
+      .map((q) => {
+        const qType = q.questionType || q.question_type || 'pg';
+        const text = String(q.text || '').trim();
+        if (text.length < 2) return null;
+        if (qType === 'pg') {
+          const cleanOpts = (q.options || []).map((o) => String(o || '').trim()).filter(Boolean);
+          if (cleanOpts.length < 2) return null;
+          return {
+            questionType: 'pg',
+            text,
+            imagePath: q.imagePath || null,
+            options: cleanOpts,
+            correctOption: Math.min(Number(q.correctOption ?? 0), cleanOpts.length - 1),
+            answerKey: null
+          };
+        }
+        return {
+          questionType: qType,
+          text,
+          imagePath: q.imagePath || null,
+          options: [],
+          correctOption: 0,
+          answerKey: String(q.answerKey || '').trim() || null
+        };
+      })
+      .filter(Boolean);
+  }
+
+  async function savePostTest() {
+    const validQuestions = normalizeQuizQuestions(postTest.questions);
+    if (!validQuestions.length) {
+      showAlert.warning('Post Test Belum Lengkap', 'Tambahkan minimal satu soal menggunakan tombol Tambah Soal.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const method = hasExistingQuiz ? 'PUT' : 'POST';
+      await api(`/quizzes/${encodeURIComponent(detail.course.course_code)}`, {
+        method,
+        body: JSON.stringify({
+          title: postTest.title.trim() || `Post Test ${detail.course.title}`,
+          description: postTest.description || '',
+          passingScore: Number(postTest.passingScore ?? 75),
+          status: postTest.status || 'published',
+          questions: validQuestions
+        })
+      });
+      showAlert.success('Post Test Tersimpan', 'Post Test tahap akhir course berhasil disimpan.');
+      await load();
+    } catch (e) {
+      showAlert.error('Gagal Menyimpan Post Test', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openModuleQuizModal(session) {
+    const existing = moduleQuizzes[String(session.session_id)];
+    setModuleQuizModalSession(session);
+    if (existing) {
+      setModuleQuizDraft({
+        title: existing.title || `Quiz ${session.title}`,
+        description: existing.description || '',
+        passingScore: Number(existing.passing_score ?? 75),
+        status: existing.status || 'published',
+        questions: (existing.questions || []).map((q) => ({
+          questionType: q.question_type || 'pg',
+          text: q.text || '',
+          imagePath: q.image_path || null,
+          options: Array.isArray(q.options) ? q.options : [],
+          correctOption: Number(q.correct_option ?? 0),
+          answerKey: q.answer_key || null
+        }))
+      });
+    } else {
+      setModuleQuizDraft({
+        title: `Quiz ${session.title}`,
+        description: '',
+        passingScore: 75,
+        status: 'published',
+        questions: []
+      });
+    }
+  }
+
+  async function saveModuleQuiz() {
+    if (!moduleQuizModalSession) return;
+    const validQuestions = normalizeQuizQuestions(moduleQuizDraft.questions);
+    if (!validQuestions.length) {
+      showAlert.warning('Quiz Modul Belum Lengkap', 'Tambahkan minimal satu soal menggunakan tombol Tambah Soal.');
+      return;
+    }
+    const sId = Number(moduleQuizModalSession.session_id);
+    const hasExisting = Boolean(moduleQuizzes[String(sId)]);
+    setBusy(true);
+    try {
+      await api(`/quizzes/${encodeURIComponent(detail.course.course_code)}?sessionId=${sId}`, {
+        method: hasExisting ? 'PUT' : 'POST',
+        body: JSON.stringify({
+          title: moduleQuizDraft.title.trim() || `Quiz ${moduleQuizModalSession.title}`,
+          description: moduleQuizDraft.description || '',
+          passingScore: Number(moduleQuizDraft.passingScore ?? 75),
+          status: moduleQuizDraft.status || 'published',
+          sessionId: sId,
+          questions: validQuestions
+        })
+      });
+      showAlert.success('Quiz Modul Tersimpan', `Quiz untuk "${moduleQuizModalSession.title}" berhasil disimpan.`);
+      setModuleQuizModalSession(null);
+      await load();
+    } catch (e) {
+      showAlert.error('Gagal Menyimpan Quiz Modul', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitCourseForReview() {
+    setBusy(true);
+    try {
+      await api(`/courses/${id}/submit-review`, { method: 'POST', body: '{}' });
+      showAlert.success('Course Diajukan', 'Course dikirim ke antrean review Admin.');
+      await load();
+    } catch (e) {
+      showAlert.error('Gagal Mengajukan Course', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendCourseToReviewer(event) {
+    event.preventDefault();
+    if (!selectedReviewerEmail) {
+      showAlert.warning('Pilih Reviewer', 'Pilih akun reviewer aktif terlebih dahulu.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api(`/courses/${id}/send-to-reviewer`, {
+        method: 'POST',
+        body: JSON.stringify({ reviewerEmail: selectedReviewerEmail, adminComment: adminReviewComment })
+      });
+      showAlert.success(
+        'Course Dikirim ke Reviewer',
+        `Course dikirim ke ${res.reviewer_name}. ${res.emailSent ? 'Undangan email terkirim.' : 'Link review aktif di portal Reviewer.'}`
+      );
+      setAdminReviewComment('');
+      await load();
+    } catch (e) {
+      showAlert.error('Gagal Mengirim ke Reviewer', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publishEntireCourse() {
+    setBusy(true);
+    try {
+      const res = await api(`/courses/${id}/publish`, { method: 'POST', body: '{}' });
+      showAlert.success(
+        'Course Dipublikasikan',
+        `Course aktif di portal Student (${res.enrolled || 0} student baru terdaftar otomatis).`
+      );
+      await load();
+    } catch (e) {
+      showAlert.error('Gagal Mempublikasikan Course', e.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -216,17 +514,23 @@ export default function CourseDetailPage() {
       ['pending_admin', 'pending_review', 'approved'].includes(item.status)
     ).length || 0;
 
-  const visibleSessions = useMemo(
-    () =>
-      (detail?.sessions || []).filter((session) =>
+  const visibleSessions = useMemo(() => {
+    const rank = { pretest: 1, modul: 2, posttest: 3 };
+    return (detail?.sessions || [])
+      .filter((session) =>
         `${session.title} ${session.materials
           .map((material) => `${material.title} ${material.material_type} ${material.content || ''}`)
           .join(' ')}`
           .toLowerCase()
           .includes(contentSearch.trim().toLowerCase())
-      ),
-    [detail, contentSearch]
-  );
+      )
+      .sort((a, b) => {
+        const ra = rank[a.session_category || 'modul'] || 2;
+        const rb = rank[b.session_category || 'modul'] || 2;
+        if (ra !== rb) return ra - rb;
+        return Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) || Number(a.session_id) - Number(b.session_id);
+      });
+  }, [detail, contentSearch]);
 
   const submissionStatuses = useMemo(
     () => [...new Set((detail?.submissions || []).map((item) => item.status).filter(Boolean))],
@@ -242,12 +546,17 @@ export default function CourseDetailPage() {
     setBusy(true);
     setError('');
     try {
-      await api(`/courses/${id}/sessions`, { method: 'POST', body: JSON.stringify({ title }) });
+      await api(`/courses/${id}/sessions`, {
+        method: 'POST',
+        body: JSON.stringify({ title, sessionCategory: newSessionCategory })
+      });
       showAlert.success(
         'Sesi Pembelajaran Dibuat',
         `Sesi "${title}" telah berhasil ditambahkan ke course ini.`
       );
       form.reset();
+      setNewSessionCategory('modul');
+      setShowAddSessionModal(false);
       await load();
     } catch (e) {
       setError(e.message);
@@ -317,6 +626,7 @@ export default function CourseDetailPage() {
         response.message || 'Tautan peninjauan materi telah dikirimkan ke reviewer.'
       );
       form.reset();
+      setShowAddSessionModal(false);
       await load();
     } catch (e) {
       setError(e.message);
@@ -552,47 +862,181 @@ export default function CourseDetailPage() {
       <section className="grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Sesi Pembelajaran"
-          to="#course-sessions"
+          onClick={() => setActiveTab('sessions')}
           value={sessions.length}
           icon={<CalendarDays className="size-5" />}
           tone="secondary"
           subtext="Pertemuan aktif pada course"
         />
         <StatCard
-          label="Materi Terbit"
-          to="#course-sessions"
+          label="Total Konten Materi"
+          onClick={() => setActiveTab('sessions')}
           value={publishedCount}
           icon={<BookOpen className="size-5" />}
           tone="tertiary"
-          subtext="Sudah tampil di portal student"
+          subtext="Urutan dapat diatur fleksibel"
         />
         <StatCard
-          label="Dalam Persetujuan"
-          to="#course-sessions"
-          value={pendingCount}
+          label="Status Review Course"
+          onClick={() => setActiveTab('review')}
+          value={COURSE_REVIEW_LABELS[course.review_status || 'published'] || course.review_status}
           icon={<Clock className="size-5" />}
-          tone="warning"
-          subtext="Menunggu review atau terbit"
+          tone={course.review_status === 'published' ? 'tertiary' : 'warning'}
+          subtext={course.enrollment_scope === 'specific' ? `Target: Specific (${targetStudentNpks.length} student)` : 'Target: All Student Aktif'}
         />
       </section>
 
-      {/* Daftar Sesi & Materi */}
-      <section id="course-sessions" className="space-y-4 scroll-mt-20">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
-            Struktur Pembelajaran
-          </p>
-          <h2 className="mt-1 text-xl font-bold text-on-surface">Sesi &amp; Materi Course</h2>
-          <p className="mt-1 text-sm text-muted">
-            Materi terbit langsung tersinkron ke student. Pengajuan dengan status perlu perbaikan dapat diedit kembali.
-          </p>
-        </div>
+      {/* Filter & Navigasi Workspace Course (Search + Dropdown) */}
+      <ListFilterBar
+        search={contentSearch}
+        onSearch={setContentSearch}
+        placeholder="Cari nama sesi, judul materi, atau tipe konten..."
+        filter={['sessions', 'post-test', 'enrollment', 'review'].includes(activeTab) ? activeTab : 'sessions'}
+        onFilter={setActiveTab}
+        label="Pilih bagian workspace course"
+        options={[
+          { value: 'sessions', label: `Sesi & Materi (${sessions.length} sesi)` },
+          {
+            value: 'post-test',
+            label: `Post Test (${hasExistingQuiz ? `${(postTest.questions || []).length} soal` : 'Belum diatur'})`
+          },
+          {
+            value: 'enrollment',
+            label: `Target Peserta (${enrollmentScope === 'specific' ? `Specific (${targetStudentNpks.length})` : 'All Student'})`
+          },
+          {
+            value: 'review',
+            label: `Review & Publikasi (${COURSE_REVIEW_LABELS[course.review_status || 'published'] || course.review_status})`
+          }
+        ]}
+      />
 
-        <ListFilterBar
-          search={contentSearch}
-          onSearch={setContentSearch}
-          placeholder="Cari nama sesi, judul materi, atau tipe konten..."
+      {/* TAB 4: Panel Review & Publikasi Course */}
+      {activeTab === 'review' && (
+      <Card
+        id="course-review-bar"
+        title="Review & Publikasi Course"
+        subtitle="Review dilakukan pada level Course (info, seluruh sesi, konten materi, dan Post Test)."
+        actions={
+          <StatusBadge
+            status={course.review_status === 'published' ? 'published' : course.review_status === 'revision_requested' ? 'rejected' : 'pending_review'}
+            label={COURSE_REVIEW_LABELS[course.review_status || 'published'] || course.review_status}
+            dot
+          />
+        }
+      >
+        <div className="space-y-4">
+          {course.reviewer_comment && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+              <strong>Catatan Reviewer:</strong> {course.reviewer_comment}
+            </div>
+          )}
+          {course.admin_comment && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
+              <strong>Catatan Admin:</strong> {course.admin_comment}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {['draft', 'revision_requested'].includes(course.review_status || 'draft') && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={busy}
+                icon={<Send className="size-3.5" />}
+                onClick={submitCourseForReview}
+              >
+                Ajukan Review Course
+              </Button>
+            )}
+
+            {canPublishMaterial && (course.review_status || 'draft') !== 'published' && (
+              <Button
+                type="button"
+                variant="success"
+                size="sm"
+                disabled={busy}
+                icon={<CheckCircle2 className="size-3.5" />}
+                onClick={publishEntireCourse}
+              >
+                Terbitkan Course ke Student
+              </Button>
+            )}
+          </div>
+
+          {canSendToReviewer && (course.review_status || 'draft') !== 'published' && (
+            <form onSubmit={sendCourseToReviewer} className="grid gap-3 border-t border-outline/40 pt-3 md:grid-cols-3 dark:border-slate-800">
+              <SearchableSelect
+                title="Pilih Reviewer Course"
+                value={selectedReviewerEmail}
+                onChange={(e) => setSelectedReviewerEmail(e.target.value)}
+                placeholder="Pilih Reviewer aktif..."
+                options={reviewers.map((r) => ({ value: r.email, label: `${r.fullname} (${r.email})` }))}
+                className={INPUT_CLASS}
+              />
+              <input
+                type="text"
+                value={adminReviewComment}
+                onChange={(e) => setAdminReviewComment(e.target.value)}
+                placeholder="Catatan untuk reviewer (opsional)"
+                className={INPUT_CLASS}
+              />
+              <Button type="submit" variant="indigo" size="sm" disabled={busy || !selectedReviewerEmail} icon={<Send className="size-3.5" />}>
+                Kirim Course ke Reviewer
+              </Button>
+            </form>
+          )}
+        </div>
+      </Card>
+      )}
+
+      {/* TAB 3: Pengaturan Target Enrollment Student (All / Specific) */}
+      {activeTab === 'enrollment' && (
+      <Card
+        title="Target Enrollment Student"
+        subtitle="Atur apakah course diikuti semua student aktif (All) atau hanya student tertentu (Specific)."
+        actions={
+          <Button type="button" size="sm" variant="secondary" disabled={busy} icon={<Save className="size-3.5" />} onClick={saveEnrollmentTarget}>
+            Simpan Target Enrollment
+          </Button>
+        }
+      >
+        <TargetStudentSelector
+          scope={enrollmentScope}
+          onScopeChange={setEnrollmentScope}
+          selectedNpks={targetStudentNpks}
+          onSelectedNpksChange={setTargetStudentNpks}
+          disabled={busy}
         />
+      </Card>
+      )}
+
+      {/* TAB 1: Daftar Sesi & Materi (Index Bersih) */}
+      {(activeTab === 'sessions' || !['post-test', 'enrollment', 'review'].includes(activeTab)) && (
+      <section id="course-sessions" className="space-y-4 scroll-mt-20">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+              Struktur Pembelajaran
+            </p>
+            <h2 className="mt-1 text-xl font-bold text-on-surface">Sesi &amp; Materi Course</h2>
+            <p className="mt-1 text-sm text-muted">
+              Kelola daftar sesi, tambah konten per sesi, dan atur urutan materi secara fleksibel.
+            </p>
+          </div>
+          {canManageSessions && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              icon={<Plus className="size-4" />}
+              onClick={() => setShowAddSessionModal(true)}
+            >
+              Tambah Sesi Baru
+            </Button>
+          )}
+        </div>
 
         {visibleSessions.length ? (
           <div className="space-y-5">
@@ -610,6 +1054,14 @@ export default function CourseDetailPage() {
                     .includes(contentSearch.trim().toLowerCase())
               );
 
+              const sessionCat = session.session_category || 'modul';
+              const isPretest = sessionCat === 'pretest';
+              const isPosttest = sessionCat === 'posttest';
+              const isEvalSession = isPretest || isPosttest;
+              const modQuiz = moduleQuizzes[String(session.session_id)];
+              const modQuizCount = (modQuiz?.questions || []).length;
+              const postTestCount = (postTest.questions || []).length;
+
               return (
                 <article
                   key={session.session_id}
@@ -624,103 +1076,152 @@ export default function CourseDetailPage() {
                         )}
                       </span>
                       <div>
-                        <h3 className="text-base font-bold text-on-surface">{session.title}</h3>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-bold text-on-surface">{session.title}</h3>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                              isPretest
+                                ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                                : isPosttest
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                                  : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200'
+                            }`}
+                          >
+                            {isPretest ? 'Pretest' : isPosttest ? 'Posttest' : 'Modul'}
+                          </span>
+                        </div>
                         <p className="text-xs text-muted">
-                          {visibleMaterials.length} materi terbit · {visibleSubmissions.length}{' '}
-                          pengajuan tampil
+                          {isPretest
+                            ? `${modQuizCount} soal Pretest`
+                            : isPosttest
+                              ? `${postTestCount} soal Post Test (terhubung ke tab Post Test)`
+                              : `${visibleMaterials.length} konten materi${modQuizCount ? ` · ${modQuizCount} soal Quiz Modul` : ''}`}
                         </p>
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={session.status} dot />
-                      {canSubmitMaterial && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="primary"
-                          icon={<Plus className="size-3.5" />}
-                          onClick={() => setSubmitModalSessionId(String(session.session_id))}
-                        >
-                          Tambah Materi
-                        </Button>
+                      {(canSubmitMaterial || canManageSessions) && (
+                        isPretest ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            icon={<ClipboardCheck className="size-3.5" />}
+                            onClick={() => openModuleQuizModal(session)}
+                          >
+                            {modQuizCount ? `Kelola Soal Pretest (${modQuizCount})` : '+ Tambah Soal Pretest'}
+                          </Button>
+                        ) : isPosttest ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            icon={<ClipboardCheck className="size-3.5" />}
+                            onClick={() => setActiveTab('post-test')}
+                          >
+                            {postTestCount ? `Kelola Post Test (${postTestCount} soal)` : 'Atur Soal Post Test'}
+                          </Button>
+                        ) : (
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              icon={<ClipboardCheck className="size-3.5" />}
+                              onClick={() => openModuleQuizModal(session)}
+                            >
+                              {modQuiz ? `Quiz Modul (${modQuizCount} soal)` : '+ Quiz Modul'}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="primary"
+                              icon={<Plus className="size-3.5" />}
+                              onClick={() => setSubmitModalSession(session)}
+                            >
+                              Tambah Konten
+                            </Button>
+                          </>
+                        )
                       )}
                     </div>
                   </div>
 
-                  {/* Materi Terbit */}
+                  {/* Isi Sesi: Evaluasi (Pretest/Posttest) atau Konten Materi (Modul) */}
+                  {isEvalSession ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
+                      {isPretest ? (
+                        <p className="text-xs text-muted">
+                          {modQuizCount
+                            ? `Pretest aktif dengan ${modQuizCount} soal (KKM ${modQuiz?.passing_score ?? 75}).`
+                            : 'Belum ada soal Pretest. Klik "Tambah Soal Pretest" untuk membuat evaluasi awal.'}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-muted">
+                          {postTestCount
+                            ? `Terhubung dengan Post Test Course (${postTestCount} soal · KKM ${postTest.passingScore ?? 75}).`
+                            : 'Post Test belum diatur. Klik "Atur Soal Post Test" untuk menambahkan soal evaluasi akhir.'}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
                   <div className="divide-y divide-outline/30 dark:divide-slate-800">
-                    {visibleMaterials.map((material) => (
+                    {visibleMaterials.map((material, matIdx) => {
+                      const sessionNo = (sessionPage.page - 1) * sessionPage.pageSize + index + 1;
+                      return (
                       <MaterialRow
                         key={material.material_id}
                         material={material}
+                        courseTitle={detail?.course?.title}
+                        sessionTitle={session.title}
+                        sessionNumber={sessionNo}
+                        materialNumber={matIdx + 1}
+                        totalMaterials={session.materials.length}
+                        canReorder={!contentSearch && (canManageSessions || canSubmitMaterial)}
+                        onMoveUp={() => moveMaterial(session, matIdx, -1)}
+                        onMoveDown={() => moveMaterial(session, matIdx, 1)}
+                        onDragStart={() => setDragMaterial({ sessionId: session.session_id, materialId: material.material_id })}
+                        onDropOn={() => {
+                          if (!dragMaterial || dragMaterial.sessionId !== session.session_id || dragMaterial.materialId === material.material_id) return;
+                          const mats = [...session.materials];
+                          const fromIdx = mats.findIndex((m) => m.material_id === dragMaterial.material_id);
+                          const toIdx = mats.findIndex((m) => m.material_id === material.material_id);
+                          if (fromIdx < 0 || toIdx < 0) return;
+                          const [moved] = mats.splice(fromIdx, 1);
+                          mats.splice(toIdx, 0, moved);
+                          setDragMaterial(null);
+                          reorderSessionMaterials(session.session_id, mats.map((m) => m.material_id));
+                        }}
                         onDetail={(mat) =>
                           setSelectedDetailMaterial({
                             ...mat,
                             course_title: detail?.course?.title,
-                            session_title: session.title
+                            session_title: session.title,
+                            session_number: sessionNo,
+                            material_number: matIdx + 1
+                          })
+                        }
+                        onEdit={(mat) =>
+                          setEditingSubmission({
+                            ...mat,
+                            directCourseMaterial: true
                           })
                         }
                         onDelete={deleteFinalMaterial}
-                        canDelete={canDeleteAny}
+                        canEdit={canManageSessions || canSubmitMaterial}
+                        canDelete={canDeleteAny || canManageSessions}
                       />
-                    ))}
+                    );
+                    })}
                     {!visibleMaterials.length && (
                       <p className="px-5 py-4 text-sm text-muted">
                         {contentSearch
                           ? 'Tidak ada materi yang cocok dengan kata kunci pencarian.'
-                          : 'Belum ada materi yang diterbitkan pada sesi ini.'}
+                          : 'Belum ada konten materi pada modul ini. Klik "Tambah Konten" untuk menambahkan.'}
                       </p>
                     )}
                   </div>
-
-                  {/* Riwayat Pengajuan Materi */}
-                  {!!(submissionsBySession[session.session_id] || []).length && (
-                    <div className="border-t border-outline/40 bg-surface-low/30 px-5 py-4 dark:border-slate-800 dark:bg-slate-900/30">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-sm font-bold text-on-surface">
-                          Alur Persetujuan &amp; Pengajuan Materi
-                        </h4>
-                        <select
-                          value={submissionStatus}
-                          onChange={(event) => setSubmissionStatus(event.target.value)}
-                          className="h-9 rounded-md border border-outline bg-surface-lowest px-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                        >
-                          <option value="all">Semua status</option>
-                          {submissionStatuses.map((value) => (
-                            <option key={value} value={value}>
-                              {STATUS_LABEL[value] || value}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="mt-3 space-y-3">
-                        {visibleSubmissions.map((item) => (
-                          <SubmissionRow
-                            key={item.submission_id}
-                            item={item}
-                            currentUser={user}
-                            isAdmin={isAdmin}
-                            canSendToReviewer={canSendToReviewer}
-                            canPublishMaterial={canPublishMaterial}
-                            busy={busy}
-                            onFile={openSubmissionFile}
-                            onSendReview={sendReview}
-                            onPublish={publish}
-                            onEdit={(sub) => setEditingSubmission(sub)}
-                            onReject={(sub) => {
-                              setRejectingSubmission(sub);
-                              setRejectComment('');
-                            }}
-                          />
-                        ))}
-                      </div>
-                      {!visibleSubmissions.length && (
-                        <p className="py-3 text-sm text-muted">
-                          Tidak ada pengajuan materi yang cocok dengan filter status.
-                        </p>
-                      )}
-                    </div>
                   )}
                 </article>
               );
@@ -736,7 +1237,7 @@ export default function CourseDetailPage() {
               <p className="mt-1 text-sm text-muted">
                 {sessions.length
                   ? 'Ubah kata kunci pencarian untuk melihat sesi lainnya.'
-                  : 'Tambahkan sesi pertama agar trainer dapat mulai mengajukan materi.'}
+                  : 'Tambahkan sesi pertama untuk mulai menyusun konten materi pada course ini.'}
               </p>
             </div>
           </Card>
@@ -750,39 +1251,170 @@ export default function CourseDetailPage() {
             pageSizes={[5, 10, 20, 50]}
           />
         </Card>
-
-        {/* Form Tambah Sesi Baru */}
-        {canManageSessions && (
-          <Card title="Tambah Sesi Baru" subtitle="Buat pertemuan baru pada struktur course ini.">
-            <form onSubmit={addSession} className="flex flex-col gap-3 sm:flex-row">
-              <input
-                name="title"
-                required
-                maxLength="200"
-                placeholder="Nama sesi baru, mis. Sesi 1: Pengenalan Keselamatan Kerja"
-                className={INPUT_CLASS}
-              />
-              <Button
-                type="submit"
-                variant="secondary"
-                disabled={busy}
-                loading={busy}
-                icon={<Plus className="size-4" />}
-                className="shrink-0"
-              >
-                Tambah Sesi
-              </Button>
-            </form>
-          </Card>
-        )}
       </section>
+      )}
 
-      {/* Modal Tambah / Ajukan Materi Baru */}
-      {submitModalSessionId && (
+      {/* TAB 2: Pengelolaan Post Test (Tahap Akhir Course) */}
+      {activeTab === 'post-test' && (
+      <section id="course-post-test" className="scroll-mt-20">
+        <Card
+          title="Post Test (Tahap Akhir Course)"
+          subtitle="Post Test menjadi tahap akhir penilaian student setelah menyelesaikan seluruh materi sesi (tidak ada Final Assessment terpisah)."
+          actions={
+            <Button type="button" size="sm" variant="primary" disabled={busy} loading={busy} icon={<Save className="size-3.5" />} onClick={savePostTest}>
+              Simpan Post Test
+            </Button>
+          }
+        >
+          <PostTestEditor value={postTest} onChange={setPostTest} disabled={busy} />
+        </Card>
+      </section>
+      )}
+
+      {/* Modal Tambah Sesi Baru */}
+      <Modal
+        isOpen={showAddSessionModal}
+        onClose={() => setShowAddSessionModal(false)}
+        title="Tambah Sesi Baru"
+        subtitle="Pilih kategori sesi (Pretest, Modul, atau Posttest) dan lengkapi judul pertemuan."
+        maxWidth="2xl"
+      >
+        <form onSubmit={addSession} className="space-y-5">
+          <div>
+            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
+              1. Kategori Sesi *
+            </label>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                {
+                  id: 'pretest',
+                  label: 'Pretest',
+                  desc: 'Evaluasi awal sebelum materi modul dimulai.',
+                  Icon: ClipboardCheck
+                },
+                {
+                  id: 'modul',
+                  label: 'Modul',
+                  desc: 'Sesi pembelajaran inti berisi materi & quiz modul.',
+                  Icon: Layers
+                },
+                {
+                  id: 'posttest',
+                  label: 'Posttest',
+                  desc: 'Evaluasi akhir setelah seluruh modul selesai.',
+                  Icon: CheckCircle2
+                }
+              ].map((cat) => {
+                const active = newSessionCategory === cat.id;
+                const Icon = cat.Icon;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setNewSessionCategory(cat.id)}
+                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${
+                      active
+                        ? 'border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30'
+                        : 'border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-slate-700 dark:bg-slate-900'
+                    }`}
+                  >
+                    <span
+                      className={`grid size-9 shrink-0 place-items-center rounded-lg ${
+                        active ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-slate-800'
+                      }`}
+                    >
+                      <Icon className="size-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-bold text-on-surface">{cat.label}</span>
+                      <span className="mt-0.5 block text-xs leading-snug text-muted">{cat.desc}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="new-session-title" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
+              2. Judul Sesi *
+            </label>
+            <input
+              id="new-session-title"
+              name="title"
+              required
+              maxLength="200"
+              autoFocus
+              placeholder={
+                newSessionCategory === 'pretest'
+                  ? 'Contoh: Pretest Pemahaman Awal K3'
+                  : newSessionCategory === 'posttest'
+                    ? 'Contoh: Posttest Evaluasi Akhir'
+                    : 'Contoh: Modul 1: Pengenalan Keselamatan Kerja'
+              }
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-800">
+            <Button type="button" variant="ghost" onClick={() => setShowAddSessionModal(false)}>
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={busy}
+              loading={busy}
+              icon={<Plus className="size-4" />}
+            >
+              Tambah Sesi
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal Quiz per Module / Sesi */}
+      <Modal
+        isOpen={Boolean(moduleQuizModalSession)}
+        onClose={() => setModuleQuizModalSession(null)}
+        title={moduleQuizModalSession ? `Quiz Modul: ${moduleQuizModalSession.title}` : 'Quiz Modul'}
+        subtitle="Kelola soal latihan atau evaluasi khusus untuk modul/sesi ini."
+        maxWidth="4xl"
+      >
+        <div className="space-y-4">
+          <PostTestEditor
+            value={moduleQuizDraft}
+            onChange={setModuleQuizDraft}
+            disabled={busy}
+            modeLabel="Quiz Modul"
+          />
+          <div className="flex justify-end gap-2 border-t border-outline/40 pt-3 dark:border-slate-800">
+            <Button type="button" variant="ghost" onClick={() => setModuleQuizModalSession(null)}>
+              Tutup
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={busy}
+              loading={busy}
+              icon={<Save className="size-4" />}
+              onClick={saveModuleQuiz}
+            >
+              Simpan Quiz Modul
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modal Tambah Konten ke Sesi */}
+      {submitModalSession && (
         <SubmitMaterialModal
           initialCourseId={detail?.course?.course_id || id}
-          initialSessionId={submitModalSessionId}
-          onClose={() => setSubmitModalSessionId(null)}
+          initialSessionId={String(submitModalSession.session_id)}
+          initialCourseTitle={detail?.course?.title || ''}
+          initialSessionTitle={submitModalSession.title || ''}
+          directCourseMode={true}
+          onClose={() => setSubmitModalSession(null)}
           onSuccess={() => {
             load();
           }}
@@ -857,7 +1489,24 @@ export default function CourseDetailPage() {
   );
 }
 
-function MaterialRow({ material, onDetail, onDelete, canDelete }) {
+function MaterialRow({
+  material,
+  courseTitle,
+  sessionTitle,
+  sessionNumber,
+  materialNumber,
+  totalMaterials,
+  canReorder,
+  onMoveUp,
+  onMoveDown,
+  onDragStart,
+  onDropOn,
+  onDetail,
+  onEdit,
+  onDelete,
+  canEdit,
+  canDelete
+}) {
   const video = material.material_type === 'video' ? youtubeEmbed(material.content) : null;
   const url = material.fileUrl
     ? `${API_BASE}${material.fileUrl}`
@@ -867,18 +1516,51 @@ function MaterialRow({ material, onDetail, onDelete, canDelete }) {
   const IconComp = TYPE_ICON[material.material_type] || FileText;
 
   return (
-    <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
+    <div
+      draggable={canReorder}
+      onDragStart={onDragStart}
+      onDragOver={(e) => {
+        if (canReorder) e.preventDefault();
+      }}
+      onDrop={onDropOn}
+      className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between"
+    >
       <div className="flex min-w-0 flex-1 items-start gap-3">
+        {canReorder && (
+          <div className="flex flex-col items-center gap-0.5 pt-0.5 text-muted">
+            <GripVertical className="size-4 cursor-grab opacity-60" title="Seret untuk ubah urutan" />
+            <button
+              type="button"
+              disabled={materialNumber <= 1}
+              onClick={onMoveUp}
+              title="Naikkan urutan"
+              className="grid size-5 cursor-pointer place-items-center rounded hover:bg-surface-container disabled:opacity-30"
+            >
+              <ArrowUp className="size-3" />
+            </button>
+            <button
+              type="button"
+              disabled={materialNumber >= totalMaterials}
+              onClick={onMoveDown}
+              title="Turunkan urutan"
+              className="grid size-5 cursor-pointer place-items-center rounded hover:bg-surface-container disabled:opacity-30"
+            >
+              <ArrowDown className="size-3" />
+            </button>
+          </div>
+        )}
         <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-outline/40 bg-surface-low text-secondary dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
           <IconComp className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[11px] font-medium text-muted">
+            {courseTitle} › Sesi {sessionNumber}: {sessionTitle} › Materi {materialNumber}
+          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
             <p className="font-semibold text-on-surface">{material.title}</p>
             <span className="rounded-md bg-surface-low px-2 py-0.5 text-[11px] font-semibold uppercase text-muted dark:bg-slate-800 dark:text-slate-300">
               {material.material_type}
             </span>
-            <StatusBadge status="published" label="Terbit (Final)" dot />
           </div>
 
           {material.material_type === 'text' && material.content && (
@@ -923,13 +1605,25 @@ function MaterialRow({ material, onDetail, onDelete, canDelete }) {
           </a>
         )}
 
+        {canEdit && (
+          <Button
+            size="xs"
+            variant="secondary"
+            icon={<Edit3 className="size-3.5" />}
+            onClick={() => onEdit(material)}
+            className="w-full justify-center"
+          >
+            Edit
+          </Button>
+        )}
+
         {canDelete && (
           <Button
             size="xs"
             variant="danger"
             onClick={() => onDelete(material)}
             icon={<Trash2 className="size-3.5" />}
-            title="Hapus materi final ini"
+            title="Hapus konten ini"
             aria-label={`Hapus materi ${material.title}`}
             className="w-full justify-center"
           >

@@ -11,7 +11,8 @@
 
 <head>
     <?php
-    $page_title = 'My Course - LMS';
+    $isCatalogPage = ($page_mode ?? 'my_course') === 'catalog';
+    $page_title = ($isCatalogPage ? 'Catalog Course' : 'My Course') . ' - LMS';
     include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php';
     ?>
 </head>
@@ -19,7 +20,7 @@
 <body class="dls-app-shell bg-surface text-on-surface font-body-md antialiased min-h-screen flex flex-col pt-safe">
     <!-- TopAppBar Shared Component -->
     <?php
-    $header_title = 'My Course';
+    $header_title = $isCatalogPage ? 'Catalog' : 'My Course';
     $notif_count = isset($stats['unread_notifs']) ? $stats['unread_notifs'] : 0;
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
@@ -28,8 +29,10 @@
     <main class="dls-main flex-1 overflow-y-auto space-y-[18px] pb-[96px] pt-[72px] px-[18px]" data-student-courses>
         <p data-api-status hidden role="status" class="rounded-[12px] bg-[#FEE2E2] p-[12px] text-[14px] font-medium text-[#EF4444]"></p>
         <?php
-        $topbar_title = 'Katalog Course';
-        $topbar_subtitle = 'Pilih dan temukan course yang sesuai untuk pengembangan kompetensi Anda.';
+        $topbar_title = $isCatalogPage ? 'Catalog Course (Opsional)' : 'My Course';
+        $topbar_subtitle = $isCatalogPage
+            ? 'Daftar course opsional yang dapat Anda ikuti langsung dengan sekali klik tanpa persetujuan admin.'
+            : 'Daftar course wajib dan course pilihan yang sedang Anda pelajari.';
         $topbar_search_id = 'searchInput';
         $topbar_search_placeholder = 'Cari judul course...';
         include APP_ROOT . '/includes/components/DX_LMS_M_Workspace_Topbar.php';
@@ -111,7 +114,7 @@
         <!-- Courses List -->
         <section id="course-results" data-api-course-list class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-[6px]">
             <?php
-            $card_context = 'course';
+            $card_context = $isCatalogPage ? 'catalog' : 'course';
             foreach ($courses as $c):
                 include APP_ROOT . '/includes/components/DX_LMS_M_Course_Card.php';
             endforeach;
@@ -124,7 +127,7 @@
 
     <!-- BottomNavBar Shared Component -->
     <?php
-    $active_tab = 'course';
+    $active_tab = $active_tab ?? ($isCatalogPage ? 'catalog' : 'course');
     include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php';
     ?>
     <script>

@@ -1,4 +1,12 @@
 import React from 'react';
+import { Eye, GraduationCap, ShieldCheck, UserCog } from 'lucide-react';
+
+const ROLE_ICON_MAP = {
+  admin: { Icon: ShieldCheck, title: 'Admin' },
+  teacher: { Icon: UserCog, title: 'Teacher' },
+  reviewer: { Icon: Eye, title: 'Reviewer' },
+  student: { Icon: GraduationCap, title: 'Student' }
+};
 
 export const STATUS_STYLE_MAP = {
   // Ghost Dashed Slate (Belum dibuat, Belum dimulai, Kosong, Belum ditugaskan)
@@ -166,12 +174,28 @@ export default function StatusBadge({
   status = 'neutral',
   label,
   dot = false,
+  showRoleLabel = false,
   className = ''
 }) {
   const key = String(status || 'neutral').trim().toLowerCase().replace(/[\s-]+/g, '_');
   const styleClass = STATUS_STYLE_MAP[key] || STATUS_STYLE_MAP.default;
+  const roleMeta = ROLE_ICON_MAP[key];
   const displayLabel = label ?? LABEL_MAP[key] ?? status;
   const isHollow = HOLLOW_DOT_KEYS.has(key);
+
+  if (roleMeta && !showRoleLabel) {
+    const { Icon, title } = roleMeta;
+    const tooltip = label ? String(label) : title;
+    return (
+      <span
+        title={tooltip}
+        aria-label={tooltip}
+        className={`inline-flex size-7 items-center justify-center rounded-lg border ${styleClass} ${className}`}
+      >
+        <Icon className="size-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
 
   return (
     <span

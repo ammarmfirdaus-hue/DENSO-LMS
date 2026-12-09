@@ -1036,7 +1036,7 @@ function buildPageConfig(currentPath, role) {
   // 19. Support Chat (Live Chat)
   if (currentPath === '/support-chat') {
     return {
-      pageName: 'Pusat Bantuan (Live Chat Siswa)',
+      pageName: 'Pusat Bantuan (Live Chat Help)',
       roleSummary: 'Admin memantau pertanyaan masuk dari widget Live Chat siswa dan memberikan solusi teknis secara real-time.',
       steps: [
         {

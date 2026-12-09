@@ -20,19 +20,21 @@ function resolveStudentThumbnailUrl(thumbnailPath, publicApiUrl) {
 async function syncOnce() {
   if (!studentPool) return;
   const publicApiUrl = (getApiBaseUrl() || env.STUDENT_PUBLIC_API_URL).replace(/\/+$/, '');
-  const mssqlCourses = await pool.request().query(`SELECT course_code,title,description,category,thumbnail_path,status,updated_at FROM dbo.courses`);
+  const mssqlCourses = await pool.request().query(`SELECT course_id,course_code,title,description,category,enrollment_scope,thumbnail_path,status,review_status,updated_at FROM dbo.courses`);
   const mysqlConn = await studentPool.getConnection();
   try {
     await mysqlConn.beginTransaction();
-    const upsertCourse = `INSERT INTO courses(course_code,title,description,category,thumbnail_path,status,updated_at)
-      VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),description=VALUES(description),
-      category=VALUES(category),thumbnail_path=VALUES(thumbnail_path),status=VALUES(status),updated_at=VALUES(updated_at)`;
+    const upsertCourse = `INSERT INTO courses(course_code,title,description,category,enrollment_scope,thumbnail_path,status,updated_at)
+      VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),description=VALUES(description),
+      category=VALUES(category),enrollment_scope=VALUES(enrollment_scope),thumbnail_path=VALUES(thumbnail_path),status=VALUES(status),updated_at=VALUES(updated_at)`;
     for (const course of mssqlCourses.recordset) {
       const thumbnailUrl = resolveStudentThumbnailUrl(course.thumbnail_path, publicApiUrl);
+      const isPublished = course.status === 'active' && (course.review_status || 'published') === 'published';
+      const scope = course.enrollment_scope === 'specific' ? 'specific' : 'all';
       await mysqlConn.execute(upsertCourse, [course.course_code, course.title, course.description || '',
-        ['Wajib', 'Pilihan'].includes(course.category) ? course.category : 'Wajib', thumbnailUrl, course.status === 'active' ? 'active' : 'inactive', course.updated_at]);
+        ['Wajib', 'Pilihan'].includes(course.category) ? course.category : 'Wajib', scope, thumbnailUrl, isPublished ? 'active' : 'inactive', course.updated_at]);
     }
-    const [courseRows] = await mysqlConn.query('SELECT course_id,course_code FROM courses');
+    const [courseRows] = await mysqlConn.query('SELECT course_id,course_code,status,enrollment_scope,category FROM courses');
     const courseIds = new Map(courseRows.map(course => [course.course_code, course.course_id]));
     const sourceCourseCodes = mssqlCourses.recordset.map(course => course.course_code);
     if (sourceCourseCodes.length) {
@@ -40,14 +42,45 @@ async function syncOnce() {
     } else {
       await mysqlConn.execute("UPDATE courses SET status='inactive'");
     }
-    const sessionsToSync = await pool.request().query(`SELECT s.session_id AS source_session_id,s.title,s.sort_order,s.status,c.course_code
+
+    // Auto-enroll active students into published 'all'-scope courses (and specific target students)
+    for (const course of mssqlCourses.recordset) {
+      const isPublished = course.status === 'active' && (course.review_status || 'published') === 'published';
+      if (!isPublished) continue;
+      const mysqlCourseId = courseIds.get(course.course_code);
+      if (!mysqlCourseId) continue;
+      const scope = course.enrollment_scope === 'specific' ? 'specific' : 'all';
+      if (scope === 'all') {
+        await mysqlConn.execute(
+          `INSERT IGNORE INTO course_enrollments(student_id, course_id, progress, enrollment_status)
+           SELECT student_id, ?, 0, 'active' FROM student_accounts WHERE account_type='student' AND status='active'`,
+          [mysqlCourseId]
+        );
+      } else {
+        const targetsRes = await pool.request()
+          .input('cid', sql.BigInt, course.course_id)
+          .query('SELECT student_npk FROM dbo.course_target_students WHERE course_id=@cid');
+        const npks = targetsRes.recordset.map(r => r.student_npk).filter(Boolean);
+        for (let i = 0; i < npks.length; i += 200) {
+          const batch = npks.slice(i, i + 200);
+          const ph = batch.map(() => '?').join(',');
+          await mysqlConn.execute(
+            `INSERT IGNORE INTO course_enrollments(student_id, course_id, progress, enrollment_status)
+             SELECT student_id, ?, 0, 'active' FROM student_accounts WHERE account_type='student' AND status='active' AND npk IN (${ph})`,
+            [mysqlCourseId, ...batch]
+          );
+        }
+      }
+    }
+    const sessionsToSync = await pool.request().query(`SELECT s.session_id AS source_session_id,s.title,s.session_category,s.sort_order,s.status,c.course_code
       FROM dbo.course_sessions s JOIN dbo.courses c ON c.course_id=s.course_id ORDER BY c.course_code,s.sort_order,s.session_id`);
     for (const session of sessionsToSync.recordset) {
       const courseId = courseIds.get(session.course_code);
       if (!courseId) continue;
-      await mysqlConn.execute(`INSERT INTO course_sessions(source_session_id,course_id,title,sort_order,status)
-        VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE course_id=VALUES(course_id),title=VALUES(title),sort_order=VALUES(sort_order),status=VALUES(status)`,
-      [session.source_session_id, courseId, session.title, session.sort_order, session.status === 'active' ? 'active' : 'inactive']);
+      const category = ['pretest', 'modul', 'posttest'].includes(session.session_category) ? session.session_category : 'modul';
+      await mysqlConn.execute(`INSERT INTO course_sessions(source_session_id,course_id,title,session_category,sort_order,status)
+        VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE course_id=VALUES(course_id),title=VALUES(title),session_category=VALUES(session_category),sort_order=VALUES(sort_order),status=VALUES(status)`,
+      [session.source_session_id, courseId, session.title, category, session.sort_order, session.status === 'active' ? 'active' : 'inactive']);
     }
     const [sessionRows] = await mysqlConn.query('SELECT session_id,source_session_id FROM course_sessions');
     const sessionIds = new Map(sessionRows.map(session => [String(session.source_session_id), session.session_id]));

@@ -28,3 +28,4 @@ function isAllowedOrigin(req, baseUrls = [env.FRONTEND_ORIGIN, env.STUDENT_APP_U
 }
 
 module.exports = { expandAllowedOrigins, isAllowedOrigin };
+

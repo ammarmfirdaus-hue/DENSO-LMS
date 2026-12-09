@@ -46,6 +46,65 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
     public function detail()
     {
         startAppSession();
+        $profileError = '';
+        $profileSaved = ($_GET['saved'] ?? '') === '1';
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SESSION['student_id'])) {
+            if (!verifyCsrf()) {
+                http_response_code(403);
+                exit('Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.');
+            }
+            $studentId = (int) $_SESSION['student_id'];
+            $fullname = trim((string) ($_POST['fullname'] ?? ''));
+            $email = trim((string) ($_POST['email'] ?? ''));
+            $department = trim((string) ($_POST['department'] ?? ''));
+            $position = trim((string) ($_POST['position'] ?? ''));
+
+            if ($fullname === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $department === '' || $position === '') {
+                $profileError = 'Nama lengkap, email valid, departemen, dan jabatan wajib diisi.';
+            } else {
+                require_once APP_ROOT . '/includes/Database.php';
+                $avatarSql = '';
+                $params = [
+                    'fullname' => $fullname,
+                    'email' => $email,
+                    'department' => $department,
+                    'position_name' => $position,
+                    'student_id' => $studentId,
+                ];
+                if (!empty($_FILES['avatar']['tmp_name']) && ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+                    $mime = mime_content_type($_FILES['avatar']['tmp_name']) ?: '';
+                    $extMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+                    if (!isset($extMap[$mime])) {
+                        $profileError = 'Format foto profil harus JPG, PNG, GIF, atau WebP.';
+                    } elseif ((int) ($_FILES['avatar']['size'] ?? 0) > 5 * 1024 * 1024) {
+                        $profileError = 'Ukuran foto profil maksimal 5 MB.';
+                    } else {
+                        $uploadDir = APP_ROOT . '/public/uploads/avatars';
+                        if (!is_dir($uploadDir)) {
+                            mkdir($uploadDir, 0775, true);
+                        }
+                        $filename = bin2hex(random_bytes(16)) . '.' . $extMap[$mime];
+                        $dest = $uploadDir . '/' . $filename;
+                        if (move_uploaded_file($_FILES['avatar']['tmp_name'], $dest)) {
+                            $avatarSql = ', avatar_path=:avatar_path';
+                            $params['avatar_path'] = '/uploads/avatars/' . $filename;
+                        }
+                    }
+                }
+                if ($profileError === '') {
+                    $stmt = db()->prepare("UPDATE student_accounts SET fullname=:fullname, email=:email, department=:department, position_name=:position_name{$avatarSql} WHERE student_id=:student_id");
+                    $stmt->execute($params);
+                    $_SESSION['student_name'] = $fullname;
+                    if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
+                        $_SESSION['user']['name'] = $fullname;
+                    }
+                    header('Location: ?route=/student/profil/detail&saved=1', true, 303);
+                    exit();
+                }
+            }
+        }
+
         $stats = DX_LMS_M_Student_Data::getStats();
         $profile = DX_LMS_M_Student_Data::getEmployeeProfile();
         $careerHistory = DX_LMS_M_Student_Data::getCareerHistory();
@@ -57,6 +116,8 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
             'careerHistory' => $careerHistory,
             'golonganMap' => $golonganMap,
             'learningStats' => $learningStats,
+            'profileError' => $profileError,
+            'profileSaved' => $profileSaved,
         ];
         $this->view('DX_LMS_M_Student_Profil_Detail', $data);
     }

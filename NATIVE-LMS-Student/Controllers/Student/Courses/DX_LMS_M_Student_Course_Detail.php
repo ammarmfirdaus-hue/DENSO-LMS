@@ -34,47 +34,18 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
         }
         $course['public_id'] = publicCourseId((string) $course['id']);
 
-        if (empty($course['has_access'])) {
-            $requestError = '';
-            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                if (!verifyCsrf()) {
-                    http_response_code(403);
-                    exit('Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.');
+        if (empty($course['has_access']) && !empty($_SESSION['student_id'])) {
+            try {
+                require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
+                apiInstantEnrollOptionalCourse((string) $course['id'], (int) $_SESSION['student_id']);
+                $reloaded = DX_LMS_M_Student_Data::getCourseById($courseId);
+                if ($reloaded) {
+                    $course = $reloaded;
+                    $course['public_id'] = publicCourseId((string) $course['id']);
                 }
-                $requestNote = $_POST['request_note'] ?? '';
-                if (!is_string($requestNote) || strlen($requestNote) > 1000) {
-                    $requestError = 'Catatan maksimal 1.000 karakter.';
-                } else {
-                    try {
-                        require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
-                        $requesterRole = ($_SESSION['sso_mode'] ?? '') === 'teacher_student' ? 'teacher' : 'student';
-                        apiRequestStudentCourseAccess(
-                            (string) $course['id'],
-                            (int) ($_SESSION['student_id'] ?? 0),
-                            (string) ($_SESSION['student_npk'] ?? ''),
-                            trim($requestNote),
-                            $requesterRole,
-                        );
-                        header('Location: ?route=/student/course/detail&id=' . rawurlencode((string) $course['public_id']) . '&requested=1', true, 303);
-                        exit();
-                    } catch (PDOException $error) {
-                        error_log('Student course access request failed: ' . $error->getMessage());
-                        $requestError = 'Permintaan belum dapat disimpan. Coba lagi sebentar lagi.';
-                    } catch (RuntimeException $error) {
-                        $requestError = $error->getMessage() ?: 'Permintaan akses belum dapat dikirim.';
-                    } catch (Throwable $error) {
-                        error_log('Student course access request failed: ' . $error->getMessage());
-                        $requestError = 'Permintaan belum dapat disimpan. Coba lagi sebentar lagi.';
-                    }
-                }
+            } catch (Throwable $error) {
+                error_log('Direct student course access failed: ' . $error->getMessage());
             }
-            $this->view('DX_LMS_M_Student_Course_Access', [
-                'course' => $course,
-                'stats' => DX_LMS_M_Student_Data::getStats(),
-                'csrf_token' => csrfToken(),
-                'request_error' => $requestError,
-            ]);
-            return;
         }
 
         // Normalize assessment data because live course records can omit fields

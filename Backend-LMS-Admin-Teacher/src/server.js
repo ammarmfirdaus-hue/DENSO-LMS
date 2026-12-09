@@ -162,12 +162,13 @@ async function start() {
     });
   }
 
-  const server = app.listen(env.PORT, '127.0.0.1', () => {
+  const listenHost = process.env.HOST || '127.0.0.1';
+  const server = app.listen(env.PORT, listenHost, () => {
     logAppEvent({
       level: 'INFO',
       action: 'START',
       resource: 'SERVER',
-      message: `DLS API listening at http://127.0.0.1:${env.PORT}`
+      message: `DLS API listening at http://${listenHost}:${env.PORT}`
     });
   });
   const stop = async () => {

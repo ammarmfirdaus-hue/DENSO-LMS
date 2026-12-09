@@ -9,6 +9,7 @@ import GlobalSearchEnhancer from '../components/GlobalSearchEnhancer';
 import Footer from '../components/Footer';
 import showAlert from '../utils/alert';
 import ModalNotif from '../components/ModalNotif';
+import ProfileModal from '../components/ProfileModal';
 import useSubmenuAutoScroll from '../utils/useSubmenuAutoScroll';
 import { startUserGuide } from '../utils/userGuide';
 import { hasPermission } from '../utils/access-control';
@@ -45,6 +46,16 @@ export default function AppLayout({ user: initialUser, onLogout }) {
   useEffect(() => {
     setUser(initialUser);
   }, [initialUser]);
+
+  useEffect(() => {
+    const handleProfileUpdated = (event) => {
+      const detail = event?.detail;
+      if (!detail || typeof detail !== 'object') return;
+      setUser((prev) => (prev ? { ...prev, ...detail } : prev));
+    };
+    window.addEventListener('dls_profile_updated', handleProfileUpdated);
+    return () => window.removeEventListener('dls_profile_updated', handleProfileUpdated);
+  }, []);
   const [notificationCount, setNotificationCount] = useState(0);
   const [notificationToast, setNotificationToast] = useState(null);
   const [modalNotification, setModalNotification] = useState(null);
@@ -81,7 +92,7 @@ export default function AppLayout({ user: initialUser, onLogout }) {
     : (ROUTE_TITLES.find(([prefix]) => prefix === pathname)?.[1] || 'Dashboard');
 
   useEffect(() => {
-    document.title = `${pageTitle} | DENSO LMS`;
+    document.title = `${pageTitle} | ## LMS`;
   }, [pageTitle]);
 
   async function enterStudentMode() {
@@ -325,6 +336,8 @@ export default function AppLayout({ user: initialUser, onLogout }) {
               Halo, <strong className="font-semibold text-white">{user?.name}</strong>
             </span>
 
+            <FloatingGuideBubble role={user?.role} inlineHeader={true} />
+
             {canViewNotifications && (
               <Link
                 to="/notifications"
@@ -478,7 +491,13 @@ export default function AppLayout({ user: initialUser, onLogout }) {
         onClose={handleCloseModalNotification}
       />
       {canViewActivity && <JobsCenter role={user?.role} />}
-      <FloatingGuideBubble role={user?.role} />
+      {user && user.profileComplete === false && (
+        <ProfileModal
+          user={user}
+          requiredMode={true}
+          onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
+        />
+      )}
     </div>
   );
 }

@@ -6,8 +6,12 @@ const { authenticate, requirePermission } = require('../middleware/auth');
 const { paginateCollection } = require('../middleware/pagination');
 const { createStudentAccount, listStudentAccounts, updateStudentAccount, getStudentAccountState, deleteStudentAccount,
   getStudentAccountForPromotion, promoteStudentAccountToTeacherShadow } = require('../services/student-auth');
+const { enrollStudentInAllScopeCourses } = require('../services/course-enrollments');
 const { sendAccountCredentials } = require('../services/account-mail');
 const { transferReviewerTasks } = require('../services/review-transfer');
+const { uploadLimiter } = require('../middleware/rate-limit');
+const { courseCoverUpload } = require('../middleware/forum-upload');
+const { saveAccountAvatar, deleteAccountAvatar } = require('../services/avatar');
 
 const router = express.Router();
 router.use(authenticate);
@@ -25,6 +29,7 @@ router.get('/', requirePermission('users.view'), async (req, res, next) => {
             ea.department,
             ea.position,
             ea.phone_number,
+            ea.avatar_path,
             ea.created_at,
             ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk), 0) AS total_reviews,
             ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk AND ms.status = 'pending_review'), 0) AS active_reviews
@@ -69,10 +74,29 @@ router.put('/:npk', requirePermission('users.manage'), async (req, res, next) =>
         return res.status(400).json({ error: { code: 'PASSWORD_REQUIRED', message: 'Akun belum memiliki kata sandi. Isi kata sandi baru sebelum mengirim email.' } });
       }
       const hash = data.password ? await bcrypt.hash(data.password, 12) : null;
-      const updated = await updateStudentAccount(npk.data, { fullname: data.fullname, email: data.email, status: data.status, passwordHash: hash });
+      const updated = await updateStudentAccount(npk.data, {
+        fullname: data.fullname,
+        email: data.email,
+        status: data.status,
+        passwordHash: hash,
+        department: data.department,
+        position: data.position
+      });
       if (!updated) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna Student tidak ditemukan.' } });
       const email = data.sendEmail ? await sendCredentialsEmail({ ...data, npk: npk.data, role: 'student' }) : { sent: false };
-      return res.json({ user: { employee_npk: npk.data, fullname: data.fullname, email: data.email, role: 'student', status: data.status }, email });
+      return res.json({
+        user: {
+          employee_npk: npk.data,
+          fullname: data.fullname,
+          email: data.email,
+          role: 'student',
+          status: data.status,
+          department: updated.department,
+          position: updated.position,
+          avatar_path: updated.avatar_path
+        },
+        email
+      });
     }
     const current = await pool.request().input('npk', sql.VarChar(50), npk.data)
       .query(`SELECT role,status,password_hash FROM dbo.employee_accounts WHERE employee_npk=@npk`);
@@ -88,9 +112,13 @@ router.put('/:npk', requirePermission('users.manage'), async (req, res, next) =>
         const insert = await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data)
           .input('name', sql.NVarChar(150), data.fullname).input('email', sql.NVarChar(254), data.email)
           .input('hash', sql.VarChar(255), passwordHash).input('status', sql.VarChar(20), data.status)
-          .query(`INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,status)
-            OUTPUT INSERTED.employee_npk,INSERTED.fullname,INSERTED.email,INSERTED.role,INSERTED.status
-            VALUES(@npk,@name,@email,@hash,'teacher',@status)`);
+          .input('dept', sql.NVarChar(100), (data.department ?? student.department) || null)
+          .input('pos', sql.NVarChar(100), (data.position ?? student.position_name) || null)
+          .input('phone', sql.VarChar(30), data.phoneNumber || null)
+          .input('avatar', sql.NVarChar(500), student.avatar_path || null)
+          .query(`INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,status,department,position,phone_number,avatar_path)
+            OUTPUT INSERTED.employee_npk,INSERTED.fullname,INSERTED.email,INSERTED.role,INSERTED.status,INSERTED.department,INSERTED.position,INSERTED.phone_number,INSERTED.avatar_path
+            VALUES(@npk,@name,@email,@hash,'teacher',@status,@dept,@pos,@phone,@avatar)`);
         await tx.commit();
         const converted = await promoteStudentAccountToTeacherShadow(npk.data, {
           fullname: data.fullname, email: data.email, passwordHash, status: data.status
@@ -151,7 +179,7 @@ router.put('/:npk', requirePermission('users.manage'), async (req, res, next) =>
         phone_number=COALESCE(@phone, phone_number),
         password_hash=CASE WHEN @hasPassword=1 THEN @hash ELSE password_hash END,
         updated_at=SYSUTCDATETIME()
-        OUTPUT INSERTED.employee_npk,INSERTED.fullname,INSERTED.email,INSERTED.role,INSERTED.status,INSERTED.department,INSERTED.position,INSERTED.phone_number
+        OUTPUT INSERTED.employee_npk,INSERTED.fullname,INSERTED.email,INSERTED.role,INSERTED.status,INSERTED.department,INSERTED.position,INSERTED.phone_number,INSERTED.avatar_path
         WHERE employee_npk=@npk;`);
     const user = result.recordset[0];
     if (!user) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
@@ -230,9 +258,28 @@ router.post('/', requirePermission('users.manage'), async (req, res, next) => {
     const data = parsed.data;
     const hash = await bcrypt.hash(data.password, 12);
     if (data.role === 'student') {
-      await createStudentAccount({ npk: data.npk, fullname: data.fullname, email: data.email, passwordHash: hash });
+      await createStudentAccount({
+        npk: data.npk,
+        fullname: data.fullname,
+        email: data.email,
+        passwordHash: hash,
+        department: data.department,
+        position: data.position
+      });
+      await enrollStudentInAllScopeCourses(data.npk).catch(() => {});
       const email = data.sendEmail ? await sendCredentialsEmail(data) : { sent: false };
-      return res.status(201).json({ user: { npk: data.npk, fullname: data.fullname, email: data.email, role: 'student', status: 'active' }, email });
+      return res.status(201).json({
+        user: {
+          npk: data.npk,
+          fullname: data.fullname,
+          email: data.email,
+          role: 'student',
+          status: 'active',
+          department: data.department || '',
+          position: data.position || ''
+        },
+        email
+      });
     }
     await pool.request().input('npk', sql.VarChar(50), data.npk).input('name', sql.NVarChar(150), data.fullname)
       .input('email', sql.NVarChar(254), data.email).input('hash', sql.VarChar(255), hash).input('role', sql.VarChar(20), data.role)
@@ -244,6 +291,34 @@ router.post('/', requirePermission('users.manage'), async (req, res, next) => {
     const email = data.sendEmail ? await sendCredentialsEmail(data) : { sent: false };
     res.status(201).json({ user: { npk: data.npk, fullname: data.fullname, email: data.email, role: data.role }, email });
   } catch (error) { if (error.number === 2627 || error.number === 2601 || error.code === 'ER_DUP_ENTRY') error.status = 409; next(error); }
+});
+
+router.post('/:npk/avatar', requirePermission('users.manage'), uploadLimiter, courseCoverUpload.single('image'), async (req, res, next) => {
+  const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
+  if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
+  try {
+    const studentState = await getStudentAccountState(npk.data);
+    const isStudent = Boolean(studentState);
+    if (!isStudent && req.user.role === 'teacher') {
+      return res.status(403).json({ error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat mengubah foto profil akun Student.' } });
+    }
+    const avatarPath = await saveAccountAvatar({ npk: npk.data, isStudent, file: req.file });
+    res.status(201).json({ avatarPath });
+  } catch (error) { next(error); }
+});
+
+router.delete('/:npk/avatar', requirePermission('users.manage'), async (req, res, next) => {
+  const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
+  if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
+  try {
+    const studentState = await getStudentAccountState(npk.data);
+    const isStudent = Boolean(studentState);
+    if (!isStudent && req.user.role === 'teacher') {
+      return res.status(403).json({ error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat menghapus foto profil akun Student.' } });
+    }
+    await deleteAccountAvatar({ npk: npk.data, isStudent });
+    res.json({ deleted: true });
+  } catch (error) { next(error); }
 });
 
 async function sendCredentialsEmail(data) {

@@ -13,6 +13,7 @@ import StatusBadge from '../../components/StatusBadge';
 import DataTable from '../../components/DataTable';
 import Modal from '../../components/Modal';
 import Pagination, { usePagination } from '../../components/Pagination';
+import TargetStudentSelector from '../courses/TargetStudentSelector';
 
 const INPUT_CLASS =
   'min-h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 py-2 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
@@ -43,6 +44,10 @@ export default function EnrollmentsPage() {
   const [filter, setFilter] = useQueryParamState('status', 'all');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [bulkCourseCode, setBulkCourseCode] = useState('');
+  const [bulkScope, setBulkScope] = useState('all');
+  const [bulkTargetNpks, setBulkTargetNpks] = useState([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [error, setError] = useState('');
   const [viewingRequest, setViewingRequest] = useState(null);
   const searchVersion = useRef(0);
@@ -241,6 +246,38 @@ export default function EnrollmentsPage() {
     }
   }
 
+  async function handleBulkEnroll(event) {
+    event.preventDefault();
+    if (!bulkCourseCode) {
+      showAlert.warning('Pilih Course', 'Pilih course yang ingin diatur target pesertanya.');
+      return;
+    }
+    if (bulkScope === 'specific' && !bulkTargetNpks.length) {
+      showAlert.warning('Pilih Student', 'Pilih minimal 1 student untuk target Specific.');
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      const result = await api('/enrollments/bulk', {
+        method: 'POST',
+        body: JSON.stringify({
+          courseCode: bulkCourseCode,
+          scope: bulkScope,
+          studentNpks: bulkScope === 'specific' ? bulkTargetNpks : []
+        })
+      });
+      await loadRequests(true);
+      showAlert.success(
+        'Target Enrollment Diperbarui',
+        result?.message || `Target enrollment course ${bulkCourseCode} berhasil diperbarui (${bulkScope === 'all' ? 'Semua Student' : `${bulkTargetNpks.length} student`}).`
+      );
+    } catch (bulkErr) {
+      showAlert.error('Gagal Menyimpan Target Enrollment', bulkErr.message);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   const pendingCount = requests.filter((request) => request.status === 'pending').length;
   const page = usePagination(requests, 10);
 
@@ -279,6 +316,55 @@ export default function EnrollmentsPage() {
         >
           {error}
         </div>
+      )}
+
+      {(canDecide || canRecommend) && (
+        <Card
+          title="Target Enrollment Course (All vs Specific Student)"
+          subtitle="Atur peserta course secara langsung: seluruh student aktif atau hanya student tertentu yang dipilih."
+        >
+          <form onSubmit={handleBulkEnroll} className="space-y-4">
+            <div>
+              <label htmlFor="bulk-course-select" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
+                Pilih Course *
+              </label>
+              <select
+                id="bulk-course-select"
+                value={bulkCourseCode}
+                onChange={(e) => {
+                  const nextCode = e.target.value;
+                  setBulkCourseCode(nextCode);
+                  const found = courses.find((c) => c.course_code === nextCode);
+                  if (found?.enrollment_scope) {
+                    setBulkScope(found.enrollment_scope);
+                  }
+                }}
+                className={INPUT_CLASS}
+              >
+                <option value="">-- Pilih Course --</option>
+                {courses.map((c) => (
+                  <option key={c.course_code} value={c.course_code}>
+                    {c.title} ({c.course_code}) · {c.category === 'Pilihan' ? 'Opsional' : 'Mandatory'}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <TargetStudentSelector
+              scope={bulkScope}
+              onScopeChange={setBulkScope}
+              selectedNpks={bulkTargetNpks}
+              onSelectedNpksChange={setBulkTargetNpks}
+              disabled={bulkBusy}
+            />
+
+            <div className="flex justify-end">
+              <Button type="submit" variant="primary" disabled={bulkBusy || !bulkCourseCode}>
+                {bulkBusy ? 'Menyimpan…' : 'Simpan & Terapkan Enrollment'}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
       {canRecommend && (
@@ -435,7 +521,7 @@ export default function EnrollmentsPage() {
       >
         <DataTable
           columns={[
-            { key: 'student', label: 'Student', className: 'w-[240px] min-w-[240px]' },
+            { key: 'student', label: 'Student', className: 'w-[300px] min-w-[300px]' },
             { key: 'course', label: 'Course' },
             { key: 'source', label: 'Sumber Permintaan' },
             { key: 'status', label: 'Status' },
@@ -493,27 +579,25 @@ export default function EnrollmentsPage() {
               </td>
               <td className="text-right">
                 {canDecide && request.status === 'pending' ? (
-                  <div className="ml-auto grid w-[190px] grid-cols-2 gap-1.5">
+                  <div className="inline-flex items-center justify-end gap-1.5">
                     <Button
                       size="xs"
                       variant="success"
                       disabled={busy}
+                      title="Setujui permintaan"
+                      aria-label={`Setujui ${request.student_name}`}
                       icon={<Check className="size-3.5" />}
                       onClick={() => decide(request, 'approved')}
-                      className="w-full justify-center"
-                    >
-                      Setujui
-                    </Button>
+                    />
                     <Button
                       size="xs"
                       variant="danger"
                       disabled={busy}
+                      title="Tolak permintaan"
+                      aria-label={`Tolak ${request.student_name}`}
                       icon={<X className="size-3.5" />}
                       onClick={() => decide(request, 'rejected')}
-                      className="w-full justify-center"
-                    >
-                      Tolak
-                    </Button>
+                    />
                   </div>
                 ) : (
                   <span className="text-xs text-muted">

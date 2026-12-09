@@ -45,11 +45,7 @@ export default function LoginPage({ onLogin }) {
       {/* Left Image Panel / Branding Area (Identical to Native LMS Student) */}
       <div className="hidden lg:flex flex-col w-full lg:flex-1 bg-[#0b0e14] relative overflow-hidden min-h-[600px] lg:min-h-[100dvh]">
         {/* Background Image */}
-        <div
-          className="absolute inset-0 bg-cover bg-left bg-no-repeat z-0 opacity-100"
-          style={{ backgroundImage: `url('${import.meta.env.BASE_URL}assets/img/login/DX_LMS_M_Login.png')` }}
-        />
-
+     #
         {/* Premium Dark Overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-[#0b0e14]/95 from-[20%] via-[#0b0e14]/70 to-[#0b0e14]/10 z-10" />
 
@@ -60,11 +56,7 @@ export default function LoginPage({ onLogin }) {
             <div className="flex items-center gap-4 mb-6">
               {/* Logo */}
               <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
-                <img
-                  src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
-                  alt="Logo DENSO"
-                  className="size-full object-contain"
-                />
+               #
               </div>
               {/* Title */}
               <h2 className="text-2xl lg:text-3xl font-bold text-white tracking-tight leading-tight">
@@ -126,11 +118,7 @@ export default function LoginPage({ onLogin }) {
       <div className="flex-1 w-full flex flex-col justify-center items-center p-8 bg-white dark:bg-slate-950 py-16 lg:py-8 transition-colors">
         {/* Logo */}
         <div className="text-center mb-8">
-          <img
-            src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
-            alt="Logo DENSO"
-            className="mx-auto mb-3 size-20 rounded-2xl bg-white object-contain shadow-sm ring-1 ring-black/5 p-2"
-          />
+       #
           <div className="font-sans text-[11px] font-medium text-slate-500 dark:text-slate-400 tracking-[0.15em] mt-1">
             LEARNING MANAGEMENT SYSTEM
           </div>

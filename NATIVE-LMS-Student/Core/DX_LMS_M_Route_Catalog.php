@@ -10,6 +10,8 @@ function studentRouteCatalog(): array
     return [
         '/student' => 'DX_LMS_T_Student_Dashboard@index',
         '/student/courses' => 'DX_LMS_M_Student_Course@index',
+        '/student/catalog' => 'DX_LMS_M_Student_Course@catalog',
+        '/student/course/enroll' => 'DX_LMS_M_Student_Course@enroll',
         '/student/courses/filters' => 'DX_LMS_M_Student_Filters@index',
         '/student/riwayat' => 'DX_LMS_T_Student_Riwayat@index',
         '/student/nilai' => 'DX_LMS_T_Student_Nilai@index',
