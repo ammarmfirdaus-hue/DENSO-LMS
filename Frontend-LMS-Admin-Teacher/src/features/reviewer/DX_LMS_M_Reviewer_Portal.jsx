@@ -17,6 +17,7 @@ import {
 import { api, fetchApi } from '../../api/client';
 import Pagination, { usePagination } from '../../components/Pagination';
 import StatusBadge from '../../components/StatusBadge';
+import SearchableSelect from '../../components/SearchableSelect';
 import showAlert from '../../utils/alert';
 import { resolveQuizImageUrl } from '../quizzes/PostTestEditor';
 
@@ -345,13 +346,13 @@ export default function ReviewerPortalPage() {
   const quiz = overview?.quiz;
 
   return (
-    <div className="min-h-dvh overflow-x-clip bg-surface text-on-surface">
+    <div className="min-h-dvh flex flex-col overflow-x-clip bg-surface text-on-surface">
       <header className="dls-shell-chrome sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/10 bg-[#10141a]/92 px-4 text-white backdrop-blur-md sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <img
-            src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
+            src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
             alt="DENSO"
-            className="size-8 shrink-0 rounded-md bg-white p-0.5 object-contain"
+            className="size-8 shrink-0 object-contain"
           />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-white">Portal Reviewer Course</p>
@@ -376,7 +377,7 @@ export default function ReviewerPortalPage() {
         </div>
       </header>
 
-      <main className="w-full max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
+      <main className="w-full max-w-none flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.05em] text-primary">VALIDASI COURSE TERPADU</p>
@@ -418,18 +419,24 @@ export default function ReviewerPortalPage() {
                   className="h-10 w-full rounded-md border border-outline bg-white pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
               </div>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                aria-label="Filter status course"
-                className="mt-2.5 h-10 w-full cursor-pointer rounded-md border border-outline bg-white px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-              >
-                <option value="pending_review">Perlu ditinjau</option>
-                <option value="all">Semua course</option>
-                <option value="approved">Disetujui</option>
-                <option value="revision_requested">Perlu revisi</option>
-                <option value="published">Terbit</option>
-              </select>
+              <div className="mt-2.5">
+                <SearchableSelect
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  title="Filter Status Course"
+                  placeholder="Perlu ditinjau"
+                  clearable={false}
+                  aria-label="Filter status course"
+                  className="h-10 w-full cursor-pointer rounded-md border border-outline bg-white px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  options={[
+                    { value: 'pending_review', label: 'Perlu ditinjau' },
+                    { value: 'all', label: 'Semua course' },
+                    { value: 'approved', label: 'Disetujui' },
+                    { value: 'revision_requested', label: 'Perlu revisi' },
+                    { value: 'published', label: 'Terbit' }
+                  ]}
+                />
+              </div>
             </div>
 
             <div className="divide-y divide-outline">
@@ -670,7 +677,12 @@ function PortalMessage({ title, message, loading = false }) {
         <img
           src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
           alt="DENSO"
-          className="mx-auto size-14 rounded-xl border border-outline bg-white p-1.5 object-contain"
+          className="mx-auto size-14 object-contain dark:hidden"
+        />
+        <img
+          src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
+          alt="DENSO"
+          className="mx-auto hidden size-14 object-contain dark:block"
         />
         <p className="mt-5 text-xs font-semibold uppercase tracking-[0.08em] text-primary">DENSO LMS · Portal Reviewer</p>
         <h1 className="mt-2 text-2xl font-bold text-on-surface">{title}</h1>

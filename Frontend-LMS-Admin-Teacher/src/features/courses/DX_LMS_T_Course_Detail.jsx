@@ -937,21 +937,18 @@ export default function CourseDetailPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {['draft', 'revision_requested'].includes(course.review_status || 'draft') && (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                disabled={busy}
-                icon={<Send className="size-3.5" />}
-                onClick={submitCourseForReview}
-              >
-                Ajukan Review Course
-              </Button>
-            )}
+          {(course.review_status || 'draft') !== 'published' && (
+            <div className="rounded-lg border border-outline/60 bg-surface-low/50 px-3.5 py-2.5 text-xs text-muted dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+              {course.review_status === 'approved'
+                ? 'Course sudah disetujui Reviewer dan siap dipublikasikan ke Student.'
+                : course.review_status === 'pending_review'
+                  ? 'Course sedang ditinjau oleh Reviewer (materi, soal, quiz, dan post test). Publikasi terbuka setelah Reviewer menyetujui.'
+                  : 'Lengkapi materi, soal, quiz, dan post test terlebih dahulu, lalu kirim ke Reviewer untuk mendapatkan izin publikasi.'}
+            </div>
+          )}
 
-            {canPublishMaterial && (course.review_status || 'draft') !== 'published' && (
+          {canPublishMaterial && (course.review_status || 'draft') === 'approved' && (
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button
                 type="button"
                 variant="success"
@@ -962,10 +959,10 @@ export default function CourseDetailPage() {
               >
                 Terbitkan Course ke Student
               </Button>
-            )}
-          </div>
+            </div>
+          )}
 
-          {canSendToReviewer && (course.review_status || 'draft') !== 'published' && (
+          {(canSendToReviewer || hasPermission(user, 'courses.create')) && !['published', 'approved'].includes(course.review_status || 'draft') && (
             <form onSubmit={sendCourseToReviewer} className="grid gap-3 border-t border-outline/40 pt-3 md:grid-cols-3 dark:border-slate-800">
               <SearchableSelect
                 title="Pilih Reviewer Course"
@@ -983,7 +980,7 @@ export default function CourseDetailPage() {
                 className={INPUT_CLASS}
               />
               <Button type="submit" variant="indigo" size="sm" disabled={busy || !selectedReviewerEmail} icon={<Send className="size-3.5" />}>
-                Kirim Course ke Reviewer
+                Minta Persetujuan Reviewer
               </Button>
             </form>
           )}
@@ -1007,6 +1004,7 @@ export default function CourseDetailPage() {
           onScopeChange={setEnrollmentScope}
           selectedNpks={targetStudentNpks}
           onSelectedNpksChange={setTargetStudentNpks}
+          storageKey={`dls_draft_course_target_${publicId || legacyId}`}
           disabled={busy}
         />
       </Card>
@@ -1100,7 +1098,6 @@ export default function CourseDetailPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge status={session.status} dot />
                       {(canSubmitMaterial || canManageSessions) && (
                         isPretest ? (
                           <Button
@@ -1454,7 +1451,7 @@ export default function CourseDetailPage() {
             ? `Kembalikan "${rejectingSubmission.title}" ke pengaju dengan catatan revisi.`
             : undefined
         }
-        maxWidth="max-w-md"
+        maxWidth="lg"
       >
         <form onSubmit={handleAdminReject} className="space-y-4">
           <div>
@@ -1560,6 +1557,11 @@ function MaterialRow({
             <p className="font-semibold text-on-surface">{material.title}</p>
             <span className="rounded-md bg-surface-low px-2 py-0.5 text-[11px] font-semibold uppercase text-muted dark:bg-slate-800 dark:text-slate-300">
               {material.material_type}
+            </span>
+            <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+              {Number(material.min_read_minutes ?? 1) > 0
+                ? `${Number(material.min_read_minutes ?? 1)} menit baca`
+                : 'Tanpa timer'}
             </span>
           </div>
 

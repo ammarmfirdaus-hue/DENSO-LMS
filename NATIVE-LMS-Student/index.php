@@ -48,9 +48,7 @@ foreach ($routes as $path => $action) $router->add($path, $action);
 
 $route = $_GET['route'] ?? '/';
 if (!is_string($route) || $route === '' || strlen($route) > 160 || !preg_match('/^\/[a-zA-Z0-9_\-\/]*$/', $route)) {
-    http_response_code(404);
-    echo '404 — Halaman Tidak Ditemukan';
-    exit;
+    renderStudentErrorPage(404);
 }
 if (isset($routes[$route])) requireStudent();
 $router->dispatch($route);

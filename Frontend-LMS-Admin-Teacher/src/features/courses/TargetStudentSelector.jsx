@@ -1,20 +1,71 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CheckSquare, Search, Square, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, FileText, Sparkles, Trash2, Users, X } from 'lucide-react';
 import { api } from '../../api/client';
 
 /**
- * Pemilih target peserta course: All (semua student aktif) atau Specific (pilihan NPK tertentu).
+ * Memecah teks dokumen menjadi daftar entri per baris (mendukung newline, koma, atau titik koma).
+ */
+function parseEntries(text) {
+  const rawLines = String(text || '').split(/\r?\n/);
+  const entries = [];
+  rawLines.forEach((rawLine, lineIdx) => {
+    const parts = rawLine.split(/[,;]+/);
+    parts.forEach((part) => {
+      const value = part.trim();
+      if (value) {
+        entries.push({
+          lineNumber: lineIdx + 1,
+          value
+        });
+      }
+    });
+  });
+  return entries;
+}
+
+/**
+ * Pemilih target peserta course: All (semua student aktif) atau Specific (ketik bulk seperti dokumen).
  */
 export default function TargetStudentSelector({
   scope = 'all',
   onScopeChange,
   selectedNpks = [],
   onSelectedNpksChange,
+  bulkText: controlledBulkText,
+  onBulkTextChange,
+  storageKey = '',
   disabled = false
 }) {
   const [students, setStudents] = useState([]);
-  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
+  const [internalBulkText, setInternalBulkText] = useState(() => {
+    if (!storageKey || typeof window === 'undefined') return '';
+    try {
+      return window.localStorage.getItem(storageKey) || '';
+    } catch {
+      return '';
+    }
+  });
+  const isBulkControlled = controlledBulkText !== undefined && typeof onBulkTextChange === 'function';
+  const bulkText = isBulkControlled ? controlledBulkText : internalBulkText;
+  const setBulkText = (nextVal) => {
+    if (isBulkControlled) {
+      onBulkTextChange(nextVal);
+      return;
+    }
+    setInternalBulkText(nextVal);
+    if (storageKey && typeof window !== 'undefined') {
+      try {
+        if (nextVal) window.localStorage.setItem(storageKey, nextVal);
+        else window.localStorage.removeItem(storageKey);
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+  const [activeLineIndex, setActiveLineIndex] = useState(0);
+  const dirtyRef = useRef(Boolean(bulkText));
+  const textareaRef = useRef(null);
 
   useEffect(() => {
     if (scope !== 'specific' || students.length > 0) return;
@@ -25,36 +76,163 @@ export default function TargetStudentSelector({
       .finally(() => setLoading(false));
   }, [scope, students.length]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return students;
-    return students.filter(
-      (s) =>
-        String(s.npk || '').toLowerCase().includes(q) ||
-        String(s.fullname || '').toLowerCase().includes(q)
-    );
-  }, [students, search]);
+  useEffect(() => {
+    if (scope !== 'specific') return;
+    if (!dirtyRef.current && bulkText === '' && selectedNpks.length > 0) {
+      setBulkText(selectedNpks.join('\n'));
+    }
+  }, [scope, selectedNpks, bulkText]);
 
-  const selectedSet = useMemo(() => new Set(selectedNpks), [selectedNpks]);
+  const studentLookup = useMemo(() => {
+    const byNpk = new Map();
+    const byName = new Map();
+    students.forEach((s) => {
+      const npkKey = String(s.npk || '').trim().toLowerCase();
+      const nameKey = String(s.fullname || '').trim().toLowerCase();
+      if (npkKey) byNpk.set(npkKey, s);
+      if (nameKey) byName.set(nameKey, s);
+    });
+    return { byNpk, byName };
+  }, [students]);
 
-  function toggleStudent(npk) {
-    if (disabled) return;
-    const next = new Set(selectedSet);
-    if (next.has(npk)) next.delete(npk);
-    else next.add(npk);
-    onSelectedNpksChange?.(Array.from(next));
+  const analysis = useMemo(() => {
+    const entries = parseEntries(bulkText);
+    const seenNpks = new Set();
+    const validStudents = [];
+    const invalidEntries = [];
+    const duplicateEntries = [];
+
+    entries.forEach((entry) => {
+      const key = entry.value.toLowerCase();
+      const matched = studentLookup.byNpk.get(key) || studentLookup.byName.get(key) || null;
+      if (!matched) {
+        invalidEntries.push(entry);
+        return;
+      }
+      if (seenNpks.has(matched.npk)) {
+        duplicateEntries.push({ ...entry, student: matched });
+        return;
+      }
+      seenNpks.add(matched.npk);
+      validStudents.push({ ...entry, student: matched });
+    });
+
+    return {
+      totalEntries: entries.length,
+      validStudents,
+      validNpks: validStudents.map((v) => v.student.npk),
+      invalidEntries,
+      duplicateEntries
+    };
+  }, [bulkText, studentLookup]);
+
+  // Jika user mengetik sebelum daftar student selesai dimuat, sinkronkan begitu data student tersedia.
+  useEffect(() => {
+    if (scope !== 'specific' || loading || students.length === 0 || !dirtyRef.current) return;
+    const sameLength = analysis.validNpks.length === selectedNpks.length;
+    const sameOrder = sameLength && analysis.validNpks.every((npk, idx) => npk === selectedNpks[idx]);
+    if (!sameOrder) {
+      onSelectedNpksChange?.(analysis.validNpks);
+    }
+  }, [scope, loading, students.length, analysis.validNpks, selectedNpks, onSelectedNpksChange]);
+
+  const activeLineQuery = useMemo(() => {
+    const lines = bulkText.split(/\r?\n/);
+    const current = (lines[activeLineIndex] ?? '').trim();
+    if (!current || current.includes(',') || current.includes(';')) return '';
+    const key = current.toLowerCase();
+    if (studentLookup.byNpk.has(key) || studentLookup.byName.has(key)) return '';
+    return current;
+  }, [bulkText, activeLineIndex, studentLookup]);
+
+  const lineSuggestions = useMemo(() => {
+    if (!activeLineQuery || students.length === 0) return [];
+    const q = activeLineQuery.toLowerCase();
+    const selectedSet = new Set(analysis.validNpks);
+    return students
+      .filter((s) => {
+        if (selectedSet.has(s.npk)) return false;
+        const npk = String(s.npk || '').toLowerCase();
+        const name = String(s.fullname || '').toLowerCase();
+        return npk.includes(q) || name.includes(q);
+      })
+      .slice(0, 5);
+  }, [activeLineQuery, students, analysis.validNpks]);
+
+  function syncTextAndSelection(nextText) {
+    dirtyRef.current = true;
+    setBulkText(nextText);
+    if (students.length === 0) return;
+
+    const entries = parseEntries(nextText);
+    const seen = new Set();
+    const nextNpks = [];
+    entries.forEach((entry) => {
+      const key = entry.value.toLowerCase();
+      const matched = studentLookup.byNpk.get(key) || studentLookup.byName.get(key);
+      if (matched && !seen.has(matched.npk)) {
+        seen.add(matched.npk);
+        nextNpks.push(matched.npk);
+      }
+    });
+    onSelectedNpksChange?.(nextNpks);
   }
 
-  function selectAllFiltered() {
+  function updateCursorLine(target) {
+    if (!target) return;
+    const pos = target.selectionStart ?? 0;
+    const lineIdx = target.value.slice(0, pos).split(/\r?\n/).length - 1;
+    setActiveLineIndex(lineIdx);
+  }
+
+  function handleSuggestionPick(student) {
     if (disabled) return;
-    const next = new Set(selectedSet);
-    filtered.forEach((s) => next.add(s.npk));
-    onSelectedNpksChange?.(Array.from(next));
+    const lines = bulkText.split(/\r?\n/);
+    lines[activeLineIndex] = student.npk;
+    if (activeLineIndex === lines.length - 1) {
+      lines.push('');
+    }
+    const nextText = lines.join('\n');
+    syncTextAndSelection(nextText);
+    setActiveLineIndex(activeLineIndex + 1);
+    textareaRef.current?.focus();
+  }
+
+  function removeStudentByNpk(npk) {
+    if (disabled) return;
+    const targetStudent = studentLookup.byNpk.get(String(npk).toLowerCase());
+    const targetName = String(targetStudent?.fullname || '').trim().toLowerCase();
+    const targetNpk = String(npk).trim().toLowerCase();
+
+    const filteredLines = bulkText
+      .split(/\r?\n/)
+      .map((line) => {
+        const parts = line
+          .split(/[,;]+/)
+          .map((p) => p.trim())
+          .filter((p) => {
+            if (!p) return false;
+            const low = p.toLowerCase();
+            return low !== targetNpk && (!targetName || low !== targetName);
+          });
+        return parts.join(', ');
+      })
+      .filter((line) => line.length > 0);
+
+    syncTextAndSelection(filteredLines.join('\n'));
+  }
+
+  function cleanInvalidAndDuplicates() {
+    if (disabled) return;
+    syncTextAndSelection(analysis.validNpks.join('\n'));
   }
 
   function clearAll() {
     if (disabled) return;
+    dirtyRef.current = true;
+    setBulkText('');
     onSelectedNpksChange?.([]);
+    textareaRef.current?.focus();
   }
 
   return (
@@ -69,6 +247,7 @@ export default function TargetStudentSelector({
         <div className="flex rounded-lg border border-outline/70 bg-surface-lowest p-0.5 dark:border-slate-700 dark:bg-slate-900">
           <button
             type="button"
+            data-dls-action-ignore="true"
             disabled={disabled}
             onClick={() => onScopeChange?.('all')}
             className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition ${
@@ -81,6 +260,7 @@ export default function TargetStudentSelector({
           </button>
           <button
             type="button"
+            data-dls-action-ignore="true"
             disabled={disabled}
             onClick={() => onScopeChange?.('specific')}
             className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition ${
@@ -97,77 +277,176 @@ export default function TargetStudentSelector({
       <p className="text-xs text-muted dark:text-slate-400">
         {scope === 'all'
           ? 'Seluruh akun student aktif (termasuk student baru) otomatis terdaftar pada course ini setelah dipublikasikan.'
-          : `Hanya student yang dipilih (${selectedNpks.length} terpilih) yang otomatis didaftarkan pada course ini.`}
+          : `Ketik atau tempel NPK / nama lengkap student per baris seperti dokumen (${selectedNpks.length} student terdeteksi).`}
       </p>
 
       {scope === 'specific' && (
-        <div className="space-y-2 pt-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari NPK atau nama student..."
-                className="h-9 w-full rounded-md border border-outline bg-surface-lowest pl-8 pr-3 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
+        <div className="space-y-2.5 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant dark:text-slate-300">
+              <FileText className="size-3.5 text-primary" />
+              Daftar NPK / Nama Lengkap (1 student per baris)
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {(analysis.invalidEntries.length > 0 || analysis.duplicateEntries.length > 0) && (
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  disabled={disabled}
+                  onClick={cleanInvalidAndDuplicates}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-500/20 dark:text-amber-300"
+                >
+                  <Sparkles className="size-3" />
+                  <span>Rapikan Baris Valid</span>
+                </button>
+              )}
+              {bulkText.trim().length > 0 && (
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  disabled={disabled}
+                  onClick={clearAll}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-outline bg-surface-lowest px-2.5 py-1 text-[11px] font-semibold text-muted transition hover:border-red-400 hover:text-red-600 dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <Trash2 className="size-3" />
+                  <span>Reset</span>
+                </button>
+              )}
             </div>
-            <button
-              type="button"
-              disabled={disabled || loading}
-              onClick={selectAllFiltered}
-              className="cursor-pointer rounded-md border border-outline bg-surface-lowest px-2.5 py-1.5 text-xs font-semibold text-on-surface hover:border-primary/50 hover:text-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-            >
-              Pilih Semua
-            </button>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={clearAll}
-              className="cursor-pointer rounded-md border border-outline bg-surface-lowest px-2.5 py-1.5 text-xs font-semibold text-muted hover:text-red-600 dark:border-slate-700 dark:bg-slate-900"
-            >
-              Reset
-            </button>
           </div>
 
-          <div className="max-h-48 overflow-y-auto rounded-lg border border-outline/60 bg-surface-lowest divide-y divide-outline/40 dark:border-slate-700 dark:bg-slate-950/60 dark:divide-slate-800">
-            {loading ? (
-              <p className="p-3 text-center text-xs text-muted">Memuat daftar student...</p>
-            ) : filtered.length === 0 ? (
-              <p className="p-3 text-center text-xs text-muted">Tidak ada student yang cocok.</p>
-            ) : (
-              filtered.map((s) => {
-                const checked = selectedSet.has(s.npk);
-                return (
-                  <button
-                    key={s.npk}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => toggleStudent(s.npk)}
-                    className={`flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-xs transition ${
-                      checked
-                        ? 'bg-primary/5 text-on-surface dark:bg-primary/15 dark:text-white'
-                        : 'text-on-surface-variant hover:bg-surface-low dark:text-slate-300 dark:hover:bg-slate-900'
-                    }`}
-                  >
-                    <span>
-                      <strong className="font-semibold">{s.fullname}</strong>{' '}
-                      <span className="text-muted">({s.npk})</span>
+          <textarea
+            ref={textareaRef}
+            rows={5}
+            disabled={disabled}
+            value={bulkText}
+            onChange={(e) => {
+              updateCursorLine(e.target);
+              syncTextAndSelection(e.target.value);
+            }}
+            onClick={(e) => updateCursorLine(e.target)}
+            onKeyUp={(e) => updateCursorLine(e.target)}
+            placeholder={'Contoh ketik per baris:\n400001\n400002\nDina Rahmawati'}
+            className={`w-full rounded-lg border bg-surface-lowest px-3 py-2.5 font-mono text-xs leading-relaxed text-on-surface outline-none transition dark:bg-slate-900 dark:text-slate-100 ${
+              analysis.invalidEntries.length > 0
+                ? 'border-amber-500/80 focus:border-amber-600'
+                : analysis.validStudents.length > 0
+                  ? 'border-emerald-500/70 focus:border-emerald-600'
+                  : 'border-outline focus:border-primary dark:border-slate-700'
+            }`}
+          />
+
+          {lineSuggestions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-outline/60 bg-surface-lowest px-2.5 py-2 dark:border-slate-700 dark:bg-slate-950/60">
+              <span className="text-[11px] font-medium text-muted">
+                Saran untuk &ldquo;{activeLineQuery}&rdquo;:
+              </span>
+              {lineSuggestions.map((s) => (
+                <button
+                  key={s.npk}
+                  type="button"
+                  data-dls-action-ignore="true"
+                  disabled={disabled}
+                  onClick={() => handleSuggestionPick(s)}
+                  className="cursor-pointer rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary transition hover:bg-primary hover:text-white"
+                >
+                  {s.fullname} ({s.npk})
+                </button>
+              ))}
+            </div>
+          )}
+
+          {loading ? (
+            <p className="text-xs text-muted">Memuat daftar student aktif untuk validasi otomatis...</p>
+          ) : (
+            <div className="space-y-2">
+              {analysis.totalEntries > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="size-3" />
+                    {analysis.validStudents.length} Valid
+                  </span>
+                  {analysis.invalidEntries.length > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2.5 py-0.5 text-red-700 dark:text-red-300">
+                      <AlertCircle className="size-3" />
+                      {analysis.invalidEntries.length} Tidak Ditemukan
                     </span>
-                    {checked ? (
-                      <CheckSquare className="size-4 shrink-0 text-primary" />
-                    ) : (
-                      <Square className="size-4 shrink-0 text-muted" />
+                  )}
+                  {analysis.duplicateEntries.length > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-amber-700 dark:text-amber-300">
+                      <AlertCircle className="size-3" />
+                      {analysis.duplicateEntries.length} Duplikat
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {analysis.invalidEntries.length > 0 && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300"
+                >
+                  <p className="font-semibold">
+                    NPK atau nama tidak ditemukan pada daftar student aktif:
+                  </p>
+                  <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                    {analysis.invalidEntries.slice(0, 6).map((item, idx) => (
+                      <li key={`${item.lineNumber}-${item.value}-${idx}`}>
+                        Baris {item.lineNumber}: <span className="font-mono font-semibold">{item.value}</span>
+                      </li>
+                    ))}
+                    {analysis.invalidEntries.length > 6 && (
+                      <li>...dan {analysis.invalidEntries.length - 6} baris lainnya.</li>
                     )}
-                  </button>
-                );
-              })
-            )}
-          </div>
+                  </ul>
+                </div>
+              )}
+
+              {analysis.duplicateEntries.length > 0 && (
+                <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                  <AlertCircle className="size-3.5 shrink-0" />
+                  <span>
+                    Duplikat terdeteksi (otomatis digabung):{' '}
+                    {analysis.duplicateEntries
+                      .map((d) => `Baris ${d.lineNumber} (${d.student.npk})`)
+                      .join(', ')}
+                  </span>
+                </p>
+              )}
+
+              {analysis.validStudents.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {analysis.validStudents.map(({ student }) => (
+                    <span
+                      key={student.npk}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-on-surface dark:border-primary/40 dark:bg-primary/20 dark:text-slate-100"
+                    >
+                      <span>
+                        <strong>{student.fullname}</strong>{' '}
+                        <span className="font-mono text-muted dark:text-slate-300">({student.npk})</span>
+                      </span>
+                      <button
+                        type="button"
+                        data-dls-action-ignore="true"
+                        disabled={disabled}
+                        onClick={() => removeStudentByNpk(student.npk)}
+                        aria-label={`Hapus ${student.fullname}`}
+                        className="grid size-4 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-red-500/15 hover:text-red-600 disabled:opacity-50"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  Belum ada student valid terdeteksi. Ketik minimal 1 NPK atau nama lengkap student yang aktif.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
-

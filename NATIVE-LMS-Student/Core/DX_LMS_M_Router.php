@@ -118,18 +118,17 @@ class DX_LMS_M_Router
                         $controllerObj->$method();
                         return;
                     } else {
-                        die("Metode $method tidak ditemukan pada kelas $controller.");
+                        renderStudentErrorPage(500);
                     }
                 } else {
-                    die("Kelas $controller tidak ditemukan di dalam file $controllerFile.");
+                    renderStudentErrorPage(500);
                 }
             } else {
-                die("File Controller untuk kelas $controller tidak ditemukan di seluruh direktori.");
+                renderStudentErrorPage(500);
             }
         } else {
             /** Menangani rute yang tidak ditemukan (Kesalahan 404). */
-            http_response_code(404);
-            echo '404 — Halaman Tidak Ditemukan';
+            renderStudentErrorPage(404);
         }
     }
 }

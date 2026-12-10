@@ -26,6 +26,7 @@ function studentRouteCatalog(): array
         '/student/forum/new' => 'DX_LMS_T_Student_Forum_New@index',
         '/student/riwayat/detail' => 'DX_LMS_T_Student_Riwayat_Detail@index',
         '/student/learning' => 'DX_LMS_T_Student_Learning@index',
+        '/student/learning/heartbeat' => 'DX_LMS_T_Student_Learning@heartbeat',
         '/student/quiz' => 'DX_LMS_T_Student_Quiz@index',
     ];
 }

@@ -65,6 +65,7 @@ export default function SubmitMaterialModal({
   const [creatingSession, setCreatingSession] = useState(false);
 
   const [title, setTitle] = useState('');
+  const [minReadMinutes, setMinReadMinutes] = useState(1);
   const [type, setType] = useState('text');
   const [videoSource, setVideoSource] = useState('url');
   const [htmlContent, setHtmlContent] = useState('');
@@ -260,6 +261,7 @@ export default function SubmitMaterialModal({
       formData.set('title', trimmedTitle);
       formData.set('type', resolvedType);
       formData.set('content', finalContent);
+      formData.set('minReadMinutes', String(Math.max(0, Math.min(180, Number(minReadMinutes || 0)))));
       formData.set('sortOrder', '0');
       if (needsFile && file) {
         formData.set('file', file);
@@ -280,6 +282,7 @@ export default function SubmitMaterialModal({
 
       if (continueAdding || keepOpenAfterSave) {
         setTitle('');
+        setMinReadMinutes(1);
         setHtmlContent('');
         setUrlInput('');
         setFile(null);
@@ -490,21 +493,40 @@ export default function SubmitMaterialModal({
           </div>
           )}
 
-          {/* Judul Materi */}
-          <div>
-            <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-              Judul Materi Pembelajaran <span className="text-primary">*</span>
-            </label>
-            <input
-              ref={titleInputRef}
-              type="text"
-              required
-              maxLength={200}
-              placeholder="Contoh: Pengenalan Standar Kualitas 5S di Area Produksi"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3.5 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
+          {/* Judul Materi & Durasi Baca Minimum */}
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
+                Judul Materi Pembelajaran <span className="text-primary">*</span>
+              </label>
+              <input
+                ref={titleInputRef}
+                type="text"
+                required
+                maxLength={200}
+                placeholder="Contoh: Pengenalan Standar Kualitas 5S di Area Produksi"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3.5 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
+                Waktu Baca &amp; Pahami (Menit)
+              </label>
+              <input
+                type="number"
+                name="minReadMinutes"
+                min={0}
+                max={180}
+                value={minReadMinutes}
+                onChange={(e) => setMinReadMinutes(e.target.value)}
+                className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3.5 text-sm font-semibold tabular-nums text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+              <p className="mt-1 text-[11px] text-muted">
+                Durasi wajib sebelum tombol Tandai Selesai aktif (0 = tanpa batas).
+              </p>
+            </div>
           </div>
 
           {/* Pilihan Tipe Materi */}

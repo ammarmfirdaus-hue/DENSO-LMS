@@ -176,14 +176,68 @@ if (!function_exists('formatMonthYear')) {
                         <label class="block text-xs font-semibold text-on-surface-variant mb-1">Email *</label>
                         <input type="email" name="email" required maxlength="254" value="<?= e((string) ($p['email'] ?? '')) ?>" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
                     </div>
+                    <?php
+                    $currentDept = (string) ($p['department'] ?? '');
+                    $currentPos = (string) ($p['position'] ?? '');
+                    $deptNames = array_column($orgDepartments ?? [], 'name');
+                    $posItems = $orgPositions ?? [];
+                    ?>
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">Departemen *</label>
-                        <input type="text" name="department" required maxlength="120" value="<?= e((string) ($p['department'] ?? '')) ?>" placeholder="Contoh: Production / QA / HRD" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                        <label for="studentDepartmentSelect" class="block text-xs font-semibold text-on-surface-variant mb-1">Departemen *</label>
+                        <select id="studentDepartmentSelect" name="department" required class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                            <option value="">— Pilih Departemen —</option>
+                            <?php if ($currentDept !== '' && !in_array($currentDept, $deptNames, true)): ?>
+                            <option value="<?= e($currentDept) ?>" selected><?= e($currentDept) ?></option>
+                            <?php endif; ?>
+                            <?php foreach ($orgDepartments ?? [] as $deptRow): ?>
+                            <option value="<?= e((string) $deptRow['name']) ?>" <?= $currentDept === (string) $deptRow['name'] ? 'selected' : '' ?>>
+                                <?= e((string) $deptRow['name']) ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">Jabatan / Posisi *</label>
-                        <input type="text" name="position" required maxlength="120" value="<?= e((string) ($p['position'] ?? '')) ?>" placeholder="Contoh: Operator / Leader / Staff" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                        <label for="studentPositionSelect" class="block text-xs font-semibold text-on-surface-variant mb-1">Jabatan / Posisi *</label>
+                        <select id="studentPositionSelect" name="position" required class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                            <option value="">— Pilih Jabatan / Posisi —</option>
+                            <?php
+                            $posNames = array_column($posItems, 'name');
+                            if ($currentPos !== '' && !in_array($currentPos, $posNames, true)):
+                            ?>
+                            <option value="<?= e($currentPos) ?>" selected><?= e($currentPos) ?></option>
+                            <?php endif; ?>
+                            <?php foreach ($posItems as $posRow): ?>
+                            <option value="<?= e((string) $posRow['name']) ?>"
+                                    data-dept="<?= e((string) ($posRow['department_name'] ?? '')) ?>"
+                                    <?= $currentPos === (string) $posRow['name'] ? 'selected' : '' ?>>
+                                <?= e((string) $posRow['name']) ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
+                    <script>
+                        (function () {
+                            var deptSel = document.getElementById('studentDepartmentSelect');
+                            var posSel = document.getElementById('studentPositionSelect');
+                            if (!deptSel || !posSel) return;
+                            function filterPositions() {
+                                var chosenDept = deptSel.value;
+                                var seen = {};
+                                Array.prototype.forEach.call(posSel.options, function (opt, idx) {
+                                    if (idx === 0) return;
+                                    var optDept = opt.getAttribute('data-dept') || '';
+                                    var isSelected = opt.value === posSel.value;
+                                    var allowed = !chosenDept || optDept === '' || optDept === chosenDept || isSelected;
+                                    if (allowed && seen[opt.value]) allowed = false;
+                                    if (allowed) seen[opt.value] = true;
+                                    opt.hidden = !allowed;
+                                    opt.disabled = !allowed;
+                                });
+                            }
+                            deptSel.addEventListener('change', filterPositions);
+                            filterPositions();
+                        })();
+                    </script>
                     <div class="sm:col-span-2 flex justify-end">
                         <button type="submit" class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-white hover:bg-primary/90">
                             <span class="material-symbols-outlined text-[18px]">save</span>

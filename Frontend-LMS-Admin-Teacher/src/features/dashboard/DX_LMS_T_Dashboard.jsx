@@ -127,7 +127,7 @@ export default function DashboardPage() {
   const sessionDelta = computeSeriesDelta(sp.activeSessions);
 
   const pipeline = analytics?.materialPipeline || {};
-  const pipelinePendingTotal = Number(pipeline.pending_admin || 0) + Number(pipeline.pending_review || 0);
+  const pipelinePendingTotal = Number(pipeline.pending_review || 0);
 
   const quickActions = [
     hasPermission(user, 'materials.view') && {
@@ -350,11 +350,11 @@ export default function DashboardPage() {
         </Card>
 
         <Card
-          title="Alur Persetujuan Materi"
-          subtitle="Distribusi status pengajuan materi oleh trainer ke admin dan reviewer."
+          title="Alur Persetujuan Course"
+          subtitle="Distribusi status persetujuan course oleh admin/trainer ke reviewer."
           action={
             <Link
-              to="/materials"
+              to="/courses"
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
             >
               <span>Kelola</span>
@@ -364,7 +364,7 @@ export default function DashboardPage() {
           footer={
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                <strong className="font-semibold text-on-surface">{pipelinePendingTotal}</strong> materi menunggu tindakan
+                <strong className="font-semibold text-on-surface">{pipelinePendingTotal}</strong> course menunggu persetujuan reviewer
               </span>
               {s.pendingEnrollmentRequests > 0 && (
                 <Link to="/enrollments" className="font-semibold text-primary hover:underline">

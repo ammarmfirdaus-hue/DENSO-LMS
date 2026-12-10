@@ -47,6 +47,10 @@ $cThumb = (string) ($c['thumbnail'] ?? '');
         <div class="fd-chip fd-chip-success absolute top-[12px] right-[12px] shadow-sm">
             <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>Selesai
         </div>
+        <?php elseif ($hasAccess && $cStatus === 'belum_dimulai'): ?>
+        <div class="fd-chip fd-chip-success absolute top-[12px] right-[12px] shadow-sm">
+            <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">new_releases</span>Course Baru
+        </div>
         <?php endif; ?>
         <div class="fd-chip absolute bottom-[12px] right-[12px] bg-white/95 text-[#181824] shadow-sm">
             <span class="material-symbols-outlined text-[#DC2626]" style="font-size:15px;">menu_book</span>
@@ -92,7 +96,7 @@ $cThumb = (string) ($c['thumbnail'] ?? '');
             <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
             <input type="hidden" name="course_code" value="<?= e((string) ($c['id'] ?? '')) ?>">
             <input type="hidden" name="public_id" value="<?= e($publicCourseId) ?>">
-            <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#DC2626] px-4 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#B91C1C] cursor-pointer">
+            <button type="submit" data-dls-action-ignore="true" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#DC2626] px-4 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#B91C1C] cursor-pointer">
                 <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">add_circle</span>Daftar Sekarang
             </button>
         </form>

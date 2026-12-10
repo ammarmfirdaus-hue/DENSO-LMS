@@ -35,6 +35,25 @@ services:
     entrypoint: ["/bin/sh", "/init/init-sqlserver.sh"]
     restart: "no"
 
+  mysql:
+    image: mariadb:11
+    container_name: denso-lms-mysql
+    environment:
+      MARIADB_ROOT_PASSWORD: "${STUDENT_DB_PASSWORD:-root123}"
+      MARIADB_DATABASE: "${STUDENT_DB_NAME:-dls_student}"
+    ports:
+      - "127.0.0.1:3308:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/dls_student_init.sql:/docker-entrypoint-initdb.d/01-dls_student.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
   backend:
     build:
       context: ./Backend-LMS-Admin-Teacher
@@ -47,12 +66,15 @@ services:
     environment:
       HOST: "0.0.0.0"
       DB_SERVER: "sqlserver"
-      STUDENT_DB_HOST: "host.docker.internal"
+      STUDENT_DB_HOST: "mysql"
+      STUDENT_DB_PORT: "3306"
     depends_on:
       sqlserver:
         condition: service_healthy
       sqlserver-init:
         condition: service_completed_successfully
+      mysql:
+        condition: service_healthy
     volumes:
       - ./Backend-LMS-Admin-Teacher/.env:/app/Backend-LMS-Admin-Teacher/.env:ro
       - ./Backend-LMS-Admin-Teacher/uploads:/app/Backend-LMS-Admin-Teacher/uploads
@@ -66,10 +88,15 @@ services:
     container_name: denso-lms-frontend
     ports:
       - "5173:5173"
+    environment:
+      VITE_API_PROXY_TARGET: "http://backend:3001"
     depends_on:
       - backend
     volumes:
       - ./Frontend-LMS-Admin-Teacher/.env:/app/Frontend-LMS-Admin-Teacher/.env:ro
+      - ./Frontend-LMS-Admin-Teacher/src:/app/Frontend-LMS-Admin-Teacher/src
+      - ./Frontend-LMS-Admin-Teacher/public:/app/Frontend-LMS-Admin-Teacher/public
+      - ./Frontend-LMS-Admin-Teacher/index.html:/app/Frontend-LMS-Admin-Teacher/index.html
     restart: unless-stopped
 
   student:
@@ -82,13 +109,18 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      DB_HOST: "host.docker.internal"
+      DB_HOST: "mysql"
+      DB_PORT: "3306"
       SSO_INTERNAL_API_URL: "http://backend:3001/api/v1"
     depends_on:
-      - backend
+      backend:
+        condition: service_started
+      mysql:
+        condition: service_healthy
     volumes:
       - ./NATIVE-LMS-Student/.env:/app/NATIVE-LMS-Student/.env:ro
     restart: unless-stopped
 
 volumes:
   sqlserver_data:
+  mysql_data:

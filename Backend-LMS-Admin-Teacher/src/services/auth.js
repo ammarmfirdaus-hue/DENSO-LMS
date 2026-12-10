@@ -23,8 +23,7 @@ async function login(npk, password, options = {}) {
   }
   const claims = { sub: user.employee_npk, role: user.role, name: user.fullname };
   if (user.role === 'student') claims.student_id = user.student_id;
-  const isStudent = user.role === 'student';
-  const ttl = options.rememberMe ? (isStudent ? '3d' : '30d') : env.JWT_TTL;
+  const ttl = options.rememberMe ? '30d' : env.JWT_TTL;
   const token = issueToken(claims, ttl);
   return { token, user: { npk: user.employee_npk, name: user.fullname, email: user.email, role: user.role } };
 }
@@ -55,13 +54,12 @@ function setSsoCookie(res, token, options = {}) {
   const { iat: _iat, exp: _exp, aud: _aud, iss: _iss, ...claims } = decoded || {};
   const teacherStudyMode = claims.mode === 'teacher_student' && claims.source_role === 'teacher';
   const rememberMe = Boolean(options.rememberMe) && !teacherStudyMode;
-  const isStudent = claims.role === 'student';
   const maxAge = teacherStudyMode
     ? 30 * 60 * 1000
     : rememberMe
-      ? (isStudent ? 3 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000)
+      ? 30 * 24 * 60 * 60 * 1000
       : 8 * 60 * 60 * 1000;
-  const expiresIn = teacherStudyMode ? '30m' : rememberMe ? (isStudent ? '3d' : '30d') : '8h';
+  const expiresIn = teacherStudyMode ? '30m' : rememberMe ? '30d' : '8h';
   const sessionToken = jwt.sign(claims, env.JWT_SECRET, {
     algorithm: 'HS256', expiresIn, issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
   });

@@ -5,12 +5,14 @@ import {
   GraduationCap,
   Mail,
   Presentation,
+  RotateCcw,
   ShieldCheck,
   UserPlus
 } from 'lucide-react';
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router-dom';
 import { api } from '../../api/client';
 import { hasPermission } from '../../utils/access-control';
+import usePersistentDraft from '../../hooks/usePersistentDraft';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
 import PageHeader from '../../components/PageHeader';
@@ -57,12 +59,27 @@ const ROLE_COLOR = {
   purple: 'border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/40 dark:text-purple-300'
 };
 
+const CREATE_USER_DRAFT_KEY = 'dls_draft_create_user_v1';
+
+function createInitialUserDraft() {
+  return {
+    npk: '',
+    fullname: '',
+    email: '',
+    selectedRole: 'student',
+    sendEmail: false
+  };
+}
+
 export default function CreateUserPage() {
   const user = useOutletContext();
   const navigate = useNavigate();
   const canManageUsers = hasPermission(user, 'users.manage');
-  const [selectedRole, setSelectedRole] = useState('student');
-  const [sendEmail, setSendEmail] = useState(false);
+  const [draft, setDraft, clearDraft, hasSavedDraft] = usePersistentDraft(
+    CREATE_USER_DRAFT_KEY,
+    createInitialUserDraft
+  );
+  const { npk, fullname, email, selectedRole, sendEmail } = draft;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -105,6 +122,7 @@ export default function CreateUserPage() {
           `Akun untuk ${values.fullname} berhasil dibuat.`
         );
       }
+      clearDraft();
       navigate('/users#users-list');
     } catch (e) {
       setError(e.message || 'Terjadi kesalahan saat membuat pengguna.');
@@ -121,13 +139,26 @@ export default function CreateUserPage() {
         title="Tambah Pengguna Baru"
         description="Buat akun Student, Teacher, Admin, atau Reviewer dari satu halaman yang ringkas."
         actions={
-          <Link
-            to="/users"
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-outline bg-surface-lowest px-4 text-sm font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary"
-          >
-            <ArrowLeft className="size-4" />
-            Kembali ke Pengguna
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasSavedDraft && (
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                onClick={clearDraft}
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-muted transition hover:border-red-400 hover:text-red-600 dark:border-slate-700 dark:bg-slate-900"
+              >
+                <RotateCcw className="size-3.5" />
+                Reset Draft
+              </button>
+            )}
+            <Link
+              to="/users"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-outline bg-surface-lowest px-4 text-sm font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary"
+            >
+              <ArrowLeft className="size-4" />
+              Kembali ke Pengguna
+            </Link>
+          </div>
         }
       />
 
@@ -154,6 +185,8 @@ export default function CreateUserPage() {
                 maxLength="50"
                 inputMode="text"
                 autoComplete="username"
+                value={npk}
+                onChange={(e) => setDraft({ npk: e.target.value })}
                 placeholder="Contoh: DLS-EMP-001"
                 className={`${FIELD_CLASS} mt-1.5`}
               />
@@ -165,6 +198,8 @@ export default function CreateUserPage() {
                 name="fullname"
                 maxLength="150"
                 autoComplete="name"
+                value={fullname}
+                onChange={(e) => setDraft({ fullname: e.target.value })}
                 placeholder="Nama pengguna"
                 className={`${FIELD_CLASS} mt-1.5`}
               />
@@ -177,6 +212,8 @@ export default function CreateUserPage() {
                 name="email"
                 maxLength="254"
                 autoComplete="email"
+                value={email}
+                onChange={(e) => setDraft({ email: e.target.value })}
                 placeholder="nama@perusahaan.com"
                 className={`${FIELD_CLASS} mt-1.5`}
               />
@@ -218,7 +255,7 @@ export default function CreateUserPage() {
                       name="role"
                       value={value}
                       checked={selected}
-                      onChange={() => setSelectedRole(value)}
+                      onChange={() => setDraft({ selectedRole: value })}
                       className="sr-only"
                     />
                     <Icon className={`size-5 shrink-0 ${selected ? 'text-primary' : 'text-muted'}`} />
@@ -237,7 +274,7 @@ export default function CreateUserPage() {
               type="checkbox"
               name="sendEmail"
               checked={sendEmail}
-              onChange={(event) => setSendEmail(event.target.checked)}
+              onChange={(event) => setDraft({ sendEmail: event.target.checked })}
               className="mt-0.5 size-4 rounded accent-primary"
             />
             <span>

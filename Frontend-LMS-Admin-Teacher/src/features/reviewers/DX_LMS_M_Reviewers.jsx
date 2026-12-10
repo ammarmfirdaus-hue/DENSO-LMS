@@ -1199,7 +1199,7 @@ export default function ReviewersPage() {
         onClose={() => setViewingReviewer(null)}
         title="Detail Reviewer"
         subtitle="Informasi akun dan riwayat peninjauan materi reviewer."
-        maxWidth="lg"
+        maxWidth="2xl"
       >
         {viewingReviewer && (
           <div className="space-y-5">

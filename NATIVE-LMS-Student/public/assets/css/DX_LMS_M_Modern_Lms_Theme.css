@@ -131,7 +131,7 @@ body.dls-app-shell .fd-h3 {
         background: var(--lms-surface);
         padding: 22px 20px 24px 16px;
         gap: 18px;
-        z-index: 40;
+        z-index: 45;
     }
 }
 

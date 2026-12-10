@@ -69,7 +69,7 @@ router.get('/', requirePermission('grades.view'), async (req, res, next) => {
     const studentPool = getStudentManagementPool();
     if (studentPool && result.recordset.length) {
       try {
-        const [stuRows] = await studentPool.query('SELECT npk,fullname,department,avatar_path FROM student_accounts');
+        const [stuRows] = await studentPool.query('SELECT npk,fullname,department,position_name,avatar_path FROM student_accounts');
         studentMap = new Map(stuRows.map(s => [s.npk, s]));
         const [quizRows] = await studentPool.query('SELECT c.course_code,q.passing_score FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id');
         passingMap = new Map(quizRows.map(q => [q.course_code, Number(q.passing_score ?? 75)]));
@@ -90,6 +90,7 @@ router.get('/', requirePermission('grades.view'), async (req, res, next) => {
         category: row.category || 'Wajib',
         student_name: stu?.fullname || row.student_npk,
         department: stu?.department || '',
+        position: stu?.position_name || '',
         student_avatar: stu?.avatar_path || null,
         passing_score: passingScore,
         pass_status: passStatus

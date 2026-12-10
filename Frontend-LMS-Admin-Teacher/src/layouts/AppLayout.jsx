@@ -92,7 +92,7 @@ export default function AppLayout({ user: initialUser, onLogout }) {
     : (ROUTE_TITLES.find(([prefix]) => prefix === pathname)?.[1] || 'Dashboard');
 
   useEffect(() => {
-    document.title = `${pageTitle} | ## LMS`;
+    document.title = `${pageTitle} | DENSO LMS`;
   }, [pageTitle]);
 
   async function enterStudentMode() {
@@ -285,7 +285,7 @@ export default function AppLayout({ user: initialUser, onLogout }) {
 
       <div className={`min-h-screen flex flex-col transition-[padding] duration-200 ease-in-out ${desktopCollapsed ? 'lg:pl-16' : 'lg:pl-64'}`}>
         {/* Sticky 64px Dark Frosted Application Header (design.md shell) */}
-        <header className="dls-shell-chrome sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/10 bg-[#10141a]/92 px-4 text-white backdrop-blur-md">
+        <header className="dls-shell-chrome sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/10 bg-[#10141a]/92 px-4 text-white backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"

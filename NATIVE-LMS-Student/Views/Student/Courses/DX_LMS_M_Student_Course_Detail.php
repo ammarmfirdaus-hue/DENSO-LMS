@@ -140,13 +140,6 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                 </a>
                 <a href="?route=/student/course/detail&id=<?= e(
                     $coursePublicId,
-                ) ?>&tab=riwayat" class="dls-course-tab flex-1 py-[10px] px-[14px] text-center text-[14px] rounded-full whitespace-nowrap transition-all <?= $tab === 'riwayat'
-    ? 'is-active bg-[#DC2626] text-white font-semibold'
-    : 'text-[#525252] hover:text-[#171717]' ?>">
-                    <span class="truncate">Riwayat</span>
-                </a>
-                <a href="?route=/student/course/detail&id=<?= e(
-                    $coursePublicId,
                 ) ?>&tab=capaian" class="dls-course-tab flex-1 py-[10px] px-[14px] text-center text-[14px] rounded-full whitespace-nowrap transition-all <?= $tab === 'capaian'
     ? 'is-active bg-[#DC2626] text-white font-semibold'
     : 'text-[#525252] hover:text-[#171717]' ?>">
@@ -207,14 +200,16 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                             $icon = 'image';
                         }
                         ?>
-                        <a href="<?= !$isLockedMat
-                            ? '?route=/student/learning&id=' .
-                                e($coursePublicId) .
-                                '&session_id=' .
-                                rawurlencode(publicSessionId($session['id'])) .
-                                '&material_index=' .
-                                $mIndex
-                            : 'javascript:void(0)' ?>" class="fd-list-row <?= $isCurrentMat ? 'is-selected' : '' ?> <?= $isLockedMat ? 'opacity-45 cursor-not-allowed' : '' ?>">
+                        <?php if ($isLockedMat): ?>
+                        <div aria-disabled="true" class="fd-list-row opacity-45 cursor-not-allowed select-none">
+                        <?php else: ?>
+                        <a href="<?= '?route=/student/learning&id=' .
+                            e($coursePublicId) .
+                            '&session_id=' .
+                            rawurlencode(publicSessionId($session['id'])) .
+                            '&material_index=' .
+                            $mIndex ?>" class="fd-list-row <?= $isCurrentMat ? 'is-selected' : '' ?>">
+                        <?php endif; ?>
                             <div class="fd-list-thumb <?= $isLockedMat
                                 ? 'bg-[#F5F5F5] text-[#737373]'
                                 : ($isDoneMat ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF2F2] text-[#DC2626]') ?>">
@@ -231,7 +226,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                             <?php else: ?>
                             <span class="material-symbols-outlined text-[#737373] text-[18px] shrink-0">lock</span>
                             <?php endif; ?>
-                        </a>
+                        <?= $isLockedMat ? '</div>' : '</a>' ?>
                         <?php endforeach; ?>
                     </div>
 
@@ -249,322 +244,6 @@ $all_sessions_completed = $all_sessions_completed ?? false;
             </div>
         </div>
 
-        <?php
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            elseif ($tab === 'riwayat'): ?>
-        <!-- Content Area: Riwayat (FoodDash Borderless Cards) -->
-        <div class="p-[18px] sm:p-[24px] flex flex-col gap-[18px] mt-[6px] pb-8 animate-fade-in-up">
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 class="fd-h2 text-[#171717]">Riwayat Aktivitas &amp; Evaluasi</h2>
-                    <p class="fd-body text-[#525252]">Log komprehensif perjalanan pembelajaran Anda di course ini.</p>
-                </div>
-            </div>
-
-            <?php
-            $activities = [];
-            $assessments = [];
-
-            if (!empty($course['sessions'])) {
-                foreach ($course['sessions'] as $session) {
-                    if (!empty($session['materials'])) {
-                        foreach ($session['materials'] as $mat) {
-                            if ($mat['status'] === 'selesai') {
-                                $matDate = date(
-                                    'Y-m-d H:i:s',
-                                    strtotime(
-                                        '-' . rand(1, 48) . ' hours',
-                                        strtotime($course['last_accessed'] ?? date('Y-m-d H:i:s')),
-                                    ),
-                                );
-                                $activities[] = [
-                                    'title' => 'Menyelesaikan Materi: ' . $mat['title'],
-                                    'desc' => $session['title'],
-                                    'date' => $matDate,
-                                    'icon' =>
-                                        $mat['type'] === 'video'
-                                            ? 'play_circle'
-                                            : ($mat['type'] === 'pdf'
-                                                ? 'picture_as_pdf'
-                                                : 'article'),
-                                    'dot_class' => 'bg-[#16A34A]',
-                                ];
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (!empty($course['quiz']['history'])) {
-                $assessments['quiz'] = $course['quiz']['history'];
-                foreach ($course['quiz']['history'] as $h) {
-                    $activities[] = [
-                        'title' => 'Mengerjakan Quiz Course',
-                        'desc' => 'Percobaan ' . $h['attempt'],
-                        'date' => $h['date'],
-                        'icon' => 'quiz',
-                        'dot_class' => 'bg-[#DC2626]',
-                    ];
-                }
-            }
-
-            if (!empty($course['final_assessment']['history'])) {
-                $assessments['final'] = $course['final_assessment']['history'];
-                foreach ($course['final_assessment']['history'] as $h) {
-                    $activities[] = [
-                        'title' => 'Mengerjakan Final Assessment',
-                        'desc' => 'Percobaan ' . $h['attempt'],
-                        'date' => $h['date'],
-                        'icon' => 'military_tech',
-                        'dot_class' => 'bg-[#EA580C]',
-                    ];
-                }
-            }
-
-            usort($activities, function ($a, $b) {
-                return strtotime($b['date']) - strtotime($a['date']);
-            });
-            ?>
-
-            <!-- 1. Aktivitas Student -->
-            <section class="fd-card rounded-[12px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08)] overflow-hidden">
-                <button type="button" onclick="toggleAccordion('riwayat-aktivitas')" class="w-full flex items-center justify-between p-[18px] text-left hover:bg-[#FAFAFA] transition-colors duration-200 gap-[12px]">
-                    <div class="flex flex-wrap items-center gap-[10px] min-w-0">
-                        <span class="inline-flex shrink-0 items-center justify-center text-[#2563EB]">
-                            <span class="material-symbols-outlined text-[24px]" style="font-variation-settings: 'FILL' 1;">timeline</span>
-                        </span>
-                        <span class="fd-h3 text-[#171717]">1. Aktivitas</span>
-                        <span class="fd-chip fd-chip-neutral text-[11px]"><?= count($activities) ?> aktivitas</span>
-                    </div>
-                    <span class="material-symbols-outlined text-[#737373] transition-transform duration-300 shrink-0 rotate-[-90deg]" id="riwayat-aktivitas-chevron">expand_more</span>
-                </button>
-                <div id="riwayat-aktivitas" class="accordion-body" style="display: none;">
-                    <div class="px-[18px] pb-[18px] border-t border-[#F5F5F5] pt-[18px]">
-                        <?php if (empty($activities)): ?>
-                        <div class="text-center py-6 text-[#737373]">
-                            <span class="material-symbols-outlined text-4xl mb-2 opacity-50">history</span>
-                            <p class="fd-body">Belum ada aktivitas yang tercatat.</p>
-                        </div>
-                        <?php else: ?>
-                        <div class="relative pl-6" id="riwayat-aktivitas-list">
-                            <div class="absolute left-[11px] top-4 bottom-4 w-[2px] bg-[#E5E5E5]"></div>
-                            <?php foreach ($activities as $idx => $act): ?>
-                            <div class="relative mb-5 last:mb-0 riwayat-item <?= $idx >= 5 ? 'riwayat-hidden' : '' ?>" <?= $idx >= 5 ? 'style="display:none;"' : '' ?>>
-                                <div class="absolute -left-6 top-1.5 w-[10px] h-[10px] rounded-full <?= e($act['dot_class'] ?? 'bg-[#DC2626]') ?> ring-4 ring-white"></div>
-                                <div class="ml-4 flex flex-col">
-                                    <p class="text-[14px] font-semibold text-[#171717] leading-tight"><?= e($act['title']) ?></p>
-                                    <p class="text-[13px] text-[#525252] mt-0.5"><?= e($act['desc']) ?></p>
-                                    <span class="fd-mono text-[11px] text-[#737373] flex items-center gap-1 mt-1">
-                                        <span class="material-symbols-outlined text-[13px]">schedule</span>
-                                        <?= date('d M Y, H:i', strtotime($act['date'])) ?>
-                                    </span>
-                                </div>
-                            </div>
-                            <?php endforeach; ?>
-                        </div>
-                        <?php if (count($activities) > 5): ?>
-                        <button type="button" onclick="toggleShowAll('riwayat-aktivitas-list', this)" class="fd-btn fd-btn-secondary fd-btn-md mt-[18px] w-full rounded-full">
-                            <span class="material-symbols-outlined text-[18px]">unfold_more</span>
-                            <span class="btn-text">Tampilkan Semua (<?= count($activities) - 5 ?> lainnya)</span>
-                        </button>
-                        <?php endif; ?>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </section>
-
-            <!-- 2. Riwayat Quiz dan Assessment -->
-            <section class="fd-card rounded-[12px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08)] overflow-hidden">
-                <button type="button" onclick="toggleAccordion('riwayat-qa')" class="w-full flex items-center justify-between p-[18px] text-left hover:bg-[#FAFAFA] transition-colors duration-200 gap-[12px]">
-                    <div class="flex flex-wrap items-center gap-[10px] min-w-0">
-                        <span class="inline-flex shrink-0 items-center justify-center text-[#DC2626]">
-                            <span class="material-symbols-outlined text-[24px]" style="font-variation-settings: 'FILL' 1;">military_tech</span>
-                        </span>
-                        <span class="fd-h3 text-[#171717]">2. Quiz &amp; Assessment</span>
-                        <?php $qaCount = count($assessments['quiz'] ?? []) + count($assessments['final'] ?? []); ?>
-                        <span class="fd-chip fd-chip-neutral text-[11px]"><?= $qaCount ?> percobaan</span>
-                    </div>
-                    <span class="material-symbols-outlined text-[#737373] transition-transform duration-300 shrink-0 rotate-[-90deg]" id="riwayat-qa-chevron">expand_more</span>
-                </button>
-                <div id="riwayat-qa" class="accordion-body" style="display: none;">
-                    <div class="px-[18px] pb-[18px] border-t border-[#F5F5F5] pt-[18px]">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-[18px]">
-                            <!-- Quiz Course -->
-                            <div class="rounded-[12px] bg-[#FAFAFA] p-[16px]">
-                                <h4 class="fd-h4 text-[#171717] mb-[12px] pb-[8px] border-b border-[#E5E5E5]">Quiz Course</h4>
-                                <?php if (empty($assessments['quiz'])): ?>
-                                <p class="text-[13px] text-[#737373] py-2">Belum ada riwayat Quiz Course.</p>
-                                <?php else: ?>
-                                <div class="flex flex-col gap-[8px]" id="riwayat-quiz-list">
-                                    <?php foreach ($assessments['quiz'] as $qIdx => $h): ?>
-                                    <div class="bg-white rounded-[10px] p-[12px] flex justify-between items-center shadow-[0_1px_2px_rgba(0,0,0,0.05)] riwayat-item <?= $qIdx >= 5 ? 'riwayat-hidden' : '' ?>" <?= $qIdx >= 5 ? 'style="display:none;"' : '' ?>>
-                                        <div class="flex items-center gap-[10px]">
-                                            <span class="flex shrink-0 items-center justify-center text-[#DC2626]">
-                                                <span class="material-symbols-outlined text-[20px]">quiz</span>
-                                            </span>
-                                            <div>
-                                                <p class="text-[13px] font-semibold text-[#171717]">Percobaan <?= e((string) $h['attempt']) ?></p>
-                                                <p class="fd-mono text-[#737373] text-[11px] mt-0.5"><?= date('d M Y, H:i', strtotime($h['date'])) ?></p>
-                                            </div>
-                                        </div>
-                                        <div class="text-right flex items-center gap-3">
-                                            <?php
-                                            $_s = $h['score'] ?? $h['nilai'];
-                                            $_sc = $_s >= 75 ? 'text-[#16A34A]' : ($_s >= 50 ? 'text-[#D97706]' : 'text-[#EF4444]');
-                                            ?>
-                                            <span class="fd-mono text-[16px] font-bold <?= $_sc ?>"><?= e((string) $_s) ?></span>
-                                        </div>
-                                    </div>
-                                    <?php endforeach; ?>
-                                </div>
-                                <?php if (count($assessments['quiz']) > 5): ?>
-                                <button type="button" onclick="toggleShowAll('riwayat-quiz-list', this)" class="fd-btn fd-btn-secondary fd-btn-sm mt-[12px] w-full rounded-full">
-                                    <span class="material-symbols-outlined text-[16px]">unfold_more</span>
-                                    <span class="btn-text">Tampilkan Semua (<?= count($assessments['quiz']) - 5 ?> lainnya)</span>
-                                </button>
-                                <?php endif; ?>
-                                <?php endif; ?>
-                            </div>
-
-                            <!-- Final Assessment -->
-                            <div class="rounded-[12px] bg-[#FAFAFA] p-[16px]">
-                                <h4 class="fd-h4 text-[#171717] mb-[12px] pb-[8px] border-b border-[#E5E5E5]">Final Assessment</h4>
-                                <?php if (empty($assessments['final'])): ?>
-                                <p class="text-[13px] text-[#737373] py-2">Belum ada riwayat Final Assessment.</p>
-                                <?php else: ?>
-                                <div class="flex flex-col gap-[8px]" id="riwayat-final-list">
-                                    <?php foreach ($assessments['final'] as $fIdx => $h): ?>
-                                    <?php
-                                    $val = $h['score'] ?? $h['nilai'];
-                                    $isPassed = $val >= 75;
-                                    $_sc2 = $val >= 75 ? 'text-[#16A34A]' : ($val >= 50 ? 'text-[#D97706]' : 'text-[#EF4444]');
-                                    ?>
-                                    <div class="bg-white rounded-[10px] p-[12px] flex justify-between items-center shadow-[0_1px_2px_rgba(0,0,0,0.05)] riwayat-item <?= $fIdx >= 5 ? 'riwayat-hidden' : '' ?>" <?= $fIdx >= 5 ? 'style="display:none;"' : '' ?>>
-                                        <div class="flex items-center gap-[10px]">
-                                            <span class="flex shrink-0 items-center justify-center <?= $isPassed ? 'text-[#16A34A]' : 'text-[#EF4444]' ?>">
-                                                <span class="material-symbols-outlined text-[20px]"><?= $isPassed ? 'check_circle' : 'cancel' ?></span>
-                                            </span>
-                                            <div>
-                                                <p class="text-[13px] font-semibold text-[#171717]">Percobaan <?= e((string) $h['attempt']) ?></p>
-                                                <p class="fd-mono text-[#737373] text-[11px] mt-0.5"><?= date('d M Y, H:i', strtotime($h['date'])) ?></p>
-                                            </div>
-                                        </div>
-                                        <div class="text-right flex items-center gap-2">
-                                            <span class="fd-chip <?= $isPassed ? 'fd-chip-success' : 'fd-chip-error' ?> text-[10px]"><?= $isPassed ? 'Lulus' : 'Remedial' ?></span>
-                                            <span class="fd-mono text-[16px] font-bold <?= $_sc2 ?>"><?= e((string) $val) ?></span>
-                                        </div>
-                                    </div>
-                                    <?php endforeach; ?>
-                                </div>
-                                <?php if (count($assessments['final']) > 5): ?>
-                                <button type="button" onclick="toggleShowAll('riwayat-final-list', this)" class="fd-btn fd-btn-secondary fd-btn-sm mt-[12px] w-full rounded-full">
-                                    <span class="material-symbols-outlined text-[16px]">unfold_more</span>
-                                    <span class="btn-text">Tampilkan Semua (<?= count($assessments['final']) - 5 ?> lainnya)</span>
-                                </button>
-                                <?php endif; ?>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </div>
-
         <?php elseif ($tab === 'quiz'): ?>
         <!-- Content Area: Quiz (FoodDash Borderless White Cards & Semantic Status Chips) -->
         <div class="p-[18px] flex flex-col gap-[12px] mt-[6px]">
@@ -573,11 +252,11 @@ $all_sessions_completed = $all_sessions_completed ?? false;
             <?php $quizQuestionCount = (int) ($quiz['question_count'] ?? count($quiz['questions'] ?? [])); ?>
             <!-- Post Test (Tahap Akhir Course) -->
             <div class="fd-list rounded-[12px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08)] overflow-hidden w-full">
-                <a href="<?= $quiz['status'] !== 'terkunci'
-                    ? '?route=/student/quiz&id=' . e($coursePublicId) . '&type=quiz'
-                    : 'javascript:void(0)' ?>" class="fd-list-row w-full text-left <?= $quiz['status'] === 'terkunci'
-    ? 'opacity-50 cursor-not-allowed'
-    : 'is-selected' ?>">
+                <?php if ($quiz['status'] === 'terkunci'): ?>
+                <div aria-disabled="true" class="fd-list-row w-full text-left opacity-50 cursor-not-allowed select-none">
+                <?php else: ?>
+                <a href="?route=/student/quiz&id=<?= e($coursePublicId) ?>&type=quiz" class="fd-list-row w-full text-left is-selected">
+                <?php endif; ?>
                     <div class="fd-list-thumb <?= $quiz['status'] === 'terkunci'
                         ? 'bg-[#F5F5F5] text-[#737373]'
                         : ($quiz['status'] === 'selesai' ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF2F2] text-[#DC2626]') ?>">
@@ -612,7 +291,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                         <span class="fd-btn fd-btn-primary fd-btn-sm rounded-full">Mulai Post Test <span class="material-symbols-outlined text-[16px]">arrow_forward</span></span>
                         <?php endif; ?>
                     </div>
-                </a>
+                <?= $quiz['status'] === 'terkunci' ? '</div>' : '</a>' ?>
             </div>
             <?php else: ?>
             <div class="fd-card rounded-[12px] bg-white p-[24px] text-center text-[#525252]">
@@ -785,6 +464,61 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                             <p class="text-[12px] <?= $is100 ? 'text-[#16A34A]' : 'text-[#737373]' ?> mt-0.5 font-semibold"><?= $is100 ? 'Tuntas' : 'Belum Tuntas' ?></p>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <!-- Rincian Nilai Quiz / Post Test -->
+            <section class="flex flex-col gap-[12px]">
+                <h3 class="fd-h4 text-[#171717]">Rincian Nilai Quiz / Post Test</h3>
+                <div class="fd-card bg-white rounded-[12px] p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)]">
+                    <?php $quizHistory = is_array($quizInfo['history'] ?? null) ? $quizInfo['history'] : []; ?>
+                    <?php if (!empty($quizHistory)): ?>
+                    <div class="divide-y divide-[#F5F5F5]">
+                        <?php foreach ($quizHistory as $h): ?>
+                        <?php
+                        $val = (float) ($h['score'] ?? ($h['nilai'] ?? 0));
+                        $isPassed = $val >= $passingScore;
+                        $scClass = $isPassed ? 'text-[#16A34A]' : ($val >= 50 ? 'text-[#D97706]' : 'text-[#EF4444]');
+                        ?>
+                        <div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="material-symbols-outlined text-[20px] <?= $isPassed ? 'text-[#16A34A]' : 'text-[#EF4444]' ?>">
+                                    <?= $isPassed ? 'check_circle' : 'cancel' ?>
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-[13px] font-semibold text-[#171717]">Percobaan <?= e((string) ($h['attempt'] ?? 1)) ?></p>
+                                    <?php if (!empty($h['date'])): ?>
+                                    <p class="fd-mono text-[11px] text-[#737373] mt-0.5"><?= date('d M Y, H:i', strtotime((string) $h['date'])) ?></p>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="fd-chip <?= $isPassed ? 'fd-chip-success' : 'fd-chip-error' ?> text-[10px]"><?= $isPassed ? 'Lulus' : 'Remedial' ?></span>
+                                <span class="fd-mono text-[16px] font-bold <?= $scClass ?>"><?= e((string) $val) ?></span>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php elseif (($quizInfo['score'] ?? null) !== null || ($course['quiz_score'] ?? null) !== null): ?>
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <span class="material-symbols-outlined text-[22px] <?= $isFaLulus ? 'text-[#16A34A]' : 'text-[#D97706]' ?>">quiz</span>
+                            <div>
+                                <p class="text-[13.5px] font-semibold text-[#171717]"><?= e($quizInfo['title'] ?? 'Post Test Course') ?></p>
+                                <p class="text-[12px] text-[#737373]">Nilai minimum kelulusan: <?= e((string) $passingScore) ?></p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span class="fd-chip <?= $isFaLulus ? 'fd-chip-success' : 'fd-chip-error' ?> text-[11px]"><?= $isFaLulus ? 'Lulus' : 'Belum Lulus' ?></span>
+                            <span class="fd-mono text-[20px] font-bold <?= $scoreColorClass ?>"><?= e((string) $nilaiFa) ?></span>
+                        </div>
+                    </div>
+                    <?php else: ?>
+                    <div class="flex items-center justify-between gap-3">
+                        <p class="text-[13px] text-[#737373]">Belum ada nilai Quiz / Post Test untuk course ini.</p>
+                        <span class="fd-mono text-[14px] font-semibold text-[#737373]">—</span>
+                    </div>
+                    <?php endif; ?>
                 </div>
             </section>
 

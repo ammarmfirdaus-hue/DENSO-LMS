@@ -21,6 +21,7 @@ import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
 import Pagination, { usePagination } from '../../components/Pagination';
 import Modal from '../../components/Modal';
+import SearchableSelect from '../../components/SearchableSelect';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
 import { hasPermission } from '../../utils/access-control';
@@ -331,16 +332,20 @@ export default function QuizzesPage() {
                 className="h-10 w-full rounded-md border border-outline bg-surface-lowest pl-9 pr-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
-            <select
+            <SearchableSelect
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
+              title="Filter Status Quiz"
+              placeholder="Semua status"
+              clearable={false}
               aria-label="Filter status quiz"
-              className="h-10 rounded-md border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            >
-              <option value="all">Semua status</option>
-              <option value="published">Quiz Terbit</option>
-              <option value="draft">Draft / Belum Dibuat</option>
-            </select>
+              className="h-10 w-full cursor-pointer rounded-md border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface outline-none transition focus:border-primary sm:w-48 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              options={[
+                { value: 'all', label: 'Semua status' },
+                { value: 'published', label: 'Quiz Terbit' },
+                { value: 'draft', label: 'Draft / Belum Dibuat' }
+              ]}
+            />
             {isAdmin && selectedFilteredQuizzes.length > 0 && (
               <Button
                 variant="danger"
@@ -577,7 +582,7 @@ export default function QuizzesPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="quiz-editor-title"
-            className="dls-card-surface my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl shadow-2xl"
+            className="dls-card-surface my-auto flex max-h-[92dvh] min-h-[60vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-2xl"
           >
             <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-outline/40 bg-surface-low/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/60">
               <div className="min-w-0">
@@ -828,7 +833,7 @@ export default function QuizzesPage() {
             setViewingQuizDetails(null);
           }}
           title="Detail Quiz Course"
-          size="lg"
+          maxWidth="3xl"
         >
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-3 rounded-lg border border-outline/40 bg-surface-low p-4 dark:border-slate-800 dark:bg-slate-800/40">

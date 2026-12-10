@@ -158,6 +158,7 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
       ORDER BY CASE session_category WHEN 'pretest' THEN 1 WHEN 'modul' THEN 2 WHEN 'posttest' THEN 3 ELSE 2 END, sort_order, session_id`);
   const materialResult = await pool.request().input('id', sql.BigInt, courseId)
     .query(`SELECT m.material_id,m.session_id,m.title,m.material_type,m.content,m.file_path,
+      ISNULL(m.min_read_minutes, 1) AS min_read_minutes,
       COALESCE(m.original_file_name, ms.original_file_name) AS original_file_name,m.sort_order,m.created_at
       FROM dbo.course_materials m JOIN dbo.course_sessions s ON s.session_id=m.session_id
       LEFT JOIN dbo.material_submissions ms ON ms.published_material_id=m.material_id AND ms.status='published'
@@ -169,6 +170,7 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
       material_id: material.material_id,
       title: material.title,
       material_type: material.material_type,
+      min_read_minutes: Number(material.min_read_minutes ?? 1),
       content: material.content,
       sort_order: material.sort_order,
       created_at: material.created_at,
@@ -339,6 +341,31 @@ const courseInput = z.object({
   enrollmentScope: z.enum(['all', 'specific']).default('all'),
   targetStudentNpks: z.array(z.string().trim().min(1).max(50)).max(1000).optional().default([]),
   quiz: inlineQuizSchema
+});
+
+router.get('/next-code', requirePermission('courses.create'), async (_req, res, next) => {
+  try {
+    const result = await pool.request().query(`SELECT course_code FROM dbo.courses`);
+    const existing = new Set();
+    let maxSeq = 0;
+    for (const row of result.recordset) {
+      const code = String(row.course_code || '').trim().toUpperCase();
+      if (!code) continue;
+      existing.add(code);
+      const match = code.match(/-(\d+)$/);
+      if (match) {
+        const num = Number(match[1]);
+        if (Number.isFinite(num) && num > maxSeq) maxSeq = num;
+      }
+    }
+    let nextSeq = Math.max(maxSeq, result.recordset.length) + 1;
+    let candidate = `DX-CRS-${String(nextSeq).padStart(3, '0')}`;
+    while (existing.has(candidate)) {
+      nextSeq += 1;
+      candidate = `DX-CRS-${String(nextSeq).padStart(3, '0')}`;
+    }
+    res.json({ code: candidate, sequence: nextSeq });
+  } catch (error) { next(error); }
 });
 
 router.get('/reviewer/queue', requirePermission('materials.review'), async (req, res, next) => {
@@ -656,7 +683,7 @@ router.post('/:id/submit-review', requirePermission('courses.create', 'materials
   } catch (error) { next(error); }
 });
 
-router.post('/:id/send-to-reviewer', requirePermission('materials.send_to_reviewer'), async (req, res, next) => {
+router.post('/:id/send-to-reviewer', requirePermission('materials.send_to_reviewer', 'courses.create'), async (req, res, next) => {
   const id = parseCourseRouteId(req.params.id);
   const body = z.object({
     reviewerEmail: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
@@ -668,15 +695,23 @@ router.post('/:id/send-to-reviewer', requirePermission('materials.send_to_review
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
   const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
   try {
+    if (!(await courseAccess(id.data, req.user))) {
+      return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+    }
     const revRes = await pool.request().input('email', sql.NVarChar(254), body.data.reviewerEmail)
       .query(`SELECT TOP 1 employee_npk,fullname,email FROM dbo.employee_accounts WHERE LOWER(LTRIM(RTRIM(email)))=@email AND role='reviewer' AND status='active'`);
     const reviewer = revRes.recordset[0];
     if (!reviewer) return res.status(404).json({ error: { code: 'REVIEWER_NOT_FOUND', message: 'Akun reviewer aktif dengan email tersebut tidak ditemukan.' } });
 
     const cRes = await pool.request().input('id', sql.BigInt, id.data)
-      .query(`SELECT course_id,course_code,title FROM dbo.courses WHERE course_id=@id AND status='active'`);
+      .query(`SELECT c.course_id,c.course_code,c.title,
+        (SELECT COUNT(*) FROM dbo.course_materials m JOIN dbo.course_sessions s ON s.session_id=m.session_id WHERE s.course_id=c.course_id) AS material_count
+        FROM dbo.courses c WHERE c.course_id=@id AND c.status='active'`);
     const course = cRes.recordset[0];
     if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+    if (Number(course.material_count || 0) === 0) {
+      return res.status(400).json({ error: { code: 'EMPTY_COURSE', message: 'Isi minimal satu materi pada course sebelum meminta persetujuan reviewer.' } });
+    }
 
     await pool.request().input('id', sql.BigInt, id.data).input('rev', sql.VarChar(50), reviewer.employee_npk)
       .input('comment', sql.NVarChar(1000), body.data.adminComment || null)
@@ -763,6 +798,9 @@ router.post('/:id/publish', requirePermission('materials.publish', 'courses.crea
       .query(`SELECT course_id,course_code,enrollment_scope,review_status FROM dbo.courses WHERE course_id=@id AND status='active'`);
     const course = cRes.recordset[0];
     if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+    if ((course.review_status || 'draft') !== 'approved') {
+      return res.status(400).json({ error: { code: 'REVIEW_REQUIRED', message: 'Course harus disetujui oleh Reviewer terlebih dahulu sebelum dapat dipublikasikan.' } });
+    }
 
     await pool.request().input('id', sql.BigInt, id.data).input('by', sql.VarChar(50), req.user.sub)
       .query(`UPDATE dbo.courses SET review_status='published',published_at=SYSUTCDATETIME(),published_by=@by,updated_by=@by,updated_at=SYSUTCDATETIME() WHERE course_id=@id;
@@ -854,14 +892,15 @@ router.post('/sessions/:sessionId/materials', requirePermission('courses.manage_
     title: z.string().trim().min(2).max(200),
     type: z.enum(materialTypes),
     content: z.string().max(20000).optional().default(''),
-    sortOrder: z.coerce.number().int().min(0).max(10000).optional()
+    sortOrder: z.coerce.number().int().min(0).max(10000).optional(),
+    minReadMinutes: z.coerce.number().int().min(0).max(180).default(1)
   }).safeParse(req.body);
   if (!sessionId.success || !input.success) {
     cleanUploadedFile(req.file);
     return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Periksa judul, tipe, dan konten materi.' } });
   }
 
-  const { title, type, content } = input.data;
+  const { title, type, content, minReadMinutes } = input.data;
   const extension = req.file ? path.extname(req.file.filename).toLowerCase() : '';
   if (req.file) {
     try {
@@ -920,10 +959,11 @@ router.post('/sessions/:sessionId/materials', requirePermission('courses.manage_
       .input('content', sql.NVarChar(sql.MAX), content || null)
       .input('filePath', sql.NVarChar(500), req.file ? req.file.filename : null)
       .input('origName', sql.NVarChar(255), req.file ? req.file.originalname : null)
+      .input('minRead', sql.Int, minReadMinutes)
       .input('order', sql.Int, nextOrder)
-      .query(`INSERT INTO dbo.course_materials(session_id,title,material_type,content,file_path,original_file_name,sort_order)
-        OUTPUT INSERTED.material_id,INSERTED.session_id,INSERTED.title,INSERTED.material_type,INSERTED.sort_order
-        VALUES(@sid,@title,@type,@content,@filePath,@origName,@order)`);
+      .query(`INSERT INTO dbo.course_materials(session_id,title,material_type,content,file_path,original_file_name,min_read_minutes,sort_order)
+        OUTPUT INSERTED.material_id,INSERTED.session_id,INSERTED.title,INSERTED.material_type,INSERTED.min_read_minutes,INSERTED.sort_order
+        VALUES(@sid,@title,@type,@content,@filePath,@origName,@minRead,@order)`);
 
     if ((sess.review_status || 'published') === 'published') {
       await syncStudentNow().catch(() => {});
@@ -970,13 +1010,14 @@ router.put('/materials/:materialId', requirePermission('courses.manage_sessions'
   const input = z.object({
     title: z.string().trim().min(2).max(200),
     type: z.enum(materialTypes),
-    content: z.string().max(20000).optional().default('')
+    content: z.string().max(20000).optional().default(''),
+    minReadMinutes: z.coerce.number().int().min(0).max(180).default(1)
   }).safeParse(req.body);
   if (!materialId.success || !input.success) {
     cleanUploadedFile(req.file);
     return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Periksa judul, tipe, dan konten materi.' } });
   }
-  const { title, type, content } = input.data;
+  const { title, type, content, minReadMinutes } = input.data;
   const extension = req.file ? path.extname(req.file.filename).toLowerCase() : '';
   if (req.file) {
     try {
@@ -1012,7 +1053,8 @@ router.put('/materials/:materialId', requirePermission('courses.manage_sessions'
     await pool.request().input('mid', sql.BigInt, materialId.data).input('title', sql.NVarChar(200), title)
       .input('type', sql.VarChar(20), type).input('content', sql.NVarChar(sql.MAX), content || null)
       .input('filePath', sql.NVarChar(500), nextFilePath).input('origName', sql.NVarChar(255), nextOrigName)
-      .query(`UPDATE dbo.course_materials SET title=@title,material_type=@type,content=@content,file_path=@filePath,original_file_name=@origName WHERE material_id=@mid`);
+      .input('minRead', sql.Int, minReadMinutes)
+      .query(`UPDATE dbo.course_materials SET title=@title,material_type=@type,content=@content,file_path=@filePath,original_file_name=@origName,min_read_minutes=@minRead WHERE material_id=@mid`);
 
     if (req.file && existing.file_path && existing.file_path !== nextFilePath) {
       const oldPath = materialFileOnDisk(existing.file_path);

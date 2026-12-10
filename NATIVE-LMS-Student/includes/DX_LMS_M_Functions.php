@@ -209,3 +209,21 @@ function renderStatusBadge(string $status, ?string $label = null, bool $dot = fa
     $classes = trim('fd-chip ' . $chipClass . ' ' . $extraClass);
     return '<span class="' . e($classes) . '">' . $dotHtml . '<span>' . e($text) . '</span></span>';
 }
+
+/**
+ * Merender halaman error standar (401, 403, 404, 419, 429, 500, 503).
+ */
+function renderStudentErrorPage(int $statusCode = 404, string $title = '', string $message = ''): void
+{
+    http_response_code($statusCode);
+    $error_code = $statusCode;
+    $error_title = $title;
+    $error_message = $message;
+    $viewFile = APP_ROOT . '/Views/Errors/DX_LMS_M_Error_Page.php';
+    if (file_exists($viewFile)) {
+        include $viewFile;
+    } else {
+        echo htmlspecialchars((string) $statusCode, ENT_QUOTES, 'UTF-8') . ' — Terjadi Kesalahan';
+    }
+    exit;
+}

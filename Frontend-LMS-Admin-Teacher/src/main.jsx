@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import { api, authToken, initializeApiBase } from './api/client';
 import AppLayout from './layouts/AppLayout';
 import LoginPage from './features/auth/DX_LMS_M_Auth_Login';
+import ErrorPage, { ErrorBoundary } from './components/ErrorPage';
 const DashboardPage = React.lazy(() => import('./features/dashboard/DX_LMS_T_Dashboard'));
 const CoursesPage = React.lazy(() => import('./features/courses/DX_LMS_T_Courses'));
 const CreateCoursePage = React.lazy(() => import('./features/courses/CreateCoursePage'));
@@ -99,9 +100,12 @@ function Application() {
     return () => window.removeEventListener('focus', handleFocus);
   }, [session?.npk, isReviewerRoute]);
 
-  async function login(npk, password) {
+  async function login(npk, password, rememberMe = false) {
     await initializeApiBase();
-    const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ npk, password }) });
+    const result = await api('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ npk, password, rememberMe: Boolean(rememberMe) })
+    });
     if (result.user.role === 'student') {
       authToken.clear();
       window.location.assign(import.meta.env.VITE_STUDENT_APP_URL || 'http://127.0.0.1:8082');
@@ -126,7 +130,9 @@ function Application() {
       </React.Suspense>
     );
   }
-  if (!authReady) return <main className="grid min-h-dvh place-items-center bg-surface text-sm text-muted dark:bg-[#0f141c] dark:text-slate-400">Memeriksa sesi...</main>;
+  if (!authReady) {
+    return location.pathname === '/login' ? <LoginPage onLogin={login} /> : null;
+  }
   if (!session) return <Routes><Route path="/login" element={<LoginPage onLogin={login} />} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes>;
 
   const fallbackRoute = (() => {
@@ -179,7 +185,7 @@ function Application() {
           <Route path="settings/backup/restore" element={protect('settings.api', <BackupRestorePage />)} />
           <Route path="help" element={<Navigate to="/" replace />} />
           <Route path="locations" element={<Navigate to="/#denso-footer-map" replace />} />
-          <Route path="*" element={<Navigate to={fallbackRoute || '/'} replace />} />
+          <Route path="*" element={<ErrorPage status={404} />} />
         </Route>
       </Routes>
     </React.Suspense>
@@ -187,4 +193,13 @@ function Application() {
 }
 
 const routerBasename = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') || '/';
-createRoot(document.getElementById('root')).render(<React.StrictMode><BrowserRouter basename={routerBasename}><Application /></BrowserRouter><PwaInstallPrompt /></React.StrictMode>);
+createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <ErrorBoundary>
+      <BrowserRouter basename={routerBasename}>
+        <Application />
+      </BrowserRouter>
+    </ErrorBoundary>
+    <PwaInstallPrompt />
+  </React.StrictMode>
+);

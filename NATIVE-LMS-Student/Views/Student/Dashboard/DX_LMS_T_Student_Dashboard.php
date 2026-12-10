@@ -107,7 +107,7 @@ $courses = array_map(static function (array $course): array {
                 </a>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-1" id="course-results" data-api-course-list>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-1" id="course-results" data-api-course-list>
                 <?php
                 $card_context = 'dashboard';
                 foreach ($courses as $c):

@@ -28,8 +28,7 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
             exit();
         }
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf()) {
-            http_response_code(403);
-            exit('Permintaan tidak valid. Muat ulang halaman lalu coba kembali.');
+            renderStudentErrorPage(419, 'Sesi Halaman Kedaluwarsa', 'Permintaan tidak valid atau token keamanan telah kedaluwarsa. Muat ulang halaman lalu coba kembali.');
         }
         $courseCode = trim((string) ($_POST['course_code'] ?? ''));
         $publicId = trim((string) ($_POST['public_id'] ?? ''));
@@ -40,8 +39,7 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
         try {
             require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
             apiInstantEnrollOptionalCourse($courseCode, (int) ($_SESSION['student_id'] ?? 0));
-            $targetId = $publicId !== '' ? $publicId : publicCourseId($courseCode);
-            header('Location: ?route=/student/course/detail&id=' . rawurlencode($targetId) . '&enrolled=1', true, 303);
+            header('Location: ?route=/student/courses&enrolled=1', true, 303);
             exit();
         } catch (Throwable $error) {
             error_log('Instant optional enroll failed: ' . $error->getMessage());
@@ -63,18 +61,16 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
 
         $courses = array_values(
             array_filter($allCourses, static function ($c) use ($isCatalog) {
-                $cat = strtolower(trim((string) ($c['category'] ?? '')));
-                $isOptional = in_array($cat, ['pilihan', 'opsional', 'optional'], true);
                 $hasAccess = !empty($c['has_access']);
                 if ($isCatalog) {
-                    return $isOptional && !$hasAccess;
+                    return !$hasAccess;
                 }
                 return $hasAccess && ($c['status'] ?? '') !== 'selesai';
             }),
         );
 
         usort($courses, static function ($a, $b) {
-            $statusOrder = ['sedang_dipelajari' => 1, 'belum_dimulai' => 2];
+            $statusOrder = ['belum_dimulai' => 1, 'sedang_dipelajari' => 2];
             $orderA = $statusOrder[$a['status'] ?? ''] ?? 3;
             $orderB = $statusOrder[$b['status'] ?? ''] ?? 3;
             if ($orderA !== $orderB) {

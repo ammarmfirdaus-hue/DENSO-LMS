@@ -70,7 +70,9 @@ body.dls-app-shell main :is(p,li) { text-wrap: pretty; }
     box-shadow: 0 2px 12px rgba(24,42,58,.045) !important;
     backdrop-filter: none !important;
 }
-.dls-app-header-inner { min-height: 66px !important; }
+.dls-app-header-inner { height: 64px !important; min-height: 64px !important; padding-inline: 16px !important; }
+@media (min-width: 640px) { .dls-app-header-inner { padding-inline: 24px !important; } }
+@media (min-width: 1024px) { .dls-app-header-inner { padding-inline: 32px !important; } }
 .dls-header-title { color: var(--student-ink) !important; font-size: 15px !important; font-weight: 750 !important; }
 #topAppBar :is(.dls-header-back,.dls-header-notifications,.dls-desktop-sidebar-toggle) {
     border-radius: 12px !important;

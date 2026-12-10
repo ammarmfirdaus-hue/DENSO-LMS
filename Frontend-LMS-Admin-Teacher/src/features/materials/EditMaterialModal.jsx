@@ -130,7 +130,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="dls-card-surface max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl shadow-2xl">
+      <div className="dls-card-surface max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-2xl shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-outline/40 bg-surface-low/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/60">
           <div>
             <h3 className="text-lg font-bold text-on-surface">Edit Materi Pembelajaran</h3>
@@ -174,18 +174,34 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-on-surface-variant">
-                Judul Materi *
-              </label>
-              <input
-                name="title"
-                required
-                maxLength="200"
-                defaultValue={submission.title}
-                placeholder="Contoh: Pengenalan Safety DENSO"
-                className={FIELD_CLASS}
-              />
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
+              <div>
+                <label className="block text-xs font-bold text-on-surface-variant">
+                  Judul Materi *
+                </label>
+                <input
+                  name="title"
+                  required
+                  maxLength="200"
+                  defaultValue={submission.title}
+                  placeholder="Contoh: Pengenalan Safety DENSO"
+                  className={FIELD_CLASS}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-on-surface-variant">
+                  Waktu Baca (Menit)
+                </label>
+                <input
+                  name="minReadMinutes"
+                  type="number"
+                  min="0"
+                  max="180"
+                  defaultValue={submission.min_read_minutes ?? 1}
+                  className={FIELD_CLASS}
+                />
+                <p className="mt-1 text-[11px] text-muted">0 = tanpa timer wajib.</p>
+              </div>
             </div>
 
             <div>

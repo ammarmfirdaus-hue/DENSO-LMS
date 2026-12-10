@@ -5,7 +5,7 @@ const { sql, pool } = require('../config/database');
 const { authenticate, requirePermission } = require('../middleware/auth');
 const { paginateCollection } = require('../middleware/pagination');
 const { createStudentAccount, listStudentAccounts, updateStudentAccount, getStudentAccountState, deleteStudentAccount,
-  getStudentAccountForPromotion, promoteStudentAccountToTeacherShadow } = require('../services/student-auth');
+  getStudentAccountForPromotion, promoteStudentAccountToTeacherShadow, getStudentManagementPool } = require('../services/student-auth');
 const { enrollStudentInAllScopeCourses } = require('../services/course-enrollments');
 const { sendAccountCredentials } = require('../services/account-mail');
 const { transferReviewerTasks } = require('../services/review-transfer');
@@ -39,6 +39,131 @@ router.get('/', requirePermission('users.view'), async (req, res, next) => {
     const combined = [...employees, ...students].sort((a, b) => String(a.fullname).localeCompare(String(b.fullname)));
     const page = paginateCollection(req, combined);
     res.json({ users: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
+  } catch (error) { next(error); }
+});
+
+router.get('/:npk/detail', requirePermission('users.view'), async (req, res, next) => {
+  const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
+  if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
+  try {
+    const mPool = getStudentManagementPool();
+    if (mPool) {
+      const [stuRows] = await mPool.execute(
+        `SELECT student_id, npk AS employee_npk, fullname, email, 'student' AS role, status, department,
+                position_name AS position, avatar_path, created_at, updated_at
+         FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1`,
+        [npk.data]
+      );
+      if (stuRows.length) {
+        const stu = stuRows[0];
+        const [enrollRows] = await mPool.execute(
+          `SELECT c.course_code, c.title, c.category, e.progress, e.enrollment_status, e.score, e.quiz_score, e.completed_at, e.updated_at
+           FROM course_enrollments e
+           JOIN courses c ON c.course_id = e.course_id
+           WHERE e.student_id = ?
+           ORDER BY e.updated_at DESC, c.title ASC`,
+          [stu.student_id]
+        );
+        const [actRows] = await mPool.execute(
+          `SELECT activity_id, activity_type, description, created_at
+           FROM activity_logs WHERE student_id = ?
+           ORDER BY created_at DESC LIMIT 8`,
+          [stu.student_id]
+        );
+        const certRes = await pool.request()
+          .input('npk', sql.VarChar(50), npk.data)
+          .query(`SELECT COUNT(*) AS total FROM dbo.student_certificates WHERE student_npk = @npk`);
+        const totalCourses = enrollRows.length;
+        const completedCourses = enrollRows.filter(r => r.enrollment_status === 'completed').length;
+        const avgProgress = totalCourses
+          ? Math.round(enrollRows.reduce((sum, r) => sum + Number(r.progress || 0), 0) / totalCourses)
+          : 0;
+        const scored = enrollRows.filter(r => r.score !== null && r.score !== undefined);
+        const avgScore = scored.length
+          ? Number((scored.reduce((sum, r) => sum + Number(r.score), 0) / scored.length).toFixed(1))
+          : null;
+        return res.json({
+          user: {
+            ...stu,
+            profileComplete: Boolean(stu.fullname && stu.email && stu.department && stu.position)
+          },
+          stats: {
+            totalCourses,
+            completedCourses,
+            avgProgress,
+            avgScore,
+            certificatesCount: Number(certRes.recordset[0]?.total || 0)
+          },
+          courses: enrollRows,
+          activities: actRows
+        });
+      }
+    }
+
+    if (req.user.role === 'teacher') {
+      return res.status(403).json({ error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat melihat detail akun Student.' } });
+    }
+
+    const empRes = await pool.request()
+      .input('npk', sql.VarChar(50), npk.data)
+      .query(`
+        SELECT ea.employee_npk, ea.fullname, ea.email, ea.role, ea.status, ea.department,
+               ea.position, ea.phone_number, ea.avatar_path, ea.created_at, ea.updated_at
+        FROM dbo.employee_accounts ea
+        WHERE ea.employee_npk = @npk
+      `);
+    const emp = empRes.recordset[0];
+    if (!emp) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
+
+    let courses = [];
+    if (emp.role === 'reviewer') {
+      const revCourses = await pool.request()
+        .input('npk', sql.VarChar(50), npk.data)
+        .query(`
+          SELECT TOP 12 course_code, title, category, review_status, reviewed_at, updated_at
+          FROM dbo.courses
+          WHERE reviewer_npk = @npk
+          ORDER BY updated_at DESC
+        `);
+      courses = revCourses.recordset;
+    } else {
+      const staffCourses = await pool.request()
+        .input('npk', sql.VarChar(50), npk.data)
+        .query(`
+          SELECT TOP 12 course_code, title, category, review_status, status, updated_at
+          FROM dbo.courses
+          WHERE assigned_trainer_npk = @npk OR created_by = @npk
+          ORDER BY updated_at DESC
+        `);
+      courses = staffCourses.recordset;
+    }
+
+    const actRes = await pool.request()
+      .input('npk', sql.VarChar(50), npk.data)
+      .query(`
+        SELECT TOP 8 activity_id, activity_type, description, created_at
+        FROM dbo.activity_logs
+        WHERE employee_npk = @npk
+        ORDER BY created_at DESC
+      `);
+
+    const publishedCourses = courses.filter(c => (c.review_status || 'published') === 'published').length;
+    const pendingCourses = courses.filter(c => c.review_status === 'pending_review').length;
+
+    return res.json({
+      user: {
+        ...emp,
+        profileComplete: Boolean(emp.fullname && emp.email && emp.department && emp.position && emp.phone_number)
+      },
+      stats: {
+        totalCourses: courses.length,
+        publishedCourses,
+        pendingCourses,
+        activitiesCount: actRes.recordset.length
+      },
+      courses,
+      activities: actRes.recordset
+    });
   } catch (error) { next(error); }
 });
 

@@ -138,8 +138,8 @@ function publishedStudentCourse(string $courseCode, int $studentId): ?array
     // Fetch all active sessions and their materials together to avoid one query
     // for every session on a course detail page.
     $sessionQuery = db()->prepare("SELECT s.session_id,s.source_session_id,s.title AS session_title,s.sort_order AS session_sort,
-        m.material_id,m.title AS material_title,m.material_type,m.content,m.file_path,m.sort_order AS material_sort,
-        mp.progress_status AS material_progress_status
+        m.material_id,m.title AS material_title,m.material_type,COALESCE(m.min_read_minutes, 1) AS min_read_minutes,m.content,m.file_path,m.sort_order AS material_sort,
+        mp.progress_status AS material_progress_status,COALESCE(mp.reading_seconds, 0) AS reading_seconds
       FROM course_sessions s LEFT JOIN course_materials m ON m.session_id=s.session_id AND m.is_active=1
       LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
       WHERE s.course_id=:course_id AND s.status='active'
@@ -177,36 +177,64 @@ function publishedStudentCourse(string $courseCode, int $studentId): ?array
                 if (preg_match('/^[A-Za-z0-9_-]{6,20}$/', $videoId)) $displayUrl = 'https://www.youtube-nocookie.com/embed/' . $videoId;
             }
             $resolvedMaterialUrl = resolvePublicApiAssetUrl((string) ($material['file_path'] ?? '')) ?? '';
+            $minReadMinutes = max(0, (int) ($item['min_read_minutes'] ?? 1));
+            $readingSeconds = max(0, (int) ($item['reading_seconds'] ?? 0));
             $sessionsById[$sessionKey]['materials'][] = [
                 'id' => (string) $material['material_id'], 'title' => $material['title'], 'type' => $type,
                 'content' => $content, 'file_url' => $resolvedMaterialUrl,
                 'file_path' => $resolvedMaterialUrl, 'filename' => $material['title'],
                 'url' => in_array($type, ['video', 'link'], true) ? $displayUrl : '',
                 'status' => ($item['material_progress_status'] ?? '') === 'completed' ? 'selesai' : (($item['material_progress_status'] ?? '') === 'in_progress' ? 'sedang_dipelajari' : 'belum_dimulai'),
-                'material_id' => (int) $item['material_id'], 'duration' => $type === 'pdf' || $type === 'office' ? 'Dokumen' : 'Materi',
+                'material_id' => (int) $item['material_id'],
+                'min_read_minutes' => $minReadMinutes,
+                'required_seconds' => $minReadMinutes * 60,
+                'reading_seconds' => $readingSeconds,
+                'duration' => $minReadMinutes > 0 ? ($minReadMinutes . ' Menit Baca') : ($type === 'pdf' || $type === 'office' ? 'Dokumen' : 'Materi'),
                 'content_blocks' => $type === 'text' ? [['type' => 'text', 'content' => $content]] : ($type === 'link' ? [['type' => 'external_link', 'url' => $displayUrl, 'title' => 'Buka tautan materi']] : []),
             ];
     }
     $sessions = array_values($sessionsById);
     $courseMaterials = [];
+    $previousAllCompleted = true;
     foreach ($sessions as &$courseSession) {
+        foreach ($courseSession['materials'] as &$courseMaterial) {
+            if ($courseMaterial['status'] !== 'selesai') {
+                if (!$previousAllCompleted) {
+                    $courseMaterial['status'] = 'terkunci';
+                }
+                $previousAllCompleted = false;
+            }
+            $courseMaterials[] = $courseMaterial;
+        }
+        unset($courseMaterial);
+
         $materialCount = count($courseSession['materials']);
         $completedCount = count(array_filter($courseSession['materials'], static fn($material) => $material['status'] === 'selesai'));
-        $courseSession['status'] = $materialCount > 0 && $completedCount === $materialCount
-            ? 'selesai'
-            : ($completedCount > 0 ? 'sedang_dipelajari' : 'belum_dimulai');
-        foreach ($courseSession['materials'] as $courseMaterial) $courseMaterials[] = $courseMaterial;
+        $unlockedCount = count(array_filter($courseSession['materials'], static fn($material) => $material['status'] !== 'terkunci'));
+        if ($materialCount > 0 && $completedCount === $materialCount) {
+            $courseSession['status'] = 'selesai';
+        } elseif ($unlockedCount > 0) {
+            $courseSession['status'] = 'sedang_dipelajari';
+        } else {
+            $courseSession['status'] = 'terkunci';
+        }
     }
     unset($courseSession);
+    $courseMaterials = array_values($courseMaterials);
     $completedMaterials = count(array_filter($courseMaterials, static fn($material) => $material['status'] === 'selesai'));
     $allMaterialsCompleted = count($courseMaterials) > 0 && $completedMaterials === count($courseMaterials);
-    $progress = (int) $row['progress'];
-    $status = $row['enrollment_status'] === 'completed' ? 'selesai' : ($progress > 0 ? 'sedang_dipelajari' : 'belum_dimulai');
+    $modulesWithMaterials = array_values(array_filter($sessions, static fn($s) => count($s['materials']) > 0));
+    $totalModules = count($modulesWithMaterials);
+    $completedModules = count(array_filter($modulesWithMaterials, static fn($s) => ($s['status'] ?? '') === 'selesai'));
+    $moduleProgress = $totalModules > 0 ? (int) floor(($completedModules / $totalModules) * 100) : 0;
+    $progress = $row['enrollment_status'] === 'completed' ? 100 : $moduleProgress;
+    $status = $row['enrollment_status'] === 'completed' ? 'selesai' : ($progress > 0 || $completedMaterials > 0 ? 'sedang_dipelajari' : 'belum_dimulai');
     $quiz = apiStudentCourseQuizSummary((string) $row['course_code'], $studentId, $allMaterialsCompleted);
     return [
         'id' => $row['course_code'], 'title' => $row['title'], 'description' => $row['description'] ?? '',
         'thumbnail' => $thumbnailUrl, 'thumbnail_icon' => 'school', 'category' => $row['category'],
-        'filters' => [$row['category']], 'modules_count' => count($sessions), 'status' => $status,
+        'filters' => [$row['category']], 'modules_count' => $totalModules > 0 ? $totalModules : count($sessions),
+        'completed_modules' => $completedModules, 'status' => $status,
         'progress' => $progress, 'created_at' => $row['created_at'] ?? null, 'updated_at' => $row['updated_at'] ?? null,
         'last_accessed' => date('Y-m-d H:i:s'), 'sessions' => $sessions, 'is_live' => true,
         'has_access' => true, 'access_status' => $accessStatus,
@@ -395,6 +423,107 @@ function apiRequestStudentCourseAccess(string $courseCode, int $studentId, strin
     }
 }
 
+/**
+ * Mencatat waktu baca aktif per materi secara real-time di database.
+ * - Saat masuk materi: memulai sesi aktif (last_active_at = UTC_TIMESTAMP()) tanpa menambah waktu jeda sebelumnya.
+ * - Saat heartbeat: menambah selisih detik aktif (dibatasi maks 20 detik/tick agar aman terhadap idle/manipulasi).
+ * - Saat keluar halaman (pause=true): menyimpan detik terakhir dan mengosongkan last_active_at agar waktu terjeda.
+ */
+function apiTouchMaterialReading(string $courseCode, int $materialId, int $studentId, bool $creditElapsed = false, bool $pause = false): array
+{
+    if ($studentId < 1 || $materialId < 1) {
+        return ['reading_seconds' => 0, 'required_seconds' => 60, 'min_read_minutes' => 1, 'completed' => false];
+    }
+    $connection = db();
+    $connection->beginTransaction();
+    try {
+        $courseQuery = $connection->prepare("SELECT c.course_id FROM courses c JOIN student_accounts student
+          ON student.student_id=:student_id AND student.status='active'
+          JOIN course_enrollments enrollment ON enrollment.course_id=c.course_id AND enrollment.student_id=student.student_id
+            AND enrollment.enrollment_status IN ('active','completed')
+          WHERE c.course_code=:course_code AND c.status='active'
+          LIMIT 1");
+        $courseQuery->execute(['student_id' => $studentId, 'course_code' => $courseCode]);
+        $course = $courseQuery->fetch();
+        if (!$course) {
+            $connection->rollBack();
+            return ['reading_seconds' => 0, 'required_seconds' => 60, 'min_read_minutes' => 1, 'completed' => false];
+        }
+
+        $materialQuery = $connection->prepare("SELECT m.material_id, COALESCE(m.min_read_minutes, 1) AS min_read_minutes
+          FROM course_materials m
+          JOIN course_sessions cs ON cs.session_id=m.session_id AND cs.status='active'
+          WHERE cs.course_id=:course_id AND m.material_id=:material_id AND m.is_active=1 LIMIT 1");
+        $materialQuery->execute(['course_id' => $course['course_id'], 'material_id' => $materialId]);
+        $mat = $materialQuery->fetch();
+        if (!$mat) {
+            $connection->rollBack();
+            return ['reading_seconds' => 0, 'required_seconds' => 60, 'min_read_minutes' => 1, 'completed' => false];
+        }
+
+        $minReadMinutes = max(0, (int) ($mat['min_read_minutes'] ?? 1));
+        $requiredSeconds = $minReadMinutes * 60;
+
+        $lockQuery = $connection->prepare("SELECT progress_status, COALESCE(reading_seconds, 0) AS reading_seconds,
+            last_active_at,
+            CASE WHEN last_active_at IS NULL THEN 0 ELSE GREATEST(0, LEAST(20, TIMESTAMPDIFF(SECOND, last_active_at, UTC_TIMESTAMP()))) END AS delta_seconds
+          FROM material_progress
+          WHERE student_id=:student_id AND material_id=:material_id
+          FOR UPDATE");
+        $lockQuery->execute(['student_id' => $studentId, 'material_id' => $materialId]);
+        $existing = $lockQuery->fetch();
+
+        if (!$existing) {
+            $insertQuery = $connection->prepare("INSERT INTO material_progress(student_id,material_id,progress_status,reading_seconds,last_active_at)
+              VALUES(:student_id,:material_id,'in_progress',0," . ($pause ? 'NULL' : 'UTC_TIMESTAMP()') . ")");
+            $insertQuery->execute(['student_id' => $studentId, 'material_id' => $materialId]);
+            $connection->commit();
+            return [
+                'reading_seconds' => 0,
+                'required_seconds' => $requiredSeconds,
+                'min_read_minutes' => $minReadMinutes,
+                'completed' => false,
+            ];
+        }
+
+        if (($existing['progress_status'] ?? '') === 'completed') {
+            $connection->commit();
+            return [
+                'reading_seconds' => max((int) $existing['reading_seconds'], $requiredSeconds),
+                'required_seconds' => $requiredSeconds,
+                'min_read_minutes' => $minReadMinutes,
+                'completed' => true,
+            ];
+        }
+
+        $currentSeconds = max(0, (int) $existing['reading_seconds']);
+        $delta = ($creditElapsed && $existing['last_active_at'] !== null) ? max(0, (int) $existing['delta_seconds']) : 0;
+        $nextSeconds = $currentSeconds + $delta;
+
+        $updateQuery = $connection->prepare("UPDATE material_progress
+          SET progress_status=IF(progress_status='not_started','in_progress',progress_status),
+              reading_seconds=:reading_seconds,
+              last_active_at=" . ($pause ? 'NULL' : 'UTC_TIMESTAMP()') . "
+          WHERE student_id=:student_id AND material_id=:material_id");
+        $updateQuery->execute([
+            'reading_seconds' => $nextSeconds,
+            'student_id' => $studentId,
+            'material_id' => $materialId,
+        ]);
+
+        $connection->commit();
+        return [
+            'reading_seconds' => $nextSeconds,
+            'required_seconds' => $requiredSeconds,
+            'min_read_minutes' => $minReadMinutes,
+            'completed' => false,
+        ];
+    } catch (Throwable $error) {
+        if ($connection->inTransaction()) $connection->rollBack();
+        throw $error;
+    }
+}
+
 /** Tandai satu materi selesai dan perbarui persentase progres course siswa. */
 function apiCompleteStudentMaterial(string $courseCode, int $materialId, int $studentId): bool
 {
@@ -412,26 +541,61 @@ function apiCompleteStudentMaterial(string $courseCode, int $materialId, int $st
         $course = $courseQuery->fetch();
         if (!$course) { $connection->rollBack(); return false; }
 
-        $materialQuery = $connection->prepare("SELECT m.material_id FROM course_materials m
+        $materialQuery = $connection->prepare("SELECT m.material_id, COALESCE(m.min_read_minutes, 1) AS min_read_minutes FROM course_materials m
           JOIN course_sessions cs ON cs.session_id=m.session_id AND cs.status='active'
           WHERE cs.course_id=:course_id AND m.material_id=:material_id AND m.is_active=1 LIMIT 1");
         $materialQuery->execute(['course_id' => $course['course_id'], 'material_id' => $materialId]);
-        if (!$materialQuery->fetch()) { $connection->rollBack(); return false; }
+        $mat = $materialQuery->fetch();
+        if (!$mat) { $connection->rollBack(); return false; }
 
-        $completeQuery = $connection->prepare("INSERT INTO material_progress(student_id,material_id,progress_status,completed_at)
-          VALUES(:student_id,:material_id,'completed',UTC_TIMESTAMP())
-          ON DUPLICATE KEY UPDATE progress_status='completed',completed_at=COALESCE(completed_at,UTC_TIMESTAMP())");
-        $completeQuery->execute(['student_id' => $studentId, 'material_id' => $materialId]);
+        $requiredSeconds = max(0, (int) ($mat['min_read_minutes'] ?? 1)) * 60;
+        if ($requiredSeconds > 0) {
+            $progQuery = $connection->prepare("SELECT progress_status, COALESCE(reading_seconds, 0) AS reading_seconds, last_active_at,
+                CASE WHEN last_active_at IS NULL THEN 0 ELSE GREATEST(0, LEAST(20, TIMESTAMPDIFF(SECOND, last_active_at, UTC_TIMESTAMP()))) END AS delta_seconds
+              FROM material_progress
+              WHERE student_id=:student_id AND material_id=:material_id
+              FOR UPDATE");
+            $progQuery->execute(['student_id' => $studentId, 'material_id' => $materialId]);
+            $prog = $progQuery->fetch();
+            $accumulated = $prog
+                ? ((int) $prog['reading_seconds'] + ($prog['last_active_at'] !== null ? (int) $prog['delta_seconds'] : 0))
+                : 0;
+            if ((!$prog || ($prog['progress_status'] ?? '') !== 'completed') && $accumulated < $requiredSeconds) {
+                $remaining = $requiredSeconds - $accumulated;
+                $mins = intdiv($remaining, 60);
+                $secs = $remaining % 60;
+                $connection->rollBack();
+                throw new InvalidArgumentException(sprintf(
+                    'Harap baca dan pahami materi minimal %d menit sebelum menandai selesai (sisa waktu %02d:%02d).',
+                    (int) ($mat['min_read_minutes'] ?? 1),
+                    $mins,
+                    $secs
+                ));
+            }
+        }
 
-        $countsQuery = $connection->prepare("SELECT COUNT(*) AS total,
-            SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
-          FROM course_sessions cs JOIN course_materials m ON m.session_id=cs.session_id
-          LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
-          WHERE cs.course_id=:course_id AND cs.status='active' AND m.is_active=1");
+        $completeQuery = $connection->prepare("INSERT INTO material_progress(student_id,material_id,progress_status,reading_seconds,last_active_at,completed_at)
+          VALUES(:student_id,:material_id,'completed',:req_sec,NULL,UTC_TIMESTAMP())
+          ON DUPLICATE KEY UPDATE progress_status='completed',reading_seconds=GREATEST(COALESCE(reading_seconds,0),:req_sec2),last_active_at=NULL,completed_at=COALESCE(completed_at,UTC_TIMESTAMP())");
+        $completeQuery->execute(['student_id' => $studentId, 'material_id' => $materialId, 'req_sec' => $requiredSeconds, 'req_sec2' => $requiredSeconds]);
+
+        $countsQuery = $connection->prepare("SELECT COUNT(*) AS total_modules,
+            SUM(CASE WHEN mat_total > 0 AND mat_completed = mat_total THEN 1 ELSE 0 END) AS completed_modules
+          FROM (
+            SELECT cs.session_id,
+              COUNT(m.material_id) AS mat_total,
+              SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS mat_completed
+            FROM course_sessions cs JOIN course_materials m ON m.session_id=cs.session_id AND m.is_active=1
+            LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
+            WHERE cs.course_id=:course_id AND cs.status='active'
+            GROUP BY cs.session_id
+          ) AS session_stats");
         $countsQuery->execute(['student_id' => $studentId, 'course_id' => $course['course_id']]);
-        $counts = $countsQuery->fetch() ?: ['total' => 0, 'completed' => 0];
-        $progress = (int) $counts['total'] > 0 ? (int) floor(((int) $counts['completed'] / (int) $counts['total']) * 100) : 0;
-        $updateQuery = $connection->prepare('UPDATE course_enrollments SET progress=:progress WHERE student_id=:student_id AND course_id=:course_id');
+        $counts = $countsQuery->fetch() ?: ['total_modules' => 0, 'completed_modules' => 0];
+        $progress = (int) $counts['total_modules'] > 0
+            ? (int) floor(((int) $counts['completed_modules'] / (int) $counts['total_modules']) * 100)
+            : 0;
+        $updateQuery = $connection->prepare("UPDATE course_enrollments SET progress=IF(enrollment_status='completed',100,:progress) WHERE student_id=:student_id AND course_id=:course_id");
         $updateQuery->execute(['progress' => $progress, 'student_id' => $studentId, 'course_id' => $course['course_id']]);
         $connection->commit();
         return true;

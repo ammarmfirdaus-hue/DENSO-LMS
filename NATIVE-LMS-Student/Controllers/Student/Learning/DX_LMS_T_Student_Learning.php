@@ -68,6 +68,10 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
         }
 
         $currentMaterial = $currentSession['materials'][$materialIndex];
+        if (($currentMaterial['status'] ?? '') === 'terkunci') {
+            header('Location: ?route=/student/course/detail&id=' . rawurlencode((string) $course['public_id']) . '&tab=materi', true, 303);
+            exit();
+        }
         $isCompleted = $course['status'] === 'selesai';
         $encodedCourseId = rawurlencode((string) $course['public_id']);
         $encodedSessionId = rawurlencode(publicSessionId($sessionId));
@@ -85,9 +89,32 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
                 if (!$saved) throw new RuntimeException('Materi ini tidak dapat ditandai selesai. Muat ulang course lalu coba lagi.');
                 header('Location: ?route=/student/learning&id=' . $encodedCourseId . '&session_id=' . $encodedSessionId . '&material_index=' . $materialIndex . '&completed=1', true, 303);
                 exit();
+            } catch (InvalidArgumentException $validationError) {
+                $completionError = $validationError->getMessage();
             } catch (Throwable $error) {
                 error_log('Student material completion failed: ' . $error->getMessage());
                 $completionError = 'Materi belum dapat disimpan. Coba lagi sebentar.';
+            }
+        }
+
+        $readingState = [
+            'reading_seconds' => (int) ($currentMaterial['reading_seconds'] ?? 0),
+            'required_seconds' => (int) ($currentMaterial['required_seconds'] ?? 60),
+            'min_read_minutes' => (int) ($currentMaterial['min_read_minutes'] ?? 1),
+            'completed' => $materialIsCompleted,
+        ];
+        if ($isLiveCourse && !$materialIsCompleted && !$isCompleted && (int) ($currentMaterial['material_id'] ?? 0) > 0) {
+            try {
+                require_once APP_ROOT . '/includes/StudentApi.php';
+                $readingState = apiTouchMaterialReading(
+                    (string) $id,
+                    (int) ($currentMaterial['material_id'] ?? 0),
+                    (int) ($_SESSION['student_id'] ?? 0),
+                    false,
+                    false
+                );
+            } catch (Throwable $error) {
+                error_log('Material reading start failed: ' . $error->getMessage());
             }
         }
 
@@ -163,11 +190,41 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
             'isLastCourseMaterial' => $isLiveCourse && $courseMaterialIndex >= 0 ? $courseMaterialIndex === count($courseSequence) - 1 : $materialIndex === count($currentSession['materials']) - 1,
             'isLiveCourse' => $isLiveCourse,
             'materialIsCompleted' => $materialIsCompleted,
+            'readingState' => $readingState,
             'completionError' => $completionError,
             'prevUrl' => $prevUrl,
             'nextUrl' => $nextUrl,
         ];
 
         $this->view('DX_LMS_T_Student_Learning', $data);
+    }
+
+    /**
+     * Endpoint AJAX/sendBeacon untuk sinkronisasi waktu baca aktif & jeda saat keluar halaman.
+     */
+    public function heartbeat()
+    {
+        startAppSession();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf()) {
+            jsonResponse(['ok' => false, 'error' => 'Permintaan tidak valid.'], 403);
+        }
+        $studentId = (int) ($_SESSION['student_id'] ?? 0);
+        $publicCourseId = (string) ($_POST['course_id'] ?? $_GET['id'] ?? '');
+        $id = resolveCourseId($publicCourseId);
+        $materialId = (int) ($_POST['material_id'] ?? 0);
+        $pause = ((string) ($_POST['pause'] ?? '0')) === '1';
+
+        if ($studentId < 1 || !is_string($id) || $id === '' || $materialId < 1) {
+            jsonResponse(['ok' => false, 'error' => 'Parameter materi tidak valid.'], 400);
+        }
+
+        try {
+            require_once APP_ROOT . '/includes/StudentApi.php';
+            $state = apiTouchMaterialReading($id, $materialId, $studentId, true, $pause);
+            jsonResponse(['ok' => true] + $state);
+        } catch (Throwable $error) {
+            error_log('Material heartbeat failed: ' . $error->getMessage());
+            jsonResponse(['ok' => false, 'error' => 'Gagal mencatat waktu baca.'], 500);
+        }
     }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Camera, Loader2, Moon, Sun, Trash2, X } from 'lucide-react';
 import { api } from '../api/client';
 import showAlert from '../utils/alert';
+import { useOrgUnits } from '../utils/org-units';
 import { getInitialTheme, toggleTheme } from '../utils/theme';
 import { compressImageToWebP } from '../utils/compress-forum-image';
 import ToggleSwitch from './ToggleSwitch';
@@ -16,6 +17,7 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
   const [email, setEmail] = useState(user?.email || '');
   const [department, setDepartment] = useState(user?.department || '');
   const [position, setPosition] = useState(user?.position || '');
+  const { departments, getPositionsForDepartment } = useOrgUnits();
   const [phoneNumber, setPhoneNumber] = useState(user?.phone_number || '');
   const [avatarPath, setAvatarPath] = useState(user?.avatar_path || null);
 
@@ -128,7 +130,7 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
         if (!requiredMode && e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-outline bg-white shadow-[0_20px_25px_rgba(0,0,0,0.16)] dark:border-slate-700 dark:bg-slate-900">
+      <div className="relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-outline bg-white shadow-[0_20px_25px_rgba(0,0,0,0.16)] dark:border-slate-700 dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-outline px-6 py-4 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <UserAvatar name={fullname || user?.name} avatarPath={avatarPath} sizeClass="size-12" />
@@ -282,28 +284,42 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
 
               <div>
                 <label className="block text-xs font-semibold text-on-surface">Departemen *</label>
-                <input
-                  type="text"
+                <select
                   required
-                  maxLength="120"
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
-                  placeholder="Contoh: HRD / Production / QA"
                   className="mt-1 h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
-                />
+                >
+                  <option value="">— Pilih Departemen —</option>
+                  {department && !departments.some((d) => d.name === department) && (
+                    <option value={department}>{department}</option>
+                  )}
+                  {departments.map((d) => (
+                    <option key={d.department_id} value={d.name}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-on-surface">Jabatan / Posisi *</label>
-                <input
-                  type="text"
+                <select
                   required
-                  maxLength="120"
                   value={position}
                   onChange={(e) => setPosition(e.target.value)}
-                  placeholder="Contoh: Supervisor / Trainer"
                   className="mt-1 h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
-                />
+                >
+                  <option value="">— Pilih Jabatan / Posisi —</option>
+                  {position && !getPositionsForDepartment(department).some((p) => p.name === position) && (
+                    <option value={position}>{position}</option>
+                  )}
+                  {getPositionsForDepartment(department).map((p) => (
+                    <option key={p.position_id} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </div>

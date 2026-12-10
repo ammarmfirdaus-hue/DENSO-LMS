@@ -88,14 +88,15 @@ router.post('/sessions/:sessionId/submissions', authenticate, requirePermission(
     title: z.string().trim().min(2).max(200),
     type: z.enum(materialTypes),
     content: z.string().max(20000).optional().default(''),
-    sortOrder: z.coerce.number().int().min(0).max(10000).default(0)
+    sortOrder: z.coerce.number().int().min(0).max(10000).default(0),
+    minReadMinutes: z.coerce.number().int().min(0).max(180).default(1)
   }).safeParse(req.body);
   if (!sessionId.success || !input.success) {
     cleanFile(req.file);
     return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Periksa judul, tipe, dan konten materi.' } });
   }
 
-  const { title, type, content, sortOrder } = input.data;
+  const { title, type, content, sortOrder, minReadMinutes } = input.data;
   const extension = req.file ? path.extname(req.file.filename).toLowerCase() : '';
   if (req.file) {
     try {
@@ -153,10 +154,10 @@ router.post('/sessions/:sessionId/submissions', authenticate, requirePermission(
       .input('type', sql.VarChar(20), type).input('content', sql.NVarChar(sql.MAX), content || null)
       .input('filePath', sql.NVarChar(500), req.file?.filename || null)
       .input('originalName', sql.NVarChar(255), req.file?.originalname || null)
-      .input('sortOrder', sql.Int, sortOrder).input('submitter', sql.VarChar(50), req.user.sub)
-      .query(`INSERT INTO dbo.material_submissions(session_id,title,material_type,content,file_path,original_file_name,sort_order,submitted_by,status)
-        OUTPUT INSERTED.submission_id,INSERTED.title,INSERTED.material_type,INSERTED.status,INSERTED.created_at
-        VALUES(@session,@title,@type,@content,@filePath,@originalName,@sortOrder,@submitter,'pending_admin')`);
+      .input('sortOrder', sql.Int, sortOrder).input('minRead', sql.Int, minReadMinutes).input('submitter', sql.VarChar(50), req.user.sub)
+      .query(`INSERT INTO dbo.material_submissions(session_id,title,material_type,content,file_path,original_file_name,min_read_minutes,sort_order,submitted_by,status)
+        OUTPUT INSERTED.submission_id,INSERTED.title,INSERTED.material_type,INSERTED.min_read_minutes,INSERTED.status,INSERTED.created_at
+        VALUES(@session,@title,@type,@content,@filePath,@originalName,@minRead,@sortOrder,@submitter,'pending_admin')`);
     res.status(201).json({ submission: result.recordset[0], message: 'Materi dikirim untuk persetujuan Admin.' });
   } catch (error) { cleanFile(req.file); next(error); }
 });
@@ -169,7 +170,7 @@ router.get('/submissions', authenticate, requirePermission('materials.view', 'ma
       .input('isAdmin', sql.Bit, isAdminScope)
       .input('isReviewer', sql.Bit, isReviewerScope)
       .input('npk', sql.VarChar(50), req.user.sub);
-    const result = await request.query(`SELECT ms.submission_id,ms.title,ms.material_type,ms.content,ms.original_file_name,
+    const result = await request.query(`SELECT ms.submission_id,ms.title,ms.material_type,ISNULL(ms.min_read_minutes, 1) AS min_read_minutes,ms.content,ms.original_file_name,
         ms.status,ms.submitted_by,submitter.fullname AS submitter_name,ms.reviewer_npk,reviewer.fullname AS reviewer_name,
         ms.reviewer_comment,ms.admin_comment,ms.created_at,c.course_id,c.course_code,c.title AS course_title,
         s.session_id,s.title AS session_title,ms.published_material_id
@@ -205,7 +206,7 @@ router.get('/submissions/:id', authenticate, requirePermission('materials.view',
       .input('isAdmin', sql.Bit, isAdmin)
       .input('isReviewer', sql.Bit, isReviewer)
       .input('npk', sql.VarChar(50), req.user.sub)
-      .query(`SELECT TOP 1 ms.submission_id,ms.title,ms.material_type,ms.content,ms.file_path,
+      .query(`SELECT TOP 1 ms.submission_id,ms.title,ms.material_type,ISNULL(ms.min_read_minutes, 1) AS min_read_minutes,ms.content,ms.file_path,
           ms.original_file_name,ms.status,ms.submitted_by,submitter.fullname AS submitter_name,
           ms.reviewer_npk,reviewer.fullname AS reviewer_name,ms.reviewer_comment,ms.admin_comment,
           ms.created_at,ms.updated_at,c.course_id,c.course_code,c.title AS course_title,
@@ -277,7 +278,8 @@ router.put('/submissions/:id', authenticate, requirePermission('materials.submit
     title: z.string().trim().min(2).max(200),
     type: z.enum(materialTypes),
     content: z.string().max(20000).optional().default(''),
-    sortOrder: z.coerce.number().int().min(0).max(10000).default(0)
+    sortOrder: z.coerce.number().int().min(0).max(10000).default(0),
+    minReadMinutes: z.coerce.number().int().min(0).max(180).default(1)
   }).safeParse(req.body);
 
   if (!id.success || !input.success) {
@@ -285,7 +287,7 @@ router.put('/submissions/:id', authenticate, requirePermission('materials.submit
     return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Periksa judul, tipe, dan konten materi.' } });
   }
 
-  const { title, type, content, sortOrder } = input.data;
+  const { title, type, content, sortOrder, minReadMinutes } = input.data;
   const extension = req.file ? path.extname(req.file.filename).toLowerCase() : '';
 
   if (req.file) {
@@ -400,6 +402,7 @@ router.put('/submissions/:id', authenticate, requirePermission('materials.submit
       .input('filePath', sql.NVarChar(500), newFilePath)
       .input('originalName', sql.NVarChar(255), newOriginalName)
       .input('sortOrder', sql.Int, sortOrder)
+      .input('minRead', sql.Int, minReadMinutes)
       .query(`
         UPDATE dbo.material_submissions
         SET 
@@ -408,6 +411,7 @@ router.put('/submissions/:id', authenticate, requirePermission('materials.submit
           content = @content,
           file_path = @filePath,
           original_file_name = @originalName,
+          min_read_minutes = @minRead,
           sort_order = @sortOrder,
           status = 'pending_admin',
           reviewer_npk = NULL,
@@ -607,7 +611,7 @@ router.post('/submissions/:id/publish', authenticate, requirePermission('materia
   try {
     await transaction.begin();
     const loaded = await new sql.Request(transaction).input('id', sql.BigInt, id.data)
-      .query(`SELECT session_id,title,material_type,content,file_path,sort_order FROM dbo.material_submissions WITH (UPDLOCK,ROWLOCK)
+      .query(`SELECT session_id,title,material_type,ISNULL(min_read_minutes, 1) AS min_read_minutes,content,file_path,sort_order FROM dbo.material_submissions WITH (UPDLOCK,ROWLOCK)
         WHERE submission_id=@id AND status='approved'`);
     const item = loaded.recordset[0];
     if (!item) {
@@ -616,10 +620,11 @@ router.post('/submissions/:id/publish', authenticate, requirePermission('materia
     }
     const created = await new sql.Request(transaction).input('session', sql.BigInt, item.session_id)
       .input('title', sql.NVarChar(200), item.title).input('type', sql.VarChar(20), item.material_type)
+      .input('minRead', sql.Int, Number(item.min_read_minutes ?? 1))
       .input('content', sql.NVarChar(sql.MAX), item.content).input('filePath', sql.NVarChar(500), item.file_path)
       .input('order', sql.Int, item.sort_order)
-      .query(`INSERT INTO dbo.course_materials(session_id,title,material_type,content,file_path,sort_order)
-        OUTPUT INSERTED.material_id VALUES(@session,@title,@type,@content,@filePath,@order)`);
+      .query(`INSERT INTO dbo.course_materials(session_id,title,material_type,min_read_minutes,content,file_path,sort_order)
+        OUTPUT INSERTED.material_id VALUES(@session,@title,@type,@minRead,@content,@filePath,@order)`);
     const materialId = created.recordset[0].material_id;
     await new sql.Request(transaction).input('id', sql.BigInt, id.data).input('material', sql.BigInt, materialId)
       .query(`UPDATE dbo.material_submissions SET status='published',published_material_id=@material,updated_at=SYSUTCDATETIME() WHERE submission_id=@id`);
@@ -642,6 +647,7 @@ router.get('/published', authenticate, requirePermission('materials.view', 'cour
         m.session_id,
         m.title,
         m.material_type,
+        ISNULL(m.min_read_minutes, 1) AS min_read_minutes,
         m.content,
         m.file_path,
         m.sort_order,

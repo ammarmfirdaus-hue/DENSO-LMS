@@ -10,19 +10,13 @@
  *   $base_path   - string : Jalur relatif menuju direktori root (misal: '' atau '../').
  */
 
-$active_tab = $active_tab ?? 'beranda';
+$active_tab = $active_tab ?? 'course';
 $base_path = $base_path ?? '';
 $route_prefix = '/student';
 $student_name = $_SESSION['student_name'] ?? ($_SESSION['user']['name'] ?? 'Siswa DENSO');
 $student_npk = $_SESSION['student_npk'] ?? ($_SESSION['user']['npk'] ?? 'Student');
 
 $tabs = [
-    [
-        'id' => 'beranda',
-        'icon' => 'home',
-        'label' => 'Beranda',
-        'href' => '?route=' . $route_prefix,
-    ],
     [
         'id' => 'course',
         'icon' => 'school',
@@ -32,7 +26,7 @@ $tabs = [
     [
         'id' => 'catalog',
         'icon' => 'explore',
-        'label' => 'Catalog',
+        'label' => 'Catalog Course',
         'href' => '?route=' . $route_prefix . '/catalog',
     ],
     [
@@ -75,7 +69,7 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
 <nav class="fixed bottom-0 left-0 w-full z-50 flex items-stretch px-0 h-[76px] shadow-[0_-4px_12px_0_rgba(0,0,0,0.05)] dark:shadow-none bg-surface dark:bg-on-background rounded-t-xl lg:h-screen lg:flex-col lg:justify-start lg:top-0 lg:left-0 lg:rounded-none border-t border-outline-variant dark:border-outline lg:border-t-0 lg:p-5 lg:gap-1.5 transition-all duration-300" id="bottomNavBar">
 
     <!-- Brand untuk sidebar desktop -->
-    <a href="?route=/student" class="dls-nav-brand hidden lg:flex items-center gap-3 px-2 pb-6 pt-1 text-decoration-none" id="dlsNavBrand">
+    <a href="?route=/student/courses" class="dls-nav-brand hidden lg:flex items-center gap-3 px-2 pb-6 pt-1 text-decoration-none" id="dlsNavBrand">
         <img src="<?= htmlspecialchars($base_path . 'assets/img/icon/denso-vector-logo.png', ENT_QUOTES, 'UTF-8') ?>" alt="Logo DENSO" class="w-9 h-9 object-contain shrink-0 dark:hidden">
         <img src="<?= htmlspecialchars($base_path . 'assets/img/icon/denso-vector-logo-dark.png', ENT_QUOTES, 'UTF-8') ?>" alt="Logo DENSO" class="w-9 h-9 object-contain shrink-0 hidden dark:block">
         <span class="flex flex-col leading-tight">
@@ -150,33 +144,8 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
         </a>
     </div>
 
-    <!-- Desktop Bottom Help Center Card & Account Controls -->
+    <!-- Desktop Bottom Account Controls -->
     <div class="hidden lg:flex flex-col gap-3 mt-auto w-full pt-2">
-        <!-- Help Center Card (Reference Image Style with DENSO Red Badge) -->
-        <div class="dls-help-card">
-            <style>
-                html.dark .dls-help-card-btn,
-                [data-theme="dark"] .dls-help-card-btn {
-                    background-color: #2D3142 !important;
-                    color: #F1F5F9 !important;
-                    border: 1px solid rgba(255, 255, 255, 0.14) !important;
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
-                }
-                html.dark .dls-help-card-btn:hover,
-                [data-theme="dark"] .dls-help-card-btn:hover {
-                    background-color: #DC2626 !important;
-                    color: #FFFFFF !important;
-                    border-color: #DC2626 !important;
-                }
-            </style>
-            <div class="dls-help-card-badge" aria-hidden="true">
-                <span class="material-symbols-outlined text-[20px]">help</span>
-            </div>
-            <p class="text-[14px] font-bold text-white" style="font-family:'Poppins',sans-serif;">Pusat Bantuan</p>
-            <p class="mt-1 text-[11px] leading-relaxed text-slate-300">Ada kendala belajar? Hubungi tim kami!</p>
-            <a href="?route=/student/profil/bantuan" class="dls-help-card-btn">Buka Bantuan</a>
-        </div>
-
         <!-- Compact Theme & Logout Row -->
         <div class="flex items-center justify-between gap-2 pt-1">
             <button type="button" id="btnStudentThemeToggle" onclick="window.toggleStudentTheme()" class="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-[11.5px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 transition cursor-pointer" title="Mode Tampilan">

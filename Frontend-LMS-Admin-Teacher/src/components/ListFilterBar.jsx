@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
+import SearchableSelect from './SearchableSelect';
 
 /**
  * Reusable search & dropdown filter bar with interactive suggestion dropdown.
@@ -161,18 +162,17 @@ export default function ListFilterBar({
           <label htmlFor="list-filter-select" className="sr-only">
             {label}
           </label>
-          <select
+          <SearchableSelect
             id="list-filter-select"
             value={filter}
             onChange={event => onFilter?.(event.target.value)}
+            options={options}
+            title={label}
+            placeholder={label}
+            clearable={false}
+            aria-label={label}
             className="h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-sm font-medium text-on-surface outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-500/15 dark:border-slate-700 dark:bg-slate-900"
-          >
-            {options.map(option => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          />
         </div>
       )}
     </div>

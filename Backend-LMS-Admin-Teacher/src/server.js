@@ -20,6 +20,7 @@ const settingsRoutes = require('./routes/settings');
 const roleRoutes = require('./routes/roles');
 const supportChatRoutes = require('./routes/support-chat');
 const certificateRoutes = require('./routes/certificates');
+const orgUnitRoutes = require('./routes/org-units');
 const { notFound, errorHandler } = require('./middleware/errors');
 const { apiLimiter, writeLimiter } = require('./middleware/rate-limit');
 const { paginationMiddleware } = require('./middleware/pagination');
@@ -117,6 +118,7 @@ app.use('/api/v1/settings', settingsRoutes);
 app.use('/api/v1/roles', roleRoutes);
 app.use('/api/v1/support-chat', supportChatRoutes);
 app.use('/api/v1/certificates', certificateRoutes);
+app.use('/api/v1/org-units', orgUnitRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

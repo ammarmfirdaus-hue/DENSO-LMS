@@ -961,7 +961,7 @@ export default function NotificationsPage() {
           isOpen={Boolean(viewingMemberDetail)}
           onClose={() => setViewingMemberDetail(null)}
           title="Detail Anggota"
-          size="md"
+          maxWidth="xl"
         >
           <div className="space-y-4">
             <div className="flex items-center gap-3 rounded-lg border border-outline/40 bg-surface-low p-4 dark:border-slate-800 dark:bg-slate-800/40">

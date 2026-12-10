@@ -24,6 +24,7 @@ import Card from '../../components/Card';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
 import Modal from '../../components/Modal';
+import SearchableSelect from '../../components/SearchableSelect';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
 
@@ -239,17 +240,21 @@ export default function ActivityPage() {
               />
             </div>
 
-            <select
+            <SearchableSelect
               value={statusTab}
               onChange={(e) => setStatusTab(e.target.value)}
+              title="Filter Status Aktivitas"
+              placeholder="Semua Catatan"
+              clearable={false}
               aria-label="Filter status aktivitas"
-              className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm font-semibold text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 lg:w-64 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            >
-              <option value="all">Semua Catatan ({items.length})</option>
-              <option value="jobs">Log Antrean &amp; Job ({completedJobsCount + failedJobsCount})</option>
-              <option value="failed">Kendala / Gagal ({failedJobsCount})</option>
-              <option value="completed">Berhasil ({completedJobsCount})</option>
-            </select>
+              className="h-10 w-full cursor-pointer rounded-md border border-outline bg-surface-lowest px-3 text-sm font-semibold text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 lg:w-64 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              options={[
+                { value: 'all', label: `Semua Catatan (${items.length})` },
+                { value: 'jobs', label: `Log Antrean & Job (${completedJobsCount + failedJobsCount})` },
+                { value: 'failed', label: `Kendala / Gagal (${failedJobsCount})` },
+                { value: 'completed', label: `Berhasil (${completedJobsCount})` }
+              ]}
+            />
           </div>
         </div>
 
@@ -412,7 +417,7 @@ export default function ActivityPage() {
           isOpen={Boolean(viewingActivity)}
           onClose={() => setViewingActivity(null)}
           title="Detail Aktivitas & Log Sistem"
-          size="md"
+          maxWidth="2xl"
         >
           <div className="space-y-4">
             <div className="flex items-center gap-3 rounded-lg border border-outline/40 bg-surface-low p-3.5 dark:border-slate-800 dark:bg-slate-800/40">

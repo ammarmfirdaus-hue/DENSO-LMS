@@ -20,7 +20,7 @@
 <body class="dls-app-shell bg-surface text-on-surface font-body-md antialiased min-h-screen flex flex-col pt-safe">
     <!-- TopAppBar Shared Component -->
     <?php
-    $header_title = $isCatalogPage ? 'Catalog' : 'My Course';
+    $header_title = $isCatalogPage ? 'Catalog Course' : 'My Course';
     $notif_count = isset($stats['unread_notifs']) ? $stats['unread_notifs'] : 0;
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
@@ -29,9 +29,9 @@
     <main class="dls-main flex-1 overflow-y-auto space-y-[18px] pb-[96px] pt-[72px] px-[18px]" data-student-courses>
         <p data-api-status hidden role="status" class="rounded-[12px] bg-[#FEE2E2] p-[12px] text-[14px] font-medium text-[#EF4444]"></p>
         <?php
-        $topbar_title = $isCatalogPage ? 'Catalog Course (Opsional)' : 'My Course';
+        $topbar_title = $isCatalogPage ? 'Catalog Course' : 'My Course';
         $topbar_subtitle = $isCatalogPage
-            ? 'Daftar course opsional yang dapat Anda ikuti langsung dengan sekali klik tanpa persetujuan admin.'
+            ? 'Daftar seluruh course yang tersedia untuk dipelajari.'
             : 'Daftar course wajib dan course pilihan yang sedang Anda pelajari.';
         $topbar_search_id = 'searchInput';
         $topbar_search_placeholder = 'Cari judul course...';
@@ -112,7 +112,7 @@
         </section>
 
         <!-- Courses List -->
-        <section id="course-results" data-api-course-list class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-[6px]">
+        <section id="course-results" data-api-course-list class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-[6px]">
             <?php
             $card_context = $isCatalogPage ? 'catalog' : 'course';
             foreach ($courses as $c):
@@ -1181,6 +1181,30 @@
     <!-- SweetAlert2 & DLS Helpers (loaded with defer for optimal performance) -->
     <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
     <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
+    <script>
+        (function () {
+            var params = new URLSearchParams(window.location.search);
+            var isEnrolled = params.get('enrolled') === '1';
+            var isError = params.get('enroll_error') === '1';
+            if (!isEnrolled && !isError) return;
+
+            function notify() {
+                if (!window.DLS) return;
+                if (isEnrolled) {
+                    window.DLS.success('Berhasil Mendaftar!', 'Course baru berhasil ditambahkan ke My Course Anda.');
+                } else if (isError) {
+                    window.DLS.error('Gagal Mendaftar', 'Course belum dapat didaftarkan. Silakan coba kembali.');
+                }
+                params.delete('enrolled');
+                params.delete('enroll_error');
+                var nextQuery = params.toString();
+                window.history.replaceState({}, '', window.location.pathname + (nextQuery ? '?' + nextQuery : ''));
+            }
+
+            if (window.DLS) notify();
+            else window.addEventListener('DLSReady', notify, { once: true });
+        })();
+    </script>
 
 </body>
 

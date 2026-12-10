@@ -7,7 +7,7 @@ $show_back    = (bool)   ($show_back    ?? false);
 $header_title = (string) ($header_title ?? 'Beranda');
 $notif_count  = max(0, (int) ($notif_count ?? 0));
 $base_path    = (string) ($base_path    ?? '');
-$back_url     = (string) ($back_url     ?? '?route=/student');
+$back_url     = (string) ($back_url     ?? '?route=/student/courses');
 $headerTitleEscaped = htmlspecialchars($header_title, ENT_QUOTES, 'UTF-8');
 $backUrlEscaped     = htmlspecialchars($back_url,     ENT_QUOTES, 'UTF-8');
 
@@ -45,7 +45,7 @@ $current_header_date = "{$hari_list_hdr[(int)date('w')]}, " . date('j') . " {$bu
 
         <!-- CENTER brand (mobile only, when no back button) -->
         <?php if (!$show_back): ?>
-        <a class="dls-mobile-brand" href="?route=/student" aria-label="DENSO Learning — Beranda">
+        <a class="dls-mobile-brand" href="?route=/student/courses" aria-label="DENSO Learning — Beranda">
             <img src="<?= htmlspecialchars($base_path . 'assets/img/icon/denso-vector-logo.png', ENT_QUOTES, 'UTF-8') ?>"
                  alt="DENSO" width="28" height="28" class="dark:hidden">
             <img src="<?= htmlspecialchars($base_path . 'assets/img/icon/denso-vector-logo-dark.png', ENT_QUOTES, 'UTF-8') ?>"

@@ -299,19 +299,20 @@ export default function DX_LMS_T_Certificates({ session }) {
             />
           </div>
           <div className="relative sm:w-56">
-            <Filter className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
+            <Filter className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+            <SearchableSelect
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E60012]"
-            >
-              <option value="">Semua Jenis</option>
-              {AWARD_TYPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              title="Filter Jenis Penghargaan"
+              placeholder="Semua Jenis"
+              clearable={false}
+              aria-label="Filter jenis sertifikat"
+              className="w-full pl-10 pr-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E60012] cursor-pointer"
+              options={[
+                { value: '', label: 'Semua Jenis' },
+                ...AWARD_TYPE_OPTIONS
+              ]}
+            />
           </div>
         </div>
 
@@ -446,7 +447,7 @@ export default function DX_LMS_T_Certificates({ session }) {
         onClose={() => !submitting && setIsModalOpen(false)}
         title="Kirim Sertifikat / Penghargaan"
         subtitle="Pilih student penerima dan unggah file sertifikat, penghargaan, atau dokumen pendukung."
-        maxWidth="lg"
+        maxWidth="2xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -590,7 +591,7 @@ export default function DX_LMS_T_Certificates({ session }) {
           isOpen={Boolean(viewingCert)}
           onClose={() => setViewingCert(null)}
           title="Detail Dokumen & Penghargaan"
-          maxWidth="lg"
+          maxWidth="2xl"
         >
           <div className="space-y-4">
             <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-gray-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-800/40">

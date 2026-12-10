@@ -61,9 +61,9 @@ $base_path = '';
     </style>
 </head>
 
-<body class="bg-surface text-on-surface font-sans antialiased">
+<body class="bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased">
 
-    <div class="min-h-[100dvh] flex flex-col lg:flex-row bg-surface w-full">
+    <div class="min-h-[100dvh] flex flex-col lg:flex-row bg-white dark:bg-slate-950 w-full">
         <!-- Left Image Panel / Branding Area -->
         <div class="hidden lg:flex flex-col w-full lg:flex-1 bg-[#0b0e14] relative overflow-hidden min-h-[600px] lg:min-h-[100dvh]">
             <!-- Background Image -->
@@ -80,9 +80,9 @@ $base_path = '';
                     <!-- Title & Logo (Side by side) -->
                     <div class="flex items-center gap-4 mb-6">
                         <!-- Logo -->
-                        <div class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg"><img src="<?= e($base_path) ?>assets/img/icon/denso-vector-logo.png" alt="Logo DENSO" class="size-full object-contain"></div>
+                        <img src="<?= e($base_path) ?>assets/img/icon/denso-vector-logo-dark.png" alt="Logo DENSO" class="size-16 shrink-0 object-contain">
                         <!-- Title -->
-                        <h2 class="text-2xl lg:text-3xl font-bold text-white tracking-tight leading-tight">
+                        <h2 class="font-sans text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-tight">
                             Learning Management System
                         </h2>
                     </div>
@@ -122,17 +122,18 @@ $base_path = '';
         </div>
 
         <!-- Right Login Form -->
-        <div class="flex-1 w-full flex flex-col justify-center items-center p-8 bg-surface py-16 lg:py-8">
+        <div class="flex-1 w-full flex flex-col justify-center items-center p-8 bg-white dark:bg-slate-950 py-16 lg:py-8 transition-colors">
             <!-- Logo -->
             <div class="login-logo">
-            <img src="<?= e($base_path) ?>assets/img/icon/denso-vector-logo.png" alt="Logo DENSO" class="mx-auto mb-3 size-20 rounded-2xl bg-white object-contain shadow-sm ring-1 ring-black/5">
+            <img src="<?= e($base_path) ?>assets/img/icon/denso-vector-logo.png" alt="Logo DENSO" class="mx-auto mb-3 size-20 object-contain dark:hidden">
+            <img src="<?= e($base_path) ?>assets/img/icon/denso-vector-logo-dark.png" alt="Logo DENSO" class="mx-auto mb-3 hidden size-20 object-contain dark:block">
             <div class="login-logo-subtitle">LEARNING MANAGEMENT SYSTEM</div>
             </div>
 
             <!-- Heading -->
-            <div class="text-center mb-8 w-full max-w-sm">
-                <h1 class="text-headline-md font-bold text-on-surface">Selamat datang!</h1>
-                <p class="text-body-md text-on-surface-variant mt-1">Gunakan NPK atau email dan kata sandi akun DENSO Anda</p>
+            <div class="text-center mb-8 w-full max-w-md">
+                <h1 class="font-sans text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">Selamat datang!</h1>
+                <p class="text-[14px] text-slate-600 dark:text-slate-400 mt-1">Gunakan NPK atau email dan kata sandi akun DENSO Anda</p>
             </div>
 
             <!-- Login Form -->
@@ -202,13 +203,12 @@ $base_path = '';
                     </div>
                 </div>
 
-                <!-- Remember Me & Forgot Password -->
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <!-- Remember Me -->
+                <div class="flex items-center">
                     <label for="inputRememberMe" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;" class="text-[13px] font-medium text-[#404040] dark:text-slate-300">
                         <input type="checkbox" name="remember_me" id="inputRememberMe" value="1" style="width:16px;height:16px;min-width:16px;min-height:16px;padding:0;margin:0;border:none;background:transparent;box-shadow:none;outline:none;accent-color:#DC2626;cursor:pointer;flex-shrink:0;">
                         <span>Ingat saya</span>
                     </label>
-                    <p class="text-[12px] leading-[18px] text-[#737373] dark:text-slate-400">Perlu reset password? Hubungi Admin LMS.</p>
                 </div>
 
                 <!-- Submit Button (FoodDash Pill LG CTA) -->

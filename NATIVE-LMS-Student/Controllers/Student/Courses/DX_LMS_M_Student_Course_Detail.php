@@ -25,7 +25,7 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
         $publicCourseId = $_GET['id'] ?? '';
         $tab = $_GET['tab'] ?? 'materi';
         $courseId = resolveCourseId($publicCourseId) ?? '';
-        if (!is_string($tab) || !in_array($tab, ['materi', 'quiz', 'forum', 'riwayat', 'capaian'], true)) $tab = 'materi';
+        if (!is_string($tab) || !in_array($tab, ['materi', 'quiz', 'forum', 'capaian'], true)) $tab = 'materi';
         $course = DX_LMS_M_Student_Data::getCourseById($courseId);
 
         if (!$course) {

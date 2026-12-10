@@ -355,6 +355,7 @@ export default function EnrollmentsPage() {
               onScopeChange={setBulkScope}
               selectedNpks={bulkTargetNpks}
               onSelectedNpksChange={setBulkTargetNpks}
+              storageKey="dls_draft_enrollments_bulk_students"
               disabled={bulkBusy}
             />
 
@@ -506,16 +507,21 @@ export default function EnrollmentsPage() {
         action={
           <label className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant">
             <span>Status</span>
-            <select
+            <SearchableSelect
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
-              className="h-9 rounded-md border border-outline bg-surface-lowest px-3 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            >
-              <option value="all">Semua</option>
-              <option value="pending">Menunggu</option>
-              <option value="approved">Disetujui</option>
-              <option value="rejected">Ditolak</option>
-            </select>
+              title="Filter Status Permintaan"
+              placeholder="Semua"
+              clearable={false}
+              aria-label="Filter status permintaan"
+              className="h-9 min-w-[140px] cursor-pointer rounded-md border border-outline bg-surface-lowest px-3 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              options={[
+                { value: 'all', label: 'Semua' },
+                { value: 'pending', label: 'Menunggu' },
+                { value: 'approved', label: 'Disetujui' },
+                { value: 'rejected', label: 'Ditolak' }
+              ]}
+            />
           </label>
         }
       >
@@ -625,7 +631,7 @@ export default function EnrollmentsPage() {
         onClose={() => setViewingRequest(null)}
         title="Detail Permintaan Akses Course"
         subtitle="Informasi lengkap pengajuan akses course pembelajaran."
-        maxWidth="lg"
+        maxWidth="2xl"
       >
         {viewingRequest && (
           <div className="space-y-5">

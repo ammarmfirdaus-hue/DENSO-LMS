@@ -7,7 +7,6 @@ $rpUser = $_SESSION['user'] ?? [];
 $rpName = trim((string) ($rpUser['name'] ?? ($student_name ?? 'Siswa DENSO')));
 $rpNpk = trim((string) ($rpUser['npk'] ?? ($student_npk ?? '-')));
 $rpPhoto = trim((string) ($profile['photo_url'] ?? ($rpUser['photo_url'] ?? '')));
-$rpNotif = (int) ($notif_count ?? ($stats['unread_notifs'] ?? 0));
 
 $rpInitials = '';
 foreach (array_slice(explode(' ', $rpName), 0, 2) as $part) {
@@ -21,14 +20,15 @@ if ($rpInitials === '') {
 
 // Ambil maksimal 2 course aktif/tersedia untuk ringkasan Jadwal Belajar
 $rpCourses = [];
-if (isset($courses) && is_array($courses)) {
-    foreach ($courses as $item) {
-        if (($item['status'] ?? '') !== 'selesai') {
-            $rpCourses[] = $item;
-        }
-        if (count($rpCourses) >= 2) {
-            break;
-        }
+$rpSourceCourses = (isset($courses) && is_array($courses) && !empty($courses))
+    ? $courses
+    : (class_exists('DX_LMS_M_Student_Data') ? DX_LMS_M_Student_Data::getCourses() : []);
+foreach ($rpSourceCourses as $item) {
+    if (!empty($item['has_access']) && ($item['status'] ?? '') !== 'selesai') {
+        $rpCourses[] = $item;
+    }
+    if (count($rpCourses) >= 2) {
+        break;
     }
 }
 ?>
@@ -126,30 +126,6 @@ if (isset($courses) && is_array($courses)) {
         <?php endif; ?>
     </div>
 
-    <!-- Reminders / Pengingat -->
-    <div class="space-y-2.5 mt-auto pt-1">
-        <h3 class="text-[14.5px] font-bold text-[#181824] dark:text-white">Pengingat</h3>
-        <a href="?route=/student/notifikasi" class="flex items-center gap-3 rounded-2xl border border-slate-100 bg-[#F8FAFC] p-3 transition hover:border-red-200 dark:border-slate-800 dark:bg-slate-800/60">
-            <span class="flex shrink-0 items-center justify-center text-[#DC2626]">
-                <span class="material-symbols-outlined text-[24px]">notifications_active</span>
-            </span>
-            <div class="min-w-0 flex-1">
-                <p class="truncate text-[12.5px] font-bold text-[#181824] dark:text-white">
-                    <?= $rpNotif > 0 ? $rpNotif . ' Notifikasi Belum Dibaca' : 'Semua Notifikasi Terbaca' ?>
-                </p>
-                <p class="truncate text-[11px] text-[#64748B]">Klik untuk melihat info terbaru</p>
-            </div>
-        </a>
-        <a href="?route=/student/nilai" class="flex items-center gap-3 rounded-2xl border border-slate-100 bg-[#F8FAFC] p-3 transition hover:border-red-200 dark:border-slate-800 dark:bg-slate-800/60">
-            <span class="flex shrink-0 items-center justify-center text-[#0F2744] dark:text-slate-300">
-                <span class="material-symbols-outlined text-[24px]">assignment_turned_in</span>
-            </span>
-            <div class="min-w-0 flex-1">
-                <p class="truncate text-[12.5px] font-bold text-[#181824] dark:text-white">Evaluasi & Nilai Quiz</p>
-                <p class="truncate text-[11px] text-[#64748B]">Pantau skor kelulusan Anda</p>
-            </div>
-        </a>
-    </div>
 </aside>
 
 <script>

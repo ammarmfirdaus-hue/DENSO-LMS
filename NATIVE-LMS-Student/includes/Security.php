@@ -203,7 +203,7 @@ function setSsoBrowserCookie(string $token, bool $rememberMe = false): void
     if (!preg_match('/^[A-Za-z0-9_-]{3,64}$/', $cookieName)) return;
     $claims = verifySsoToken($token);
     $isTeacherMode = ($claims['mode'] ?? '') === 'teacher_student';
-    $maxAge = $isTeacherMode ? 1800 : ($rememberMe ? 3 * 86400 : 28800);
+    $maxAge = $isTeacherMode ? 1800 : ($rememberMe ? 30 * 86400 : 28800);
     $options = [
         'expires' => time() + $maxAge,
         'path' => '/',
@@ -259,7 +259,6 @@ function createStudentSession(array $claims, bool $rememberMe = false): void
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     $_SESSION['_last_activity'] = time();
     $_SESSION['_session_created'] = time();
-    $_SESSION['_fingerprint'] = hash_hmac('sha256', (string) ($_SERVER['HTTP_USER_AGENT'] ?? 'none'), SSO_JWT_SECRET);
 }
 
 /**
@@ -283,9 +282,8 @@ function requireStudent(): void
     }
 
     $isRememberMe = !empty($_SESSION['remember_me']);
-    $inactivityLimit = $isRememberMe ? (3 * 86400) : 1800; // 3 hari saat Ingat Saya aktif, 30 menit sesi reguler
-    $isTimedOut = isset($_SESSION['_last_activity']) && ($now - (int) $_SESSION['_last_activity']) > $inactivityLimit;
-    $isFingerprintTampered = isset($_SESSION['_fingerprint']) && !hash_equals((string) $_SESSION['_fingerprint'], hash_hmac('sha256', (string) ($_SERVER['HTTP_USER_AGENT'] ?? 'none'), SSO_JWT_SECRET));
+    $inactivityLimit = 1800; // 30 menit untuk sesi reguler; nonaktif saat Ingat Saya dicentang
+    $isTimedOut = !$isRememberMe && isset($_SESSION['_last_activity']) && ($now - (int) $_SESSION['_last_activity']) > $inactivityLimit;
     $promotedToTeacher = $identity === null && $claims && ($claims['role'] ?? '') === 'student'
         && ($claims['mode'] ?? '') !== 'teacher_student'
         && (int) ($claims['student_id'] ?? 0) > 0;
@@ -301,7 +299,7 @@ function requireStudent(): void
         || !$claims || ($claims['role'] ?? '') !== 'student'
         || (int) $claims['student_id'] !== (int) $_SESSION['student_id']
         || (string) ($claims['mode'] ?? '') !== (string) ($_SESSION['sso_mode'] ?? '')
-        || !$identity || $isTimedOut || $isFingerprintTampered) {
+        || !$identity || $isTimedOut) {
         $_SESSION = [];
         if (session_status() === PHP_SESSION_ACTIVE) session_destroy();
         if (!$claims || ($claims['role'] ?? '') === 'student') {

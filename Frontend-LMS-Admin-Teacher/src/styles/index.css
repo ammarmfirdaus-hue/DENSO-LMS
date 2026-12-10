@@ -159,6 +159,11 @@ body {
 }
 
 button, input, select, textarea { font: inherit; }
+@layer base {
+  button {
+    background-color: transparent;
+  }
+}
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-primary) 55%, transparent);

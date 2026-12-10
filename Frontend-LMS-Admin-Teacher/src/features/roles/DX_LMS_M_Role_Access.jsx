@@ -27,6 +27,7 @@ import Card from '../../components/Card';
 import Button from '../../components/Button';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusBadge from '../../components/StatusBadge';
+import SearchableSelect from '../../components/SearchableSelect';
 import showAlert from '../../utils/alert';
 
 const ROLE_VISUALS = {
@@ -1003,19 +1004,22 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
               />
             </div>
 
-            <select
+            <SearchableSelect
               aria-label="Filter kategori matriks"
+              title="Filter Kategori Modul"
+              placeholder="Semua Kategori Modul"
+              clearable={false}
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className={INPUT_CLASS}
-            >
-              <option value="all">Semua Kategori Modul</option>
-              {(snapshot.categories || []).map((cat) => (
-                <option key={cat.key} value={cat.key}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
+              className={`${INPUT_CLASS} cursor-pointer`}
+              options={[
+                { value: 'all', label: 'Semua Kategori Modul' },
+                ...(snapshot.categories || []).map((cat) => ({
+                  value: cat.key,
+                  label: cat.label
+                }))
+              ]}
+            />
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-outline/50 dark:border-slate-700/70">

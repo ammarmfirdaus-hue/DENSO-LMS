@@ -121,7 +121,7 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Dls_Tokens.css">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Dls_Layout.css">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Dls_Components.css">
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Tailwind_Output.css">
+<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Tailwind_Output.css?v=<?= @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Tailwind_Output.css') ?: '1' ?>">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Responsive_Redesign.css">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Coursera_Theme.css">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Student_Experience.css">
@@ -145,8 +145,9 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
 (function() {
     'use strict';
     try {
+        var isExplicit = localStorage.getItem('dls_theme_explicit') === '1';
         var savedTheme = localStorage.getItem('dls_theme') || localStorage.getItem('theme');
-        if (savedTheme === 'dark' || (!savedTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        if (isExplicit && savedTheme === 'dark') {
             document.documentElement.classList.add('dark');
             document.documentElement.classList.remove('light');
             document.documentElement.setAttribute('data-theme', 'dark');
@@ -178,6 +179,7 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
             }
             localStorage.setItem('dls_theme', theme);
             localStorage.setItem('theme', theme);
+            localStorage.setItem('dls_theme_explicit', '1');
             window.dispatchEvent(new CustomEvent('dls_theme_change', { detail: { theme: theme } }));
         }
     };
@@ -277,6 +279,11 @@ html.dls-page-loading main.dls-main {
         bottom: 0;
         left: 240px;
         padding: 24px 28px;
+    }
+}
+@media (min-width: 1280px) {
+    body.dls-has-right-panel .dls-page-skeleton {
+        right: calc(var(--lms-right-w, 300px) + 8px);
     }
 }
 .dls-skel-inner {

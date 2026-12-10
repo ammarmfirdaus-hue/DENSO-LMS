@@ -507,7 +507,7 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
     setShowDropup(false);
     const confirmed = await showAlert.confirm({
       title: 'Keluar dari Sistem?',
-      text: 'Apakah Anda yakin ingin mengakhiri sesi masuk pada ## Learning Management System?',
+      text: 'Apakah Anda yakin ingin mengakhiri sesi masuk pada DENSO Learning Management System?',
       confirmText: 'Ya, Keluar',
       cancelText: 'Tetap Masuk',
       danger: true,
@@ -577,14 +577,14 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
         >
           <Link to="/" onClick={() => onClose?.()} className="flex min-w-0 items-center gap-2.5">
             <img
-              src={`${import.meta.env.BASE_URL}assets/img/icon/brand-placeholder.svg`}
-              alt="Logo ##"
+              src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
+              alt="Logo DENSO"
               className="size-8 shrink-0 object-contain"
             />
             {isExpanded && (
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold tracking-tight text-white">
-                  ## <span className="text-red-400">LMS</span>
+                  DENSO <span className="text-red-400">LMS</span>
                 </p>
                 <p className="truncate text-[11px] text-white/60">Pengelola &amp; Pengajar</p>
               </div>

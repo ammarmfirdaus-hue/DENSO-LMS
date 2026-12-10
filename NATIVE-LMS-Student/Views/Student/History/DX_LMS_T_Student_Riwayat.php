@@ -75,13 +75,40 @@ $active_tab = 'riwayat'; ?>
                     Memuat...
                 </span>
             </div>
-            <div id="student-certificates-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-[14px]">
+            <div id="student-certificates-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[14px]">
                 <div class="lms-card p-4 text-[13px] text-[#64748B]">Memuat sertifikat &amp; penghargaan Anda...</div>
             </div>
         </section>
 
+        <?php if (!empty($quickResumeCourse)): ?>
+        <!-- Lanjutkan Aktivitas -->
+        <section class="px-container-margin mb-6 space-y-2.5">
+            <div class="flex items-center justify-between">
+                <h2 class="text-[17px] font-bold text-[#181824] dark:text-white">Lanjutkan Aktivitas</h2>
+                <a href="?route=/student/courses" class="text-[12px] font-semibold text-[#64748B] hover:text-[#DC2626]">Katalog →</a>
+            </div>
+            <div class="lms-card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <div class="flex shrink-0 items-center justify-center text-[#DC2626]">
+                        <span class="material-symbols-outlined text-[32px]" style="font-variation-settings:'FILL' 1;">play_circle</span>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="truncate text-[14px] font-bold text-[#181824] dark:text-white"><?= e((string) $quickResumeCourse['title']) ?></p>
+                        <p class="mt-0.5 text-[12px] text-[#64748B]">Progres saat ini <?= e((string) ($quickResumeCourse['progress'] ?? 0)) ?>% · <?= e((string) ($quickResumeCourse['modules_count'] ?? 0)) ?> Modul</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <a href="?route=/student/courses" class="inline-flex h-9 items-center justify-center rounded-full border border-slate-200 bg-white px-4 text-[12px] font-semibold text-[#181824] transition hover:border-red-200 hover:text-[#DC2626]">Semua Course</a>
+                    <a href="?route=/student/course/detail&amp;id=<?= urlencode((string) ($quickResumeCoursePublicId ?? '')) ?>" class="inline-flex h-9 items-center justify-center rounded-full bg-[#FEF2F2] px-4 text-[12px] font-bold text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white">
+                        <?= ($quickResumeCourse['status'] ?? '') === 'sedang_dipelajari' ? 'Lanjutkan' : 'Mulai Belajar' ?>
+                    </a>
+                </div>
+            </div>
+        </section>
+        <?php endif; ?>
+
         <!-- Course List -->
-        <section id="course-results" class="px-container-margin grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-2">
+        <section id="course-results" class="px-container-margin grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-2">
             <?php
             $card_context = 'riwayat';
             foreach ($completedCourses as $c):

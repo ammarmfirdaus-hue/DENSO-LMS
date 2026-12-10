@@ -6,11 +6,12 @@ $page_title = 'Konfirmasi Keluar - DENSO Learning';
 <head>
     <?php include __DIR__ . '/../../includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
 </head>
-<body class="min-h-screen bg-[#FAFAFA] flex items-center justify-center p-4 text-[#171717]">
-    <main class="w-full max-w-md rounded-[12px] bg-white p-[24px] shadow-[0_4px_12px_rgba(0,0,0,0.12)] sm:p-[30px]">
+<body class="min-h-screen bg-[#FAFAFA] dark:bg-slate-950 flex items-center justify-center p-4 text-[#171717] dark:text-slate-100">
+    <main class="w-full max-w-md rounded-[12px] bg-white dark:bg-slate-900 p-[24px] shadow-[0_4px_12px_rgba(0,0,0,0.12)] sm:p-[30px]">
         <div class="mb-[18px] flex items-center gap-[12px]">
             <div class="inline-flex shrink-0 items-center justify-center">
-                <img src="assets/img/icon/denso-vector-logo.png" alt="DENSO" class="h-10 w-10 object-contain">
+                <img src="assets/img/icon/denso-vector-logo.png" alt="DENSO" class="h-10 w-10 object-contain dark:hidden">
+                <img src="assets/img/icon/denso-vector-logo-dark.png" alt="DENSO" class="hidden h-10 w-10 object-contain dark:block">
             </div>
             <div>
                 <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#DC2626]">DENSO Learning</p>

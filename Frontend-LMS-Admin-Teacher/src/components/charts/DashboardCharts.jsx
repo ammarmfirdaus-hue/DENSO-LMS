@@ -330,10 +330,10 @@ export function MaterialPipelineChart({ pipeline = {} }) {
   const palette = useChartTheme();
   const entries = [
     { key: 'published', label: 'Dipublikasi', value: Number(pipeline.published || 0), color: '#26734d' },
-    { key: 'approved', label: 'Disetujui', value: Number(pipeline.approved || 0), color: '#7c3aed' },
-    { key: 'pending_review', label: 'Ditinjau Reviewer', value: Number(pipeline.pending_review || 0), color: '#2563eb' },
-    { key: 'pending_admin', label: 'Antrean Admin', value: Number(pipeline.pending_admin || 0), color: '#d97706' },
-    { key: 'rejected', label: 'Perlu Revisi', value: Number(pipeline.rejected || 0), color: '#d71920' }
+    { key: 'approved', label: 'Disetujui Reviewer', value: Number(pipeline.approved || 0), color: '#7c3aed' },
+    { key: 'pending_review', label: 'Menunggu Reviewer', value: Number(pipeline.pending_review || 0), color: '#2563eb' },
+    { key: 'draft', label: 'Draft', value: Number(pipeline.draft || 0), color: '#64748b' },
+    { key: 'revision_requested', label: 'Perlu Revisi', value: Number(pipeline.revision_requested ?? pipeline.rejected ?? 0), color: '#d71920' }
   ];
   const total = entries.reduce((sum, e) => sum + e.value, 0);
 

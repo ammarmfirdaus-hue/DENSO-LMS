@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ImagePlus, Plus, X } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Plus, RefreshCw, RotateCcw, X } from 'lucide-react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
@@ -9,11 +9,26 @@ import SearchableSelect from '../../components/SearchableSelect';
 import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
 import { compressImageToWebP } from '../../utils/compress-forum-image';
+import usePersistentDraft from '../../hooks/usePersistentDraft';
 import TargetStudentSelector from './TargetStudentSelector';
-import PostTestEditor, { emptyPostTestQuestion } from '../quizzes/PostTestEditor';
 
 const FIELD_CLASS =
   'h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+
+const CREATE_COURSE_DRAFT_KEY = 'dls_draft_create_course_v1';
+
+function createInitialCourseDraft() {
+  return {
+    courseCode: '',
+    title: '',
+    category: 'Wajib',
+    trainerNpk: '',
+    description: '',
+    enrollmentScope: 'all',
+    targetStudentNpks: [],
+    targetStudentBulkText: ''
+  };
+}
 
 export default function CreateCoursePage() {
   const user = useOutletContext();
@@ -27,20 +42,44 @@ export default function CreateCoursePage() {
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState('');
   const coverInputRef = useRef(null);
+  const [generatingCode, setGeneratingCode] = useState(false);
+  const [draft, setDraft, clearDraft, hasSavedDraft] = usePersistentDraft(
+    CREATE_COURSE_DRAFT_KEY,
+    createInitialCourseDraft
+  );
 
-  const [enrollmentScope, setEnrollmentScope] = useState('all');
-  const [targetStudentNpks, setTargetStudentNpks] = useState([]);
-  const [includePostTest, setIncludePostTest] = useState(true);
-  const [postTest, setPostTest] = useState({
-    title: 'Post Test Evaluasi Akhir',
-    description: '',
-    passingScore: 75,
-    status: 'published',
-    questions: [emptyPostTestQuestion()]
-  });
+  const {
+    courseCode,
+    title,
+    category,
+    trainerNpk,
+    description,
+    enrollmentScope,
+    targetStudentNpks,
+    targetStudentBulkText
+  } = draft;
+
+  async function generateNextCode() {
+    setGeneratingCode(true);
+    try {
+      const res = await api('/courses/next-code');
+      if (res?.code) setDraft({ courseCode: res.code });
+    } catch {
+      /* keep current input if offline */
+    } finally {
+      setGeneratingCode(false);
+    }
+  }
 
   useEffect(() => {
-    if (!canCreateCourse || !canAssignTrainer) {
+    if (!canCreateCourse) {
+      setLoading(false);
+      return;
+    }
+    if (!draft.courseCode) {
+      generateNextCode();
+    }
+    if (!canAssignTrainer) {
       setLoading(false);
       return;
     }
@@ -48,6 +87,7 @@ export default function CreateCoursePage() {
       .then((result) => setTrainers(result.trainers || []))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canCreateCourse, canAssignTrainer]);
 
   useEffect(() => () => coverPreview && URL.revokeObjectURL(coverPreview), [coverPreview]);
@@ -86,23 +126,6 @@ export default function CreateCoursePage() {
       showAlert.warning('Pilih Student', 'Pilih minimal satu student untuk enrollment Specific.');
       return;
     }
-    let quizPayload = null;
-    if (includePostTest) {
-      const validQuestions = (postTest.questions || []).filter(
-        (q) => q.text.trim().length >= 2 && q.options.every((o) => o.trim().length >= 1)
-      );
-      if (validQuestions.length === 0) {
-        showAlert.warning('Post Test Belum Lengkap', 'Lengkapi minimal satu pertanyaan beserta seluruh opsi jawabannya, atau nonaktifkan toggle Post Test.');
-        return;
-      }
-      quizPayload = {
-        title: postTest.title.trim() || `Post Test ${values.title}`,
-        description: postTest.description || '',
-        passingScore: Number(postTest.passingScore || 75),
-        status: 'published',
-        questions: validQuestions
-      };
-    }
 
     setBusy(true);
     setError('');
@@ -113,7 +136,7 @@ export default function CreateCoursePage() {
           ...values,
           enrollmentScope,
           targetStudentNpks,
-          quiz: quizPayload
+          quiz: null
         })
       });
       if (coverFile && created?.course?.course_id) {
@@ -121,6 +144,7 @@ export default function CreateCoursePage() {
         fd.append('thumbnail', coverFile);
         await api(`/courses/${created.course.course_id}/thumbnail`, { method: 'POST', body: fd });
       }
+      clearDraft();
       showAlert.success(
         'Course Berhasil Dibuat',
         `Course "${values.title}" tersimpan sebagai Draft. Tambahkan sesi/konten lalu ajukan review course.`
@@ -140,50 +164,120 @@ export default function CreateCoursePage() {
     <div className="w-full max-w-none space-y-6">
       <PageHeader
         eyebrow="Manajemen Pembelajaran"
-        title="Buat Course & Post Test Baru"
-        description="Atur informasi course, target enrollment student (All/Specific), serta Post Test tahap akhir dalam satu alur terpadu."
+        title="Buat Course Baru"
+        description="Atur informasi course dan target enrollment student (All/Specific). Pengelolaan sesi, materi, dan Post Test dilakukan setelah course dibuat di halaman Kelola Course."
         actions={
-          <Link to="/courses" className="inline-flex h-10 items-center gap-2 rounded-lg border border-red-300 bg-red-100/80 px-4 text-sm font-semibold text-red-800 transition hover:bg-red-200/80 dark:border-red-700/70 dark:bg-red-950/60 dark:text-red-200">
-            <ArrowLeft className="size-4" />
-            Kembali ke Course
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasSavedDraft && (
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                onClick={() => {
+                  clearDraft();
+                  clearSelectedCover();
+                  generateNextCode();
+                }}
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-muted transition hover:border-red-400 hover:text-red-600 dark:border-slate-700 dark:bg-slate-900"
+                title="Hapus draft tersimpan dan reset form"
+              >
+                <RotateCcw className="size-3.5" />
+                Reset Draft
+              </button>
+            )}
+            <Link to="/courses" className="inline-flex h-10 items-center gap-2 rounded-lg border border-red-300 bg-red-100/80 px-4 text-sm font-semibold text-red-800 transition hover:bg-red-200/80 dark:border-red-700/70 dark:bg-red-950/60 dark:text-red-200">
+              <ArrowLeft className="size-4" />
+              Kembali ke Course
+            </Link>
+          </div>
         }
       />
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
 
       <form onSubmit={createCourse} className="space-y-6">
-        <Card title="1. Informasi & Target Enrollment Course" subtitle="Field bertanda * wajib diisi.">
+        <Card title="Informasi & Target Enrollment Course" subtitle="Field bertanda * wajib diisi.">
           <div className="grid gap-5 md:grid-cols-2">
             <label className="block text-xs font-semibold text-on-surface-variant">
               Kode Course *
-              <input name="courseCode" required maxLength="30" placeholder="Contoh: DENSO-SEC-01" className={FIELD_CLASS} />
+              <div className="mt-1 flex items-center gap-2">
+                <input
+                  name="courseCode"
+                  required
+                  maxLength="30"
+                  value={courseCode}
+                  onChange={(e) => setDraft({ courseCode: e.target.value.toUpperCase() })}
+                  placeholder="Contoh: DX-CRS-021"
+                  className={`${FIELD_CLASS} mt-0 flex-1 font-mono`}
+                />
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  disabled={generatingCode}
+                  onClick={generateNextCode}
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary hover:text-primary disabled:opacity-60 cursor-pointer dark:border-slate-700 dark:bg-slate-900"
+                  title="Generate kode course berurutan berikutnya"
+                >
+                  <RefreshCw className={`size-3.5 ${generatingCode ? 'animate-spin' : ''}`} />
+                  <span>Generate</span>
+                </button>
+              </div>
             </label>
             <label className="block text-xs font-semibold text-on-surface-variant">
               Judul Course *
-              <input name="title" required maxLength="200" placeholder="Masukkan judul pelatihan" className={FIELD_CLASS} />
+              <input
+                name="title"
+                required
+                maxLength="200"
+                value={title}
+                onChange={(e) => setDraft({ title: e.target.value })}
+                placeholder="Masukkan judul pelatihan"
+                className={FIELD_CLASS}
+              />
             </label>
             <label className="block text-xs font-semibold text-on-surface-variant">
               Kategori Course
-              <select name="category" className={FIELD_CLASS}>
+              <select
+                name="category"
+                value={category}
+                onChange={(e) => setDraft({ category: e.target.value })}
+                className={FIELD_CLASS}
+              >
                 <option value="Wajib">Mandatory (My Course Student)</option>
                 <option value="Pilihan">Opsional (Catalog Student)</option>
               </select>
             </label>
             <label className="block text-xs font-semibold text-on-surface-variant">
               Trainer Penanggung Jawab
-              <SearchableSelect name="trainerNpk" title="Pilih Trainer Penanggung Jawab" className={FIELD_CLASS} placeholder={loading ? 'Memuat trainer...' : 'Pilih trainer (opsional)'} options={trainers.map((t) => ({ value: t.employee_npk, label: `${t.fullname} (${t.employee_npk})` }))} />
+              <SearchableSelect
+                name="trainerNpk"
+                title="Pilih Trainer Penanggung Jawab"
+                value={trainerNpk}
+                onChange={(e) => setDraft({ trainerNpk: e.target.value })}
+                className={FIELD_CLASS}
+                placeholder={loading ? 'Memuat trainer...' : 'Pilih trainer (opsional)'}
+                options={trainers.map((t) => ({ value: t.employee_npk, label: `${t.fullname} (${t.employee_npk})` }))}
+              />
             </label>
             <label className="block text-xs font-semibold text-on-surface-variant md:col-span-2">
               Deskripsi Ringkas
-              <textarea name="description" maxLength="4000" rows="3" placeholder="Tujuan dan cakupan materi course" className={`${FIELD_CLASS} h-auto py-2.5`} />
+              <textarea
+                name="description"
+                maxLength="4000"
+                rows="3"
+                value={description}
+                onChange={(e) => setDraft({ description: e.target.value })}
+                placeholder="Tujuan dan cakupan materi course"
+                className={`${FIELD_CLASS} h-auto py-2.5`}
+              />
             </label>
             <div className="md:col-span-2">
               <TargetStudentSelector
                 scope={enrollmentScope}
-                onScopeChange={setEnrollmentScope}
+                onScopeChange={(nextScope) => setDraft({ enrollmentScope: nextScope })}
                 selectedNpks={targetStudentNpks}
-                onSelectedNpksChange={setTargetStudentNpks}
+                onSelectedNpksChange={(nextNpks) => setDraft({ targetStudentNpks: nextNpks })}
+                bulkText={targetStudentBulkText}
+                onBulkTextChange={(nextText) => setDraft({ targetStudentBulkText: nextText })}
               />
             </div>
             <div className="md:col-span-2">
@@ -198,28 +292,6 @@ export default function CreateCoursePage() {
               </div>
             </div>
           </div>
-        </Card>
-
-        <Card
-          title="2. Pengelolaan Post Test (Tahap Akhir)"
-          subtitle="Post Test menggantikan Final Assessment sebagai evaluasi akhir sebelum sertifikat terbuka."
-          actions={
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-on-surface">
-              <input
-                type="checkbox"
-                checked={includePostTest}
-                onChange={(e) => setIncludePostTest(e.target.checked)}
-                className="size-4 accent-primary cursor-pointer"
-              />
-              <span>Sertakan Post Test</span>
-            </label>
-          }
-        >
-          {includePostTest ? (
-            <PostTestEditor value={postTest} onChange={setPostTest} />
-          ) : (
-            <p className="text-xs text-muted">Post Test dinonaktifkan. Anda tetap bisa menambahkannya kapan saja dari halaman Detail Course.</p>
-          )}
         </Card>
 
         <div className="flex justify-end">

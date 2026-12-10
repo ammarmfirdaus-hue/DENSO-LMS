@@ -27,6 +27,7 @@ import PageHeader from '../../components/PageHeader';
 import StatCard from '../../components/StatCard';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
+import SearchableSelect from '../../components/SearchableSelect';
 import StatusBadge from '../../components/StatusBadge';
 import Modal from '../../components/Modal';
 import EditMaterialModal from './EditMaterialModal';
@@ -533,18 +534,16 @@ export default function MaterialsPage() {
               />
             </div>
 
-            <select
+            <SearchableSelect
               value={finalTypeFilter}
               onChange={(e) => setFinalTypeFilter(e.target.value)}
+              title="Filter Tipe Materi"
+              placeholder="Semua tipe"
+              clearable={false}
               aria-label="Filter tipe materi final"
-              className="h-10 rounded-md border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            >
-              {typeFilterOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              options={typeFilterOptions}
+              className="h-10 w-full cursor-pointer rounded-md border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface outline-none transition focus:border-primary sm:w-48 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            />
           </div>
 
           {canBulkManage && canDeleteMaterial && (
@@ -748,7 +747,7 @@ export default function MaterialsPage() {
         onClose={() => setDeletingMaterial(null)}
         title="Hapus Materi Final"
         subtitle="Tindakan ini permanen dan langsung menyinkronkan penarikan materi di student."
-        maxWidth="max-w-md"
+        maxWidth="lg"
       >
         {deletingMaterial && (
           <div className="space-y-4">
@@ -843,7 +842,7 @@ export default function MaterialsPage() {
             ? `Materi "${rejectingSubmission.title}" akan dikembalikan ke trainer untuk revisi.`
             : undefined
         }
-        maxWidth="max-w-md"
+        maxWidth="lg"
       >
         <form onSubmit={handleAdminReject} className="space-y-4">
           <div>
@@ -886,7 +885,7 @@ export default function MaterialsPage() {
             ? `Tuliskan catatan evaluasi Reviewer untuk materi "${reviewRejectingSubmission.title}".`
             : undefined
         }
-        maxWidth="max-w-md"
+        maxWidth="lg"
       >
         <form onSubmit={handleReviewerRejectSubmit} className="space-y-4">
           <div>

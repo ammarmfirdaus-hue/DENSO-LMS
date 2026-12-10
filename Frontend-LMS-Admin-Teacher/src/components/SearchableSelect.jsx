@@ -49,6 +49,7 @@ export default function SearchableSelect({
         {...inputProps}
         id={id}
         type="button"
+        data-dls-action-ignore="true"
         disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="dialog"
@@ -94,6 +95,7 @@ export default function SearchableSelect({
           {clearable && currentValue && (
             <button
               type="button"
+              data-dls-action-ignore="true"
               onClick={() => choose('')}
               className="w-full rounded-lg border border-dashed border-outline px-3 py-2 text-left text-xs font-semibold text-muted transition hover:border-primary hover:text-primary dark:border-slate-700"
             >
@@ -107,6 +109,7 @@ export default function SearchableSelect({
               return (
                 <button
                   type="button"
+                  data-dls-action-ignore="true"
                   key={String(option.value)}
                   onClick={() => choose(option.value)}
                   className="flex w-full items-center justify-between gap-3 border-b border-outline/40 px-3 py-2.5 text-left text-sm transition last:border-b-0 hover:bg-primary/5 dark:border-slate-800 dark:hover:bg-slate-800"

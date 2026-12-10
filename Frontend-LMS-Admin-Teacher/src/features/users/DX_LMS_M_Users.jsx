@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import {
   ArrowRightLeft,
+  Building2,
   Camera,
   CheckCircle2,
   Download,
@@ -31,6 +32,8 @@ import SearchableSelect from '../../components/SearchableSelect';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
 import UserAvatar from '../../components/UserAvatar';
+import { useOrgUnits } from '../../utils/org-units';
+import OrgUnitsModal from './OrgUnitsModal';
 import showAlert from '../../utils/alert';
 import { compressImageToWebP } from '../../utils/compress-forum-image';
 import { useQueryParamState } from '../../utils/useQueryParamState';
@@ -98,22 +101,42 @@ function downloadCsv(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
+const ACTIVITY_TYPE_LABELS = {
+  course_completed: 'Course Selesai',
+  course_enrolled: 'Terdaftar Course',
+  material_completed: 'Materi Selesai',
+  quiz_completed: 'Quiz Selesai',
+  quiz_submitted: 'Quiz Dikirim',
+  quiz_passed: 'Lulus Quiz',
+  login: 'Masuk Portal',
+  logout: 'Keluar Portal',
+  profile_updated: 'Profil Diperbarui'
+};
+
+function formatActivityType(type) {
+  const raw = String(type || '').trim();
+  if (!raw) return 'Aktivitas';
+  const key = raw.toLowerCase();
+  if (ACTIVITY_TYPE_LABELS[key]) return ACTIVITY_TYPE_LABELS[key];
+  return raw.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 const ROLE_COLOR_STYLES = {
   admin: {
-    avatarBg: 'bg-red-500/10 text-red-600 dark:bg-red-950/40 dark:text-red-300',
+    avatarBg: 'bg-transparent border border-red-200 text-red-600 dark:border-red-900/50 dark:text-red-300',
     border: 'border-red-200 dark:border-red-900/50'
   },
   reviewer: {
-    avatarBg: 'bg-[#173e67]/10 text-[#173e67] dark:bg-sky-900/40 dark:text-sky-300',
-    border: 'border-sky-200 dark:border-sky-900/50'
+    avatarBg: 'bg-transparent border border-purple-200 text-purple-700 dark:border-purple-900/50 dark:text-purple-300',
+    border: 'border-purple-200 dark:border-purple-900/50'
   },
   teacher: {
-    avatarBg: 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300',
+    avatarBg: 'bg-transparent border border-emerald-200 text-emerald-600 dark:border-emerald-900/50 dark:text-emerald-300',
     border: 'border-emerald-200 dark:border-emerald-900/50'
   },
   student: {
-    avatarBg: 'bg-blue-500/10 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300',
-    border: 'border-blue-200 dark:border-blue-900/50'
+    avatarBg: 'bg-transparent border border-outline/50 text-on-surface dark:border-slate-700 dark:text-slate-200',
+    border: 'border-slate-200 dark:border-slate-700'
   }
 };
 
@@ -123,6 +146,11 @@ export default function UsersPage() {
   const navigate = useNavigate();
   const isAdmin = currentUser?.role === 'admin';
   const canManageUsers = hasPermission(currentUser, 'users.manage');
+  const { departments, getPositionsForDepartment, refresh: refreshOrgUnits } = useOrgUnits();
+  const [orgUnitsOpen, setOrgUnitsOpen] = useState(false);
+  const [createUserDept, setCreateUserDept] = useState('');
+  const [createReviewerDept, setCreateReviewerDept] = useState('');
+  const [editDept, setEditDept] = useState('');
 
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -147,6 +175,30 @@ export default function UsersPage() {
   const [emailTarget, setEmailTarget] = useState(null);
   const [transferTarget, setTransferTarget] = useState(null);
   const [viewingUser, setViewingUser] = useState(null);
+  const [userDetailData, setUserDetailData] = useState(null);
+  const [loadingUserDetail, setLoadingUserDetail] = useState(false);
+
+  useEffect(() => {
+    if (!viewingUser?.employee_npk) {
+      setUserDetailData(null);
+      return;
+    }
+    let active = true;
+    setLoadingUserDetail(true);
+    api(`/users/${encodeURIComponent(viewingUser.employee_npk)}/detail`)
+      .then((res) => {
+        if (active) setUserDetailData(res || null);
+      })
+      .catch(() => {
+        if (active) setUserDetailData(null);
+      })
+      .finally(() => {
+        if (active) setLoadingUserDetail(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [viewingUser?.employee_npk]);
 
   async function load() {
     setLoading(true);
@@ -870,6 +922,15 @@ export default function UsersPage() {
               <>
                 <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
+                  icon={<Building2 className="h-4 w-4" />}
+                  onClick={() => setOrgUnitsOpen(true)}
+                >
+                  Departemen &amp; Jabatan
+                </Button>
+                <Button
+                  type="button"
                   variant="primary"
                   icon={<UserPlus className="h-4 w-4" />}
                   onClick={() => {
@@ -882,8 +943,8 @@ export default function UsersPage() {
                 </Button>
                 <Button
                   type="button"
+                  variant="outline"
                   icon={<ShieldCheck className="h-4 w-4" />}
-                  className="!border-sky-600 !bg-sky-600 !text-white hover:!bg-sky-700 dark:!border-sky-500 dark:!bg-sky-600 dark:hover:!bg-sky-500"
                   onClick={() => {
                     setShowCreateReviewerModal(true);
                     setError('');
@@ -992,11 +1053,12 @@ export default function UsersPage() {
                 <button
                   key={tab.id}
                   type="button"
+                  data-dls-action-ignore="true"
                   onClick={() => setRoleFilter(tab.id)}
                   className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     active
                       ? 'bg-primary text-white shadow-sm'
-                      : 'bg-surface-low text-secondary hover:bg-surface-low/80 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                      : 'bg-transparent border border-outline/40 text-on-surface hover:border-outline dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600'
                   }`}
                 >
                   <span>{tab.label}</span>
@@ -1004,7 +1066,7 @@ export default function UsersPage() {
                     className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
                       active
                         ? 'bg-white/20 text-white'
-                        : 'bg-outline/20 text-muted dark:bg-slate-700 dark:text-slate-300'
+                        : 'bg-transparent text-muted dark:text-slate-400'
                     }`}
                   >
                     {tab.count}
@@ -1086,8 +1148,9 @@ export default function UsersPage() {
                 <td className="px-4 py-3.5 align-middle">
                   <button
                     type="button"
+                    data-dls-action-ignore="true"
                     onClick={() => setViewingUser(user)}
-                    className="flex items-center gap-3 text-left group-hover:opacity-90"
+                    className="flex cursor-pointer appearance-none items-center gap-3 border-0 bg-transparent p-0 text-left group-hover:opacity-90"
                   >
                     <UserAvatar
                       name={user.fullname}
@@ -1169,7 +1232,7 @@ export default function UsersPage() {
                     {/* Tombol Edit */}
                     <Button
                       type="button"
-                      variant="primary"
+                      variant="outline"
                       size="xs"
                       icon={<Edit3 className="h-3.5 w-3.5" />}
                       disabled={busy}
@@ -1182,21 +1245,19 @@ export default function UsersPage() {
                         setError('');
                         setNotice('');
                       }}
-                      className="!border-sky-600 !bg-sky-600 !text-white hover:!bg-sky-700 dark:!border-sky-500 dark:!bg-sky-600 dark:hover:!bg-sky-500"
                     />
 
                     {/* Tombol Email / Aktifkan */}
                     {user.status === 'active' ? (
                       <Button
                         type="button"
-                        variant="primary"
+                        variant="outline"
                         size="xs"
                         icon={<Mail className="h-3.5 w-3.5" />}
                         disabled={busy || !user.email}
                         title="Kirim kredensial / email ke pengguna"
                         aria-label={`Email ${user.fullname}`}
                         onClick={() => setEmailTarget(user)}
-                        className="!border-indigo-600 !bg-indigo-600 !text-white hover:!bg-indigo-700 dark:!border-indigo-500 dark:!bg-indigo-600 dark:hover:!bg-indigo-500"
                       />
                     ) : (
                       <Button
@@ -1385,23 +1446,32 @@ export default function UsersPage() {
                 <span className="text-xs font-semibold text-secondary dark:text-slate-300">
                   Departemen / Divisi
                 </span>
-                <input
+                <select
                   name="department"
-                  maxLength="100"
-                  placeholder="Contoh: Production / Engineering"
+                  value={createUserDept}
+                  onChange={(e) => setCreateUserDept(e.target.value)}
                   className={FIELD_CLASS}
-                />
+                >
+                  <option value="">— Pilih Departemen —</option>
+                  {departments.map((d) => (
+                    <option key={d.department_id} value={d.name}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="block">
                 <span className="text-xs font-semibold text-secondary dark:text-slate-300">
                   Jabatan / Posisi
                 </span>
-                <input
-                  name="position"
-                  maxLength="100"
-                  placeholder="Contoh: Lead Trainer"
-                  className={FIELD_CLASS}
-                />
+                <select name="position" defaultValue="" className={FIELD_CLASS}>
+                  <option value="">— Pilih Jabatan / Posisi —</option>
+                  {getPositionsForDepartment(createUserDept).map((p) => (
+                    <option key={p.position_id} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
               </label>
             </div>
           )}
@@ -1518,25 +1588,34 @@ export default function UsersPage() {
           <div className="grid gap-3.5 sm:grid-cols-2">
             <label className="block">
               <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                Jabatan / Posisi
+                Departemen / Divisi
               </span>
-              <input
-                name="position"
-                maxLength="100"
-                placeholder="Contoh: HRD Manager / Section Head"
+              <select
+                name="department"
+                value={createReviewerDept}
+                onChange={(e) => setCreateReviewerDept(e.target.value)}
                 className={FIELD_CLASS}
-              />
+              >
+                <option value="">— Pilih Departemen —</option>
+                {departments.map((d) => (
+                  <option key={d.department_id} value={d.name}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="block">
               <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                Departemen / Divisi
+                Jabatan / Posisi
               </span>
-              <input
-                name="department"
-                maxLength="100"
-                placeholder="Contoh: Human Resource & GA"
-                className={FIELD_CLASS}
-              />
+              <select name="position" defaultValue="" className={FIELD_CLASS}>
+                <option value="">— Pilih Jabatan / Posisi —</option>
+                {getPositionsForDepartment(createReviewerDept).map((p) => (
+                  <option key={p.position_id} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
 
@@ -1572,9 +1651,9 @@ export default function UsersPage() {
             </Button>
             <Button
               type="submit"
+              variant="primary"
               loading={busy}
               disabled={busy}
-              className="!border-sky-600 !bg-sky-600 !text-white hover:!bg-sky-700 dark:!border-sky-500 dark:!bg-sky-600 dark:hover:!bg-sky-500"
             >
               {busy ? 'Menyimpan...' : 'Simpan Akun Reviewer'}
             </Button>
@@ -1757,27 +1836,44 @@ export default function UsersPage() {
               <div className="grid gap-3.5 sm:grid-cols-2">
                 <label className="block">
                   <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                    Jabatan / Posisi
+                    Departemen / Divisi
                   </span>
-                  <input
-                    name="position"
-                    defaultValue={editTarget.position || ''}
-                    maxLength="100"
-                    placeholder="Contoh: HRD Manager / Operator / Staf"
+                  <select
+                    name="department"
+                    defaultValue={editTarget.department || ''}
+                    onChange={(e) => setEditDept(e.target.value)}
                     className={FIELD_CLASS}
-                  />
+                  >
+                    <option value="">— Pilih Departemen —</option>
+                    {editTarget.department && !departments.some((d) => d.name === editTarget.department) && (
+                      <option value={editTarget.department}>{editTarget.department}</option>
+                    )}
+                    {departments.map((d) => (
+                      <option key={d.department_id} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <label className="block">
                   <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                    Departemen / Divisi
+                    Jabatan / Posisi
                   </span>
-                  <input
-                    name="department"
-                    defaultValue={editTarget.department || ''}
-                    maxLength="100"
-                    placeholder="Contoh: Production / HRD / Engineering"
+                  <select
+                    name="position"
+                    defaultValue={editTarget.position || ''}
                     className={FIELD_CLASS}
-                  />
+                  >
+                    <option value="">— Pilih Jabatan / Posisi —</option>
+                    {editTarget.position && !getPositionsForDepartment(editDept || editTarget.department || '').some((p) => p.name === editTarget.position) && (
+                      <option value={editTarget.position}>{editTarget.position}</option>
+                    )}
+                    {getPositionsForDepartment(editDept || editTarget.department || '').map((p) => (
+                      <option key={p.position_id} value={p.name}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
 
@@ -1962,117 +2058,278 @@ export default function UsersPage() {
       <Modal
         isOpen={Boolean(viewingUser)}
         onClose={() => setViewingUser(null)}
-        title="Detail Akun"
-        subtitle="Informasi lengkap akun dan profil pengguna portal LMS."
-        maxWidth="lg"
+        title="Detail Akun Pengguna"
+        subtitle="Informasi lengkap profil, riwayat pembelajaran/tugas, dan aktivitas akun."
+        maxWidth="4xl"
       >
-        {viewingUser && (
-          <div className="space-y-5">
-            <div className="flex items-center gap-4 rounded-xl border border-outline/60 bg-surface-low/40 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-              <UserAvatar
-                name={viewingUser.fullname}
-                avatarPath={viewingUser.avatar_path}
-                sizeClass="size-14"
-                roundedClass="rounded-xl"
-                textClass="text-xl font-bold"
-                fallbackClass={ROLE_COLOR_STYLES[viewingUser.role]?.avatarBg || 'bg-primary/10 text-primary'}
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-bold text-on-surface truncate">{viewingUser.fullname}</h3>
-                  <StatusBadge status={viewingUser.status} dot />
+        {viewingUser && (() => {
+          const detailUser = userDetailData?.user || viewingUser;
+          const stats = userDetailData?.stats || {};
+          const relatedCourses = userDetailData?.courses || [];
+          const recentActivities = userDetailData?.activities || [];
+          const isStu = detailUser.role === 'student';
+
+          return (
+            <div className="space-y-5">
+              {/* Header Profil */}
+              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-outline/60 bg-surface-low/40 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                <UserAvatar
+                  name={detailUser.fullname}
+                  avatarPath={detailUser.avatar_path}
+                  sizeClass="size-16"
+                  roundedClass="rounded-xl"
+                  textClass="text-xl font-bold"
+                  fallbackClass={ROLE_COLOR_STYLES[detailUser.role]?.avatarBg || 'bg-primary/10 text-primary'}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="truncate text-base font-bold text-on-surface">{detailUser.fullname}</h3>
+                    <StatusBadge status={detailUser.status} dot />
+                    {userDetailData?.user && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          detailUser.profileComplete
+                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        {detailUser.profileComplete ? 'Profil Lengkap' : 'Profil Belum Lengkap'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 font-mono text-xs text-muted">NPK: {detailUser.employee_npk}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <StatusBadge status={detailUser.role} />
+                    <span className="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-on-surface ring-1 ring-outline/40 dark:bg-slate-900 dark:text-slate-300">
+                      {detailUser.department || (isStu ? 'Student' : 'Umum')}
+                    </span>
+                    {detailUser.position && (
+                      <span className="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-on-surface ring-1 ring-outline/40 dark:bg-slate-900 dark:text-slate-300">
+                        {detailUser.position}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <p className="mt-1 font-mono text-xs text-muted">NPK: {viewingUser.employee_npk}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <StatusBadge status={viewingUser.role} />
-                  <span className="rounded-md bg-surface-low px-2 py-0.5 text-xs font-medium text-muted dark:bg-slate-800 dark:text-slate-300">
-                    {viewingUser.department || (viewingUser.role === 'student' ? 'Student' : 'Umum')}
+              </div>
+
+              {/* Informasi Kontak & Tanggal */}
+              <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900 sm:col-span-2">
+                  <span className="block text-muted">Alamat Email</span>
+                  <span className="mt-0.5 block break-words font-semibold text-on-surface">
+                    {detailUser.email || '—'}
                   </span>
-                  {viewingUser.position && (
-                    <span className="rounded-md bg-surface-low px-2 py-0.5 text-xs font-medium text-on-surface dark:bg-slate-800">
-                      {viewingUser.position}
-                    </span>
-                  )}
+                </div>
+                <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900">
+                  <span className="block text-muted">Nomor Telepon</span>
+                  <span className="mt-0.5 block font-semibold text-on-surface">
+                    {detailUser.phone_number || '—'}
+                  </span>
+                </div>
+                <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900">
+                  <span className="block text-muted">Terdaftar Pada</span>
+                  <span className="mt-0.5 block font-semibold text-on-surface">
+                    {detailUser.created_at
+                      ? new Date(detailUser.created_at).toLocaleDateString('id-ID', { dateStyle: 'medium' })
+                      : '—'}
+                  </span>
                 </div>
               </div>
-            </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 text-xs">
-              <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900">
-                <span className="text-muted block">Alamat Email</span>
-                <span className="font-semibold text-on-surface break-words mt-0.5 block">
-                  {viewingUser.email || '—'}
-                </span>
-              </div>
-
-              <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900">
-                <span className="text-muted block">Nomor Telepon</span>
-                <span className="font-semibold text-on-surface mt-0.5 block">
-                  {viewingUser.phone_number || '—'}
-                </span>
-              </div>
-
-              {viewingUser.role === 'reviewer' && (
+              {/* Ringkasan Statistik Role-Aware */}
+              {loadingUserDetail ? (
+                <div className="rounded-xl border border-dashed border-outline/60 p-6 text-center text-xs text-muted">
+                  Memuat statistik pembelajaran dan aktivitas pengguna…
+                </div>
+              ) : (
                 <>
-                  <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900">
-                    <span className="text-muted block">Tugas Review Aktif</span>
-                    <span className="font-bold text-primary mt-0.5 block text-sm">
-                      {Number(viewingUser.active_reviews || 0)} tugas
-                    </span>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {isStu ? (
+                      <>
+                        <div className="rounded-xl border border-outline/50 bg-surface-low/40 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+                          <span className="text-[11px] text-muted">Course Diikuti</span>
+                          <p className="mt-1 text-lg font-bold text-on-surface">{stats.totalCourses ?? 0}</p>
+                        </div>
+                        <div className="rounded-xl border border-outline/50 bg-surface-low/40 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+                          <span className="text-[11px] text-muted">Course Selesai</span>
+                          <p className="mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                            {stats.completedCourses ?? 0}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-outline/50 bg-surface-low/40 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+                          <span className="text-[11px] text-muted">Rata-rata Progres</span>
+                          <p className="mt-1 text-lg font-bold text-primary">{stats.avgProgress ?? 0}%</p>
+                        </div>
+                        <div className="rounded-xl border border-outline/50 bg-surface-low/40 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+                          <span className="text-[11px] text-muted">Rata-rata Nilai</span>
+                          <p className="mt-1 text-lg font-bold text-on-surface">
+                            {stats.avgScore !== null && stats.avgScore !== undefined ? stats.avgScore : '—'}
+                          </p>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="rounded-xl border border-outline/50 bg-surface-low/40 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+                          <span className="text-[11px] text-muted">
+                            {detailUser.role === 'reviewer' ? 'Course Ditinjau' : 'Course Terkait'}
+                          </span>
+                          <p className="mt-1 text-lg font-bold text-on-surface">{stats.totalCourses ?? 0}</p>
+                        </div>
+                        <div className="rounded-xl border border-outline/50 bg-surface-low/40 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+                          <span className="text-[11px] text-muted">Sudah Terbit</span>
+                          <p className="mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                            {stats.publishedCourses ?? 0}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-outline/50 bg-surface-low/40 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+                          <span className="text-[11px] text-muted">Menunggu Review</span>
+                          <p className="mt-1 text-lg font-bold text-amber-600 dark:text-amber-400">
+                            {stats.pendingCourses ?? 0}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-outline/50 bg-surface-low/40 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+                          <span className="text-[11px] text-muted">Log Aktivitas</span>
+                          <p className="mt-1 text-lg font-bold text-on-surface">{recentActivities.length}</p>
+                        </div>
+                      </>
+                    )}
                   </div>
 
-                  <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900">
-                    <span className="text-muted block">Total Materi Ditinjau</span>
-                    <span className="font-bold text-on-surface mt-0.5 block text-sm">
-                      {Number(viewingUser.total_reviews || 0)} materi
-                    </span>
+                  {/* Daftar Course & Riwayat Aktivitas */}
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    <div className="rounded-xl border border-outline/50 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                      <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted">
+                        {isStu ? `Daftar Course (${relatedCourses.length})` : `Course Terkait (${relatedCourses.length})`}
+                      </h4>
+                      {relatedCourses.length ? (
+                        <div className="max-h-52 space-y-2.5 overflow-y-auto pr-1">
+                          {relatedCourses.map((c) => (
+                            <div
+                              key={c.course_code}
+                              className="rounded-lg border border-outline/40 bg-surface-low/40 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <span className="font-mono text-[10px] font-bold text-primary">{c.course_code}</span>
+                                  <p className="truncate font-semibold text-on-surface">{c.title}</p>
+                                </div>
+                                {isStu ? (
+                                  <span className="shrink-0 font-bold text-on-surface">{Number(c.progress || 0)}%</span>
+                                ) : (
+                                  <StatusBadge
+                                    status={c.review_status === 'published' ? 'published' : 'pending_review'}
+                                    label={c.review_status === 'published' ? 'Published' : c.review_status || 'Draft'}
+                                  />
+                                )}
+                              </div>
+                              {isStu && (
+                                <div className="mt-1.5 flex items-center gap-2">
+                                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                                    <div
+                                      className="h-full rounded-full bg-primary"
+                                      style={{ width: `${Math.min(100, Number(c.progress || 0))}%` }}
+                                    />
+                                  </div>
+                                  {c.score !== null && c.score !== undefined && (
+                                    <span className="text-[10px] font-semibold text-muted">Nilai: {c.score}</span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="py-6 text-center text-xs text-muted">Belum ada data course terkait.</p>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-outline/50 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                      <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted">
+                        Aktivitas Terakhir ({recentActivities.length})
+                      </h4>
+                      {recentActivities.length ? (
+                        <div className="max-h-52 space-y-2.5 overflow-y-auto pr-1">
+                          {recentActivities.map((act) => (
+                            <div
+                              key={act.activity_id}
+                              className="rounded-lg border border-outline/40 bg-surface-low/40 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-primary">
+                                  {formatActivityType(act.activity_type)}
+                                </span>
+                                <span className="text-[10px] text-muted">
+                                  {act.created_at
+                                    ? new Date(act.created_at).toLocaleDateString('id-ID', { dateStyle: 'short' })
+                                    : ''}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-xs text-on-surface">{act.description}</p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="py-6 text-center text-xs text-muted">Belum ada riwayat aktivitas tercatat.</p>
+                      )}
+                    </div>
                   </div>
                 </>
               )}
 
-              <div className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900 sm:col-span-2">
-                <span className="text-muted block">Terdaftar Pada</span>
-                <span className="font-semibold text-on-surface mt-0.5 block">
-                  {viewingUser.created_at
-                    ? new Date(viewingUser.created_at).toLocaleString('id-ID', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short'
-                      })
-                    : '—'}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-800">
-              {canManageUsers && (
+              {/* Footer Aksi Cepat */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline/40 pt-4 dark:border-slate-800">
+                <div className="flex flex-wrap items-center gap-2">
+                  {canManageUsers && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      icon={<Pencil className="size-3.5" />}
+                      onClick={() => {
+                        const u = detailUser;
+                        setViewingUser(null);
+                        setEditTarget(u);
+                        setEditRole(u.role);
+                        setEditStatus(u.status);
+                      }}
+                    >
+                      Edit Akun
+                    </Button>
+                  )}
+                  {isAdmin && detailUser.status === 'active' && detailUser.email && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      icon={<Mail className="size-3.5" />}
+                      onClick={() => {
+                        const u = detailUser;
+                        setViewingUser(null);
+                        setEmailTarget(u);
+                      }}
+                    >
+                      Kirim Email
+                    </Button>
+                  )}
+                </div>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
-                  icon={<Pencil className="size-3.5" />}
-                  onClick={() => {
-                    const u = viewingUser;
-                    setViewingUser(null);
-                    setEditTarget(u);
-                    setEditRole(u.role);
-                    setEditStatus(u.status);
-                  }}
+                  onClick={() => setViewingUser(null)}
                 >
-                  Edit Akun
+                  Tutup
                 </Button>
-              )}
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setViewingUser(null)}
-              >
-                Tutup
-              </Button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
+      <OrgUnitsModal
+        isOpen={orgUnitsOpen}
+        onClose={() => setOrgUnitsOpen(false)}
+        onChanged={refreshOrgUnits}
+      />
     </div>
   );
 }

@@ -201,12 +201,11 @@ async function getDashboardAnalytics({ user, days = 7 }) {
     .input('isAdmin', sql.Bit, isAdmin)
     .input('npk', sql.VarChar(50), npk)
     .query(`
-      SELECT ms.status, COUNT_BIG(*) AS total
-      FROM dbo.material_submissions ms
-      JOIN dbo.course_sessions s ON s.session_id = ms.session_id
-      JOIN dbo.courses c ON c.course_id = s.course_id
-      WHERE (@isAdmin = 1 OR c.created_by = @npk OR c.assigned_trainer_npk = @npk OR ms.submitted_by = @npk)
-      GROUP BY ms.status;
+      SELECT COALESCE(c.review_status, 'draft') AS status, COUNT_BIG(*) AS total
+      FROM dbo.courses c
+      WHERE c.status = 'active'
+        AND (@isAdmin = 1 OR c.created_by = @npk OR c.assigned_trainer_npk = @npk)
+      GROUP BY COALESCE(c.review_status, 'draft');
 
       SELECT m.material_type, COUNT_BIG(*) AS total
       FROM dbo.course_materials m
@@ -333,11 +332,12 @@ async function getDashboardAnalytics({ user, days = 7 }) {
     days: normalizedDays
   });
 
-  const pipelineMap = { pending_admin: 0, pending_review: 0, rejected: 0, approved: 0, published: 0 };
+  const pipelineMap = { draft: 0, pending_review: 0, approved: 0, revision_requested: 0, published: 0 };
   for (const row of breakdownResult.recordsets[0] || []) {
-    if (row.status in pipelineMap) pipelineMap[row.status] = Number(row.total || 0);
+    const key = row.status === 'rejected' ? 'revision_requested' : row.status;
+    if (key in pipelineMap) pipelineMap[key] = Number(row.total || 0);
   }
-  const pendingSubmissions = pipelineMap.pending_admin + pipelineMap.pending_review;
+  const pendingSubmissions = pipelineMap.pending_review;
 
   const activeCourses = Number(courseCounts.active_courses || 0);
   const activeEmployees = Number(assetCounts.active_employees || 0);

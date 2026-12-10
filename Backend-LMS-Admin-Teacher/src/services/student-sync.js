@@ -86,7 +86,7 @@ async function syncOnce() {
     const sessionIds = new Map(sessionRows.map(session => [String(session.source_session_id), session.session_id]));
     const publishedMaterials = await pool.request().query(`SELECT s.session_id AS source_session_id,s.title AS session_title,
         s.sort_order AS session_sort,s.status AS session_status,c.course_code,m.material_id AS source_material_id,m.title AS material_title,
-        m.material_type,m.content,m.file_path,m.sort_order AS material_sort
+        m.material_type,ISNULL(m.min_read_minutes, 1) AS min_read_minutes,m.content,m.file_path,m.sort_order AS material_sort
       FROM dbo.course_sessions s JOIN dbo.courses c ON c.course_id=s.course_id
       JOIN dbo.course_materials m ON m.session_id=s.session_id ORDER BY c.course_code,s.sort_order,s.session_id,m.sort_order,m.material_id`);
     const currentMaterials = publishedMaterials.recordset.filter(row =>
@@ -107,10 +107,10 @@ async function syncOnce() {
       const studentSessionId = sessionIds.get(String(row.source_session_id));
       const publicApiUrl = (getApiBaseUrl() || env.STUDENT_PUBLIC_API_URL).replace(/\/+$/, '');
       const fileUrl = row.file_path ? `${publicApiUrl}/material-workflow/published/${row.source_material_id}/file` : null;
-      await mysqlConn.execute(`INSERT INTO course_materials(source_material_id,session_id,title,material_type,content,file_path,sort_order,is_active)
-        VALUES(?,?,?,?,?,?,?,1) ON DUPLICATE KEY UPDATE session_id=VALUES(session_id),title=VALUES(title),material_type=VALUES(material_type),
-        content=VALUES(content),file_path=VALUES(file_path),sort_order=VALUES(sort_order),is_active=1`,
-      [row.source_material_id, studentSessionId, row.material_title, row.material_type, row.content, fileUrl, row.material_sort]);
+      await mysqlConn.execute(`INSERT INTO course_materials(source_material_id,session_id,title,material_type,min_read_minutes,content,file_path,sort_order,is_active)
+        VALUES(?,?,?,?,?,?,?,?,1) ON DUPLICATE KEY UPDATE session_id=VALUES(session_id),title=VALUES(title),material_type=VALUES(material_type),
+        min_read_minutes=VALUES(min_read_minutes),content=VALUES(content),file_path=VALUES(file_path),sort_order=VALUES(sort_order),is_active=1`,
+      [row.source_material_id, studentSessionId, row.material_title, row.material_type, Number(row.min_read_minutes ?? 1), row.content, fileUrl, row.material_sort]);
     }
     await mysqlConn.commit();
   } catch (error) { await mysqlConn.rollback(); throw error; }
@@ -249,4 +249,39 @@ async function deleteStudentMaterial(sourceMaterialId) {
   }
 }
 
-module.exports = { startStudentSync, syncStudentNow, syncStudentGradeNow, deleteStudentMaterial, getStudentSyncStatus, resolveStudentThumbnailUrl };
+async function syncOrgUnitsToStudent() {
+  if (!studentPool || env.STUDENT_SYNC_ENABLED !== 'true') return false;
+  const [deptsRes, posRes] = await Promise.all([
+    pool.request().query('SELECT department_id, name, is_active FROM dbo.departments ORDER BY department_id ASC'),
+    pool.request().query(`SELECT p.position_id, p.name, p.is_active, d.name AS dept_name
+      FROM dbo.positions p LEFT JOIN dbo.departments d ON d.department_id = p.department_id
+      ORDER BY p.position_id ASC`)
+  ]);
+  const conn = await studentPool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+    await conn.query('DELETE FROM positions');
+    await conn.query('DELETE FROM departments');
+    const deptIdMap = new Map();
+    for (const d of deptsRes.recordset) {
+      const [res] = await conn.execute('INSERT INTO departments (name, is_active) VALUES (?, ?)', [d.name, d.is_active ? 1 : 0]);
+      deptIdMap.set(d.name, res.insertId);
+    }
+    for (const p of posRes.recordset) {
+      const mysqlDeptId = p.dept_name ? (deptIdMap.get(p.dept_name) || null) : null;
+      await conn.execute('INSERT INTO positions (department_id, name, is_active) VALUES (?, ?, ?)', [mysqlDeptId, p.name, p.is_active ? 1 : 0]);
+    }
+    await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+    await conn.commit();
+    return true;
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    console.error('Failed to sync org units to MySQL:', err.message);
+    return false;
+  } finally {
+    conn.release();
+  }
+}
+
+module.exports = { startStudentSync, syncStudentNow, syncStudentGradeNow, deleteStudentMaterial, syncOrgUnitsToStudent, getStudentSyncStatus, resolveStudentThumbnailUrl };

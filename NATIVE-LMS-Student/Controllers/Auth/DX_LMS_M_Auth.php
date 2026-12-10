@@ -102,7 +102,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         createStudentSession($claims, $rememberMe);
         if ($rememberMe && session_id() !== '') {
             setcookie(session_name(), session_id(), [
-                'expires' => time() + (3 * 86400),
+                'expires' => time() + (30 * 86400),
                 'path' => '/',
                 'secure' => APP_ENV === 'production',
                 'httponly' => true,

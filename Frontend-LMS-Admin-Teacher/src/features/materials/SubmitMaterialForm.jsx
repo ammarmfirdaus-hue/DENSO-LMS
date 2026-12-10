@@ -195,21 +195,43 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
       </div>
 
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label
-            htmlFor={`title-${sessionId}`}
-            className="block text-xs font-semibold text-on-surface-variant"
-          >
-            Judul Materi <span className="text-primary">*</span>
-          </label>
-          <input
-            id={`title-${sessionId}`}
-            name="title"
-            required
-            maxLength="200"
-            placeholder="Contoh: Pengenalan Keselamatan Kerja"
-            className={FIELD_CLASS}
-          />
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
+          <div>
+            <label
+              htmlFor={`title-${sessionId}`}
+              className="block text-xs font-semibold text-on-surface-variant"
+            >
+              Judul Materi <span className="text-primary">*</span>
+            </label>
+            <input
+              id={`title-${sessionId}`}
+              name="title"
+              required
+              maxLength="200"
+              placeholder="Contoh: Pengenalan Keselamatan Kerja"
+              className={FIELD_CLASS}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor={`min-read-${sessionId}`}
+              className="block text-xs font-semibold text-on-surface-variant"
+            >
+              Waktu Baca &amp; Pahami (Menit)
+            </label>
+            <input
+              id={`min-read-${sessionId}`}
+              name="minReadMinutes"
+              type="number"
+              min="0"
+              max="180"
+              defaultValue={1}
+              className={FIELD_CLASS}
+            />
+            <p className="mt-1 text-[11px] text-muted">
+              Durasi minimal sebelum Tandai Selesai aktif (0 = tanpa tunggu).
+            </p>
+          </div>
         </div>
 
         <div>

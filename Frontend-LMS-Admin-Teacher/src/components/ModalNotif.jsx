@@ -45,7 +45,7 @@ export default function ModalNotif({ isOpen, notification, onClose }) {
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-outline bg-white shadow-[0_20px_25px_rgba(0,0,0,0.16)] dark:bg-slate-900 sm:max-w-3xl">
+      <div className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-outline bg-white shadow-[0_20px_25px_rgba(0,0,0,0.16)] dark:bg-slate-900 sm:max-w-4xl">
         <div className="flex items-center justify-between border-b border-outline px-6 py-4 bg-surface-low/50 dark:bg-slate-800/40">
           <div className="flex min-w-0 items-center gap-3">
             <IconComp
@@ -81,7 +81,7 @@ export default function ModalNotif({ isOpen, notification, onClose }) {
           </button>
         </div>
 
-        <div className="max-h-[70vh] flex-1 space-y-4 overflow-y-auto p-6">
+        <div className="max-h-[78dvh] flex-1 space-y-4 overflow-y-auto p-6 sm:p-7">
           <h3 id="modal-notif-title" className="break-words text-lg font-bold leading-snug text-on-surface">
             {notification.title}
           </h3>
