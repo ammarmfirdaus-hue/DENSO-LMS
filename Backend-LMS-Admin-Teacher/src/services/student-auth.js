@@ -168,43 +168,56 @@ async function getActiveStudentRecipient(npk) {
   return rows[0] || null;
 }
 
-async function createStudentAccount({ npk, fullname, email, passwordHash, status = 'active', department = null, position = null }) {
+async function createStudentAccount({ npk, fullname, email, passwordHash, status = 'active', department = null, position = null, phoneNumber = null }) {
   if (env.NODE_ENV === 'production' && !env.STUDENT_DB_PASSWORD) {
     const error = new Error('Kredensial database Student belum dikonfigurasi.');
     error.status = 503;
     throw error;
   }
   await getStudentManagementPool().execute(
-    `INSERT INTO student_accounts(npk,fullname,email,password_hash,status,department,position_name) VALUES(?,?,?,?,?,?,?)`,
-    [npk, fullname, email, passwordHash, status, department || null, position || null]
+    `INSERT INTO student_accounts(npk,fullname,email,password_hash,status,department,position_name,phone_number) VALUES(?,?,?,?,?,?,?,?)`,
+    [npk, fullname, email, passwordHash, status, department || null, position || null, phoneNumber || null]
   );
 }
 
 async function listStudentAccounts() {
   const [rows] = await getStudentManagementPool().query(
-    `SELECT npk AS employee_npk,fullname,email,'student' AS role,status,department,position_name AS position,avatar_path,created_at
-     FROM student_accounts WHERE account_type='student' ORDER BY fullname`
+    `SELECT npk AS employee_npk,fullname,email,'student' AS role,status,department,position_name AS position,phone_number,avatar_path,created_at
+     FROM student_accounts WHERE account_type='student' ORDER BY created_at DESC, student_id DESC`
   );
   return rows;
 }
 
-async function updateStudentAccount(npk, { fullname, email, status, passwordHash, department, position }) {
+async function updateStudentAccount(npk, { newNpk, fullname, email, status, passwordHash, department, position, phoneNumber }) {
   const pool = getStudentManagementPool();
   const [existing] = await pool.execute(
-    "SELECT student_id, department, position_name, avatar_path FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
+    "SELECT student_id, npk, department, position_name, phone_number, avatar_path FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
     [npk]
   );
   if (!existing.length) return null;
+  const targetNpk = newNpk && newNpk !== npk ? newNpk : npk;
+  if (targetNpk !== npk) {
+    const [dup] = await pool.execute('SELECT student_id FROM student_accounts WHERE npk=? LIMIT 1', [targetNpk]);
+    if (dup.length) {
+      const err = new Error(`NPK ${targetNpk} sudah digunakan oleh akun lain.`);
+      err.status = 409;
+      err.code = 'NPK_EXISTS';
+      throw err;
+    }
+  }
   const nextDept = department !== undefined ? (department || null) : existing[0].department;
   const nextPos = position !== undefined ? (position || null) : existing[0].position_name;
+  const nextPhone = phoneNumber !== undefined ? (phoneNumber || null) : existing[0].phone_number;
   await pool.execute(
-    `UPDATE student_accounts SET fullname=?,email=?,status=?,department=?,position_name=?,
-     password_hash=COALESCE(?,password_hash),updated_at=CURRENT_TIMESTAMP WHERE npk=? AND account_type='student'`,
-    [fullname, email, status, nextDept, nextPos, passwordHash, npk]
+    `UPDATE student_accounts SET npk=?,fullname=?,email=?,status=?,department=?,position_name=?,phone_number=?,
+     password_hash=COALESCE(?,password_hash),updated_at=CURRENT_TIMESTAMP WHERE student_id=?`,
+    [targetNpk, fullname, email, status, nextDept, nextPos, nextPhone, passwordHash, existing[0].student_id]
   );
   return {
+    npk: targetNpk,
     department: nextDept,
     position: nextPos,
+    phone_number: nextPhone,
     avatar_path: existing[0].avatar_path || null
   };
 }
@@ -244,7 +257,7 @@ async function deleteStudentAccount(npk) {
 
 async function getStudentAccountForPromotion(npk) {
   const [rows] = await getStudentManagementPool().execute(
-    "SELECT student_id,npk,fullname,email,password_hash,status,department,position_name,avatar_path FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
+    "SELECT student_id,npk,fullname,email,password_hash,status,department,position_name,phone_number,avatar_path FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
     [npk]
   );
   return rows[0] || null;

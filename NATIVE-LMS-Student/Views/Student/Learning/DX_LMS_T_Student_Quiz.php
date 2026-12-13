@@ -1,7 +1,19 @@
 <?php
 /** Pengaturan properti basis evaluasi diturunkan oleh Pengontrol (Controller). */
 
-$title = 'Post Test: ' . $course['title'];
+$evalLabel = 'Post Test';
+if (!empty($realQuiz['quiz_type']) && $realQuiz['quiz_type'] === 'module_quiz') {
+    $evalLabel = 'Quiz / Evaluasi';
+    foreach (($course['sessions'] ?? []) as $cs) {
+        if ((int) ($cs['session_quiz']['quiz_id'] ?? 0) === (int) ($realQuiz['quiz_id'] ?? 0)) {
+            $evalLabel = ($cs['session_category'] ?? '') === 'pretest' ? 'Pretest' : 'Quiz Modul';
+            break;
+        }
+    }
+}
+$isPostTest = $evalLabel === 'Post Test';
+$isStrictPostTest = $isPostTest && $isRealCourseQuiz && empty($realQuiz['attempt']) && (($realQuiz['status'] ?? '') === 'belum_dimulai');
+$title = $evalLabel . ': ' . ($realQuiz['title'] ?? $course['title']);
 
 $questions = $quizData['full_questions'] ?? [];
 $totalQuestions = count($questions);
@@ -9,7 +21,7 @@ $totalBobot = 0;
 foreach ($questions as $q) {
     $totalBobot += $q['weight'] ?? 0;
 }
-$quizProtectionEnabled = !$isHistoryMode && ($totalQuestions > 0 || ($isRealCourseQuiz && !empty($realQuiz['questions'])));
+$quizProtectionEnabled = $isStrictPostTest;
 $coursePublicId = $course['public_id'] ?? publicCourseId($course['id'] ?? '');
 
 $backUrl =
@@ -28,96 +40,1515 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
     include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php';
     ?>
     <style>
-        .pb-safe {
-            padding-bottom: env(safe-area-inset-bottom, 20px);
+        /* =========================================================
+           DENSO LMS — FULL-SCREEN EXAMBRO MODE (Self-Contained CSS)
+           Zero sidebar offset, zero footer, zero floating widgets.
+           ========================================================= */
+        * { box-sizing: border-box; }
+        :root { --eb-topbar-h: 72px; }
+        html, body.eb-body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: 100dvh;
+            background: #eef2f6 !important;
+            color: #0f172a;
+            font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+            overflow-x: clip !important;
+        }
+        html.dark body.eb-body {
+            background: #0b1120 !important;
+            color: #f1f5f9;
         }
 
-        .pt-safe {
-            padding-top: env(safe-area-inset-top, 44px);
+        /* Top ExamBro Chrome Bar (Fixed always on top) */
+        .eb-topbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 80;
+            width: 100%;
+            background: #0f172a;
+            color: #ffffff;
+            border-bottom: 2px solid #dc2626;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
+        }
+        .eb-topbar-inner {
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+        }
+        @media (min-width: 1024px) {
+            .eb-topbar-inner { padding: 14px 32px; }
+        }
+        .eb-topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+            flex: 1;
+        }
+        .eb-exit-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.08);
+            color: #ffffff !important;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.15s ease, border-color 0.15s ease;
+            cursor: pointer;
+        }
+        .eb-exit-btn:hover {
+            background: #dc2626;
+            border-color: #dc2626;
+        }
+        .eb-title-wrap { min-width: 0; flex: 1; }
+        .eb-badges-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .eb-type-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 6px;
+            background: #dc2626;
+            color: #ffffff;
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .eb-course-name {
+            font-size: 12px;
+            color: #cbd5e1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .eb-quiz-title {
+            margin: 3px 0 0;
+            font-size: 16px;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.3;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .eb-topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .eb-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .eb-pill-progress {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+        }
+        .eb-pill-timer {
+            background: rgba(16, 185, 129, 0.18);
+            border: 1px solid rgba(52, 211, 153, 0.45);
+            color: #a7f3d0;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        .eb-pill-timer.is-urgent {
+            background: rgba(220, 38, 38, 0.28);
+            border-color: rgba(248, 113, 113, 0.65);
+            color: #fecaca;
+        }
+        .eb-pill-strict {
+            display: none;
+            background: rgba(220, 38, 38, 0.25);
+            border: 1px solid rgba(248, 113, 113, 0.55);
+            color: #fecaca;
+            font-size: 11px;
+        }
+        @media (min-width: 900px) {
+            .eb-pill-strict { display: inline-flex; }
+        }
+        .eb-dot-pulse {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #f87171;
+            animation: ebPulse 1.4s infinite;
+        }
+        @keyframes ebPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.8); }
         }
 
-
-
-        .radio-custom:checked+div {
-            border-color: var(--dls-primary);
-            /* primary */
-            background-color: color-mix(in srgb, var(--dls-primary) 8%, white);
-            /* primary-container/20 roughly */
+        /* Main Full-Screen Workspace */
+        .eb-main {
+            flex: 1;
+            width: 100%;
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: calc(var(--eb-topbar-h, 72px) + 20px) 16px 40px;
+        }
+        @media (min-width: 1024px) {
+            .eb-main { padding: calc(var(--eb-topbar-h, 72px) + 26px) 32px 48px; }
         }
 
-        .radio-custom:checked+div .radio-inner {
-            background-color: var(--dls-primary);
-            transform: scale(1);
+        /* Exam Info Banner Card */
+        .eb-info-card {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 16px;
+            padding: 20px 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+        }
+        html.dark .eb-info-card {
+            background: #171e29;
+            border-color: #334155;
+        }
+        .eb-info-top {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+        }
+        .eb-info-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            background: #fef2f2;
+            color: #dc2626;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        html.dark .eb-info-icon { background: rgba(220, 38, 38, 0.18); }
+        .eb-info-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px 24px;
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 13px;
+            color: #475569;
+        }
+        html.dark .eb-info-meta {
+            border-top-color: #334155;
+            color: #94a3b8;
+        }
+        .eb-info-meta strong {
+            color: #0f172a;
+            font-weight: 700;
+        }
+        html.dark .eb-info-meta strong { color: #f8fafc; }
+
+        /* Alert Banners */
+        .eb-alert {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 14px 18px;
+            border-radius: 14px;
+            margin-bottom: 18px;
+            font-size: 13.5px;
+            line-height: 1.55;
+        }
+        .eb-alert-warn {
+            background: #fffbeb;
+            border: 1px solid #fcd34d;
+            color: #78350f;
+        }
+        .eb-alert-danger {
+            background: #fef2f2;
+            border: 1px solid #fca5a5;
+            color: #991b1b;
         }
 
-        .radio-correct+div {
-            border-color: #16A34A !important;
-            background-color: #F0FDF4 !important;
+        /* 2-Column ExamBro Grid */
+        .eb-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 22px;
+            align-items: start;
+        }
+        @media (min-width: 1024px) {
+            .eb-grid {
+                grid-template-columns: minmax(0, 1fr) 310px;
+                gap: 26px;
+            }
+        }
+        .eb-questions-col {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            min-width: 0;
         }
 
-        .radio-correct+div .radio-inner {
-            background-color: #16A34A !important;
-            transform: scale(1);
+        /* Question Card */
+        .eb-q-card {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+            scroll-margin-top: 86px;
+        }
+        @media (min-width: 640px) {
+            .eb-q-card { padding: 24px 28px; }
+        }
+        html.dark .eb-q-card {
+            background: #171e29;
+            border-color: #334155;
+        }
+        .eb-q-head {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+        .eb-q-num {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 13px;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+        html.dark .eb-q-num {
+            background: rgba(220, 38, 38, 0.2);
+            border-color: rgba(248, 113, 113, 0.4);
+            color: #fca5a5;
+        }
+        .eb-q-type {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+        .eb-q-type-pg { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+        .eb-q-type-essay { background: #faf5ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+        .eb-q-type-file { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+        .eb-q-text {
+            margin: 0;
+            font-size: 15.5px;
+            font-weight: 600;
+            line-height: 1.6;
+            color: #0f172a;
+        }
+        html.dark .eb-q-text { color: #f8fafc; }
+        .eb-q-body { padding-left: 0; }
+        @media (min-width: 640px) {
+            .eb-q-body { padding-left: 50px; }
         }
 
-        .radio-wrong+div {
-            border-color: #DC2626 !important;
-            background-color: #FEF2F2 !important;
+        /* PG Options */
+        .eb-opt-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .eb-opt-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 13px 16px;
+            border-radius: 12px;
+            border: 1.5px solid #cbd5e1;
+            background: #f8fafc;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .eb-opt-item:hover {
+            border-color: #94a3b8;
+            background: #ffffff;
+        }
+        .eb-opt-item:has(input:checked) {
+            border-color: #dc2626;
+            background: #fef2f2;
+            box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12);
+        }
+        html.dark .eb-opt-item {
+            background: #0f172a;
+            border-color: #334155;
+            color: #e2e8f0;
+        }
+        html.dark .eb-opt-item:has(input:checked) {
+            border-color: #ef4444;
+            background: rgba(220, 38, 38, 0.18);
+        }
+        .eb-opt-letter {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: #e2e8f0;
+            color: #334155;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 12px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .eb-opt-item:has(input:checked) .eb-opt-letter {
+            background: #dc2626;
+            color: #ffffff;
+        }
+        .eb-opt-radio {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+            pointer-events: none;
+        }
+        .eb-opt-text {
+            font-size: 14.5px;
+            line-height: 1.5;
+            color: #1e293b;
+        }
+        html.dark .eb-opt-text { color: #f1f5f9; }
+
+        /* Essay Textarea */
+        .eb-textarea {
+            width: 100%;
+            min-height: 140px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 14.5px;
+            line-height: 1.6;
+            outline: none;
+            resize: vertical;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .eb-textarea:focus {
+            border-color: #dc2626;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+        }
+        html.dark .eb-textarea {
+            background: #0f172a;
+            border-color: #334155;
+            color: #f8fafc;
         }
 
-        .radio-wrong+div .radio-inner {
-            background-color: #DC2626 !important;
-            transform: scale(1);
+        /* File Upload Dropzone */
+        .eb-dropzone {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 28px 18px;
+            border-radius: 14px;
+            border: 2px dashed #cbd5e1;
+            background: #f8fafc;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .eb-dropzone:hover {
+            border-color: #dc2626;
+            background: #fef2f2;
+        }
+        html.dark .eb-dropzone {
+            background: #0f172a;
+            border-color: #475569;
+        }
+        .eb-file-preview {
+            margin-top: 12px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid #86efac;
+            background: #f0fdf4;
+            color: #14532d;
+            font-size: 13px;
+        }
+        html.dark .eb-file-preview {
+            background: rgba(22, 163, 74, 0.14);
+            border-color: rgba(74, 222, 128, 0.35);
+            color: #bbf7d0;
+        }
+        .eb-q-actions {
+            display: none;
+            justify-content: flex-end;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px dashed #e2e8f0;
+        }
+        html.dark .eb-q-actions {
+            border-top-color: #334155;
+        }
+        .eb-q-actions.is-visible {
+            display: flex;
+        }
+        .eb-clear-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            border-radius: 10px;
+            border: 1px solid #fecaca;
+            background: #fef2f2;
+            color: #dc2626;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .eb-clear-btn:hover {
+            background: #fee2e2;
+            border-color: #f87171;
+        }
+        html.dark .eb-clear-btn {
+            background: rgba(220, 38, 38, 0.15);
+            border-color: rgba(248, 113, 113, 0.4);
+            color: #fca5a5;
+        }
+
+        /* Single-question ExamBro step display */
+        .eb-q-card {
+            display: none;
+        }
+        .eb-q-card.is-active {
+            display: block;
+            animation: ebFadeIn 0.16s ease-out;
+        }
+        @keyframes ebFadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Pager / Submit Card */
+        .eb-submit-card {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 16px;
+            padding: 16px 20px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+        }
+        html.dark .eb-submit-card {
+            background: #171e29;
+            border-color: #334155;
+        }
+        .eb-step-indicator {
+            font-size: 13px;
+            font-weight: 700;
+            color: #475569;
+            font-variant-numeric: tabular-nums;
+        }
+        html.dark .eb-step-indicator {
+            color: #cbd5e1;
+        }
+        .eb-btn-primary,
+        .eb-btn-primary:visited {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 22px;
+            border-radius: 12px;
+            border: none;
+            background: #dc2626;
+            color: #ffffff !important;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none !important;
+            transition: background 0.15s ease, transform 0.1s ease;
+        }
+        .eb-btn-primary:hover,
+        .eb-btn-primary:focus {
+            background: #b91c1c;
+            color: #ffffff !important;
+            text-decoration: none !important;
+        }
+        .eb-btn-primary:active { transform: scale(0.98); }
+        .eb-btn-next {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 22px;
+            border-radius: 12px;
+            border: none;
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.1s ease;
+        }
+        .eb-btn-next:hover:not(:disabled) { background: #1e293b; }
+        .eb-btn-next:active:not(:disabled) { transform: scale(0.98); }
+        .eb-btn-next:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        html.dark .eb-btn-next {
+            background: #334155;
+            color: #f8fafc;
+        }
+        html.dark .eb-btn-next:hover:not(:disabled) { background: #475569; }
+        .eb-btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 18px;
+            border-radius: 12px;
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .eb-btn-secondary:hover:not(:disabled) {
+            border-color: #94a3b8;
+            background: #f8fafc;
+        }
+        .eb-btn-secondary:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        html.dark .eb-btn-secondary {
+            background: #0f172a;
+            border-color: #334155;
+            color: #e2e8f0;
+        }
+
+        /* Right Sticky Navigator Sidebar */
+        .eb-nav-aside {
+            position: sticky;
+            top: calc(var(--eb-topbar-h, 72px) + 18px);
+        }
+        .eb-nav-card {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+        }
+        html.dark .eb-nav-card {
+            background: #171e29;
+            border-color: #334155;
+        }
+        .eb-progress-track {
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        .eb-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: #16a34a;
+            border-radius: 999px;
+            transition: width 0.25s ease;
+        }
+        .eb-nav-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 16px;
+        }
+        .eb-nav-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 38px;
+            border-radius: 10px;
+            border: 1.5px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            padding: 0;
+            transition: all 0.15s ease;
+        }
+        .eb-nav-btn:hover {
+            border-color: #dc2626;
+            color: #dc2626;
+        }
+        .eb-nav-btn.is-answered {
+            background: #16a34a;
+            border-color: #16a34a;
+            color: #ffffff;
+        }
+        .eb-nav-btn.is-current {
+            border-color: #0f172a;
+            background: #0f172a;
+            color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.18);
+        }
+        .eb-nav-btn.is-answered.is-current {
+            background: #15803d;
+            border-color: #0f172a;
+            box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.28);
+        }
+        .eb-nav-legend {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 11.5px;
+            color: #64748b;
+        }
+        .eb-legend-dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 4px;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        /* Result & Locked Cards */
+        .eb-center-card {
+            max-width: 680px;
+            margin: 24px auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 36px 28px;
+            text-align: center;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+        }
+        html.dark .eb-center-card {
+            background: #171e29;
+            border-color: #334155;
+        }
+        .eb-result-stats {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .eb-result-stat-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px;
         }
     </style>
 </head>
 
-<body class="dls-app-shell dls-fullscreen-quiz bg-surface text-on-surface antialiased min-h-screen flex flex-col pt-safe pb-[80px] <?= $quizProtectionEnabled ? 'dls-quiz-protected' : '' ?>">
-    <!-- TopAppBar -->
-    <header class="dls-topbar dls-quiz-topbar bg-surface border-b border-outline-variant flex justify-between items-center w-full px-container-margin min-h-[56px] py-2 shadow-sm sticky top-0 z-50">
-        <a href="<?= $backUrl ?>" class="text-primary transition-all duration-200 active:scale-95 hover:bg-surface-container-low p-2 rounded-full flex items-center justify-center">
-            <span class="material-symbols-outlined">arrow_back</span>
-        </a>
-        <h1 class="fd-h3 font-bold text-[#171717] tracking-tight leading-tight px-2 text-center flex-1"><?= e(
-            $title,
-        ) ?></h1>
-        <div class="w-10"></div> <!-- Spacer -->
+<?php
+$studentDisplayName = (string) ($_SESSION['student_name'] ?? ($_SESSION['user_name'] ?? 'Student'));
+$studentNpkDisplay = (string) ($_SESSION['student_npk'] ?? '');
+$expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $quizSession['expires_at'] . ' UTC') : 0;
+?>
+<body class="eb-body <?= $quizProtectionEnabled ? 'dls-quiz-protected' : '' ?>">
+    <!-- ExamBro Top Chrome Bar -->
+    <header id="ebTopbar" class="eb-topbar">
+        <div class="eb-topbar-inner">
+            <div class="eb-topbar-left">
+                <a id="examBackLink" href="<?= e($backUrl) ?>" class="eb-exit-btn">
+                    <span class="material-symbols-outlined" style="font-size:18px;">arrow_back</span>
+                    <span>Keluar</span>
+                </a>
+                <div class="eb-title-wrap">
+                    <div class="eb-badges-row">
+                        <span class="eb-type-badge"><?= e($evalLabel) ?></span>
+                        <span class="eb-course-name"><?= e($course['title']) ?></span>
+                    </div>
+                    <h1 class="eb-quiz-title"><?= e($realQuiz['title'] ?? $title) ?></h1>
+                </div>
+            </div>
+            <div class="eb-topbar-right">
+                <?php if ($isStrictPostTest): ?>
+                <span class="eb-pill eb-pill-strict">
+                    <span class="eb-dot-pulse"></span>
+                    EXAMBRO STRICT
+                </span>
+                <?php endif; ?>
+                <?php if ($isStrictPostTest && $expiresTimestamp > 0): ?>
+                <span id="examCountdownPill" class="eb-pill eb-pill-timer" data-expires="<?= (int) $expiresTimestamp ?>">
+                    <span class="material-symbols-outlined" style="font-size:16px;">timer</span>
+                    <span id="examCountdownText">--:--</span>
+                </span>
+                <?php endif; ?>
+                <?php if ($isRealCourseQuiz && !empty($realQuiz['questions'])): ?>
+                <span id="examAnsweredBadge" class="eb-pill eb-pill-progress">
+                    0 / <?= count($realQuiz['questions']) ?> Terjawab
+                </span>
+                <?php endif; ?>
+            </div>
+        </div>
     </header>
 
-    <main class="dls-main dls-quiz-main flex-1 w-full bg-surface-container-low p-container-margin">
-        <div class="w-full max-w-none mt-[18px] mb-[24px]">
+    <main class="eb-main">
+        <div>
             <?php if ($isRealCourseQuiz): ?>
-            <div class="fd-card-elevated mb-[18px] rounded-[12px] bg-white p-[18px] shadow-[0_4px_12px_rgba(0,0,0,0.12)] sm:p-[24px]">
-                <div class="flex items-start gap-[12px]"><span class="material-symbols-outlined shrink-0 text-[32px] text-[#DC2626]">quiz</span><div class="min-w-0"><p class="inline-block rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#525252]"><?= e($course['title']) ?></p><h2 class="fd-h2 mt-[6px] text-[#171717]"><?= e($realQuiz['title'] ?? 'Quiz Course') ?></h2><p class="mt-[6px] text-[14px] leading-[22px] text-[#525252]"><?= e($realQuiz['description'] ?? '') ?></p></div></div>
-                <?php if (!empty($realQuiz['has_quiz'])): ?><div class="mt-[18px] flex flex-wrap gap-x-[18px] gap-y-[6px] border-t border-[#F5F5F5] pt-[12px] text-[13px] text-[#525252]"><span><strong class="fd-mono text-[#171717]"><?= (int) ($realQuiz['question_count'] ?? 0) ?></strong> pertanyaan</span><span>Nilai kelulusan <strong class="fd-mono text-[#171717]"><?= e((string) ($realQuiz['passing_score'] ?? 75)) ?></strong></span><span>Satu kali pengerjaan</span></div><?php endif; ?>
+            <div class="eb-info-card">
+                <div class="eb-info-top">
+                    <div class="eb-info-icon">
+                        <span class="material-symbols-outlined" style="font-size:26px;">quiz</span>
+                    </div>
+                    <div style="min-width:0;flex:1;">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                            <span style="display:inline-block;padding:2px 10px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;"><?= e($evalLabel) ?></span>
+                            <span style="font-size:12.5px;color:#64748b;"><?= e($course['title']) ?></span>
+                        </div>
+                        <h2 style="margin:6px 0 0;font-size:20px;font-weight:800;line-height:1.3;"><?= e($realQuiz['title'] ?? 'Quiz Course') ?></h2>
+                        <?php if (!empty($realQuiz['description'])): ?>
+                        <p style="margin:6px 0 0;font-size:14px;line-height:1.55;color:#64748b;"><?= e($realQuiz['description']) ?></p>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php if (!empty($realQuiz['has_quiz'])): ?>
+                <div class="eb-info-meta">
+                    <span><strong><?= (int) ($realQuiz['question_count'] ?? 0) ?></strong> Pertanyaan</span>
+                    <span>KKM / Nilai Kelulusan: <strong><?= e((string) ($realQuiz['passing_score'] ?? 75)) ?></strong></span>
+                    <?php if ($isPostTest): ?>
+                    <span>Aturan: <strong>Satu kali pengerjaan</strong></span>
+                    <?php endif; ?>
+                    <?php if ($studentDisplayName !== ''): ?>
+                    <span>Peserta: <strong><?= e($studentDisplayName) ?><?= $studentNpkDisplay !== '' ? ' (' . e($studentNpkDisplay) . ')' : '' ?></strong></span>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
             </div>
-            <?php if (($quizError ?? '') !== ''): ?><p role="alert" class="mb-[18px] rounded-[12px] bg-[#FEE2E2] p-[12px] text-[14px] font-medium text-[#EF4444]"><?= e((string) $quizError) ?></p><?php endif; ?>
+
+            <?php if ($isStrictPostTest): ?>
+            <div class="eb-alert eb-alert-warn">
+                <span class="material-symbols-outlined" style="color:#d97706;font-size:22px;flex-shrink:0;">warning</span>
+                <div>
+                    <strong style="display:block;margin-bottom:2px;">Mode ExamBro Aktif (Post Test)</strong>
+                    Dilarang berpindah tab browser, mengganti aplikasi, atau keluar dari halaman ujian. Jika Anda berpindah tab atau meninggalkan halaman, jawaban yang sudah terisi akan <strong>langsung dikirim (auto-submit) secara otomatis</strong>.
+                </div>
+            </div>
+            <?php endif; ?>
+            <?php if (($_GET['auto_submitted'] ?? '') === '1'): ?>
+            <div class="eb-alert eb-alert-danger">
+                <span class="material-symbols-outlined" style="color:#dc2626;font-size:22px;flex-shrink:0;">gpp_maybe</span>
+                <div>
+                    <strong style="display:block;margin-bottom:2px;">Post Test Dikirim Otomatis (Auto-Submit)</strong>
+                    Sistem mendeteksi Anda berpindah tab atau meninggalkan halaman ujian, sehingga seluruh jawaban Post Test yang tersedia langsung dikirim otomatis.
+                </div>
+            </div>
+            <?php endif; ?>
+            <?php if (($quizError ?? '') !== ''): ?>
+            <div role="alert" class="eb-alert eb-alert-danger">
+                <span class="material-symbols-outlined" style="color:#dc2626;font-size:22px;flex-shrink:0;">error</span>
+                <div><strong>Gagal Memproses <?= e($evalLabel) ?>:</strong> <?= e((string) $quizError) ?></div>
+            </div>
+            <?php endif; ?>
+
             <?php if (empty($realQuiz['has_quiz'])): ?>
-            <section class="fd-card rounded-[12px] bg-white p-[24px] text-center shadow-[0_1px_3px_rgba(0,0,0,0.08)]"><span class="material-symbols-outlined text-4xl text-[#737373]">assignment_late</span><h3 class="fd-h3 mt-[6px] text-[#171717]">Quiz belum tersedia</h3><p class="mt-[6px] text-[14px] text-[#525252]">Pengajar belum menerbitkan quiz untuk course ini.</p></section>
+            <section class="eb-center-card">
+                <span class="material-symbols-outlined" style="font-size:44px;color:#94a3b8;">assignment_late</span>
+                <h3 style="margin:10px 0 4px;font-size:18px;font-weight:700;"><?= e($evalLabel) ?> belum tersedia</h3>
+                <p style="margin:0;font-size:14px;color:#64748b;">Pengajar belum menerbitkan soal untuk evaluasi ini.</p>
+                <div style="margin-top:20px;"><a href="<?= e($backUrl) ?>" class="eb-btn-primary">Kembali ke Course</a></div>
+            </section>
             <?php elseif (!empty($realQuiz['attempt'])): ?>
-            <?php $attempt = $realQuiz['attempt']; $passed = (float) $attempt['score'] >= (float) ($realQuiz['passing_score'] ?? 75); ?>
-            <section class="fd-card rounded-[12px] bg-white p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)] sm:p-[24px]"><div class="flex flex-col items-center gap-[12px] text-center"><span class="material-symbols-outlined shrink-0 text-5xl <?= $passed ? 'text-[#16A34A]' : 'text-[#737373]' ?>"><?= $passed ? 'task_alt' : 'fact_check' ?></span><div><p class="text-[13px] font-medium text-[#525252]">Quiz sudah dikirim</p><p class="fd-h1 mt-[6px] text-[32px] font-bold <?= $passed ? 'text-[#16A34A]' : 'text-[#DC2626]' ?>"><?= e(number_format((float) $attempt['score'], 2, ',', '.')) ?></p><p class="mt-[6px]"><span class="fd-chip <?= $passed ? 'fd-chip-success' : 'fd-chip-error' ?>"><?= $passed ? 'Memenuhi nilai kelulusan' : 'Belum mencapai nilai kelulusan' ?></span></p></div></div><div class="mt-[18px] grid gap-[12px] border-t border-[#F5F5F5] pt-[18px] text-center sm:grid-cols-2"><p class="rounded-[12px] bg-[#FAFAFA] p-[12px] text-[13px] text-[#525252]"><strong class="fd-h3 fd-mono block text-[#171717]"><?= (int) $attempt['correct_count'] ?> / <?= (int) $attempt['total_questions'] ?></strong>Jawaban benar</p><p class="rounded-[12px] bg-[#FAFAFA] p-[12px] text-[13px] text-[#525252]"><strong class="fd-mono block text-[15px] font-semibold text-[#171717]"><?= e(date('d M Y H:i', strtotime((string) $attempt['submitted_at']))) ?></strong>Waktu pengiriman</p></div><p class="mt-[12px] text-center text-[13px] text-[#737373]">Percobaan quiz sudah digunakan dan tidak dapat diulang.</p><div class="mt-[18px] flex justify-center"><a href="<?= e($backUrl) ?>" class="fd-btn fd-btn-primary fd-btn-md rounded-full"><span class="material-symbols-outlined">arrow_back</span>Kembali ke Course</a></div></section>
+            <?php
+            $attempt = $realQuiz['attempt'];
+            $isScoreReleased = !empty($attempt['score_released']);
+            $passed = $isScoreReleased && (float) ($attempt['score'] ?? 0) >= (float) ($realQuiz['passing_score'] ?? 75);
+            ?>
+            <section class="eb-center-card">
+                <?php if (!$isScoreReleased): ?>
+                <span class="material-symbols-outlined" style="font-size:56px;color:#d97706;">hourglass_top</span>
+                <h3 style="margin:10px 0 4px;font-size:22px;font-weight:800;color:#0f172a;"><?= e($evalLabel) ?> Berhasil Dikirim</h3>
+                <p style="margin:8px 0 0;">
+                    <span style="display:inline-block;padding:5px 14px;border-radius:999px;font-size:12px;font-weight:700;background:#fef3c7;color:#92400e;">
+                        Menunggu Koreksi &amp; Publikasi Nilai dari Teacher / Admin
+                    </span>
+                </p>
+                <div class="eb-result-stats">
+                    <div class="eb-result-stat-box">
+                        <strong style="display:block;font-size:20px;font-family:ui-monospace,monospace;"><?= (int) $attempt['total_questions'] ?> Soal</strong>
+                        <span style="font-size:12px;color:#64748b;">Jawaban tersimpan</span>
+                    </div>
+                    <div class="eb-result-stat-box">
+                        <strong style="display:block;font-size:16px;font-family:ui-monospace,monospace;"><?= e(date('d M Y H:i', strtotime((string) $attempt['submitted_at']))) ?></strong>
+                        <span style="font-size:12px;color:#64748b;">Waktu pengiriman</span>
+                    </div>
+                </div>
+                <p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#64748b;">
+                    Jawaban Anda sudah diterima sistem. Nilai akan muncul dan diumumkan secara real-time (modal &amp; notifikasi) setelah dikoreksi dan dipublikasikan oleh Teacher / Admin.
+                </p>
+                <?php else: ?>
+                <span class="material-symbols-outlined" style="font-size:56px;color:<?= $passed ? '#16a34a' : '#dc2626' ?>;"><?= $passed ? 'task_alt' : 'fact_check' ?></span>
+                <p style="margin:8px 0 0;font-size:13px;font-weight:600;color:#64748b;">Nilai <?= e($evalLabel) ?> Telah Dipublikasikan</p>
+                <p style="margin:6px 0 0;font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;color:<?= $passed ? '#16a34a' : '#dc2626' ?>;"><?= e(number_format((float) $attempt['score'], 2, ',', '.')) ?></p>
+                <p style="margin:8px 0 0;">
+                    <span style="display:inline-block;padding:4px 14px;border-radius:999px;font-size:12px;font-weight:700;background:<?= $passed ? '#dcfce7;color:#15803d' : '#fef2f2;color:#b91c1c' ?>;">
+                        <?= $passed ? 'Memenuhi Nilai Kelulusan (KKM)' : 'Belum Mencapai KKM' ?>
+                    </span>
+                </p>
+                <div class="eb-result-stats">
+                    <div class="eb-result-stat-box">
+                        <strong style="display:block;font-size:20px;font-family:ui-monospace,monospace;"><?= e((string) ($realQuiz['passing_score'] ?? 75)) ?></strong>
+                        <span style="font-size:12px;color:#64748b;">Nilai Kelulusan (KKM)</span>
+                    </div>
+                    <div class="eb-result-stat-box">
+                        <strong style="display:block;font-size:16px;font-family:ui-monospace,monospace;"><?= e(date('d M Y H:i', strtotime((string) ($attempt['released_at'] ?? $attempt['submitted_at'])))) ?></strong>
+                        <span style="font-size:12px;color:#64748b;">Waktu publikasi nilai</span>
+                    </div>
+                </div>
+                <?php if (!empty($attempt['grader_feedback'])): ?>
+                <div style="margin-top:16px;padding:12px 14px;border-radius:12px;border:1px solid #e2e8f0;background:#f8fafc;text-align:left;font-size:13px;color:#334155;">
+                    <strong style="display:block;font-size:11px;text-transform:uppercase;color:#64748b;margin-bottom:4px;">Catatan Teacher / Admin</strong>
+                    <?= e((string) $attempt['grader_feedback']) ?>
+                </div>
+                <?php endif; ?>
+                <?php endif; ?>
+                <div style="margin-top:22px;">
+                    <a href="<?= e($backUrl) ?>" class="eb-btn-primary">
+                        <span class="material-symbols-outlined" style="font-size:18px;">arrow_back</span>
+                        Kembali ke Course
+                    </a>
+                </div>
+            </section>
             <?php elseif (($realQuiz['status'] ?? 'terkunci') !== 'belum_dimulai'): ?>
-            <section class="fd-card rounded-[12px] bg-white p-[24px] text-center shadow-[0_1px_3px_rgba(0,0,0,0.08)]"><span class="material-symbols-outlined text-4xl text-[#737373]">lock</span><h3 class="fd-h3 mt-[6px] text-[#171717]"><?= in_array(($realQuiz['publication_status'] ?? ''), ['draft', 'inactive'], true) ? 'Quiz belum dapat dikerjakan' : 'Quiz masih terkunci' ?></h3><p class="mx-auto mt-[6px] max-w-xl text-[14px] leading-[22px] text-[#525252]"><?php if (in_array(($realQuiz['publication_status'] ?? ''), ['draft', 'inactive'], true)): ?>Pengajar belum menerbitkan quiz ini.<?php else: ?>Selesaikan dan tandai seluruh <?= (int) ($realQuiz['total_materials'] ?? 0) ?> materi course sebagai selesai. Saat ini <?= (int) ($realQuiz['completed_materials'] ?? 0) ?> materi sudah selesai.<?php endif; ?></p><a href="<?= e($backUrl) ?>" class="fd-btn fd-btn-secondary fd-btn-md mt-[18px] rounded-full"><span class="material-symbols-outlined">menu_book</span>Kembali ke Materi</a></section>
+            <section class="eb-center-card">
+                <span class="material-symbols-outlined" style="font-size:48px;color:#94a3b8;">lock</span>
+                <h3 style="margin:10px 0 6px;font-size:18px;font-weight:700;"><?= in_array(($realQuiz['publication_status'] ?? ''), ['draft', 'inactive'], true) ? $evalLabel . ' belum dapat dikerjakan' : $evalLabel . ' masih terkunci' ?></h3>
+                <p style="margin:0;font-size:14px;color:#64748b;line-height:1.6;"><?php if (in_array(($realQuiz['publication_status'] ?? ''), ['draft', 'inactive'], true)): ?>Pengajar belum menerbitkan evaluasi ini.<?php else: ?>Selesaikan dan tandai seluruh <?= (int) ($realQuiz['total_materials'] ?? 0) ?> materi course sebagai selesai. Saat ini <?= (int) ($realQuiz['completed_materials'] ?? 0) ?> materi sudah selesai.<?php endif; ?></p>
+                <div style="margin-top:22px;"><a href="<?= e($backUrl) ?>" class="eb-btn-primary">Kembali ke Materi</a></div>
+            </section>
             <?php else: ?>
-            <?php $apiBaseUrl = rtrim((string) (getenv('ADMIN_API_BASE_URL') ?: 'http://127.0.0.1:4000/api/v1'), '/'); ?>
-            <form id="courseQuizForm" method="post" action="?route=/student/quiz&amp;id=<?= rawurlencode((string) $coursePublicId) ?>&amp;type=quiz" class="space-y-[18px]">
+            <?php
+            $apiBaseUrl = rtrim((string) (getenv('ADMIN_API_BASE_URL') ?: 'http://127.0.0.1:4000/api/v1'), '/');
+            $quizIdQuery = !empty($targetQuizId) ? '&amp;quiz_id=' . (int) $targetQuizId : '';
+            ?>
+            <form id="courseQuizForm" method="post" enctype="multipart/form-data" autocomplete="off" novalidate action="?route=/student/quiz&amp;id=<?= rawurlencode((string) $coursePublicId) ?>&amp;type=quiz<?= $quizIdQuery ?>" class="eb-grid">
                 <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
                 <input type="hidden" name="_quiz_session" value="<?= e((string) ($quizSession['session_token'] ?? '')) ?>">
-                <?php foreach ($realQuiz['questions'] as $index => $question): ?>
-                <?php
-                $rawImgPath = trim((string) ($question['image_path'] ?? ''));
-                $qImgUrl = '';
-                if ($rawImgPath !== '') {
-                    $qImgUrl = str_starts_with($rawImgPath, 'http://') || str_starts_with($rawImgPath, 'https://')
-                        ? $rawImgPath
-                        : $apiBaseUrl . (str_starts_with($rawImgPath, '/') ? $rawImgPath : '/' . $rawImgPath);
-                }
-                ?>
-                <fieldset class="fd-card rounded-[12px] bg-white p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)] sm:p-[24px]"><legend class="sr-only">Pertanyaan <?= $index + 1 ?></legend><div class="mb-[12px] flex items-start gap-[12px]"><span class="fd-mono grid size-8 shrink-0 place-items-center rounded-full bg-[#FEF2F2] text-[13px] font-bold text-[#DC2626]"><?= $index + 1 ?></span><p class="fd-h4 pt-1 text-[#171717]"><?= e($question['question']) ?><span class="ml-1 text-[#DC2626]" aria-label="Wajib diisi">*</span></p></div><?php if ($qImgUrl !== ''): ?><div class="mb-[14px] pl-0 sm:pl-11"><img src="<?= e($qImgUrl) ?>" alt="Gambar soal <?= $index + 1 ?>" class="max-h-72 rounded-[10px] border border-[#E5E5E5] object-contain"></div><?php endif; ?><div class="space-y-[10px] pl-0 sm:pl-11"><?php foreach ($question['options'] as $optionIndex => $option): ?><label class="flex cursor-pointer items-center gap-[12px] rounded-[12px] border border-[#E5E5E5] bg-white p-[14px] transition hover:border-[#A3A3A3] hover:bg-[#FAFAFA] has-[:checked]:border-[#DC2626] has-[:checked]:bg-[#FEF2F2]"><input type="radio" name="answers[<?= (int) $question['id'] ?>]" value="<?= (int) $optionIndex ?>" required class="fd-radio shrink-0" <?= (string) ($submittedAnswers[(string) $question['id']] ?? '') === (string) $optionIndex ? 'checked' : '' ?>><span class="fd-body text-[#171717]"><?= e($option) ?></span></label><?php endforeach; ?></div></fieldset>
-                <?php endforeach; ?>
-                <div class="fd-sticky-bottom-bar flex flex-col gap-[12px] sm:flex-row sm:items-center sm:justify-between"><p class="text-[12px] leading-[18px] text-[#525252]">Periksa kembali jawaban sebelum dikirim. Post Test hanya dapat dikerjakan satu kali.</p><button type="submit" class="fd-btn fd-btn-primary fd-btn-lg shrink-0 rounded-full w-full sm:w-auto"><span class="material-symbols-outlined">send</span>Kirim Jawaban Post Test</button></div>
+                <input type="hidden" name="auto_submit" id="autoSubmitFlag" value="0">
+                <?php if (!empty($targetQuizId)): ?>
+                <input type="hidden" name="quiz_id" value="<?= (int) $targetQuizId ?>">
+                <?php endif; ?>
+
+                <div class="eb-questions-col">
+                    <?php foreach ($realQuiz['questions'] as $index => $question): ?>
+                    <?php
+                    $qId = (int) $question['id'];
+                    $qType = (string) ($question['type'] ?? 'pg');
+                    $rawImgPath = trim((string) ($question['image_path'] ?? ''));
+                    $qImgUrl = '';
+                    if ($rawImgPath !== '') {
+                        $qImgUrl = str_starts_with($rawImgPath, 'http://') || str_starts_with($rawImgPath, 'https://')
+                            ? $rawImgPath
+                            : $apiBaseUrl . (str_starts_with($rawImgPath, '/') ? $rawImgPath : '/' . $rawImgPath);
+                    }
+                    $qTypeCls = $qType === 'essay' ? 'eb-q-type-essay' : ($qType === 'file_upload' ? 'eb-q-type-file' : 'eb-q-type-pg');
+                    $qTypeLabel = $qType === 'essay' ? 'Essay' : ($qType === 'file_upload' ? 'Upload File' : 'Pilihan Ganda');
+                    ?>
+                    <fieldset id="question-card-<?= $index + 1 ?>" data-question-index="<?= $index + 1 ?>" data-question-type="<?= e($qType) ?>" class="eb-q-card<?= $index === 0 ? ' is-active' : '' ?>">
+                        <legend class="sr-only">Pertanyaan <?= $index + 1 ?></legend>
+                        <div class="eb-q-head">
+                            <span class="eb-q-num"><?= str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT) ?></span>
+                            <div style="min-width:0;flex:1;">
+                                <span class="eb-q-type <?= $qTypeCls ?>"><?= $qTypeLabel ?></span>
+                                <p class="eb-q-text"><?= e($question['question']) ?><span style="color:#dc2626;margin-left:4px;">*</span></p>
+                            </div>
+                        </div>
+
+                        <?php if ($qImgUrl !== ''): ?>
+                        <div class="eb-q-body" style="margin-bottom:16px;">
+                            <img src="<?= e($qImgUrl) ?>" alt="Gambar soal <?= $index + 1 ?>" style="max-height:300px;max-width:100%;border-radius:12px;border:1px solid #e2e8f0;object-fit:contain;">
+                        </div>
+                        <?php endif; ?>
+
+                        <div class="eb-q-body">
+                            <?php if ($qType === 'pg'): ?>
+                            <div class="eb-opt-list">
+                                <?php foreach ($question['options'] as $optionIndex => $option): ?>
+                                <?php $optLetter = chr(65 + (int) $optionIndex); ?>
+                                <label class="eb-opt-item">
+                                    <input type="radio" name="answers[<?= $qId ?>]" value="<?= (int) $optionIndex ?>" required data-exam-input="<?= $index + 1 ?>" class="eb-opt-radio" <?= (string) ($submittedAnswers[(string) $qId] ?? '') === (string) $optionIndex ? 'checked' : '' ?>>
+                                    <span class="eb-opt-letter"><?= $optLetter ?></span>
+                                    <span class="eb-opt-text"><?= e($option) ?></span>
+                                </label>
+                                <?php endforeach; ?>
+                            </div>
+                            <?php elseif ($qType === 'essay'): ?>
+                            <div>
+                                <textarea
+                                    name="answers[<?= $qId ?>]"
+                                    rows="5"
+                                    required
+                                    maxlength="10000"
+                                    data-exam-input="<?= $index + 1 ?>"
+                                    placeholder="Tuliskan jawaban essay Anda secara jelas dan lengkap di sini..."
+                                    class="eb-textarea"
+                                ><?= e((string) ($submittedAnswers[(string) $qId] ?? '')) ?></textarea>
+                                <p style="margin:6px 0 0;font-size:12px;color:#64748b;">Jawaban essay akan diperiksa dan dinilai oleh Admin / Teacher.</p>
+                            </div>
+                            <?php elseif ($qType === 'file_upload'): ?>
+                            <div>
+                                <label class="eb-dropzone">
+                                    <span class="material-symbols-outlined" style="font-size:34px;color:#dc2626;">cloud_upload</span>
+                                    <span style="font-size:14px;font-weight:700;color:#0f172a;">Pilih File Jawaban untuk Diunggah</span>
+                                    <span style="font-size:12px;color:#64748b;">Format didukung: PDF, JPG, PNG, WebP, DOC/DOCX, XLS/XLSX, PPT/PPTX (Maks. 10 MB)</span>
+                                    <input
+                                        type="file"
+                                        name="answer_files[<?= $qId ?>]"
+                                        required
+                                        accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                                        data-exam-input="<?= $index + 1 ?>"
+                                        data-file-preview-target="file-preview-<?= $qId ?>"
+                                        class="sr-only"
+                                    >
+                                </label>
+                                <div id="file-preview-<?= $qId ?>" class="eb-file-preview" style="display:none;"></div>
+                            </div>
+                            <?php endif; ?>
+                            <div class="eb-q-actions" data-clear-wrap="<?= $index + 1 ?>">
+                                <button type="button" class="eb-clear-btn" data-clear-question="<?= $index + 1 ?>">
+                                    <span class="material-symbols-outlined" style="font-size:16px;">delete_outline</span>
+                                    <span><?= $qType === 'file_upload' ? 'Hapus File Jawaban' : 'Hapus Jawaban' ?></span>
+                                </button>
+                            </div>
+                        </div>
+                    </fieldset>
+                    <?php endforeach; ?>
+
+                    <div class="eb-submit-card">
+                        <button type="button" id="examPrevBtn" class="eb-btn-secondary" disabled>
+                            <span class="material-symbols-outlined" style="font-size:18px;">arrow_back</span>
+                            <span>Sebelumnya</span>
+                        </button>
+                        <span id="examStepIndicator" class="eb-step-indicator">Soal 1 dari <?= count($realQuiz['questions']) ?></span>
+                        <button type="button" id="examNextBtn" class="eb-btn-next" <?= count($realQuiz['questions']) <= 1 ? 'disabled' : '' ?>>
+                            <span>Selanjutnya</span>
+                            <span class="material-symbols-outlined" style="font-size:18px;">arrow_forward</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right Sticky ExamBro Navigator -->
+                <aside class="eb-nav-aside">
+                    <div class="eb-nav-card">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                            <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#64748b;">Navigasi Soal</span>
+                            <span id="examNavProgressText" style="font-size:12.5px;font-weight:700;color:#0f172a;">0 / <?= count($realQuiz['questions']) ?></span>
+                        </div>
+                        <div class="eb-progress-track">
+                            <div id="examProgressFill" class="eb-progress-fill"></div>
+                        </div>
+                        <div class="eb-nav-grid">
+                            <?php foreach ($realQuiz['questions'] as $navIdx => $navQ): ?>
+                            <button type="button" data-exam-nav="<?= $navIdx + 1 ?>" class="eb-nav-btn<?= $navIdx === 0 ? ' is-current' : '' ?>"><?= $navIdx + 1 ?></button>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="eb-nav-legend" style="flex-wrap:wrap;gap:12px;">
+                            <span><span class="eb-legend-dot" style="background:#0f172a;"></span>Aktif</span>
+                            <span><span class="eb-legend-dot" style="background:#16a34a;"></span>Terjawab</span>
+                            <span><span class="eb-legend-dot" style="background:#f8fafc;border:1.5px solid #cbd5e1;"></span>Belum</span>
+                        </div>
+                        <button type="submit" class="eb-btn-primary" style="width:100%;margin-top:16px;">
+                            <span class="material-symbols-outlined" style="font-size:18px;">send</span>
+                            <span>Kirim Jawaban <?= e($evalLabel) ?></span>
+                        </button>
+                    </div>
+                </aside>
             </form>
+            <script>
+            (function () {
+                const form = document.getElementById('courseQuizForm');
+                if (!form) return;
+                const cards = Array.from(form.querySelectorAll('fieldset[data-question-index]'));
+                const total = cards.length;
+                const topBadge = document.getElementById('examAnsweredBadge');
+                const navText = document.getElementById('examNavProgressText');
+                const progressFill = document.getElementById('examProgressFill');
+                const prevBtn = document.getElementById('examPrevBtn');
+                const nextBtn = document.getElementById('examNextBtn');
+                const stepIndicator = document.getElementById('examStepIndicator');
+                const draftKey = <?= json_encode(
+                    'denso_quiz_draft_v1:' . (int) ($_SESSION['student_id'] ?? 0) . ':' . (string) ($course['id'] ?? '') . ':' . (int) ($realQuiz['quiz_id'] ?? ($targetQuizId ?? 0)),
+                    JSON_UNESCAPED_UNICODE
+                ) ?>;
+                let currentStep = 1;
+
+                // IndexedDB helper for persisting uploaded File objects across page refresh
+                function openDraftDb() {
+                    return new Promise((resolve) => {
+                        if (!window.indexedDB) { resolve(null); return; }
+                        try {
+                            const req = window.indexedDB.open('denso_lms_quiz_drafts', 1);
+                            req.onupgradeneeded = () => {
+                                const db = req.result;
+                                if (!db.objectStoreNames.contains('files')) {
+                                    db.createObjectStore('files');
+                                }
+                            };
+                            req.onsuccess = () => resolve(req.result);
+                            req.onerror = () => resolve(null);
+                        } catch (_) { resolve(null); }
+                    });
+                }
+
+                async function idbSetFile(fieldName, file) {
+                    const db = await openDraftDb();
+                    if (!db) return;
+                    return new Promise((resolve) => {
+                        try {
+                            const tx = db.transaction('files', 'readwrite');
+                            const store = tx.objectStore('files');
+                            const key = draftKey + '::' + fieldName;
+                            if (file) store.put(file, key);
+                            else store.delete(key);
+                            tx.oncomplete = () => resolve();
+                            tx.onerror = () => resolve();
+                        } catch (_) { resolve(); }
+                    });
+                }
+
+                async function idbGetFile(fieldName) {
+                    const db = await openDraftDb();
+                    if (!db) return null;
+                    return new Promise((resolve) => {
+                        try {
+                            const tx = db.transaction('files', 'readonly');
+                            const req = tx.objectStore('files').get(draftKey + '::' + fieldName);
+                            req.onsuccess = () => resolve(req.result || null);
+                            req.onerror = () => resolve(null);
+                        } catch (_) { resolve(null); }
+                    });
+                }
+
+                async function clearAllDraftData() {
+                    try { localStorage.removeItem(draftKey); } catch (_) {}
+                    const db = await openDraftDb();
+                    if (!db) return;
+                    return new Promise((resolve) => {
+                        try {
+                            const tx = db.transaction('files', 'readwrite');
+                            const store = tx.objectStore('files');
+                            const req = store.openCursor();
+                            const prefix = draftKey + '::';
+                            req.onsuccess = (ev) => {
+                                const cursor = ev.target.result;
+                                if (cursor) {
+                                    if (typeof cursor.key === 'string' && cursor.key.startsWith(prefix)) {
+                                        cursor.delete();
+                                    }
+                                    cursor.continue();
+                                }
+                            };
+                            tx.oncomplete = () => resolve();
+                            tx.onerror = () => resolve();
+                        } catch (_) { resolve(); }
+                    });
+                }
+
+                function saveTextDraft() {
+                    try {
+                        const answers = {};
+                        cards.forEach((fs) => {
+                            const type = fs.dataset.questionType;
+                            if (type === 'pg') {
+                                const checked = fs.querySelector('input[type="radio"]:checked');
+                                if (checked) answers[checked.name] = checked.value;
+                            } else if (type === 'essay') {
+                                const ta = fs.querySelector('textarea');
+                                if (ta && ta.value !== '') answers[ta.name] = ta.value;
+                            }
+                        });
+                        localStorage.setItem(draftKey, JSON.stringify({
+                            step: currentStep,
+                            answers: answers,
+                            updatedAt: Date.now()
+                        }));
+                    } catch (_) {}
+                }
+
+                function renderFilePreview(fileInput, file) {
+                    if (!fileInput || !fileInput.dataset.filePreviewTarget) return;
+                    const box = document.getElementById(fileInput.dataset.filePreviewTarget);
+                    if (!box) return;
+                    if (box.dataset.blobUrl) {
+                        try { URL.revokeObjectURL(box.dataset.blobUrl); } catch (_) {}
+                        delete box.dataset.blobUrl;
+                    }
+                    if (!file) {
+                        box.style.display = 'none';
+                        box.innerHTML = '';
+                        return;
+                    }
+                    box.style.display = 'block';
+                    const kb = file.size >= 1048576 ? (file.size / 1048576).toFixed(2) + ' MB' : (file.size / 1024).toFixed(1) + ' KB';
+                    const safeName = file.name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const ext = (file.name.split('.').pop() || '').toLowerCase();
+                    const isImg = (file.type && file.type.startsWith('image/')) || ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext);
+                    const isPdf = file.type === 'application/pdf' || ext === 'pdf';
+                    box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">File dipilih: ' + safeName + '</strong><span style="font-family:ui-monospace,monospace;flex-shrink:0;font-weight:700;">' + kb + '</span></div>';
+                    if (isImg) {
+                        const reader = new FileReader();
+                        reader.onload = function (ev) {
+                            if (!ev.target || !ev.target.result) return;
+                            const img = document.createElement('img');
+                            img.src = ev.target.result;
+                            img.alt = file.name;
+                            img.style.cssText = 'margin-top:10px;max-height:260px;max-width:100%;border-radius:10px;border:1px solid #86efac;object-fit:contain;display:block;background:#ffffff;';
+                            box.appendChild(img);
+                        };
+                        reader.readAsDataURL(file);
+                    } else if (isPdf) {
+                        const blobUrl = URL.createObjectURL(file);
+                        box.dataset.blobUrl = blobUrl;
+                        const iframe = document.createElement('iframe');
+                        iframe.src = blobUrl;
+                        iframe.title = 'Pratinjau PDF ' + file.name;
+                        iframe.style.cssText = 'margin-top:10px;width:100%;height:320px;border:1px solid #86efac;border-radius:10px;background:#ffffff;';
+                        box.appendChild(iframe);
+                    }
+                }
+
+                function isCardAnswered(fs) {
+                    const type = fs.dataset.questionType;
+                    if (type === 'pg') {
+                        return Boolean(fs.querySelector('input[type="radio"]:checked'));
+                    }
+                    if (type === 'essay') {
+                        const ta = fs.querySelector('textarea');
+                        return Boolean(ta && ta.value.trim().length > 0);
+                    }
+                    if (type === 'file_upload') {
+                        const fi = fs.querySelector('input[type="file"]');
+                        return Boolean(fi && fi.files && fi.files.length > 0);
+                    }
+                    return false;
+                }
+
+                function showQuestion(stepNum, shouldScroll) {
+                    if (total === 0) return;
+                    currentStep = Math.max(1, Math.min(total, Number(stepNum) || 1));
+                    cards.forEach((fs) => {
+                        const idx = Number(fs.dataset.questionIndex || 0);
+                        fs.classList.toggle('is-active', idx === currentStep);
+                    });
+                    form.querySelectorAll('[data-exam-nav]').forEach((btn) => {
+                        const idx = Number(btn.dataset.examNav || 0);
+                        btn.classList.toggle('is-current', idx === currentStep);
+                    });
+                    if (stepIndicator) stepIndicator.textContent = 'Soal ' + currentStep + ' dari ' + total;
+                    if (prevBtn) prevBtn.disabled = currentStep <= 1;
+                    if (nextBtn) nextBtn.disabled = currentStep >= total;
+                    saveTextDraft();
+                    if (shouldScroll) {
+                        const activeCard = cards[currentStep - 1];
+                        if (activeCard) {
+                            const rect = activeCard.getBoundingClientRect();
+                            if (rect.top < 80 || rect.top > window.innerHeight * 0.6) {
+                                activeCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }
+                        }
+                    }
+                }
+
+                if (prevBtn) prevBtn.addEventListener('click', () => showQuestion(currentStep - 1, true));
+                if (nextBtn) nextBtn.addEventListener('click', () => showQuestion(currentStep + 1, true));
+                form.querySelectorAll('[data-exam-nav]').forEach((btn) => {
+                    btn.addEventListener('click', () => showQuestion(Number(btn.dataset.examNav || 1), true));
+                });
+
+                form.addEventListener('submit', (e) => {
+                    const autoFlagEl = document.getElementById('autoSubmitFlag');
+                    if (autoFlagEl && autoFlagEl.value === '1') return;
+                    const unanswered = [];
+                    cards.forEach((fs) => {
+                        if (!isCardAnswered(fs)) {
+                            unanswered.push(Number(fs.dataset.questionIndex || 0));
+                        }
+                    });
+                    if (unanswered.length > 0) {
+                        e.preventDefault();
+                        const firstMissing = unanswered[0];
+                        showQuestion(firstMissing, true);
+                        const msg = 'Masih ada ' + unanswered.length + ' soal yang belum dijawab (nomor: ' + unanswered.join(', ') + '). Sistem mengarahkan Anda ke Soal #' + firstMissing + '.';
+                        if (window.Swal) {
+                            window.Swal.fire({
+                                icon: 'warning',
+                                title: 'Jawaban Belum Lengkap',
+                                text: msg,
+                                confirmButtonText: 'Lengkapi Soal #' + firstMissing,
+                                confirmButtonColor: '#DC2626'
+                            });
+                        } else {
+                            window.alert(msg);
+                        }
+                    }
+                });
+
+                function updateProgress() {
+                    let answered = 0;
+                    cards.forEach((fs) => {
+                        const idx = fs.dataset.questionIndex;
+                        const ok = isCardAnswered(fs);
+                        if (ok) answered += 1;
+                        const navBtn = form.querySelector('[data-exam-nav="' + idx + '"]');
+                        if (navBtn) {
+                            navBtn.classList.toggle('is-answered', ok);
+                        }
+                        const clearWrap = fs.querySelector('[data-clear-wrap="' + idx + '"]');
+                        if (clearWrap) {
+                            clearWrap.classList.toggle('is-visible', ok);
+                        }
+                    });
+                    if (topBadge) topBadge.textContent = answered + ' / ' + total + ' Terjawab';
+                    if (navText) navText.textContent = answered + ' / ' + total;
+                    if (progressFill) progressFill.style.width = (total > 0 ? Math.round((answered / total) * 100) : 0) + '%';
+                }
+
+                form.querySelectorAll('[data-clear-question]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const idx = btn.dataset.clearQuestion;
+                        const fs = form.querySelector('fieldset[data-question-index="' + idx + '"]');
+                        if (!fs) return;
+                        const type = fs.dataset.questionType;
+                        if (type === 'pg') {
+                            fs.querySelectorAll('input[type="radio"]').forEach((r) => { r.checked = false; });
+                        } else if (type === 'essay') {
+                            const ta = fs.querySelector('textarea');
+                            if (ta) ta.value = '';
+                        } else if (type === 'file_upload') {
+                            const fi = fs.querySelector('input[type="file"]');
+                            if (fi) {
+                                fi.value = '';
+                                renderFilePreview(fi, null);
+                                idbSetFile(fi.name, null);
+                            }
+                        }
+                        saveTextDraft();
+                        updateProgress();
+                    });
+                });
+
+                async function restoreDraft() {
+                    let restoredStep = 1;
+                    try {
+                        const raw = localStorage.getItem(draftKey);
+                        if (raw) {
+                            const parsed = JSON.parse(raw);
+                            if (parsed && typeof parsed === 'object') {
+                                if (parsed.step) restoredStep = Number(parsed.step) || 1;
+                                const ans = parsed.answers || {};
+                                cards.forEach((fs) => {
+                                    const type = fs.dataset.questionType;
+                                    if (type === 'pg') {
+                                        const firstRadio = fs.querySelector('input[type="radio"]');
+                                        if (firstRadio && Object.prototype.hasOwnProperty.call(ans, firstRadio.name)) {
+                                            const val = String(ans[firstRadio.name]);
+                                            fs.querySelectorAll('input[type="radio"]').forEach((r) => {
+                                                r.checked = String(r.value) === val;
+                                            });
+                                        }
+                                    } else if (type === 'essay') {
+                                        const ta = fs.querySelector('textarea');
+                                        if (ta && Object.prototype.hasOwnProperty.call(ans, ta.name)) {
+                                            ta.value = String(ans[ta.name]);
+                                        }
+                                    }
+                                });
+                            }
+                        }
+                    } catch (_) {}
+
+                    // Restore uploaded files from IndexedDB
+                    const fileInputs = Array.from(form.querySelectorAll('input[type="file"]'));
+                    for (const fi of fileInputs) {
+                        const savedFile = await idbGetFile(fi.name);
+                        if (savedFile instanceof Blob) {
+                            try {
+                                const dt = new DataTransfer();
+                                const fileObj = savedFile instanceof File
+                                    ? savedFile
+                                    : new File([savedFile], savedFile.name || 'lampiran', { type: savedFile.type || 'application/octet-stream' });
+                                dt.items.add(fileObj);
+                                fi.files = dt.files;
+                                renderFilePreview(fi, fileObj);
+                            } catch (_) {}
+                        }
+                    }
+                    showQuestion(restoredStep, false);
+                    updateProgress();
+                }
+
+                // Live Countdown Timer
+                const countdownPill = document.getElementById('examCountdownPill');
+                const countdownText = document.getElementById('examCountdownText');
+                if (countdownPill && countdownText) {
+                    const expiresSec = Number(countdownPill.dataset.expires || 0);
+                    const tickTimer = () => {
+                        const left = Math.max(0, expiresSec - Math.floor(Date.now() / 1000));
+                        const mins = Math.floor(left / 60);
+                        const secs = left % 60;
+                        countdownText.textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+                        countdownPill.classList.toggle('is-urgent', left <= 300);
+                        if (left <= 0 && typeof triggerAutoSubmit === 'function') {
+                            triggerAutoSubmit();
+                        }
+                    };
+                    tickTimer();
+                    setInterval(tickTimer, 1000);
+                }
+
+                form.addEventListener('change', (e) => {
+                    const target = e.target;
+                    if (target && target.type === 'file' && target.dataset.filePreviewTarget) {
+                        const file = target.files && target.files[0];
+                        renderFilePreview(target, file || null);
+                        idbSetFile(target.name, file || null);
+                    }
+                    saveTextDraft();
+                    updateProgress();
+                });
+                form.addEventListener('input', () => {
+                    saveTextDraft();
+                    updateProgress();
+                });
+                <?php if (($quizError ?? '') !== ''): ?>
+                form.reset();
+                form.querySelectorAll('input[type="radio"]').forEach((el) => { el.checked = false; });
+                form.querySelectorAll('textarea').forEach((el) => { el.value = ''; });
+                form.querySelectorAll('input[type="file"]').forEach((el) => { el.value = ''; renderFilePreview(el, null); });
+                clearAllDraftData();
+                showQuestion(1, false);
+                updateProgress();
+                <?php else: ?>
+                restoreDraft();
+                <?php endif; ?>
+                window.addEventListener('pageshow', (event) => {
+                    if (event.persisted) {
+                        window.location.reload();
+                    }
+                });
+
+                <?php if ($isStrictPostTest): ?>
+                // Strict Post Test proctoring: auto-submit on tab switch, window blur, or leaving page
+                let isSubmitting = false;
+                let filePickerOpen = false;
+                const autoFlag = document.getElementById('autoSubmitFlag');
+
+                form.querySelectorAll('input[type="file"]').forEach((fi) => {
+                    fi.addEventListener('click', () => {
+                        filePickerOpen = true;
+                        setTimeout(() => { filePickerOpen = false; }, 15000);
+                    });
+                    fi.addEventListener('change', () => {
+                        filePickerOpen = false;
+                    });
+                });
+                window.addEventListener('focus', () => {
+                    setTimeout(() => { filePickerOpen = false; }, 400);
+                });
+
+                form.addEventListener('submit', (e) => {
+                    if (e.defaultPrevented) return;
+                    isSubmitting = true;
+                });
+
+                function triggerAutoSubmit() {
+                    if (isSubmitting || filePickerOpen) return;
+                    isSubmitting = true;
+                    if (autoFlag) autoFlag.value = '1';
+                    form.querySelectorAll('[required]').forEach((el) => el.removeAttribute('required'));
+                    try {
+                        const fd = new FormData(form);
+                        fetch(form.action, { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }).catch(() => {});
+                    } catch (_) {}
+                    try {
+                        form.submit();
+                    } catch (_) {}
+                }
+
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden) triggerAutoSubmit();
+                });
+                window.addEventListener('blur', () => {
+                    setTimeout(() => {
+                        if (!document.hasFocus() && !filePickerOpen) triggerAutoSubmit();
+                    }, 250);
+                });
+                window.addEventListener('pagehide', () => {
+                    triggerAutoSubmit();
+                });
+
+                const backLink = document.getElementById('examBackLink');
+                if (backLink) {
+                    backLink.addEventListener('click', (e) => {
+                        if (isSubmitting) return;
+                        e.preventDefault();
+                        const goLeave = () => triggerAutoSubmit();
+                        if (window.Swal) {
+                            window.Swal.fire({
+                                icon: 'warning',
+                                title: 'Keluar dari Post Test?',
+                                text: 'Jika Anda keluar sekarang, jawaban Post Test yang sudah terisi akan langsung dikirim otomatis (auto-submit) dan tidak dapat diulang.',
+                                showCancelButton: true,
+                                confirmButtonText: 'Ya, Kirim & Keluar',
+                                cancelButtonText: 'Lanjutkan Mengerjakan',
+                                confirmButtonColor: '#DC2626'
+                            }).then((res) => { if (res.isConfirmed) goLeave(); });
+                        } else if (window.confirm('Keluar sekarang akan langsung mengirim jawaban Post Test Anda secara otomatis. Lanjutkan?')) {
+                            goLeave();
+                        }
+                    });
+                }
+                <?php endif; ?>
+            })();
+            </script>
             <?php endif; ?>
             <?php else: ?>
             <?php if ($isHistoryMode): ?>
@@ -343,12 +1774,7 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
         </div>
     </main>
 
-    <!-- BottomNavBar Shared Component (Desktop Sidebar + Mobile Bottom Nav) -->
-    <?php
-    $hide_right_panel = true;
-    $active_tab = isset($course['status']) && $course['status'] === 'selesai' ? 'riwayat' : 'course';
-    include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php';
-    ?>
+    <!-- Mode ExamBro Full-Screen: tanpa BottomNavBar, tanpa Footer, dan tanpa Support Chat Widget -->
 
     <?php if (!$isHistoryMode): ?>
     <script>
@@ -451,12 +1877,13 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
                 if (courseQuizForm) {
                     var confirmedSubmit = false;
                     courseQuizForm.addEventListener('submit', function(e) {
-                        if (confirmedSubmit) return;
+                        var autoEl = document.getElementById('autoSubmitFlag');
+                        if (e.defaultPrevented || confirmedSubmit || (autoEl && autoEl.value === '1')) return;
                         e.preventDefault();
                         onDlsReady(function(DLS) {
                             DLS.confirm({
-                                title: 'Kirim Jawaban Quiz?',
-                                text: 'Pastikan seluruh jawaban sudah diperiksa. Quiz hanya dapat dikerjakan satu kali.',
+                                title: <?= json_encode('Kirim Jawaban ' . $evalLabel . '?', JSON_UNESCAPED_UNICODE) ?>,
+                                text: <?= json_encode($isPostTest ? 'Pastikan seluruh jawaban sudah diperiksa. Post Test hanya dapat dikerjakan satu kali.' : 'Pastikan seluruh jawaban sudah diperiksa sebelum dikirim.', JSON_UNESCAPED_UNICODE) ?>,
                                 confirmText: 'Ya, Kirim Sekarang',
                                 cancelText: 'Periksa Lagi',
                                 icon: 'question'
@@ -471,6 +1898,38 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
                     });
                 }
 
+                <?php if (!empty($realQuiz['attempt'])): ?>
+                (function () {
+                    var key = <?= json_encode(
+                        'denso_quiz_draft_v1:' . (int) ($_SESSION['student_id'] ?? 0) . ':' . (string) ($course['id'] ?? '') . ':' . (int) ($realQuiz['quiz_id'] ?? ($targetQuizId ?? 0)),
+                        JSON_UNESCAPED_UNICODE
+                    ) ?>;
+                    try { localStorage.removeItem(key); } catch (_) {}
+                    try {
+                        if (window.indexedDB) {
+                            var req = window.indexedDB.open('denso_lms_quiz_drafts', 1);
+                            req.onsuccess = function () {
+                                try {
+                                    var db = req.result;
+                                    if (!db.objectStoreNames.contains('files')) return;
+                                    var tx = db.transaction('files', 'readwrite');
+                                    var store = tx.objectStore('files');
+                                    var cur = store.openCursor();
+                                    var prefix = key + '::';
+                                    cur.onsuccess = function (ev) {
+                                        var c = ev.target.result;
+                                        if (c) {
+                                            if (typeof c.key === 'string' && c.key.startsWith(prefix)) c.delete();
+                                            c.continue();
+                                        }
+                                    };
+                                } catch (_) {}
+                            };
+                        }
+                    } catch (_) {}
+                })();
+                <?php endif; ?>
+
                 <?php if (($quizError ?? '') !== ''): ?>
                 onDlsReady(function(DLS) {
                     DLS.error('Gagal Memproses Quiz', <?= json_encode((string) $quizError, JSON_UNESCAPED_UNICODE) ?>);
@@ -479,13 +1938,21 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
                 onDlsReady(function(DLS) {
                     <?php
                     $att = $realQuiz['attempt'];
-                    $passedFlag = (float) $att['score'] >= (float) ($realQuiz['passing_score'] ?? 75);
-                    $scoreFormatted = number_format((float) $att['score'], 2, ',', '.');
+                    $releasedNow = !empty($att['score_released']);
+                    $passedFlag = $releasedNow && (float) ($att['score'] ?? 0) >= (float) ($realQuiz['passing_score'] ?? 75);
+                    $scoreFormatted = $releasedNow ? number_format((float) $att['score'], 2, ',', '.') : '';
                     ?>
+                    <?php if ($releasedNow): ?>
                     DLS.<?= $passedFlag ? 'success' : 'info' ?>(
-                        <?= json_encode($passedFlag ? 'Selamat! Quiz Lulus' : 'Quiz Berhasil Dikirim', JSON_UNESCAPED_UNICODE) ?>,
-                        <?= json_encode("Skor Anda: {$scoreFormatted} ({$att['correct_count']}/{$att['total_questions']} benar). " . ($passedFlag ? 'Nilai memenuhi standar kelulusan.' : 'Belum mencapai nilai kelulusan.'), JSON_UNESCAPED_UNICODE) ?>
+                        <?= json_encode($passedFlag ? 'Selamat! ' . $evalLabel . ' Lulus' : $evalLabel . ' Berhasil Dikirim', JSON_UNESCAPED_UNICODE) ?>,
+                        <?= json_encode("Skor Anda: {$scoreFormatted}. " . ($passedFlag ? 'Nilai memenuhi standar kelulusan.' : 'Belum mencapai nilai kelulusan.'), JSON_UNESCAPED_UNICODE) ?>
                     );
+                    <?php else: ?>
+                    DLS.success(
+                        <?= json_encode($evalLabel . ' Berhasil Dikirim', JSON_UNESCAPED_UNICODE) ?>,
+                        'Jawaban Anda telah tersimpan dan sedang menunggu koreksi serta publikasi nilai oleh Teacher / Admin.'
+                    );
+                    <?php endif; ?>
                     try {
                         var url = new URL(window.location.href);
                         url.searchParams.delete('submitted');
@@ -496,8 +1963,22 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
             });
         })();
     </script>
+    <script>
+        (function () {
+            function syncTopbarHeight() {
+                var bar = document.getElementById('ebTopbar');
+                if (bar) {
+                    document.documentElement.style.setProperty('--eb-topbar-h', bar.offsetHeight + 'px');
+                }
+            }
+            syncTopbarHeight();
+            window.addEventListener('resize', syncTopbarHeight);
+            document.addEventListener('DOMContentLoaded', syncTopbarHeight);
+        })();
+    </script>
     <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
     <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
+    <?php include APP_ROOT . '/includes/components/DX_LMS_M_Course_Live_Guard.php'; ?>
 
 </body>
 

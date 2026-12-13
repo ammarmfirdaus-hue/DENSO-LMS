@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { hasPermission } from '../../utils/access-control';
+import { getCourseReviewLabel } from '../../utils/course-status';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
 import DataTable from '../../components/DataTable';
@@ -469,6 +470,14 @@ export default function UsersPage() {
     const targetReviewerNpk = form.targetReviewerNpk?.value;
     if (targetReviewerNpk) values.targetReviewerNpk = targetReviewerNpk;
 
+    const trimmedNewNpk = typeof values.newNpk === 'string' ? values.newNpk.trim() : '';
+    const isRenamingNpk = isAdmin && Boolean(trimmedNewNpk) && trimmedNewNpk !== editTarget.employee_npk;
+    if (isRenamingNpk) {
+      values.newNpk = trimmedNewNpk;
+    } else {
+      delete values.newNpk;
+    }
+
     const isStudentPromotion = editTarget.role === 'student' && editRole === 'teacher';
     if (isStudentPromotion) {
       const confirmed = await showAlert.confirm({
@@ -492,7 +501,7 @@ export default function UsersPage() {
 
     try {
       const result =
-        values.sendEmail && !isStudentPromotion
+        values.sendEmail && !isStudentPromotion && !isRenamingNpk
           ? await api('/jobs/users', {
               method: 'POST',
               body: JSON.stringify({
@@ -528,13 +537,18 @@ export default function UsersPage() {
       setEditTarget(null);
       await load();
 
-      if (values.sendEmail && !isStudentPromotion) {
+      if (values.sendEmail && !isStudentPromotion && !isRenamingNpk) {
         showAlert.success(
           'Perubahan Masuk Antrean',
           `Perubahan akun ${editTarget.employee_npk} dan email kredensial akan diproses di latar belakang.`
         );
       } else if (isStudentPromotion) {
         showAlert.success('Student Dipromosikan', `Akun ${editTarget.employee_npk} sekarang berstatus Teacher.`);
+      } else if (isRenamingNpk) {
+        showAlert.success(
+          'Perubahan Disimpan',
+          `Data akun ${values.fullname} berhasil diperbarui (NPK berubah dari ${editTarget.employee_npk} menjadi ${trimmedNewNpk}).`
+        );
       } else {
         showAlert.success('Perubahan Disimpan', `Data akun ${values.fullname} berhasil diperbarui.`);
       }
@@ -1440,41 +1454,39 @@ export default function UsersPage() {
             </label>
           </div>
 
-          {createUserRole !== 'student' && (
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                  Departemen / Divisi
-                </span>
-                <select
-                  name="department"
-                  value={createUserDept}
-                  onChange={(e) => setCreateUserDept(e.target.value)}
-                  className={FIELD_CLASS}
-                >
-                  <option value="">— Pilih Departemen —</option>
-                  {departments.map((d) => (
-                    <option key={d.department_id} value={d.name}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                  Jabatan / Posisi
-                </span>
-                <select name="position" defaultValue="" className={FIELD_CLASS}>
-                  <option value="">— Pilih Jabatan / Posisi —</option>
-                  {getPositionsForDepartment(createUserDept).map((p) => (
-                    <option key={p.position_id} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          )}
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Departemen / Divisi
+              </span>
+              <select
+                name="department"
+                value={createUserDept}
+                onChange={(e) => setCreateUserDept(e.target.value)}
+                className={FIELD_CLASS}
+              >
+                <option value="">— Pilih Departemen —</option>
+                {departments.map((d) => (
+                  <option key={d.department_id} value={d.name}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Jabatan / Posisi
+              </span>
+              <select name="position" defaultValue="" className={FIELD_CLASS}>
+                <option value="">— Pilih Jabatan / Posisi —</option>
+                {getPositionsForDepartment(createUserDept).map((p) => (
+                  <option key={p.position_id} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
           <label className="block">
             <span className="text-xs font-semibold text-secondary dark:text-slate-300">
@@ -1735,9 +1747,26 @@ export default function UsersPage() {
               <div className="grid gap-3.5 sm:grid-cols-2">
                 <label className="block">
                   <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                    NPK (Tetap)
+                    {isAdmin ? 'NPK *' : 'NPK (Tetap)'}
                   </span>
-                  <input disabled value={editTarget.employee_npk} className={DISABLED_FIELD_CLASS} />
+                  {isAdmin ? (
+                    <>
+                      <input
+                        name="newNpk"
+                        required
+                        defaultValue={editTarget.employee_npk}
+                        maxLength="50"
+                        pattern={'[A-Za-z0-9._\\-]+'}
+                        title="Hanya huruf, angka, titik, garis bawah, atau tanda hubung."
+                        className={FIELD_CLASS}
+                      />
+                      <span className="mt-1 block text-[11px] text-muted">
+                        Admin dapat mengubah NPK; riwayat &amp; data terkait otomatis tersinkron.
+                      </span>
+                    </>
+                  ) : (
+                    <input disabled value={editTarget.employee_npk} className={DISABLED_FIELD_CLASS} />
+                  )}
                 </label>
                 <label className="block">
                   <span className="text-xs font-semibold text-secondary dark:text-slate-300">
@@ -1877,20 +1906,18 @@ export default function UsersPage() {
                 </label>
               </div>
 
-              {editRole !== 'student' && (
-                <label className="block">
-                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
-                    Nomor Telepon / WhatsApp
-                  </span>
-                  <input
-                    name="phoneNumber"
-                    defaultValue={editTarget.phone_number || ''}
-                    maxLength="30"
-                    placeholder="Contoh: 081234567890"
-                    className={FIELD_CLASS}
-                  />
-                </label>
-              )}
+              <label className="block">
+                <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                  Nomor Telepon / WhatsApp
+                </span>
+                <input
+                  name="phoneNumber"
+                  defaultValue={editTarget.phone_number || ''}
+                  maxLength="30"
+                  placeholder="Contoh: 0812-8400-0001"
+                  className={FIELD_CLASS}
+                />
+              </label>
             </div>
 
             {/* Bagian 4: Keamanan & Kredensial */}
@@ -2218,7 +2245,7 @@ export default function UsersPage() {
                                 ) : (
                                   <StatusBadge
                                     status={c.review_status === 'published' ? 'published' : 'pending_review'}
-                                    label={c.review_status === 'published' ? 'Published' : c.review_status || 'Draft'}
+                                    label={getCourseReviewLabel(c.review_status)}
                                   />
                                 )}
                               </div>

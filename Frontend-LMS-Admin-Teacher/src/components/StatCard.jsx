@@ -22,7 +22,8 @@ export default function StatCard({
   loading = false,
   className = '',
   to,
-  onClick
+  onClick,
+  children
 }) {
   const toneStyles = {
     primary: {
@@ -134,6 +135,12 @@ export default function StatCard({
             fill={activeTone.fill}
             unit={sparklineUnit}
           />
+        </div>
+      )}
+
+      {children && !loading && (
+        <div className="mt-2.5 space-y-1 text-xs text-muted">
+          {children}
         </div>
       )}
 

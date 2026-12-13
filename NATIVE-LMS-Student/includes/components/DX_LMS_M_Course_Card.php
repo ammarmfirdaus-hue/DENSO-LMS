@@ -21,6 +21,10 @@ $cModulesCount = (string) ($c['modules_count'] ?? 0);
 $cCategory = (string) ($c['category'] ?? 'Course');
 $cFilters = is_array($c['filters'] ?? null) ? $c['filters'] : [];
 $cThumb = (string) ($c['thumbnail'] ?? '');
+$enrolledRef = $c['enrolled_at'] ?? ($c['created_at'] ?? null);
+$enrolledTs = $enrolledRef ? strtotime((string) $enrolledRef . ' UTC') : false;
+$enrolledAgeSec = $enrolledTs !== false ? (time() - $enrolledTs) : null;
+$isNewlyEnrolled = $hasAccess && $cStatus === 'belum_dimulai' && $enrolledAgeSec !== null && $enrolledAgeSec <= (12 * 3600);
 ?>
 <article class="course-card dls-react-course-card flex flex-col h-full overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-[#334155] dark:bg-[#171E29]"
          data-course-status="<?= e($cStatus) ?>"
@@ -47,9 +51,9 @@ $cThumb = (string) ($c['thumbnail'] ?? '');
         <div class="fd-chip fd-chip-success absolute top-[12px] right-[12px] shadow-sm">
             <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>Selesai
         </div>
-        <?php elseif ($hasAccess && $cStatus === 'belum_dimulai'): ?>
+        <?php elseif ($isNewlyEnrolled): ?>
         <div class="fd-chip fd-chip-success absolute top-[12px] right-[12px] shadow-sm">
-            <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">new_releases</span>Course Baru
+            <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">new_releases</span>Baru
         </div>
         <?php endif; ?>
         <div class="fd-chip absolute bottom-[12px] right-[12px] bg-white/95 text-[#181824] shadow-sm">
@@ -70,11 +74,12 @@ $cThumb = (string) ($c['thumbnail'] ?? '');
             <?php endforeach; ?>
         </div>
 
+        <?php if (!($cardContext === 'catalog' && !$hasAccess)): ?>
         <div class="pt-1.5 space-y-1.5">
             <div class="flex justify-between items-center text-[13px]">
                 <?php if ($cardContext !== 'riwayat' && !$hasAccess): ?>
-                <span class="text-[#475569] dark:text-[#94A3B8] font-medium">Akses</span>
-                <span class="fd-chip <?= $accessStatus === 'rejected' ? 'fd-chip-error' : ($accessStatus === 'pending' ? 'fd-chip-warning' : 'fd-chip-neutral') ?>"><?= $accessStatus === 'pending' ? 'Menunggu Admin' : ($accessStatus === 'rejected' ? 'Ditolak' : 'Belum diminta') ?></span>
+                <span class="text-[#475569] dark:text-[#94A3B8] font-medium">Status</span>
+                <span class="fd-chip fd-chip-info">Tersedia</span>
                 <?php elseif ($cStatus === 'sedang_dipelajari'): ?>
                 <span class="fd-chip fd-chip-info">Sedang Dipelajari</span>
                 <span class="fd-mono font-semibold text-[#0F172A] dark:text-white"><?= e((string) $cProgress) ?>%</span>
@@ -90,6 +95,7 @@ $cThumb = (string) ($c['thumbnail'] ?? '');
                 <div class="<?= $cStatus === 'selesai' ? 'bg-[#16A34A]' : 'bg-[#0F2744] dark:bg-[#DC2626]' ?> h-[6px] rounded-full" style="width: <?= $cProgress ?>%"></div>
             </div>
         </div>
+        <?php endif; ?>
 
         <?php if ($cardContext === 'catalog' && !$hasAccess): ?>
         <form method="POST" action="?route=/student/course/enroll" class="mt-1.5">

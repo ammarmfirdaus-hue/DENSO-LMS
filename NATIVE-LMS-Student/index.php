@@ -29,7 +29,7 @@ if (str_contains($apiOrigin, '://127.0.0.1')) {
 }
 $apiOriginsCsp = implode(' ', array_unique($apiOriginsList));
 $devLiveHighlightConnect = APP_ENV === 'development' ? ' http://127.0.0.1:47821' : '';
-header("Content-Security-Policy: base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' {$apiOriginsCsp}{$devLiveHighlightConnect}; img-src 'self' data: {$apiOriginsCsp} https://*.google.com https://*.googleapis.com; media-src 'self' data: blob: {$apiOriginsCsp}; frame-src 'self' {$apiOriginsCsp} https://maps.google.com https://www.google.com https://youtube.com https://www.youtube.com https://youtube-nocookie.com https://www.youtube-nocookie.com https://youtu.be https://www.youtu.be https://vimeo.com https://www.vimeo.com https://player.vimeo.com");
+header("Content-Security-Policy: base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' {$apiOriginsCsp}{$devLiveHighlightConnect}; img-src 'self' data: blob: {$apiOriginsCsp} https://*.google.com https://*.googleapis.com; media-src 'self' data: blob: {$apiOriginsCsp}; frame-src 'self' blob: {$apiOriginsCsp} https://maps.google.com https://www.google.com https://youtube.com https://www.youtube.com https://youtube-nocookie.com https://www.youtube-nocookie.com https://youtu.be https://www.youtu.be https://vimeo.com https://www.vimeo.com https://player.vimeo.com");
 if (APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')) {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }

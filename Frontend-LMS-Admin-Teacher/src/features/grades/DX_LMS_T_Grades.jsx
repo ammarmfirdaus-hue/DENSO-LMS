@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import {
   Award,
+  BookOpen,
   CheckCircle2,
   ClipboardList,
+  Clock,
   Download,
+  Eye,
   Mail,
   Pencil,
   RotateCcw,
+  Search,
+  Send,
   Trash2,
-  TrendingUp
+  TrendingUp,
+  Users
 } from 'lucide-react';
 import { api } from '../../api/client';
 import ListFilterBar from '../../components/ListFilterBar';
@@ -27,10 +33,32 @@ import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
 import { useOrgUnits } from '../../utils/org-units';
 import { buildGradesXlsx } from './grade-export';
+import StudentQuizAnswersModal from './StudentQuizAnswersModal';
 import { hasPermission } from '../../utils/access-control';
 
 const FIELD_CLASS =
   'mt-1.5 h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+
+function formatDateTimeId(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function formatReadingSeconds(seconds) {
+  const s = Math.max(0, Number(seconds || 0));
+  if (!s) return '0 dtk';
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return m > 0 ? `${m} mnt ${rem > 0 ? `${rem} dtk` : ''}`.trim() : `${rem} dtk`;
+}
 
 function exportGrades(rows) {
   const workbook = buildGradesXlsx(rows);
@@ -52,6 +80,7 @@ function exportGrades(rows) {
  */
 export default function GradesPage() {
   const user = useOutletContext();
+  const [, setSearchParams] = useSearchParams();
   const isAdmin = user?.role === 'admin';
   const canEditGrades = hasPermission(user, 'grades.edit');
   const canSendNotification = hasPermission(user, 'notifications.send');
@@ -62,11 +91,151 @@ export default function GradesPage() {
   const [status, setStatus] = useQueryParamState('status', 'all');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [selectedGrades, setSelectedGrades] = useState(() => new Set());
   const [editing, setEditing] = useState(null);
   const [notifying, setNotifying] = useState(null);
-  const [viewingGrade, setViewingGrade] = useState(null);
+  const [viewingStudentNpk, setViewingStudentNpk] = useState(null);
+  const [modalCourseSearch, setModalCourseSearch] = useState('');
+  const [modalCourseStatus, setModalCourseStatus] = useState('all');
+  const [modalCourseCategory, setModalCourseCategory] = useState('all');
+  const [materialDetailCourse, setMaterialDetailCourse] = useState(null);
+  const [materialDetailData, setMaterialDetailData] = useState(null);
+  const [materialDetailLoading, setMaterialDetailLoading] = useState(false);
+  const [materialDetailError, setMaterialDetailError] = useState('');
+  const [answerModalCourse, setAnswerModalCourse] = useState(null);
   const [sendEmail, setSendEmail] = useState(false);
+  const [releaseModalOpen, setReleaseModalOpen] = useState(false);
+  const [releaseCourseScope, setReleaseCourseScope] = useState('selected_courses');
+  const [releaseSelectedCourses, setReleaseSelectedCourses] = useState([]);
+  const [releaseCourseSearch, setReleaseCourseSearch] = useState('');
+  const [releaseMode, setReleaseMode] = useState('all');
+  const [releaseSelectedNpks, setReleaseSelectedNpks] = useState([]);
+  const [releaseSearch, setReleaseSearch] = useState('');
+  const [releaseBusy, setReleaseBusy] = useState(false);
+
+  // Wajib: hanya tampilkan course yang memiliki student dengan progres 100% DAN seluruh test sudah dikerjakan
+  const eligibleReleaseCourses = useMemo(() => {
+    const map = new Map();
+    for (const r of rows) {
+      if (!r.course_code || !r.ready_for_release) continue;
+      if (!map.has(r.course_code)) {
+        map.set(r.course_code, {
+          code: r.course_code,
+          title: r.course_title || r.course_code,
+          readyStudents: 0,
+          pendingStudents: 0
+        });
+      }
+      const item = map.get(r.course_code);
+      item.readyStudents += 1;
+      if (Number(r.pending_release_attempts || 0) > 0) item.pendingStudents += 1;
+    }
+    const q = releaseCourseSearch.trim().toLowerCase();
+    return Array.from(map.values())
+      .filter((c) => !q || c.title.toLowerCase().includes(q) || c.code.toLowerCase().includes(q))
+      .sort((a, b) => b.pendingStudents - a.pendingStudents || b.readyStudents - a.readyStudents);
+  }, [rows, releaseCourseSearch]);
+
+  const activeReleaseCourseCodes = useMemo(
+    () =>
+      releaseCourseScope === 'all_courses'
+        ? eligibleReleaseCourses.map((c) => c.code)
+        : releaseSelectedCourses,
+    [releaseCourseScope, eligibleReleaseCourses, releaseSelectedCourses]
+  );
+
+  const releaseCourseStudents = useMemo(() => {
+    if (!activeReleaseCourseCodes.length) return [];
+    const codeSet = new Set(activeReleaseCourseCodes);
+    const q = releaseSearch.trim().toLowerCase();
+    const stuMap = new Map();
+    for (const r of rows) {
+      if (!codeSet.has(r.course_code) || !r.ready_for_release) continue;
+      const npk = String(r.student_npk || '');
+      if (!stuMap.has(npk)) {
+        stuMap.set(npk, {
+          student_npk: npk,
+          student_name: r.student_name || npk,
+          department: r.department || '',
+          pending_release_attempts: 0,
+          total_attempts: 0
+        });
+      }
+      const s = stuMap.get(npk);
+      s.pending_release_attempts += Number(r.pending_release_attempts || 0);
+      s.total_attempts += Number(r.total_attempts || 0);
+    }
+    return Array.from(stuMap.values())
+      .filter((s) => {
+        if (!q) return true;
+        return (
+          s.student_npk.toLowerCase().includes(q) ||
+          s.student_name.toLowerCase().includes(q) ||
+          s.department.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => b.pending_release_attempts - a.pending_release_attempts);
+  }, [rows, activeReleaseCourseCodes, releaseSearch]);
+
+  function openReleaseModal() {
+    setReleaseCourseScope('selected_courses');
+    setReleaseSelectedCourses(courseFilter !== 'all' ? [courseFilter] : []);
+    setReleaseCourseSearch('');
+    setReleaseMode('all');
+    setReleaseSelectedNpks([]);
+    setReleaseSearch('');
+    setReleaseModalOpen(true);
+  }
+
+  async function submitReleaseGrades(e) {
+    e.preventDefault();
+    if (releaseCourseScope === 'selected_courses' && releaseSelectedCourses.length === 0) {
+      showAlert.warning('Pilih Course', 'Centang minimal satu course atau pilih mode Semua Course.');
+      return;
+    }
+    if (releaseMode === 'selected' && releaseSelectedNpks.length === 0) {
+      showAlert.warning('Pilih Student', 'Centang minimal satu student atau pilih mode Semua Student.');
+      return;
+    }
+    setReleaseBusy(true);
+    try {
+      const res = await api('/grades/release', {
+        method: 'POST',
+        body: JSON.stringify({
+          courseScope: releaseCourseScope,
+          courseCodes: releaseCourseScope === 'selected_courses' ? releaseSelectedCourses : [],
+          mode: releaseMode,
+          studentNpks: releaseMode === 'selected' ? releaseSelectedNpks : []
+        })
+      });
+      showAlert.success(
+        'Nilai Berhasil Dipublikasikan',
+        `${res.releasedAttempts || 0} evaluasi pada ${res.releasedCourses || 0} course untuk ${res.releasedStudents || 0} student telah dipublikasikan beserta modal & notifikasi real-time.`
+      );
+      setReleaseModalOpen(false);
+      await load();
+    } catch (err) {
+      showAlert.error('Gagal Mempublikasikan Nilai', err.message);
+    } finally {
+      setReleaseBusy(false);
+    }
+  }
+
+  async function openCourseMaterialDetail(courseRow) {
+    setMaterialDetailCourse(courseRow);
+    setMaterialDetailData(null);
+    setMaterialDetailError('');
+    setMaterialDetailLoading(true);
+    try {
+      const res = await api(
+        `/grades/${encodeURIComponent(courseRow.student_npk)}/${encodeURIComponent(courseRow.course_code)}/materials`
+      );
+      setMaterialDetailData(res);
+    } catch (e) {
+      setMaterialDetailError(e.message || 'Gagal memuat detail materi course.');
+    } finally {
+      setMaterialDetailLoading(false);
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -93,6 +262,7 @@ export default function GradesPage() {
   const { departments, getPositionsForDepartment } = useOrgUnits();
   const [categoryFilter, setCategoryFilter] = useQueryParamState('category', 'all');
   const [courseFilter, setCourseFilter] = useQueryParamState('course', 'all');
+  const [teacherFilter, setTeacherFilter] = useQueryParamState('teacher', 'all');
   const [passFilter, setPassFilter] = useQueryParamState('pass', 'all');
   const [departmentFilter, setDepartmentFilter] = useQueryParamState('department', 'all');
   const [positionFilter, setPositionFilter] = useQueryParamState('position', 'all');
@@ -107,6 +277,20 @@ export default function GradesPage() {
     return Array.from(map.entries())
       .map(([code, title]) => ({ code, title }))
       .sort((a, b) => a.title.localeCompare(b.title));
+  }, [rows]);
+
+  const teacherOptions = useMemo(() => {
+    const map = new Map();
+    for (const r of rows) {
+      const npk = String(r.teacher_npk || '').trim();
+      const name = String(r.teacher_name || '').trim();
+      if (npk && !map.has(npk)) {
+        map.set(npk, name && name !== npk ? `${name} (${npk})` : npk);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([npk, label]) => ({ npk, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
   }, [rows]);
 
   const departmentOptions = useMemo(() => {
@@ -134,59 +318,204 @@ export default function GradesPage() {
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [departmentFilter, departments, getPositionsForDepartment, rows]);
 
-  const filtered = useMemo(
+  const filteredCourseRows = useMemo(
     () =>
-      rows.filter(
-        (row) => {
-          const catMatch =
-            categoryFilter === 'all' ||
-            row.category === categoryFilter ||
-            (categoryFilter === 'Opsional' && row.category === 'Pilihan');
-          const courseMatch = courseFilter === 'all' || row.course_code === courseFilter;
-          const passMatch = passFilter === 'all' || row.pass_status === passFilter;
-          const statusMatch = status === 'all' || row.enrollment_status === status;
-          const deptMatch =
-            departmentFilter === 'all' ||
-            (departmentFilter === '__empty__'
-              ? !row.department
-              : row.department === departmentFilter);
-          const posMatch =
-            positionFilter === 'all' ||
-            (positionFilter === '__empty__' ? !row.position : row.position === positionFilter);
-          const searchMatch = `${row.student_npk} ${row.student_name || ''} ${row.department || ''} ${row.position || ''} ${row.course_title || ''} ${row.course_code || ''} ${row.category || ''} ${row.enrollment_status}`
-            .toLowerCase()
-            .includes(search.trim().toLowerCase());
-          return catMatch && courseMatch && passMatch && statusMatch && deptMatch && posMatch && searchMatch;
-        }
-      ),
-    [rows, search, status, categoryFilter, courseFilter, passFilter, departmentFilter, positionFilter]
+      rows.filter((row) => {
+        const catMatch =
+          categoryFilter === 'all' ||
+          row.category === categoryFilter ||
+          (categoryFilter === 'Opsional' && row.category === 'Pilihan');
+        const courseMatch = courseFilter === 'all' || row.course_code === courseFilter;
+        const teacherMatch = teacherFilter === 'all' || String(row.teacher_npk || '') === teacherFilter;
+        const passMatch = passFilter === 'all' || row.pass_status === passFilter;
+        const deptMatch =
+          departmentFilter === 'all' ||
+          (departmentFilter === '__empty__'
+            ? !row.department
+            : row.department === departmentFilter);
+        const posMatch =
+          positionFilter === 'all' ||
+          (positionFilter === '__empty__' ? !row.position : row.position === positionFilter);
+        const searchMatch = `${row.student_npk} ${row.student_name || ''} ${row.department || ''} ${row.position || ''} ${row.course_title || ''} ${row.course_code || ''} ${row.teacher_name || ''} ${row.teacher_npk || ''} ${row.category || ''} ${row.enrollment_status}`
+          .toLowerCase()
+          .includes(search.trim().toLowerCase());
+        return catMatch && courseMatch && teacherMatch && passMatch && deptMatch && posMatch && searchMatch;
+      }),
+    [rows, search, categoryFilter, courseFilter, teacherFilter, passFilter, departmentFilter, positionFilter]
   );
+
+  // Kelompokkan 1 baris = 1 student unik (tidak double per course)
+  const groupedAllStudents = useMemo(() => {
+    const map = new Map();
+    for (const row of filteredCourseRows) {
+      const npk = String(row.student_npk || '').trim();
+      if (!npk) continue;
+      if (!map.has(npk)) {
+        map.set(npk, {
+          student_npk: npk,
+          student_name: row.student_name || npk,
+          student_avatar: row.student_avatar || null,
+          department: row.department || '',
+          position: row.position || '',
+          courses: []
+        });
+      }
+      map.get(npk).courses.push(row);
+    }
+
+    return Array.from(map.values())
+      .map((student) => {
+        const list = [...student.courses].sort((a, b) => {
+          const ta = a.latest_activity_at ? new Date(a.latest_activity_at).getTime() : 0;
+          const tb = b.latest_activity_at ? new Date(b.latest_activity_at).getTime() : 0;
+          return tb - ta;
+        });
+        student.courses = list;
+        const totalCourses = list.length;
+        const completedCourses = list.filter((c) => c.enrollment_status === 'completed').length;
+        const activeCourses = totalCourses - completedCourses;
+        const mandatoryCount = list.filter((c) => (c.category || 'Wajib') !== 'Pilihan').length;
+        const optionalCount = totalCourses - mandatoryCount;
+
+        const avgProgress = totalCourses
+          ? Math.round(list.reduce((sum, c) => sum + Number(c.progress || 0), 0) / totalCourses)
+          : 0;
+
+        const postTestRows = list.filter((c) => c.quiz_score !== null && c.quiz_score !== undefined);
+        const avgPostTest = postTestRows.length
+          ? Math.round(
+              (postTestRows.reduce((sum, c) => sum + Number(c.quiz_score || 0), 0) / postTestRows.length) * 10
+            ) / 10
+          : null;
+        const postTestPassed = list.filter((c) => c.pass_status === 'passed').length;
+
+        const quizRows = list.filter((c) => c.score !== null && c.score !== undefined);
+        const avgQuizScore = quizRows.length
+          ? Math.round(
+              (quizRows.reduce((sum, c) => sum + Number(c.score || 0), 0) / quizRows.length) * 10
+            ) / 10
+          : null;
+
+        const overallStatus = totalCourses > 0 && completedCourses === totalCourses ? 'completed' : 'active';
+        const lastUpdated = list.reduce((latest, c) => {
+          const ts = c.latest_activity_at || c.latest_submitted_at || c.latest_material_progress_at || c.graded_at || c.source_updated_at || null;
+          if (!ts) return latest;
+          if (!latest || new Date(ts) > new Date(latest)) return ts;
+          return latest;
+        }, null);
+
+        return {
+          ...student,
+          totalCourses,
+          completedCourses,
+          activeCourses,
+          mandatoryCount,
+          optionalCount,
+          avgProgress,
+          avgPostTest,
+          postTestAttempted: postTestRows.length,
+          postTestPassed,
+          avgQuizScore,
+          quizGradedCount: quizRows.length,
+          overallStatus,
+          lastUpdated
+        };
+      })
+      .sort((a, b) => {
+        const timeA = a.lastUpdated ? new Date(a.lastUpdated).getTime() : 0;
+        const timeB = b.lastUpdated ? new Date(b.lastUpdated).getTime() : 0;
+        if (timeB !== timeA) return timeB - timeA;
+        return (a.student_name || a.student_npk).localeCompare(b.student_name || b.student_npk);
+      });
+  }, [filteredCourseRows]);
+
+  const visibleStudents = useMemo(() => {
+    if (status === 'all') return groupedAllStudents;
+    return groupedAllStudents.filter((s) => s.overallStatus === status);
+  }, [groupedAllStudents, status]);
+
+  const visibleCourseRows = useMemo(
+    () => visibleStudents.flatMap((s) => s.courses),
+    [visibleStudents]
+  );
+
+  // Lookup student lengkap untuk modal detail (live-reactive saat nilai diubah/dihapus)
+  const viewingStudent = useMemo(() => {
+    if (!viewingStudentNpk) return null;
+    const allForStudent = rows.filter((r) => String(r.student_npk) === String(viewingStudentNpk));
+    if (!allForStudent.length) return null;
+    const first = allForStudent[0];
+    const totalCourses = allForStudent.length;
+    const completedCourses = allForStudent.filter((c) => c.enrollment_status === 'completed').length;
+    const avgProgress = totalCourses
+      ? Math.round(allForStudent.reduce((sum, c) => sum + Number(c.progress || 0), 0) / totalCourses)
+      : 0;
+    const postTestRows = allForStudent.filter((c) => c.quiz_score !== null && c.quiz_score !== undefined);
+    const avgPostTest = postTestRows.length
+      ? Math.round(
+          (postTestRows.reduce((sum, c) => sum + Number(c.quiz_score || 0), 0) / postTestRows.length) * 10
+        ) / 10
+      : null;
+    const postTestPassed = allForStudent.filter((c) => c.pass_status === 'passed').length;
+    const quizRows = allForStudent.filter((c) => c.score !== null && c.score !== undefined);
+    const avgQuizScore = quizRows.length
+      ? Math.round(
+          (quizRows.reduce((sum, c) => sum + Number(c.score || 0), 0) / quizRows.length) * 10
+        ) / 10
+      : null;
+    return {
+      student_npk: first.student_npk,
+      student_name: first.student_name || first.student_npk,
+      student_avatar: first.student_avatar || null,
+      department: first.department || '',
+      position: first.position || '',
+      courses: allForStudent,
+      totalCourses,
+      completedCourses,
+      activeCourses: totalCourses - completedCourses,
+      avgProgress,
+      avgPostTest,
+      postTestAttempted: postTestRows.length,
+      postTestPassed,
+      avgQuizScore,
+      quizGradedCount: quizRows.length,
+      overallStatus: totalCourses > 0 && completedCourses === totalCourses ? 'completed' : 'active'
+    };
+  }, [rows, viewingStudentNpk]);
 
   const hasActiveFilters =
     search.trim() !== '' ||
     status !== 'all' ||
     categoryFilter !== 'all' ||
     courseFilter !== 'all' ||
+    teacherFilter !== 'all' ||
     passFilter !== 'all' ||
     departmentFilter !== 'all' ||
     positionFilter !== 'all';
 
   function resetAllFilters() {
     setSearch('');
-    setStatus('all');
-    setCategoryFilter('all');
-    setCourseFilter('all');
-    setPassFilter('all');
-    setDepartmentFilter('all');
-    setPositionFilter('all');
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        ['status', 'category', 'course', 'teacher', 'pass', 'department', 'position'].forEach((k) => next.delete(k));
+        return next;
+      },
+      { replace: true }
+    );
   }
 
-  const page = usePagination(filtered);
-  const selectedFiltered = filtered.filter((row) =>
-    selectedGrades.has(`${row.student_npk}::${row.course_code}`)
-  );
+  function openStudentDetail(studentNpk) {
+    setModalCourseSearch('');
+    setModalCourseStatus('all');
+    setModalCourseCategory('all');
+    setViewingStudentNpk(studentNpk);
+  }
+
+  const page = usePagination(visibleStudents);
 
   const summary = useMemo(() => {
+    const uniqueStudents = new Set(rows.map((r) => r.student_npk).filter(Boolean)).size;
     const avgProgress = rows.length
       ? Math.round(rows.reduce((sum, r) => sum + Number(r.progress || 0), 0) / rows.length)
       : 0;
@@ -197,79 +526,19 @@ export default function GradesPage() {
         ) / 10
       : null;
     const completed = rows.filter((r) => r.enrollment_status === 'completed').length;
-    const activeCount = rows.filter((r) => r.enrollment_status === 'active').length;
+    const activeStudents = groupedAllStudents.filter((s) => s.overallStatus === 'active').length;
+    const completedStudents = groupedAllStudents.filter((s) => s.overallStatus === 'completed').length;
     return {
-      total: rows.length,
+      totalStudents: uniqueStudents,
+      totalEnrollments: rows.length,
       avgProgress,
       avgQuiz,
       completed,
-      activeCount
+      allStudentsCount: groupedAllStudents.length,
+      activeStudents,
+      completedStudents
     };
-  }, [rows]);
-
-  function toggleGradeSelection(row) {
-    const key = `${row.student_npk}::${row.course_code}`;
-    setSelectedGrades((previous) => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }
-
-  function toggleAllFilteredGrades() {
-    setSelectedGrades((previous) => {
-      const next = new Set(previous);
-      const allSelected =
-        filtered.length > 0 &&
-        filtered.every((row) => next.has(`${row.student_npk}::${row.course_code}`));
-      filtered.forEach((row) => {
-        const key = `${row.student_npk}::${row.course_code}`;
-        if (allSelected) next.delete(key);
-        else next.add(key);
-      });
-      return next;
-    });
-  }
-
-  async function deleteSelectedGrades() {
-    if (!isAdmin || !selectedFiltered.length) return;
-    const confirmed = await showAlert.confirm({
-      title: `Hapus ${selectedFiltered.length} nilai?`,
-      text: 'Nilai dan umpan balik akan dikosongkan. Data progres course student tetap disimpan.',
-      confirmText: `Proses ${selectedFiltered.length} Nilai`,
-      cancelText: 'Batal',
-      danger: true
-    });
-    if (!confirmed) return;
-
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      const result = await api('/jobs/records/delete', {
-        method: 'POST',
-        body: JSON.stringify({
-          items: selectedFiltered.map((row) => ({
-            kind: 'grade',
-            npk: row.student_npk,
-            courseCode: row.course_code,
-            label: `${row.student_npk} · ${row.course_title || row.course_code}`
-          }))
-        })
-      });
-      setSelectedGrades(new Set());
-      showAlert.success(
-        'Penghapusan Masuk Antrean',
-        `${result.total} nilai akan diproses satu per satu. Progress tersimpan jika halaman dimuat ulang.`
-      );
-    } catch (e) {
-      setError(e.message);
-      showAlert.error('Gagal Membuat Antrean Hapus', e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  }, [rows, groupedAllStudents]);
 
   async function saveGrade(event) {
     event.preventDefault();
@@ -358,32 +627,12 @@ export default function GradesPage() {
   }
 
   const tableColumns = [
-    ...(isAdmin
-      ? [
-          {
-            key: 'select',
-            label: (
-              <input
-                type="checkbox"
-                aria-label="Pilih semua nilai hasil filter"
-                disabled={!filtered.length || busy}
-                checked={filtered.length > 0 && selectedFiltered.length === filtered.length}
-                onChange={toggleAllFilteredGrades}
-                className="size-4 rounded accent-primary"
-              />
-            ),
-            className: 'w-11'
-          }
-        ]
-      : []),
-    { key: 'npk', label: 'Student' },
+    { key: 'student', label: 'Student' },
     { key: 'department', label: 'Departemen & Jabatan' },
-    { key: 'course_code', label: 'Kode Course', className: 'whitespace-nowrap' },
-    { key: 'course', label: 'Nama Course' },
-    { key: 'category', label: 'Kategori', className: 'text-center whitespace-nowrap' },
-    { key: 'quiz', label: 'Post Test', className: 'text-center whitespace-nowrap' },
-    { key: 'score', label: 'Nilai Quiz', className: 'text-center whitespace-nowrap' },
-    { key: 'progress', label: 'Progres', className: 'whitespace-nowrap' },
+    { key: 'courses', label: 'Course Diikuti', className: 'text-center whitespace-nowrap' },
+    { key: 'post_test', label: 'Rata-rata Post Test', className: 'text-center whitespace-nowrap' },
+    { key: 'quiz_score', label: 'Rata-rata Nilai Quiz', className: 'text-center whitespace-nowrap' },
+    { key: 'progress', label: 'Rata-rata Progres', className: 'whitespace-nowrap' },
     { key: 'status', label: 'Status', className: 'text-center whitespace-nowrap' },
     { key: 'actions', label: 'Aksi', className: 'text-right whitespace-nowrap' }
   ];
@@ -393,14 +642,14 @@ export default function GradesPage() {
       <PageHeader
         eyebrow="Penilaian & Progres"
         title="Kelola Nilai"
-        description="Pantau snapshot nilai Post Test, penilaian course, dan progres belajar student yang tersinkronisasi."
+        description="Rekap terpadu per student (1 baris per student). Klik nama student untuk melihat rincian nilai setiap course yang diikuti."
         actions={
           <Button
             type="button"
             variant="primary"
             icon={<Download className="size-4" />}
-            disabled={!filtered.length}
-            onClick={() => exportGrades(filtered)}
+            disabled={!visibleCourseRows.length}
+            onClick={() => exportGrades(visibleCourseRows)}
           >
             Ekspor Excel
           </Button>
@@ -410,12 +659,12 @@ export default function GradesPage() {
       {/* Ringkasan Statistik */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total Rekaman"
+          label="Total Student"
           to="/grades#grades-list"
-          value={summary.total}
-          icon={<ClipboardList className="size-5" />}
+          value={summary.totalStudents}
+          icon={<Users className="size-5" />}
           tone="secondary"
-          subtext="Data enrollment tersinkron"
+          subtext={`${summary.totalEnrollments} total enrollment course`}
           loading={loading}
         />
         <StatCard
@@ -472,9 +721,22 @@ export default function GradesPage() {
         subtitle="Rekap nilai Post Test, nilai quiz, departemen/divisi, dan progres belajar student."
         noPadding
         action={
-          <span className="inline-flex items-center rounded-full border border-outline/40 bg-surface-low px-3 py-1 text-xs font-semibold tabular-nums text-secondary dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
-            {filtered.length} dari {rows.length} data
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {canEditGrades && courseOptions.length > 0 && (
+              <Button
+                type="button"
+                size="xs"
+                variant="primary"
+                icon={<Send className="size-3.5" />}
+                onClick={openReleaseModal}
+              >
+                Publikasikan Nilai
+              </Button>
+            )}
+            <span className="inline-flex items-center rounded-full border border-outline/40 bg-surface-low px-3 py-1 text-xs font-semibold tabular-nums text-secondary dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
+              {visibleStudents.length} dari {summary.totalStudents} student
+            </span>
+          </div>
         }
         footer={
           <div className="px-2">
@@ -491,9 +753,9 @@ export default function GradesPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline/30 pb-3 dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-2">
               {[
-                { id: 'all', label: 'Semua Status', count: summary.total },
-                { id: 'active', label: 'Aktif', count: summary.activeCount },
-                { id: 'completed', label: 'Selesai', count: summary.completed }
+                { id: 'all', label: 'Semua Student', count: summary.allStudentsCount },
+                { id: 'active', label: 'Sedang Berjalan', count: summary.activeStudents },
+                { id: 'completed', label: 'Selesai Semua', count: summary.completedStudents }
               ].map((tab) => {
                 const active = status === tab.id;
                 return (
@@ -551,7 +813,22 @@ export default function GradesPage() {
             ]}
           />
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <label className="block text-xs font-semibold text-on-surface-variant">
+              Teacher Pengampu
+              <SearchableSelect
+                value={teacherFilter}
+                onChange={(e) => setTeacherFilter(e.target.value)}
+                title="Filter Teacher"
+                placeholder="Semua Teacher"
+                options={[
+                  { value: 'all', label: 'Semua Teacher' },
+                  ...teacherOptions.map((t) => ({ value: t.npk, label: t.label }))
+                ]}
+                className={FIELD_CLASS}
+              />
+            </label>
+
             <label className="block text-xs font-semibold text-on-surface-variant">
               Departemen / Divisi
               <SearchableSelect
@@ -622,201 +899,145 @@ export default function GradesPage() {
             </label>
           </div>
 
-          {isAdmin && selectedFiltered.length > 0 && (
-            <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/90 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-red-900/70 dark:bg-red-950/35">
-              <p className="text-sm font-medium text-red-900 dark:text-red-200">
-                {selectedFiltered.length} data nilai dipilih untuk dihapus.
-              </p>
-              <Button
-                type="button"
-                variant="danger"
-                size="sm"
-                disabled={busy}
-                onClick={deleteSelectedGrades}
-                icon={<Trash2 className="size-4" />}
-                className="w-full sm:w-auto"
-              >
-                Hapus Nilai Terpilih ({selectedFiltered.length})
-              </Button>
-            </div>
-          )}
         </div>
 
         <DataTable
           columns={tableColumns}
           loading={loading}
-          empty={!filtered.length}
+          empty={!visibleStudents.length}
           emptyMessage={
             rows.length
-              ? 'Tidak ada data nilai yang cocok dengan kriteria filter.'
+              ? 'Tidak ada data student yang cocok dengan kriteria filter.'
               : 'Belum ada data progres tersinkron. Pastikan sinkronisasi Student aktif.'
           }
-          ariaLabel="Tabel nilai student"
+          ariaLabel="Tabel nilai per student"
         >
-          {page.pagedItems.map((row, index) => (
+          {page.pagedItems.map((student) => (
             <tr
-              key={`${row.student_npk}-${row.course_code}-${index}`}
+              key={student.student_npk}
               onClick={(e) => {
                 if (e.target.closest('input, button, a, select')) return;
-                setViewingGrade(row);
+                openStudentDetail(student.student_npk);
               }}
               className="group cursor-pointer transition hover:bg-surface-low/50 dark:hover:bg-slate-800/50"
-              title="Klik untuk melihat detail nilai"
+              title="Klik untuk melihat rincian daftar nilai seluruh course student ini"
             >
-              {isAdmin && (
-                <td className="px-4 py-3.5 align-middle">
-                  <input
-                    type="checkbox"
-                    aria-label={`Pilih nilai ${row.student_npk} ${row.course_title || row.course_code}`}
-                    disabled={busy}
-                    checked={selectedGrades.has(`${row.student_npk}::${row.course_code}`)}
-                    onChange={() => toggleGradeSelection(row)}
-                    className="size-4 rounded accent-primary"
-                  />
-                </td>
-              )}
-              <td className="px-3 py-3.5 align-middle">
-                <div className="flex items-center gap-2.5">
+              <td className="px-4 py-3.5 align-middle">
+                <div className="flex items-center gap-3">
                   <UserAvatar
-                    name={row.student_name || row.student_npk}
-                    avatarPath={row.student_avatar}
+                    name={student.student_name || student.student_npk}
+                    avatarPath={student.student_avatar}
                     fallbackClass="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-on-surface group-hover:text-primary transition">
-                      {row.student_name || row.student_npk}
+                    <p className="truncate text-xs font-bold text-on-surface group-hover:text-primary transition">
+                      {student.student_name || student.student_npk}
                     </p>
-                    <p className="mt-0.5 font-mono text-[11px] text-muted">{row.student_npk}</p>
+                    <p className="mt-0.5 font-mono text-[11px] text-muted">{student.student_npk}</p>
                   </div>
                 </div>
               </td>
-              <td className="max-w-[160px] px-3 py-3.5 align-middle">
+              <td className="max-w-[180px] px-3 py-3.5 align-middle">
                 <div className="space-y-0.5 text-xs">
-                  <p className="truncate font-semibold text-on-surface" title={row.department || ''}>
-                    {row.department || '—'}
+                  <p className="truncate font-semibold text-on-surface" title={student.department || ''}>
+                    {student.department || '—'}
                   </p>
-                  {row.position && (
-                    <p className="truncate text-[11px] text-muted" title={row.position}>
-                      {row.position}
+                  {student.position && (
+                    <p className="truncate text-[11px] text-muted" title={student.position}>
+                      {student.position}
                     </p>
                   )}
                 </div>
               </td>
-              <td className="px-3 py-3.5 align-middle whitespace-nowrap">
-                <span className="font-mono text-xs font-semibold text-muted">
-                  {row.course_code || '—'}
-                </span>
-              </td>
-              <td className="max-w-[220px] px-3 py-3.5 align-middle">
-                <p className="line-clamp-2 text-xs font-semibold text-on-surface" title={row.course_title || row.course_code}>
-                  {row.course_title || row.course_code}
-                </p>
+              <td className="px-3 py-3.5 align-middle text-center whitespace-nowrap">
+                <div className="inline-flex flex-col items-center gap-1">
+                  <span className="text-xs font-bold text-on-surface tabular-nums">
+                    {student.completedCourses} / {student.totalCourses} Selesai
+                  </span>
+                  <span className="text-[10px] text-muted">
+                    {student.mandatoryCount} Wajib · {student.optionalCount} Opsional
+                  </span>
+                </div>
               </td>
               <td className="px-3 py-3.5 align-middle text-center whitespace-nowrap">
-                <StatusBadge
-                  status={row.category || 'Wajib'}
-                  label={row.category === 'Pilihan' ? 'Opsional' : 'Mandatory'}
-                />
+                {student.avgPostTest == null ? (
+                  <span className="text-xs text-muted">—</span>
+                ) : (
+                  <div className="inline-flex flex-col items-center">
+                    <span className="font-bold text-primary tabular-nums">
+                      {student.avgPostTest.toLocaleString('id-ID')}
+                    </span>
+                    <span className="text-[10px] text-muted">
+                      Lulus {student.postTestPassed}/{student.postTestAttempted}
+                    </span>
+                  </div>
+                )}
               </td>
               <td className="px-3 py-3.5 align-middle text-center whitespace-nowrap">
-                {row.quiz_score == null ? (
+                {student.avgQuizScore == null ? (
                   <span className="text-xs text-muted">—</span>
                 ) : (
-                  <span className="font-bold text-primary tabular-nums">
-                    {Number(row.quiz_score).toLocaleString('id-ID')}
-                  </span>
-                )}
-              </td>
-              <td className="px-3 py-3.5 align-middle text-center">
-                {row.score === null || row.score === undefined ? (
-                  <span className="text-xs text-muted">—</span>
-                ) : (
-                  <span className="font-bold text-on-surface tabular-nums">
-                    {Number(row.score).toLocaleString('id-ID')}
-                  </span>
-                )}
-                {row.grade_feedback && (
-                  <p
-                    className="mx-auto mt-0.5 max-w-[140px] truncate text-[11px] text-muted"
-                    title={row.grade_feedback}
-                  >
-                    {row.grade_feedback}
-                  </p>
+                  <div className="inline-flex flex-col items-center">
+                    <span className="font-bold text-on-surface tabular-nums">
+                      {student.avgQuizScore.toLocaleString('id-ID')}
+                    </span>
+                    <span className="text-[10px] text-muted">
+                      {student.quizGradedCount} course dinilai
+                    </span>
+                  </div>
                 )}
               </td>
               <td className="px-3 py-3.5 align-middle whitespace-nowrap">
                 <div className="flex items-center gap-2">
-                  <div className="h-1.5 w-14 overflow-hidden rounded-full bg-surface-container dark:bg-slate-700">
+                  <div className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-container dark:bg-slate-700">
                     <div
-                      className="h-full rounded-full bg-secondary dark:bg-sky-400"
-                      style={{ width: `${Math.min(100, Math.max(0, Number(row.progress || 0)))}%` }}
+                      className={`h-full rounded-full ${student.avgProgress >= 100 ? 'bg-emerald-500' : 'bg-secondary dark:bg-sky-400'}`}
+                      style={{ width: `${Math.min(100, Math.max(0, student.avgProgress))}%` }}
                     />
                   </div>
                   <span className="text-xs font-semibold tabular-nums text-on-surface">
-                    {row.progress}%
+                    {student.avgProgress}%
                   </span>
                 </div>
               </td>
               <td className="px-3 py-3.5 align-middle text-center whitespace-nowrap">
                 <div className="inline-flex flex-col items-center gap-1">
-                  <StatusBadge status={row.enrollment_status} dot />
-                  <span className="text-[10px] text-muted">
-                    {new Date(row.graded_at || row.synced_at).toLocaleDateString('id-ID', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric'
-                    })}
-                  </span>
+                  <StatusBadge
+                    status={student.overallStatus}
+                    label={student.overallStatus === 'completed' ? 'Selesai Semua' : 'Sedang Berjalan'}
+                    dot
+                  />
+                  {student.lastUpdated && (
+                    <span className="text-[10px] text-muted">
+                      {new Date(student.lastUpdated).toLocaleDateString('id-ID', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric'
+                      })}
+                    </span>
+                  )}
                 </div>
               </td>
               <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap">
-                <div className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
-                  {canEditGrades && (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      disabled={busy}
-                      title="Edit nilai"
-                      aria-label={`Edit nilai ${row.student_npk}`}
-                      icon={<Pencil className="size-3.5" />}
-                      onClick={() =>
-                        setEditing({
-                          ...row,
-                          score: row.score ?? '',
-                          feedback: row.grade_feedback || ''
-                        })
-                      }
-                    />
-                  )}
-
-                  {canSendNotification && (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      disabled={busy}
-                      title="Kirim pesan ke student"
-                      aria-label={`Kirim pesan ke ${row.student_npk}`}
-                      icon={<Mail className="size-3.5" />}
-                      onClick={() => {
-                        setNotifying(row);
-                        setSendEmail(false);
-                      }}
-                    />
-                  )}
-
-                  {isAdmin && (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="danger"
-                      disabled={busy}
-                      icon={<Trash2 className="size-3.5" />}
-                      onClick={() => deleteGrade(row)}
-                      title="Hapus nilai"
-                    />
-                  )}
+                <div className="inline-flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    icon={<Eye className="size-3.5" />}
+                    onClick={() => openStudentDetail(student.student_npk)}
+                  >
+                    Detail ({student.totalCourses})
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    title="Ekspor Excel nilai student ini"
+                    aria-label={`Ekspor nilai ${student.student_name}`}
+                    icon={<Download className="size-3.5" />}
+                    onClick={() => exportGrades(student.courses)}
+                  />
                 </div>
               </td>
             </tr>
@@ -947,213 +1168,832 @@ export default function GradesPage() {
         )}
       </Modal>
 
-      {/* Modal Detail Nilai Student */}
+      {/* Modal Detail Nilai & Daftar Course per Student */}
       <Modal
-        isOpen={Boolean(viewingGrade)}
-        onClose={() => setViewingGrade(null)}
-        title="Detail Nilai & Progres Belajar"
-        subtitle="Rincian profil peserta, hasil Post Test, nilai quiz, progres modul, dan umpan balik pengajar."
-        maxWidth="3xl"
+        isOpen={Boolean(viewingStudent)}
+        onClose={() => setViewingStudentNpk(null)}
+        title="Detail Nilai & Progres Belajar Student"
+        subtitle="Daftar lengkap seluruh course yang diikuti student beserta nilai Post Test, nilai quiz, progres modul, dan aksi penilaian."
+        maxWidth="5xl"
       >
-        {viewingGrade && (() => {
-          const progressVal = Math.min(100, Math.max(0, Number(viewingGrade.progress ?? 0)));
-          const passingScore = Number(viewingGrade.passing_score ?? 75);
-          const passStatusLabel =
-            viewingGrade.pass_status === 'passed'
-              ? 'Lulus Post Test'
-              : viewingGrade.pass_status === 'failed'
-                ? 'Belum Lulus'
-                : 'Belum Mengerjakan';
-          const passStatusTone =
-            viewingGrade.pass_status === 'passed'
-              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-              : viewingGrade.pass_status === 'failed'
-                ? 'bg-red-500/15 text-red-700 dark:text-red-300'
-                : 'bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+        {viewingStudent && (() => {
+          const modalFilteredCourses = viewingStudent.courses.filter((c) => {
+            const stMatch = modalCourseStatus === 'all' || c.enrollment_status === modalCourseStatus;
+            const catMatch =
+              modalCourseCategory === 'all' ||
+              (modalCourseCategory === 'Pilihan' ? c.category === 'Pilihan' : (c.category || 'Wajib') !== 'Pilihan');
+            const q = modalCourseSearch.trim().toLowerCase();
+            const qMatch =
+              !q ||
+              `${c.course_code || ''} ${c.course_title || ''} ${c.grade_feedback || ''}`
+                .toLowerCase()
+                .includes(q);
+            return stMatch && catMatch && qMatch;
+          });
 
           return (
-          <div className="space-y-6">
-            {/* Header Profil Student & Course */}
-            <div className="flex flex-col gap-4 rounded-2xl border border-outline/60 bg-surface-low/50 p-5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/40">
-              <div className="flex min-w-0 items-center gap-4">
-                <UserAvatar
-                  name={viewingGrade.student_name || viewingGrade.student_npk}
-                  avatarPath={viewingGrade.student_avatar}
-                  sizeClass="size-14"
-                  roundedClass="rounded-xl"
-                  textClass="text-lg font-bold"
-                  fallbackClass="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="truncate text-base font-bold text-on-surface sm:text-lg">
-                      {viewingGrade.student_name || viewingGrade.student_npk}
-                    </h3>
-                    <StatusBadge status={viewingGrade.enrollment_status || 'active'} dot />
-                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${passStatusTone}`}>
-                      {passStatusLabel}
+            <div className="space-y-5">
+              {/* Header Profil Student */}
+              <div className="flex flex-col gap-4 rounded-2xl border border-outline/60 bg-surface-low/50 p-5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex min-w-0 items-center gap-4">
+                  <UserAvatar
+                    name={viewingStudent.student_name || viewingStudent.student_npk}
+                    avatarPath={viewingStudent.student_avatar}
+                    sizeClass="size-14"
+                    roundedClass="rounded-xl"
+                    textClass="text-lg font-bold"
+                    fallbackClass="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="truncate text-base font-bold text-on-surface sm:text-lg">
+                        {viewingStudent.student_name || viewingStudent.student_npk}
+                      </h3>
+                      <StatusBadge
+                        status={viewingStudent.overallStatus}
+                        label={viewingStudent.overallStatus === 'completed' ? 'Selesai Semua' : 'Sedang Berjalan'}
+                        dot
+                      />
+                    </div>
+                    <p className="mt-1 font-mono text-xs text-muted">
+                      NPK: {viewingStudent.student_npk}
+                      {viewingStudent.department ? ` · ${viewingStudent.department}` : ''}
+                      {viewingStudent.position ? ` (${viewingStudent.position})` : ''}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  icon={<Download className="size-3.5" />}
+                  onClick={() => exportGrades(viewingStudent.courses)}
+                  className="shrink-0"
+                >
+                  Ekspor Excel Student
+                </Button>
+              </div>
+
+              {/* 4 Kartu Metrik Ringkas */}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <span className="block text-xs font-semibold text-muted">Course Diikuti</span>
+                  <span className="mt-1 block text-2xl font-bold text-on-surface tabular-nums">
+                    {viewingStudent.completedCourses} / {viewingStudent.totalCourses}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-muted">
+                    {viewingStudent.activeCourses} sedang berjalan
+                  </span>
+                </div>
+                <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <span className="block text-xs font-semibold text-muted">Rata-rata Post Test</span>
+                  <span className="mt-1 block text-2xl font-bold text-primary tabular-nums">
+                    {viewingStudent.avgPostTest != null
+                      ? viewingStudent.avgPostTest.toLocaleString('id-ID')
+                      : '—'}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-muted">
+                    Lulus {viewingStudent.postTestPassed} dari {viewingStudent.postTestAttempted} percobaan
+                  </span>
+                </div>
+                <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <span className="block text-xs font-semibold text-muted">Rata-rata Nilai Quiz</span>
+                  <span className="mt-1 block text-2xl font-bold text-on-surface tabular-nums">
+                    {viewingStudent.avgQuizScore != null
+                      ? viewingStudent.avgQuizScore.toLocaleString('id-ID')
+                      : '—'}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-muted">
+                    {viewingStudent.quizGradedCount} course sudah dinilai
+                  </span>
+                </div>
+                <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="text-muted">Rata-rata Progres</span>
+                    <span className="text-base font-bold text-on-surface tabular-nums">
+                      {viewingStudent.avgProgress}%
                     </span>
                   </div>
-                  <p className="mt-1 font-mono text-xs text-muted">
-                    NPK: {viewingGrade.student_npk}
-                    {viewingGrade.department ? ` · ${viewingGrade.department}` : ''}
-                    {viewingGrade.position ? ` (${viewingGrade.position})` : ''}
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-mono font-semibold text-primary">
-                      {viewingGrade.course_code}
-                    </span>
-                    <span className="text-muted">·</span>
-                    <span className="font-semibold text-on-surface">
-                      {viewingGrade.course_title || viewingGrade.course_code}
-                    </span>
-                    <StatusBadge
-                      status={viewingGrade.category || 'Wajib'}
-                      label={viewingGrade.category === 'Pilihan' ? 'Opsional' : 'Mandatory'}
+                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-low dark:bg-slate-800">
+                    <div
+                      className={`h-full rounded-full ${viewingStudent.avgProgress >= 100 ? 'bg-emerald-500' : 'bg-primary'}`}
+                      style={{ width: `${viewingStudent.avgProgress}%` }}
                     />
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Kartu Metrik Utama */}
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 dark:border-slate-800 dark:bg-slate-900">
-                <span className="text-xs font-semibold text-muted block">Nilai Post Test</span>
-                <span className="mt-1.5 block text-2xl font-bold text-primary tabular-nums">
-                  {viewingGrade.quiz_score != null
-                    ? Number(viewingGrade.quiz_score).toLocaleString('id-ID')
-                    : '—'}
-                </span>
-                <span className="mt-1 block text-[11px] text-muted">
-                  KKM Kelulusan: <strong>{passingScore}</strong> · {passStatusLabel}
-                </span>
-              </div>
-
-              <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 dark:border-slate-800 dark:bg-slate-900">
-                <span className="text-xs font-semibold text-muted block">Nilai Quiz</span>
-                <span className="mt-1.5 block text-2xl font-bold text-on-surface tabular-nums">
-                  {viewingGrade.score != null
-                    ? Number(viewingGrade.score).toLocaleString('id-ID')
-                    : '—'}
-                </span>
-                <span className="mt-1 block text-[11px] text-muted">
-                  {viewingGrade.score != null ? 'Nilai tugas / evaluasi tersimpan' : 'Belum dinilai oleh pengajar'}
-                </span>
-              </div>
-
-              <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-muted">Progres Belajar</span>
-                  <span className="text-base font-bold text-on-surface tabular-nums">{progressVal}%</span>
-                </div>
-                <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-surface-low dark:bg-slate-800">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${progressVal >= 100 ? 'bg-emerald-500' : 'bg-primary'}`}
-                    style={{ width: `${progressVal}%` }}
+              {/* Filter & Pencarian Daftar Course Student */}
+              <div className="grid gap-3 sm:grid-cols-[1fr_180px_180px]">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+                  <input
+                    type="text"
+                    value={modalCourseSearch}
+                    onChange={(e) => setModalCourseSearch(e.target.value)}
+                    placeholder="Cari kode atau nama course student ini..."
+                    className="h-10 w-full rounded-xl border border-outline bg-surface-lowest pl-9 pr-3 text-xs text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
                 </div>
-                <span className="mt-2 block text-[11px] text-muted">
-                  {progressVal >= 100 ? 'Seluruh modul pembelajaran selesai' : 'Sedang berjalan'}
+                <SearchableSelect
+                  value={modalCourseStatus}
+                  onChange={(e) => setModalCourseStatus(e.target.value)}
+                  title="Filter Status Course"
+                  placeholder="Semua Status"
+                  clearable={false}
+                  className="h-10 w-full rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  options={[
+                    { value: 'all', label: 'Semua Status' },
+                    { value: 'active', label: 'Belum Selesai' },
+                    { value: 'completed', label: 'Selesai' }
+                  ]}
+                />
+                <SearchableSelect
+                  value={modalCourseCategory}
+                  onChange={(e) => setModalCourseCategory(e.target.value)}
+                  title="Filter Kategori Course"
+                  placeholder="Semua Kategori"
+                  clearable={false}
+                  className="h-10 w-full rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  options={[
+                    { value: 'all', label: 'Semua Kategori' },
+                    { value: 'Wajib', label: 'Mandatory (Wajib)' },
+                    { value: 'Pilihan', label: 'Opsional (Catalog)' }
+                  ]}
+                />
+              </div>
+
+              {/* Tabel Rincian Nilai Per Course */}
+              <div className="overflow-x-auto rounded-xl border border-outline/60 dark:border-slate-800">
+                <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-outline/60 bg-slate-900 text-[11px] font-bold uppercase tracking-wider text-slate-100 dark:bg-slate-950">
+                      <th className="px-3.5 py-3">Kode</th>
+                      <th className="px-3.5 py-3">Nama Course</th>
+                      <th className="px-3 py-3 text-center">Kategori</th>
+                      <th className="px-3 py-3">Waktu Dibuka</th>
+                      <th className="px-3 py-3 text-center">Post Test</th>
+                      <th className="px-3 py-3 text-center">Nilai Quiz</th>
+                      <th className="px-3 py-3">Progres</th>
+                      <th className="px-3 py-3 text-center">Status</th>
+                      <th className="px-3.5 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline/40 bg-surface-lowest dark:divide-slate-800 dark:bg-slate-900">
+                    {modalFilteredCourses.map((courseRow) => {
+                      const pVal = Math.min(100, Math.max(0, Number(courseRow.progress ?? 0)));
+                      const kkm = Number(courseRow.passing_score ?? 75);
+                      const isCompleted = courseRow.enrollment_status === 'completed' || pVal >= 100;
+                      const openedLabel = formatDateTimeId(courseRow.course_opened_at);
+                      const completedLabel = formatDateTimeId(courseRow.completed_at);
+                      return (
+                        <tr key={`${courseRow.student_npk}-${courseRow.course_code}`} className="transition hover:bg-surface-low/50 dark:hover:bg-slate-800/40">
+                          <td className="px-3.5 py-3 font-mono font-semibold text-muted whitespace-nowrap">
+                            {courseRow.course_code}
+                          </td>
+                          <td className="max-w-[230px] px-3.5 py-3">
+                            <button
+                              type="button"
+                              data-dls-action-ignore="true"
+                              onClick={() => openCourseMaterialDetail(courseRow)}
+                              className="cursor-pointer text-left font-semibold leading-snug text-on-surface transition hover:text-primary"
+                            >
+                              {courseRow.course_title || courseRow.course_code}
+                            </button>
+                            <span className="mt-0.5 block text-[10.5px] font-medium text-primary/80">
+                              Klik untuk detail materi &amp; waktu
+                            </span>
+                            {courseRow.grade_feedback && (
+                              <p className="mt-0.5 line-clamp-1 text-[11px] text-muted" title={courseRow.grade_feedback}>
+                                Catatan: {courseRow.grade_feedback}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-center whitespace-nowrap">
+                            <StatusBadge
+                              status={courseRow.category || 'Wajib'}
+                              label={courseRow.category === 'Pilihan' ? 'Opsional' : 'Mandatory'}
+                            />
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            {openedLabel ? (
+                              <div className="space-y-0.5">
+                                <span className="block font-medium text-on-surface tabular-nums">
+                                  {openedLabel}
+                                </span>
+                                {completedLabel && (
+                                  <span className="block text-[10.5px] text-emerald-600 dark:text-emerald-400">
+                                    Selesai: {completedLabel}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-muted">Belum dibuka</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-center whitespace-nowrap">
+                            {courseRow.quiz_score == null ? (
+                              <span className="text-muted">Belum</span>
+                            ) : (
+                              <div className="inline-flex flex-col items-center">
+                                <span className={`font-bold tabular-nums ${courseRow.pass_status === 'passed' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                                  {Number(courseRow.quiz_score).toLocaleString('id-ID')}
+                                </span>
+                                <span className="text-[10px] text-muted">KKM {kkm}</span>
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-center whitespace-nowrap">
+                            {courseRow.score == null ? (
+                              <span className="text-muted">—</span>
+                            ) : (
+                              <span className="font-bold text-on-surface tabular-nums">
+                                {Number(courseRow.score).toLocaleString('id-ID')}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <div className="h-1.5 w-14 overflow-hidden rounded-full bg-surface-container dark:bg-slate-700">
+                                <div
+                                  className={`h-full rounded-full ${pVal >= 100 ? 'bg-emerald-500' : 'bg-primary'}`}
+                                  style={{ width: `${pVal}%` }}
+                                />
+                              </div>
+                              <span className="font-semibold tabular-nums text-on-surface">{pVal}%</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-center whitespace-nowrap">
+                            <StatusBadge
+                              status={isCompleted ? 'completed' : 'pending_review'}
+                              label={isCompleted ? 'Selesai' : 'Belum Selesai'}
+                              dot
+                            />
+                          </td>
+                          <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="outline"
+                                title="Lihat detail waktu buka & selesai materi"
+                                icon={<BookOpen className="size-3.5" />}
+                                onClick={() => openCourseMaterialDetail(courseRow)}
+                              />
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="outline"
+                                title="Lihat & nilai jawaban ujian / quiz student"
+                                icon={<ClipboardList className="size-3.5" />}
+                                onClick={() => setAnswerModalCourse(courseRow)}
+                              />
+                              {canEditGrades && (
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  variant="outline"
+                                  disabled={busy}
+                                  title="Edit nilai quiz"
+                                  icon={<Pencil className="size-3.5" />}
+                                  onClick={() =>
+                                    setEditing({
+                                      ...courseRow,
+                                      score: courseRow.score ?? '',
+                                      feedback: courseRow.grade_feedback || ''
+                                    })
+                                  }
+                                />
+                              )}
+                              {canSendNotification && (
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  variant="outline"
+                                  disabled={busy}
+                                  title="Kirim pesan ke student"
+                                  icon={<Mail className="size-3.5" />}
+                                  onClick={() => {
+                                    setNotifying(courseRow);
+                                    setSendEmail(false);
+                                  }}
+                                />
+                              )}
+                              {isAdmin && (
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  variant="danger"
+                                  disabled={busy}
+                                  title="Hapus nilai"
+                                  icon={<Trash2 className="size-3.5" />}
+                                  onClick={() => deleteGrade(courseRow)}
+                                />
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {!modalFilteredCourses.length && (
+                      <tr>
+                        <td colSpan={9} className="px-4 py-8 text-center text-muted">
+                          Tidak ada course yang cocok dengan filter pencarian.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-outline/40 pt-4 dark:border-slate-800">
+                <span className="text-xs text-muted">
+                  Menampilkan {modalFilteredCourses.length} dari {viewingStudent.totalCourses} course
                 </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setViewingStudentNpk(null)}
+                >
+                  Tutup
+                </Button>
               </div>
             </div>
-
-            {/* Detail Identitas & Riwayat Penilaian */}
-            <div className="grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
-              <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 dark:border-slate-800 dark:bg-slate-900">
-                <span className="text-muted block">Departemen / Divisi</span>
-                <span className="mt-1 block text-sm font-semibold text-on-surface">
-                  {viewingGrade.department || '—'}
-                </span>
-                {viewingGrade.position && (
-                  <span className="mt-0.5 block text-xs text-muted">{viewingGrade.position}</span>
-                )}
-              </div>
-
-              <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 dark:border-slate-800 dark:bg-slate-900">
-                <span className="text-muted block">Dinilai Oleh</span>
-                <span className="mt-1 block text-sm font-semibold text-on-surface">
-                  {viewingGrade.graded_by || 'Sistem Otomatis / Belum Dinilai'}
-                </span>
-                <span className="mt-0.5 block text-xs text-muted">
-                  {viewingGrade.graded_at
-                    ? new Date(viewingGrade.graded_at).toLocaleString('id-ID', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short'
-                      })
-                    : 'Belum ada catatan penilaian manual'}
-                </span>
-              </div>
-
-              <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 dark:border-slate-800 dark:bg-slate-900">
-                <span className="text-muted block">Sinkronisasi Data Terakhir</span>
-                <span className="mt-1 block text-sm font-semibold text-on-surface">
-                  {viewingGrade.synced_at || viewingGrade.source_updated_at
-                    ? new Date(viewingGrade.synced_at || viewingGrade.source_updated_at).toLocaleString('id-ID', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short'
-                      })
-                    : '—'}
-                </span>
-              </div>
-
-              <div className="rounded-xl border border-outline/50 bg-surface-lowest p-4 sm:col-span-2 lg:col-span-3 dark:border-slate-800 dark:bg-slate-900">
-                <span className="text-muted block font-semibold">Catatan / Umpan Balik Pengajar</span>
-                <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-on-surface">
-                  {viewingGrade.grade_feedback || 'Belum ada catatan atau umpan balik dari pengajar.'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline/40 pt-4 dark:border-slate-800">
-              <div className="flex flex-wrap gap-2">
-                {canEditGrades && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    icon={<Pencil className="size-3.5" />}
-                    onClick={() => {
-                      const g = viewingGrade;
-                      setViewingGrade(null);
-                      setEditing({
-                        ...g,
-                        score: g.score ?? '',
-                        feedback: g.grade_feedback || ''
-                      });
-                    }}
-                  >
-                    Ubah Nilai
-                  </Button>
-                )}
-                {canSendNotification && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    icon={<Mail className="size-3.5" />}
-                    onClick={() => {
-                      const g = viewingGrade;
-                      setViewingGrade(null);
-                      setNotifying(g);
-                      setSendEmail(false);
-                    }}
-                  >
-                    Kirim Pesan
-                  </Button>
-                )}
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setViewingGrade(null)}
-              >
-                Tutup
-              </Button>
-            </div>
-          </div>
           );
         })()}
+      </Modal>
+
+      {/* Modal Detail Materi & Waktu Pengerjaan per Course */}
+      <Modal
+        isOpen={Boolean(materialDetailCourse)}
+        onClose={() => {
+          setMaterialDetailCourse(null);
+          setMaterialDetailData(null);
+          setMaterialDetailError('');
+        }}
+        title="Detail Materi & Waktu Pengerjaan Course"
+        subtitle={
+          materialDetailCourse
+            ? `${materialDetailCourse.student_name || materialDetailCourse.student_npk} (${materialDetailCourse.student_npk}) · ${materialDetailCourse.course_title || materialDetailCourse.course_code} (${materialDetailCourse.course_code})`
+            : ''
+        }
+        maxWidth="4xl"
+      >
+        {materialDetailLoading ? (
+          <div className="grid min-h-48 place-items-center text-sm text-muted">
+            Memuat rincian waktu buka dan penyelesaian materi...
+          </div>
+        ) : materialDetailError ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+            {materialDetailError}
+          </div>
+        ) : materialDetailData ? (() => {
+          const enroll = materialDetailData.enrollment || {};
+          const mats = materialDetailData.materials || [];
+          const sum = materialDetailData.summary || {};
+          const pVal = Math.min(100, Math.max(0, Number(enroll.progress ?? materialDetailCourse?.progress ?? 0)));
+          const isCompleted = enroll.enrollment_status === 'completed' || pVal >= 100;
+          const courseOpenedLabel = formatDateTimeId(enroll.course_opened_at || materialDetailCourse?.course_opened_at);
+          const courseCompletedLabel = formatDateTimeId(enroll.completed_at || materialDetailCourse?.completed_at);
+
+          return (
+            <div className="space-y-5">
+              {/* Ringkasan Course */}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-outline/50 bg-surface-low/50 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">Status &amp; Progres</span>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <span className="text-lg font-bold tabular-nums text-on-surface">{pVal}%</span>
+                    <StatusBadge
+                      status={isCompleted ? 'completed' : 'pending_review'}
+                      label={isCompleted ? 'Selesai' : 'Belum Selesai'}
+                      dot
+                    />
+                  </div>
+                </div>
+                <div className="rounded-xl border border-outline/50 bg-surface-low/50 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">Course Dibuka</span>
+                  <span className="mt-1.5 block text-xs font-bold text-on-surface">
+                    {courseOpenedLabel || 'Belum dibuka'}
+                  </span>
+                  {courseCompletedLabel && (
+                    <span className="mt-0.5 block text-[11px] text-emerald-600 dark:text-emerald-400">
+                      Selesai: {courseCompletedLabel}
+                    </span>
+                  )}
+                </div>
+                <div className="rounded-xl border border-outline/50 bg-surface-low/50 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">Materi Selesai</span>
+                  <span className="mt-1.5 block text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {sum.completedMaterials ?? 0} / {sum.totalMaterials ?? mats.length}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-outline/50 bg-surface-low/50 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">Sedang / Belum Dibuka</span>
+                  <span className="mt-1.5 block text-xs font-semibold text-on-surface">
+                    {sum.inProgressMaterials ?? 0} sedang dibaca · {sum.notStartedMaterials ?? 0} belum dibuka
+                  </span>
+                </div>
+              </div>
+
+              {/* Tabel Detail Per Materi */}
+              <div className="overflow-x-auto rounded-xl border border-outline/60 dark:border-slate-800">
+                <table className="w-full min-w-[740px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-outline/60 bg-slate-900 text-[11px] font-bold uppercase tracking-wider text-slate-100 dark:bg-slate-950">
+                      <th className="px-3.5 py-3">Sesi / Modul &amp; Materi</th>
+                      <th className="px-3 py-3 text-center">Status</th>
+                      <th className="px-3 py-3">Waktu Materi Dibuka</th>
+                      <th className="px-3 py-3">Waktu Disubmit / Selesai</th>
+                      <th className="px-3 py-3 text-right">Durasi Baca</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline/40 bg-surface-lowest dark:divide-slate-800 dark:bg-slate-900">
+                    {mats.map((m) => {
+                      const isMatDone = m.progress_status === 'completed';
+                      const isMatReading = m.progress_status === 'in_progress';
+                      const matOpened = formatDateTimeId(m.opened_at);
+                      const matCompleted = formatDateTimeId(m.completed_at);
+                      return (
+                        <tr key={m.material_id} className="transition hover:bg-surface-low/50 dark:hover:bg-slate-800/40">
+                          <td className="px-3.5 py-3">
+                            <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-muted">
+                              {m.session_title}
+                            </span>
+                            <span className="mt-0.5 block font-semibold text-on-surface">
+                              {m.material_title}
+                            </span>
+                            <span className="mt-0.5 block text-[10.5px] text-muted">
+                              Tipe: {String(m.material_type || 'text').toUpperCase()} · Min. baca {m.min_read_minutes ?? 1} mnt
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-center whitespace-nowrap">
+                            <StatusBadge
+                              status={isMatDone ? 'completed' : isMatReading ? 'pending_review' : 'inactive'}
+                              label={isMatDone ? 'Selesai' : isMatReading ? 'Belum Selesai' : 'Belum Dibuka'}
+                              dot
+                            />
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            {matOpened ? (
+                              <span className="inline-flex items-center gap-1.5 font-medium text-on-surface tabular-nums">
+                                <Clock className="size-3.5 text-muted" />
+                                {matOpened}
+                              </span>
+                            ) : (
+                              <span className="text-muted">Belum dibuka</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            {matCompleted ? (
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                                <CheckCircle2 className="size-3.5" />
+                                {matCompleted}
+                              </span>
+                            ) : (
+                              <span className="text-muted">Belum selesai</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-right font-mono text-muted whitespace-nowrap">
+                            {formatReadingSeconds(m.reading_seconds)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {!mats.length && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-muted">
+                          Belum ada materi aktif pada course ini.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-end border-t border-outline/40 pt-3 dark:border-slate-800">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setMaterialDetailCourse(null);
+                    setMaterialDetailData(null);
+                  }}
+                >
+                  Tutup
+                </Button>
+              </div>
+            </div>
+          );
+        })() : null}
+      </Modal>
+
+      {/* Modal Kelola & Pratinjau Jawaban Ujian / Quiz Student (PG, Essay, File Canvas) */}
+      <StudentQuizAnswersModal
+        courseRow={answerModalCourse}
+        canEditGrades={canEditGrades}
+        onClose={() => setAnswerModalCourse(null)}
+        onScoreSaved={load}
+      />
+
+      {/* Modal Publikasikan Nilai (Semua Course / Beberapa Course yang Sudah Dikerjakan atau 100%) */}
+      <Modal
+        isOpen={releaseModalOpen}
+        onClose={() => setReleaseModalOpen(false)}
+        title="Publikasikan Nilai Course ke Student"
+        subtitle="Publikasikan nilai Pretest, Quiz Modul, dan Post Test untuk semua course atau beberapa course yang sudah dikerjakan / mencapai progres 100%, disertai modal & notifikasi real-time."
+        maxWidth="4xl"
+      >
+        <form onSubmit={submitReleaseGrades} className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
+                1. Cakupan Course *
+              </span>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  {
+                    id: 'selected_courses',
+                    label: 'Beberapa Course',
+                    sub: 'Pilih course tertentu',
+                    Icon: BookOpen
+                  },
+                  {
+                    id: 'all_courses',
+                    label: `Semua Course (${eligibleReleaseCourses.length})`,
+                    sub: 'Seluruh course siap',
+                    Icon: ClipboardList
+                  }
+                ].map((opt) => {
+                  const active = releaseCourseScope === opt.id;
+                  const Icon = opt.Icon;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-dls-action-ignore="true"
+                      onClick={() => setReleaseCourseScope(opt.id)}
+                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-left transition ${
+                        active
+                          ? 'border-primary bg-primary/[0.06] ring-2 ring-primary/20 dark:bg-red-950/30'
+                          : 'border-outline/70 bg-surface-lowest hover:border-primary/40 dark:border-slate-700 dark:bg-slate-900'
+                      }`}
+                    >
+                      <span
+                        className={`grid size-8 shrink-0 place-items-center rounded-lg ${
+                          active ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-slate-800'
+                        }`}
+                      >
+                        <Icon className="size-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-bold text-on-surface">{opt.label}</span>
+                        <span className="block truncate text-[11px] text-muted">{opt.sub}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
+                2. Target Student *
+              </span>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  {
+                    id: 'all',
+                    label: 'Semua Student',
+                    sub: 'Seluruh student siap',
+                    Icon: Users
+                  },
+                  {
+                    id: 'selected',
+                    label: 'Student Pilihan',
+                    sub: 'Pilih student tertentu',
+                    Icon: CheckCircle2
+                  }
+                ].map((opt) => {
+                  const active = releaseMode === opt.id;
+                  const Icon = opt.Icon;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-dls-action-ignore="true"
+                      onClick={() => setReleaseMode(opt.id)}
+                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-left transition ${
+                        active
+                          ? 'border-primary bg-primary/[0.06] ring-2 ring-primary/20 dark:bg-red-950/30'
+                          : 'border-outline/70 bg-surface-lowest hover:border-primary/40 dark:border-slate-700 dark:bg-slate-900'
+                      }`}
+                    >
+                      <span
+                        className={`grid size-8 shrink-0 place-items-center rounded-lg ${
+                          active ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-slate-800'
+                        }`}
+                      >
+                        <Icon className="size-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-bold text-on-surface">{opt.label}</span>
+                        <span className="block truncate text-[11px] text-muted">{opt.sub}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {releaseCourseScope === 'selected_courses' && (
+            <div className="space-y-2 rounded-xl border border-outline/60 bg-surface-low/40 p-3.5 dark:border-slate-800 dark:bg-slate-800/30">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-on-surface">
+                  Pilih Course Siap Publikasi — Progres 100% &amp; Semua Test Selesai ({releaseSelectedCourses.length} dipilih)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-dls-action-ignore="true"
+                    onClick={() => setReleaseSelectedCourses(eligibleReleaseCourses.map((c) => c.code))}
+                    className="cursor-pointer text-xs font-semibold text-primary hover:underline"
+                  >
+                    Pilih Semua
+                  </button>
+                  <span className="text-xs text-muted">·</span>
+                  <button
+                    type="button"
+                    data-dls-action-ignore="true"
+                    onClick={() => setReleaseSelectedCourses([])}
+                    className="cursor-pointer text-xs font-semibold text-muted hover:underline"
+                  >
+                    Kosongkan
+                  </button>
+                </div>
+              </div>
+              <input
+                type="search"
+                value={releaseCourseSearch}
+                onChange={(e) => setReleaseCourseSearch(e.target.value)}
+                placeholder="Cari judul atau kode course..."
+                className="h-9 w-full rounded-lg border border-outline bg-surface-lowest px-3 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
+              />
+              <div className="max-h-48 divide-y divide-outline/40 overflow-y-auto rounded-lg border border-outline/50 bg-surface-lowest dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900">
+                {eligibleReleaseCourses.length ? (
+                  eligibleReleaseCourses.map((c) => {
+                    const checked = releaseSelectedCourses.includes(c.code);
+                    return (
+                      <label
+                        key={c.code}
+                        className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-surface-low/60 dark:hover:bg-slate-800/50"
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              setReleaseSelectedCourses((prev) =>
+                                e.target.checked ? [...prev, c.code] : prev.filter((x) => x !== c.code)
+                              );
+                            }}
+                            className="size-4 rounded accent-primary"
+                          />
+                          <span className="min-w-0">
+                            <strong className="block truncate text-on-surface">{c.title}</strong>
+                            <span className="font-mono text-[11px] text-muted">{c.code}</span>
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
+                            {c.readyStudents} student siap (100% + semua test)
+                          </span>
+                          {c.pendingStudents > 0 && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">
+                              {c.pendingStudents} menunggu
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })
+                ) : (
+                  <p className="p-4 text-center text-xs text-muted">
+                    Belum ada course yang memiliki student mengerjakan evaluasi atau mencapai progres 100%.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {releaseMode === 'selected' ? (
+            <div className="space-y-2 rounded-xl border border-outline/60 bg-surface-low/40 p-3.5 dark:border-slate-800 dark:bg-slate-800/30">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-on-surface">
+                  Pilih Student ({releaseSelectedNpks.length} dipilih)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-dls-action-ignore="true"
+                    onClick={() => setReleaseSelectedNpks(releaseCourseStudents.map((s) => s.student_npk))}
+                    className="cursor-pointer text-xs font-semibold text-primary hover:underline"
+                  >
+                    Pilih Semua
+                  </button>
+                  <span className="text-xs text-muted">·</span>
+                  <button
+                    type="button"
+                    data-dls-action-ignore="true"
+                    onClick={() => setReleaseSelectedNpks([])}
+                    className="cursor-pointer text-xs font-semibold text-muted hover:underline"
+                  >
+                    Kosongkan
+                  </button>
+                </div>
+              </div>
+              <input
+                type="search"
+                value={releaseSearch}
+                onChange={(e) => setReleaseSearch(e.target.value)}
+                placeholder="Cari NPK, nama student, atau departemen..."
+                className="h-9 w-full rounded-lg border border-outline bg-surface-lowest px-3 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
+              />
+              <div className="max-h-52 divide-y divide-outline/40 overflow-y-auto rounded-lg border border-outline/50 bg-surface-lowest dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900">
+                {releaseCourseStudents.length ? (
+                  releaseCourseStudents.map((s) => {
+                    const checked = releaseSelectedNpks.includes(s.student_npk);
+                    return (
+                      <label
+                        key={s.student_npk}
+                        className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-surface-low/60 dark:hover:bg-slate-800/50"
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              setReleaseSelectedNpks((prev) =>
+                                e.target.checked
+                                  ? [...prev, s.student_npk]
+                                  : prev.filter((id) => id !== s.student_npk)
+                              );
+                            }}
+                            className="size-4 rounded accent-primary"
+                          />
+                          <span className="min-w-0">
+                            <strong className="block truncate text-on-surface">{s.student_name}</strong>
+                            <span className="block truncate text-[11px] text-muted">
+                              {s.student_npk} {s.department ? `· ${s.department}` : ''} · Progres 100% &amp; Semua Test Selesai
+                            </span>
+                          </span>
+                        </span>
+                        <span className="shrink-0">
+                          {s.pending_release_attempts > 0 ? (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">
+                              {s.pending_release_attempts} menunggu publikasi
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800">
+                              Sudah dipublikasi ({s.total_attempts})
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })
+                ) : (
+                  <p className="p-4 text-center text-xs text-muted">
+                    Tidak ada student yang sudah mengerjakan / 100% pada course pilihan.
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs leading-relaxed text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+              Nilai evaluasi (Pretest, Quiz Modul, dan Post Test) akan dipublikasikan untuk <strong>semua student yang sudah mencapai progres 100% dan menyelesaikan seluruh test</strong> pada{' '}
+              <strong>{releaseCourseScope === 'all_courses' ? `seluruh ${eligibleReleaseCourses.length} course siap publikasi` : `${releaseSelectedCourses.length} course terpilih`}</strong>, disertai modal &amp; notifikasi real-time.
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 border-t border-outline/40 pt-3 dark:border-slate-800">
+            <Button type="button" variant="outline" onClick={() => setReleaseModalOpen(false)}>
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={releaseBusy}
+              loading={releaseBusy}
+              icon={<Send className="size-4" />}
+            >
+              Publikasikan Nilai
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, FileText, ImagePlus, ListChecks, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { CheckCircle2, FileText, ImagePlus, ListChecks, Plus, Trash2, Upload, X } from 'lucide-react';
 import Modal from '../../components/Modal';
 import Button from '../../components/Button';
 import showAlert from '../../utils/alert';
@@ -38,6 +38,7 @@ export default function QuestionFormModal({
   isOpen,
   initialQuestion = null,
   questionIndex = null,
+  usedOtherPoints = 0,
   onClose,
   onSave
 }) {
@@ -47,7 +48,10 @@ export default function QuestionFormModal({
   const [options, setOptions] = useState(['', '', '', '']);
   const [correctOption, setCorrectOption] = useState(0);
   const [answerKey, setAnswerKey] = useState('');
+  const [points, setPoints] = useState('10');
   const [uploading, setUploading] = useState(false);
+
+  const remainingPoints = Math.max(0, Number((100 - Number(usedOtherPoints || 0)).toFixed(2)));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -61,6 +65,7 @@ export default function QuestionFormModal({
       setOptions(opts);
       setCorrectOption(Number(initialQuestion.correctOption ?? initialQuestion.correct_option ?? 0));
       setAnswerKey(initialQuestion.answerKey ?? initialQuestion.answer_key ?? '');
+      setPoints(String(initialQuestion.points ?? 10));
     } else {
       setQuestionType('pg');
       setText('');
@@ -68,8 +73,10 @@ export default function QuestionFormModal({
       setOptions(['', '', '', '']);
       setCorrectOption(0);
       setAnswerKey('');
+      const defaultPts = Math.min(10, remainingPoints);
+      setPoints(String(defaultPts > 0 ? defaultPts : 0));
     }
-  }, [isOpen, initialQuestion]);
+  }, [isOpen, initialQuestion, remainingPoints]);
 
   async function handleUploadImage(file) {
     if (!file) return;
@@ -89,9 +96,22 @@ export default function QuestionFormModal({
 
   function handleSubmit(e) {
     e.preventDefault();
+    e.stopPropagation();
     const cleanText = text.trim();
     if (cleanText.length < 2) {
       showAlert.warning('Pertanyaan Wajib Diisi', 'Masukkan teks pertanyaan atau instruksi soal minimal 2 karakter.');
+      return;
+    }
+    const numericPoints = Number(points);
+    if (!Number.isFinite(numericPoints) || numericPoints < 0 || numericPoints > 100) {
+      showAlert.warning('Skor Soal Tidak Valid', 'Masukkan skor soal antara 0 hingga 100.');
+      return;
+    }
+    if (numericPoints > remainingPoints + 0.001) {
+      showAlert.warning(
+        'Total Skor Melebihi 100',
+        `Sisa skor yang tersedia adalah ${remainingPoints} poin (total skor seluruh soal maksimal 100).`
+      );
       return;
     }
     if (questionType === 'pg') {
@@ -107,7 +127,8 @@ export default function QuestionFormModal({
         imagePath: imagePath || null,
         options: filled,
         correctOption: Math.min(correctOption, filled.length - 1),
-        answerKey: null
+        answerKey: null,
+        points: Number(numericPoints.toFixed(2))
       });
     } else {
       onSave({
@@ -116,13 +137,13 @@ export default function QuestionFormModal({
         imagePath: imagePath || null,
         options: [],
         correctOption: 0,
-        answerKey: answerKey.trim() || null
+        answerKey: answerKey.trim() || null,
+        points: Number(numericPoints.toFixed(2))
       });
     }
     onClose();
   }
 
-  const activeTypeMeta = QUESTION_TYPES.find((t) => t.id === questionType) || QUESTION_TYPES[0];
   const resolvedImg = resolveImgUrl(imagePath);
 
   return (
@@ -291,8 +312,33 @@ export default function QuestionFormModal({
             )}
           </div>
 
-          {/* Kolom Kanan: Upload Gambar & Pratinjau */}
+          {/* Kolom Kanan: Skor Soal & Upload Gambar */}
           <div className="space-y-4">
+            <div className="rounded-xl border border-outline/70 bg-surface-low/50 p-4 dark:border-slate-700 dark:bg-slate-800/40">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted">
+                  Skor / Bobot Soal *
+                </label>
+                <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-bold text-primary">
+                  Sisa: {remainingPoints} / 100
+                </span>
+              </div>
+              <input
+                type="number"
+                min="0"
+                max={remainingPoints}
+                step="0.5"
+                required
+                value={points}
+                onChange={(e) => setPoints(e.target.value)}
+                placeholder="Contoh: 20"
+                className="mt-2 h-10 w-full rounded-lg border border-outline bg-surface-lowest px-3 font-mono text-sm font-bold text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+              <p className="mt-1.5 text-[11px] leading-snug text-muted">
+                Total skor seluruh soal pada evaluasi ini maksimal <strong>100</strong> poin.
+              </p>
+            </div>
+
             <div className="rounded-xl border border-outline/70 bg-surface-low/50 p-4 dark:border-slate-700 dark:bg-slate-800/40">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted">
@@ -356,17 +402,6 @@ export default function QuestionFormModal({
                   />
                 </label>
               )}
-            </div>
-
-            {/* Ringkasan Pratinjau */}
-            <div className="rounded-xl border border-outline/60 bg-surface-lowest p-4 dark:border-slate-700 dark:bg-slate-900">
-              <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary">
-                <Sparkles className="size-3.5" /> Pratinjau Ringkas
-              </p>
-              <p className="mt-2 text-xs font-semibold text-muted">{activeTypeMeta.label}</p>
-              <p className="mt-1 line-clamp-3 text-sm font-medium text-on-surface">
-                {text.trim() || 'Teks pertanyaan akan muncul di sini...'}
-              </p>
             </div>
           </div>
         </div>

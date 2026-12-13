@@ -8,7 +8,6 @@ import ErrorPage, { ErrorBoundary } from './components/ErrorPage';
 const DashboardPage = React.lazy(() => import('./features/dashboard/DX_LMS_T_Dashboard'));
 const CoursesPage = React.lazy(() => import('./features/courses/DX_LMS_T_Courses'));
 const CreateCoursePage = React.lazy(() => import('./features/courses/CreateCoursePage'));
-const MaterialsPage = React.lazy(() => import('./features/materials/DX_LMS_T_Materials'));
 const CourseDetailPage = React.lazy(() => import('./features/courses/DX_LMS_T_Course_Detail'));
 const ActivityPage = React.lazy(() => import('./features/activity/DX_LMS_T_Activity'));
 const GradesPage = React.lazy(() => import('./features/grades/DX_LMS_T_Grades'));
@@ -138,7 +137,6 @@ function Application() {
   const fallbackRoute = (() => {
     if (hasPermission(session, 'dashboard.view')) return null;
     const candidates = [
-      ['/materials', 'materials.view'],
       ['/courses', 'courses.view'],
       ['/quizzes', 'quizzes.view'],
       ['/grades', 'grades.view'],
@@ -167,7 +165,7 @@ function Application() {
           <Route path="courses/view/:publicId" element={protect('courses.view', <CourseDetailPage />)} />
           {/* Legacy route remains readable for old bookmarks; all new links use opaque IDs. */}
           <Route path="courses/:id" element={protect('courses.view', <CourseDetailPage />)} />
-          <Route path="materials" element={protect('materials.view', <MaterialsPage />)} />
+          <Route path="materials" element={<Navigate to="/courses" replace />} />
           <Route path="quizzes" element={<Navigate to="/courses" replace />} />
           <Route path="activity" element={protect('activity.view', <ActivityPage />)} />
           <Route path="grades" element={protect('grades.view', <GradesPage />)} />

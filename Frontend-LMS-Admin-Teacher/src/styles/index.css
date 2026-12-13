@@ -117,6 +117,38 @@ html.dark .dls-shell-input::placeholder {
   color: rgba(255, 255, 255, 0.50) !important;
 }
 
+/* Keep Admin/Teacher login dark-mode surface & inputs identical to Student login */
+@media (max-width: 1023px) {
+  .dls-login-right-panel {
+    background-color: #0b0e14 !important;
+  }
+  .dls-login-card {
+    background-color: rgba(255, 255, 255, 0.80) !important;
+  }
+  html.dark .dls-login-card {
+    background-color: rgba(2, 6, 23, 0.78) !important;
+    color: #f1f5f9 !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  html.dark .dls-login-shell.bg-white,
+  html.dark .dls-login-right-panel {
+    background-color: #020617 !important;
+    color: #f1f5f9 !important;
+  }
+  .dls-login-card {
+    background-color: transparent !important;
+  }
+}
+
+html.dark .dls-login-right-panel form input[type="text"],
+html.dark .dls-login-right-panel form input[type="password"] {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
 /* ============================================================
    APPLICATION CHROME (Dark Frosted Glass Shell - design.md)
    ============================================================ */
@@ -158,8 +190,8 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-button, input, select, textarea { font: inherit; }
 @layer base {
+  button, input, select, textarea { font: inherit; }
   button {
     background-color: transparent;
   }

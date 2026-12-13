@@ -69,7 +69,20 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
             }),
         );
 
-        usort($courses, static function ($a, $b) {
+        usort($courses, static function ($a, $b) use ($isCatalog) {
+            $timeA = strtotime((string) ($a['enrolled_at'] ?? ($a['created_at'] ?? ($a['updated_at'] ?? ''))) . ' UTC') ?: 0;
+            $timeB = strtotime((string) ($b['enrolled_at'] ?? ($b['created_at'] ?? ($b['updated_at'] ?? ''))) . ' UTC') ?: 0;
+            if ($isCatalog) {
+                return $timeB <=> $timeA;
+            }
+            $isNewA = ($a['status'] ?? '') === 'belum_dimulai' && $timeA > 0 && (time() - $timeA) <= (12 * 3600);
+            $isNewB = ($b['status'] ?? '') === 'belum_dimulai' && $timeB > 0 && (time() - $timeB) <= (12 * 3600);
+            if ($isNewA !== $isNewB) {
+                return $isNewB <=> $isNewA;
+            }
+            if ($timeA !== $timeB) {
+                return $timeB <=> $timeA;
+            }
             $statusOrder = ['belum_dimulai' => 1, 'sedang_dipelajari' => 2];
             $orderA = $statusOrder[$a['status'] ?? ''] ?? 3;
             $orderB = $statusOrder[$b['status'] ?? ''] ?? 3;

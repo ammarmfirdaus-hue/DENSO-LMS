@@ -206,12 +206,26 @@
     viewAllLink.className = 'text-xs font-semibold text-red-600 hover:text-red-700 hover:underline py-2';
     viewAllLink.textContent = 'Lihat Semua Notifikasi';
 
+    const actionWrap = document.createElement('div');
+    actionWrap.className = 'flex w-full sm:w-auto flex-col sm:flex-row items-center gap-2';
+
+    const isGradeRelease = notification.category === 'assessment' && String(notification.title || '').toLowerCase().includes('nilai');
+    if (isGradeRelease) {
+      const historyLink = document.createElement('a');
+      historyLink.href = '?route=/student/riwayat';
+      historyLink.className = 'w-full sm:w-auto min-h-11 inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition';
+      historyLink.textContent = 'Lihat Detail Riwayat';
+      historyLink.addEventListener('click', closeModal);
+      actionWrap.append(historyLink);
+    }
+
     const ackBtn = document.createElement('button');
     ackBtn.type = 'button';
     ackBtn.className = 'w-full sm:w-auto min-h-11 rounded-xl bg-red-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-red-200 hover:bg-red-700 active:scale-[0.98] transition cursor-pointer';
     ackBtn.textContent = 'Saya Mengerti';
 
-    footer.append(viewAllLink, ackBtn);
+    actionWrap.append(ackBtn);
+    footer.append(viewAllLink, actionWrap);
 
     card.append(header, body, footer);
     backdrop.append(card);

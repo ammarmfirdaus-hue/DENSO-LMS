@@ -56,16 +56,6 @@ const MENU_GROUPS = [
         ]
       },
       {
-        id: 'materials',
-        baseTo: '/materials',
-        Icon: FileCheck2,
-        label: 'Daftar Materi (Info)',
-        permission: 'materials.view',
-        children: [
-          { to: '/materials?view=published#published-materials-section', label: 'Materi Terpasang di Course' }
-        ]
-      },
-      {
         id: 'grades-teacher',
         baseTo: '/grades',
         Icon: Award,

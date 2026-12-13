@@ -521,12 +521,12 @@ export default function ReviewersPage() {
           loading={loading}
         />
         <StatCard
-          label="Total Materi Direview"
-          to="/materials?status=pending_review#materials-submissions"
+          label="Total Course Direview"
+          to="/courses?reviewStatus=pending_review#courses-list"
           value={summary.totalReviews}
           icon={<ClipboardCheck className="h-5 w-5" />}
           tone="secondary"
-          subtext="Akumulasi tinjauan materi"
+          subtext="Akumulasi tinjauan course"
           loading={loading}
         />
       </section>

@@ -154,12 +154,21 @@ $all_sessions_completed = $all_sessions_completed ?? false;
             <div class="flex flex-col gap-[18px]">
                 <?php if (!empty($course['sessions'])): ?>
                 <label class="relative block"><span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[#737373]" style="font-size:20px;">search</span><input id="courseMaterialSearch" type="search" class="fd-input fd-search-input w-full rounded-full pl-11 pr-4" placeholder="Cari sesi atau materi..." aria-label="Cari sesi dan materi"></label>
-                <?php foreach ($course['sessions'] as $index => $session): ?>
+                <?php foreach ($course['sessions'] as $index => $session):
+                    $sessCat = (string) ($session['session_category'] ?? 'modul');
+                    $isPretestSess = $sessCat === 'pretest';
+                    $isPosttestSess = $sessCat === 'posttest';
+                    $sessQuiz = is_array($session['session_quiz'] ?? null) ? $session['session_quiz'] : null;
+                ?>
                 <div class="course-session-card fd-card bg-white rounded-[12px] p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)]">
                     <div class="flex justify-between items-start mb-[12px] gap-[12px]">
                         <div>
-                            <span class="fd-mono text-[12px] font-medium text-[#737373] uppercase tracking-wider">Sesi <?= $index +
-                                1 ?></span>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="fd-mono text-[12px] font-medium text-[#737373] uppercase tracking-wider">Sesi <?= $index + 1 ?></span>
+                                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide <?= $isPretestSess ? 'bg-amber-50 text-amber-800 border border-amber-200' : ($isPosttestSess ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-blue-50 text-blue-700 border border-blue-200') ?>">
+                                    <?= $isPretestSess ? 'Pretest' : ($isPosttestSess ? 'Posttest' : 'Modul') ?>
+                                </span>
+                            </div>
                             <h3 class="fd-h3 text-[#171717] mt-[3px]"><?= e(
                                 $session['title'],
                             ) ?></h3>
@@ -228,6 +237,69 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                             <?php endif; ?>
                         <?= $isLockedMat ? '</div>' : '</a>' ?>
                         <?php endforeach; ?>
+
+                        <?php if ($isPretestSess || ($sessQuiz && (int) ($sessQuiz['question_count'] ?? 0) > 0)):
+                            $sqCount = (int) ($sessQuiz['question_count'] ?? 0);
+                            $sqStatus = (string) ($sessQuiz['status'] ?? 'terkunci');
+                            $sqLocked = $sqStatus === 'terkunci' || $sqCount === 0;
+                            $sqDone = $sqStatus === 'selesai';
+                            $sqLabel = $isPretestSess ? 'Pretest' : 'Quiz Modul';
+                            $sqHref = '?route=/student/quiz&id=' . rawurlencode($coursePublicId) . '&type=quiz&quiz_id=' . (int) ($sessQuiz['quiz_id'] ?? 0);
+                        ?>
+                        <?php if ($sqLocked): ?>
+                        <div aria-disabled="true" class="fd-list-row opacity-50 cursor-not-allowed select-none">
+                        <?php else: ?>
+                        <a href="<?= e($sqHref) ?>" class="fd-list-row <?= !$sqDone ? 'is-selected' : '' ?>">
+                        <?php endif; ?>
+                            <div class="fd-list-thumb <?= $sqLocked ? 'bg-[#F5F5F5] text-[#737373]' : ($sqDone ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF2F2] text-[#DC2626]') ?>">
+                                <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' <?= $sqDone ? '1' : '0' ?>;">quiz</span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <p class="font-medium text-[14px] leading-[20px] text-[#171717] truncate"><?= e($sessQuiz['title'] ?? ($sqLabel . ' ' . $session['title'])) ?></p>
+                                <p class="fd-mono text-[12px] leading-[18px] text-[#737373] mt-[2px]">
+                                    <?= $sqCount > 0 ? ($sqCount . ' Soal · KKM ' . (int) ($sessQuiz['passing_score'] ?? 75)) : 'Belum ada soal ' . $sqLabel ?>
+                                    <?= $sqDone ? ($sessQuiz['score'] !== null ? ' · Skor: ' . e((string) $sessQuiz['score']) : ' · Menunggu Penilaian') : '' ?>
+                                </p>
+                            </div>
+                            <?php if ($sqDone): ?>
+                            <span class="fd-chip fd-chip-success shrink-0">Selesai</span>
+                            <?php elseif (!$sqLocked): ?>
+                            <span class="fd-chip fd-chip-promo shrink-0">Mulai <?= $sqLabel ?></span>
+                            <?php else: ?>
+                            <span class="material-symbols-outlined text-[#737373] text-[18px] shrink-0">lock</span>
+                            <?php endif; ?>
+                        <?= $sqLocked ? '</div>' : '</a>' ?>
+                        <?php elseif ($isPosttestSess):
+                            $ptQuiz = $course['quiz'] ?? [];
+                            $ptStatus = (string) ($ptQuiz['status'] ?? 'terkunci');
+                            $ptLocked = $ptStatus === 'terkunci';
+                            $ptDone = $ptStatus === 'selesai';
+                            $ptCount = (int) ($ptQuiz['question_count'] ?? 0);
+                        ?>
+                        <?php if ($ptLocked): ?>
+                        <div aria-disabled="true" class="fd-list-row opacity-50 cursor-not-allowed select-none">
+                        <?php else: ?>
+                        <a href="?route=/student/quiz&id=<?= e($coursePublicId) ?>&type=quiz" <?= !$ptDone ? 'data-posttest-start-link="true"' : '' ?> class="fd-list-row <?= !$ptDone ? 'is-selected' : '' ?>">
+                        <?php endif; ?>
+                            <div class="fd-list-thumb <?= $ptLocked ? 'bg-[#F5F5F5] text-[#737373]' : ($ptDone ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF2F2] text-[#DC2626]') ?>">
+                                <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' <?= $ptDone ? '1' : '0' ?>;">assignment_turned_in</span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <p class="font-medium text-[14px] leading-[20px] text-[#171717] truncate"><?= e($ptQuiz['title'] ?? 'Post Test Evaluasi Akhir') ?></p>
+                                <p class="fd-mono text-[12px] leading-[18px] text-[#737373] mt-[2px]">
+                                    <?= $ptCount > 0 ? ($ptCount . ' Soal Post Test') : 'Post Test belum tersedia' ?>
+                                    <?= $ptDone ? (($ptQuiz['score'] ?? null) !== null ? ' · Skor: ' . e((string) $ptQuiz['score']) : ' · Menunggu Penilaian') : '' ?>
+                                </p>
+                            </div>
+                            <?php if ($ptDone): ?>
+                            <span class="fd-chip fd-chip-success shrink-0">Selesai</span>
+                            <?php elseif (!$ptLocked): ?>
+                            <span class="fd-chip fd-chip-promo shrink-0">Mulai Post Test</span>
+                            <?php else: ?>
+                            <span class="material-symbols-outlined text-[#737373] text-[18px] shrink-0">lock</span>
+                            <?php endif; ?>
+                        <?= $ptLocked ? '</div>' : '</a>' ?>
+                        <?php endif; ?>
                     </div>
 
 
@@ -255,7 +327,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                 <?php if ($quiz['status'] === 'terkunci'): ?>
                 <div aria-disabled="true" class="fd-list-row w-full text-left opacity-50 cursor-not-allowed select-none">
                 <?php else: ?>
-                <a href="?route=/student/quiz&id=<?= e($coursePublicId) ?>&type=quiz" class="fd-list-row w-full text-left is-selected">
+                <a href="?route=/student/quiz&id=<?= e($coursePublicId) ?>&type=quiz" <?= $quiz['status'] !== 'selesai' ? 'data-posttest-start-link="true"' : '' ?> class="fd-list-row w-full text-left is-selected">
                 <?php endif; ?>
                     <div class="fd-list-thumb <?= $quiz['status'] === 'terkunci'
                         ? 'bg-[#F5F5F5] text-[#737373]'
@@ -703,7 +775,43 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                 btn.querySelector('.btn-text').textContent = 'Sembunyikan';
             }
         }
+
+        // Modal peringatan wajib sebelum masuk ke Post Test (khusus Post Test, tidak berlaku untuk Pretest/Quiz Modul)
+        document.addEventListener('click', function (e) {
+            const link = e.target.closest('a[data-posttest-start-link="true"]');
+            if (!link) return;
+            e.preventDefault();
+            const targetUrl = link.getAttribute('href');
+            if (!targetUrl) return;
+            if (window.Swal) {
+                window.Swal.fire({
+                    icon: 'warning',
+                    title: 'Perhatian Sebelum Memulai Post Test',
+                    html: '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                        + '<p style="margin-bottom:8px;">Mohon perhatikan aturan penting sebelum memulai <strong>Post Test</strong>:</p>'
+                        + '<ul style="padding-left:18px;margin:0;list-style:disc;">'
+                        + '<li>Post Test hanya dapat dikerjakan <strong>1 kali</strong> dan tidak dapat diulang.</li>'
+                        + '<li><strong>Dilarang berpindah tab browser, mengganti jendela, atau keluar dari halaman ujian.</strong></li>'
+                        + '<li>Jika Anda berpindah tab atau meninggalkan halaman, <strong>jawaban akan langsung dikirim (auto-submit) secara otomatis</strong>.</li>'
+                        + '<li>Pastikan koneksi internet stabil dan Anda siap menyelesaikan seluruh soal tanpa gangguan.</li>'
+                        + '</ul></div>',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Saya Mengerti & Mulai Post Test',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#DC2626',
+                    cancelButtonColor: '#64748B',
+                    reverseButtons: true
+                }).then(function (result) {
+                    if (result.isConfirmed) {
+                        window.location.href = targetUrl;
+                    }
+                });
+            } else if (window.confirm('Perhatian: Post Test hanya dapat dikerjakan 1 kali. Jika Anda berpindah tab atau keluar halaman, jawaban akan langsung di-submit otomatis. Lanjutkan memulai Post Test?')) {
+                window.location.href = targetUrl;
+            }
+        });
     </script>
+    <?php include APP_ROOT . '/includes/components/DX_LMS_M_Course_Live_Guard.php'; ?>
 </body>
 
 </html>

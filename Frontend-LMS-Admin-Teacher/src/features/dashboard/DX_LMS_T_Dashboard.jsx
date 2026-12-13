@@ -130,23 +130,15 @@ export default function DashboardPage() {
   const pipelinePendingTotal = Number(pipeline.pending_review || 0);
 
   const quickActions = [
-    hasPermission(user, 'materials.view') && {
+    hasPermission(user, 'materials.review') && {
       key: 'materials',
-      to: '/materials#materials-submissions',
-      title: 'Tinjau materi',
-      description: 'Periksa materi yang menunggu persetujuan.',
+      to: '/courses?reviewStatus=pending_review#courses-list',
+      title: 'Tinjau course',
+      description: 'Periksa course yang menunggu persetujuan reviewer.',
       count: pipelinePendingTotal,
       countLabel: 'menunggu',
       Icon: FileCheck2,
       iconColor: 'text-blue-600 dark:text-blue-400'
-    },
-    hasPermission(user, 'materials.submit') && {
-      key: 'submit-material',
-      to: '/materials?action=submit#submit-material',
-      title: 'Ajukan materi',
-      description: 'Kirim materi baru untuk ditinjau oleh reviewer.',
-      Icon: PlusCircle,
-      iconColor: 'text-cyan-600 dark:text-cyan-400'
     },
     hasPermission(user, 'courses.create') && {
       key: 'course-create',

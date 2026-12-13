@@ -79,15 +79,16 @@
         ?>
 
         <!-- Mobile Header & Filter Section -->
-        <section class="dls-course-list-heading lms-card p-[18px] sm:p-[20px] space-y-[12px]">
+        <section class="dls-course-list-heading lms-card p-[18px] sm:p-[20px] space-y-[12px]<?= $isCatalogPage ? ' lg:hidden' : '' ?>">
             <div class="lg:hidden">
-                <h1 class="fd-h1 text-[20px] font-bold text-[#181824] dark:text-white">My Course</h1>
-                <p class="mt-1 text-[12.5px] text-[#64748B]">Pilih dan temukan course yang sesuai untuk pengembangan kompetensi Anda.</p>
+                <h1 class="fd-h1 text-[20px] font-bold text-[#181824] dark:text-white"><?= $isCatalogPage ? 'Catalog Course' : 'My Course' ?></h1>
+                <p class="mt-1 text-[12.5px] text-[#64748B]"><?= $isCatalogPage ? 'Daftar seluruh course yang tersedia untuk dipelajari.' : 'Pilih dan temukan course yang sesuai untuk pengembangan kompetensi Anda.' ?></p>
                 <div class="relative pt-3">
                     <span class="absolute left-3.5 top-1/2 -translate-y-1/2 mt-[6px] material-symbols-outlined text-[#64748B]" style="font-size:18px;">search</span>
                     <input type="text" oninput="var d=document.getElementById('searchInput');if(d){d.value=this.value;d.dispatchEvent(new Event('input'));}" class="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] pl-10 pr-4 text-[13px]" placeholder="Cari judul course...">
                 </div>
             </div>
+            <?php if (!$isCatalogPage): ?>
             <!-- Filter Chips & Jadwal Button -->
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div id="chip-container" class="flex flex-wrap items-center gap-[8px]">
@@ -109,6 +110,7 @@
                     <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold leading-none text-slate-600 dark:bg-slate-700 dark:text-slate-200"><?= count($scheduleItems) ?></span>
                 </button>
             </div>
+            <?php endif; ?>
         </section>
 
         <!-- Courses List -->
@@ -174,9 +176,10 @@
             }
 
             const chipContainer = document.getElementById('chip-container');
-            const semuaChip = chipContainer.querySelector('[data-filter="Semua"]');
+            const semuaChip = chipContainer ? chipContainer.querySelector('[data-filter="Semua"]') : null;
 
             function syncChipsFromActiveFilters() {
+                if (!chipContainer) return;
                 activeFilters.forEach(filter => {
                     if (filter !== 'Semua') {
                         let targetChip = Array.from(chips).find(chip => chip.dataset.filter === filter);
@@ -1186,17 +1189,27 @@
             var params = new URLSearchParams(window.location.search);
             var isEnrolled = params.get('enrolled') === '1';
             var isError = params.get('enroll_error') === '1';
-            if (!isEnrolled && !isError) return;
+            var isUnpublished = params.get('course_unpublished') === '1';
+            var unpublishedTitle = params.get('course_title') || '';
+            if (!isEnrolled && !isError && !isUnpublished) return;
 
             function notify() {
                 if (!window.DLS) return;
-                if (isEnrolled) {
+                if (isUnpublished) {
+                    var label = unpublishedTitle ? ('"' + unpublishedTitle + '" ') : '';
+                    window.DLS.warning(
+                        'Course Sedang Diperbarui',
+                        'Course ' + label + 'sedang ditarik sementara dari publikasi oleh Admin/Trainer untuk pembaruan materi/soal. Progres belajar Anda tetap tersimpan aman.'
+                    );
+                } else if (isEnrolled) {
                     window.DLS.success('Berhasil Mendaftar!', 'Course baru berhasil ditambahkan ke My Course Anda.');
                 } else if (isError) {
                     window.DLS.error('Gagal Mendaftar', 'Course belum dapat didaftarkan. Silakan coba kembali.');
                 }
                 params.delete('enrolled');
                 params.delete('enroll_error');
+                params.delete('course_unpublished');
+                params.delete('course_title');
                 var nextQuery = params.toString();
                 window.history.replaceState({}, '', window.location.pathname + (nextQuery ? '?' + nextQuery : ''));
             }

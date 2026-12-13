@@ -19,14 +19,15 @@ class DX_LMS_T_Student_Riwayat extends DX_LMS_M_Controller
     {
         startAppSession();
 
-        /** Mengambil daftar kursus yang telah diselesaikan beserta statistik dari basis data. */
+        /** Mengambil seluruh kursus terlebih dahulu agar status penyelesaian 100% tersinkron sebelum menghitung statistik & riwayat. */
+        $allCourses = DX_LMS_M_Student_Data::getCourses();
         $completedCourses = DX_LMS_M_Student_Data::getCompletedCourses();
         $stats = DX_LMS_M_Student_Data::getStats();
-        $allCourses = DX_LMS_M_Student_Data::getCourses();
+        $stats['completed_count'] = count($completedCourses);
 
         $progressCourses = array_values(
             array_filter($allCourses, function ($c) {
-                return ($c['status'] ?? '') === 'sedang_dipelajari';
+                return ($c['status'] ?? '') === 'sedang_dipelajari' && (int) ($c['progress'] ?? 0) < 100;
             }),
         );
         usort($progressCourses, function ($a, $b) {
@@ -38,7 +39,13 @@ class DX_LMS_T_Student_Riwayat extends DX_LMS_M_Controller
             return $timeB <=> $timeA;
         });
 
-        $quickResumeCourse = $progressCourses[0] ?? ($allCourses[0] ?? null);
+        $notStartedCourses = array_values(
+            array_filter($allCourses, function ($c) {
+                return ($c['status'] ?? '') === 'belum_dimulai';
+            }),
+        );
+
+        $quickResumeCourse = $progressCourses[0] ?? ($notStartedCourses[0] ?? null);
         $quickResumeCoursePublicId = $quickResumeCourse
             ? publicCourseId((string) ($quickResumeCourse['id'] ?? ''))
             : '';

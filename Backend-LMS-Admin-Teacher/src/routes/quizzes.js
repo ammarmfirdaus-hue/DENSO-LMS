@@ -56,7 +56,8 @@ const questionSchema = z.object({
   imagePath: z.string().trim().max(500).nullable().optional().default(null),
   options: z.array(z.string().trim().max(500)).max(6).default([]),
   correctOption: z.number().int().min(0).max(5).default(0),
-  answerKey: z.string().trim().max(4000).nullable().optional().default(null)
+  answerKey: z.string().trim().max(4000).nullable().optional().default(null),
+  points: z.coerce.number().min(0).max(100).optional().default(10)
 }).strict().superRefine((question, ctx) => {
   if (question.questionType === 'pg') {
     const cleanOpts = (question.options || []).map(o => o.trim()).filter(Boolean);
@@ -78,7 +79,15 @@ const quizSchema = z.object({
   status: z.enum(['draft', 'published']).default('draft'),
   sessionId: z.coerce.number().int().min(0).optional().default(0),
   questions: z.array(questionSchema).min(1).max(100)
-}).strict();
+}).strict().superRefine((quiz, ctx) => {
+  const totalPoints = Number((quiz.questions || []).reduce((sum, q) => sum + Number(q.points ?? 0), 0).toFixed(2));
+  if (Math.abs(totalPoints - 100) > 0.01) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `Total skor seluruh soal harus tepat 100 (saat ini: ${totalPoints}). Sesuaikan bobot masing-masing soal atau gunakan tombol Bagi Rata 100.`
+    });
+  }
+});
 
 const { isAllowedOrigin } = require('../middleware/trusted-origin');
 
@@ -125,7 +134,7 @@ router.get('/', requirePermission('quizzes.view'), async (req, res, next) => {
       .input('isAdmin', sql.Bit, req.user.role !== 'teacher')
       .query(`SELECT course_code,title FROM dbo.courses
         WHERE status='active' AND (@isAdmin=1 OR created_by=@npk OR assigned_trainer_npk=@npk)
-        ORDER BY title`);
+        ORDER BY created_at DESC, course_id DESC`);
     const courses = result.recordset;
     if (!courses.length) return res.json({ courses: [] });
     const codes = courses.map(course => course.course_code);
@@ -169,7 +178,7 @@ router.get('/:courseCode', requirePermission('quizzes.view'), async (req, res, n
       WHERE c.course_code=? AND q.quiz_type=? AND q.session_id=? LIMIT 1`, [course.course_code, quizType, sessionId]);
     if (!quizRows.length) return res.json({ course, quiz: null });
     const quiz = quizRows[0];
-    const [questions] = await getQuizStore().execute(`SELECT question_id,question_type,question_text AS text,image_path,options,correct_option,answer_key,sort_order
+    const [questions] = await getQuizStore().execute(`SELECT question_id,question_type,question_text AS text,image_path,options,correct_option,answer_key,points,sort_order
       FROM course_quiz_questions WHERE quiz_id=? ORDER BY sort_order,question_id`, [quiz.quiz_id]);
     res.json({ course, quiz: { ...quiz, questions: questions.map(question => ({
       ...question,
@@ -177,7 +186,8 @@ router.get('/:courseCode', requirePermission('quizzes.view'), async (req, res, n
       image_path: question.image_path || null,
       options: typeof question.options === 'string' ? JSON.parse(question.options) : (question.options || []),
       correct_option: Number(question.correct_option ?? 0),
-      answer_key: question.answer_key || null
+      answer_key: question.answer_key || null,
+      points: Number(question.points ?? 10)
     })) } });
   } catch (error) { next(error); }
 });
@@ -186,7 +196,8 @@ async function saveQuiz(req, res, next) {
   const parsedCode = courseCodeSchema.safeParse(req.params.courseCode);
   const parsedQuiz = quizSchema.safeParse(req.body);
   if (!parsedCode.success || !parsedQuiz.success) {
-    return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Periksa judul, status, dan detail setiap soal yang ditambahkan.' } });
+    const firstIssue = !parsedQuiz.success ? parsedQuiz.error.issues?.[0]?.message : null;
+    return res.status(400).json({ error: { code: 'INVALID_INPUT', message: firstIssue || 'Periksa judul, status, dan detail setiap soal yang ditambahkan.' } });
   }
   const rawSessionId = Number(req.query.sessionId || parsedQuiz.data.sessionId || 0);
   const sessionId = Number.isInteger(rawSessionId) && rawSessionId > 0 ? rawSessionId : 0;
@@ -194,10 +205,26 @@ async function saveQuiz(req, res, next) {
   try {
     const course = await accessibleCourse(parsedCode.data, req.user);
     if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
+    if ((course.review_status || 'draft') === 'published') {
+      return res.status(409).json({
+        error: {
+          code: 'COURSE_PUBLISHED_LOCKED',
+          message: 'Course sedang dipublikasikan dan aktif di portal Student. Tarik course dari publikasi terlebih dahulu sebelum mengubah Post Test / Quiz.'
+        }
+      });
+    }
+    if (['pending_review', 'pending_admin'].includes(course.review_status || 'draft')) {
+      return res.status(409).json({
+        error: {
+          code: 'COURSE_IN_REVIEW_LOCKED',
+          message: 'Course sedang menunggu pemeriksaan Reviewer. Penyuntingan Post Test / Quiz dikunci sementara sampai Reviewer selesai memberikan keputusan.'
+        }
+      });
+    }
     const store = getQuizStore();
     let [courseRows] = await store.execute('SELECT course_id FROM courses WHERE course_code=? LIMIT 1', [course.course_code]);
     if (!courseRows.length) {
-      const isPublished = (course.review_status || 'published') === 'published';
+      const isPublished = (course.review_status || 'draft') === 'published';
       await store.execute(
         `INSERT INTO courses(course_code,title,description,category,enrollment_scope,status)
          VALUES(?,?,?,?,?,?)
@@ -238,14 +265,26 @@ async function saveQuiz(req, res, next) {
         const qType = question.questionType || 'pg';
         const qOptions = qType === 'pg' ? question.options : [];
         const qCorrect = qType === 'pg' ? question.correctOption : 0;
+        const qPoints = Number(question.points ?? 10);
         await connection.execute(
-          `INSERT INTO course_quiz_questions(quiz_id,question_type,question_text,image_path,options,correct_option,answer_key,sort_order)
-           VALUES(?,?,?,?,?,?,?,?)`,
-          [quizId, qType, question.text, question.imagePath || null, JSON.stringify(qOptions), qCorrect, question.answerKey || null, index + 1]
+          `INSERT INTO course_quiz_questions(quiz_id,question_type,question_text,image_path,options,correct_option,answer_key,points,sort_order)
+           VALUES(?,?,?,?,?,?,?,?,?)`,
+          [quizId, qType, question.text, question.imagePath || null, JSON.stringify(qOptions), qCorrect, question.answerKey || null, qPoints, index + 1]
         );
       }
       await connection.commit();
-      res.status(existingRows.length ? 200 : 201).json({ saved: true, quizId, quizType, sessionId, status: parsedQuiz.data.status });
+      let reviewReset = false;
+      if (req.user.role === 'teacher' && course?.course_id) {
+        const resetRes = await pool.request()
+          .input('id', sql.BigInt, course.course_id)
+          .input('by', sql.VarChar(50), req.user.sub)
+          .query(`UPDATE dbo.courses
+            SET review_status='draft', reviewed_at=NULL, reviewer_comment=NULL, updated_by=@by, updated_at=SYSUTCDATETIME()
+            WHERE course_id=@id AND review_status IN ('approved', 'pending_review', 'pending_admin');
+            SELECT @@ROWCOUNT AS affected;`);
+        reviewReset = Number(resetRes.recordset?.[0]?.affected || 0) > 0;
+      }
+      res.status(existingRows.length ? 200 : 201).json({ saved: true, quizId, quizType, sessionId, status: parsedQuiz.data.status, reviewReset });
     } catch (error) {
       await connection.rollback().catch(() => {});
       throw error;
@@ -262,6 +301,22 @@ router.delete('/:courseCode', requirePermission('quizzes.manage'), trustedWriteO
   try {
     const course = await accessibleCourse(parsedCode.data, req.user);
     if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
+    if ((course.review_status || 'draft') === 'published') {
+      return res.status(409).json({
+        error: {
+          code: 'COURSE_PUBLISHED_LOCKED',
+          message: 'Course sedang dipublikasikan dan aktif di portal Student. Tarik course dari publikasi terlebih dahulu sebelum menghapus Quiz.'
+        }
+      });
+    }
+    if (['pending_review', 'pending_admin'].includes(course.review_status || 'draft')) {
+      return res.status(409).json({
+        error: {
+          code: 'COURSE_IN_REVIEW_LOCKED',
+          message: 'Course sedang menunggu pemeriksaan Reviewer. Penghapusan Quiz dikunci sementara sampai Reviewer selesai memberikan keputusan.'
+        }
+      });
+    }
     const store = getQuizStore();
     const [rows] = await store.execute(`SELECT q.quiz_id,COUNT(a.attempt_id) AS attempt_count
       FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id
@@ -273,7 +328,18 @@ router.delete('/:courseCode', requirePermission('quizzes.manage'), trustedWriteO
       return res.json({ deleted: false, archived: true, message: 'Quiz dinonaktifkan. Nilai dan riwayat student tetap tersimpan.' });
     }
     await store.execute('DELETE FROM course_quizzes WHERE quiz_id=?', [rows[0].quiz_id]);
-    res.json({ deleted: true, archived: false });
+    let reviewReset = false;
+    if (req.user.role === 'teacher' && course?.course_id) {
+      const resetRes = await pool.request()
+        .input('id', sql.BigInt, course.course_id)
+        .input('by', sql.VarChar(50), req.user.sub)
+        .query(`UPDATE dbo.courses
+          SET review_status='draft', reviewed_at=NULL, reviewer_comment=NULL, updated_by=@by, updated_at=SYSUTCDATETIME()
+          WHERE course_id=@id AND review_status IN ('approved', 'pending_review', 'pending_admin');
+          SELECT @@ROWCOUNT AS affected;`);
+      reviewReset = Number(resetRes.recordset?.[0]?.affected || 0) > 0;
+    }
+    res.json({ deleted: true, archived: false, reviewReset });
   } catch (error) { next(error); }
 });
 

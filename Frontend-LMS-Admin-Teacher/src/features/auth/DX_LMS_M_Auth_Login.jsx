@@ -49,7 +49,7 @@ export default function LoginPage({ onLogin }) {
   }
 
   return (
-    <div className="min-h-[100dvh] flex flex-col lg:flex-row bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased w-full">
+    <div className="dls-login-shell min-h-[100dvh] flex flex-col lg:flex-row bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased w-full">
       {/* Left Image Panel / Branding Area (Identical to Native LMS Student) */}
       <div className="hidden lg:flex flex-col w-full lg:flex-1 bg-[#0b0e14] relative overflow-hidden min-h-[600px] lg:min-h-[100dvh]">
         {/* Background Image */}
@@ -128,8 +128,17 @@ export default function LoginPage({ onLogin }) {
       </div>
 
       {/* Right Login Form (FoodDash Layout & Typography matching Native) */}
-      <div className="flex-1 w-full flex flex-col justify-center items-center p-8 bg-white dark:bg-slate-950 py-16 lg:py-8 transition-colors">
-        {/* Logo */}
+      <div className="dls-login-right-panel relative overflow-hidden flex-1 w-full flex flex-col justify-center items-center px-4 py-10 sm:px-8 lg:p-8 bg-[#0b0e14] lg:bg-white lg:dark:bg-slate-950 transition-colors">
+        {/* Mobile Background Image + Dark Overlay */}
+        <div
+          className="lg:hidden absolute inset-0 bg-cover bg-center bg-no-repeat z-0"
+          style={{ backgroundImage: `url('${import.meta.env.BASE_URL}assets/img/login/DX_LMS_M_Login.png')` }}
+        />
+        <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-[#0b0e14]/75 via-[#0b0e14]/80 to-[#0b0e14]/90 z-10" />
+
+        {/* Login Card (Elevated on Mobile, Flat on Desktop) */}
+        <div className="dls-login-card relative z-20 w-full max-w-md flex flex-col items-center rounded-2xl bg-white/80 dark:bg-slate-950/78 backdrop-blur-md shadow-2xl border border-white/40 dark:border-slate-700/60 px-6 py-8 sm:px-8 sm:py-9 lg:max-w-none lg:rounded-none lg:bg-transparent lg:dark:bg-transparent lg:backdrop-blur-none lg:shadow-none lg:border-0 lg:p-0">
+          {/* Logo */}
         <div className="text-center mb-8">
           <img
             src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
@@ -256,16 +265,17 @@ export default function LoginPage({ onLogin }) {
           </button>
         </form>
 
-        {/* Footer */}
-        <div className="mt-[24px] text-center">
-          <button
-            type="button"
-            data-dls-action-ignore="true"
-            onClick={handleContactAdmin}
-            className="text-[13px] leading-[18px] text-slate-600 dark:text-slate-400 hover:text-[#DC2626] dark:hover:text-red-400 transition cursor-pointer"
-          >
-            Belum punya akun? Hubungi Admin LMS untuk pembuatan akses.
-          </button>
+          {/* Footer */}
+          <div className="mt-[24px] text-center">
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              onClick={handleContactAdmin}
+              className="text-[13px] leading-[18px] text-slate-600 dark:text-slate-400 hover:text-[#DC2626] dark:hover:text-red-400 transition cursor-pointer"
+            >
+              Belum punya akun? Hubungi Admin LMS untuk pembuatan akses.
+            </button>
+          </div>
         </div>
       </div>
     </div>

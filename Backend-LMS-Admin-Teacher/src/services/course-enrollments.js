@@ -155,11 +155,13 @@ async function decideEnrollmentRequest({ requestId, action, adminNpk, note }) {
 async function enrollCourseAudience({ courseCode, scope = 'all', studentNpks = [] }) {
   const pool = getStudentManagementPool();
   if (!pool) return { enrolled: 0 };
-  const [courseRows] = await pool.execute('SELECT course_id FROM courses WHERE course_code=? LIMIT 1', [courseCode]);
+  const [courseRows] = await pool.execute('SELECT course_id, category FROM courses WHERE course_code=? LIMIT 1', [courseCode]);
   if (!courseRows.length) return { enrolled: 0 };
   const courseId = courseRows[0].course_id;
+  const isOptional = courseRows[0].category === 'Pilihan' || courseRows[0].category === 'Opsional';
 
   if (scope === 'all') {
+    if (isOptional) return { enrolled: 0 };
     const [res] = await pool.execute(
       `INSERT IGNORE INTO course_enrollments(student_id, course_id, progress, enrollment_status)
        SELECT student_id, ?, 0, 'active'
@@ -216,7 +218,7 @@ async function enrollStudentInAllScopeCourses(studentNpk) {
     `INSERT IGNORE INTO course_enrollments(student_id, course_id, progress, enrollment_status)
      SELECT ?, course_id, 0, 'active'
      FROM courses
-     WHERE status='active' AND enrollment_scope='all'`,
+     WHERE status='active' AND enrollment_scope='all' AND category='Wajib'`,
     [students[0].student_id]
   );
   return { enrolled: Number(res.affectedRows || 0) };

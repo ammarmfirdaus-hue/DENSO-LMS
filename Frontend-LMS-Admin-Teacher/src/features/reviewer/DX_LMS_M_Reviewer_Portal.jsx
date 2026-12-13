@@ -31,7 +31,8 @@ const statusLabel = {
   approved: 'Disetujui',
   revision_requested: 'Perlu revisi',
   rejected: 'Perlu revisi',
-  published: 'Terbit ke Student'
+  published: 'Terbit ke Student',
+  draft: 'Draft (Ditarik)'
 };
 
 function youtubeEmbed(value = '') {
@@ -107,7 +108,8 @@ export default function ReviewerPortalPage() {
             course: result.course,
             sessions: result.sessions || [],
             targetStudents: result.targetStudents || [],
-            quiz: result.quiz || null
+            quiz: result.quiz || null,
+            moduleQuizzes: result.moduleQuizzes || {}
           });
           setComment(result.course.reviewer_comment || '');
         }
@@ -164,7 +166,8 @@ export default function ReviewerPortalPage() {
     }
     try {
       const opts = sessionToken ? { token: sessionToken } : {};
-      const data = await api(`/courses/${courseItem.id}/review-overview`, opts);
+      const targetId = courseItem.public_id || courseItem.course_id || courseItem.id;
+      const data = await api(`/courses/${targetId}/review-overview`, opts);
       setOverview(data);
       setComment(data?.course?.reviewer_comment || '');
     } catch (e) {
@@ -225,7 +228,8 @@ export default function ReviewerPortalPage() {
     setBusy(true);
     setError('');
     try {
-      await api(`/courses/${course.id}/review-decision`, {
+      const targetId = course.public_id || course.course_id || course.id;
+      await api(`/courses/${targetId}/review-decision`, {
         method: 'POST',
         token: sessionToken,
         body: JSON.stringify({ decision, comment })
@@ -235,7 +239,7 @@ export default function ReviewerPortalPage() {
         isApprove ? 'Course telah disetujui dan siap diterbitkan Admin.' : 'Course dikembalikan untuk diperbaiki.'
       );
       await loadQueue(sessionToken);
-      const updated = await api(`/courses/${course.id}/review-overview`, { token: sessionToken });
+      const updated = await api(`/courses/${targetId}/review-overview`, { token: sessionToken });
       setOverview(updated);
     } catch (e) {
       setError(e.message);
@@ -326,7 +330,16 @@ export default function ReviewerPortalPage() {
   );
   const reviewerPage = usePagination(filteredCourses, 8);
   const pendingCount = courses.filter((c) => c.review_status === 'pending_review').length;
-  const decidedCount = courses.filter((c) => ['approved', 'revision_requested', 'published'].includes(c.review_status)).length;
+  const approvedCount = courses.filter((c) => c.review_status === 'approved').length;
+  const revisionCount = courses.filter((c) => c.review_status === 'revision_requested').length;
+  const publishedCount = courses.filter((c) => c.review_status === 'published').length;
+
+  // Jika tidak ada antrean pending_review tetapi ada riwayat review, otomatis tampilkan semua riwayat
+  useEffect(() => {
+    if (!loading && status === 'pending_review' && pendingCount === 0 && courses.length > 0) {
+      setStatus('all');
+    }
+  }, [loading, status, pendingCount, courses.length]);
 
   if ((queryToken || linkToken) && !sessionToken && !error) {
     return <PortalMessage title="Menyiapkan sesi review course" message="Tautan sedang diverifikasi dengan aman…" loading />;
@@ -344,6 +357,14 @@ export default function ReviewerPortalPage() {
   const sessions = overview?.sessions || [];
   const targetStudents = overview?.targetStudents || [];
   const quiz = overview?.quiz;
+  const moduleQuizzes = overview?.moduleQuizzes || {};
+  const roleLabel = (r) => {
+    const v = String(r || '').toLowerCase();
+    if (v === 'admin') return 'Admin';
+    if (v === 'teacher') return 'Teacher';
+    if (v === 'reviewer') return 'Reviewer';
+    return v ? v.toUpperCase() : 'Pengelola';
+  };
 
   return (
     <div className="min-h-dvh flex flex-col overflow-x-clip bg-surface text-on-surface">
@@ -380,19 +401,33 @@ export default function ReviewerPortalPage() {
       <main className="w-full max-w-none flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.05em] text-primary">VALIDASI COURSE TERPADU</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-on-surface">Review Course, Sesi & Post Test</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-on-surface">Review Course, Sesi & Post Test</h1>
             <p className="mt-1 text-sm text-muted">
               Periksa kelayakan seluruh course (metadata, sesi materi, dan soal Post Test) sebelum dipublikasikan ke student.
             </p>
           </div>
-          <div className="flex items-center gap-3 text-xs">
-            <span className="rounded-lg border border-outline bg-white px-3 py-2 font-medium text-on-surface">
-              <strong className="font-mono font-bold text-primary">{pendingCount}</strong> perlu ditinjau
-            </span>
-            <span className="rounded-lg border border-outline bg-white px-3 py-2 font-medium text-on-surface">
-              <strong className="font-mono font-bold text-emerald-700">{decidedCount}</strong> diputuskan
-            </span>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {[
+              { id: 'pending_review', label: 'perlu ditinjau', count: pendingCount, color: 'text-primary' },
+              { id: 'approved', label: 'disetujui', count: approvedCount, color: 'text-emerald-700' },
+              { id: 'revision_requested', label: 'perlu revisi', count: revisionCount, color: 'text-amber-700' },
+              { id: 'published', label: 'terbit', count: publishedCount, color: 'text-blue-700' },
+              { id: 'all', label: 'semua riwayat', count: courses.length, color: 'text-on-surface' }
+            ].map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                data-dls-action-ignore="true"
+                onClick={() => setStatus(pill.id)}
+                className={`cursor-pointer rounded-lg border px-3 py-2 font-medium transition ${
+                  status === pill.id
+                    ? 'border-primary bg-primary/[0.07] text-on-surface ring-1 ring-primary/30'
+                    : 'border-outline bg-white text-on-surface hover:border-primary/50'
+                }`}
+              >
+                <strong className={`font-mono font-bold ${pill.color}`}>{pill.count}</strong> {pill.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -403,8 +438,8 @@ export default function ReviewerPortalPage() {
         )}
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(380px,440px)_minmax(0,1fr)]">
-          <section className="dls-card-surface min-w-0 overflow-hidden rounded-xl">
-            <div className="border-b border-outline p-5">
+          <section className="dls-card-surface flex min-w-0 flex-col overflow-hidden rounded-xl lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]">
+            <div className="shrink-0 border-b border-outline p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.05em] text-muted">Antrean Review Course</p>
               <h2 className="mt-1 text-base font-bold text-on-surface">
                 Course Ditugaskan <span className="font-mono text-sm font-semibold text-muted">({filteredCourses.length})</span>
@@ -429,23 +464,24 @@ export default function ReviewerPortalPage() {
                   aria-label="Filter status course"
                   className="h-10 w-full cursor-pointer rounded-md border border-outline bg-white px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                   options={[
+                    { value: 'all', label: 'Semua riwayat course' },
                     { value: 'pending_review', label: 'Perlu ditinjau' },
-                    { value: 'all', label: 'Semua course' },
                     { value: 'approved', label: 'Disetujui' },
                     { value: 'revision_requested', label: 'Perlu revisi' },
-                    { value: 'published', label: 'Terbit' }
+                    { value: 'published', label: 'Terbit' },
+                    { value: 'draft', label: 'Draft (Ditarik)' }
                   ]}
                 />
               </div>
             </div>
 
-            <div className="divide-y divide-outline">
+            <div className="divide-y divide-outline lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
               {reviewerPage.pagedItems.map((item) => {
-                const isSelected = course?.id === item.id;
+                const isSelected = (course?.course_id || course?.id) === (item.course_id || item.id);
                 return (
                   <button
                     type="button"
-                    key={item.id}
+                    key={item.course_id || item.public_id || item.id}
                     data-dls-action-ignore="true"
                     onClick={() => selectCourse(item)}
                     aria-pressed={isSelected}
@@ -460,8 +496,17 @@ export default function ReviewerPortalPage() {
                         <span className="mt-1 block text-xs text-muted">
                           {item.course_code} · {item.category === 'Pilihan' ? 'Opsional' : 'Mandatory'}
                         </span>
-                        <span className="mt-2 inline-block">
+                        <span className="mt-2 flex flex-wrap items-center gap-2">
                           <StatusBadge status={item.review_status} label={statusLabel[item.review_status] || item.review_status} />
+                          {(item.reviewed_at || item.published_at) && (
+                            <span className="text-[11px] text-muted">
+                              {new Date(item.reviewed_at || item.published_at).toLocaleDateString('id-ID', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric'
+                              })}
+                            </span>
+                          )}
                         </span>
                       </span>
                     </span>
@@ -478,7 +523,9 @@ export default function ReviewerPortalPage() {
               )}
             </div>
 
-            <Pagination {...reviewerPage} onPageChange={reviewerPage.setPage} onPageSizeChange={reviewerPage.setPageSize} pageSizes={[8, 16, 32]} />
+            <div className="shrink-0">
+              <Pagination {...reviewerPage} onPageChange={reviewerPage.setPage} onPageSizeChange={reviewerPage.setPageSize} pageSizes={[8, 16, 32]} />
+            </div>
           </section>
 
           <section className="dls-card-surface min-w-0 overflow-hidden rounded-xl">
@@ -498,6 +545,75 @@ export default function ReviewerPortalPage() {
                   </div>
                   <h2 className="mt-2 text-xl font-bold tracking-tight text-on-surface">{course.title}</h2>
                   {course.description && <p className="mt-2 text-sm leading-relaxed text-muted">{course.description}</p>}
+
+                  {/* Info Pengirim & Teacher */}
+                  {(() => {
+                    const senderName = course.submitted_by_name || course.created_by_name || 'Pengelola LMS';
+                    const senderNpk = course.updated_by || course.created_by || '';
+                    const senderRole = roleLabel(course.submitted_by_role || course.created_by_role);
+                    return (
+                      <div className="mt-4 space-y-3">
+                        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                          <div className="rounded-lg border border-outline/50 bg-surface-low/50 px-3.5 py-2.5 text-xs">
+                            <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-muted">
+                              Dikirim oleh
+                            </span>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <strong className="text-sm font-bold text-on-surface">{senderName}</strong>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  senderRole === 'Admin'
+                                    ? 'bg-red-50 text-red-700 border border-red-200'
+                                    : 'bg-blue-50 text-blue-700 border border-blue-200'
+                                }`}
+                              >
+                                {senderRole}
+                              </span>
+                            </div>
+                            {senderNpk && <span className="mt-0.5 block font-mono text-[11px] text-muted">NPK: {senderNpk}</span>}
+                          </div>
+                          <div className="rounded-lg border border-outline/50 bg-surface-low/50 px-3.5 py-2.5 text-xs">
+                            <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-muted">
+                              Teacher Pengampu
+                            </span>
+                            <strong className="mt-1 block text-sm font-bold text-on-surface">
+                              {course.assigned_trainer_name || 'Belum ditugaskan'}
+                            </strong>
+                            {course.assigned_trainer_npk && (
+                              <span className="mt-0.5 block font-mono text-[11px] text-muted">NPK: {course.assigned_trainer_npk}</span>
+                            )}
+                          </div>
+                          <div className="rounded-lg border border-outline/50 bg-surface-low/50 px-3.5 py-2.5 text-xs">
+                            <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-muted">
+                              Waktu Pengajuan
+                            </span>
+                            <strong className="mt-1 block text-sm font-bold text-on-surface">
+                              {course.updated_at
+                                ? new Date(course.updated_at).toLocaleString('id-ID', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                  })
+                                : '—'}
+                            </strong>
+                          </div>
+                        </div>
+
+                        {course.admin_comment && (
+                          <div className="rounded-xl border border-blue-200 bg-blue-50/90 px-4 py-3.5 text-blue-950">
+                            <p className="text-xs font-bold uppercase tracking-wider text-blue-800">
+                              Catatan dari {senderRole} ({senderName})
+                            </p>
+                            <p className="mt-1.5 whitespace-pre-wrap text-base font-semibold leading-relaxed">
+                              {course.admin_comment}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Sesi & Materi */}
@@ -506,11 +622,30 @@ export default function ReviewerPortalPage() {
                     Daftar Sesi & Materi ({sessions.length} Sesi)
                   </h3>
                   <div className="mt-3 space-y-3">
-                    {sessions.map((session, sIdx) => (
+                    {sessions.map((session, sIdx) => {
+                      const sCat = session.session_category || 'modul';
+                      const isPretest = sCat === 'pretest';
+                      const isPosttest = sCat === 'posttest';
+                      const sessQuiz = moduleQuizzes[String(session.session_id)];
+                      const sessQuizQuestions = sessQuiz?.questions || [];
+                      return (
                       <div key={session.session_id} className="rounded-xl border border-outline/60 bg-surface-low/40 p-4">
-                        <p className="text-sm font-bold text-on-surface">
-                          Sesi {session.session_order || sIdx + 1}: {session.title}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-bold text-on-surface">
+                            Sesi {session.session_order || sIdx + 1}: {session.title}
+                          </p>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                              isPretest
+                                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                : isPosttest
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : 'border-blue-200 bg-blue-50 text-blue-700'
+                            }`}
+                          >
+                            {isPretest ? 'Pretest' : isPosttest ? 'Posttest' : 'Modul'}
+                          </span>
+                        </div>
                         <div className="mt-2 space-y-2">
                           {(session.materials || []).map((mat, mIdx) => {
                             const isPreviewing = activeMaterial?.material_id === mat.material_id;
@@ -543,12 +678,55 @@ export default function ReviewerPortalPage() {
                               </div>
                             );
                           })}
-                          {!(session.materials || []).length && (
-                            <p className="text-xs italic text-muted">Belum ada materi pada sesi ini.</p>
+                          {sessQuizQuestions.length > 0 && (
+                            <div className="rounded-lg border border-amber-200/80 bg-white p-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                                  {isPretest ? 'Soal Pretest' : 'Quiz Modul'} ({sessQuizQuestions.length} Soal · KKM {sessQuiz.passing_score ?? 75})
+                                </p>
+                                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
+                                  Total Skor: {Number(sessQuizQuestions.reduce((s, item) => s + Number(item.points ?? 10), 0).toFixed(2))} / 100
+                                </span>
+                              </div>
+                              <div className="mt-2 space-y-2">
+                                {sessQuizQuestions.map((q, qIdx) => (
+                                  <div key={q.question_id || qIdx} className="rounded-md border border-outline/40 bg-surface-low/40 p-2.5 text-xs">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                      <p className="font-semibold text-on-surface">{qIdx + 1}. {q.text}</p>
+                                      <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700">
+                                        Skor: {Number(q.points ?? 10)} poin
+                                      </span>
+                                    </div>
+                                    {Array.isArray(q.options) && q.options.length > 0 && (
+                                      <ul className="mt-1.5 grid gap-1 sm:grid-cols-2">
+                                        {q.options.map((opt, oIdx) => (
+                                          <li
+                                            key={oIdx}
+                                            className={`rounded px-2 py-1 ${
+                                              Number(q.correct_option) === oIdx
+                                                ? 'bg-emerald-50 font-semibold text-emerald-800'
+                                                : 'text-muted'
+                                            }`}
+                                          >
+                                            {String.fromCharCode(65 + oIdx)}. {opt}
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {!(session.materials || []).length && sessQuizQuestions.length === 0 && (
+                            <p className="text-xs italic text-muted">
+                              {isPretest ? 'Belum ada soal Pretest pada sesi ini.' : isPosttest ? 'Terhubung ke Post Test (Tahap Akhir Course).' : 'Belum ada materi pada sesi ini.'}
+                            </p>
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -561,19 +739,24 @@ export default function ReviewerPortalPage() {
                     </h3>
                     {quiz && (
                       <span className="text-xs font-semibold text-on-surface">
-                        KKM {quiz.passingScore} · {quiz.durationMinutes} menit · {(quiz.questions || []).length} soal
+                        KKM {quiz.passingScore ?? quiz.passing_score ?? 75} · {(quiz.questions || []).length} soal · Total Skor {Number((quiz.questions || []).reduce((s, item) => s + Number(item.points ?? 10), 0).toFixed(2))} / 100
                       </span>
                     )}
                   </div>
                   {quiz && (quiz.questions || []).length ? (
                     <div className="mt-3 space-y-3">
                       {quiz.questions.map((q, qIdx) => {
-                        const imgUrl = resolveQuizImageUrl(q.imagePath);
+                        const imgUrl = resolveQuizImageUrl(q.imagePath ?? q.image_path);
                         return (
-                          <div key={q.id || qIdx} className="rounded-lg border border-outline/50 bg-white p-3 text-sm">
-                            <p className="font-semibold text-on-surface">
-                              {qIdx + 1}. {q.questionText}
-                            </p>
+                          <div key={q.id || q.question_id || qIdx} className="rounded-lg border border-outline/50 bg-white p-3 text-sm">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <p className="font-semibold text-on-surface">
+                                {qIdx + 1}. {q.questionText || q.text}
+                              </p>
+                              <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
+                                Skor: {Number(q.points ?? 10)} poin
+                              </span>
+                            </div>
                             {imgUrl && (
                               <img
                                 src={imgUrl}
@@ -647,7 +830,7 @@ export default function ReviewerPortalPage() {
                       Keputusan: {statusLabel[course.review_status] || course.review_status}
                     </p>
                     {course.reviewer_comment && (
-                      <p className="mt-1.5 whitespace-pre-wrap leading-6 text-muted">{course.reviewer_comment}</p>
+                      <p className="mt-2 whitespace-pre-wrap text-base font-semibold leading-relaxed text-on-surface">{course.reviewer_comment}</p>
                     )}
                   </div>
                 )}

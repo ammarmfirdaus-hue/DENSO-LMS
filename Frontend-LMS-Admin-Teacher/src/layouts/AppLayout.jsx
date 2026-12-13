@@ -5,6 +5,7 @@ import { API_BASE, api } from '../api/client';
 import Sidebar from '../components/Sidebar';
 import JobsCenter from '../components/JobsCenter';
 import FloatingGuideBubble from '../components/FloatingGuideBubble';
+import ScrollToTopButton from '../components/ScrollToTopButton';
 import GlobalSearchEnhancer from '../components/GlobalSearchEnhancer';
 import Footer from '../components/Footer';
 import showAlert from '../utils/alert';
@@ -17,7 +18,6 @@ import { hasPermission } from '../utils/access-control';
 const ROUTE_TITLES = [
   ['/', 'Dashboard'],
   ['/courses', 'Kelola Course'],
-  ['/materials', 'Materi & Persetujuan'],
   ['/quizzes', 'Kelola Quiz'],
   ['/activity', 'Aktivitas'],
   ['/grades', 'Kelola Nilai'],
@@ -369,6 +369,8 @@ export default function AppLayout({ user: initialUser, onLogout }) {
           <Footer />
         </main>
       </div>
+
+      <ScrollToTopButton />
 
       {/* Live Toast Notification */}
       {notificationToast && (

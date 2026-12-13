@@ -59,6 +59,7 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
             $email = trim((string) ($_POST['email'] ?? ''));
             $department = trim((string) ($_POST['department'] ?? ''));
             $position = trim((string) ($_POST['position'] ?? ''));
+            $phoneNumber = substr(trim((string) ($_POST['phone_number'] ?? '')), 0, 30);
 
             if ($fullname === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $department === '' || $position === '') {
                 $profileError = 'Nama lengkap, email valid, departemen, dan jabatan wajib diisi.';
@@ -70,6 +71,7 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
                     'email' => $email,
                     'department' => $department,
                     'position_name' => $position,
+                    'phone_number' => $phoneNumber !== '' ? $phoneNumber : null,
                     'student_id' => $studentId,
                 ];
                 if (!empty($_FILES['avatar']['tmp_name']) && ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
@@ -93,7 +95,7 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
                     }
                 }
                 if ($profileError === '') {
-                    $stmt = db()->prepare("UPDATE student_accounts SET fullname=:fullname, email=:email, department=:department, position_name=:position_name{$avatarSql} WHERE student_id=:student_id");
+                    $stmt = db()->prepare("UPDATE student_accounts SET fullname=:fullname, email=:email, department=:department, position_name=:position_name, phone_number=:phone_number{$avatarSql} WHERE student_id=:student_id");
                     $stmt->execute($params);
                     $_SESSION['student_name'] = $fullname;
                     if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {

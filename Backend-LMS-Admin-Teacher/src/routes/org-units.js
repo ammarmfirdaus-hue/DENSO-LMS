@@ -23,12 +23,12 @@ router.get('/', authenticate, async (req, res, next) => {
     const posFilter = includeInactive ? '' : 'WHERE p.is_active = 1 AND (p.department_id IS NULL OR d.is_active = 1)';
 
     const [deptRes, posRes] = await Promise.all([
-      pool.request().query(`SELECT department_id, name, is_active, created_at, updated_at FROM dbo.departments ${deptFilter} ORDER BY name ASC`),
+      pool.request().query(`SELECT department_id, name, is_active, created_at, updated_at FROM dbo.departments ${deptFilter} ORDER BY created_at DESC, department_id DESC`),
       pool.request().query(`SELECT p.position_id, p.department_id, d.name AS department_name, p.name, p.is_active, p.created_at, p.updated_at
         FROM dbo.positions p
         LEFT JOIN dbo.departments d ON d.department_id = p.department_id
         ${posFilter}
-        ORDER BY p.name ASC`)
+        ORDER BY p.created_at DESC, p.position_id DESC`)
     ]);
 
     res.json({

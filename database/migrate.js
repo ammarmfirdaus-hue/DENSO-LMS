@@ -13,9 +13,15 @@ const localRequire = createRequire(path.join(backend, 'package.json'));
 
 const command = process.argv[2] || 'status';
 const targetArg = process.argv[3] || 'all';
-if (!['up', 'status'].includes(command) || !['all', 'admin', 'student'].includes(targetArg)) {
-  console.error('Usage: node database/migrate.js <up|status> [all|admin|student]');
+if (!['up', 'status', 'fresh'].includes(command) || !['all', 'admin', 'student'].includes(targetArg)) {
+  console.error('Usage: node database/migrate.js <up|status|fresh> [all|admin|student]');
   process.exit(2);
+}
+
+function assertSafeFreshDb(dbName) {
+  if (/(^|[_-])(prod|production|live)([_-]|$)/i.test(String(dbName || ''))) {
+    throw new Error(`Refusing to run migrate fresh on production-like database "${dbName}".`);
+  }
 }
 
 function migrations(engine) {
@@ -73,6 +79,28 @@ async function runAdmin() {
   });
   try {
     await pool.connect();
+    if (command === 'fresh') {
+      assertSafeFreshDb(env.DB_NAME);
+      // Drop all foreign keys, views, and user tables cleanly in dbo schema
+      await pool.request().batch(`
+        DECLARE @sql NVARCHAR(MAX) = N'';
+        SELECT @sql += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(parent_object_id)) +
+                       N' DROP CONSTRAINT ' + QUOTENAME(name) + N';' + CHAR(10)
+        FROM sys.foreign_keys;
+        EXEC sp_executesql @sql;
+
+        SET @sql = N'';
+        SELECT @sql += N'DROP VIEW ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';' + CHAR(10)
+        FROM sys.views WHERE is_ms_shipped = 0;
+        EXEC sp_executesql @sql;
+
+        SET @sql = N'';
+        SELECT @sql += N'DROP TABLE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';' + CHAR(10)
+        FROM sys.tables WHERE is_ms_shipped = 0;
+        EXEC sp_executesql @sql;
+      `);
+      console.log(`FRESH    admin  dropped all tables in ${env.DB_NAME}`);
+    }
     await pool.request().query(`IF OBJECT_ID(N'dbo.schema_migrations',N'U') IS NULL
       CREATE TABLE dbo.schema_migrations (migration_name NVARCHAR(255) NOT NULL PRIMARY KEY, applied_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());`);
     const applied = new Set((await pool.request().query('SELECT migration_name FROM dbo.schema_migrations')).recordset.map(row => row.migration_name));
@@ -118,6 +146,24 @@ async function runStudent() {
     timezone: 'Z'
   });
   try {
+    if (command === 'fresh') {
+      const dbName = process.env.STUDENT_DB_NAME || 'dls_student';
+      assertSafeFreshDb(dbName);
+      const [tables] = await connection.query('SHOW FULL TABLES');
+      await connection.query('SET FOREIGN_KEY_CHECKS = 0');
+      for (const row of tables) {
+        const values = Object.values(row);
+        const tblName = String(values[0]);
+        const tblType = String(values[1] || 'BASE TABLE');
+        if (tblType === 'VIEW') {
+          await connection.query(`DROP VIEW IF EXISTS \`${tblName.replace(/`/g, '``')}\``);
+        } else {
+          await connection.query(`DROP TABLE IF EXISTS \`${tblName.replace(/`/g, '``')}\``);
+        }
+      }
+      await connection.query('SET FOREIGN_KEY_CHECKS = 1');
+      console.log(`FRESH    student  dropped all tables in ${dbName}`);
+    }
     await connection.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       migration_name VARCHAR(255) NOT NULL PRIMARY KEY,
       applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP

@@ -215,6 +215,10 @@ if (!function_exists('formatMonthYear')) {
                             <?php endforeach; ?>
                         </select>
                     </div>
+                    <div class="sm:col-span-2">
+                        <label for="studentPhoneInput" class="block text-xs font-semibold text-on-surface-variant mb-1">Nomor Telepon / WhatsApp</label>
+                        <input id="studentPhoneInput" type="text" name="phone_number" maxlength="30" value="<?= e((string) ($p['phone'] ?? '')) ?>" placeholder="Contoh: 0812-8400-0001" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                    </div>
                     <script>
                         (function () {
                             var deptSel = document.getElementById('studentDepartmentSelect');

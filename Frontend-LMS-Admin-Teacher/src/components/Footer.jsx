@@ -143,15 +143,6 @@ export default function Footer() {
             </li>
             <li>
               <Link
-                to="/materials"
-                className="inline-flex items-center gap-2 text-[12.5px] text-[#64748B] dark:text-[#94A3B8] hover:text-[#DC2626] dark:hover:text-[#EF4444] transition-all duration-150 hover:translate-x-0.5"
-              >
-                <FileText className="size-3.5 shrink-0" />
-                <span>Pengajuan Materi</span>
-              </Link>
-            </li>
-            <li>
-              <Link
                 to="/grades"
                 className="inline-flex items-center gap-2 text-[12.5px] text-[#64748B] dark:text-[#94A3B8] hover:text-[#DC2626] dark:hover:text-[#EF4444] transition-all duration-150 hover:translate-x-0.5"
               >

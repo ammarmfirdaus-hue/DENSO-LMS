@@ -36,7 +36,7 @@ router.get('/', requirePermission('reviewers.view', 'reviewers.manage'), async (
         ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk AND ms.status = 'pending_review'), 0) AS active_reviews
       FROM dbo.employee_accounts ea
       WHERE ea.role = 'reviewer'
-      ORDER BY ea.status ASC, ea.fullname ASC
+      ORDER BY ea.created_at DESC, ea.employee_npk DESC
     `);
 
     const recordset = Array.isArray(result?.recordset) ? result.recordset : [];

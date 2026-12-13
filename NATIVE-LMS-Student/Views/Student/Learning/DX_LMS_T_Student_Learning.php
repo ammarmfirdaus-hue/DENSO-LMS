@@ -577,8 +577,23 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                                 </button>
                             </form>
                             <?php else: ?>
-                            <a id="nextLessonLink" href="<?= e($nextUrl) ?>" class="dls-solid-red-btn inline-flex items-center gap-2 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] px-5 py-2.5 text-[13.5px] font-semibold text-white transition shadow-xs">
-                                <?php if (($isLastCourseMaterial ?? false)): ?>
+                            <?php
+                            $sessionQuizObj = is_array($session['session_quiz'] ?? null) ? $session['session_quiz'] : null;
+                            $hasPendingModuleQuiz = !empty($isLiveCourse)
+                                && ($isLastCourseMaterial || !empty($isNextDifferentModule))
+                                && $sessionQuizObj
+                                && (int) ($sessionQuizObj['question_count'] ?? 0) > 0
+                                && ($sessionQuizObj['status'] ?? '') !== 'selesai'
+                                && (int) ($sessionQuizObj['quiz_id'] ?? 0) > 0;
+                            $ctaNextUrl = $hasPendingModuleQuiz
+                                ? ('?route=/student/quiz&id=' . rawurlencode((string) $coursePublicId) . '&type=quiz&quiz_id=' . (int) $sessionQuizObj['quiz_id'])
+                                : $nextUrl;
+                            ?>
+                            <a id="nextLessonLink" href="<?= e($ctaNextUrl) ?>" class="dls-solid-red-btn inline-flex items-center gap-2 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] px-5 py-2.5 text-[13.5px] font-semibold text-white transition shadow-xs">
+                                <?php if ($hasPendingModuleQuiz): ?>
+                                <span>Lanjut ke Quiz Modul</span>
+                                <span class="material-symbols-outlined text-[18px]">quiz</span>
+                                <?php elseif (($isLastCourseMaterial ?? false)): ?>
                                 <?php if ($isCompleted): ?>
                                 <span>Kembali ke Riwayat</span>
                                 <span class="material-symbols-outlined text-[18px]">history</span>
@@ -589,6 +604,9 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                                 <span>Kembali ke Course</span>
                                 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
                                 <?php endif; ?>
+                                <?php elseif (!empty($isNextDifferentModule)): ?>
+                                <span>Modul Selanjutnya</span>
+                                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
                                 <?php else: ?>
                                 <span>Materi Selanjutnya</span>
                                 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
@@ -783,6 +801,10 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                 })
                     .then(function(r) { return r.ok ? r.json() : null; })
                     .then(function(data) {
+                        if (data && data.course_unpublished && typeof window.dlsHandleCourseUnpublished === 'function') {
+                            window.dlsHandleCourseUnpublished(data.title, data.message);
+                            return;
+                        }
                         if (data && data.ok && typeof data.reading_seconds === 'number') {
                             var serverSecs = data.reading_seconds;
                             if (serverSecs > currentElapsed()) {
@@ -915,6 +937,7 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
     </script>
     <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
     <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
+    <?php include APP_ROOT . '/includes/components/DX_LMS_M_Course_Live_Guard.php'; ?>
 
 </body>
 

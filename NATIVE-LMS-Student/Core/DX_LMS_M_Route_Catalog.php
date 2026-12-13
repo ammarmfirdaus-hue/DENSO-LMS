@@ -21,6 +21,7 @@ function studentRouteCatalog(): array
         '/student/profil/pengaturan' => 'DX_LMS_M_Student_Profil@pengaturan',
         '/student/profil/bantuan' => 'DX_LMS_M_Student_Profil@bantuan',
         '/student/course/detail' => 'DX_LMS_M_Student_Course_Detail@index',
+        '/student/course/status' => 'DX_LMS_M_Student_Course_Detail@status',
         '/student/forum/category' => 'DX_LMS_T_Student_Forum_Category@index',
         '/student/forum/thread' => 'DX_LMS_T_Student_Forum_Thread@index',
         '/student/forum/new' => 'DX_LMS_T_Student_Forum_New@index',

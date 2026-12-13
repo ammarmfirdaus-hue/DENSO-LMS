@@ -37,6 +37,13 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
         $course = DX_LMS_M_Student_Data::getCourseById($id);
 
         if (!$course) {
+            require_once APP_ROOT . '/includes/StudentApi.php';
+            $pubStatus = apiGetCoursePublishStatus((string) $id);
+            if ($pubStatus['found'] && !$pubStatus['published']) {
+                $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
+                header('Location: ?route=/student/courses&course_unpublished=1' . $titleParam, true, 303);
+                exit();
+            }
             header('Location: ?route=/student/courses');
             exit();
         }
@@ -83,6 +90,13 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
             if (!$isLiveCourse || !verifyCsrf()) {
                 http_response_code(403);
                 exit('Permintaan tidak valid. Muat ulang halaman lalu coba kembali.');
+            }
+            require_once APP_ROOT . '/includes/StudentApi.php';
+            $pubStatus = apiGetCoursePublishStatus((string) $id);
+            if ($pubStatus['found'] && !$pubStatus['published']) {
+                $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
+                header('Location: ?route=/student/courses&course_unpublished=1' . $titleParam, true, 303);
+                exit();
             }
             try {
                 $saved = apiCompleteStudentMaterial($id, (int) ($currentMaterial['material_id'] ?? 0), (int) ($_SESSION['student_id'] ?? 0));
@@ -160,8 +174,10 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
 
         /** Menentukan tautan (URL) halaman berikutnya. */
         $nextUrl = '';
+        $isNextDifferentModule = false;
         if ($isLiveCourse && $courseMaterialIndex >= 0 && isset($courseSequence[$courseMaterialIndex + 1])) {
             $nextMaterial = $courseSequence[$courseMaterialIndex + 1];
+            $isNextDifferentModule = (string) $nextMaterial['session_id'] !== (string) $sessionId;
             $nextUrl = '?route=/student/learning&id=' . $encodedCourseId . '&session_id=' . rawurlencode(publicSessionId($nextMaterial['session_id'])) . '&material_index=' . $nextMaterial['material_index'];
         } elseif ($isLiveCourse && $courseMaterialIndex >= 0) {
             $nextUrl = '?route=/student/quiz&id=' . $encodedCourseId . '&type=quiz';
@@ -188,6 +204,7 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
             'totalCourseMaterials' => $isLiveCourse ? count($courseSequence) : count($currentSession['materials']),
             'isFirstCourseMaterial' => $isLiveCourse && $courseMaterialIndex >= 0 ? $courseMaterialIndex === 0 : $materialIndex === 0,
             'isLastCourseMaterial' => $isLiveCourse && $courseMaterialIndex >= 0 ? $courseMaterialIndex === count($courseSequence) - 1 : $materialIndex === count($currentSession['materials']) - 1,
+            'isNextDifferentModule' => $isNextDifferentModule,
             'isLiveCourse' => $isLiveCourse,
             'materialIsCompleted' => $materialIsCompleted,
             'readingState' => $readingState,
@@ -220,6 +237,15 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
 
         try {
             require_once APP_ROOT . '/includes/StudentApi.php';
+            $pubStatus = apiGetCoursePublishStatus((string) $id);
+            if ($pubStatus['found'] && !$pubStatus['published']) {
+                jsonResponse([
+                    'ok' => false,
+                    'course_unpublished' => true,
+                    'title' => $pubStatus['title'],
+                    'message' => 'Course ini baru saja ditarik sementara dari publikasi oleh Admin/Trainer untuk pembaruan materi/soal. Progres belajar Anda tetap tersimpan aman.'
+                ]);
+            }
             $state = apiTouchMaterialReading($id, $materialId, $studentId, true, $pause);
             jsonResponse(['ok' => true] + $state);
         } catch (Throwable $error) {

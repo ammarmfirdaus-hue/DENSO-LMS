@@ -48,15 +48,12 @@ import showAlert from '../../utils/alert';
 import { compressImageToWebP } from '../../utils/compress-forum-image';
 import { hasPermission } from '../../utils/access-control';
 import { useQueryParamState } from '../../utils/useQueryParamState';
-
-const COURSE_REVIEW_LABELS = {
-  draft: 'Draft',
-  pending_admin: 'Menunggu Admin',
-  pending_review: 'Menunggu Reviewer',
-  revision_requested: 'Perlu Revisi',
-  approved: 'Disetujui Reviewer',
-  published: 'Published (Aktif)'
-};
+import {
+  getCourseCategoryLabel,
+  getCourseReviewBadgeStatus,
+  getCourseReviewLabel,
+  getCourseReviewStatus
+} from '../../utils/course-status';
 
 const STATUS_LABEL = {
   pending_admin: 'Menunggu admin',
@@ -140,8 +137,18 @@ export default function CourseDetailPage() {
   const [activeTab, setActiveTab] = useQueryParamState('tab', 'sessions');
   const [showAddSessionModal, setShowAddSessionModal] = useState(false);
   const [newSessionCategory, setNewSessionCategory] = useState('modul');
+  const [newSessionStatus, setNewSessionStatus] = useState('active');
   const [moduleQuizzes, setModuleQuizzes] = useState({});
   const [moduleQuizModalSession, setModuleQuizModalSession] = useState(null);
+  const [verifyingEmail, setVerifyingEmail] = useState(false);
+  const [emailCheckReport, setEmailCheckReport] = useState(null);
+  const [participantsState, setParticipantsState] = useState({
+    summary: { total: 0, in_progress: 0, completed: 0, not_started: 0 },
+    participants: []
+  });
+  const [participantsLoading, setParticipantsLoading] = useState(false);
+  const [participantStatusFilter, setParticipantStatusFilter] = useState('all');
+  const [participantSearch, setParticipantSearch] = useState('');
   const [moduleQuizDraft, setModuleQuizDraft] = useState({
     title: 'Quiz Modul',
     description: '',
@@ -177,6 +184,47 @@ export default function CourseDetailPage() {
     }
   }
 
+  async function toggleSessionStatus(session) {
+    const nextStatus = session.status === 'draft' ? 'active' : 'draft';
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api(`/courses/sessions/${session.session_id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: nextStatus })
+      });
+      showAlert.success(
+        nextStatus === 'draft' ? 'Sesi Diubah ke Draft' : 'Sesi Diaktifkan',
+        res?.reviewReset
+          ? `Sesi "${session.title}" kini berstatus ${nextStatus === 'draft' ? 'Draft' : 'Aktif'}. Karena ada perubahan oleh Teacher, status course dikembalikan ke Draft dan wajib dikirim ulang ke Reviewer.`
+          : nextStatus === 'draft'
+            ? `Sesi "${session.title}" berstatus Draft dan tidak akan muncul di Reviewer maupun Student.`
+            : `Sesi "${session.title}" kini berstatus Aktif dan akan tampil saat diajukan ke Reviewer.`
+      );
+      await load();
+    } catch (e) {
+      setError(e.message);
+      showAlert.error('Gagal Mengubah Status Sesi', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadParticipants() {
+    setParticipantsLoading(true);
+    try {
+      const res = await api(`/courses/${id}/participants`);
+      setParticipantsState({
+        summary: res?.summary || { total: 0, in_progress: 0, completed: 0, not_started: 0 },
+        participants: Array.isArray(res?.participants) ? res.participants : []
+      });
+    } catch {
+      // Abaikan jika gagal memuat peserta sementara
+    } finally {
+      setParticipantsLoading(false);
+    }
+  }
+
   async function load() {
     try {
       const response = await api(`/courses/${id}/detail`);
@@ -184,6 +232,7 @@ export default function CourseDetailPage() {
       setEnrollmentScope(response.course?.enrollment_scope || 'all');
       setTargetStudentNpks((response.targetStudents || []).map((s) => s.npk));
       setModuleQuizzes(response.moduleQuizzes || {});
+      loadParticipants();
       if (response.quiz) {
         setHasExistingQuiz(true);
         setPostTest({
@@ -198,14 +247,15 @@ export default function CourseDetailPage() {
                 imagePath: q.image_path || null,
                 options: Array.isArray(q.options) ? q.options : [],
                 correctOption: Number(q.correct_option ?? 0),
-                answerKey: q.answer_key || null
+                answerKey: q.answer_key || null,
+                points: Number(q.points ?? 10)
               }))
             : []
         });
       } else {
         setHasExistingQuiz(false);
       }
-      if (canSendToReviewer) {
+      if (canSendToReviewer || hasPermission(user, 'courses.create')) {
         api('/material-workflow/reviewers').then((r) => setReviewers(r.reviewers || [])).catch(() => {});
       }
       setCoverImgFailed(false);
@@ -280,7 +330,8 @@ export default function CourseDetailPage() {
             imagePath: q.imagePath || null,
             options: cleanOpts,
             correctOption: Math.min(Number(q.correctOption ?? 0), cleanOpts.length - 1),
-            answerKey: null
+            answerKey: null,
+            points: Number(q.points ?? 10)
           };
         }
         return {
@@ -289,7 +340,8 @@ export default function CourseDetailPage() {
           imagePath: q.imagePath || null,
           options: [],
           correctOption: 0,
-          answerKey: String(q.answerKey || '').trim() || null
+          answerKey: String(q.answerKey || '').trim() || null,
+          points: Number(q.points ?? 10)
         };
       })
       .filter(Boolean);
@@ -299,6 +351,14 @@ export default function CourseDetailPage() {
     const validQuestions = normalizeQuizQuestions(postTest.questions);
     if (!validQuestions.length) {
       showAlert.warning('Post Test Belum Lengkap', 'Tambahkan minimal satu soal menggunakan tombol Tambah Soal.');
+      return;
+    }
+    const totalPoints = Math.round(validQuestions.reduce((acc, q) => acc + Number(q.points || 0), 0) * 100) / 100;
+    if (Math.abs(totalPoints - 100) > 0.01) {
+      showAlert.warning(
+        'Total Skor Post Test Harus Tepat 100',
+        `Total bobot skor soal Post Test saat ini ${totalPoints}. Seluruh soal wajib berjumlah tepat 100 poin (misalnya 2 soal masing-masing 50 poin) sebelum disimpan.`
+      );
       return;
     }
     setBusy(true);
@@ -338,7 +398,8 @@ export default function CourseDetailPage() {
           imagePath: q.image_path || null,
           options: Array.isArray(q.options) ? q.options : [],
           correctOption: Number(q.correct_option ?? 0),
-          answerKey: q.answer_key || null
+          answerKey: q.answer_key || null,
+          points: Number(q.points ?? 10)
         }))
       });
     } else {
@@ -357,6 +418,16 @@ export default function CourseDetailPage() {
     const validQuestions = normalizeQuizQuestions(moduleQuizDraft.questions);
     if (!validQuestions.length) {
       showAlert.warning('Quiz Modul Belum Lengkap', 'Tambahkan minimal satu soal menggunakan tombol Tambah Soal.');
+      return;
+    }
+    const totalPoints = Math.round(validQuestions.reduce((acc, q) => acc + Number(q.points || 0), 0) * 100) / 100;
+    const quizKindLabel =
+      String(moduleQuizModalSession.session_category || '').toLowerCase() === 'pretest' ? 'Pretest' : 'Quiz Modul';
+    if (Math.abs(totalPoints - 100) > 0.01) {
+      showAlert.warning(
+        `Total Skor ${quizKindLabel} Harus Tepat 100`,
+        `Total bobot skor soal ${quizKindLabel} saat ini ${totalPoints}. Seluruh soal wajib berjumlah tepat 100 poin (misalnya 2 soal masing-masing 50 poin) sebelum disimpan.`
+      );
       return;
     }
     const sId = Number(moduleQuizModalSession.session_id);
@@ -384,7 +455,67 @@ export default function CourseDetailPage() {
     }
   }
 
+  const contentCompleteness = useMemo(() => {
+    const hasTeacher = Boolean(String(detail?.course?.assigned_trainer_npk || '').trim());
+    const activeSessions = (detail?.sessions || []).filter((s) => (s.status || 'active') === 'active');
+    const modQuizzes = detail?.moduleQuizzes || {};
+    const hasPretest = activeSessions.some((s) => {
+      if (String(s.session_category || '').toLowerCase() !== 'pretest') return false;
+      const qz = modQuizzes[String(s.session_id)];
+      return (qz?.questions || []).length > 0;
+    });
+    const hasModuleMaterial = activeSessions.some(
+      (s) => String(s.session_category || 'modul').toLowerCase() === 'modul' && (s.materials || []).length > 0
+    );
+    const hasPostTest = (detail?.quiz?.questions || []).length > 0;
+
+    // Validasi total skor tepat 100 pada setiap Pretest, Quiz Modul (yang terisi), dan Post Test
+    const invalidScoreQuizzes = [];
+    for (const s of activeSessions) {
+      const qz = modQuizzes[String(s.session_id)];
+      if (qz && (qz.questions || []).length > 0) {
+        const sumPts = Math.round((qz.questions || []).reduce((acc, q) => acc + Number(q.points ?? 0), 0) * 100) / 100;
+        if (Math.abs(sumPts - 100) > 0.01) {
+          const kindLabel = String(s.session_category || '').toLowerCase() === 'pretest' ? 'Pretest' : 'Quiz Modul';
+          invalidScoreQuizzes.push(`${kindLabel} "${s.title}" (saat ini ${sumPts}/100)`);
+        }
+      }
+    }
+    if (hasPostTest) {
+      const ptPts = Math.round((detail.quiz.questions || []).reduce((acc, q) => acc + Number(q.points ?? 0), 0) * 100) / 100;
+      if (Math.abs(ptPts - 100) > 0.01) {
+        invalidScoreQuizzes.push(`Post Test (saat ini ${ptPts}/100)`);
+      }
+    }
+    const scoresExact100 = hasPretest && hasPostTest && invalidScoreQuizzes.length === 0;
+
+    const missing = [];
+    if (!hasTeacher) missing.push('Teacher Penanggung Jawab (pilih Teacher pengampu course terlebih dahulu)');
+    if (!hasPretest) missing.push('Pretest (minimal 1 sesi Pretest berstatus Aktif beserta minimal 1 soal)');
+    if (!hasModuleMaterial) missing.push('Modul / Materi (minimal 1 sesi Modul berstatus Aktif beserta minimal 1 konten materi)');
+    if (!hasPostTest) missing.push('Post Test (minimal 1 soal Post Test)');
+    if (invalidScoreQuizzes.length > 0) {
+      missing.push(`Total skor soal wajib tepat 100 pada: ${invalidScoreQuizzes.join(', ')}`);
+    }
+    return {
+      hasTeacher,
+      hasPretest,
+      hasModuleMaterial,
+      hasPostTest,
+      scoresExact100,
+      isComplete: missing.length === 0,
+      missing
+    };
+  }, [detail]);
+
   async function submitCourseForReview() {
+    if (!contentCompleteness.isComplete) {
+      showAlert.warning(
+        'Konten Course Belum Lengkap',
+        `Wajib melengkapi seluruh komponen berikut sebelum mengirim ke Reviewer:\n• ${contentCompleteness.missing.join('\n• ')}`
+      );
+      return;
+    }
     setBusy(true);
     try {
       await api(`/courses/${id}/submit-review`, { method: 'POST', body: '{}' });
@@ -399,6 +530,13 @@ export default function CourseDetailPage() {
 
   async function sendCourseToReviewer(event) {
     event.preventDefault();
+    if (!contentCompleteness.isComplete) {
+      showAlert.warning(
+        'Konten Course Belum Lengkap',
+        `Wajib melengkapi seluruh komponen berikut sebelum mengirim ke Reviewer:\n• ${contentCompleteness.missing.join('\n• ')}`
+      );
+      return;
+    }
     if (!selectedReviewerEmail) {
       showAlert.warning('Pilih Reviewer', 'Pilih akun reviewer aktif terlebih dahulu.');
       return;
@@ -409,11 +547,20 @@ export default function CourseDetailPage() {
         method: 'POST',
         body: JSON.stringify({ reviewerEmail: selectedReviewerEmail, adminComment: adminReviewComment })
       });
-      showAlert.success(
-        'Course Dikirim ke Reviewer',
-        `Course dikirim ke ${res.reviewer_name}. ${res.emailSent ? 'Undangan email terkirim.' : 'Link review aktif di portal Reviewer.'}`
-      );
+      const delivery = res.emailDelivery || {};
+      if (res.emailSent) {
+        showAlert.success(
+          'Undangan Email Reviewer Terkirim',
+          `Course dikirim ke ${res.reviewer_name} (${res.reviewer_email || selectedReviewerEmail}). Server SMTP menerima email${delivery.messageId ? ` (Message-ID: ${delivery.messageId})` : ''}.`
+        );
+      } else {
+        showAlert.warning(
+          'Course Masuk Antrean, Email Tidak Terkirim',
+          `Course sudah masuk ke antrean portal Reviewer (${res.reviewer_name}), tetapi pengiriman email ke ${res.reviewer_email || selectedReviewerEmail} GAGAL: ${delivery.error || 'Periksa alamat email reviewer & konfigurasi SMTP.'}`
+        );
+      }
       setAdminReviewComment('');
+      setEmailCheckReport(null);
       await load();
     } catch (e) {
       showAlert.error('Gagal Mengirim ke Reviewer', e.message);
@@ -422,13 +569,53 @@ export default function CourseDetailPage() {
     }
   }
 
+  async function verifySelectedReviewerEmail() {
+    if (!selectedReviewerEmail) {
+      showAlert.warning('Pilih Reviewer', 'Pilih akun reviewer terlebih dahulu untuk memeriksa validitas email.');
+      return;
+    }
+    setVerifyingEmail(true);
+    setEmailCheckReport(null);
+    try {
+      const res = await api('/courses/verify-reviewer-email', {
+        method: 'POST',
+        body: JSON.stringify({ email: selectedReviewerEmail })
+      });
+      const report = res.report || null;
+      setEmailCheckReport(report);
+      if (report?.deliverable) {
+        showAlert.success(
+          'Email Reviewer Valid & Siap Kirim',
+          `Domain "${report.domain}" memiliki MX record aktif (${(report.checks?.mxHosts || []).slice(0, 2).join(', ')}) dan koneksi SMTP terverifikasi.`
+        );
+      } else {
+        showAlert.warning(
+          'Email Reviewer Tidak Dapat Menerima Email',
+          report?.error || 'Domain email tidak memiliki MX record aktif atau SMTP gagal terhubung.'
+        );
+      }
+    } catch (e) {
+      showAlert.error('Gagal Memeriksa Email', e.message);
+    } finally {
+      setVerifyingEmail(false);
+    }
+  }
+
   async function publishEntireCourse() {
+    if (!contentCompleteness.isComplete) {
+      showAlert.warning(
+        'Konten Course Belum Lengkap',
+        `Wajib melengkapi seluruh komponen berikut sebelum mempublikasikan course:\n• ${contentCompleteness.missing.join('\n• ')}`
+      );
+      return;
+    }
     setBusy(true);
     try {
       const res = await api(`/courses/${id}/publish`, { method: 'POST', body: '{}' });
+      const totalActive = Number(res.totalEnrolled ?? res.enrolled ?? 0);
       showAlert.success(
         'Course Dipublikasikan',
-        `Course aktif di portal Student (${res.enrolled || 0} student baru terdaftar otomatis).`
+        `Course aktif di portal Student (${totalActive} student terdaftar aktif).`
       );
       await load();
     } catch (e) {
@@ -538,6 +725,21 @@ export default function CourseDetailPage() {
   );
 
   const sessionPage = usePagination(visibleSessions, 5);
+  const filteredParticipants = useMemo(() => {
+    const q = participantSearch.trim().toLowerCase();
+    return (participantsState.participants || []).filter((p) => {
+      if (participantStatusFilter !== 'all' && p.learning_status !== participantStatusFilter) return false;
+      if (!q) return true;
+      return (
+        String(p.fullname || '').toLowerCase().includes(q) ||
+        String(p.npk || '').toLowerCase().includes(q) ||
+        String(p.email || '').toLowerCase().includes(q) ||
+        String(p.department || '').toLowerCase().includes(q)
+      );
+    });
+  }, [participantsState.participants, participantStatusFilter, participantSearch]);
+  const participantsPage = usePagination(filteredParticipants, 10);
+  const participantsSummary = participantsState.summary || { total: 0, in_progress: 0, completed: 0, not_started: 0 };
 
   async function addSession(event) {
     event.preventDefault();
@@ -546,16 +748,19 @@ export default function CourseDetailPage() {
     setBusy(true);
     setError('');
     try {
-      await api(`/courses/${id}/sessions`, {
+      const res = await api(`/courses/${id}/sessions`, {
         method: 'POST',
-        body: JSON.stringify({ title, sessionCategory: newSessionCategory })
+        body: JSON.stringify({ title, sessionCategory: newSessionCategory, status: newSessionStatus })
       });
       showAlert.success(
         'Sesi Pembelajaran Dibuat',
-        `Sesi "${title}" telah berhasil ditambahkan ke course ini.`
+        res?.reviewReset
+          ? `Sesi "${title}" ditambahkan. Karena course diubah oleh Teacher, status course dikembalikan ke Draft dan wajib diajukan ulang ke Reviewer sebelum publikasi.`
+          : `Sesi "${title}" (${newSessionStatus === 'draft' ? 'Draft — disembunyikan dari Reviewer' : 'Aktif — tampil di Reviewer'}) berhasil ditambahkan.`
       );
       form.reset();
       setNewSessionCategory('modul');
+      setNewSessionStatus('active');
       setShowAddSessionModal(false);
       await load();
     } catch (e) {
@@ -728,12 +933,64 @@ export default function CourseDetailPage() {
   }
 
   const { course, sessions } = detail;
+  const courseReviewStatus = getCourseReviewStatus(course);
+  const courseReviewLabel = getCourseReviewLabel(course);
+  const isCoursePublished = courseReviewStatus === 'published';
+  const isCoursePendingReview = courseReviewStatus === 'pending_review' || courseReviewStatus === 'pending_admin';
+  const isCourseEditLocked = isCoursePublished || isCoursePendingReview;
+  const editLockTitle = isCoursePendingReview
+    ? 'Course sedang menunggu pemeriksaan Reviewer — penyuntingan dikunci sementara'
+    : 'Tarik course dari publikasi terlebih dahulu untuk mengedit';
+  const activeLearnersCount = Number(course.active_learners_count || 0);
+  const canUnpublishCourse = canPublishMaterial || hasPermission(user, 'courses.create');
   const canDeleteAny =
     canDeleteMaterial &&
     (isAdmin ||
       canSendToReviewer ||
       course.assigned_trainer_npk === user?.npk ||
       course.created_by === user?.npk);
+
+  async function unpublishCourseForEdit() {
+    const activeWarning = activeLearnersCount > 0
+      ? ` Saat ini ada ${activeLearnersCount} student aktif yang sedang mengikuti course ini. Student akan menerima notifikasi dan progres belajar mereka tetap tersimpan aman.`
+      : '';
+    const confirmed = await showAlert.confirm({
+      title: 'Tarik Course dari Publikasi?',
+      text: `Course "${course.title}" akan dikembalikan ke status Draft agar dapat diedit (sampul, sesi, materi, target peserta, dan Post Test/Quiz).${activeWarning} Setelah selesai mengedit, Anda perlu mengajukan persetujuan Reviewer sebelum mempublikasikan ulang.`,
+      confirmText: 'Ya, Tarik dari Publikasi',
+      cancelText: 'Batal',
+      danger: true
+    });
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api(`/courses/${id}/unpublish`, {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+      const affected = Number(res.active_students_affected || 0);
+      setNotice(
+        affected > 0
+          ? `Course berhasil ditarik dari publikasi (${affected} student aktif telah dinotifikasi). Anda sekarang dapat mengedit course ini.`
+          : 'Course berhasil ditarik dari publikasi ke status Draft. Anda sekarang dapat mengedit course ini.'
+      );
+      showAlert.success(
+        'Publikasi Ditarik',
+        affected > 0
+          ? `Course kini dalam mode Draft dan siap diedit. ${affected} student aktif menerima notifikasi pembaruan.`
+          : 'Course kini dalam mode Draft dan semua menu penyuntingan sudah terbuka.'
+      );
+      await load();
+    } catch (e) {
+      setError(e.message);
+      showAlert.error('Gagal Menarik Publikasi', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -788,14 +1045,17 @@ export default function CourseDetailPage() {
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-slate-100">
-                Kategori: {course.category}
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                  course.category === 'Pilihan'
+                    ? 'border-sky-400/30 bg-sky-500/15 text-sky-100'
+                    : 'border-red-400/35 bg-red-500/20 text-red-100'
+                }`}
+              >
+                Kategori: {getCourseCategoryLabel(course.category, { detailed: true })}
               </span>
-              <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-slate-100">
-                Status: {course.status}
-              </span>
-              <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-slate-100">
-                Trainer: {course.assigned_trainer_name || 'Belum ditugaskan'}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-slate-100">
+                Teacher: {course.assigned_trainer_name || 'Belum ditugaskan'}
               </span>
             </div>
           </div>
@@ -831,8 +1091,9 @@ export default function CourseDetailPage() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={uploadingCover || busy}
+                  disabled={isCourseEditLocked || uploadingCover || busy}
                   loading={uploadingCover}
+                  title={isCourseEditLocked ? editLockTitle : undefined}
                   icon={<ImagePlus className="size-3.5" />}
                   onClick={() => coverInputRef.current?.click()}
                   className="flex-1 border-white/25 bg-white/10 text-white hover:bg-white/20"
@@ -844,7 +1105,8 @@ export default function CourseDetailPage() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={uploadingCover || busy}
+                    disabled={isCourseEditLocked || uploadingCover || busy}
+                    title={isCourseEditLocked ? editLockTitle : undefined}
                     icon={<Trash2 className="size-3.5" />}
                     onClick={removeCover}
                     className="border-red-400/40 bg-red-500/15 text-red-200 hover:bg-red-500/30"
@@ -858,8 +1120,64 @@ export default function CourseDetailPage() {
         </div>
       </section>
 
-      {/* Ringkasan KPI Sesi & Materi */}
-      <section className="grid gap-4 sm:grid-cols-3">
+      {/* Banner Kunci Edit saat Course Sedang Menunggu Review */}
+      {isCoursePendingReview && (
+        <div className="flex flex-col gap-3 rounded-xl border border-blue-300/80 bg-blue-50/90 px-5 py-4 text-blue-950 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-blue-800/70 dark:bg-blue-950/35 dark:text-blue-100">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-blue-500/20 text-blue-700 dark:text-blue-300">
+              <Lock className="size-4.5" />
+            </span>
+            <div>
+              <p className="text-sm font-bold">
+                Course Sedang Menunggu Review — Penyuntingan Dikunci
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-blue-900/90 dark:text-blue-200/90">
+                Course sedang diperiksa oleh Reviewer{course.reviewer_name ? ` (${course.reviewer_name})` : ''}. Seluruh perubahan sampul, sesi, status sesi, materi, target peserta, dan Pretest/Quiz/Post Test dikunci sementara hingga Reviewer memberikan keputusan.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Banner Kunci Edit saat Course Sedang Dipublikasikan */}
+      {isCoursePublished && (
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-300/80 bg-amber-50/90 px-5 py-4 text-amber-950 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300">
+              <Lock className="size-4.5" />
+            </span>
+            <div>
+              <p className="text-sm font-bold">
+                Course Sedang Dipublikasikan — Penyuntingan Dikunci
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-amber-900/90 dark:text-amber-200/90">
+                Untuk mengubah sampul, sesi, materi, target peserta, atau Post Test/Quiz, tarik course dari publikasi terlebih dahulu.
+                {activeLearnersCount > 0 ? (
+                  <> Saat ini terdapat <strong>{activeLearnersCount} student aktif</strong> yang sedang mengikuti course ini.</>
+                ) : (
+                  <> Setelah selesai mengedit, ajukan kembali ke Reviewer sebelum mempublikasikan ulang.</>
+                )}
+              </p>
+            </div>
+          </div>
+          {canUnpublishCourse && (
+            <Button
+              type="button"
+              size="sm"
+              variant="warning"
+              disabled={busy}
+              icon={<Lock className="size-3.5" />}
+              onClick={unpublishCourseForEdit}
+              className="shrink-0"
+            >
+              Tarik dari Publikasi untuk Edit
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Ringkasan KPI Sesi, Materi & Student Mengerjakan */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Sesi Pembelajaran"
           onClick={() => setActiveTab('sessions')}
@@ -877,13 +1195,57 @@ export default function CourseDetailPage() {
           subtext="Urutan dapat diatur fleksibel"
         />
         <StatCard
+          label="Student Mengerjakan"
+          onClick={() => setActiveTab('participants')}
+          value={participantsSummary.in_progress}
+          icon={<Users className="size-5" />}
+          tone="info"
+          subtext={`${participantsSummary.completed} selesai · ${participantsSummary.not_started} belum mulai · ${participantsSummary.total} terdaftar`}
+          deltaLabel="Lihat Daftar →"
+        />
+        <StatCard
           label="Status Review Course"
           onClick={() => setActiveTab('review')}
-          value={COURSE_REVIEW_LABELS[course.review_status || 'published'] || course.review_status}
-          icon={<Clock className="size-5" />}
-          tone={course.review_status === 'published' ? 'tertiary' : 'warning'}
+          value={courseReviewLabel}
+          icon={
+            courseReviewStatus === 'published' || courseReviewStatus === 'approved'
+              ? <CheckCircle2 className="size-5" />
+              : <Clock className="size-5" />
+          }
+          tone={
+            courseReviewStatus === 'published'
+              ? 'tertiary'
+              : courseReviewStatus === 'approved'
+                ? 'info'
+                : courseReviewStatus === 'revision_requested'
+                  ? 'primary'
+                  : courseReviewStatus === 'draft'
+                    ? 'neutral'
+                    : 'warning'
+          }
           subtext={course.enrollment_scope === 'specific' ? `Target: Specific (${targetStudentNpks.length} student)` : 'Target: All Student Aktif'}
-        />
+          deltaLabel="Detail Review →"
+        >
+          <p className="truncate">
+            Reviewer:{' '}
+            <strong className="font-semibold text-on-surface">
+              {course.reviewer_name
+                ? `${course.reviewer_name}${course.reviewer_npk ? ` (${course.reviewer_npk})` : ''}`
+                : 'Belum ditugaskan'}
+            </strong>
+          </p>
+          <p className="line-clamp-1 text-[11px]">
+            {courseReviewStatus === 'published'
+              ? `Aktif di portal Student${course.published_at ? ` · ${new Date(course.published_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}${activeLearnersCount > 0 ? ` · ${activeLearnersCount} student aktif` : ''}`
+              : courseReviewStatus === 'approved'
+                ? `Disetujui Reviewer${course.reviewed_at ? ` · ${new Date(course.reviewed_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''} · Siap dipublikasikan`
+                : courseReviewStatus === 'pending_review' || courseReviewStatus === 'pending_admin'
+                  ? 'Sedang menunggu pemeriksaan & persetujuan Reviewer'
+                  : courseReviewStatus === 'revision_requested'
+                    ? (course.reviewer_comment ? `Catatan: ${course.reviewer_comment}` : 'Perlu perbaikan sebelum diajukan ulang')
+                    : 'Belum diajukan ke Reviewer (mode Draft)'}
+          </p>
+        </StatCard>
       </section>
 
       {/* Filter & Navigasi Workspace Course (Search + Dropdown) */}
@@ -891,11 +1253,15 @@ export default function CourseDetailPage() {
         search={contentSearch}
         onSearch={setContentSearch}
         placeholder="Cari nama sesi, judul materi, atau tipe konten..."
-        filter={['sessions', 'post-test', 'enrollment', 'review'].includes(activeTab) ? activeTab : 'sessions'}
+        filter={['sessions', 'participants', 'post-test', 'enrollment', 'review'].includes(activeTab) ? activeTab : 'sessions'}
         onFilter={setActiveTab}
         label="Pilih bagian workspace course"
         options={[
           { value: 'sessions', label: `Sesi & Materi (${sessions.length} sesi)` },
+          {
+            value: 'participants',
+            label: `Student Mengerjakan (${participantsSummary.in_progress} aktif · ${participantsSummary.total} peserta)`
+          },
           {
             value: 'post-test',
             label: `Post Test (${hasExistingQuiz ? `${(postTest.questions || []).length} soal` : 'Belum diatur'})`
@@ -906,10 +1272,184 @@ export default function CourseDetailPage() {
           },
           {
             value: 'review',
-            label: `Review & Publikasi (${COURSE_REVIEW_LABELS[course.review_status || 'published'] || course.review_status})`
+            label: `Review & Publikasi (${courseReviewLabel})`
           }
         ]}
       />
+
+      {/* TAB: Daftar Student yang Mengerjakan & Progres Peserta Course */}
+      {activeTab === 'participants' && (
+        <Card
+          title="Daftar Student & Progres Course"
+          subtitle="Pantau siapa saja student yang sedang mengerjakan, sudah menuntaskan (100%), maupun yang belum memulai course ini."
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              loading={participantsLoading}
+              onClick={loadParticipants}
+            >
+              Muat Ulang
+            </Button>
+          }
+        >
+          <div className="space-y-4">
+            {/* Filter KPI Chips */}
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { key: 'all', label: 'Total Terdaftar', count: participantsSummary.total, cls: 'border-outline/60 bg-surface-low/60 text-on-surface' },
+                { key: 'in_progress', label: 'Sedang Mengerjakan', count: participantsSummary.in_progress, cls: 'border-blue-200 bg-blue-50/70 text-blue-900 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-200' },
+                { key: 'completed', label: 'Selesai (100%)', count: participantsSummary.completed, cls: 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-200' },
+                { key: 'not_started', label: 'Belum Mulai', count: participantsSummary.not_started, cls: 'border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200' }
+              ].map((item) => {
+                const active = participantStatusFilter === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    data-dls-action-ignore="true"
+                    onClick={() => setParticipantStatusFilter(item.key)}
+                    className={`cursor-pointer rounded-xl border px-3.5 py-2.5 text-left transition ${item.cls} ${
+                      active ? 'ring-2 ring-primary ring-offset-1 dark:ring-offset-slate-900' : 'opacity-85 hover:opacity-100'
+                    }`}
+                  >
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider opacity-75">{item.label}</span>
+                    <span className="mt-1 block text-xl font-extrabold tabular-nums">{item.count}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Pencarian Student */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <input
+                type="search"
+                value={participantSearch}
+                onChange={(e) => setParticipantSearch(e.target.value)}
+                placeholder="Cari nama student, NPK, email, atau departemen..."
+                className="w-full max-w-md rounded-lg border border-outline bg-surface px-3.5 py-2 text-sm text-on-surface placeholder:text-muted focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900"
+              />
+              <span className="text-xs font-medium text-muted">
+                Menampilkan <strong className="text-on-surface">{filteredParticipants.length}</strong> dari {participantsSummary.total} student
+              </span>
+            </div>
+
+            {/* Tabel Detail Student */}
+            {participantsLoading && participantsState.participants.length === 0 ? (
+              <div className="rounded-xl border border-outline/50 bg-surface-low/50 p-8 text-center text-sm text-muted">
+                Memuat daftar student...
+              </div>
+            ) : filteredParticipants.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-outline/70 bg-surface-low/40 p-8 text-center text-sm text-muted">
+                Tidak ada student yang cocok dengan filter saat ini.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-outline/60 dark:border-slate-800">
+                <table className="min-w-full divide-y divide-outline/50 text-left text-sm dark:divide-slate-800">
+                  <thead className="bg-surface-low/80 text-[11px] font-bold uppercase tracking-wider text-muted dark:bg-slate-900/70">
+                    <tr>
+                      <th className="px-4 py-3">Student</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Progres Materi</th>
+                      <th className="px-4 py-3">Evaluasi &amp; Nilai</th>
+                      <th className="px-4 py-3">Waktu Dibuka &amp; Aktivitas</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline/40 bg-surface dark:divide-slate-800/80 dark:bg-slate-900/30">
+                    {(participantsPage.pagedItems || []).map((p) => {
+                      const statusMeta =
+                        p.learning_status === 'completed'
+                          ? { label: 'Selesai', badge: 'approved' }
+                          : p.learning_status === 'in_progress'
+                            ? { label: 'Sedang Mengerjakan', badge: 'in_progress' }
+                            : { label: 'Belum Mulai', badge: 'draft' };
+                      const fmtDt = (iso) =>
+                        iso
+                          ? new Date(iso).toLocaleString('id-ID', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            })
+                          : '—';
+                      return (
+                        <tr key={p.student_id || p.npk} className="transition hover:bg-surface-low/50 dark:hover:bg-slate-800/40">
+                          <td className="px-4 py-3 align-top">
+                            <p className="font-semibold text-on-surface">{p.fullname}</p>
+                            <p className="mt-0.5 text-xs text-muted">
+                              <span className="font-mono font-semibold">{p.npk}</span>
+                              {p.department ? ` · ${p.department}` : ''}
+                            </p>
+                            {p.email && <p className="text-[11px] text-muted">{p.email}</p>}
+                          </td>
+                          <td className="px-4 py-3 align-top whitespace-nowrap">
+                            <StatusBadge status={statusMeta.badge} label={statusMeta.label} dot />
+                          </td>
+                          <td className="px-4 py-3 align-top">
+                            <div className="flex items-center gap-2">
+                              <div className="h-2 w-24 overflow-hidden rounded-full bg-surface-low dark:bg-slate-800">
+                                <div
+                                  className={`h-full rounded-full ${p.learning_status === 'completed' ? 'bg-emerald-500' : 'bg-primary'}`}
+                                  style={{ width: `${Math.min(100, Math.max(0, Number(p.progress || 0)))}%` }}
+                                />
+                              </div>
+                              <span className="font-mono text-xs font-bold text-on-surface">{p.progress}%</span>
+                            </div>
+                            <p className="mt-1 text-[11px] text-muted">
+                              {p.completed_materials} / {p.total_materials} materi selesai
+                            </p>
+                          </td>
+                          <td className="px-4 py-3 align-top text-xs">
+                            <p className="font-semibold text-on-surface">
+                              {p.attempted_quizzes} / {p.total_quizzes} evaluasi dikerjakan
+                            </p>
+                            {p.avg_released_score !== null ? (
+                              <p className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">
+                                Rata-rata nilai rilis: <strong className="font-mono">{p.avg_released_score}</strong> ({p.released_quizzes} rilis)
+                              </p>
+                            ) : p.attempted_quizzes > 0 ? (
+                              <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                                Menunggu publikasi nilai
+                              </p>
+                            ) : (
+                              <p className="mt-0.5 text-[11px] text-muted">Belum ada evaluasi</p>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 align-top text-xs text-muted whitespace-nowrap">
+                            <p>Dibuka: <span className="font-medium text-on-surface">{fmtDt(p.opened_at)}</span></p>
+                            {p.completed_at ? (
+                              <p className="mt-0.5 text-emerald-700 dark:text-emerald-300">
+                                Selesai: <span className="font-medium">{fmtDt(p.completed_at)}</span>
+                              </p>
+                            ) : (
+                              <p className="mt-0.5">
+                                Aktivitas: <span className="font-medium text-on-surface">{fmtDt(p.latest_activity_at)}</span>
+                              </p>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {filteredParticipants.length > 0 && (
+              <Pagination
+                page={participantsPage.page}
+                pageCount={participantsPage.pageCount}
+                total={participantsPage.total}
+                pageSize={participantsPage.pageSize}
+                onPageChange={participantsPage.setPage}
+                onPageSizeChange={participantsPage.setPageSize}
+              />
+            )}
+          </div>
+        </Card>
+      )}
 
       {/* TAB 4: Panel Review & Publikasi Course */}
       {activeTab === 'review' && (
@@ -919,21 +1459,66 @@ export default function CourseDetailPage() {
         subtitle="Review dilakukan pada level Course (info, seluruh sesi, konten materi, dan Post Test)."
         actions={
           <StatusBadge
-            status={course.review_status === 'published' ? 'published' : course.review_status === 'revision_requested' ? 'rejected' : 'pending_review'}
-            label={COURSE_REVIEW_LABELS[course.review_status || 'published'] || course.review_status}
+            status={getCourseReviewBadgeStatus(course)}
+            label={courseReviewLabel}
             dot
           />
         }
       >
         <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-lg border border-outline/50 bg-surface-low/50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">Status Review</span>
+              <span className="mt-1 block text-sm font-bold text-on-surface">{courseReviewLabel}</span>
+            </div>
+            <div className="rounded-lg border border-outline/50 bg-surface-low/50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">Reviewer Ditugaskan</span>
+              <span className="mt-1 block truncate text-sm font-bold text-on-surface">
+                {course.reviewer_name
+                  ? `${course.reviewer_name}${course.reviewer_npk ? ` (${course.reviewer_npk})` : ''}`
+                  : 'Belum ditugaskan'}
+              </span>
+            </div>
+            <div className="rounded-lg border border-outline/50 bg-surface-low/50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">Target Peserta</span>
+              <span className="mt-1 block text-sm font-bold text-on-surface">
+                {course.enrollment_scope === 'specific'
+                  ? `Specific (${targetStudentNpks.length} student)`
+                  : 'All Student Aktif'}
+              </span>
+            </div>
+            <div className="rounded-lg border border-outline/50 bg-surface-low/50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">
+                {courseReviewStatus === 'published' ? 'Dipublikasikan' : 'Terakhir Direview'}
+              </span>
+              <span className="mt-1 block text-sm font-bold text-on-surface">
+                {courseReviewStatus === 'published' && course.published_at
+                  ? new Date(course.published_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                  : course.reviewed_at
+                    ? new Date(course.reviewed_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                    : 'Belum ada keputusan'}
+              </span>
+            </div>
+          </div>
+
           {course.reviewer_comment && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-              <strong>Catatan Reviewer:</strong> {course.reviewer_comment}
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/35 dark:text-amber-100">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                Catatan Reviewer
+              </p>
+              <p className="mt-1.5 whitespace-pre-wrap text-base font-semibold leading-relaxed">
+                {course.reviewer_comment}
+              </p>
             </div>
           )}
           {course.admin_comment && (
-            <div className="rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
-              <strong>Catatan Admin:</strong> {course.admin_comment}
+            <div className="rounded-xl border border-blue-200 bg-blue-50 px-5 py-4 text-blue-950 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-100">
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300">
+                Catatan Pengaju ({course.submitted_by_role === 'teacher' ? 'Teacher' : 'Admin'}{course.submitted_by_name ? ` · ${course.submitted_by_name}` : ''})
+              </p>
+              <p className="mt-1.5 whitespace-pre-wrap text-sm font-medium leading-relaxed">
+                {course.admin_comment}
+              </p>
             </div>
           )}
 
@@ -947,7 +1532,63 @@ export default function CourseDetailPage() {
             </div>
           )}
 
-          {canPublishMaterial && (course.review_status || 'draft') === 'approved' && (
+          {isCoursePublished && canUnpublishCourse && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
+              <span>
+                Course ini sedang aktif di portal Student ({activeLearnersCount} student aktif). Tarik dari publikasi jika ingin melakukan revisi konten/soal.
+              </span>
+              <Button
+                type="button"
+                variant="warning"
+                size="sm"
+                disabled={busy}
+                icon={<Lock className="size-3.5" />}
+                onClick={unpublishCourseForEdit}
+              >
+                Tarik dari Publikasi untuk Edit
+              </Button>
+            </div>
+          )}
+
+          {/* Checklist Kelengkapan Wajib: Pretest, Modul/Materi, Post Test */}
+          {!isCoursePublished && (
+            <div
+              className={`rounded-xl border px-4 py-3 text-xs ${
+                contentCompleteness.isComplete
+                  ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-200'
+                  : 'border-amber-200 bg-amber-50/70 text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200'
+              }`}
+            >
+              <p className="font-bold">
+                {contentCompleteness.isComplete
+                  ? 'Kelengkapan Konten Wajib Terpenuhi (Siap Review / Publikasi)'
+                  : 'Syarat Wajib Sebelum Kirim ke Reviewer / Publikasi:'}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[
+                  { label: 'Teacher Pengampu', ok: contentCompleteness.hasTeacher },
+                  { label: 'Pretest (Sesi + Soal)', ok: contentCompleteness.hasPretest },
+                  { label: 'Modul / Materi', ok: contentCompleteness.hasModuleMaterial },
+                  { label: 'Post Test (Soal)', ok: contentCompleteness.hasPostTest },
+                  { label: 'Total Skor Soal = 100', ok: contentCompleteness.scoresExact100 }
+                ].map((item) => (
+                  <span
+                    key={item.label}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                      item.ok
+                        ? 'border-emerald-300 bg-white text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                        : 'border-amber-300 bg-white text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                    }`}
+                  >
+                    <span>{item.ok ? '✓' : '✕'}</span>
+                    <span>{item.label}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {((isAdmin && !isCoursePublished) || (canPublishMaterial && (course.review_status || 'draft') === 'approved')) && (
             <div className="flex flex-wrap items-center gap-2.5">
               <Button
                 type="button"
@@ -957,31 +1598,146 @@ export default function CourseDetailPage() {
                 icon={<CheckCircle2 className="size-3.5" />}
                 onClick={publishEntireCourse}
               >
-                Terbitkan Course ke Student
+                {isAdmin && (course.review_status || 'draft') !== 'approved'
+                  ? 'Langsung Publish ke Student (Admin)'
+                  : 'Terbitkan Course ke Student'}
               </Button>
             </div>
           )}
 
+          {detail.emailDelivery && (() => {
+            const ed = detail.emailDelivery;
+            const isOpened = ed.status === 'opened' || Boolean(ed.usedAt);
+            const isAccepted = ed.status === 'accepted';
+            const isFailed = !isOpened && !isAccepted && ed.status !== 'unknown' && ed.status !== 'sending';
+            return (
+              <div
+                className={`rounded-xl border px-4 py-3 text-xs ${
+                  isOpened
+                    ? 'border-emerald-300 bg-emerald-50/80 text-emerald-950 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-100'
+                    : isAccepted
+                      ? 'border-sky-300 bg-sky-50/80 text-sky-950 dark:border-sky-800/70 dark:bg-sky-950/35 dark:text-sky-100'
+                      : isFailed
+                        ? 'border-red-300 bg-red-50/80 text-red-950 dark:border-red-800/70 dark:bg-red-950/35 dark:text-red-100'
+                        : 'border-outline/60 bg-surface-low/50 text-on-surface dark:border-slate-700 dark:bg-slate-800/40'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold">
+                    Bukti Pengiriman Email Reviewer ({ed.recipientEmail || '—'})
+                  </span>
+                  <StatusBadge
+                    status={isOpened || isAccepted ? 'completed' : isFailed ? 'rejected' : 'pending_review'}
+                    label={
+                      isOpened
+                        ? 'Dibuka Reviewer (Terbukti Masuk Inbox)'
+                        : isAccepted
+                          ? 'Diterima Server SMTP (250 OK)'
+                          : ed.status === 'mx_invalid'
+                            ? 'Domain Email Tidak Valid (No MX)'
+                            : isFailed
+                              ? 'Gagal Terkirim ke Email'
+                              : 'Menunggu Pengiriman'
+                    }
+                    dot
+                  />
+                </div>
+                <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                  {ed.sentAt && (
+                    <p>
+                      <span className="opacity-75">Waktu Kirim:</span>{' '}
+                      <strong>{new Date(ed.sentAt).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong>
+                    </p>
+                  )}
+                  {ed.usedAt && (
+                    <p>
+                      <span className="opacity-75">Link Email Dibuka:</span>{' '}
+                      <strong>{new Date(ed.usedAt).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong>
+                    </p>
+                  )}
+                  {ed.mxHosts?.length > 0 && (
+                    <p className="truncate">
+                      <span className="opacity-75">DNS MX Server:</span>{' '}
+                      <code className="font-mono text-[11px]">{ed.mxHosts.slice(0, 2).join(', ')}</code>
+                    </p>
+                  )}
+                  {ed.messageId && (
+                    <p className="truncate">
+                      <span className="opacity-75">Message-ID:</span>{' '}
+                      <code className="font-mono text-[11px]">{ed.messageId}</code>
+                    </p>
+                  )}
+                </div>
+                {ed.smtpResponse && (
+                  <p className="mt-1 truncate opacity-85">
+                    <span className="opacity-75">Respons SMTP:</span>{' '}
+                    <code className="font-mono text-[11px]">{ed.smtpResponse}</code>
+                  </p>
+                )}
+                {ed.error && (
+                  <p className="mt-1.5 font-semibold text-red-700 dark:text-red-300">
+                    Penyebab Gagal: {ed.error}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
+
           {(canSendToReviewer || hasPermission(user, 'courses.create')) && !['published', 'approved'].includes(course.review_status || 'draft') && (
-            <form onSubmit={sendCourseToReviewer} className="grid gap-3 border-t border-outline/40 pt-3 md:grid-cols-3 dark:border-slate-800">
-              <SearchableSelect
-                title="Pilih Reviewer Course"
-                value={selectedReviewerEmail}
-                onChange={(e) => setSelectedReviewerEmail(e.target.value)}
-                placeholder="Pilih Reviewer aktif..."
-                options={reviewers.map((r) => ({ value: r.email, label: `${r.fullname} (${r.email})` }))}
-                className={INPUT_CLASS}
-              />
-              <input
-                type="text"
-                value={adminReviewComment}
-                onChange={(e) => setAdminReviewComment(e.target.value)}
-                placeholder="Catatan untuk reviewer (opsional)"
-                className={INPUT_CLASS}
-              />
-              <Button type="submit" variant="indigo" size="sm" disabled={busy || !selectedReviewerEmail} icon={<Send className="size-3.5" />}>
-                Minta Persetujuan Reviewer
-              </Button>
+            <form onSubmit={sendCourseToReviewer} className="space-y-3 border-t border-outline/40 pt-3 dark:border-slate-800">
+              <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto_auto]">
+                <SearchableSelect
+                  title="Pilih Reviewer Course"
+                  value={selectedReviewerEmail}
+                  onChange={(e) => {
+                    setSelectedReviewerEmail(e.target.value);
+                    setEmailCheckReport(null);
+                  }}
+                  placeholder="Pilih Reviewer aktif..."
+                  options={reviewers.map((r) => ({ value: r.email, label: `${r.fullname} (${r.email})` }))}
+                  className={INPUT_CLASS}
+                />
+                <input
+                  type="text"
+                  value={adminReviewComment}
+                  onChange={(e) => setAdminReviewComment(e.target.value)}
+                  placeholder="Catatan untuk reviewer (opsional)"
+                  className={INPUT_CLASS}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || verifyingEmail || !selectedReviewerEmail}
+                  loading={verifyingEmail}
+                  onClick={verifySelectedReviewerEmail}
+                >
+                  Cek Email (MX/SMTP)
+                </Button>
+                <Button type="submit" variant="indigo" size="sm" disabled={busy || !selectedReviewerEmail} icon={<Send className="size-3.5" />}>
+                  Minta Persetujuan Reviewer
+                </Button>
+              </div>
+              {emailCheckReport && (
+                <div
+                  className={`rounded-lg border px-3.5 py-2.5 text-xs ${
+                    emailCheckReport.deliverable
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200'
+                      : 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/35 dark:text-red-200'
+                  }`}
+                >
+                  {emailCheckReport.deliverable ? (
+                    <>
+                      <strong>Email Valid &amp; Siap Menerima:</strong> {emailCheckReport.recipient} · MX aktif:{' '}
+                      <code className="font-mono">{(emailCheckReport.checks?.mxHosts || []).slice(0, 2).join(', ')}</code> · Handshake SMTP terverifikasi.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Email Tidak Valid / Tidak Dapat Diterima:</strong> {emailCheckReport.error}
+                    </>
+                  )}
+                </div>
+              )}
             </form>
           )}
         </div>
@@ -994,7 +1750,15 @@ export default function CourseDetailPage() {
         title="Target Enrollment Student"
         subtitle="Atur apakah course diikuti semua student aktif (All) atau hanya student tertentu (Specific)."
         actions={
-          <Button type="button" size="sm" variant="secondary" disabled={busy} icon={<Save className="size-3.5" />} onClick={saveEnrollmentTarget}>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={isCourseEditLocked || busy}
+            title={isCourseEditLocked ? editLockTitle : undefined}
+            icon={<Save className="size-3.5" />}
+            onClick={saveEnrollmentTarget}
+          >
             Simpan Target Enrollment
           </Button>
         }
@@ -1005,7 +1769,7 @@ export default function CourseDetailPage() {
           selectedNpks={targetStudentNpks}
           onSelectedNpksChange={setTargetStudentNpks}
           storageKey={`dls_draft_course_target_${publicId || legacyId}`}
-          disabled={busy}
+          disabled={isCourseEditLocked || busy}
         />
       </Card>
       )}
@@ -1028,6 +1792,8 @@ export default function CourseDetailPage() {
               type="button"
               variant="primary"
               size="sm"
+              disabled={isCourseEditLocked || busy}
+              title={isCourseEditLocked ? editLockTitle : undefined}
               icon={<Plus className="size-4" />}
               onClick={() => setShowAddSessionModal(true)}
             >
@@ -1059,6 +1825,12 @@ export default function CourseDetailPage() {
               const modQuiz = moduleQuizzes[String(session.session_id)];
               const modQuizCount = (modQuiz?.questions || []).length;
               const postTestCount = (postTest.questions || []).length;
+              const isSessionDraft = session.status === 'draft';
+              const sessionStatusBadge = isSessionDraft
+                ? { status: 'pending_review', label: 'Draft (Disembunyikan dari Reviewer)' }
+                : isCoursePublished
+                  ? { status: 'completed', label: 'Dipublikasikan' }
+                  : { status: 'approved', label: 'Aktif (Siap Review)' };
 
               return (
                 <article
@@ -1087,6 +1859,11 @@ export default function CourseDetailPage() {
                           >
                             {isPretest ? 'Pretest' : isPosttest ? 'Posttest' : 'Modul'}
                           </span>
+                          <StatusBadge
+                            status={sessionStatusBadge.status}
+                            label={sessionStatusBadge.label}
+                            dot
+                          />
                         </div>
                         <p className="text-xs text-muted">
                           {isPretest
@@ -1098,12 +1875,32 @@ export default function CourseDetailPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      {canManageSessions && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={isCourseEditLocked || busy}
+                          title={
+                            isCourseEditLocked
+                              ? editLockTitle
+                              : isSessionDraft
+                                ? 'Aktifkan agar sesi ini tampil saat dikirim ke Reviewer'
+                                : 'Jadikan Draft agar sesi ini disembunyikan dari Reviewer'
+                          }
+                          onClick={() => toggleSessionStatus(session)}
+                        >
+                          {isSessionDraft ? 'Aktifkan Sesi' : 'Jadikan Draft'}
+                        </Button>
+                      )}
                       {(canSubmitMaterial || canManageSessions) && (
                         isPretest ? (
                           <Button
                             type="button"
                             size="sm"
                             variant="primary"
+                            disabled={isCourseEditLocked || busy}
+                            title={isCourseEditLocked ? editLockTitle : undefined}
                             icon={<ClipboardCheck className="size-3.5" />}
                             onClick={() => openModuleQuizModal(session)}
                           >
@@ -1114,6 +1911,8 @@ export default function CourseDetailPage() {
                             type="button"
                             size="sm"
                             variant="primary"
+                            disabled={isCourseEditLocked || busy}
+                            title={isCourseEditLocked ? editLockTitle : undefined}
                             icon={<ClipboardCheck className="size-3.5" />}
                             onClick={() => setActiveTab('post-test')}
                           >
@@ -1125,6 +1924,8 @@ export default function CourseDetailPage() {
                               type="button"
                               size="sm"
                               variant="outline"
+                              disabled={isCourseEditLocked || busy}
+                              title={isCourseEditLocked ? editLockTitle : undefined}
                               icon={<ClipboardCheck className="size-3.5" />}
                               onClick={() => openModuleQuizModal(session)}
                             >
@@ -1134,6 +1935,8 @@ export default function CourseDetailPage() {
                               type="button"
                               size="sm"
                               variant="primary"
+                              disabled={isCourseEditLocked || busy}
+                              title={isCourseEditLocked ? editLockTitle : undefined}
                               icon={<Plus className="size-3.5" />}
                               onClick={() => setSubmitModalSession(session)}
                             >
@@ -1175,7 +1978,7 @@ export default function CourseDetailPage() {
                         sessionNumber={sessionNo}
                         materialNumber={matIdx + 1}
                         totalMaterials={session.materials.length}
-                        canReorder={!contentSearch && (canManageSessions || canSubmitMaterial)}
+                        canReorder={!isCourseEditLocked && !contentSearch && (canManageSessions || canSubmitMaterial)}
                         onMoveUp={() => moveMaterial(session, matIdx, -1)}
                         onMoveDown={() => moveMaterial(session, matIdx, 1)}
                         onDragStart={() => setDragMaterial({ sessionId: session.session_id, materialId: material.material_id })}
@@ -1206,8 +2009,8 @@ export default function CourseDetailPage() {
                           })
                         }
                         onDelete={deleteFinalMaterial}
-                        canEdit={canManageSessions || canSubmitMaterial}
-                        canDelete={canDeleteAny || canManageSessions}
+                        canEdit={!isCourseEditLocked && (canManageSessions || canSubmitMaterial)}
+                        canDelete={!isCourseEditLocked && (canDeleteAny || canManageSessions)}
                       />
                     );
                     })}
@@ -1248,6 +2051,88 @@ export default function CourseDetailPage() {
             pageSizes={[5, 10, 20, 50]}
           />
         </Card>
+
+        {/* Aksi Cepat Review & Publikasi Course */}
+        {!isCoursePublished && (isAdmin || canSendToReviewer || canPublishMaterial || hasPermission(user, 'courses.create')) && (() => {
+          const activeSessionCount = sessions.filter((s) => s.status !== 'draft').length;
+          const draftSessionCount = sessions.length - activeSessionCount;
+          const canDirectPublishHere =
+            isAdmin || (canPublishMaterial && courseReviewStatus === 'approved');
+          const canSendReviewHere =
+            (canSendToReviewer || hasPermission(user, 'courses.create')) &&
+            !['published', 'approved'].includes(courseReviewStatus);
+
+          return (
+            <div className="dls-card-surface flex flex-col gap-3 rounded-xl border border-outline/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-700/80">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-on-surface">
+                  Siap Ajukan ke Reviewer atau Publikasikan Course?
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {activeSessionCount} sesi aktif siap ditinjau
+                  {draftSessionCount > 0
+                    ? ` · ${draftSessionCount} sesi Draft (disembunyikan dari Reviewer & Student)`
+                    : ''}
+                  .{' '}
+                  {isAdmin
+                    ? 'Sebagai Admin, Anda dapat mengirim ke Reviewer terlebih dahulu atau langsung mempublikasikan ke Student.'
+                    : courseReviewStatus === 'approved'
+                      ? 'Course sudah disetujui Reviewer dan siap dipublikasikan ke Student.'
+                      : 'Kirim ke Reviewer untuk mendapatkan persetujuan sebelum dipublikasikan ke Student.'}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {canSendReviewHere && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="indigo"
+                    disabled={busy}
+                    icon={<Send className="size-3.5" />}
+                    onClick={() => {
+                      setActiveTab('review');
+                      setTimeout(() => {
+                        document.getElementById('course-review-bar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }, 80);
+                    }}
+                  >
+                    {courseReviewStatus === 'pending_review'
+                      ? 'Cek / Kirim Ulang ke Reviewer'
+                      : 'Kirim ke Reviewer'}
+                  </Button>
+                )}
+                {canDirectPublishHere && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="success"
+                    disabled={busy}
+                    loading={busy}
+                    icon={<CheckCircle2 className="size-3.5" />}
+                    onClick={async () => {
+                      const ok = await showAlert.confirm({
+                        title: isAdmin && courseReviewStatus !== 'approved'
+                          ? 'Langsung Publikasikan Course?'
+                          : 'Terbitkan Course ke Student?',
+                        text: isAdmin && courseReviewStatus !== 'approved'
+                          ? `Course "${course.title}" akan langsung dipublikasikan ke portal Student tanpa menunggu Reviewer (${activeSessionCount} sesi aktif).`
+                          : `Course "${course.title}" akan dipublikasikan ke portal Student (${activeSessionCount} sesi aktif).`,
+                        confirmText: 'Ya, Publikasikan Sekarang',
+                        cancelText: 'Batal',
+                        icon: 'question'
+                      });
+                      if (ok) await publishEntireCourse();
+                    }}
+                  >
+                    {isAdmin && courseReviewStatus !== 'approved'
+                      ? 'Langsung Publikasi (Admin)'
+                      : 'Terbitkan ke Student'}
+                  </Button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </section>
       )}
 
@@ -1258,12 +2143,21 @@ export default function CourseDetailPage() {
           title="Post Test (Tahap Akhir Course)"
           subtitle="Post Test menjadi tahap akhir penilaian student setelah menyelesaikan seluruh materi sesi (tidak ada Final Assessment terpisah)."
           actions={
-            <Button type="button" size="sm" variant="primary" disabled={busy} loading={busy} icon={<Save className="size-3.5" />} onClick={savePostTest}>
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              disabled={isCourseEditLocked || busy}
+              loading={busy}
+              title={isCourseEditLocked ? editLockTitle : undefined}
+              icon={<Save className="size-3.5" />}
+              onClick={savePostTest}
+            >
               Simpan Post Test
             </Button>
           }
         >
-          <PostTestEditor value={postTest} onChange={setPostTest} disabled={busy} />
+          <PostTestEditor value={postTest} onChange={setPostTest} disabled={isCourseEditLocked || busy} />
         </Card>
       </section>
       )}
@@ -1351,6 +2245,43 @@ export default function CourseDetailPage() {
               }
               className={INPUT_CLASS}
             />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
+              3. Status Sesi *
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                {
+                  id: 'active',
+                  label: 'Aktif (Siap Review)',
+                  desc: 'Sesi ikut tampil di halaman Reviewer saat course diajukan.'
+                },
+                {
+                  id: 'draft',
+                  label: 'Draft',
+                  desc: 'Sesi disembunyikan dari Reviewer & Student sampai diaktifkan.'
+                }
+              ].map((st) => {
+                const active = newSessionStatus === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setNewSessionStatus(st.id)}
+                    className={`flex cursor-pointer flex-col rounded-xl border p-3.5 text-left transition-all ${
+                      active
+                        ? 'border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30'
+                        : 'border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-slate-700 dark:bg-slate-900'
+                    }`}
+                  >
+                    <span className="text-sm font-bold text-on-surface">{st.label}</span>
+                    <span className="mt-0.5 text-xs leading-snug text-muted">{st.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-800">

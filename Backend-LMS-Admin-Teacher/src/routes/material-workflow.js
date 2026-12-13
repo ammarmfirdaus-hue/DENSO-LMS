@@ -62,7 +62,7 @@ function isReviewSession(req) {
   return req.user?.role === 'reviewer' && req.user?.scope === 'reviewer_portal';
 }
 
-router.get('/reviewers', authenticate, requirePermission('reviewers.view', 'reviewers.manage', 'materials.send_to_reviewer'), async (_req, res, next) => {
+router.get('/reviewers', authenticate, requirePermission('reviewers.view', 'reviewers.manage', 'materials.send_to_reviewer', 'courses.create', 'materials.submit'), async (_req, res, next) => {
   try {
     const result = await pool.request().query(`SELECT employee_npk,fullname,email,department,position,phone_number FROM dbo.employee_accounts
       WHERE role='reviewer' AND status='active' ORDER BY fullname`);
@@ -809,7 +809,7 @@ router.get('/published/:materialId/file', authenticate, allowRoles('student', 'a
     const material = result.recordset[0];
     if (req.user.role === 'student') {
       const studentAccountType = req.user.mode === 'teacher_student' && req.user.source_role === 'teacher' ? 'teacher_shadow' : 'student';
-      if ((material.review_status || 'published') !== 'published' || !await studentHasCourseAccess(Number(req.user.student_id), material.course_code, studentAccountType)) {
+      if ((material.review_status || 'draft') !== 'published' || !await studentHasCourseAccess(Number(req.user.student_id), material.course_code, studentAccountType)) {
         return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File materi tidak tersedia.' } });
       }
     } else if (!['admin', 'teacher', 'reviewer'].includes(req.user.role)) {

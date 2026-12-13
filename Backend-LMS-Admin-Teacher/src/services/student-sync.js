@@ -29,7 +29,7 @@ async function syncOnce() {
       category=VALUES(category),enrollment_scope=VALUES(enrollment_scope),thumbnail_path=VALUES(thumbnail_path),status=VALUES(status),updated_at=VALUES(updated_at)`;
     for (const course of mssqlCourses.recordset) {
       const thumbnailUrl = resolveStudentThumbnailUrl(course.thumbnail_path, publicApiUrl);
-      const isPublished = course.status === 'active' && (course.review_status || 'published') === 'published';
+      const isPublished = course.status === 'active' && (course.review_status || 'draft') === 'published';
       const scope = course.enrollment_scope === 'specific' ? 'specific' : 'all';
       await mysqlConn.execute(upsertCourse, [course.course_code, course.title, course.description || '',
         ['Wajib', 'Pilihan'].includes(course.category) ? course.category : 'Wajib', scope, thumbnailUrl, isPublished ? 'active' : 'inactive', course.updated_at]);
@@ -43,14 +43,17 @@ async function syncOnce() {
       await mysqlConn.execute("UPDATE courses SET status='inactive'");
     }
 
-    // Auto-enroll active students into published 'all'-scope courses (and specific target students)
+    // Auto-enroll active students into published Mandatory ('Wajib') 'all'-scope courses (and specific target students).
+    // Optional ('Pilihan' / Catalog) courses with 'all' scope stay in Catalog until the student clicks Daftar Sekarang.
     for (const course of mssqlCourses.recordset) {
-      const isPublished = course.status === 'active' && (course.review_status || 'published') === 'published';
+      const isPublished = course.status === 'active' && (course.review_status || 'draft') === 'published';
       if (!isPublished) continue;
       const mysqlCourseId = courseIds.get(course.course_code);
       if (!mysqlCourseId) continue;
       const scope = course.enrollment_scope === 'specific' ? 'specific' : 'all';
+      const isOptional = course.category === 'Pilihan' || course.category === 'Opsional';
       if (scope === 'all') {
+        if (isOptional) continue;
         await mysqlConn.execute(
           `INSERT IGNORE INTO course_enrollments(student_id, course_id, progress, enrollment_status)
            SELECT student_id, ?, 0, 'active' FROM student_accounts WHERE account_type='student' AND status='active'`,

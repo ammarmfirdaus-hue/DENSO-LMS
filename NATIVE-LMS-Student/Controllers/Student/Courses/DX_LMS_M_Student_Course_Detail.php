@@ -29,6 +29,13 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
         $course = DX_LMS_M_Student_Data::getCourseById($courseId);
 
         if (!$course) {
+            require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
+            $pubStatus = apiGetCoursePublishStatus((string) $courseId);
+            if ($pubStatus['found'] && !$pubStatus['published']) {
+                $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
+                header('Location: ?route=/student/courses&course_unpublished=1' . $titleParam, true, 303);
+                exit();
+            }
             header('Location: ?route=/student/courses');
             exit();
         }
@@ -102,5 +109,29 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
         ];
 
         $this->view('DX_LMS_M_Student_Course_Detail', $data);
+    }
+
+    /**
+     * Endpoint JSON real-time untuk memverifikasi status publikasi course saat student sedang belajar/quiz.
+     */
+    public function status()
+    {
+        startAppSession();
+        $publicCourseId = $_GET['id'] ?? '';
+        $courseId = resolveCourseId($publicCourseId) ?? '';
+        if (!is_string($courseId) || $courseId === '') {
+            jsonResponse(['ok' => false, 'published' => false, 'title' => '', 'message' => 'Course tidak valid.'], 400);
+        }
+        require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
+        $pubStatus = apiGetCoursePublishStatus($courseId);
+        jsonResponse([
+            'ok' => true,
+            'found' => $pubStatus['found'],
+            'published' => $pubStatus['found'] ? $pubStatus['published'] : true,
+            'title' => $pubStatus['title'],
+            'message' => !$pubStatus['published'] && $pubStatus['found']
+                ? 'Course ini baru saja ditarik sementara dari publikasi oleh Admin/Trainer untuk pembaruan materi/soal. Progres belajar Anda tetap tersimpan aman.'
+                : ''
+        ]);
     }
 }

@@ -110,20 +110,92 @@ router.get('/courses', requirePermission('courses.view'), async (_req, res, next
   try {
     const isWideReader = _req.user.role !== 'teacher';
     const request = pool.request().input('isAdmin', sql.Bit, isWideReader).input('npk', sql.VarChar(50), _req.user.sub);
-    const result = await request.query(`SELECT c.course_id, c.course_code, c.title, c.description, c.category, c.thumbnail_path, c.assigned_trainer_npk,
+    const result = await request.query(`SELECT c.course_id, c.course_code, c.title, c.description, c.category, c.enrollment_scope,
+      c.review_status, c.reviewer_npk, rev.fullname AS reviewer_name, c.reviewer_comment, c.admin_comment,
+      c.reviewed_at, c.published_at, c.thumbnail_path, c.assigned_trainer_npk,
       trainer.fullname AS assigned_trainer_name,
-      c.status, c.updated_at, COUNT(DISTINCT s.session_id) AS session_count,
-      COUNT(DISTINCT m.material_id) AS material_count
-      FROM dbo.courses c LEFT JOIN dbo.course_sessions s ON s.course_id = c.course_id
+      c.status, c.created_at, c.updated_at,
+      COUNT(DISTINCT s.session_id) AS session_count,
+      COUNT(DISTINCT m.material_id) AS material_count,
+      (SELECT COUNT(*) FROM dbo.course_target_students ts WHERE ts.course_id = c.course_id) AS target_student_count
+      FROM dbo.courses c
+      LEFT JOIN dbo.course_sessions s ON s.course_id = c.course_id
       LEFT JOIN dbo.course_materials m ON m.session_id = s.session_id
-      LEFT JOIN dbo.employee_accounts trainer ON trainer.employee_npk=c.assigned_trainer_npk
-      WHERE (@isAdmin=1 OR c.created_by=@npk OR c.assigned_trainer_npk=@npk)
-      GROUP BY c.course_id, c.course_code, c.title, c.description, c.category, c.thumbnail_path, c.assigned_trainer_npk,trainer.fullname,c.status,c.updated_at
-      ORDER BY c.updated_at DESC`);
-    const page = paginateCollection(_req, result.recordset.map(course => ({
-      ...course,
-      public_id: encodePublicId('course', course.course_id)
-    })));
+      LEFT JOIN dbo.employee_accounts trainer ON trainer.employee_npk = c.assigned_trainer_npk
+      LEFT JOIN dbo.employee_accounts rev ON rev.employee_npk = c.reviewer_npk
+      WHERE c.status = 'active' AND (@isAdmin=1 OR c.created_by=@npk OR c.assigned_trainer_npk=@npk)
+      GROUP BY c.course_id, c.course_code, c.title, c.description, c.category, c.enrollment_scope,
+        c.review_status, c.reviewer_npk, rev.fullname, c.reviewer_comment, c.admin_comment,
+        c.reviewed_at, c.published_at, c.thumbnail_path, c.assigned_trainer_npk, trainer.fullname, c.status, c.created_at, c.updated_at
+      ORDER BY c.created_at DESC, c.course_id DESC`);
+    let learnerStatsByCode = new Map();
+    try {
+      const courseCodes = result.recordset.map(c => c.course_code).filter(Boolean);
+      if (courseCodes.length > 0) {
+        const studentPool = getStudentManagementPool();
+        if (studentPool) {
+          const placeholders = courseCodes.map(() => '?').join(',');
+          const [statRows] = await studentPool.execute(
+            `SELECT c.course_code,
+                    COUNT(*) AS enrolled_students,
+                    SUM(CASE WHEN e.enrollment_status = 'completed' THEN 1 ELSE 0 END) AS completed_students,
+                    SUM(CASE
+                      WHEN e.enrollment_status = 'active' AND (
+                        COALESCE(e.progress, 0) > 0
+                        OR e.opened_at IS NOT NULL
+                        OR EXISTS (
+                          SELECT 1 FROM material_progress mp
+                          JOIN course_materials m ON m.material_id = mp.material_id AND m.is_active = 1
+                          JOIN course_sessions cs ON cs.session_id = m.session_id AND cs.status = 'active'
+                          WHERE cs.course_id = c.course_id AND mp.student_id = e.student_id
+                            AND mp.progress_status IN ('in_progress', 'completed')
+                        )
+                        OR EXISTS (
+                          SELECT 1 FROM course_quiz_attempts qa
+                          JOIN course_quizzes q ON q.quiz_id = qa.quiz_id
+                          WHERE q.course_id = c.course_id AND qa.student_id = e.student_id
+                        )
+                      ) THEN 1 ELSE 0 END) AS in_progress_students
+             FROM course_enrollments e
+             JOIN courses c ON c.course_id = e.course_id
+             JOIN student_accounts s ON s.student_id = e.student_id AND s.status = 'active'
+             WHERE e.enrollment_status IN ('active', 'completed')
+               AND c.course_code IN (${placeholders})
+             GROUP BY c.course_code`,
+            courseCodes
+          );
+          for (const r of statRows) {
+            const enrolled = Number(r.enrolled_students || 0);
+            const completed = Number(r.completed_students || 0);
+            const inProgress = Number(r.in_progress_students || 0);
+            learnerStatsByCode.set(String(r.course_code), {
+              enrolled_students: enrolled,
+              in_progress_students: inProgress,
+              completed_students: completed,
+              not_started_students: Math.max(0, enrolled - completed - inProgress)
+            });
+          }
+        }
+      }
+    } catch (statErr) {
+      console.error('Failed to load learner stats for dashboard/courses:', statErr.message);
+    }
+
+    const page = paginateCollection(_req, result.recordset.map(course => {
+      const st = learnerStatsByCode.get(String(course.course_code)) || {
+        enrolled_students: 0,
+        in_progress_students: 0,
+        completed_students: 0,
+        not_started_students: 0
+      };
+      return {
+        ...course,
+        ...st,
+        review_status: course.review_status || 'draft',
+        enrollment_scope: course.enrollment_scope || 'all',
+        public_id: encodePublicId('course', course.course_id)
+      };
+    }));
     res.json({ courses: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
   } catch (error) { next(error); }
 });
@@ -132,7 +204,7 @@ const activeActivityStreams = new Map();
 router.get('/activity/events', requirePermission('activity.view'), async (req, res, next) => {
   const streamKey = `${req.user.role}:${req.user.sub}`;
   const current = activeActivityStreams.get(streamKey) || 0;
-  if (current >= 2) return res.status(429).json({ error: { code: 'STREAM_LIMIT', message: 'Batas koneksi aktivitas realtime tercapai.' } });
+  if (current >= 5) return res.status(429).json({ error: { code: 'STREAM_LIMIT', message: 'Batas koneksi aktivitas realtime tercapai.' } });
   try {
     const initial = await getActivityFeed(req.user.role, 1);
     let lastActivityKey = initial[0]?.activity_id || '';

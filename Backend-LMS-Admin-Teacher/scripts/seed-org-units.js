@@ -1,6 +1,6 @@
 require('dotenv').config();
-const { sql, pool } = require('../config/database');
-const { syncOrgUnitsToStudent } = require('../services/student-sync');
+const { sql, pool } = require('../src/config/database');
+const { syncOrgUnitsToStudent } = require('../src/services/student-sync');
 
 const DEFAULT_DEPARTMENTS = [
   'Produksi',
