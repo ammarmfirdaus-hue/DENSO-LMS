@@ -76,6 +76,12 @@ const quizSchema = z.object({
   title: z.string().trim().min(2).max(200),
   description: z.string().trim().max(2000).default(''),
   passingScore: z.coerce.number().min(0).max(100).default(75),
+  maxTabViolations: z.coerce
+    .number({ invalid_type_error: 'Batas peringatan pelanggaran harus berupa angka.' })
+    .int('Batas peringatan pelanggaran harus berupa bilangan bulat.')
+    .min(0, 'Batas peringatan pelanggaran minimal 0.')
+    .max(20, 'Batas peringatan pelanggaran maksimal 20.')
+    .default(3),
   status: z.enum(['draft', 'published']).default('draft'),
   sessionId: z.coerce.number().int().min(0).optional().default(0),
   questions: z.array(questionSchema).min(1).max(100)
@@ -120,7 +126,7 @@ router.post('/images', requirePermission('quizzes.manage', 'courses.create', 'co
     savedPath = path.join(quizImageDir, filename);
     await fs.mkdir(quizImageDir, { recursive: true });
     await fs.writeFile(savedPath, webp.buffer, { flag: 'wx', mode: 0o640 });
-    res.status(201).json({ image_path: publicPath });
+    res.status(201).json({ image_path: publicPath, imagePath: publicPath });
   } catch (error) {
     if (savedPath) await fs.unlink(savedPath).catch(() => {});
     next(error);
@@ -140,19 +146,20 @@ router.get('/', requirePermission('quizzes.view'), async (req, res, next) => {
     const codes = courses.map(course => course.course_code);
     const placeholders = codes.map(() => '?').join(',');
     const [quizzes] = await getQuizStore().execute(`SELECT c.course_code,q.quiz_id,q.title AS quiz_title,
-        q.description,q.passing_score,q.status,q.updated_at,
+        q.description,q.passing_score,q.max_tab_violations,q.status,q.updated_at,
         COUNT(DISTINCT question.question_id) AS question_count,
         COUNT(DISTINCT attempt.attempt_id) AS attempt_count
-      FROM courses c LEFT JOIN course_quizzes q ON q.course_id=c.course_id
+      FROM courses c LEFT JOIN course_quizzes q ON q.course_id=c.course_id AND (q.quiz_type='post_test' OR q.session_id=0)
       LEFT JOIN course_quiz_questions question ON question.quiz_id=q.quiz_id
       LEFT JOIN course_quiz_attempts attempt ON attempt.quiz_id=q.quiz_id
       WHERE c.course_code IN (${placeholders})
-      GROUP BY c.course_code,q.quiz_id,q.title,q.description,q.passing_score,q.status,q.updated_at`, codes);
+      GROUP BY c.course_code,q.quiz_id,q.title,q.description,q.passing_score,q.max_tab_violations,q.status,q.updated_at`, codes);
     const quizByCode = new Map(quizzes.map(quiz => [quiz.course_code, {
       quiz_id: quiz.quiz_id || null,
       title: quiz.quiz_title || '',
       description: quiz.description || '',
       passing_score: quiz.passing_score === null ? 75 : Number(quiz.passing_score),
+      max_tab_violations: quiz.max_tab_violations === null || quiz.max_tab_violations === undefined ? 3 : Number(quiz.max_tab_violations),
       status: quiz.status || 'missing',
       updated_at: quiz.updated_at || null,
       question_count: Number(quiz.question_count || 0),
@@ -173,14 +180,14 @@ router.get('/:courseCode', requirePermission('quizzes.view'), async (req, res, n
   try {
     const course = await accessibleCourse(parsedCode.data, req.user);
     if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
-    const [quizRows] = await getQuizStore().execute(`SELECT q.quiz_id,q.session_id,q.quiz_type,q.title,q.description,q.passing_score,q.status,q.updated_at
+    const [quizRows] = await getQuizStore().execute(`SELECT q.quiz_id,q.session_id,q.quiz_type,q.title,q.description,q.passing_score,q.max_tab_violations,q.status,q.updated_at
       FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id
       WHERE c.course_code=? AND q.quiz_type=? AND q.session_id=? LIMIT 1`, [course.course_code, quizType, sessionId]);
     if (!quizRows.length) return res.json({ course, quiz: null });
     const quiz = quizRows[0];
     const [questions] = await getQuizStore().execute(`SELECT question_id,question_type,question_text AS text,image_path,options,correct_option,answer_key,points,sort_order
       FROM course_quiz_questions WHERE quiz_id=? ORDER BY sort_order,question_id`, [quiz.quiz_id]);
-    res.json({ course, quiz: { ...quiz, questions: questions.map(question => ({
+    res.json({ course, quiz: { ...quiz, max_tab_violations: Number(quiz.max_tab_violations ?? 3), questions: questions.map(question => ({
       ...question,
       question_type: question.question_type || 'pg',
       image_path: question.image_path || null,
@@ -252,15 +259,19 @@ async function saveQuiz(req, res, next) {
       let quizId;
       if (existingRows.length) {
         quizId = existingRows[0].quiz_id;
-        await connection.execute(`UPDATE course_quizzes SET title=?,description=?,passing_score=?,status=?,updated_by=? WHERE quiz_id=?`,
-          [parsedQuiz.data.title, parsedQuiz.data.description || null, parsedQuiz.data.passingScore, parsedQuiz.data.status, req.user.sub, quizId]);
+        await connection.execute(`UPDATE course_quizzes SET title=?,description=?,passing_score=?,max_tab_violations=?,status=?,updated_by=? WHERE quiz_id=?`,
+          [parsedQuiz.data.title, parsedQuiz.data.description || null, parsedQuiz.data.passingScore, parsedQuiz.data.maxTabViolations, parsedQuiz.data.status, req.user.sub, quizId]);
         await connection.execute('DELETE FROM course_quiz_questions WHERE quiz_id=?', [quizId]);
       } else {
-        const [created] = await connection.execute(`INSERT INTO course_quizzes(course_id,session_id,quiz_type,title,description,passing_score,status,created_by,updated_by)
-          VALUES(?,?,?,?,?,?,?,?,?)`, [courseRows[0].course_id, sessionId, quizType, parsedQuiz.data.title, parsedQuiz.data.description || null,
-          parsedQuiz.data.passingScore, parsedQuiz.data.status, req.user.sub, req.user.sub]);
+        const [created] = await connection.execute(`INSERT INTO course_quizzes(course_id,session_id,quiz_type,title,description,passing_score,max_tab_violations,status,created_by,updated_by)
+          VALUES(?,?,?,?,?,?,?,?,?,?)`, [courseRows[0].course_id, sessionId, quizType, parsedQuiz.data.title, parsedQuiz.data.description || null,
+          parsedQuiz.data.passingScore, parsedQuiz.data.maxTabViolations, parsedQuiz.data.status, req.user.sub, req.user.sub]);
         quizId = created.insertId;
       }
+      await connection.execute(
+        'UPDATE course_quizzes SET max_tab_violations=?,updated_by=? WHERE course_id=?',
+        [parsedQuiz.data.maxTabViolations, req.user.sub, courseRows[0].course_id]
+      );
       for (const [index, question] of parsedQuiz.data.questions.entries()) {
         const qType = question.questionType || 'pg';
         const qOptions = qType === 'pg' ? question.options : [];

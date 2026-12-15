@@ -80,13 +80,20 @@ $active_tab = 'profil'; ?>
                         ) ?></h1>
                         <p class="font-body-md text-on-surface-variant mb-4">NPK: <?= e($profile['npk'] ?? '-') ?></p>
 
-                        <div class="flex items-center justify-center sm:justify-start gap-3">
+                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
                             <div class="inline-flex items-center gap-1.5 bg-primary-container-light px-3 py-1.5 rounded-full">
                                 <span class="font-label-sm text-primary font-bold tracking-wide"><?= e(
                                     $profile['role'] ?? 'Student',
                                 ) ?></span>
                             </div>
                             <?= renderStatusBadge('active', 'Aktif', true) ?>
+                            <button type="button"
+                                    data-dls-action-ignore="true"
+                                    onclick="window.dlsOpenEditProfileModal && window.dlsOpenEditProfileModal('profile')"
+                                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 transition hover:border-primary/40 hover:text-primary cursor-pointer">
+                                <span class="material-symbols-outlined text-[15px]">edit</span>
+                                Edit Profil
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -237,6 +244,7 @@ $active_tab = 'profil'; ?>
     </main>
     <!-- BottomNavBar Shared Component -->
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
+    <?php include APP_ROOT . '/includes/components/DX_LMS_M_Edit_Profile_Modal.php'; ?>
     <form id="logoutForm" class="hidden" method="POST" action="?route=/auth/logout">
         <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
     </form>

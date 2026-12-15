@@ -159,6 +159,14 @@ export default function QuizzesPage() {
     });
     if (!confirmed) return;
 
+    const maxViol = Number(editor.maxTabViolations ?? 3);
+    if (!Number.isInteger(maxViol) || maxViol < 0 || maxViol > 20) {
+      const msg = 'Batas maksimal peringatan pelanggaran harus bilangan bulat antara 0 sampai 20.';
+      setError(msg);
+      showAlert.warning('Batas Peringatan Tidak Valid', msg);
+      return;
+    }
+
     setBusy(true);
     setError('');
     setNotice('');
@@ -187,6 +195,14 @@ export default function QuizzesPage() {
   }
 
   async function openEditor(course) {
+    const maxViol = Number(editor.maxTabViolations ?? 3);
+    if (!Number.isInteger(maxViol) || maxViol < 0 || maxViol > 20) {
+      const msg = 'Batas maksimal peringatan pelanggaran harus bilangan bulat antara 0 sampai 20.';
+      setError(msg);
+      showAlert.warning('Batas Peringatan Tidak Valid', msg);
+      return;
+    }
+
     setBusy(true);
     setError('');
     setNotice('');
@@ -199,6 +215,7 @@ export default function QuizzesPage() {
         title: quiz?.title || '',
         description: quiz?.description || '',
         passingScore: quiz?.passing_score ?? 75,
+        maxTabViolations: quiz?.max_tab_violations ?? 3,
         status: quiz?.status === 'published' ? 'published' : 'draft',
         questions: quiz?.questions?.length
           ? quiz.questions.map((question) => ({
@@ -249,6 +266,14 @@ export default function QuizzesPage() {
       return;
     }
 
+    const maxViol = Number(editor.maxTabViolations ?? 3);
+    if (!Number.isInteger(maxViol) || maxViol < 0 || maxViol > 20) {
+      const msg = 'Batas maksimal peringatan pelanggaran harus bilangan bulat antara 0 sampai 20.';
+      setError(msg);
+      showAlert.warning('Batas Peringatan Tidak Valid', msg);
+      return;
+    }
+
     setBusy(true);
     setError('');
     setNotice('');
@@ -259,6 +284,7 @@ export default function QuizzesPage() {
           title: editor.title,
           description: editor.description,
           passingScore: Number(editor.passingScore),
+          maxTabViolations: Number(editor.maxTabViolations ?? 3),
           status: editor.status,
           questions: editor.questions.map((question) => ({
             text: question.text,
@@ -294,6 +320,14 @@ export default function QuizzesPage() {
     });
     if (!confirmed) return;
 
+    const maxViol = Number(editor.maxTabViolations ?? 3);
+    if (!Number.isInteger(maxViol) || maxViol < 0 || maxViol > 20) {
+      const msg = 'Batas maksimal peringatan pelanggaran harus bilangan bulat antara 0 sampai 20.';
+      setError(msg);
+      showAlert.warning('Batas Peringatan Tidak Valid', msg);
+      return;
+    }
+
     setBusy(true);
     setError('');
     setNotice('');
@@ -314,11 +348,11 @@ export default function QuizzesPage() {
   }
 
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Evaluasi Pembelajaran"
         title="Kelola Quiz"
-        description="Buat dan kelola evaluasi pilihan ganda akhir course. Student baru dapat mengerjakan setelah semua materi selesai dengan satu kali kesempatan."
+        description="Kelola evaluasi & soal Post Test per course."
         actions={
           <div className="flex w-full max-w-xl flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative flex-1">
@@ -362,7 +396,7 @@ export default function QuizzesPage() {
       />
 
       {/* Ringkasan Quiz */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Course Terdaftar"
           to="/quizzes#quizzes-list"
@@ -572,7 +606,7 @@ export default function QuizzesPage() {
       {/* Modal Editor Quiz */}
       {editor && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-xs sm:p-6"
+          className="dls-modal-backdrop fixed inset-0 z-50 grid place-items-center overflow-y-auto p-3 sm:p-6"
           onClick={(event) => {
             if (event.target === event.currentTarget) setEditor(null);
           }}
@@ -582,17 +616,17 @@ export default function QuizzesPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="quiz-editor-title"
-            className="dls-card-surface my-auto flex max-h-[92dvh] min-h-[60vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="dls-modal-panel my-auto flex max-h-[92dvh] min-h-[60vh] w-full max-w-5xl flex-col overflow-hidden"
           >
-            <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-outline/40 bg-surface-low/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/60">
+            <header className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-3 border-b border-[#EBECEF] bg-white px-6 py-4 sm:px-7 sm:py-5 dark:border-slate-800 dark:bg-slate-900">
               <div className="min-w-0">
-                <p className="font-mono text-xs font-bold text-primary">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-primary dark:text-red-400">
                   {editor.course.course_code} · {editor.course.title}
                 </p>
-                <h2 id="quiz-editor-title" className="mt-1 text-lg font-bold text-on-surface">
+                <h2 id="quiz-editor-title" className="mt-1 text-[18px] font-semibold tracking-[-0.015em] text-[#1E2329] sm:text-[19px] dark:text-slate-100">
                   {editor.quizId ? 'Edit Quiz Course' : 'Buat Quiz Course'}
                 </h2>
-                <p className="mt-0.5 text-xs text-muted">
+                <p className="mt-1 text-[12.5px] text-[#6B7280] dark:text-slate-400">
                   Tambahkan pertanyaan dan tandai satu opsi sebagai jawaban yang benar.
                 </p>
               </div>
@@ -600,15 +634,15 @@ export default function QuizzesPage() {
                 type="button"
                 data-dls-action-ignore="true"
                 onClick={() => setEditor(null)}
-                className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-surface-container hover:text-on-surface dark:hover:bg-slate-700"
+                className="-mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
                 aria-label="Tutup form quiz"
               >
-                <X className="size-4" />
+                <X className="size-[18px]" strokeWidth={1.75} />
               </button>
             </header>
 
-            <div className="flex-1 space-y-5 overflow-y-auto p-6">
-              <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 sm:px-7 sm:py-6">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <label className="text-xs font-bold text-on-surface-variant">
                   Judul Quiz *
                   <input
@@ -636,6 +670,37 @@ export default function QuizzesPage() {
                     }
                     className={FIELD_CLASS}
                   />
+                </label>
+
+                <label className="text-xs font-bold text-on-surface-variant">
+                  Maks. Peringatan Pelanggaran (0–20)
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    max="20"
+                    step="1"
+                    value={editor.maxTabViolations === '' ? '' : (editor.maxTabViolations ?? 3)}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      setEditor({
+                        ...editor,
+                        maxTabViolations: raw === '' ? '' : Math.trunc(Number(raw))
+                      });
+                    }}
+                    onBlur={() => {
+                      const cur = Number(editor.maxTabViolations);
+                      const clean =
+                        editor.maxTabViolations === '' || !Number.isFinite(cur)
+                          ? 3
+                          : Math.max(0, Math.min(20, Math.trunc(cur)));
+                      setEditor((prev) => (prev ? { ...prev, maxTabViolations: clean } : prev));
+                    }}
+                    className={FIELD_CLASS}
+                  />
+                  <span className="mt-1 block text-[11px] font-normal text-muted">
+                    Mencakup pindah tab, buka window/aplikasi lain, split layar, DevTools &amp; copy.
+                  </span>
                 </label>
               </div>
 

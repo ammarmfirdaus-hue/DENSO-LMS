@@ -8,6 +8,7 @@ import {
   Layers,
   Plus,
   ShieldCheck,
+  Trash2,
   UserCheck,
   X
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import Card from '../../components/Card';
 import Button from '../../components/Button';
 import SearchableSelect from '../../components/SearchableSelect';
 import StatusBadge from '../../components/StatusBadge';
+import ProgressiveImage from '../../components/ProgressiveImage';
 import showAlert from '../../utils/alert';
 import { compressImageToWebP } from '../../utils/compress-forum-image';
 import { useQueryParamState } from '../../utils/useQueryParamState';
@@ -238,12 +240,46 @@ export default function CoursesPage() {
     }
   }
 
+  async function deleteCourse(course) {
+    if (!isAdmin) return;
+    const learnerCount = Number(course.active_learners_count || 0) + Number(course.completed_learners_count || 0);
+    const learnerHint =
+      learnerCount > 0
+        ? ` Saat ini terdapat ${learnerCount} student terdaftar yang memiliki progres/nilai pada course ini.`
+        : '';
+    const confirmed = await showAlert.confirm({
+      title: 'Hapus Course Permanen?',
+      text: `Course "${course.title}" (${course.course_code}) beserta seluruh sesi, materi, soal Pretest/Quiz/Post Test, forum, dan data enrollment terkait akan dihapus permanen.${learnerHint} Tindakan ini tidak dapat dibatalkan.`,
+      confirmText: 'Ya, Hapus Course',
+      cancelText: 'Batal',
+      danger: true
+    });
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/courses/${course.public_id || course.course_id}`, { method: 'DELETE' });
+      setNotice(`Course "${course.title}" (${course.course_code}) berhasil dihapus.`);
+      showAlert.success(
+        'Course Dihapus',
+        `Course "${course.title}" (${course.course_code}) telah dihapus permanen dari sistem.`
+      );
+      await load();
+    } catch (e) {
+      setError(e.message);
+      showAlert.error('Gagal Menghapus Course', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Manajemen Pembelajaran"
         title="Kelola Course"
-        description="Kelola katalog course, penugasan trainer, struktur sesi, serta pantau kelengkapan materi terbit."
+        description="Katalog course, trainer, sesi, dan status review."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canCreateCourse && (
@@ -282,7 +318,7 @@ export default function CoursesPage() {
       )}
 
       {/* Ringkasan Katalog */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Total Course"
           to="/courses#courses-list"
@@ -501,14 +537,29 @@ export default function CoursesPage() {
                     </div>
                   )}
 
-                  <Link
+                  <div className="mt-5 flex items-center gap-2">
+                    <Link
                       to={`/courses/view/${course.public_id || course.course_id}`}
-                    data-dls-action-ignore="true"
-                    className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-secondary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary"
-                  >
-                    <span>Buka Detail Course</span>
-                    <ArrowRight className="size-4" />
-                  </Link>
+                      data-dls-action-ignore="true"
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-secondary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary"
+                    >
+                      <span>Buka Detail Course</span>
+                      <ArrowRight className="size-4" />
+                    </Link>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        data-dls-action-ignore="true"
+                        disabled={busy}
+                        onClick={() => deleteCourse(course)}
+                        title={`Hapus course ${course.course_code}`}
+                        aria-label={`Hapus course ${course.title}`}
+                        className="inline-flex h-[40px] w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-red-50/80 text-red-600 transition hover:border-red-300 hover:bg-red-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/35 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             ))}
@@ -569,13 +620,12 @@ function CourseCoverThumbnail({ course }) {
       className="relative block aspect-video w-full overflow-hidden bg-slate-900"
     >
       {src && !failed ? (
-        <img
+        <ProgressiveImage
           src={src}
           alt={`Sampul ${course.title}`}
-          loading="lazy"
-          decoding="async"
           onError={() => setFailed(true)}
           className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+          skeletonClassName="bg-slate-800"
         />
       ) : (
         <div

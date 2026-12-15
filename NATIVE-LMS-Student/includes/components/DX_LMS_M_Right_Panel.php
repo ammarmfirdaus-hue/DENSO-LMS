@@ -36,12 +36,14 @@ foreach ($rpSourceCourses as $item) {
     <!-- Profile Header -->
     <div class="flex items-center justify-between">
         <h2 class="text-[16px] font-bold text-[#181824] dark:text-white">Profil</h2>
-        <a href="?route=/student/profil/detail"
-           class="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 transition hover:border-red-200 hover:text-red-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-           title="Lihat & Edit Profil"
-           aria-label="Lihat dan Edit Profil">
+        <button type="button"
+                data-dls-action-ignore="true"
+                onclick="window.dlsOpenEditProfileModal && window.dlsOpenEditProfileModal('profile')"
+                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 transition hover:border-red-200 hover:text-red-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                title="Edit Profil"
+                aria-label="Edit Profil">
             <span class="material-symbols-outlined text-[17px]">edit</span>
-        </a>
+        </button>
     </div>
 
     <!-- Centered Avatar & Identity -->
@@ -163,4 +165,5 @@ foreach ($rpSourceCourses as $item) {
     renderWeek();
 })();
 </script>
+<?php include APP_ROOT . '/includes/components/DX_LMS_M_Edit_Profile_Modal.php'; ?>
 

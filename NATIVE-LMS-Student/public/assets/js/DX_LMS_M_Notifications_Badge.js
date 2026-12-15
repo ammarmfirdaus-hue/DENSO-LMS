@@ -101,7 +101,98 @@
 
   let modalElement = null;
 
+  function ensureNotificationModalStyles() {
+    if (document.getElementById('dlsRtModalStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'dlsRtModalStyles';
+    style.textContent = `
+      .dls-rt-backdrop {
+        position: fixed; inset: 0; z-index: 10050;
+        display: flex; align-items: center; justify-content: center; padding: 16px;
+        background: rgba(15, 23, 42, 0.36);
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+        animation: dlsRtFade 150ms ease-out both;
+      }
+      html.dark .dls-rt-backdrop { background: rgba(2, 6, 23, 0.62); }
+      .dls-rt-card {
+        position: relative; display: flex; flex-direction: column;
+        width: 100%; max-width: 580px; max-height: 90dvh; overflow: hidden;
+        border-radius: 14px; border: 1px solid #E6E8EC; background: #FFFFFF; color: #1E2329;
+        box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.22), 0 4px 20px rgba(15, 23, 42, 0.08);
+        animation: dlsRtEnter 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      html.dark .dls-rt-card { background: #0F172A; border-color: rgba(51, 65, 85, 0.85); color: #F1F5F9; box-shadow: 0 28px 64px -12px rgba(0, 0, 0, 0.62); }
+      .dls-rt-head {
+        display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+        padding: 18px 24px; border-bottom: 1px solid #EBECEF; background: #FFFFFF;
+      }
+      html.dark .dls-rt-head { background: #0F172A; border-bottom-color: #1E293B; }
+      .dls-rt-head-left { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+      .dls-rt-icon {
+        display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0;
+        border-radius: 10px; background: #FFF1F2; color: #D71920;
+      }
+      .dls-rt-icon.is-important { background: #D71920; color: #FFFFFF; box-shadow: 0 2px 8px rgba(215, 25, 32, 0.25); }
+      html.dark .dls-rt-icon { background: rgba(127, 29, 29, 0.45); color: #FCA5A5; }
+      html.dark .dls-rt-icon.is-important { background: #DC2626; color: #FFFFFF; }
+      .dls-rt-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .dls-rt-badge {
+        display: inline-block; padding: 2px 8px; border-radius: 6px;
+        border: 1px solid #E6E8EC; background: #FAFBFD; color: #4B5563;
+        font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+      }
+      html.dark .dls-rt-badge { background: #1E293B; border-color: #334155; color: #CBD5E1; }
+      .dls-rt-badge-imp { background: #D71920; border-color: #D71920; color: #FFFFFF; }
+      .dls-rt-meta { margin: 5px 0 0; font-size: 12px; color: #8C939F; }
+      .dls-rt-close {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 32px; height: 32px; margin-right: -4px; border: 0; border-radius: 8px;
+        background: transparent; color: #8C939F; cursor: pointer; flex-shrink: 0;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+      .dls-rt-close:hover { background: #F3F4F6; color: #111827; }
+      html.dark .dls-rt-close:hover { background: #1E293B; color: #FFFFFF; }
+      .dls-rt-body { padding: 20px 24px; overflow-y: auto; flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; }
+      .dls-rt-title { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.35; color: #1E2329; word-break: break-word; }
+      html.dark .dls-rt-title { color: #F8FAFC; }
+      .dls-rt-img-wrap { overflow: hidden; border-radius: 10px; border: 1px solid #E6E8EC; background: #FAFBFD; display: flex; justify-content: center; }
+      html.dark .dls-rt-img-wrap { border-color: #1E293B; background: #1E293B; }
+      .dls-rt-msg {
+        border-radius: 10px; border: 1px solid #EBECEF; background: #FAFBFD;
+        padding: 14px 16px; font-size: 13.5px; line-height: 1.65; color: #2B2F36;
+        white-space: pre-wrap; word-break: break-word;
+      }
+      html.dark .dls-rt-msg { border-color: #1E293B; background: #1E293B; color: #E2E8F0; }
+      .dls-rt-foot {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 15px 24px; border-top: 1px solid #EBECEF; background: #FAFBFD;
+      }
+      html.dark .dls-rt-foot { border-top-color: #1E293B; background: rgba(15, 23, 42, 0.92); }
+      .dls-rt-link { font-size: 12.5px; font-weight: 500; color: #6B7280; text-decoration: none; }
+      .dls-rt-link:hover { color: #D71920; }
+      .dls-rt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .dls-rt-btn-sec {
+        display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 15px;
+        border-radius: 7px; border: 1px solid #E6E8EC; background: #FFFFFF; color: #4B5563;
+        font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer;
+      }
+      .dls-rt-btn-sec:hover { background: #F8F9FB; color: #111827; }
+      html.dark .dls-rt-btn-sec { background: #1E293B; border-color: #334155; color: #E2E8F0; }
+      .dls-rt-btn-pri {
+        display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 20px;
+        border-radius: 7px; border: 0; background: #D71920; color: #FFFFFF;
+        font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(215, 25, 32, 0.22);
+      }
+      .dls-rt-btn-pri:hover { background: #B9141B; }
+      @keyframes dlsRtFade { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes dlsRtEnter { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    `;
+    document.head.appendChild(style);
+  }
+
   function showNotificationModal(notification) {
+    ensureNotificationModalStyles();
     if (modalElement) {
       modalElement.remove();
       modalElement = null;
@@ -112,73 +203,74 @@
     }
 
     const backdrop = document.createElement('div');
-    backdrop.className = 'fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs transition-opacity duration-200';
+    backdrop.className = 'dls-rt-backdrop';
     backdrop.setAttribute('role', 'dialog');
     backdrop.setAttribute('aria-modal', 'true');
     backdrop.setAttribute('aria-labelledby', 'modalNotifTitle');
 
     const card = document.createElement('div');
-    card.className = 'relative flex w-full max-w-2xl sm:max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/10';
+    card.className = 'dls-rt-card';
 
     const isImportant = notification.priority === 'important';
     const header = document.createElement('div');
-    header.className = `flex items-center justify-between border-b border-slate-100 p-5 sm:p-6 ${isImportant ? 'bg-red-50/70' : 'bg-slate-50/70'}`;
+    header.className = 'dls-rt-head';
 
     const headerLeft = document.createElement('div');
-    headerLeft.className = 'flex items-center gap-3 min-w-0';
+    headerLeft.className = 'dls-rt-head-left';
 
     const iconSpan = document.createElement('span');
-    iconSpan.className = `grid size-10 shrink-0 place-items-center rounded-xl ${isImportant ? 'bg-red-600 text-white' : 'bg-red-50 text-red-700'}`;
+    iconSpan.className = `dls-rt-icon${isImportant ? ' is-important' : ''}`;
     const iconName = isImportant ? 'notifications_active' : (notification.category === 'course' ? 'school' : notification.category === 'assessment' ? 'assignment' : notification.category === 'forum' ? 'forum' : notification.category === 'system' ? 'settings' : 'campaign');
-    iconSpan.innerHTML = `<span class="material-symbols-outlined text-xl" aria-hidden="true">${iconName}</span>`;
+    iconSpan.innerHTML = `<span class="material-symbols-outlined" style="font-size:19px;" aria-hidden="true">${iconName}</span>`;
 
     const meta = document.createElement('div');
-    meta.className = 'min-w-0';
+    meta.style.minWidth = '0';
 
     const badgesWrap = document.createElement('div');
-    badgesWrap.className = 'flex flex-wrap items-center gap-2';
+    badgesWrap.className = 'dls-rt-badges';
 
     const catBadge = document.createElement('span');
-    catBadge.className = 'rounded-md bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700 border border-slate-200';
+    catBadge.className = 'dls-rt-badge';
     catBadge.textContent = notification.category === 'announcement' ? 'Pengumuman' : notification.category === 'course' ? 'Course' : notification.category === 'assessment' ? 'Assessment' : notification.category === 'forum' ? 'Forum' : notification.category === 'system' ? 'Sistem' : 'Pemberitahuan';
     badgesWrap.append(catBadge);
 
     if (isImportant) {
       const impBadge = document.createElement('span');
-      impBadge.className = 'rounded-md bg-red-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white';
+      impBadge.className = 'dls-rt-badge dls-rt-badge-imp';
       impBadge.textContent = 'Penting';
       badgesWrap.append(impBadge);
     }
 
     const senderText = document.createElement('p');
-    senderText.className = 'mt-1 text-xs text-slate-500 truncate';
+    senderText.className = 'dls-rt-meta';
     const dateStr = notification.created_at ? new Date(notification.created_at).toLocaleString('id-ID') : 'Baru saja';
-    senderText.textContent = `Dari: ${notification.sender_name || 'Admin'} · ${dateStr}`;
+    senderText.textContent = `Dari ${notification.sender_name || 'Admin'} · ${dateStr}`;
 
     meta.append(badgesWrap, senderText);
     headerLeft.append(iconSpan, meta);
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
-    closeBtn.className = 'grid size-9 shrink-0 place-items-center rounded-xl text-slate-400 hover:bg-white hover:text-slate-700 transition cursor-pointer border border-transparent hover:border-slate-200';
+    closeBtn.setAttribute('data-dls-action-ignore', 'true');
+    closeBtn.className = 'dls-rt-close';
     closeBtn.setAttribute('aria-label', 'Tutup');
-    closeBtn.innerHTML = '<span class="material-symbols-outlined text-xl">close</span>';
+    closeBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:19px;">close</span>';
 
     header.append(headerLeft, closeBtn);
 
     const body = document.createElement('div');
-    body.className = 'p-5 sm:p-6 space-y-4 max-h-[70vh] overflow-y-auto';
+    body.className = 'dls-rt-body';
 
     const titleEl = document.createElement('h3');
     titleEl.id = 'modalNotifTitle';
-    titleEl.className = 'text-lg sm:text-xl font-bold text-slate-900 break-words leading-snug';
+    titleEl.className = 'dls-rt-title';
     titleEl.textContent = notification.title || 'Pemberitahuan';
 
     body.append(titleEl);
 
     if (notification.image_url) {
       const imgWrap = document.createElement('div');
-      imgWrap.className = 'overflow-hidden rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center';
+      imgWrap.className = 'dls-rt-img-wrap';
       const img = document.createElement('img');
       const rawUrl = notification.image_url;
       const fullImgUrl = /^https?:\/\//i.test(rawUrl)
@@ -186,34 +278,36 @@
         : `${apiBase}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
       img.src = fullImgUrl;
       img.alt = notification.title || 'Lampiran notifikasi';
-      img.className = 'max-h-96 w-full object-contain';
+      img.style.maxHeight = '320px';
+      img.style.width = '100%';
+      img.style.objectFit = 'contain';
       img.loading = 'lazy';
       imgWrap.append(img);
       body.append(imgWrap);
     }
 
     const msgBox = document.createElement('div');
-    msgBox.className = 'rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 text-sm sm:text-base leading-relaxed text-slate-700 whitespace-pre-wrap break-words';
+    msgBox.className = 'dls-rt-msg';
     msgBox.textContent = notification.message || '';
 
     body.append(msgBox);
 
     const footer = document.createElement('div');
-    footer.className = 'flex flex-col-reverse sm:flex-row items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/50 p-4 sm:px-6';
+    footer.className = 'dls-rt-foot';
 
     const viewAllLink = document.createElement('a');
     viewAllLink.href = '?route=/student/notifikasi';
-    viewAllLink.className = 'text-xs font-semibold text-red-600 hover:text-red-700 hover:underline py-2';
-    viewAllLink.textContent = 'Lihat Semua Notifikasi';
+    viewAllLink.className = 'dls-rt-link';
+    viewAllLink.textContent = 'Lihat Semua Notifikasi →';
 
     const actionWrap = document.createElement('div');
-    actionWrap.className = 'flex w-full sm:w-auto flex-col sm:flex-row items-center gap-2';
+    actionWrap.className = 'dls-rt-actions';
 
     const isGradeRelease = notification.category === 'assessment' && String(notification.title || '').toLowerCase().includes('nilai');
     if (isGradeRelease) {
       const historyLink = document.createElement('a');
       historyLink.href = '?route=/student/riwayat';
-      historyLink.className = 'w-full sm:w-auto min-h-11 inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition';
+      historyLink.className = 'dls-rt-btn-sec';
       historyLink.textContent = 'Lihat Detail Riwayat';
       historyLink.addEventListener('click', closeModal);
       actionWrap.append(historyLink);
@@ -221,7 +315,8 @@
 
     const ackBtn = document.createElement('button');
     ackBtn.type = 'button';
-    ackBtn.className = 'w-full sm:w-auto min-h-11 rounded-xl bg-red-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-red-200 hover:bg-red-700 active:scale-[0.98] transition cursor-pointer';
+    ackBtn.setAttribute('data-dls-action-ignore', 'true');
+    ackBtn.className = 'dls-rt-btn-pri';
     ackBtn.textContent = 'Saya Mengerti';
 
     actionWrap.append(ackBtn);

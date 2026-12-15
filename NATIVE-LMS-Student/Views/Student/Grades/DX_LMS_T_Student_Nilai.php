@@ -309,61 +309,216 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
             background: rgba(30, 41, 59, 0.6);
         }
         html.dark .sn-filter-select,
-        html.dark .sn-action-btn {
+        html.dark .sn-action-btn:not(.sn-action-btn-primary) {
             background: #1e293b;
             border-color: #334155;
             color: #f8fafc !important;
+        }
+        html.dark .sn-action-btn.sn-action-btn-primary {
+            background: #d71920;
+            border-color: #d71920;
+            color: #ffffff !important;
+        }
+        html.dark .sn-action-btn.sn-action-btn-primary:hover {
+            background: #b9141b;
         }
         html.dark .sn-code-pill {
             background: #1e293b;
             color: #cbd5e1;
         }
-        /* Detail Modal */
+        /* Detail Modal — Unified Linear × Untitled UI Border-First Design */
         .sn-modal-backdrop {
             position: fixed;
             inset: 0;
-            z-index: 9990;
-            background: rgba(15, 23, 42, 0.62);
-            backdrop-filter: blur(3px);
+            z-index: 10100;
+            background: rgba(15, 23, 42, 0.36);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
             display: none;
             align-items: center;
             justify-content: center;
             padding: 16px;
         }
-        .sn-modal-backdrop.is-open { display: flex; }
+        html.dark .sn-modal-backdrop {
+            background: rgba(2, 6, 23, 0.62);
+        }
+        .sn-modal-backdrop.is-open {
+            display: flex;
+            animation: dls-modal-backdrop-in 150ms ease-out both;
+        }
         .sn-modal-card {
             width: 100%;
-            max-width: 780px;
-            max-height: 88vh;
+            max-width: 720px;
+            max-height: 90dvh;
             background: #ffffff;
-            border-radius: 18px;
+            border: 1px solid #e6e8ec;
+            border-radius: 14px;
             overflow: hidden;
             display: flex;
             flex-direction: column;
-            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
+            box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.22), 0 4px 20px rgba(15, 23, 42, 0.08);
+            animation: dls-modal-panel-in 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         .sn-modal-head {
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
-            gap: 12px;
-            padding: 18px 22px;
+            gap: 16px;
+            padding: 20px 26px;
+            background: #ffffff;
+            color: #1e2329;
+            border-bottom: 1px solid #ebecef;
+        }
+        html.dark .sn-modal-head {
             background: #0f172a;
+            color: #f8fafc;
+            border-bottom-color: #1e293b;
+        }
+        .sn-modal-code-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+        }
+        html.dark .sn-modal-code-pill {
+            background: rgba(127, 29, 29, 0.35);
+            border-color: rgba(185, 28, 28, 0.5);
+            color: #fca5a5;
+        }
+        .sn-modal-close {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            margin-right: -4px;
+            border-radius: 8px;
+            border: 0;
+            background: transparent;
+            color: #8c939f;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .sn-modal-close:hover {
+            background: #f3f4f6;
+            color: #111827;
+        }
+        html.dark .sn-modal-close {
+            color: #94a3b8;
+        }
+        html.dark .sn-modal-close:hover {
+            background: #1e293b;
             color: #ffffff;
-            border-bottom: 2px solid #dc2626;
         }
         .sn-modal-body {
-            padding: 20px 22px;
+            padding: 22px 26px;
             overflow-y: auto;
             flex: 1;
         }
         .sn-modal-foot {
-            padding: 14px 22px;
-            border-top: 1px solid #e2e8f0;
-            background: #f8fafc;
+            padding: 15px 26px;
+            border-top: 1px solid #ebecef;
+            background: #fafbfd;
             display: flex;
+            align-items: center;
             justify-content: flex-end;
             gap: 10px;
+        }
+        html.dark .sn-modal-foot {
+            border-top-color: #1e293b;
+            background: rgba(15, 23, 42, 0.9);
+        }
+        /* Inner detail cards — Light & Dark Mode parity */
+        .sn-detail-stat {
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: #fafbfd;
+            border: 1px solid #ebecef;
+        }
+        .sn-detail-stat-label {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            color: #8c939f;
+            text-transform: uppercase;
+        }
+        .sn-detail-stat-val {
+            margin-top: 4px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e2329;
+        }
+        .sn-detail-stat-val.is-lg {
+            font-size: 18px;
+        }
+        .sn-detail-section-title {
+            margin: 0 0 10px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #8c939f;
+        }
+        .sn-detail-eval-card {
+            padding: 14px 16px;
+            border-radius: 10px;
+            border: 1px solid #ebecef;
+            background: #ffffff;
+        }
+        .sn-detail-eval-title {
+            margin-top: 5px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #1e2329;
+        }
+        .sn-detail-eval-meta {
+            margin-top: 2px;
+            font-size: 11.5px;
+            color: #6b7280;
+        }
+        .sn-detail-note {
+            margin-top: 10px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            background: #fafbfd;
+            border: 1px solid #ebecef;
+            font-size: 12px;
+            color: #334155;
+        }
+        .sn-detail-empty {
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px dashed #cbd5e1;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+        }
+        html.dark .sn-detail-stat,
+        html.dark .sn-detail-eval-card,
+        html.dark .sn-detail-note {
+            background: #1e293b;
+            border-color: #334155;
+            color: #e2e8f0;
+        }
+        html.dark .sn-detail-stat-val,
+        html.dark .sn-detail-eval-title {
+            color: #f8fafc;
+        }
+        html.dark .sn-detail-stat-label,
+        html.dark .sn-detail-section-title,
+        html.dark .sn-detail-eval-meta {
+            color: #94a3b8;
+        }
+        html.dark .sn-detail-empty {
+            border-color: #334155;
+            color: #94a3b8;
         }
     </style>
 </head>
@@ -616,17 +771,17 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
         <div class="sn-modal-card">
             <div class="sn-modal-head">
                 <div style="min-width:0;">
-                    <span id="gradeDetailCode" style="display:inline-block;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,0.14);font-family:ui-monospace,monospace;font-size:11px;font-weight:700;"></span>
-                    <h3 id="gradeDetailTitle" style="margin:6px 0 0;font-size:18px;font-weight:800;line-height:1.3;"></h3>
+                    <span id="gradeDetailCode" class="sn-modal-code-pill"></span>
+                    <h3 id="gradeDetailTitle" style="margin:8px 0 0;font-size:18px;font-weight:600;letter-spacing:-0.015em;line-height:1.35;"></h3>
                 </div>
-                <button type="button" id="gradeDetailCloseBtn" aria-label="Tutup" style="width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;cursor:pointer;display:grid;place-items:center;">
-                    <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+                <button type="button" data-dls-action-ignore="true" id="gradeDetailCloseBtn" aria-label="Tutup" class="sn-modal-close">
+                    <span class="material-symbols-outlined" style="font-size:19px;">close</span>
                 </button>
             </div>
             <div id="gradeDetailBody" class="sn-modal-body"></div>
             <div class="sn-modal-foot">
-                <a id="gradeDetailOpenLink" href="#" class="sn-action-btn sn-action-btn-primary">Buka Halaman Course</a>
-                <button type="button" id="gradeDetailCloseFootBtn" class="sn-action-btn">Tutup</button>
+                <button type="button" data-dls-action-ignore="true" id="gradeDetailCloseFootBtn" class="sn-action-btn" style="height:38px;border-radius:7px;padding:0 16px;font-weight:500;">Tutup</button>
+                <a id="gradeDetailOpenLink" data-dls-action-ignore="true" href="#" class="sn-action-btn sn-action-btn-primary" style="height:38px;border-radius:7px;padding:0 18px;font-weight:600;">Buka Halaman Course</a>
             </div>
         </div>
     </div>
@@ -735,7 +890,7 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                     const evals = Array.isArray(info.evaluations) ? info.evaluations : [];
                     let evalHtml = '';
                     if (!evals.length) {
-                        evalHtml = '<div style="padding:20px;border-radius:12px;border:1px dashed #cbd5e1;text-align:center;color:#64748b;font-size:13px;">Belum ada evaluasi (Pretest, Quiz Modul, atau Post Test) pada course ini.</div>';
+                        evalHtml = '<div class="sn-detail-empty">Belum ada evaluasi (Pretest, Quiz Modul, atau Post Test) pada course ini.</div>';
                     } else {
                         evalHtml = '<div style="display:flex;flex-direction:column;gap:10px;">' + evals.map((ev) => {
                             const released = Boolean(ev.score_released && ev.score !== null);
@@ -751,14 +906,14 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                                     ? '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;">Menunggu Penilaian</span>'
                                     : '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#f1f5f9;color:#64748b;">Belum Dikerjakan</span>';
                             const fbHtml = released && ev.grader_feedback
-                                ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12px;color:#334155;"><strong>Catatan Teacher/Admin:</strong> ${esc(ev.grader_feedback)}</div>`
+                                ? `<div class="sn-detail-note"><strong>Catatan Teacher/Admin:</strong> ${esc(ev.grader_feedback)}</div>`
                                 : '';
-                            return `<div style="padding:14px 16px;border-radius:12px;border:1px solid #e2e8f0;background:#ffffff;">
+                            return `<div class="sn-detail-eval-card">
                                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                                     <div style="min-width:0;flex:1;">
                                         <span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:800;${badgeStyle}">${esc(ev.eval_type)}</span>
-                                        <div style="margin-top:4px;font-weight:700;font-size:14px;color:#0f172a;">${esc(ev.quiz_title)}</div>
-                                        <div style="margin-top:2px;font-size:11.5px;color:#64748b;">KKM: ${esc(ev.passing_score)}${ev.submitted_at ? ' · Dikirim: ' + esc(fmtDate(ev.submitted_at)) : ''}${ev.released_at ? ' · Dipublikasi: ' + esc(fmtDate(ev.released_at)) : ''}</div>
+                                        <div class="sn-detail-eval-title">${esc(ev.quiz_title)}</div>
+                                        <div class="sn-detail-eval-meta">KKM: ${esc(ev.passing_score)}${ev.submitted_at ? ' · Dikirim: ' + esc(fmtDate(ev.submitted_at)) : ''}${ev.released_at ? ' · Dipublikasi: ' + esc(fmtDate(ev.released_at)) : ''}</div>
                                     </div>
                                     ${rightPart}
                                 </div>
@@ -769,20 +924,20 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
 
                     mBody.innerHTML = `
                         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px;">
-                            <div style="padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">
-                                <div style="font-size:11px;color:#64748b;font-weight:700;">PROGRES MATERI</div>
-                                <div style="margin-top:4px;font-size:18px;font-weight:800;color:#0f172a;">${Number(info.progress || 0)}% (${Number(info.completed_materials || 0)}/${Number(info.total_materials || 0)})</div>
+                            <div class="sn-detail-stat">
+                                <div class="sn-detail-stat-label">Progres Materi</div>
+                                <div class="sn-detail-stat-val is-lg">${Number(info.progress || 0)}% (${Number(info.completed_materials || 0)}/${Number(info.total_materials || 0)})</div>
                             </div>
-                            <div style="padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">
-                                <div style="font-size:11px;color:#64748b;font-weight:700;">MULAI DIBUKA</div>
-                                <div style="margin-top:4px;font-size:13px;font-weight:700;color:#0f172a;">${esc(fmtDate(info.opened_at))}</div>
+                            <div class="sn-detail-stat">
+                                <div class="sn-detail-stat-label">Mulai Dibuka</div>
+                                <div class="sn-detail-stat-val">${esc(fmtDate(info.opened_at))}</div>
                             </div>
-                            <div style="padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">
-                                <div style="font-size:11px;color:#64748b;font-weight:700;">SELESAI COURSE</div>
-                                <div style="margin-top:4px;font-size:13px;font-weight:700;color:#0f172a;">${esc(fmtDate(info.completed_at))}</div>
+                            <div class="sn-detail-stat">
+                                <div class="sn-detail-stat-label">Selesai Course</div>
+                                <div class="sn-detail-stat-val">${esc(fmtDate(info.completed_at))}</div>
                             </div>
                         </div>
-                        <h4 style="margin:0 0 10px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">Rincian Nilai Evaluasi (Pretest, Quiz Modul &amp; Post Test)</h4>
+                        <h4 class="sn-detail-section-title">Rincian Nilai Evaluasi (Pretest, Quiz Modul &amp; Post Test)</h4>
                         ${evalHtml}
                     `;
                     modal?.classList.add('is-open');

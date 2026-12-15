@@ -22,27 +22,27 @@ export default function Card({
       {...rest}
     >
       {(title || subtitle || action) && (
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-outline px-6 py-4">
+        <div className="flex flex-col gap-2.5 border-b border-outline px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:px-6 sm:py-4">
           <div className="min-w-0 flex-1">
             {title && (
-              <h2 className="text-base font-bold leading-snug text-on-surface sm:text-[1.0625rem]">
+              <h2 className="text-[15px] font-bold leading-snug text-on-surface sm:text-[1.0625rem]">
                 {title}
               </h2>
             )}
             {subtitle && (
-              <p className="mt-0.5 text-xs leading-relaxed text-muted sm:text-[13px]">
+              <p className="mt-0.5 text-xs leading-relaxed text-muted">
                 {subtitle}
               </p>
             )}
           </div>
-          {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+          {action && <div className="flex flex-wrap shrink-0 items-center gap-2">{action}</div>}
         </div>
       )}
 
-      <div className={noPadding ? 'flex-1' : 'flex-1 p-6'}>{children}</div>
+      <div className={noPadding ? 'min-w-0 flex-1' : 'min-w-0 flex-1 p-4 sm:p-6'}>{children}</div>
 
       {footer && (
-        <div className="border-t border-outline bg-surface-low/50 px-6 py-3 text-xs text-muted">
+        <div className="border-t border-outline bg-surface-low/50 px-4 py-2.5 text-xs text-muted sm:px-6 sm:py-3">
           {footer}
         </div>
       )}

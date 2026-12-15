@@ -40,35 +40,23 @@ export default function FinalMaterialDetailModal({ material, onClose, onDelete, 
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="dls-card-surface relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl shadow-2xl">
+      <div className="dls-modal-panel relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-outline/40 bg-surface-low/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/60">
-          <div className="flex items-start gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary dark:bg-red-950/60 dark:text-red-300">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-[#EBECEF] px-6 py-4 sm:px-7 dark:border-slate-800">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-red-50 text-primary dark:bg-red-950/50 dark:text-red-400">
               <TypeIcon className="size-5" />
             </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-surface-lowest px-2 py-0.5 text-[11px] font-semibold text-on-surface-variant ring-1 ring-outline/40 dark:bg-slate-900 dark:text-slate-300">
-                  {typeMeta.label}
-                </span>
-                <StatusBadge status="published" label="Konten Course" dot />
-              </div>
-              <p className="mt-1.5 text-xs font-medium text-muted">
-                <span>Course: <strong className="text-on-surface">{material.course_title || material.course_code || '-'}</strong></span>
-                {' › '}
-                <span>Sesi {material.session_number || ''}: <strong className="text-on-surface">{material.session_title || '-'}</strong></span>
-                {' › '}
-                <span>Materi {material.material_number || ''}: <strong className="text-primary">{material.title}</strong></span>
-              </p>
-              <h2 className="mt-1 text-lg font-bold text-on-surface sm:text-xl">
-                {material.title}
-              </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md border border-[#E6E8EC] bg-[#FAFBFD] px-2 py-0.5 text-[11px] font-semibold text-[#4B5563] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                {typeMeta.label}
+              </span>
+              <StatusBadge status="published" label="Konten Course" dot />
             </div>
           </div>
 
@@ -77,14 +65,14 @@ export default function FinalMaterialDetailModal({ material, onClose, onDelete, 
             data-dls-action-ignore="true"
             onClick={onClose}
             aria-label="Tutup modal"
-            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-surface-container hover:text-on-surface dark:hover:bg-slate-700"
+            className="-mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
           >
-            <X className="size-4" />
+            <X className="size-[18px]" strokeWidth={1.75} />
           </button>
         </div>
 
         {/* Metadata Info Strip */}
-        <div className="grid grid-cols-2 gap-3 border-b border-outline/40 bg-surface-low/30 px-6 py-3 text-xs sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-900/40">
+        <div className="grid shrink-0 grid-cols-2 gap-3 border-b border-[#EBECEF] bg-[#FAFBFD] px-6 py-3 text-xs sm:grid-cols-4 sm:px-7 dark:border-slate-800 dark:bg-slate-900/60">
           <div>
             <p className="text-muted">Course</p>
             <p className="truncate font-semibold text-on-surface">
@@ -126,7 +114,7 @@ export default function FinalMaterialDetailModal({ material, onClose, onDelete, 
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-outline/40 bg-surface-low/40 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/40">
+        <div className="flex shrink-0 items-center justify-between border-t border-[#EBECEF] bg-[#FAFBFD]/80 px-6 py-4 sm:px-7 dark:border-slate-800 dark:bg-slate-900/80">
           <div>
             {canDelete && onDelete && (
               <Button

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowLeft,
@@ -39,6 +39,7 @@ import Button from '../../components/Button';
 import SearchableSelect from '../../components/SearchableSelect';
 import StatusBadge from '../../components/StatusBadge';
 import Modal from '../../components/Modal';
+import ProgressiveImage from '../../components/ProgressiveImage';
 import EditMaterialModal from '../materials/EditMaterialModal';
 import SubmitMaterialModal from '../materials/SubmitMaterialModal';
 import FinalMaterialDetailModal from '../materials/FinalMaterialDetailModal';
@@ -96,6 +97,7 @@ function youtubeEmbed(value = '') {
 export default function CourseDetailPage() {
   const { id: legacyId, publicId } = useParams();
   const id = publicId || legacyId;
+  const navigate = useNavigate();
   const user = useOutletContext();
   const isAdmin = user?.role === 'admin';
   const canManageCover = hasPermission(user, 'courses.manage_cover');
@@ -126,6 +128,7 @@ export default function CourseDetailPage() {
     title: 'Post Test Evaluasi Akhir',
     description: '',
     passingScore: 75,
+    maxTabViolations: 3,
     status: 'published',
     questions: [emptyPostTestQuestion()]
   });
@@ -153,6 +156,7 @@ export default function CourseDetailPage() {
     title: 'Quiz Modul',
     description: '',
     passingScore: 75,
+    maxTabViolations: 3,
     status: 'published',
     questions: []
   });
@@ -239,6 +243,7 @@ export default function CourseDetailPage() {
           title: response.quiz.title || 'Post Test Evaluasi Akhir',
           description: response.quiz.description || '',
           passingScore: Number(response.quiz.passing_score ?? 75),
+          maxTabViolations: Number(response.quiz.max_tab_violations ?? 3),
           status: response.quiz.status || 'published',
           questions: (response.quiz.questions || []).length
             ? response.quiz.questions.map((q) => ({
@@ -361,6 +366,11 @@ export default function CourseDetailPage() {
       );
       return;
     }
+    const maxViol = Number(postTest.maxTabViolations ?? 3);
+    if (!Number.isInteger(maxViol) || maxViol < 0 || maxViol > 20) {
+      showAlert.warning('Batas Peringatan Tidak Valid', 'Maksimal peringatan pelanggaran Post Test harus bilangan bulat 0 sampai 20.');
+      return;
+    }
     setBusy(true);
     try {
       const method = hasExistingQuiz ? 'PUT' : 'POST';
@@ -370,6 +380,7 @@ export default function CourseDetailPage() {
           title: postTest.title.trim() || `Post Test ${detail.course.title}`,
           description: postTest.description || '',
           passingScore: Number(postTest.passingScore ?? 75),
+          maxTabViolations: maxViol,
           status: postTest.status || 'published',
           questions: validQuestions
         })
@@ -391,6 +402,7 @@ export default function CourseDetailPage() {
         title: existing.title || `Quiz ${session.title}`,
         description: existing.description || '',
         passingScore: Number(existing.passing_score ?? 75),
+        maxTabViolations: Number(existing.max_tab_violations ?? 3),
         status: existing.status || 'published',
         questions: (existing.questions || []).map((q) => ({
           questionType: q.question_type || 'pg',
@@ -407,6 +419,7 @@ export default function CourseDetailPage() {
         title: `Quiz ${session.title}`,
         description: '',
         passingScore: 75,
+        maxTabViolations: 3,
         status: 'published',
         questions: []
       });
@@ -430,6 +443,11 @@ export default function CourseDetailPage() {
       );
       return;
     }
+    const maxViol = Number(moduleQuizDraft.maxTabViolations ?? 3);
+    if (!Number.isInteger(maxViol) || maxViol < 0 || maxViol > 20) {
+      showAlert.warning('Batas Peringatan Tidak Valid', `Maksimal peringatan pelanggaran ${quizKindLabel} harus bilangan bulat 0 sampai 20.`);
+      return;
+    }
     const sId = Number(moduleQuizModalSession.session_id);
     const hasExisting = Boolean(moduleQuizzes[String(sId)]);
     setBusy(true);
@@ -440,6 +458,7 @@ export default function CourseDetailPage() {
           title: moduleQuizDraft.title.trim() || `Quiz ${moduleQuizModalSession.title}`,
           description: moduleQuizDraft.description || '',
           passingScore: Number(moduleQuizDraft.passingScore ?? 75),
+          maxTabViolations: maxViol,
           status: moduleQuizDraft.status || 'published',
           sessionId: sId,
           questions: validQuestions
@@ -741,8 +760,23 @@ export default function CourseDetailPage() {
   const participantsPage = usePagination(filteredParticipants, 10);
   const participantsSummary = participantsState.summary || { total: 0, in_progress: 0, completed: 0, not_started: 0 };
 
+  const hasPretestSession = (detail?.sessions || []).some(
+    (s) => String(s.session_category || '').toLowerCase() === 'pretest'
+  );
+  const hasPosttestSession = (detail?.sessions || []).some(
+    (s) => String(s.session_category || '').toLowerCase() === 'posttest'
+  );
+
   async function addSession(event) {
     event.preventDefault();
+    if (newSessionCategory === 'pretest' && hasPretestSession) {
+      showAlert.warning('Batas Sesi Pretest', 'Sesi Pretest hanya boleh dibuat maksimal 1 kali per course.');
+      return;
+    }
+    if (newSessionCategory === 'posttest' && hasPosttestSession) {
+      showAlert.warning('Batas Sesi Posttest', 'Sesi Posttest hanya boleh dibuat maksimal 1 kali per course.');
+      return;
+    }
     const form = event.currentTarget;
     const title = new FormData(form).get('title');
     setBusy(true);
@@ -992,6 +1026,38 @@ export default function CourseDetailPage() {
     }
   }
 
+  async function deleteCurrentCourse() {
+    if (!isAdmin || !course) return;
+    const learnerHint =
+      activeLearnersCount > 0
+        ? ` Saat ini ada ${activeLearnersCount} student aktif yang sedang mengikuti course ini.`
+        : '';
+    const confirmed = await showAlert.confirm({
+      title: 'Hapus Course Permanen?',
+      text: `Course "${course.title}" (${course.course_code}) beserta seluruh sesi, materi, soal Pretest/Quiz/Post Test, forum, dan data enrollment terkait akan dihapus permanen.${learnerHint} Tindakan ini tidak dapat dibatalkan.`,
+      confirmText: 'Ya, Hapus Course',
+      cancelText: 'Batal',
+      danger: true
+    });
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/courses/${id}`, { method: 'DELETE' });
+      await showAlert.success(
+        'Course Dihapus',
+        `Course "${course.title}" (${course.course_code}) telah dihapus permanen dari sistem.`
+      );
+      navigate('/courses', { replace: true });
+    } catch (e) {
+      setError(e.message);
+      showAlert.error('Gagal Menghapus Course', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1002,9 +1068,23 @@ export default function CourseDetailPage() {
           <ArrowLeft className="size-4" />
           Semua Course
         </Link>
-        <span className="text-xs font-semibold text-muted">
-          Kelola Course / Detail Course
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-semibold text-muted">
+            Kelola Course / Detail Course
+          </span>
+          {isAdmin && (
+            <Button
+              type="button"
+              size="sm"
+              variant="danger"
+              disabled={busy}
+              icon={<Trash2 className="size-3.5" />}
+              onClick={deleteCurrentCourse}
+            >
+              Hapus Course
+            </Button>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -1064,11 +1144,12 @@ export default function CourseDetailPage() {
           <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-72">
             <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/15 bg-slate-900/90 shadow-inner">
               {course.thumbnail_path && !coverImgFailed ? (
-                <img
+                <ProgressiveImage
                   src={resolveCourseThumbnailUrl(course.thumbnail_path)}
                   alt={`Sampul ${course.title}`}
                   onError={() => setCoverImgFailed(true)}
                   className="h-full w-full object-cover"
+                  skeletonClassName="bg-slate-800"
                 />
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-400">
@@ -1177,7 +1258,7 @@ export default function CourseDetailPage() {
       )}
 
       {/* Ringkasan KPI Sesi, Materi & Student Mengerjakan */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           label="Sesi Pembelajaran"
           onClick={() => setActiveTab('sessions')}
@@ -1281,7 +1362,6 @@ export default function CourseDetailPage() {
       {activeTab === 'participants' && (
         <Card
           title="Daftar Student & Progres Course"
-          subtitle="Pantau siapa saja student yang sedang mengerjakan, sudah menuntaskan (100%), maupun yang belum memulai course ini."
           actions={
             <Button
               type="button"
@@ -1296,7 +1376,7 @@ export default function CourseDetailPage() {
         >
           <div className="space-y-4">
             {/* Filter KPI Chips */}
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
               {[
                 { key: 'all', label: 'Total Terdaftar', count: participantsSummary.total, cls: 'border-outline/60 bg-surface-low/60 text-on-surface' },
                 { key: 'in_progress', label: 'Sedang Mengerjakan', count: participantsSummary.in_progress, cls: 'border-blue-200 bg-blue-50/70 text-blue-900 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-200' },
@@ -1795,7 +1875,11 @@ export default function CourseDetailPage() {
               disabled={isCourseEditLocked || busy}
               title={isCourseEditLocked ? editLockTitle : undefined}
               icon={<Plus className="size-4" />}
-              onClick={() => setShowAddSessionModal(true)}
+              onClick={() => {
+                setNewSessionCategory('modul');
+                setNewSessionStatus('active');
+                setShowAddSessionModal(true);
+              }}
             >
               Tambah Sesi Baru
             </Button>
@@ -1973,9 +2057,6 @@ export default function CourseDetailPage() {
                       <MaterialRow
                         key={material.material_id}
                         material={material}
-                        courseTitle={detail?.course?.title}
-                        sessionTitle={session.title}
-                        sessionNumber={sessionNo}
                         materialNumber={matIdx + 1}
                         totalMaterials={session.materials.length}
                         canReorder={!isCourseEditLocked && !contentSearch && (canManageSessions || canSubmitMaterial)}
@@ -2142,19 +2223,24 @@ export default function CourseDetailPage() {
         <Card
           title="Post Test (Tahap Akhir Course)"
           subtitle="Post Test menjadi tahap akhir penilaian student setelah menyelesaikan seluruh materi sesi (tidak ada Final Assessment terpisah)."
-          actions={
-            <Button
-              type="button"
-              size="sm"
-              variant="primary"
-              disabled={isCourseEditLocked || busy}
-              loading={busy}
-              title={isCourseEditLocked ? editLockTitle : undefined}
-              icon={<Save className="size-3.5" />}
-              onClick={savePostTest}
-            >
-              Simpan Post Test
-            </Button>
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-muted">
+                Pastikan total bobot skor seluruh soal tepat <strong>100 poin</strong> sebelum menyimpan.
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                disabled={isCourseEditLocked || busy}
+                loading={busy}
+                title={isCourseEditLocked ? editLockTitle : undefined}
+                icon={<Save className="size-3.5" />}
+                onClick={savePostTest}
+              >
+                Simpan Post Test
+              </Button>
+            </div>
           }
         >
           <PostTestEditor value={postTest} onChange={setPostTest} disabled={isCourseEditLocked || busy} />
@@ -2196,17 +2282,26 @@ export default function CourseDetailPage() {
                   Icon: CheckCircle2
                 }
               ].map((cat) => {
-                const active = newSessionCategory === cat.id;
+                const isLimitReached =
+                  (cat.id === 'pretest' && hasPretestSession) ||
+                  (cat.id === 'posttest' && hasPosttestSession);
+                const active = !isLimitReached && newSessionCategory === cat.id;
                 const Icon = cat.Icon;
                 return (
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => setNewSessionCategory(cat.id)}
-                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${
-                      active
-                        ? 'border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30'
-                        : 'border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-slate-700 dark:bg-slate-900'
+                    data-dls-action-ignore="true"
+                    disabled={isLimitReached}
+                    onClick={() => {
+                      if (!isLimitReached) setNewSessionCategory(cat.id);
+                    }}
+                    className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${
+                      isLimitReached
+                        ? 'cursor-not-allowed border-outline/50 bg-surface-low/60 opacity-60 dark:border-slate-800 dark:bg-slate-800/40'
+                        : active
+                          ? 'cursor-pointer border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30'
+                          : 'cursor-pointer border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-slate-700 dark:bg-slate-900'
                     }`}
                   >
                     <span
@@ -2217,7 +2312,14 @@ export default function CourseDetailPage() {
                       <Icon className="size-4" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-sm font-bold text-on-surface">{cat.label}</span>
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-bold text-on-surface">{cat.label}</span>
+                        {isLimitReached && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                            Sudah ada (Maks. 1)
+                          </span>
+                        )}
+                      </span>
                       <span className="mt-0.5 block text-xs leading-snug text-muted">{cat.desc}</span>
                     </span>
                   </button>
@@ -2269,6 +2371,7 @@ export default function CourseDetailPage() {
                   <button
                     key={st.id}
                     type="button"
+                    data-dls-action-ignore="true"
                     onClick={() => setNewSessionStatus(st.id)}
                     className={`flex cursor-pointer flex-col rounded-xl border p-3.5 text-left transition-all ${
                       active
@@ -2301,38 +2404,53 @@ export default function CourseDetailPage() {
         </form>
       </Modal>
 
-      {/* Modal Quiz per Module / Sesi */}
-      <Modal
-        isOpen={Boolean(moduleQuizModalSession)}
-        onClose={() => setModuleQuizModalSession(null)}
-        title={moduleQuizModalSession ? `Quiz Modul: ${moduleQuizModalSession.title}` : 'Quiz Modul'}
-        subtitle="Kelola soal latihan atau evaluasi khusus untuk modul/sesi ini."
-        maxWidth="4xl"
-      >
-        <div className="space-y-4">
-          <PostTestEditor
-            value={moduleQuizDraft}
-            onChange={setModuleQuizDraft}
-            disabled={busy}
-            modeLabel="Quiz Modul"
-          />
-          <div className="flex justify-end gap-2 border-t border-outline/40 pt-3 dark:border-slate-800">
-            <Button type="button" variant="ghost" onClick={() => setModuleQuizModalSession(null)}>
-              Tutup
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={busy}
-              loading={busy}
-              icon={<Save className="size-4" />}
-              onClick={saveModuleQuiz}
-            >
-              Simpan Quiz Modul
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      {/* Modal Quiz per Module / Pretest Sesi */}
+      {(() => {
+        const isPretestModal =
+          String(moduleQuizModalSession?.session_category || '').toLowerCase() === 'pretest';
+        const modalEvalLabel = isPretestModal ? 'Pretest' : 'Quiz Modul';
+        return (
+          <Modal
+            isOpen={Boolean(moduleQuizModalSession)}
+            onClose={() => setModuleQuizModalSession(null)}
+            title={
+              moduleQuizModalSession
+                ? `${modalEvalLabel}: ${moduleQuizModalSession.title}`
+                : modalEvalLabel
+            }
+            subtitle={
+              isPretestModal
+                ? 'Kelola soal evaluasi awal sebelum student mempelajari materi modul.'
+                : 'Kelola soal latihan atau evaluasi khusus untuk modul/sesi ini.'
+            }
+            maxWidth="4xl"
+          >
+            <div className="space-y-4">
+              <PostTestEditor
+                value={moduleQuizDraft}
+                onChange={setModuleQuizDraft}
+                disabled={busy}
+                modeLabel={modalEvalLabel}
+              />
+              <div className="flex justify-end gap-2 border-t border-outline/40 pt-3 dark:border-slate-800">
+                <Button type="button" variant="ghost" onClick={() => setModuleQuizModalSession(null)}>
+                  Tutup
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={busy}
+                  loading={busy}
+                  icon={<Save className="size-4" />}
+                  onClick={saveModuleQuiz}
+                >
+                  Simpan {modalEvalLabel}
+                </Button>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
 
       {/* Modal Tambah Konten ke Sesi */}
       {submitModalSession && (
@@ -2419,9 +2537,6 @@ export default function CourseDetailPage() {
 
 function MaterialRow({
   material,
-  courseTitle,
-  sessionTitle,
-  sessionNumber,
   materialNumber,
   totalMaterials,
   canReorder,
@@ -2482,7 +2597,7 @@ function MaterialRow({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-medium text-muted">
-            {courseTitle} › Sesi {sessionNumber}: {sessionTitle} › Materi {materialNumber}
+            Materi {materialNumber}
           </p>
           <div className="mt-0.5 flex flex-wrap items-center gap-2">
             <p className="font-semibold text-on-surface">{material.title}</p>

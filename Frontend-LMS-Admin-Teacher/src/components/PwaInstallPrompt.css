@@ -5,56 +5,54 @@
   display: grid;
   place-items: center;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
-  background: rgb(19 24 33 / 58%);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: dls-backdrop-fade 150ms ease-out both;
 }
 
 .dls-pwa-dialog {
-  width: min(100%, 420px);
+  width: min(100%, 400px);
   max-height: min(90dvh, 620px);
   overflow: auto;
-  padding: 28px 24px 22px;
-  border: 1px solid rgb(215 25 32 / 18%);
-  border-radius: 22px;
-  background: #fff;
-  color: #202124;
-  box-shadow: 0 24px 80px rgb(0 0 0 / 30%);
+  padding: 28px 26px 24px;
+  border: 1px solid #e6e8ec;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #1e2329;
+  box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.22), 0 4px 20px rgba(15, 23, 42, 0.08);
   text-align: center;
-  animation: dls-pwa-enter 180ms ease-out both;
+  animation: dls-modal-enter 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .dls-pwa-dialog:focus { outline: none; }
-.dls-pwa-icon { display: block; width: 76px; height: 76px; margin: 0 auto 18px; border-radius: 19px; }
-.dls-pwa-title { margin: 0; font: 700 21px/1.3 Inter, Arial, sans-serif; letter-spacing: -.02em; }
-.dls-pwa-copy { margin: 10px 0 0; color: #5c626d; font: 400 14px/1.65 Inter, Arial, sans-serif; }
-.dls-pwa-steps { margin: 14px 0 0; padding: 13px 15px; border-radius: 14px; background: #fff4f4; color: #454851; text-align: left; font: 400 13px/1.6 Inter, Arial, sans-serif; }
+.dls-pwa-icon { display: block; width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 14px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08); }
+.dls-pwa-title { margin: 0; font: 600 18px/1.35 Inter, system-ui, sans-serif; letter-spacing: -.015em; color: #1e2329; }
+.dls-pwa-copy { margin: 8px 0 0; color: #6b7280; font: 400 13.5px/1.6 Inter, system-ui, sans-serif; }
+.dls-pwa-steps { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #fee2e2; border-radius: 10px; background: #fff7f7; color: #454851; text-align: left; font: 400 12.5px/1.6 Inter, system-ui, sans-serif; }
 .dls-pwa-steps strong { color: #b51219; }
-.dls-pwa-actions { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 22px; }
-.dls-pwa-button { min-height: 46px; border: 1px solid transparent; border-radius: 12px; padding: 11px 16px; font: 600 14px/1.2 Inter, Arial, sans-serif; cursor: pointer; transition: background-color 150ms ease, transform 150ms ease; }
+.dls-pwa-actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 22px; }
+.dls-pwa-button { min-height: 40px; border: 1px solid transparent; border-radius: 7px; padding: 9px 16px; font: 600 13px/1.2 Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease; }
 .dls-pwa-button:active { transform: scale(.98); }
-.dls-pwa-button:focus-visible { outline: 3px solid rgb(215 25 32 / 32%); outline-offset: 2px; }
-.dls-pwa-button-primary { background: #d71920; color: #fff; }
-.dls-pwa-button-primary:hover { background: #b51219; }
-.dls-pwa-button-secondary { background: #f1f2f4; color: #454851; }
-.dls-pwa-button-secondary:hover { background: #e6e8eb; }
+.dls-pwa-button:focus-visible { outline: 3px solid rgb(215 25 32 / 25%); outline-offset: 2px; }
+.dls-pwa-button-primary { background: #d71920; color: #ffffff; box-shadow: 0 2px 8px rgba(215, 25, 32, 0.22); }
+.dls-pwa-button-primary:hover { background: #b9141b; }
+.dls-pwa-button-secondary { background: #ffffff; border-color: #e6e8ec; color: #4b5563; font-weight: 500; }
+.dls-pwa-button-secondary:hover { background: #f8f9fb; color: #111827; border-color: #d1d5db; }
 
-@media (min-width: 420px) {
+@media (min-width: 400px) {
   .dls-pwa-actions { grid-template-columns: 1fr 1fr; }
 }
 
-html.dark .dls-pwa-dialog { background: #20242b; color: #f4f5f7; }
-html.dark .dls-pwa-copy { color: #c0c5ce; }
-html.dark .dls-pwa-steps { background: #38272a; color: #ece1e2; }
-html.dark .dls-pwa-steps strong { color: #ff9297; }
-html.dark .dls-pwa-button-secondary { background: #353a43; color: #f4f5f7; }
-html.dark .dls-pwa-button-secondary:hover { background: #424852; }
-
-@keyframes dls-pwa-enter {
-  from { opacity: 0; transform: translateY(12px) scale(.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
+html.dark .dls-pwa-backdrop { background: rgba(2, 6, 23, 0.62); }
+html.dark .dls-pwa-dialog { background: #0f172a; border-color: rgba(51, 65, 85, 0.85); color: #f8fafc; box-shadow: 0 28px 64px -12px rgba(0, 0, 0, 0.62); }
+html.dark .dls-pwa-title { color: #f8fafc; }
+html.dark .dls-pwa-copy { color: #94a3b8; }
+html.dark .dls-pwa-steps { background: rgba(127, 29, 29, 0.25); border-color: rgba(153, 27, 27, 0.5); color: #e2e8f0; }
+html.dark .dls-pwa-steps strong { color: #fca5a5; }
+html.dark .dls-pwa-button-secondary { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+html.dark .dls-pwa-button-secondary:hover { background: #334155; color: #ffffff; }
 
 @media (prefers-reduced-motion: reduce) {
-  .dls-pwa-dialog, .dls-pwa-button { animation: none; transition: none; }
+  .dls-pwa-backdrop, .dls-pwa-dialog, .dls-pwa-button { animation: none; transition: none; }
 }

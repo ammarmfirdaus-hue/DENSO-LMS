@@ -384,11 +384,11 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
   );
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="min-w-0 space-y-4 pb-10 sm:space-y-6">
       <PageHeader
         eyebrow="Keamanan & Tata Kelola RBAC"
         title="Role & Hak Akses"
-        description="Atur hak akses granular per role (Admin, Teacher, Reviewer, Student), kelola pembukaan akses Portal Staff, bandingkan matriks antar peran, dan audit perubahan secara real-time."
+        description="Kelola izin, matriks peran, dan akses Portal Staff."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -409,7 +409,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
       <section
         id="roles-overview"
         aria-label="Ringkasan tata kelola hak akses"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
       >
         <StatCard
           label="Role Terkelola"

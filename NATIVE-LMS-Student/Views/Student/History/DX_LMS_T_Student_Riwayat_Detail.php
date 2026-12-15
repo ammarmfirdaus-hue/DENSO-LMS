@@ -144,9 +144,9 @@ if ($pendingGradingCount > 0) {
 
     <main class="dls-main flex-1 w-full bg-[#FAFAFA]">
         <!-- Hero Banner (FoodDash Dark Charcoal Cover) -->
-        <div class="dls-course-hero relative w-full min-h-[210px] md:min-h-[240px] rounded-[12px] overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.12)] bg-[#171717]">
+        <div class="dls-course-hero <?= !empty($course['thumbnail']) ? 'dls-lazy-host ' : '' ?>relative w-full min-h-[210px] md:min-h-[240px] rounded-[12px] overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.12)] bg-[#171717]">
             <?php if (!empty($course['thumbnail'])): ?>
-            <img alt="<?= e($course['title']) ?> banner" class="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" src="<?= e($course['thumbnail']) ?>">
+            <img alt="<?= e($course['title']) ?> banner" class="dls-lazy-img absolute inset-0 w-full h-full object-cover" decoding="async" data-fallback-next="1" data-fallback-display="flex" data-src="<?= e($course['thumbnail']) ?>">
             <?php endif; ?>
             <?php
             $icon = $course['thumbnail_icon'] ?? 'school';

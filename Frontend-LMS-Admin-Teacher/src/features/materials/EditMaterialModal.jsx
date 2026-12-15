@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Film, PlayCircle, Save, X } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
 import TinyEditor from '../../components/TinyEditor';
 import showAlert from '../../utils/alert';
+import { resolveMaterialFileUrl } from './MaterialContentPreview';
+import VideoPreviewBox from './VideoPreviewBox';
 
 const MATERIAL_TYPES = [
   { value: 'text', label: 'Materi Teks' },
@@ -31,6 +33,8 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
   );
   const [htmlContent, setHtmlContent] = useState(submission?.content || '');
   const [urlInput, setUrlInput] = useState(submission?.content || '');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const editFileInputRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -123,18 +127,23 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
       role="dialog"
       aria-modal="true"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="dls-card-surface max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-2xl shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-outline/40 bg-surface-low/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/60">
-          <div>
-            <h3 className="text-lg font-bold text-on-surface">Edit Materi Pembelajaran</h3>
-            <p className="mt-0.5 text-xs text-muted">
+      <div className="dls-modal-panel flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EBECEF] px-6 py-4 sm:px-7 sm:py-5 dark:border-slate-800">
+          <div className="min-w-0">
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-primary dark:text-red-400">
+              Materi Pembelajaran
+            </p>
+            <h3 className="text-[18px] font-semibold tracking-[-0.015em] text-[#1E2329] sm:text-[19px] dark:text-slate-100">
+              Edit Materi Pembelajaran
+            </h3>
+            <p className="mt-1 text-[12.5px] text-[#6B7280] dark:text-slate-400">
               {submission.status === 'rejected'
                 ? 'Perbaiki materi yang ditolak dan ajukan kembali untuk persetujuan Admin.'
                 : 'Perbarui materi sebelum diteruskan ke reviewer.'}
@@ -145,13 +154,13 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
             data-dls-action-ignore="true"
             onClick={onClose}
             aria-label="Tutup modal"
-            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-surface-container hover:text-on-surface dark:hover:bg-slate-700"
+            className="-mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
           >
-            <X className="size-4" />
+            <X className="size-[18px]" strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="p-6">
+        <div className="flex-1 overflow-y-auto px-6 py-5 sm:px-7 sm:py-6">
           {error && (
             <p
               role="alert"
@@ -293,6 +302,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
                   }
                   className={FIELD_CLASS}
                 />
+                {type === 'video' && <VideoPreviewBox url={urlInput} />}
               </div>
             )}
 
@@ -311,6 +321,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
                   </p>
                 )}
                 <input
+                  ref={editFileInputRef}
                   type="file"
                   name="file"
                   required={!submission.file_path && ['pdf', 'document', 'image', 'audio'].includes(type)}
@@ -319,8 +330,20 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
                       ? '.mp4,.webm,.mov,.ogv'
                       : '.pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp,.mp3,.wav,.ogg,.m4a'
                   }
+                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
                   className="mt-1.5 block w-full rounded-md border border-outline/60 bg-surface-lowest p-2 text-xs text-on-surface dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 />
+                {type === 'video' && (
+                  <VideoPreviewBox
+                    file={selectedFile}
+                    existingFileUrl={resolveMaterialFileUrl(submission) || ''}
+                    existingFileName={submission.original_file_name || ''}
+                    onClearFile={() => {
+                      setSelectedFile(null);
+                      if (editFileInputRef.current) editFileInputRef.current.value = '';
+                    }}
+                  />
+                )}
               </div>
             )}
 

@@ -104,10 +104,6 @@
     const footer = make('div', 'mt-[12px] flex flex-wrap items-center justify-between gap-[8px] border-t border-[#F5F5F5] pt-[10px]');
     const footerLeft = make('div', 'flex items-center gap-[6px]');
     footerLeft.append(make('span', 'fd-chip fd-chip-neutral text-[11px]', labels[item.category] || 'Notifikasi'));
-    if (item.show_popup === true || item.show_popup === 1) {
-      const popupBadge = make('span', 'fd-chip fd-chip-warning text-[11px]', 'Popup Modal');
-      footerLeft.append(popupBadge);
-    }
     footer.append(footerLeft);
     const footerActions = make('div', 'flex items-center gap-[6px]');
     if (!read) {

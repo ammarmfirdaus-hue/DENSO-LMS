@@ -108,6 +108,212 @@ body.dls-app-shell .fd-h3 {
         background: var(--lms-canvas) !important;
         box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
     }
+
+    /* Desktop Sidebar Show / Hide State */
+    body.dls-app-shell #bottomNavBar {
+        transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease !important;
+    }
+
+    body.dls-app-shell main.dls-main,
+    body.dls-app-shell main.dls-main-sub {
+        transition: margin-left 0.24s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    body.dls-sidebar-no-anim #bottomNavBar,
+    body.dls-sidebar-no-anim main.dls-main,
+    body.dls-sidebar-no-anim main.dls-main-sub {
+        transition: none !important;
+    }
+
+    body.dls-app-shell.dls-sidebar-hidden #bottomNavBar {
+        transform: translateX(-100%) !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+
+    body.dls-app-shell.dls-sidebar-hidden.dls-sidebar-peek #bottomNavBar {
+        transform: translateX(0) !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        z-index: 60 !important;
+        box-shadow: 0 22px 54px rgba(15, 23, 42, 0.18) !important;
+    }
+
+    body.dls-app-shell.dls-sidebar-hidden.dls-sidebar-peek #dlsSidebarShowBtn {
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+
+    #dlsSidebarEdgeZone {
+        display: none;
+    }
+
+    body.dls-app-shell.dls-sidebar-hidden #dlsSidebarEdgeZone {
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 18px;
+        height: 100vh;
+        z-index: 47;
+        background: transparent;
+    }
+
+    body.dls-app-shell.dls-sidebar-hidden main.dls-main,
+    body.dls-app-shell.dls-sidebar-hidden main.dls-main-sub {
+        margin-left: 60px !important;
+    }
+
+    body.dls-app-shell.dls-sidebar-hidden #learningProgressBar.dls-learning-progress-track {
+        left: 0 !important;
+        width: 100% !important;
+    }
+
+    #bottomNavBar .dls-sidebar-brand-row {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 18px !important;
+        padding: 4px 4px 14px !important;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    html.dark #bottomNavBar .dls-sidebar-brand-row {
+        border-bottom-color: #1e293b;
+    }
+
+    #bottomNavBar a#dlsNavBrand {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+        min-height: 40px !important;
+        flex-direction: row !important;
+        justify-content: flex-start !important;
+        align-items: center !important;
+        gap: 10px !important;
+        padding: 2px 4px !important;
+        background: transparent !important;
+    }
+
+    #bottomNavBar a#dlsNavBrand:hover {
+        background: transparent !important;
+        transform: none !important;
+    }
+
+    #bottomNavBar a#dlsNavBrand .dls-nav-brand-copy {
+        display: flex !important;
+        flex-direction: column !important;
+        min-width: 0 !important;
+        overflow: visible !important;
+        white-space: normal !important;
+        font-size: inherit !important;
+    }
+
+    #bottomNavBar a#dlsNavBrand .dls-nav-brand-copy strong {
+        display: block !important;
+        font-size: 16px !important;
+        font-weight: 700 !important;
+        line-height: 1.15 !important;
+        color: #181824 !important;
+        letter-spacing: -0.02em !important;
+    }
+
+    html.dark #bottomNavBar a#dlsNavBrand .dls-nav-brand-copy strong {
+        color: #ffffff !important;
+    }
+
+    #bottomNavBar a#dlsNavBrand .dls-nav-brand-copy small {
+        display: block !important;
+        font-size: 10.5px !important;
+        font-weight: 700 !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.08em !important;
+        color: #dc2626 !important;
+        text-transform: uppercase !important;
+    }
+
+    #dlsSidebarHideBtn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        flex-shrink: 0;
+        border-radius: 9px;
+        border: 1px solid #e6e8ec;
+        background: #ffffff;
+        color: #64748b;
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    #dlsSidebarHideBtn:hover {
+        border-color: rgba(220, 38, 38, 0.4);
+        color: #dc2626;
+        background: #fff5f5;
+    }
+
+    html.dark #dlsSidebarHideBtn {
+        background: #1e293b;
+        border-color: #334155;
+        color: #94a3b8;
+    }
+
+    html.dark #dlsSidebarHideBtn:hover {
+        border-color: rgba(248, 113, 113, 0.45);
+        color: #fca5a5;
+        background: rgba(127, 29, 29, 0.35);
+    }
+
+    #dlsSidebarShowBtn {
+        position: fixed;
+        top: 22px;
+        left: 11px;
+        z-index: 48;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        border: 1px solid #e6e8ec;
+        background: #ffffff;
+        color: #475569;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+
+    #dlsSidebarShowBtn:hover {
+        border-color: rgba(220, 38, 38, 0.45);
+        color: #dc2626;
+        background: #fff5f5;
+    }
+
+    body.dls-app-shell.dls-sidebar-hidden #dlsSidebarShowBtn {
+        display: inline-flex;
+    }
+
+    html.dark #dlsSidebarShowBtn {
+        background: #1e293b;
+        border-color: #334155;
+        color: #cbd5e1;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    html.dark #dlsSidebarShowBtn:hover {
+        border-color: rgba(248, 113, 113, 0.45);
+        color: #fca5a5;
+        background: rgba(127, 29, 29, 0.35);
+    }
+}
+
+@media (max-width: 1023px) {
+    #dlsSidebarHideBtn,
+    #dlsSidebarShowBtn {
+        display: none !important;
+    }
 }
 
 @media (min-width: 1280px) {

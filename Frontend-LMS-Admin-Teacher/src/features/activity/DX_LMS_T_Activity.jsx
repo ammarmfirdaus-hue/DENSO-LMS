@@ -146,11 +146,11 @@ export default function ActivityPage() {
   const page = usePagination(filtered, 10);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Pemantauan & Log"
         title="Aktivitas & Antrean"
-        description="Pantau riwayat aktivitas pengguna portal dan progres antrean proses latar belakang secara realtime."
+        description="Log aktivitas pengguna & antrean proses."
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <Button
@@ -171,7 +171,7 @@ export default function ActivityPage() {
       />
 
       {/* Ringkasan KPI */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Total Log Tercatat"
           to="/activity?tab=all#activity-list"

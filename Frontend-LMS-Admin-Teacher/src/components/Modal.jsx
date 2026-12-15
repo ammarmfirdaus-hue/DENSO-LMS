@@ -7,14 +7,19 @@ const openModalStack = [];
 let savedBodyOverflow = null;
 
 /**
- * Accessible Modal Dialog component (design.md dialog shadow + 12px radius + clean hairline header).
- * Mendukung nested/chained modal secara otomatis melalui portal + dynamic z-index stack.
+ * Unified Modern Modal Dialog (Linear × Untitled UI × Dribbble border-first aesthetic).
+ * - Crisp white surface (#FFFFFF / #0F172A dark), 14px radius, whisper-thin hairline dividers
+ * - Frosted slate backdrop blur(6px) + smooth 170ms entry animation
+ * - Automatic nested/stacked modal support via React Portal + dynamic z-index stack
  */
 export default function Modal({
   isOpen,
   onClose,
   title,
   subtitle,
+  eyebrow,
+  icon,
+  footer,
   maxWidth = 'lg',
   size,
   children,
@@ -67,7 +72,7 @@ export default function Modal({
   if (!isOpen) return null;
 
   const maxWidthClasses = {
-    sm: 'max-w-md',
+    sm: 'max-w-[440px]',
     md: 'max-w-xl',
     lg: 'max-w-2xl',
     xl: 'max-w-3xl',
@@ -88,7 +93,7 @@ export default function Modal({
 
   const modalContent = (
     <div
-      className="fixed inset-0 flex items-center justify-center overflow-y-auto bg-black/55 p-3 sm:p-6 backdrop-blur-xs transition-opacity duration-200"
+      className="dls-modal-backdrop fixed inset-0 flex items-center justify-center overflow-y-auto p-3 sm:p-6"
       style={{ zIndex }}
       onClick={handleBackdropClick}
       role="dialog"
@@ -97,39 +102,61 @@ export default function Modal({
     >
       <div
         ref={dialogRef}
-        className={`my-auto flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-outline bg-white text-on-surface shadow-[0_20px_25px_rgba(0,0,0,0.12),0_8px_10px_rgba(0,0,0,0.06)] transition-all dark:border-slate-700/80 dark:bg-[#171e29] dark:text-slate-100 ${
+        className={`dls-modal-panel my-auto flex max-h-[92dvh] w-full flex-col overflow-hidden ${
           maxWidthClasses[resolvedSizeKey] || maxWidthClasses.lg
         } ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between border-b border-outline/60 bg-surface-low/50 px-6 py-4 sm:px-7 dark:border-slate-700/70 dark:bg-slate-800/40">
-          <div className="min-w-0 pr-4">
-            <h2
-              id={titleId}
-              className="text-lg font-bold tracking-tight text-on-surface dark:text-slate-100"
-            >
-              {title}
-            </h2>
-            {subtitle && (
-              <p className="mt-1 text-xs text-muted sm:text-sm dark:text-slate-400">
-                {subtitle}
-              </p>
+        {/* Crisp Pure White Header with Hairline Divider */}
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#EBECEF] px-4 py-3.5 sm:px-7 sm:py-5 dark:border-slate-800">
+          <div className="flex min-w-0 items-start gap-3">
+            {icon && (
+              <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px] bg-red-50 text-primary dark:bg-red-950/50 dark:text-red-400">
+                {icon}
+              </span>
             )}
+            <div className="min-w-0">
+              {eyebrow && (
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-primary dark:text-red-400">
+                  {eyebrow}
+                </p>
+              )}
+              <h2
+                id={titleId}
+                className="text-[18px] font-semibold leading-snug tracking-[-0.015em] text-[#1E2329] sm:text-[19px] dark:text-slate-100"
+              >
+                {title}
+              </h2>
+              {subtitle && (
+                <p className="mt-1 text-[12.5px] leading-relaxed text-[#6B7280] sm:text-[13px] dark:text-slate-400">
+                  {subtitle}
+                </p>
+              )}
+            </div>
           </div>
+
           <button
             type="button"
             data-dls-action-ignore="true"
             onClick={onClose}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-outline/80 text-muted transition hover:bg-surface-low hover:text-on-surface dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="-mr-1 -mt-0.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
             aria-label="Tutup dialog"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 sm:p-7">
+        {/* Scrollable Content Body */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-7 sm:py-6">
           {children}
         </div>
+
+        {/* Optional Sticky Footer Tray */}
+        {footer && (
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#EBECEF] bg-[#FAFBFD]/80 px-6 py-4 sm:px-7 dark:border-slate-800 dark:bg-slate-900/80">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

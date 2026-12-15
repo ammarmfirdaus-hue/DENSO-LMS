@@ -61,7 +61,7 @@ export default function DataTable({
               ))
             ) : empty ? (
               <tr>
-                <td colSpan={columns.length || 1} className="px-6 py-12 text-center">
+                <td colSpan={columns.length || 1} className="px-4 py-8 text-center sm:px-6 sm:py-12">
                   <div className="mx-auto flex max-w-sm flex-col items-center justify-center text-center">
                     <FolderOpen className="size-10 stroke-[1.5] text-muted/60" aria-hidden="true" />
                     <p className="mt-3 text-sm font-medium text-muted">

@@ -12,6 +12,7 @@ import {
   Upload
 } from 'lucide-react';
 import { API_BASE } from '../../api/client';
+import ProgressiveImage from '../../components/ProgressiveImage';
 import QuestionFormModal from './QuestionFormModal';
 import showAlert from '../../utils/alert';
 import {
@@ -183,8 +184,8 @@ export default function PostTestEditor({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-3">
-        <div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="xl:col-span-1">
           <label className="mb-1 block text-xs font-semibold text-on-surface-variant">
             Judul {modeLabel} *
           </label>
@@ -210,6 +211,46 @@ export default function PostTestEditor({
             onChange={(e) => updateField({ passingScore: Number(e.target.value) })}
             className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-on-surface-variant">
+            Maks. Peringatan Pelanggaran (0–20)
+          </label>
+          <input
+            type="number"
+            min="0"
+            max="20"
+            step="1"
+            disabled={disabled}
+            value={quiz.maxTabViolations === '' ? '' : (quiz.maxTabViolations ?? 3)}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === '') {
+                updateField({ maxTabViolations: '' });
+                return;
+              }
+              const parsed = Number(raw);
+              if (Number.isFinite(parsed)) {
+                updateField({ maxTabViolations: Math.trunc(parsed) });
+              }
+            }}
+            onBlur={() => {
+              const cur = Number(quiz.maxTabViolations);
+              const normalized =
+                quiz.maxTabViolations === '' || !Number.isFinite(cur)
+                  ? 3
+                  : Math.max(0, Math.min(20, Math.trunc(cur)));
+              if (normalized !== quiz.maxTabViolations) {
+                updateField({ maxTabViolations: normalized });
+              }
+            }}
+            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+          <p className="mt-1 text-[11px] leading-tight text-muted">
+            {Number(quiz.maxTabViolations === '' ? 3 : (quiz.maxTabViolations ?? 3)) > 0
+              ? `Berlaku untuk semua evaluasi course (Pretest, Quiz & Post Test) — ke-${Number(quiz.maxTabViolations === '' ? 3 : (quiz.maxTabViolations ?? 3)) + 1} auto-submit.`
+              : '0 = pelanggaran fokus/window/shortcut langsung auto-submit.'}
+          </p>
         </div>
         <div>
           <label className="mb-1 block text-xs font-semibold text-on-surface-variant">
@@ -368,11 +409,13 @@ export default function PostTestEditor({
                       <td className="px-3.5 py-3.5">
                         <p className="font-semibold leading-snug text-on-surface">{q.text}</p>
                         {imgUrl && (
-                          <img
-                            src={imgUrl}
-                            alt={`Gambar soal ${qIdx + 1}`}
-                            className="mt-2 max-h-20 rounded-md border border-outline/50 object-contain"
-                          />
+                          <div className="mt-2 h-20 w-32 overflow-hidden rounded-md border border-outline/50">
+                            <ProgressiveImage
+                              src={imgUrl}
+                              alt={`Gambar soal ${qIdx + 1}`}
+                              className="h-full w-full object-contain"
+                            />
+                          </div>
                         )}
                         {qType === 'pg' && (
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">

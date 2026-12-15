@@ -788,15 +788,13 @@ html.dark ::selection { background: #1a3a60; color: var(--crs-text); }
         width: calc(100% - 76px) !important;
         margin-left: 76px !important;
     }
-    #learningProgressBar.dls-learning-progress-track {
-        left: 240px;
-        width: calc(100% - 240px);
-    }
+    #learningProgressBar.dls-learning-progress-track,
     #bottomNavBar.dls-sidebar-collapsed ~ #learningProgressBar.dls-learning-progress-track,
     .dls-sidebar-collapsed ~ * #learningProgressBar.dls-learning-progress-track,
     #learningProgressBar.dls-progress-sidebar-mini {
-        left: 76px !important;
-        width: calc(100% - 76px) !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
     }
 }
 

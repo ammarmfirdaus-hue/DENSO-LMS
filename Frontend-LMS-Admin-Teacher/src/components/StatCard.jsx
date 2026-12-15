@@ -79,20 +79,20 @@ export default function StatCard({
     <CardRoot
       {...(to ? { to } : {})}
       {...(onClick ? { onClick } : {})}
-      className={`dls-card-surface relative flex flex-col justify-between overflow-hidden rounded-xl p-5 sm:p-6 ${
+      className={`dls-card-surface relative flex flex-col justify-between overflow-hidden rounded-xl p-3.5 sm:p-5 lg:p-6 ${
         to || onClick ? 'dls-card-interactive cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : ''
       } ${className}`}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold uppercase tracking-[0.05em] text-muted">
+          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.05em] text-muted sm:text-xs">
             {label}
           </p>
           {loading ? (
-            <div className="mt-2.5 h-8 w-24 animate-pulse rounded-md bg-surface-container" />
+            <div className="mt-2 h-7 w-20 animate-pulse rounded-md bg-surface-container sm:mt-2.5 sm:h-8 sm:w-24" />
           ) : (
-            <div className="mt-2 flex flex-wrap items-baseline gap-2.5">
-              <p className="font-mono text-2xl font-bold tracking-tight text-on-surface sm:text-[1.75rem]">
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5 sm:mt-2 sm:gap-2.5">
+              <p className="font-mono text-xl font-bold tracking-tight text-on-surface sm:text-[1.75rem]">
                 {value}
               </p>
               {delta !== undefined && delta !== null && (

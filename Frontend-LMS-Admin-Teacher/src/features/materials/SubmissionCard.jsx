@@ -28,6 +28,7 @@ import {
 import Button from '../../components/Button';
 import SearchableSelect from '../../components/SearchableSelect';
 import StatusBadge from '../../components/StatusBadge';
+import ProgressiveImage from '../../components/ProgressiveImage';
 
 const STATUS_LABEL = {
   pending_admin: 'Menunggu admin',
@@ -131,11 +132,11 @@ function MediaCover({ item, onPreview }) {
         className={`group block bg-slate-900 text-left ${wrapClass}`}
         aria-label={`Buka pratinjau ${preview.platform}: ${item.title}`}
       >
-        <img
+        <ProgressiveImage
           src={preview.image}
           alt={`Thumbnail ${item.title}`}
-          loading="lazy"
           className="size-full object-cover transition duration-200 group-hover:scale-[1.02]"
+          skeletonClassName="bg-slate-800"
           onError={(event) => {
             event.currentTarget.style.display = 'none';
           }}

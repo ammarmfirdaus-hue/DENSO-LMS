@@ -57,7 +57,7 @@ export function resolveVideoEmbed(rawContent) {
   return null;
 }
 
-function resolveDirectVideoUrl(rawContent) {
+export function resolveDirectVideoUrl(rawContent) {
   const text = String(rawContent || '').replace(/<[^>]+>/g, ' ').trim();
   if (!text) return null;
   const urlMatch = text.match(/https?:\/\/[^\s"'<>]+/i);

@@ -86,7 +86,11 @@ export default function QuestionFormModal({
       const fd = new FormData();
       fd.append('image', webpFile, webpFile.name);
       const res = await api('/quizzes/images', { method: 'POST', body: fd });
-      setImagePath(res.imagePath);
+      const uploadedPath = res?.imagePath || res?.image_path || null;
+      if (!uploadedPath) {
+        throw new Error('Server tidak mengembalikan alamat gambar soal.');
+      }
+      setImagePath(uploadedPath);
     } catch (err) {
       showAlert.error('Gagal Unggah Gambar Soal', err.message || 'Pastikan format gambar JPG/PNG/WebP.');
     } finally {
@@ -344,9 +348,6 @@ export default function QuestionFormModal({
                 <span className="text-xs font-bold uppercase tracking-wider text-muted">
                   Gambar Pendukung (Opsional)
                 </span>
-                <span className="rounded bg-surface-lowest px-2 py-0.5 text-[10px] font-bold text-muted dark:bg-slate-900">
-                  Auto WebP
-                </span>
               </div>
 
               {resolvedImg ? (
@@ -373,6 +374,7 @@ export default function QuestionFormModal({
                     </label>
                     <button
                       type="button"
+                      data-dls-action-ignore="true"
                       onClick={() => setImagePath(null)}
                       className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-red-600 hover:underline"
                     >
@@ -386,7 +388,7 @@ export default function QuestionFormModal({
                     <ImagePlus className="size-5" />
                   </span>
                   <span className="text-xs font-semibold text-on-surface">
-                    {uploading ? 'Mengompresi & Mengunggah…' : 'Klik untuk pilih gambar soal'}
+                    {uploading ? 'Mengunggah gambar…' : 'Klik untuk pilih gambar soal'}
                   </span>
                   <span className="text-[11px] text-muted">JPG, PNG, GIF, atau WebP</span>
                   <input

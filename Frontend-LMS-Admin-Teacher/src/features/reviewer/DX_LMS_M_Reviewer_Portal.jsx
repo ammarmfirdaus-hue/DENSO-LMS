@@ -15,6 +15,7 @@ import {
   X
 } from 'lucide-react';
 import { api, fetchApi } from '../../api/client';
+import ProgressiveImage from '../../components/ProgressiveImage';
 import Pagination, { usePagination } from '../../components/Pagination';
 import StatusBadge from '../../components/StatusBadge';
 import SearchableSelect from '../../components/SearchableSelect';
@@ -304,7 +305,7 @@ export default function ReviewerPortalPage() {
     if (!fileUrl) {
       return <div className="grid min-h-32 place-items-center rounded-lg bg-surface-low text-sm text-muted">Memuat file materi…</div>;
     }
-    if (type === 'image') return <img src={fileUrl} alt={item.title} className="mx-auto max-h-[50vh] max-w-full rounded-lg object-contain" />;
+    if (type === 'image') return <div className="mx-auto max-h-[50vh] max-w-full overflow-hidden rounded-lg"><ProgressiveImage src={fileUrl} alt={item.title} className="mx-auto max-h-[50vh] max-w-full rounded-lg object-contain" /></div>;
     if (type === 'video') return <video src={fileUrl} controls className="max-h-[50vh] w-full rounded-lg bg-black" />;
     if (type === 'audio') return <audio src={fileUrl} controls className="w-full" />;
     if (type === 'pdf') return <iframe title={item.title} src={fileUrl} className="h-[55vh] w-full rounded-lg border border-outline" />;
@@ -398,12 +399,12 @@ export default function ReviewerPortalPage() {
         </div>
       </header>
 
-      <main className="w-full max-w-none flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
+      <main className="w-full max-w-none min-w-0 flex-1 space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6 lg:px-8 2xl:px-10">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-on-surface">Review Course, Sesi & Post Test</h1>
-            <p className="mt-1 text-sm text-muted">
-              Periksa kelayakan seluruh course (metadata, sesi materi, dan soal Post Test) sebelum dipublikasikan ke student.
+            <h1 className="text-xl font-bold tracking-tight text-on-surface sm:text-2xl">Review Course, Sesi & Post Test</h1>
+            <p className="mt-1 text-xs text-muted sm:text-sm">
+              Periksa kelayakan course, sesi materi, dan evaluasi sebelum dipublikasikan.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -682,7 +683,7 @@ export default function ReviewerPortalPage() {
                             <div className="rounded-lg border border-amber-200/80 bg-white p-3">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                                  {isPretest ? 'Soal Pretest' : 'Quiz Modul'} ({sessQuizQuestions.length} Soal · KKM {sessQuiz.passing_score ?? 75})
+                                  {isPretest ? 'Soal Pretest' : 'Quiz Modul'} ({sessQuizQuestions.length} Soal · KKM {sessQuiz.passing_score ?? 75} · Maks. Pelanggaran Fokus: {sessQuiz.max_tab_violations ?? 3}×)
                                 </p>
                                 <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
                                   Total Skor: {Number(sessQuizQuestions.reduce((s, item) => s + Number(item.points ?? 10), 0).toFixed(2))} / 100
@@ -739,7 +740,7 @@ export default function ReviewerPortalPage() {
                     </h3>
                     {quiz && (
                       <span className="text-xs font-semibold text-on-surface">
-                        KKM {quiz.passingScore ?? quiz.passing_score ?? 75} · {(quiz.questions || []).length} soal · Total Skor {Number((quiz.questions || []).reduce((s, item) => s + Number(item.points ?? 10), 0).toFixed(2))} / 100
+                        KKM {quiz.passingScore ?? quiz.passing_score ?? 75} · Maks. Pelanggaran Fokus: {quiz.maxTabViolations ?? quiz.max_tab_violations ?? 3}× · {(quiz.questions || []).length} soal · Total Skor {Number((quiz.questions || []).reduce((s, item) => s + Number(item.points ?? 10), 0).toFixed(2))} / 100
                       </span>
                     )}
                   </div>
@@ -758,11 +759,13 @@ export default function ReviewerPortalPage() {
                               </span>
                             </div>
                             {imgUrl && (
-                              <img
-                                src={imgUrl}
-                                alt={`Gambar soal ${qIdx + 1}`}
-                                className="mt-2 max-h-48 rounded-lg border border-outline/50 object-contain"
-                              />
+                              <div className="mt-2 max-h-48 max-w-md overflow-hidden rounded-lg border border-outline/50">
+                                <ProgressiveImage
+                                  src={imgUrl}
+                                  alt={`Gambar soal ${qIdx + 1}`}
+                                  className="max-h-48 w-full object-contain"
+                                />
+                              </div>
                             )}
                             <ul className="mt-2 grid gap-1 sm:grid-cols-2">
                               {(q.options || []).map((opt, oIdx) => {

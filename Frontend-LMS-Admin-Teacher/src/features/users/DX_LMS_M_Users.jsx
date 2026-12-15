@@ -717,7 +717,7 @@ export default function UsersPage() {
     setNotice('');
 
     try {
-      await api(`/reviewers/${encodeURIComponent(transferTarget.employee_npk)}/transfer`, {
+      await api(`/reviewers/${encodeURIComponent(transferTarget.employee_npk)}/transfer-review-tasks`, {
         method: 'POST',
         body: JSON.stringify({ targetReviewerNpk })
       });
@@ -915,11 +915,11 @@ export default function UsersPage() {
   ];
 
   return (
-    <div className="w-full max-w-none space-y-6">
+    <div className="w-full max-w-none min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Administrasi & Manajemen"
         title="Kelola Pengguna"
-        description="Kelola akun pengguna portal LMS (Student, Teacher, Admin) serta Reviewer HRD/Manajemen dalam satu halaman terpusat."
+        description="Akun Student, Teacher, Admin, dan Reviewer."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -974,7 +974,7 @@ export default function UsersPage() {
       />
 
       {/* 4 StatCards with Reviewer page visual style */}
-      <section aria-label="Ringkasan Pengguna" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Ringkasan Pengguna" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Total Pengguna"
           to="/users#users-list"
@@ -1702,7 +1702,7 @@ export default function UsersPage() {
                 />
                 <div>
                   <p className="text-sm font-semibold text-on-surface">Foto Profil Pengguna</p>
-                  <p className="text-xs text-muted">Format JPG, PNG, GIF, atau WebP (otomatis dikonversi ke WebP).</p>
+                  <p className="text-xs text-muted">Format JPG, PNG, GIF, atau WebP.</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">

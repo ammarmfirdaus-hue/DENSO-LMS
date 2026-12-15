@@ -30,6 +30,8 @@ const ROUTE_TITLES = [
   ['/enrollments', 'Persetujuan Course'],
   ['/roles', 'Role & Hak Akses'],
   ['/settings/api', 'Atur API'],
+  ['/settings/backup', 'Backup Data'],
+  ['/settings/backup/restore', 'Pemulihan Data'],
   ['/help', 'Pusat Panduan LMS']
 ];
 
@@ -87,9 +89,11 @@ export default function AppLayout({ user: initialUser, onLogout }) {
     return () => document.removeEventListener('mousedown', onOutside);
   }, []);
 
-  const pageTitle = pathname.startsWith('/courses/')
-    ? 'Detail Course'
-    : (ROUTE_TITLES.find(([prefix]) => prefix === pathname)?.[1] || 'Dashboard');
+  const pageTitle = pathname === '/courses/new' || pathname === '/courses/create'
+    ? 'Buat Course Baru'
+    : pathname.startsWith('/courses/')
+      ? 'Detail Course'
+      : (ROUTE_TITLES.find(([prefix]) => prefix === pathname)?.[1] || 'Dashboard');
 
   useEffect(() => {
     document.title = `${pageTitle} | DENSO LMS`;
@@ -283,9 +287,9 @@ export default function AppLayout({ user: initialUser, onLogout }) {
         badges={menuBadges}
       />
 
-      <div className={`min-h-screen flex flex-col transition-[padding] duration-200 ease-in-out ${desktopCollapsed ? 'lg:pl-16' : 'lg:pl-64'}`}>
+      <div className={`min-h-screen min-w-0 flex flex-col transition-[padding] duration-200 ease-in-out ${desktopCollapsed ? 'lg:pl-16' : 'lg:pl-64'}`}>
         {/* Sticky 64px Dark Frosted Application Header (design.md shell) */}
-        <header className="dls-shell-chrome sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/10 bg-[#10141a]/92 px-4 text-white backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="dls-shell-chrome sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#10141a]/92 px-3 text-white backdrop-blur-md sm:h-16 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -320,11 +324,11 @@ export default function AppLayout({ user: initialUser, onLogout }) {
               </button>
             )}
 
-            <div className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.07] px-2.5 py-1 text-[11px] font-medium text-white/85 sm:px-3 sm:py-1.5 sm:text-xs">
-              <Calendar className="hidden h-3.5 w-3.5 text-white/65 sm:block" aria-hidden="true" />
+            <div className="hidden items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.07] px-2.5 py-1 text-[11px] font-medium text-white/85 sm:inline-flex sm:px-3 sm:py-1.5 sm:text-xs">
+              <Calendar className="h-3.5 w-3.5 text-white/65" aria-hidden="true" />
               <span className="whitespace-nowrap">
                 {new Date().toLocaleDateString('id-ID', {
-                  weekday: 'long',
+                  weekday: 'short',
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric'
@@ -360,7 +364,7 @@ export default function AppLayout({ user: initialUser, onLogout }) {
         </header>
 
         {/* Workspace Container: Full-width fluid responsive layout across all resolutions */}
-        <main className="w-full max-w-none flex-1 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10 flex flex-col">
+        <main className="flex min-w-0 w-full max-w-none flex-1 flex-col px-3 py-4 sm:px-6 sm:py-6 lg:px-8 2xl:px-10">
           <GlobalSearchEnhancer />
           <Suspense fallback={<PageSkeleton />}>
             <Outlet context={user} />

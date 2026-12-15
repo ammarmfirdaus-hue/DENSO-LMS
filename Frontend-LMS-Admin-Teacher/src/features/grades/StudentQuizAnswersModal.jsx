@@ -9,12 +9,19 @@ import {
   Send,
   XCircle
 } from 'lucide-react';
-import { api, fetchApi } from '../../api/client';
+import { API_BASE, api, fetchApi } from '../../api/client';
 import Modal from '../../components/Modal';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
 import PdfCanvasViewer from '../materials/PdfCanvasViewer';
 import showAlert from '../../utils/alert';
+
+function resolveQuestionImageUrl(imagePath) {
+  if (!imagePath) return '';
+  if (/^https?:\/\//i.test(imagePath)) return imagePath;
+  const base = String(API_BASE || '').replace(/\/+$/, '');
+  return `${base}${imagePath.startsWith('/') ? imagePath : `/${imagePath}`}`;
+}
 
 /**
  * Merender file gambar ke elemen <canvas> secara responsif (mendukung zoom & anti-taint via Blob URL).
@@ -195,6 +202,7 @@ function StudentAnswerFilePreview({ answer }) {
 export default function StudentQuizAnswersModal({
   courseRow,
   canEditGrades,
+  initialAttemptId = null,
   onClose,
   onScoreSaved
 }) {
@@ -218,9 +226,11 @@ export default function StudentQuizAnswersModal({
       setData(res);
       const list = res.attempts || [];
       if (list.length) {
-        const first = list[0];
-        setSelectedAttemptId(first.attempt_id);
-        setFeedbackInput(first.grader_feedback || courseRow.grade_feedback || '');
+        const preferred =
+          (initialAttemptId && list.find((a) => Number(a.attempt_id) === Number(initialAttemptId))) ||
+          list[0];
+        setSelectedAttemptId(preferred.attempt_id);
+        setFeedbackInput(preferred.grader_feedback || courseRow.grade_feedback || '');
       } else {
         setSelectedAttemptId(null);
       }
@@ -233,7 +243,7 @@ export default function StudentQuizAnswersModal({
 
   useEffect(() => {
     if (courseRow) loadAttempts();
-  }, [courseRow?.student_npk, courseRow?.course_code]);
+  }, [courseRow?.student_npk, courseRow?.course_code, initialAttemptId]);
 
   const attempts = data?.attempts || [];
   const activeAttempt =
@@ -386,6 +396,11 @@ export default function StudentQuizAnswersModal({
                   >
                     <span>{typeTag}: {att.quiz_title}</span>
                     <span className="font-mono opacity-85">({att.score})</span>
+                    {att.is_auto_submit && (
+                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'}`}>
+                        Auto-Submit
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -407,6 +422,15 @@ export default function StudentQuizAnswersModal({
                     <StatusBadge
                       status={activeAttempt.score >= activeAttempt.passing_score ? 'completed' : 'draft'}
                       label={activeAttempt.score >= activeAttempt.passing_score ? 'Lulus KKM' : 'Belum Lulus / Perlu Koreksi'}
+                    />
+                    <StatusBadge
+                      status={activeAttempt.is_auto_submit ? 'rejected' : 'completed'}
+                      label={
+                        activeAttempt.is_auto_submit
+                          ? `Auto-Submit (${activeAttempt.violation_count || 0} Pelanggaran)`
+                          : 'Submit Normal'
+                      }
+                      dot
                     />
                   </div>
                   <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
@@ -439,6 +463,31 @@ export default function StudentQuizAnswersModal({
                     <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
                       Ujian ini memuat soal Essay / Upload File. Periksa jawaban di bawah lalu simpan skor akhir.
                     </p>
+                  )}
+                  {(activeAttempt.is_auto_submit || (activeAttempt.violation_logs || []).length > 0) && (
+                    <div className="mt-2 rounded-xl border border-red-200 bg-red-50/70 p-3 text-xs text-red-900 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">
+                      <p className="font-bold">
+                        {activeAttempt.is_auto_submit
+                          ? `Dikirim Otomatis (Auto-Submit) · ${activeAttempt.violation_count || 0} Pelanggaran (Batas maks. ${activeAttempt.max_tab_violations ?? 3}×)`
+                          : `Tercatat ${activeAttempt.violation_count || 0} Peringatan Pelanggaran Fokus`}
+                      </p>
+                      {(activeAttempt.violation_logs || []).length > 0 && (
+                        <ul className="mt-1.5 space-y-1 text-[11px] opacity-90">
+                          {activeAttempt.violation_logs.map((log, lIdx) => (
+                            <li key={lIdx} className="flex flex-wrap items-center justify-between gap-2">
+                              <span>
+                                #{log.count ?? lIdx + 1}: {log.reason || log.type}
+                              </span>
+                              {log.at && (
+                                <span className="font-mono text-[10.5px] opacity-80">
+                                  {new Date(log.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -528,6 +577,16 @@ export default function StudentQuizAnswersModal({
                             <p className="mt-1 text-sm font-semibold leading-relaxed text-on-surface">
                               {q.question_text}
                             </p>
+                            {q.image_path && (
+                              <div className="mt-2.5 overflow-hidden rounded-lg border border-outline/60 bg-white p-1.5 dark:border-slate-700 dark:bg-slate-950">
+                                <img
+                                  src={resolveQuestionImageUrl(q.image_path)}
+                                  alt={`Gambar soal ${idx + 1}`}
+                                  loading="lazy"
+                                  className="max-h-48 max-w-full rounded object-contain"
+                                />
+                              </div>
+                            )}
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -595,7 +654,13 @@ export default function StudentQuizAnswersModal({
 
                       <div className="mt-3.5 pl-0 sm:pl-10">
                         {q.question_type === 'pg' && (
-                          <div className="grid gap-2 sm:grid-cols-2">
+                          <div className="space-y-2">
+                            {ans.selectedIndex == null && (
+                              <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                                Student belum memilih jawaban untuk soal ini{activeAttempt.is_auto_submit ? ' (terhenti karena Auto-Submit)' : ''}.
+                              </p>
+                            )}
+                            <div className="grid gap-2 sm:grid-cols-2">
                             {(q.options || []).map((opt, oIdx) => {
                               const isSelected = ans.selectedIndex === oIdx;
                               const isCorrectOpt = Number(q.correct_option) === oIdx;
@@ -627,6 +692,7 @@ export default function StudentQuizAnswersModal({
                                 </div>
                               );
                             })}
+                            </div>
                           </div>
                         )}
 
@@ -637,7 +703,13 @@ export default function StudentQuizAnswersModal({
                                 Jawaban Student
                               </span>
                               <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-on-surface">
-                                {ans.text || <em className="text-muted">(Tidak ada jawaban)</em>}
+                                {ans.text || (
+                                  <em className="text-muted">
+                                    {activeAttempt.is_auto_submit
+                                      ? '(Tidak dijawab — Auto-Submit)'
+                                      : '(Tidak ada jawaban)'}
+                                  </em>
+                                )}
                               </p>
                             </div>
                             {q.answer_key && (

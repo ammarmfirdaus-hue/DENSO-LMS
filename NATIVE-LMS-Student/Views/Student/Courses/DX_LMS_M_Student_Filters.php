@@ -73,9 +73,9 @@ $courses = array_map(static function (array $course): array {
                 $isCompleted = ($course['status'] ?? '') === 'selesai';
             ?>
             <article class="filter-course-card course-card fd-card flex flex-col overflow-hidden" data-filters="<?= e(json_encode($course['filters'] ?? [], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP)) ?>" data-course-status="<?= e($course['status']) ?>" data-progress="<?= $progress ?>">
-                <a class="course-card-cover group relative flex items-center justify-center overflow-hidden" href="?route=/student/course/detail&id=<?= urlencode($course['public_id']) ?>" aria-label="Buka course <?= e($course['title']) ?>">
+                <a class="course-card-cover <?= !empty($course['thumbnail']) ? 'dls-lazy-host ' : '' ?>group relative flex items-center justify-center overflow-hidden" href="?route=/student/course/detail&id=<?= urlencode($course['public_id']) ?>" aria-label="Buka course <?= e($course['title']) ?>">
                     <?php if (!empty($course['thumbnail'])): ?>
-                    <img alt="<?= e($course['title']) ?>" class="w-full h-full object-cover" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" src="<?= e($course['thumbnail']) ?>">
+                    <img alt="<?= e($course['title']) ?>" class="dls-lazy-img w-full h-full object-cover" decoding="async" data-fallback-next="1" data-fallback-display="inline-flex" data-src="<?= e($course['thumbnail']) ?>">
                     <?php endif; ?>
                     <span class="fd-cover-icon-badge transition-transform duration-200 group-hover:scale-110" style="display:<?= empty($course['thumbnail']) ? 'inline-flex' : 'none' ?>">
                         <span class="material-symbols-outlined" style="font-size:32px; font-variation-settings: 'FILL' 1;"><?= e($courseIcon) ?></span>
@@ -212,7 +212,7 @@ $courses = array_map(static function (array $course): array {
                     const targetUrl = isCompleted ? `?route=/student/riwayat/detail&id=${encodeURIComponent(c.public_id || '')}` : `?route=/student/course/detail&id=${encodeURIComponent(c.public_id || '')}`;
 
                     const mediaHtml = c.thumbnail ?
-                        `<img alt="${c.title}" class="w-full h-full object-cover" src="${c.thumbnail}">` :
+                        `<img alt="${c.title}" class="dls-lazy-img w-full h-full object-cover" decoding="async" data-src="${c.thumbnail}">` :
                         `<div class="fd-cover-fallback">
                            <span class="fd-cover-icon-badge">
                                <span class="material-symbols-outlined" style="font-size: 32px; font-variation-settings: 'FILL' 1;">${icon}</span>

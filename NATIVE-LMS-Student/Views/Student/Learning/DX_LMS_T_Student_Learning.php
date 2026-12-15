@@ -190,13 +190,22 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
             animation: none !important;
             transform: none !important;
         }
-        #classroomStickyHeader {
+        #learningProgressBar.dls-learning-progress-track {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            width: 100% !important;
+            z-index: 9999 !important;
+            pointer-events: none;
+        }
+        #classroomHeaderWrap {
             position: sticky;
             top: 66px;
-            z-index: 32;
+            z-index: 38;
         }
         @media (min-width: 1024px) {
-            #classroomStickyHeader {
+            #classroomHeaderWrap {
                 top: 20px;
             }
         }
@@ -207,36 +216,56 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
             color: #ffffff !important;
         }
 
-        @media (min-width: 1024px) {
-            .learning-shell-inner.has-outline {
-                padding-right: 352px !important;
-            }
-            #curriculumSidebar {
-                position: fixed !important;
-                top: 28px !important;
-                right: 30px !important;
-                width: 320px !important;
-                max-height: calc(100vh - 56px) !important;
-                z-index: 35 !important;
-                display: flex;
-                flex-direction: column;
-            }
-            #curriculumSidebar.is-hidden-desktop {
-                display: none !important;
-            }
-            #curriculumSidebar .curriculum-scroll-body {
-                max-height: calc(100vh - 148px);
-                overflow-y: auto;
-            }
+        /* Curriculum Dropdown anchored right below #classroomStickyHeader */
+        #curriculumDropdown {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: 100%;
+            max-width: 440px;
+            z-index: 45;
+            display: none;
+            flex-direction: column;
+            border-radius: 14px;
+            border: 1px solid #e6e8ec;
+            background: #ffffff;
+            color: #1e2329;
+            box-shadow: 0 24px 56px -12px rgba(15, 23, 42, 0.22), 0 4px 18px rgba(15, 23, 42, 0.08);
+            overflow: hidden;
         }
-
-        @media (min-width: 1280px) {
-            .learning-shell-inner.has-outline {
-                padding-right: 372px !important;
-            }
-            #curriculumSidebar {
-                width: 340px !important;
-            }
+        #curriculumDropdown[data-open="true"] {
+            display: flex;
+            animation: dls-curr-drop 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        html.dark #curriculumDropdown {
+            border-color: rgba(51, 65, 85, 0.85);
+            background: #0f172a;
+            color: #f1f5f9;
+            box-shadow: 0 28px 60px -12px rgba(0, 0, 0, 0.62);
+        }
+        #curriculumDropdown .curriculum-scroll-body {
+            max-height: min(65vh, 480px);
+            overflow-y: auto;
+        }
+        #toggleCurriculumBtn[aria-expanded="true"] {
+            border-color: rgba(215, 25, 32, 0.45);
+            color: #dc2626;
+            background: #fff5f5;
+        }
+        html.dark #toggleCurriculumBtn[aria-expanded="true"] {
+            border-color: rgba(248, 113, 113, 0.45);
+            color: #fca5a5;
+            background: rgba(127, 29, 29, 0.3);
+        }
+        #toggleCurriculumBtn[aria-expanded="true"] #toggleCurriculumChevron {
+            transform: rotate(180deg);
+        }
+        @keyframes dls-curr-drop {
+            from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #curriculumDropdown[data-open="true"] { animation: none; }
         }
     </style>
 </head>
@@ -254,38 +283,128 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
 
-    <!-- Sticky Course Progress Track -->
-    <div id="learningProgressBar" class="dls-learning-progress-track fixed top-14 left-0 w-full lg:left-[240px] lg:w-[calc(100%-240px)] bg-slate-200/80 dark:bg-slate-800 h-1.5 z-30 transition-all duration-300">
+    <!-- Top Edge Course Progress Bar (paling atas layar) -->
+    <div id="learningProgressBar" class="dls-learning-progress-track fixed top-0 left-0 right-0 w-full bg-slate-200/80 dark:bg-slate-800 h-1 transition-all duration-300" style="z-index: 9999;">
         <div class="bg-[#DC2626] h-full rounded-r-full transition-all duration-500 ease-out shadow-[0_0_8px_rgba(220,38,38,0.45)]" style="width: <?= $courseProgressPct ?>%;"></div>
     </div>
 
     <!-- Main Classroom Area -->
     <main id="learningScrollMain" class="dls-main flex-1 w-full bg-[#F8FAFC] dark:bg-slate-950 relative flex flex-col transition-all duration-300 pt-[66px] pb-[92px] lg:pb-8">
-        <div id="learningShellInner" class="learning-shell-inner has-outline w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex-1 flex flex-col gap-5 pb-8">
+        <div id="learningShellInner" class="learning-shell-inner w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex-1 flex flex-col gap-5 pb-8">
 
-            <!-- Classroom Sub-Header: Sticky Breadcrumb + Mode Fokus Toggle -->
-            <div id="classroomStickyHeader" class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 shadow-sm">
-                <nav aria-label="Breadcrumb Materi" class="flex flex-wrap items-center gap-1.5 text-[12.5px] font-medium text-slate-600 dark:text-slate-400 min-w-0">
-                    <a href="<?= e($back_url) ?>" class="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200 hover:text-[#DC2626] transition truncate max-w-[220px] sm:max-w-xs">
-                        <span class="material-symbols-outlined text-[16px]">menu_book</span>
-                        <span class="truncate"><?= e((string) ($course['title'] ?? 'Course')) ?></span>
-                    </a>
-                    <span class="text-slate-400" aria-hidden="true">&rsaquo;</span>
-                    <span class="truncate max-w-[180px] sm:max-w-xs">Sesi <?= (int) ($sessionNumber ?? 1) ?>: <?= e((string) ($session['title'] ?? 'Sesi')) ?></span>
-                    <span class="text-slate-400" aria-hidden="true">&rsaquo;</span>
-                    <span class="font-semibold text-[#DC2626] truncate max-w-[220px] sm:max-w-sm"><?= e((string) ($material['title'] ?? 'Materi')) ?></span>
-                </nav>
+            <!-- Classroom Sub-Header: Sticky Breadcrumb + Dropdown Daftar Materi -->
+            <div id="classroomHeaderWrap" class="mt-4">
+                <div id="classroomStickyHeader" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 shadow-sm">
+                    <nav aria-label="Breadcrumb Materi" class="flex flex-wrap items-center gap-1.5 text-[12.5px] font-medium text-slate-600 dark:text-slate-400 min-w-0">
+                        <a href="<?= e($back_url) ?>" class="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200 hover:text-[#DC2626] transition truncate max-w-[220px] sm:max-w-xs">
+                            <span class="material-symbols-outlined text-[16px]">menu_book</span>
+                            <span class="truncate"><?= e((string) ($course['title'] ?? 'Course')) ?></span>
+                        </a>
+                        <span class="text-slate-400" aria-hidden="true">&rsaquo;</span>
+                        <span class="truncate max-w-[180px] sm:max-w-xs">Sesi <?= (int) ($sessionNumber ?? 1) ?>: <?= e((string) ($session['title'] ?? 'Sesi')) ?></span>
+                        <span class="text-slate-400" aria-hidden="true">&rsaquo;</span>
+                        <span class="font-semibold text-[#DC2626] truncate max-w-[220px] sm:max-w-sm"><?= e((string) ($material['title'] ?? 'Materi')) ?></span>
+                    </nav>
 
-                <div class="flex items-center gap-2 shrink-0">
-                    <div class="hidden sm:flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-1 text-[12px] font-semibold text-slate-700 dark:text-slate-300">
-                        <span class="text-[#DC2626] font-bold"><?= $courseProgressPct ?>%</span>
-                        <span>Progres Course</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <div class="hidden sm:flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-1 text-[12px] font-semibold text-slate-700 dark:text-slate-300">
+                            <span class="text-[#DC2626] font-bold"><?= $courseProgressPct ?>%</span>
+                            <span>Progres Course</span>
+                        </div>
+                        <button type="button"
+                                id="toggleCurriculumBtn"
+                                data-dls-action-ignore="true"
+                                aria-expanded="false"
+                                aria-controls="curriculumDropdown"
+                                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-1.5 text-[12px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#DC2626]/50 hover:text-[#DC2626] transition cursor-pointer">
+                            <span class="material-symbols-outlined text-[16px]" id="toggleCurriculumIcon">format_list_bulleted</span>
+                            <span id="toggleCurriculumLabel">Daftar Materi</span>
+                            <span class="material-symbols-outlined text-[16px] transition-transform duration-150" id="toggleCurriculumChevron">expand_more</span>
+                        </button>
                     </div>
-                    <button type="button" id="toggleCurriculumBtn" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-[12px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#DC2626]/50 hover:text-[#DC2626] transition cursor-pointer">
-                        <span class="material-symbols-outlined text-[16px]" id="toggleCurriculumIcon">dock_to_left</span>
-                        <span id="toggleCurriculumLabel">Daftar Materi</span>
-                    </button>
                 </div>
+
+                <!-- Dropdown Daftar Materi Course (tepat di bawah header breadcrumb) -->
+                <aside id="curriculumDropdown" data-open="false" aria-label="Daftar Materi Course">
+                    <div class="border-b border-slate-200/80 dark:border-slate-800 px-4 py-3.5 bg-slate-50/70 dark:bg-slate-800/50">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="text-[13.5px] font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <span class="material-symbols-outlined text-[18px] text-[#DC2626]">format_list_bulleted</span>
+                                <span>Daftar Materi Course</span>
+                            </h2>
+                            <span class="rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-300">
+                                <?= $completedModulesCount ?> / <?= $totalModulesCount ?> Modul
+                            </span>
+                        </div>
+                        <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                            <div class="h-full rounded-full bg-emerald-500 transition-all duration-500" style="width: <?= $courseProgressPct ?>%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="curriculum-scroll-body content-scroll divide-y divide-slate-100 dark:divide-slate-800">
+                        <?php foreach ($courseSessions as $sIdx => $outlineSession): ?>
+                        <?php
+                        $isCurrentSession = (string) ($outlineSession['id'] ?? '') === (string) ($session['id'] ?? '');
+                        $sessionMats = is_array($outlineSession['materials'] ?? null) ? $outlineSession['materials'] : [];
+                        ?>
+                        <details <?= $isCurrentSession ? 'open' : '' ?> class="group">
+                            <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 select-none">
+                                <div class="min-w-0">
+                                    <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Sesi <?= $sIdx + 1 ?></p>
+                                    <p class="text-[13px] font-semibold text-slate-800 dark:text-slate-200 truncate"><?= e((string) ($outlineSession['title'] ?? 'Sesi')) ?></p>
+                                </div>
+                                <span class="material-symbols-outlined text-[18px] text-slate-400 transition-transform group-open:rotate-180">expand_more</span>
+                            </summary>
+
+                            <div class="pb-2 space-y-1 px-2">
+                                <?php foreach ($sessionMats as $mIdx => $outlineMat): ?>
+                                <?php
+                                $matStatus = (string) ($outlineMat['status'] ?? 'belum_dimulai');
+                                $isCurrentMat = $isCurrentSession && ((int) $mIdx === (int) $materialIndex);
+                                $isLockedMat = $matStatus === 'terkunci';
+                                $isDoneMat = $matStatus === 'selesai';
+                                $matMin = max(0, (int) ($outlineMat['min_read_minutes'] ?? 1));
+                                $matUrl = '?route=/student/learning&id=' . rawurlencode((string) $coursePublicId)
+                                    . '&session_id=' . rawurlencode(publicSessionId((string) ($outlineSession['id'] ?? '')))
+                                    . '&material_index=' . (int) $mIdx;
+                                $matIcon = match (strtolower((string) ($outlineMat['type'] ?? 'text'))) {
+                                    'video' => 'play_circle',
+                                    'pdf' => 'picture_as_pdf',
+                                    'image' => 'image',
+                                    'audio' => 'headphones',
+                                    'link' => 'link',
+                                    default => 'article',
+                                };
+                                ?>
+                                <?php if ($isLockedMat): ?>
+                                <div aria-disabled="true" class="flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-[12.5px] text-slate-400 opacity-60 cursor-not-allowed">
+                                    <span class="material-symbols-outlined text-[16px] mt-0.5 shrink-0">lock</span>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate font-medium"><?= e((string) ($outlineMat['title'] ?? 'Materi')) ?></p>
+                                        <?php if ($matMin > 0): ?><p class="text-[11px] text-slate-400"><?= $matMin ?> mnt</p><?php endif; ?>
+                                    </div>
+                                </div>
+                                <?php else: ?>
+                                <a href="<?= e($matUrl) ?>" class="flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-[12.5px] transition <?= $isCurrentMat ? 'bg-red-50/90 dark:bg-red-950/40 text-[#DC2626] font-semibold border-l-4 border-[#DC2626]' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60' ?>">
+                                    <?php if ($isDoneMat): ?>
+                                    <span class="material-symbols-outlined text-[16px] text-emerald-600 mt-0.5 shrink-0" style="font-variation-settings:'FILL' 1;">check_circle</span>
+                                    <?php else: ?>
+                                    <span class="material-symbols-outlined text-[16px] <?= $isCurrentMat ? 'text-[#DC2626]' : 'text-slate-400' ?> mt-0.5 shrink-0"><?= $matIcon ?></span>
+                                    <?php endif; ?>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="line-clamp-2 leading-snug"><?= e((string) ($outlineMat['title'] ?? 'Materi')) ?></p>
+                                        <?php if ($matMin > 0): ?>
+                                        <p class="mt-0.5 text-[11px] <?= $isCurrentMat ? 'text-red-700/80 dark:text-red-300/80' : 'text-slate-500 dark:text-slate-400' ?>"><?= $matMin ?> menit baca</p>
+                                        <?php endif; ?>
+                                    </div>
+                                </a>
+                                <?php endif; ?>
+                                <?php endforeach; ?>
+                            </div>
+                        </details>
+                        <?php endforeach; ?>
+                    </div>
+                </aside>
             </div>
 
             <?php if (!empty($completionError)): ?>
@@ -328,14 +447,6 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                             <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3 py-1 text-[12px] font-bold text-emerald-700 dark:text-emerald-300">
                                 <span class="material-symbols-outlined text-[15px]" style="font-variation-settings:'FILL' 1;">verified</span>
                                 <span>Materi Selesai</span>
-                            </span>
-                            <?php elseif ($needsTimerGate): ?>
-                            <span id="timerCompactPill" class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold <?= $timerAlreadySatisfied ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300' ?>">
-                                <span id="timerStatusIcon" class="material-symbols-outlined text-[15px]"><?= $timerAlreadySatisfied ? 'check_circle' : 'timer' ?></span>
-                                <span id="timerBadgeLabel"><?= $timerAlreadySatisfied ? 'Waktu Terpenuhi' : 'Sisa' ?></span>
-                                <span id="timerCountdownDisplay" class="font-mono tabular-nums <?= $timerAlreadySatisfied ? 'hidden' : 'text-[#DC2626]' ?>">
-                                    <?= $formatSeconds($initialRemainingSeconds) ?>
-                                </span>
                             </span>
                             <?php endif; ?>
                         </div>
@@ -403,7 +514,7 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                         </div>
                         <div class="p-3 sm:p-5 bg-slate-100 dark:bg-slate-950/60">
                             <?php if ($materialUrl !== ''): ?>
-                            <iframe src="<?= e($materialUrl) ?>#toolbar=1&navpanes=0&view=FitH" title="Pratinjau PDF: <?= e($material['title']) ?>" class="w-full h-[74vh] min-h-[520px] rounded-xl bg-white shadow-xs border border-slate-200 dark:border-slate-800" loading="lazy">
+                            <iframe src="<?= e($materialUrl) ?>#toolbar=0&navpanes=0&scrollbar=1&view=FitH" title="Pratinjau PDF: <?= e($material['title']) ?>" class="w-full h-[74vh] min-h-[520px] rounded-xl bg-white shadow-xs border border-slate-200 dark:border-slate-800" loading="lazy">
                                 Browser tidak dapat menampilkan PDF. <a href="<?= e($materialUrl) ?>">Unduh PDF</a>.
                             </iframe>
                             <?php else: ?>
@@ -422,7 +533,7 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                     <section class="overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-xs">
                         <?php if ($materialUrl !== ''): ?>
                         <figure class="rounded-xl bg-slate-50 dark:bg-slate-950 p-3 border border-slate-200/60 dark:border-slate-800">
-                            <img src="<?= e($materialUrl) ?>" loading="lazy" decoding="async" class="mx-auto max-h-[76vh] w-full rounded-lg object-contain" alt="<?= e($materialFilename ?: $material['title']) ?>">
+                            <img data-src="<?= e($materialUrl) ?>" decoding="async" class="dls-lazy-img mx-auto max-h-[76vh] w-full rounded-lg object-contain" alt="<?= e($materialFilename ?: $material['title']) ?>">
                         </figure>
                         <?php else: ?>
                         <div class="flex min-h-[260px] flex-col items-center justify-center text-center p-6">
@@ -511,7 +622,7 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                             <p class="whitespace-pre-line text-[15.5px] leading-[1.78] text-slate-700 dark:text-slate-300"><?= e($blockContent) ?></p>
                             <?php endif; ?>
                             <?php elseif ($blockType === 'image' && $blockUrl !== ''): ?>
-                            <figure><img src="<?= e($blockUrl) ?>" loading="lazy" decoding="async" alt="<?= e($block['caption'] ?? 'Gambar materi') ?>" class="mx-auto max-h-[70vh] w-full rounded-xl object-contain"><figcaption class="mt-2 text-center text-sm text-slate-500"><?= e($block['caption'] ?? '') ?></figcaption></figure>
+                            <figure><img data-src="<?= e($blockUrl) ?>" decoding="async" alt="<?= e($block['caption'] ?? 'Gambar materi') ?>" class="dls-lazy-img mx-auto max-h-[70vh] w-full rounded-xl object-contain"><figcaption class="mt-2 text-center text-sm text-slate-500"><?= e($block['caption'] ?? '') ?></figcaption></figure>
                             <?php elseif ($blockType === 'video_embed' && $blockUrl !== ''): ?>
                             <?php $blockHost = strtolower((string) ($blockParts['host'] ?? '')); ?>
                             <?php if (in_array($blockHost, $trustedVideoHosts, true) && strtolower((string) ($blockParts['scheme'] ?? '')) === 'https'): ?>
@@ -585,11 +696,15 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                                 && (int) ($sessionQuizObj['question_count'] ?? 0) > 0
                                 && ($sessionQuizObj['status'] ?? '') !== 'selesai'
                                 && (int) ($sessionQuizObj['quiz_id'] ?? 0) > 0;
+                            $evalModalType = (($session['session_category'] ?? '') === 'pretest') ? 'Pretest' : 'Quiz Modul';
                             $ctaNextUrl = $hasPendingModuleQuiz
                                 ? ('?route=/student/quiz&id=' . rawurlencode((string) $coursePublicId) . '&type=quiz&quiz_id=' . (int) $sessionQuizObj['quiz_id'])
                                 : $nextUrl;
+                            $evalDataAttrs = $hasPendingModuleQuiz
+                                ? ' data-eval-start-link="true" data-eval-type="' . e($evalModalType) . '" data-max-warnings="' . (int) ($sessionQuizObj['max_tab_violations'] ?? 3) . '"'
+                                : '';
                             ?>
-                            <a id="nextLessonLink" href="<?= e($ctaNextUrl) ?>" class="dls-solid-red-btn inline-flex items-center gap-2 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] px-5 py-2.5 text-[13.5px] font-semibold text-white transition shadow-xs">
+                            <a id="nextLessonLink" href="<?= e($ctaNextUrl) ?>"<?= $evalDataAttrs ?> class="dls-solid-red-btn inline-flex items-center gap-2 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] px-5 py-2.5 text-[13.5px] font-semibold text-white transition shadow-xs">
                                 <?php if ($hasPendingModuleQuiz): ?>
                                 <span>Lanjut ke Quiz Modul</span>
                                 <span class="material-symbols-outlined text-[18px]">quiz</span>
@@ -597,11 +712,8 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                                 <?php if ($isCompleted): ?>
                                 <span>Kembali ke Riwayat</span>
                                 <span class="material-symbols-outlined text-[18px]">history</span>
-                                <?php elseif (!empty($isLiveCourse)): ?>
-                                <span>Lanjut ke Post Test</span>
-                                <span class="material-symbols-outlined text-[18px]">quiz</span>
                                 <?php else: ?>
-                                <span>Kembali ke Course</span>
+                                <span>Kembali ke Detail Course</span>
                                 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
                                 <?php endif; ?>
                                 <?php elseif (!empty($isNextDifferentModule)): ?>
@@ -616,88 +728,6 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                         </div>
                     </div>
                 </div>
-
-                <!-- RIGHT SIDEBAR: Curriculum Outline (Fixed on Desktop during Scroll) -->
-                <aside id="curriculumSidebar" class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-                    <div class="border-b border-slate-200/80 dark:border-slate-800 px-4 py-3.5 bg-slate-50/70 dark:bg-slate-800/50">
-                        <div class="flex items-center justify-between gap-2">
-                            <h2 class="text-[13.5px] font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                <span class="material-symbols-outlined text-[18px] text-[#DC2626]">format_list_bulleted</span>
-                                <span>Daftar Materi Course</span>
-                            </h2>
-                            <span class="rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-300">
-                                <?= $completedModulesCount ?> / <?= $totalModulesCount ?> Modul
-                            </span>
-                        </div>
-                        <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                            <div class="h-full rounded-full bg-emerald-500 transition-all duration-500" style="width: <?= $courseProgressPct ?>%;"></div>
-                        </div>
-                    </div>
-
-                    <div class="curriculum-scroll-body max-h-[65vh] overflow-y-auto content-scroll divide-y divide-slate-100 dark:divide-slate-800">
-                        <?php foreach ($courseSessions as $sIdx => $outlineSession): ?>
-                        <?php
-                        $isCurrentSession = (string) ($outlineSession['id'] ?? '') === (string) ($session['id'] ?? '');
-                        $sessionMats = is_array($outlineSession['materials'] ?? null) ? $outlineSession['materials'] : [];
-                        ?>
-                        <details <?= $isCurrentSession ? 'open' : '' ?> class="group">
-                            <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 select-none">
-                                <div class="min-w-0">
-                                    <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Sesi <?= $sIdx + 1 ?></p>
-                                    <p class="text-[13px] font-semibold text-slate-800 dark:text-slate-200 truncate"><?= e((string) ($outlineSession['title'] ?? 'Sesi')) ?></p>
-                                </div>
-                                <span class="material-symbols-outlined text-[18px] text-slate-400 transition-transform group-open:rotate-180">expand_more</span>
-                            </summary>
-
-                            <div class="pb-2 space-y-1 px-2">
-                                <?php foreach ($sessionMats as $mIdx => $outlineMat): ?>
-                                <?php
-                                $matStatus = (string) ($outlineMat['status'] ?? 'belum_dimulai');
-                                $isCurrentMat = $isCurrentSession && ((int) $mIdx === (int) $materialIndex);
-                                $isLockedMat = $matStatus === 'terkunci';
-                                $isDoneMat = $matStatus === 'selesai';
-                                $matMin = max(0, (int) ($outlineMat['min_read_minutes'] ?? 1));
-                                $matUrl = '?route=/student/learning&id=' . rawurlencode((string) $coursePublicId)
-                                    . '&session_id=' . rawurlencode(publicSessionId((string) ($outlineSession['id'] ?? '')))
-                                    . '&material_index=' . (int) $mIdx;
-                                $matIcon = match (strtolower((string) ($outlineMat['type'] ?? 'text'))) {
-                                    'video' => 'play_circle',
-                                    'pdf' => 'picture_as_pdf',
-                                    'image' => 'image',
-                                    'audio' => 'headphones',
-                                    'link' => 'link',
-                                    default => 'article',
-                                };
-                                ?>
-                                <?php if ($isLockedMat): ?>
-                                <div aria-disabled="true" class="flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-[12.5px] text-slate-400 opacity-60 cursor-not-allowed">
-                                    <span class="material-symbols-outlined text-[16px] mt-0.5 shrink-0">lock</span>
-                                    <div class="min-w-0 flex-1">
-                                        <p class="truncate font-medium"><?= e((string) ($outlineMat['title'] ?? 'Materi')) ?></p>
-                                        <?php if ($matMin > 0): ?><p class="text-[11px] text-slate-400"><?= $matMin ?> mnt</p><?php endif; ?>
-                                    </div>
-                                </div>
-                                <?php else: ?>
-                                <a href="<?= e($matUrl) ?>" class="flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-[12.5px] transition <?= $isCurrentMat ? 'bg-red-50/90 dark:bg-red-950/40 text-[#DC2626] font-semibold border-l-4 border-[#DC2626]' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60' ?>">
-                                    <?php if ($isDoneMat): ?>
-                                    <span class="material-symbols-outlined text-[16px] text-emerald-600 mt-0.5 shrink-0" style="font-variation-settings:'FILL' 1;">check_circle</span>
-                                    <?php else: ?>
-                                    <span class="material-symbols-outlined text-[16px] <?= $isCurrentMat ? 'text-[#DC2626]' : 'text-slate-400' ?> mt-0.5 shrink-0"><?= $matIcon ?></span>
-                                    <?php endif; ?>
-                                    <div class="min-w-0 flex-1">
-                                        <p class="line-clamp-2 leading-snug"><?= e((string) ($outlineMat['title'] ?? 'Materi')) ?></p>
-                                        <?php if ($matMin > 0): ?>
-                                        <p class="mt-0.5 text-[11px] <?= $isCurrentMat ? 'text-red-700/80 dark:text-red-300/80' : 'text-slate-500 dark:text-slate-400' ?>"><?= $matMin ?> menit baca</p>
-                                        <?php endif; ?>
-                                    </div>
-                                </a>
-                                <?php endif; ?>
-                                <?php endforeach; ?>
-                            </div>
-                        </details>
-                        <?php endforeach; ?>
-                    </div>
-                </aside>
             </div>
 
         </div>
@@ -714,58 +744,65 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
     <script>
         (function() {
             var toggleBtn = document.getElementById('toggleCurriculumBtn');
-            var sidebar = document.getElementById('curriculumSidebar');
-            var shellInner = document.getElementById('learningShellInner');
+            var dropdown = document.getElementById('curriculumDropdown');
+            var headerWrap = document.getElementById('classroomHeaderWrap');
             var toggleLabel = document.getElementById('toggleCurriculumLabel');
-            var STORAGE_KEY_FOCUS = 'dls_learning_focus_mode';
 
-            function applyFocusMode(hidden) {
-                if (!sidebar || !shellInner) return;
-                if (hidden) {
-                    sidebar.classList.add('hidden', 'is-hidden-desktop');
-                    shellInner.classList.remove('has-outline');
-                    if (toggleLabel) toggleLabel.textContent = 'Tampilkan Daftar';
-                } else {
-                    sidebar.classList.remove('hidden', 'is-hidden-desktop');
-                    shellInner.classList.add('has-outline');
-                    if (toggleLabel) toggleLabel.textContent = 'Sembunyikan Daftar';
-                }
+            function setDropdownOpen(isOpen) {
+                if (!dropdown || !toggleBtn) return;
+                dropdown.setAttribute('data-open', isOpen ? 'true' : 'false');
+                toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                if (toggleLabel) toggleLabel.textContent = isOpen ? 'Tutup Daftar' : 'Daftar Materi';
             }
 
-            try {
-                if (localStorage.getItem(STORAGE_KEY_FOCUS) === '1' && window.innerWidth >= 1024) {
-                    applyFocusMode(true);
-                } else if (toggleLabel) {
-                    toggleLabel.textContent = window.innerWidth >= 1024 ? 'Sembunyikan Daftar' : 'Daftar Materi';
-                }
-            } catch (_) {}
+            if (toggleBtn && dropdown) {
+                toggleBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    var currentlyOpen = dropdown.getAttribute('data-open') === 'true';
+                    setDropdownOpen(!currentlyOpen);
+                });
 
-            if (toggleBtn && sidebar) {
-                toggleBtn.addEventListener('click', function() {
-                    var willHide = !sidebar.classList.contains('hidden');
-                    applyFocusMode(willHide);
-                    try { localStorage.setItem(STORAGE_KEY_FOCUS, willHide ? '1' : '0'); } catch (_) {}
+                document.addEventListener('click', function(e) {
+                    if (dropdown.getAttribute('data-open') !== 'true') return;
+                    if (headerWrap && headerWrap.contains(e.target)) return;
+                    setDropdownOpen(false);
+                });
+
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape' && dropdown.getAttribute('data-open') === 'true') {
+                        setDropdownOpen(false);
+                        toggleBtn.focus();
+                    }
                 });
             }
 
             <?php if ($needsTimerGate): ?>
             var requiredSeconds = <?= (int) $requiredSeconds ?>;
-            var baseSeconds = <?= (int) $initialReadingSeconds ?>;
-            var sessionStartedMs = Date.now();
+            var activeSeconds = <?= (int) $initialReadingSeconds ?>;
             var completedSent = false;
             var csrfToken = <?= json_encode(csrfToken(), JSON_UNESCAPED_UNICODE) ?>;
             var coursePublicId = <?= json_encode((string) $coursePublicId, JSON_UNESCAPED_UNICODE) ?>;
             var materialId = <?= (int) ($material['material_id'] ?? 0) ?>;
             var heartbeatUrl = '?route=/student/learning/heartbeat';
 
-            var timerCompactPill = document.getElementById('timerCompactPill');
-            var statusIcon = document.getElementById('timerStatusIcon');
-            var badgeLabel = document.getElementById('timerBadgeLabel');
-            var countdownEl = document.getElementById('timerCountdownDisplay');
             var submitBtn = document.getElementById('markCompleteBtn');
             var submitIcon = document.getElementById('markCompleteIcon');
             var submitLabel = document.getElementById('markCompleteLabel');
             var isSubmitting = false;
+            var isPaused = false;
+            var lastTickAt = Date.now();
+            var activeHeartbeatCounter = 0;
+
+            function isPageCurrentlyActive() {
+                if (document.hidden || document.visibilityState === 'hidden') return false;
+                if (typeof document.hasFocus === 'function' && !document.hasFocus()) {
+                    // Tetap aktif jika fokus hanya berpindah ke iframe PDF/Video di dalam halaman materi yang sama
+                    var activeTag = document.activeElement && document.activeElement.tagName;
+                    if (activeTag === 'IFRAME') return true;
+                    return false;
+                }
+                return true;
+            }
 
             function fmt(total) {
                 total = Math.max(0, Math.floor(total));
@@ -775,27 +812,28 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
             }
 
             function currentElapsed() {
-                return baseSeconds + Math.max(0, Math.floor((Date.now() - sessionStartedMs) / 1000));
+                return Math.max(0, Math.floor(activeSeconds));
             }
 
-            function buildHeartbeatPayload(pauseFlag) {
+            function buildHeartbeatPayload(pauseFlag, resumeFlag) {
                 var fd = new FormData();
                 fd.append('_csrf', csrfToken);
                 fd.append('course_id', coursePublicId);
                 fd.append('material_id', String(materialId));
                 fd.append('pause', pauseFlag ? '1' : '0');
+                if (resumeFlag) fd.append('resume', '1');
                 return fd;
             }
 
-            function syncHeartbeat(pauseFlag) {
+            function syncHeartbeat(pauseFlag, resumeFlag) {
                 if (materialId < 1 || isSubmitting) return;
                 if (pauseFlag && navigator.sendBeacon) {
-                    navigator.sendBeacon(heartbeatUrl, buildHeartbeatPayload(true));
+                    navigator.sendBeacon(heartbeatUrl, buildHeartbeatPayload(true, false));
                     return;
                 }
                 fetch(heartbeatUrl, {
                     method: 'POST',
-                    body: buildHeartbeatPayload(Boolean(pauseFlag)),
+                    body: buildHeartbeatPayload(Boolean(pauseFlag), Boolean(resumeFlag)),
                     credentials: 'same-origin',
                     keepalive: Boolean(pauseFlag)
                 })
@@ -807,9 +845,9 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                         }
                         if (data && data.ok && typeof data.reading_seconds === 'number') {
                             var serverSecs = data.reading_seconds;
-                            if (serverSecs > currentElapsed()) {
-                                baseSeconds = serverSecs;
-                                sessionStartedMs = Date.now();
+                            if (serverSecs > activeSeconds) {
+                                activeSeconds = serverSecs;
+                                updateRemainingDisplay();
                             }
                         }
                     })
@@ -817,14 +855,6 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
             }
 
             function unlockCompletionUi() {
-                if (timerCompactPill) {
-                    timerCompactPill.className = 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300';
-                }
-                if (statusIcon) {
-                    statusIcon.textContent = 'check_circle';
-                }
-                if (badgeLabel) badgeLabel.textContent = 'Waktu Terpenuhi';
-                if (countdownEl) countdownEl.classList.add('hidden');
                 if (submitBtn) {
                     submitBtn.disabled = false;
                     submitBtn.className = 'inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] font-semibold text-white transition shadow-xs bg-[#DC2626] hover:bg-[#B91C1C] cursor-pointer';
@@ -833,43 +863,119 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                 if (submitLabel) submitLabel.textContent = 'Tandai Selesai';
             }
 
-            function renderTick() {
-                var elapsed = currentElapsed();
-                var remaining = Math.max(0, requiredSeconds - elapsed);
-
+            function updateRemainingDisplay() {
+                var remaining = Math.max(0, requiredSeconds - currentElapsed());
                 if (remaining <= 0) {
                     unlockCompletionUi();
                     if (!completedSent) {
                         completedSent = true;
-                        syncHeartbeat(false);
+                        syncHeartbeat(false, false);
                     }
                     return false;
                 }
-
                 var formatted = fmt(remaining);
-                if (countdownEl) countdownEl.textContent = formatted;
-                if (submitLabel) submitLabel.textContent = 'Tunggu (' + formatted + ')';
+                if (submitLabel) {
+                    submitLabel.textContent = (isPaused ? 'Dijeda (' : 'Tunggu (') + formatted + ')';
+                }
                 return true;
             }
 
-            if (renderTick()) {
-                var tickTimer = window.setInterval(function() {
-                    if (!renderTick()) {
-                        window.clearInterval(tickTimer);
-                    }
-                }, 1000);
-
-                var heartbeatTimer = window.setInterval(function() {
-                    if (currentElapsed() < requiredSeconds + 5) {
-                        syncHeartbeat(false);
-                    } else {
-                        window.clearInterval(heartbeatTimer);
-                    }
-                }, 5000);
+            function pauseReadingTimer() {
+                if (completedSent || isSubmitting) return;
+                if (!isPaused) {
+                    isPaused = true;
+                    updateRemainingDisplay();
+                    syncHeartbeat(true, false);
+                }
             }
 
+            function resumeReadingTimer() {
+                if (completedSent || isSubmitting) return;
+                if (!isPageCurrentlyActive()) return;
+                if (isPaused) {
+                    isPaused = false;
+                    lastTickAt = Date.now();
+                    activeHeartbeatCounter = 0;
+                    updateRemainingDisplay();
+                    syncHeartbeat(false, true);
+                }
+            }
+
+            isPaused = !isPageCurrentlyActive();
+            if (updateRemainingDisplay()) {
+                var tickTimer = window.setInterval(function() {
+                    if (!isPageCurrentlyActive()) {
+                        pauseReadingTimer();
+                        return;
+                    }
+                    if (isPaused) {
+                        resumeReadingTimer();
+                        return;
+                    }
+                    var now = Date.now();
+                    var step = Math.min(2, Math.max(0, Math.floor((now - lastTickAt) / 1000)));
+                    if (step > 0) {
+                        activeSeconds += step;
+                        lastTickAt = now;
+                        activeHeartbeatCounter += step;
+                    }
+                    if (!updateRemainingDisplay()) {
+                        window.clearInterval(tickTimer);
+                        return;
+                    }
+                    if (activeHeartbeatCounter >= 5) {
+                        activeHeartbeatCounter = 0;
+                        syncHeartbeat(false, false);
+                    }
+                }, 1000);
+            }
+
+            document.addEventListener('visibilitychange', function() {
+                if (document.hidden || document.visibilityState === 'hidden') {
+                    pauseReadingTimer();
+                } else if (isPageCurrentlyActive()) {
+                    resumeReadingTimer();
+                }
+            });
+
+            window.addEventListener('blur', function() {
+                // Tunda satu frame agar document.activeElement sempat terbarui jika pengguna klik iframe PDF/Video
+                window.setTimeout(function() {
+                    if (!isPageCurrentlyActive()) {
+                        pauseReadingTimer();
+                    }
+                }, 0);
+            });
+
+            window.addEventListener('focus', function() {
+                if (isPageCurrentlyActive()) {
+                    resumeReadingTimer();
+                }
+            });
+
             window.addEventListener('pagehide', function() {
-                syncHeartbeat(true);
+                pauseReadingTimer();
+            });
+
+            window.addEventListener('pageshow', function(e) {
+                if (e.persisted) {
+                    isPaused = true;
+                    lastTickAt = Date.now();
+                    if (isPageCurrentlyActive()) {
+                        resumeReadingTimer();
+                    } else {
+                        updateRemainingDisplay();
+                    }
+                }
+            });
+
+            // Jika pengguna klik tautan berpindah halaman di LMS, langsung jeda timer
+            document.addEventListener('click', function(e) {
+                var anchor = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+                if (!anchor) return;
+                var href = anchor.getAttribute('href') || '';
+                if (!href || href.charAt(0) === '#' || anchor.target === '_blank') return;
+                pauseReadingTimer();
             });
 
             var formEl = document.getElementById('markCompleteForm');
@@ -883,6 +989,54 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                 });
             }
             <?php endif; ?>
+
+            document.addEventListener('click', function(e) {
+                var link = e.target && e.target.closest ? e.target.closest('a[data-eval-start-link="true"]') : null;
+                if (!link) return;
+                e.preventDefault();
+                var targetUrl = link.getAttribute('href');
+                if (!targetUrl) return;
+                var evalType = link.getAttribute('data-eval-type') || 'Evaluasi';
+                var parsedMax = parseInt(link.getAttribute('data-max-warnings') || '3', 10);
+                var maxWarnings = Number.isFinite(parsedMax) && parsedMax >= 0 ? parsedMax : 3;
+                var ruleViolationLine = maxWarnings > 0
+                    ? '<li>Toleransi pelanggaran maksimal <strong>' + maxWarnings + ' kali peringatan</strong>. Pada pelanggaran ke-<strong>' + (maxWarnings + 1) + '</strong>, <strong>jawaban akan langsung dikirim (auto-submit) secara otomatis</strong>.</li>'
+                    : '<li>Tanpa toleransi peringatan (0×): setiap pelanggaran fokus atau aktivitas terlarang <strong>langsung mengirim jawaban (auto-submit) secara otomatis</strong>.</li>';
+                if (window.Swal) {
+                    window.Swal.fire({
+                        icon: 'warning',
+                        title: 'Perhatian Sebelum Memulai ' + evalType,
+                        html: '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                            + '<p style="margin-bottom:8px;">Mohon perhatikan aturan pengawasan ketat sebelum memulai <strong>' + evalType + '</strong>:</p>'
+                            + '<ul style="padding-left:18px;margin:0;list-style:disc;">'
+                            + '<li>Evaluasi hanya dapat dikerjakan <strong>1 kali</strong> dan seluruh urutan soal diacak per peserta.</li>'
+                            + '<li><strong>Dilarang berpindah tab, membuka jendela/aplikasi lain, split-screen, membuka tab evaluasi ganda, Developer Tools / Inspect, Print/Screenshot, maupun menyalin soal.</strong></li>'
+                            + ruleViolationLine
+                            + '<li>Seluruh pelanggaran dicatat langsung oleh server. Pastikan koneksi internet stabil sebelum memulai.</li>'
+                            + '</ul></div>',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, Saya Mengerti & Mulai ' + evalType,
+                        cancelButtonText: 'Batal',
+                        confirmButtonColor: '#DC2626',
+                        cancelButtonColor: '#64748B',
+                        reverseButtons: true
+                    }).then(function(result) {
+                        if (result.isConfirmed) {
+                            if ('Notification' in window && Notification.permission === 'default') {
+                                try {
+                                    Promise.resolve(Notification.requestPermission()).finally(function() {
+                                        window.location.href = targetUrl;
+                                    });
+                                    return;
+                                } catch (_) {}
+                            }
+                            window.location.href = targetUrl;
+                        }
+                    });
+                } else if (window.confirm('Perhatian: ' + evalType + ' hanya dapat dikerjakan 1 kali (batas peringatan pelanggaran: ' + maxWarnings + 'x). Lanjutkan memulai?')) {
+                    window.location.href = targetUrl;
+                }
+            });
 
             document.addEventListener('keydown', function(e) {
                 var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
@@ -920,6 +1074,54 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                 } catch (_) {}
             });
             <?php endif; ?>
+
+            document.addEventListener('click', function(e) {
+                var link = e.target && e.target.closest ? e.target.closest('a[data-eval-start-link="true"]') : null;
+                if (!link) return;
+                e.preventDefault();
+                var targetUrl = link.getAttribute('href');
+                if (!targetUrl) return;
+                var evalType = link.getAttribute('data-eval-type') || 'Evaluasi';
+                var parsedMax = parseInt(link.getAttribute('data-max-warnings') || '3', 10);
+                var maxWarnings = Number.isFinite(parsedMax) && parsedMax >= 0 ? parsedMax : 3;
+                var ruleViolationLine = maxWarnings > 0
+                    ? '<li>Toleransi pelanggaran maksimal <strong>' + maxWarnings + ' kali peringatan</strong>. Pada pelanggaran ke-<strong>' + (maxWarnings + 1) + '</strong>, <strong>jawaban akan langsung dikirim (auto-submit) secara otomatis</strong>.</li>'
+                    : '<li>Tanpa toleransi peringatan (0×): setiap pelanggaran fokus atau aktivitas terlarang <strong>langsung mengirim jawaban (auto-submit) secara otomatis</strong>.</li>';
+                if (window.Swal) {
+                    window.Swal.fire({
+                        icon: 'warning',
+                        title: 'Perhatian Sebelum Memulai ' + evalType,
+                        html: '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                            + '<p style="margin-bottom:8px;">Mohon perhatikan aturan pengawasan ketat sebelum memulai <strong>' + evalType + '</strong>:</p>'
+                            + '<ul style="padding-left:18px;margin:0;list-style:disc;">'
+                            + '<li>Evaluasi hanya dapat dikerjakan <strong>1 kali</strong> dan seluruh urutan soal diacak per peserta.</li>'
+                            + '<li><strong>Dilarang berpindah tab, membuka jendela/aplikasi lain, split-screen, membuka tab evaluasi ganda, Developer Tools / Inspect, Print/Screenshot, maupun menyalin soal.</strong></li>'
+                            + ruleViolationLine
+                            + '<li>Seluruh pelanggaran dicatat langsung oleh server. Pastikan koneksi internet stabil sebelum memulai.</li>'
+                            + '</ul></div>',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, Saya Mengerti & Mulai ' + evalType,
+                        cancelButtonText: 'Batal',
+                        confirmButtonColor: '#DC2626',
+                        cancelButtonColor: '#64748B',
+                        reverseButtons: true
+                    }).then(function(result) {
+                        if (result.isConfirmed) {
+                            if ('Notification' in window && Notification.permission === 'default') {
+                                try {
+                                    Promise.resolve(Notification.requestPermission()).finally(function() {
+                                        window.location.href = targetUrl;
+                                    });
+                                    return;
+                                } catch (_) {}
+                            }
+                            window.location.href = targetUrl;
+                        }
+                    });
+                } else if (window.confirm('Perhatian: ' + evalType + ' hanya dapat dikerjakan 1 kali (batas peringatan pelanggaran: ' + maxWarnings + 'x). Lanjutkan memulai?')) {
+                    window.location.href = targetUrl;
+                }
+            });
 
             document.addEventListener('keydown', function(e) {
                 var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { API_BASE } from '../api/client';
+import ProgressiveImage from './ProgressiveImage';
 
 export function resolveAvatarUrl(avatarPath) {
   const value = String(avatarPath || '').trim();
@@ -31,12 +32,14 @@ export default function UserAvatar({
 
   if (src) {
     return (
-      <img
-        src={src}
-        alt={name || 'Foto profil'}
-        onError={() => setFailed(true)}
-        className={`${sizeClass} shrink-0 ${roundedClass} border border-outline/40 object-cover dark:border-slate-700`}
-      />
+      <span className={`${sizeClass} shrink-0 overflow-hidden ${roundedClass} border border-outline/40 dark:border-slate-700`}>
+        <ProgressiveImage
+          src={src}
+          alt={name || 'Foto profil'}
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      </span>
     );
   }
 

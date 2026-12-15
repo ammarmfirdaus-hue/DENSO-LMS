@@ -7,15 +7,15 @@ import Swal from 'sweetalert2';
 const dlsSwal = Swal.mixin({
   customClass: {
     popup:
-      'rounded-3xl border border-outline/40 bg-white dark:border-slate-700 dark:bg-[#171e29] p-6 shadow-2xl font-sans max-w-md w-full',
-    title: 'text-lg sm:text-xl font-bold text-on-surface dark:text-slate-100',
-    htmlContainer: 'text-xs sm:text-sm text-secondary dark:text-slate-300 leading-relaxed mt-2',
+      'rounded-[14px] border border-[#E6E8EC] bg-white dark:border-slate-700/80 dark:bg-[#0f172a] p-6 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.22),0_4px_20px_rgba(15,23,42,0.08)] font-sans max-w-[420px] w-full',
+    title: 'text-[17px] sm:text-[18px] font-semibold tracking-[-0.015em] text-[#1E2329] dark:text-slate-100',
+    htmlContainer: 'text-[13px] sm:text-[13.5px] text-[#6B7280] dark:text-slate-400 leading-relaxed mt-2',
     confirmButton:
-      'inline-flex items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:brightness-110 active:scale-95 transition cursor-pointer mx-1.5',
+      'inline-flex items-center justify-center rounded-[7px] bg-primary px-5 py-2.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(215,25,32,0.22)] hover:bg-primary-container active:scale-[0.98] transition cursor-pointer',
     cancelButton:
-      'inline-flex items-center justify-center rounded-xl border border-slate-300 bg-slate-200 dark:border-slate-600 dark:bg-slate-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600 active:scale-95 transition cursor-pointer mx-1.5',
+      'inline-flex items-center justify-center rounded-[7px] border border-[#E6E8EC] bg-white dark:border-slate-700 dark:bg-slate-800 px-4 py-2.5 text-[13px] font-medium text-[#4B5563] dark:text-slate-200 hover:bg-[#F8F9FB] hover:text-[#111827] dark:hover:bg-slate-700 active:scale-[0.98] transition cursor-pointer',
     denyButton:
-      'inline-flex items-center justify-center rounded-xl bg-red-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-red-700 active:scale-95 transition cursor-pointer mx-1.5',
+      'inline-flex items-center justify-center rounded-[7px] bg-red-600 px-5 py-2.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(220,38,38,0.22)] hover:bg-red-700 active:scale-[0.98] transition cursor-pointer',
   },
   buttonsStyling: false,
 });
@@ -113,16 +113,16 @@ export const showAlert = {
       iconColor: danger ? '#dc2626' : '#d71920',
       customClass: {
         popup:
-          'rounded-3xl border border-outline/40 bg-white dark:border-slate-700 dark:bg-[#171e29] p-6 shadow-2xl font-sans max-w-md w-full',
-        title: `text-lg sm:text-xl font-bold ${
-          danger ? 'text-red-700 dark:text-red-400' : 'text-on-surface dark:text-slate-100'
+          'rounded-[14px] border border-[#E6E8EC] bg-white dark:border-slate-700/80 dark:bg-[#0f172a] p-6 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.22),0_4px_20px_rgba(15,23,42,0.08)] font-sans max-w-[420px] w-full',
+        title: `text-[17px] sm:text-[18px] font-semibold tracking-[-0.015em] ${
+          danger ? 'text-red-700 dark:text-red-400' : 'text-[#1E2329] dark:text-slate-100'
         }`,
-        htmlContainer: 'text-xs sm:text-sm text-secondary dark:text-slate-300 leading-relaxed mt-2',
+        htmlContainer: 'text-[13px] sm:text-[13.5px] text-[#6B7280] dark:text-slate-400 leading-relaxed mt-2',
         confirmButton: danger
-          ? 'inline-flex items-center justify-center rounded-xl bg-red-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-red-700 active:scale-95 transition cursor-pointer mx-1.5'
-          : 'inline-flex items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:brightness-110 active:scale-95 transition cursor-pointer mx-1.5',
+          ? 'inline-flex items-center justify-center rounded-[7px] bg-red-600 px-5 py-2.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(220,38,38,0.24)] hover:bg-red-700 active:scale-[0.98] transition cursor-pointer'
+          : 'inline-flex items-center justify-center rounded-[7px] bg-primary px-5 py-2.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(215,25,32,0.22)] hover:bg-primary-container active:scale-[0.98] transition cursor-pointer',
         cancelButton:
-          'inline-flex items-center justify-center rounded-xl border border-slate-300 bg-slate-200 dark:border-slate-600 dark:bg-slate-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600 active:scale-95 transition cursor-pointer mx-1.5',
+          'inline-flex items-center justify-center rounded-[7px] border border-[#E6E8EC] bg-white dark:border-slate-700 dark:bg-slate-800 px-4 py-2.5 text-[13px] font-medium text-[#4B5563] dark:text-slate-200 hover:bg-[#F8F9FB] hover:text-[#111827] dark:hover:bg-slate-700 active:scale-[0.98] transition cursor-pointer',
       },
     });
     return result.isConfirmed;
@@ -171,18 +171,18 @@ export const showAlert = {
       },
       customClass: {
         popup:
-          'rounded-3xl border border-outline/40 bg-white dark:border-slate-700 dark:bg-[#171e29] p-6 shadow-2xl font-sans max-w-lg w-full',
-        title: `text-lg sm:text-xl font-bold ${
-          danger ? 'text-red-700 dark:text-red-400' : 'text-on-surface dark:text-slate-100'
+          'rounded-[14px] border border-[#E6E8EC] bg-white dark:border-slate-700/80 dark:bg-[#0f172a] p-6 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.22),0_4px_20px_rgba(15,23,42,0.08)] font-sans max-w-[460px] w-full',
+        title: `text-[17px] sm:text-[18px] font-semibold tracking-[-0.015em] ${
+          danger ? 'text-red-700 dark:text-red-400' : 'text-[#1E2329] dark:text-slate-100'
         }`,
-        htmlContainer: 'text-xs sm:text-sm text-secondary dark:text-slate-300 leading-relaxed mt-2',
+        htmlContainer: 'text-[13px] sm:text-[13.5px] text-[#6B7280] dark:text-slate-400 leading-relaxed mt-2',
         input:
-          'rounded-xl border border-outline dark:border-slate-600 bg-white dark:bg-slate-800 text-on-surface dark:text-slate-100 p-3 text-sm font-sans w-full outline-none focus:border-primary mt-3',
+          'rounded-[8px] border border-[#E6E8EC] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#2B2F36] dark:text-slate-100 p-3 text-[13.5px] font-sans w-full outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 mt-3',
         confirmButton: danger
-          ? 'inline-flex items-center justify-center rounded-xl bg-red-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-red-700 active:scale-95 transition cursor-pointer mx-1.5'
-          : 'inline-flex items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:brightness-110 active:scale-95 transition cursor-pointer mx-1.5',
+          ? 'inline-flex items-center justify-center rounded-[7px] bg-red-600 px-5 py-2.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(220,38,38,0.24)] hover:bg-red-700 active:scale-[0.98] transition cursor-pointer'
+          : 'inline-flex items-center justify-center rounded-[7px] bg-primary px-5 py-2.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(215,25,32,0.22)] hover:bg-primary-container active:scale-[0.98] transition cursor-pointer',
         cancelButton:
-          'inline-flex items-center justify-center rounded-xl border border-slate-300 bg-slate-200 dark:border-slate-600 dark:bg-slate-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600 active:scale-95 transition cursor-pointer mx-1.5',
+          'inline-flex items-center justify-center rounded-[7px] border border-[#E6E8EC] bg-white dark:border-slate-700 dark:bg-slate-800 px-4 py-2.5 text-[13px] font-medium text-[#4B5563] dark:text-slate-200 hover:bg-[#F8F9FB] hover:text-[#111827] dark:hover:bg-slate-700 active:scale-[0.98] transition cursor-pointer',
       },
     });
     if (result.isConfirmed) {

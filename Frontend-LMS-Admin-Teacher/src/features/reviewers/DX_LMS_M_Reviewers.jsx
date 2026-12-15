@@ -472,11 +472,11 @@ export default function ReviewersPage() {
   ];
 
   return (
-    <div className="w-full max-w-none space-y-6">
+    <div className="w-full max-w-none min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Administrasi & Manajemen"
         title="Kelola Reviewer"
-        description="Kelola data akun reviewer, penanggung jawab HRD, serta pimpinan yang berwenang meninjau kelayakan materi sebelum diterbitkan ke student."
+        description="Akun reviewer HRD & pimpinan untuk persetujuan materi."
         actions={
           <Button
             type="button"
@@ -492,7 +492,7 @@ export default function ReviewersPage() {
         }
       />
 
-      <section aria-label="Ringkasan Reviewer" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Ringkasan Reviewer" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Total Reviewer"
           to="/reviewers#reviewers-list"

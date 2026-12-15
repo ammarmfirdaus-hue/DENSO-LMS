@@ -380,11 +380,16 @@
             align-items: center;
             justify-content: center;
             padding: 16px;
-            background: rgba(15, 23, 42, 0.52);
-            backdrop-filter: blur(3px);
+            background: rgba(15, 23, 42, 0.36);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+        html.dark #courseScheduleModal {
+            background: rgba(2, 6, 23, 0.62);
         }
         #courseScheduleModal.is-open {
             display: flex;
+            animation: dls-modal-backdrop-in 150ms ease-out both;
         }
         #courseScheduleModal .sched-dialog {
             position: relative;
@@ -392,40 +397,45 @@
             flex-direction: column;
             width: 100%;
             max-width: 980px;
-            max-height: 90vh;
+            max-height: 90dvh;
             overflow: hidden;
-            border-radius: 18px;
-            border: 1px solid #e5e7eb;
+            border-radius: 14px;
+            border: 1px solid #e6e8ec;
             background: #ffffff;
-            color: #1f2937;
-            box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+            color: #1e2329;
+            box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.22), 0 4px 20px rgba(15, 23, 42, 0.08);
+            animation: dls-modal-panel-in 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         html.dark #courseScheduleModal .sched-dialog {
-            border-color: #273244;
-            background: #151c28;
-            color: #e5e7eb;
+            border-color: rgba(51, 65, 85, 0.85);
+            background: #0f172a;
+            color: #f1f5f9;
+            box-shadow: 0 28px 64px -12px rgba(0, 0, 0, 0.62);
         }
         #courseScheduleModal .sched-header {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: space-between;
             gap: 16px;
-            padding: 18px 22px;
-            border-bottom: 1px solid #f1f5f9;
+            padding: 20px 26px;
+            background: #ffffff;
+            border-bottom: 1px solid #ebecef;
         }
         html.dark #courseScheduleModal .sched-header {
-            border-bottom-color: #232d3f;
+            background: #0f172a;
+            border-bottom-color: #1e293b;
         }
         #courseScheduleModal .sched-close-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            border: 1px solid #e5e7eb;
-            background: #f9fafb;
-            color: #6b7280;
+            width: 32px;
+            height: 32px;
+            margin-right: -4px;
+            border-radius: 8px;
+            border: 0;
+            background: transparent;
+            color: #8c939f;
             cursor: pointer;
             flex-shrink: 0;
             transition: background-color 0.15s ease, color 0.15s ease;
@@ -435,13 +445,12 @@
             color: #111827;
         }
         html.dark #courseScheduleModal .sched-close-btn {
-            border-color: #2e3b50;
-            background: #1c2536;
-            color: #9ca3af;
+            background: transparent;
+            color: #94a3b8;
         }
         html.dark #courseScheduleModal .sched-close-btn:hover {
-            background: #273244;
-            color: #f3f4f6;
+            background: #1e293b;
+            color: #ffffff;
         }
         #courseScheduleModal .sched-summary {
             display: grid;

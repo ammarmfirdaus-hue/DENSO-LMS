@@ -11,8 +11,10 @@ if (!empty($realQuiz['quiz_type']) && $realQuiz['quiz_type'] === 'module_quiz') 
         }
     }
 }
+$serverViolationCount = max(0, (int) ($quizSession['violation_count'] ?? 0));
 $isPostTest = $evalLabel === 'Post Test';
-$isStrictPostTest = $isPostTest && $isRealCourseQuiz && empty($realQuiz['attempt']) && (($realQuiz['status'] ?? '') === 'belum_dimulai');
+$isStrictExam = $isRealCourseQuiz && empty($realQuiz['attempt']) && (($realQuiz['status'] ?? '') === 'belum_dimulai');
+$maxTabViolations = max(0, (int) ($realQuiz['max_tab_violations'] ?? 3));
 $title = $evalLabel . ': ' . ($realQuiz['title'] ?? $course['title']);
 
 $questions = $quizData['full_questions'] ?? [];
@@ -21,7 +23,7 @@ $totalBobot = 0;
 foreach ($questions as $q) {
     $totalBobot += $q['weight'] ?? 0;
 }
-$quizProtectionEnabled = $isStrictPostTest;
+$quizProtectionEnabled = $isStrictExam;
 $coursePublicId = $course['public_id'] ?? publicCourseId($course['id'] ?? '');
 
 $backUrl =
@@ -793,7 +795,7 @@ $studentNpkDisplay = (string) ($_SESSION['student_npk'] ?? '');
 $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $quizSession['expires_at'] . ' UTC') : 0;
 ?>
 <body class="eb-body <?= $quizProtectionEnabled ? 'dls-quiz-protected' : '' ?>">
-    <!-- ExamBro Top Chrome Bar -->
+    <!-- Evaluation Top Bar -->
     <header id="ebTopbar" class="eb-topbar">
         <div class="eb-topbar-inner">
             <div class="eb-topbar-left">
@@ -810,13 +812,7 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
                 </div>
             </div>
             <div class="eb-topbar-right">
-                <?php if ($isStrictPostTest): ?>
-                <span class="eb-pill eb-pill-strict">
-                    <span class="eb-dot-pulse"></span>
-                    EXAMBRO STRICT
-                </span>
-                <?php endif; ?>
-                <?php if ($isStrictPostTest && $expiresTimestamp > 0): ?>
+                <?php if ($isStrictExam && $expiresTimestamp > 0): ?>
                 <span id="examCountdownPill" class="eb-pill eb-pill-timer" data-expires="<?= (int) $expiresTimestamp ?>">
                     <span class="material-symbols-outlined" style="font-size:16px;">timer</span>
                     <span id="examCountdownText">--:--</span>
@@ -854,8 +850,9 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
                 <div class="eb-info-meta">
                     <span><strong><?= (int) ($realQuiz['question_count'] ?? 0) ?></strong> Pertanyaan</span>
                     <span>KKM / Nilai Kelulusan: <strong><?= e((string) ($realQuiz['passing_score'] ?? 75)) ?></strong></span>
-                    <?php if ($isPostTest): ?>
                     <span>Aturan: <strong>Satu kali pengerjaan</strong></span>
+                    <?php if ($isStrictExam): ?>
+                    <span>Peringatan Pelanggaran: <strong id="examViolationMeta"><?= (int) $serverViolationCount ?> / <?= (int) $maxTabViolations ?></strong></span>
                     <?php endif; ?>
                     <?php if ($studentDisplayName !== ''): ?>
                     <span>Peserta: <strong><?= e($studentDisplayName) ?><?= $studentNpkDisplay !== '' ? ' (' . e($studentNpkDisplay) . ')' : '' ?></strong></span>
@@ -864,21 +861,12 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
                 <?php endif; ?>
             </div>
 
-            <?php if ($isStrictPostTest): ?>
-            <div class="eb-alert eb-alert-warn">
-                <span class="material-symbols-outlined" style="color:#d97706;font-size:22px;flex-shrink:0;">warning</span>
-                <div>
-                    <strong style="display:block;margin-bottom:2px;">Mode ExamBro Aktif (Post Test)</strong>
-                    Dilarang berpindah tab browser, mengganti aplikasi, atau keluar dari halaman ujian. Jika Anda berpindah tab atau meninggalkan halaman, jawaban yang sudah terisi akan <strong>langsung dikirim (auto-submit) secara otomatis</strong>.
-                </div>
-            </div>
-            <?php endif; ?>
             <?php if (($_GET['auto_submitted'] ?? '') === '1'): ?>
             <div class="eb-alert eb-alert-danger">
                 <span class="material-symbols-outlined" style="color:#dc2626;font-size:22px;flex-shrink:0;">gpp_maybe</span>
                 <div>
-                    <strong style="display:block;margin-bottom:2px;">Post Test Dikirim Otomatis (Auto-Submit)</strong>
-                    Sistem mendeteksi Anda berpindah tab atau meninggalkan halaman ujian, sehingga seluruh jawaban Post Test yang tersedia langsung dikirim otomatis.
+                    <strong style="display:block;margin-bottom:2px;"><?= e($evalLabel) ?> Dikirim Otomatis (Auto-Submit)</strong>
+                    Batas toleransi pelanggaran fokus / integritas evaluasi telah terlampaui atau Anda mengonfirmasi keluar, sehingga seluruh jawaban yang tersedia langsung dikirim otomatis ke server.
                 </div>
             </div>
             <?php endif; ?>
@@ -966,7 +954,9 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
             </section>
             <?php else: ?>
             <?php
-            $apiBaseUrl = rtrim((string) (getenv('ADMIN_API_BASE_URL') ?: 'http://127.0.0.1:4000/api/v1'), '/');
+            $apiBaseUrl = defined('SSO_API_URL')
+                ? rtrim((string) SSO_API_URL, '/')
+                : rtrim((string) (getenv('SSO_API_URL') ?: 'http://127.0.0.1:3001/api/v1'), '/');
             $quizIdQuery = !empty($targetQuizId) ? '&amp;quiz_id=' . (int) $targetQuizId : '';
             ?>
             <form id="courseQuizForm" method="post" enctype="multipart/form-data" autocomplete="off" novalidate action="?route=/student/quiz&amp;id=<?= rawurlencode((string) $coursePublicId) ?>&amp;type=quiz<?= $quizIdQuery ?>" class="eb-grid">
@@ -1075,7 +1065,7 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
                     </div>
                 </div>
 
-                <!-- Right Sticky ExamBro Navigator -->
+                <!-- Right Sticky Question Navigator -->
                 <aside class="eb-nav-aside">
                     <div class="eb-nav-card">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -1475,11 +1465,148 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
                     }
                 });
 
-                <?php if ($isStrictPostTest): ?>
-                // Strict Post Test proctoring: auto-submit on tab switch, window blur, or leaving page
+                <?php if ($isStrictExam): ?>
+                // Full strict evaluation proctoring across Pretest, Quiz Modul, and Post Test (Client + Server verified)
                 let isSubmitting = false;
                 let filePickerOpen = false;
+                let exitConfirmOpen = false;
+                let isAwayLocked = false;
+                let violationCooldownUntil = 0;
+                let modalOpenAt = 0;
+                let titleBlinkTimer = null;
+                const originalDocTitle = document.title;
+                const maxViolations = <?= (int) $maxTabViolations ?>;
+                let serverKnownCount = <?= (int) ($serverViolationCount ?? 0) ?>;
+                const evalLabelText = <?= json_encode($evalLabel, JSON_UNESCAPED_UNICODE) ?>;
+                const examSessionToken = <?= json_encode((string) ($quizSession['session_token'] ?? 'active'), JSON_UNESCAPED_UNICODE) ?>;
+                const violationStorageKey = draftKey + ':violations:' + examSessionToken;
+                const violationEndpoint = form.action + (form.action.indexOf('?') !== -1 ? '&' : '?') + 'action=record_violation';
+                const csrfTokenVal = (form.querySelector('input[name="_csrf"]') || {}).value || '';
+                const violationMetaEl = document.getElementById('examViolationMeta');
                 const autoFlag = document.getElementById('autoSubmitFlag');
+
+                function ensureNotificationPermission() {
+                    if ('Notification' in window && Notification.permission === 'default') {
+                        try { Notification.requestPermission().catch(() => {}); } catch (_) {}
+                    }
+                }
+                document.addEventListener('pointerdown', ensureNotificationPermission, { once: true });
+
+                function playWarningBeep() {
+                    try {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (!AudioCtx) return;
+                        const ctx = new AudioCtx();
+                        [880, 660].forEach((freq, idx) => {
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.14);
+                            gain.gain.setValueAtTime(0.14, ctx.currentTime + idx * 0.14);
+                            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.12);
+                            osc.connect(gain);
+                            gain.connect(ctx.destination);
+                            osc.start(ctx.currentTime + idx * 0.14);
+                            osc.stop(ctx.currentTime + idx * 0.14 + 0.13);
+                        });
+                    } catch (_) {}
+                }
+
+                function stopTitleAlert() {
+                    if (titleBlinkTimer) {
+                        clearInterval(titleBlinkTimer);
+                        titleBlinkTimer = null;
+                    }
+                    document.title = originalDocTitle;
+                }
+
+                function startTitleAlert(count) {
+                    stopTitleAlert();
+                    let flip = false;
+                    const alertTitle = '⚠️ PERINGATAN (' + count + '/' + maxViolations + ') - Kembali ke Ujian!';
+                    document.title = alertTitle;
+                    titleBlinkTimer = setInterval(() => {
+                        flip = !flip;
+                        document.title = flip ? alertTitle : originalDocTitle;
+                    }, 700);
+                }
+
+                function sendBrowserDesktopNotification(title, body) {
+                    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+                    try {
+                        const n = new Notification(title, {
+                            body,
+                            tag: 'dls-exam-violation',
+                            renotify: true,
+                            requireInteraction: true
+                        });
+                        n.onclick = () => {
+                            try { window.focus(); } catch (_) {}
+                            try { n.close(); } catch (_) {}
+                        };
+                    } catch (_) {}
+                }
+
+                function escapeText(str) {
+                    const div = document.createElement('div');
+                    div.textContent = String(str || '');
+                    return div.innerHTML;
+                }
+
+                function readViolationCount() {
+                    try {
+                        const raw = parseInt(localStorage.getItem(violationStorageKey) || '0', 10);
+                        const localVal = Number.isFinite(raw) && raw > 0 ? raw : 0;
+                        return Math.max(localVal, serverKnownCount);
+                    } catch (_) {
+                        return serverKnownCount;
+                    }
+                }
+
+                function updateViolationUi(count) {
+                    if (violationMetaEl) {
+                        violationMetaEl.textContent = count + ' / ' + maxViolations;
+                    }
+                }
+
+                function writeViolationCount(count) {
+                    const safeCount = Math.max(serverKnownCount, Math.max(0, Number(count) || 0));
+                    serverKnownCount = safeCount;
+                    try {
+                        localStorage.setItem(violationStorageKey, String(safeCount));
+                    } catch (_) {}
+                    updateViolationUi(safeCount);
+                    return safeCount;
+                }
+
+                writeViolationCount(readViolationCount());
+
+                function syncViolationToServer(violationType, reason) {
+                    if (!examSessionToken || examSessionToken === 'active') return;
+                    try {
+                        const fd = new FormData();
+                        fd.append('_csrf', csrfTokenVal);
+                        fd.append('_quiz_session', examSessionToken);
+                        fd.append('action', 'record_violation');
+                        fd.append('violation_type', String(violationType || 'focus_lost'));
+                        fd.append('reason', String(reason || ''));
+                        fetch(violationEndpoint, {
+                            method: 'POST',
+                            body: fd,
+                            credentials: 'same-origin',
+                            keepalive: true
+                        })
+                            .then((res) => (res.ok ? res.json() : null))
+                            .then((data) => {
+                                if (!data || !data.ok) return;
+                                const synced = writeViolationCount(Number(data.violation_count || 0));
+                                if (data.must_auto_submit || synced > maxViolations) {
+                                    triggerAutoSubmit();
+                                }
+                            })
+                            .catch(() => {});
+                    } catch (_) {}
+                }
 
                 form.querySelectorAll('input[type="file"]').forEach((fi) => {
                     fi.addEventListener('click', () => {
@@ -1490,59 +1617,237 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
                         filePickerOpen = false;
                     });
                 });
-                window.addEventListener('focus', () => {
-                    setTimeout(() => { filePickerOpen = false; }, 400);
-                });
 
                 form.addEventListener('submit', (e) => {
                     if (e.defaultPrevented) return;
-                    isSubmitting = true;
+                    if (form.dataset.confirmedSubmit === '1' || (autoFlag && autoFlag.value === '1')) {
+                        isSubmitting = true;
+                    }
                 });
 
                 function triggerAutoSubmit() {
-                    if (isSubmitting || filePickerOpen) return;
+                    if (isSubmitting) return;
                     isSubmitting = true;
                     if (autoFlag) autoFlag.value = '1';
+                    form.dataset.confirmedSubmit = '1';
                     form.querySelectorAll('[required]').forEach((el) => el.removeAttribute('required'));
                     try {
-                        const fd = new FormData(form);
-                        fetch(form.action, { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }).catch(() => {});
+                        localStorage.removeItem(violationStorageKey);
                     } catch (_) {}
                     try {
                         form.submit();
-                    } catch (_) {}
+                    } catch (_) {
+                        try {
+                            const fd = new FormData(form);
+                            fetch(form.action, { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }).catch(() => {});
+                        } catch (_) {}
+                    }
                 }
 
+                function showViolationModal(count, reason) {
+                    if (isSubmitting) return;
+                    const remaining = Math.max(0, maxViolations - count);
+                    const isLastWarning = remaining === 0;
+                    const safeReason = escapeText(reason);
+                    const modalTitle = isLastWarning
+                        ? 'Peringatan Terakhir! (' + count + ' / ' + maxViolations + ')'
+                        : 'Peringatan Pelanggaran (' + count + ' / ' + maxViolations + ')';
+                    const nextLimitText = 'Pelanggaran ke-' + (maxViolations + 1) + ' akan langsung mengirim jawaban ' + evalLabelText + ' secara otomatis (auto-submit).';
+                    const desktopBody = isLastWarning
+                        ? 'Terdeteksi ' + reason + '. Sisa toleransi: 0! Pelanggaran berikutnya langsung auto-submit.'
+                        : 'Terdeteksi ' + reason + '. Sisa toleransi: ' + remaining + ' peringatan lagi.';
+                    const detailHtml = isLastWarning
+                        ? '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                            + '<p style="margin:0 0 8px;">Sistem mendeteksi Anda <strong>' + safeReason + '</strong>.</p>'
+                            + '<p style="margin:0;color:#b91c1c;font-weight:700;">Sisa batas peringatan: 0. Jika terdeteksi pelanggaran 1 kali lagi, jawaban langsung dikirim otomatis!</p>'
+                            + '</div>'
+                        : '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                            + '<p style="margin:0 0 8px;">Sistem mendeteksi Anda <strong>' + safeReason + '</strong>.</p>'
+                            + '<p style="margin:0;">Sisa batas peringatan Anda: <strong>' + remaining + ' peringatan lagi</strong> (dari maksimal ' + maxViolations + '). ' + nextLimitText + '</p>'
+                            + '</div>';
+                    modalOpenAt = Date.now();
+                    playWarningBeep();
+                    startTitleAlert(count);
+                    sendBrowserDesktopNotification('⚠️ ' + modalTitle, desktopBody);
+                    if (window.Swal) {
+                        window.Swal.fire({
+                            icon: 'warning',
+                            title: modalTitle,
+                            html: detailHtml,
+                            confirmButtonText: 'Saya Mengerti, Kembali Mengerjakan',
+                            confirmButtonColor: '#DC2626',
+                            allowOutsideClick: false,
+                            allowEscapeKey: false
+                        }).then(() => {
+                            stopTitleAlert();
+                            violationCooldownUntil = Date.now() + 700;
+                        });
+                    } else if (!document.hidden) {
+                        window.alert(modalTitle + '\n' + reason + '\nSisa peringatan: ' + remaining + '. ' + nextLimitText);
+                        stopTitleAlert();
+                        violationCooldownUntil = Date.now() + 700;
+                    }
+                }
+
+                function registerViolation(violationType, reason, lockAway = true) {
+                    if (isSubmitting || filePickerOpen || exitConfirmOpen) return;
+                    const now = Date.now();
+                    if ((lockAway && isAwayLocked) || now < violationCooldownUntil) return;
+                    if (lockAway) isAwayLocked = true;
+                    violationCooldownUntil = now + 900;
+                    const nextCount = writeViolationCount(readViolationCount() + 1);
+                    syncViolationToServer(violationType, reason);
+                    if (nextCount > maxViolations) {
+                        stopTitleAlert();
+                        playWarningBeep();
+                        sendBrowserDesktopNotification(
+                            '🚨 ' + evalLabelText + ' Dikirim Otomatis',
+                            'Batas peringatan (' + maxViolations + 'x) terlampaui karena ' + reason + '. Jawaban langsung dikirim otomatis.'
+                        );
+                        triggerAutoSubmit();
+                        return;
+                    }
+                    // Langsung tampilkan modal & notifikasi real-time saat kejadian tanpa menunggu kembali ke halaman
+                    showViolationModal(nextCount, reason);
+                }
+
+                // 1. Tab switch / minimize / app hide
                 document.addEventListener('visibilitychange', () => {
-                    if (document.hidden) triggerAutoSubmit();
+                    if (document.hidden) {
+                        registerViolation('tab_switch', 'berpindah tab, membuka tab baru, atau meminimalkan browser', true);
+                    } else {
+                        setTimeout(() => {
+                            isAwayLocked = false;
+                        }, 250);
+                    }
                 });
+
+                // 2. Switching to another window / app / monitor / PiP / external window
                 window.addEventListener('blur', () => {
                     setTimeout(() => {
-                        if (!document.hasFocus() && !filePickerOpen) triggerAutoSubmit();
+                        if (isSubmitting || filePickerOpen || exitConfirmOpen) return;
+                        if (Date.now() - modalOpenAt < 400) return;
+                        if (!document.hasFocus() && !document.hidden) {
+                            registerViolation('window_blur', 'membuka jendela baru, aplikasi lain, atau klik di luar halaman evaluasi', true);
+                        }
+                    }, 180);
+                });
+
+                window.addEventListener('focus', () => {
+                    setTimeout(() => {
+                        filePickerOpen = false;
+                        isAwayLocked = false;
                     }, 250);
                 });
-                window.addEventListener('pagehide', () => {
-                    triggerAutoSubmit();
+
+                // 3. Active focus watchdog (covers focus loss missed by browser blur throttles)
+                setInterval(() => {
+                    if (isSubmitting || filePickerOpen || exitConfirmOpen || isAwayLocked) return;
+                    if (Date.now() - modalOpenAt < 500) return;
+                    if (!document.hidden && !document.hasFocus()) {
+                        registerViolation('focus_watchdog', 'keluar fokus ke jendela atau aplikasi lain', true);
+                    }
+                }, 800);
+
+                // 4. Split-screen / window resize & docked DevTools detector
+                let baseInnerW = window.innerWidth;
+                let baseChromeW = Math.max(0, (window.outerWidth || window.innerWidth) - window.innerWidth);
+                let baseChromeH = Math.max(0, (window.outerHeight || window.innerHeight) - window.innerHeight);
+                setTimeout(() => {
+                    baseInnerW = window.innerWidth;
+                    baseChromeW = Math.max(0, (window.outerWidth || window.innerWidth) - window.innerWidth);
+                    baseChromeH = Math.max(0, (window.outerHeight || window.innerHeight) - window.innerHeight);
+                }, 600);
+
+                function inspectWindowLayout() {
+                    if (isSubmitting || filePickerOpen || exitConfirmOpen || document.hidden) return;
+                    const curInnerW = window.innerWidth;
+                    const curOuterW = window.outerWidth || curInnerW;
+                    const curOuterH = window.outerHeight || window.innerHeight;
+                    const curChromeW = Math.max(0, curOuterW - curInnerW);
+                    const curChromeH = Math.max(0, curOuterH - window.innerHeight);
+
+                    if (curOuterW >= 480 && curOuterH >= 420 && ((curChromeW - baseChromeW) > 150 || (curChromeH - baseChromeH) > 160)) {
+                        baseChromeW = curChromeW;
+                        baseChromeH = curChromeH;
+                        registerViolation('devtools_dock', 'membuka panel Developer Tools / Inspect Element di browser', false);
+                        return;
+                    }
+                    if (curChromeW < baseChromeW) baseChromeW = curChromeW;
+                    if (curChromeH < baseChromeH) baseChromeH = curChromeH;
+
+                    const availW = (window.screen && window.screen.availWidth) ? window.screen.availWidth : 0;
+                    if (availW >= 900 && baseInnerW >= availW * 0.72 && (baseInnerW - curInnerW) >= 260 && curInnerW < availW * 0.72) {
+                        baseInnerW = curInnerW;
+                        registerViolation('split_screen', 'menggunakan mode layar terbagi (split-screen) atau memperkecil jendela secara drastis', false);
+                        return;
+                    }
+                    if (curInnerW > baseInnerW) baseInnerW = curInnerW;
+                }
+
+                let resizeCheckTimer = null;
+                window.addEventListener('resize', () => {
+                    if (resizeCheckTimer) clearTimeout(resizeCheckTimer);
+                    resizeCheckTimer = setTimeout(inspectWindowLayout, 280);
                 });
+                setInterval(inspectWindowLayout, 1300);
+
+                // 5. Forbidden shortcuts, DevTools keys, PrintScreen, print, copy-attempt & context-menu events
+                document.addEventListener('dls:quiz-violation', (ev) => {
+                    const detail = (ev && ev.detail) || {};
+                    const vType = detail.type || 'restricted_action';
+                    const vReason = detail.reason || 'melakukan tindakan yang dilarang selama evaluasi berlangsung';
+                    registerViolation(vType, vReason, false);
+                });
+
+                // 6. Duplicate exam tab/window guard via BroadcastChannel
+                if (examSessionToken && examSessionToken !== 'active' && typeof BroadcastChannel === 'function') {
+                    const myTabId = Math.random().toString(36).slice(2) + '_' + Date.now();
+                    const examChannel = new BroadcastChannel('denso_exam_lock_' + examSessionToken);
+                    examChannel.onmessage = (ev) => {
+                        const msg = ev && ev.data;
+                        if (!msg || msg.tabId === myTabId) return;
+                        if (msg.kind === 'ping') {
+                            examChannel.postMessage({ kind: 'conflict', tabId: myTabId });
+                            registerViolation('duplicate_tab', 'membuka halaman evaluasi yang sama di lebih dari satu tab atau jendela', false);
+                        } else if (msg.kind === 'conflict') {
+                            registerViolation('duplicate_tab', 'membuka halaman evaluasi yang sama di tab atau jendela ganda', false);
+                        }
+                    };
+                    examChannel.postMessage({ kind: 'ping', tabId: myTabId });
+                }
 
                 const backLink = document.getElementById('examBackLink');
                 if (backLink) {
                     backLink.addEventListener('click', (e) => {
                         if (isSubmitting) return;
                         e.preventDefault();
-                        const goLeave = () => triggerAutoSubmit();
+                        exitConfirmOpen = true;
+                        const goLeave = () => {
+                            exitConfirmOpen = false;
+                            triggerAutoSubmit();
+                        };
+                        const cancelLeave = () => {
+                            exitConfirmOpen = false;
+                            violationCooldownUntil = Date.now() + 700;
+                        };
                         if (window.Swal) {
                             window.Swal.fire({
                                 icon: 'warning',
-                                title: 'Keluar dari Post Test?',
-                                text: 'Jika Anda keluar sekarang, jawaban Post Test yang sudah terisi akan langsung dikirim otomatis (auto-submit) dan tidak dapat diulang.',
+                                title: 'Keluar dari ' + evalLabelText + '?',
+                                text: 'Jika Anda keluar sekarang, jawaban ' + evalLabelText + ' yang sudah terisi akan langsung dikirim otomatis (auto-submit) dan tidak dapat diulang.',
                                 showCancelButton: true,
                                 confirmButtonText: 'Ya, Kirim & Keluar',
                                 cancelButtonText: 'Lanjutkan Mengerjakan',
                                 confirmButtonColor: '#DC2626'
-                            }).then((res) => { if (res.isConfirmed) goLeave(); });
-                        } else if (window.confirm('Keluar sekarang akan langsung mengirim jawaban Post Test Anda secara otomatis. Lanjutkan?')) {
+                            }).then((res) => {
+                                if (res.isConfirmed) goLeave();
+                                else cancelLeave();
+                            });
+                        } else if (window.confirm('Keluar sekarang akan langsung mengirim jawaban ' + evalLabelText + ' Anda secara otomatis. Lanjutkan?')) {
                             goLeave();
+                        } else {
+                            cancelLeave();
                         }
                     });
                 }
@@ -1883,13 +2188,14 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
                         onDlsReady(function(DLS) {
                             DLS.confirm({
                                 title: <?= json_encode('Kirim Jawaban ' . $evalLabel . '?', JSON_UNESCAPED_UNICODE) ?>,
-                                text: <?= json_encode($isPostTest ? 'Pastikan seluruh jawaban sudah diperiksa. Post Test hanya dapat dikerjakan satu kali.' : 'Pastikan seluruh jawaban sudah diperiksa sebelum dikirim.', JSON_UNESCAPED_UNICODE) ?>,
+                                text: <?= json_encode('Pastikan seluruh jawaban sudah diperiksa. ' . $evalLabel . ' hanya dapat dikerjakan satu kali.', JSON_UNESCAPED_UNICODE) ?>,
                                 confirmText: 'Ya, Kirim Sekarang',
                                 cancelText: 'Periksa Lagi',
                                 icon: 'question'
                             }).then(function(ok) {
                                 if (ok) {
                                     confirmedSubmit = true;
+                                    courseQuizForm.dataset.confirmedSubmit = '1';
                                     if (typeof courseQuizForm.requestSubmit === 'function') courseQuizForm.requestSubmit();
                                     else courseQuizForm.submit();
                                 }
@@ -1904,7 +2210,12 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
                         'denso_quiz_draft_v1:' . (int) ($_SESSION['student_id'] ?? 0) . ':' . (string) ($course['id'] ?? '') . ':' . (int) ($realQuiz['quiz_id'] ?? ($targetQuizId ?? 0)),
                         JSON_UNESCAPED_UNICODE
                     ) ?>;
-                    try { localStorage.removeItem(key); } catch (_) {}
+                    try {
+                        localStorage.removeItem(key);
+                        Object.keys(localStorage).forEach(function (k) {
+                            if (k.indexOf(key + ':violations:') === 0) localStorage.removeItem(k);
+                        });
+                    } catch (_) {}
                     try {
                         if (window.indexedDB) {
                             var req = window.indexedDB.open('denso_lms_quiz_drafts', 1);

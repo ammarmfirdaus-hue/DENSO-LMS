@@ -384,5 +384,28 @@ html.dark .dls-skel-panel {
     });
 })();
 </script>
+<style>
+@keyframes dlsLazyShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+.dls-lazy-host {
+    background-image: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 25%, rgba(148, 163, 184, 0.28) 50%, rgba(148, 163, 184, 0.14) 75%);
+    background-size: 200% 100%;
+    animation: dlsLazyShimmer 1.4s ease-in-out infinite;
+}
+.dls-lazy-host.is-loaded {
+    background-image: none;
+    animation: none;
+}
+img.dls-lazy-img {
+    opacity: 0;
+    transition: opacity 0.32s ease;
+}
+img.dls-lazy-img.is-loaded {
+    opacity: 1;
+}
+</style>
+<script src="<?= htmlspecialchars($base_path . 'assets/js/DX_LMS_M_Lazy_Images.js', ENT_QUOTES, 'UTF-8') ?>" defer></script>
 
 

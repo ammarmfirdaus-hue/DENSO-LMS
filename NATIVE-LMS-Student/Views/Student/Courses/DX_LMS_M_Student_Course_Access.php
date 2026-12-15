@@ -30,7 +30,7 @@ $isRejected = $accessStatus === 'rejected';
                 </div>
                 <div class="mt-[18px] flex flex-col gap-[12px] sm:flex-row sm:items-start">
                     <?php if (!empty($course['thumbnail'])): ?>
-                    <img src="<?= e((string) $course['thumbnail']) ?>" alt="<?= e((string) ($course['title'] ?? 'Course')) ?>" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" class="h-24 w-full shrink-0 rounded-[10px] border border-white/15 object-cover sm:h-24 sm:w-40">
+                    <img data-src="<?= e((string) $course['thumbnail']) ?>" alt="<?= e((string) ($course['title'] ?? 'Course')) ?>" decoding="async" data-fallback-next="1" data-fallback-display="flex" class="dls-lazy-img h-24 w-full shrink-0 rounded-[10px] border border-white/15 object-cover sm:h-24 sm:w-40">
                     <span class="fd-cover-icon-badge shrink-0" style="display:none">
                         <span class="material-symbols-outlined" style="font-size:28px; font-variation-settings:'FILL' 1;"><?= e((string) ($course['thumbnail_icon'] ?? 'school')) ?></span>
                     </span>

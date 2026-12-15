@@ -78,6 +78,16 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                         exit('Permintaan tidak valid. Muat ulang halaman lalu coba kembali.');
                     }
                     require_once APP_ROOT . '/includes/StudentApi.php';
+                    $postAction = (string) ($_GET['action'] ?? ($_POST['action'] ?? ''));
+                    if ($postAction === 'record_violation') {
+                        header('Content-Type: application/json; charset=utf-8');
+                        $vToken = is_string($_POST['_quiz_session'] ?? null) ? $_POST['_quiz_session'] : '';
+                        $vType = is_string($_POST['violation_type'] ?? null) ? $_POST['violation_type'] : 'focus_lost';
+                        $vReason = is_string($_POST['reason'] ?? null) ? $_POST['reason'] : '';
+                        $vResult = apiRecordStudentQuizViolation($vToken, (int) ($_SESSION['student_id'] ?? 0), $vType, $vReason);
+                        echo json_encode($vResult, JSON_UNESCAPED_UNICODE);
+                        exit();
+                    }
                     $pubStatus = apiGetCoursePublishStatus((string) $id);
                     if ($pubStatus['found'] && !$pubStatus['published']) {
                         $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
@@ -85,9 +95,11 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                         exit();
                     }
                     $targetQuizMeta = apiStudentCourseQuizDetails($id, (int) ($_SESSION['student_id'] ?? 0), $targetQuizId);
-                    $isPostTestSubmit = (($targetQuizMeta['quiz_type'] ?? 'post_test') !== 'module_quiz');
+                    $hasQuizSessionCheck = !empty($targetQuizMeta['has_quiz']);
                     $quizToken = is_string($_POST['_quiz_session'] ?? null) ? $_POST['_quiz_session'] : '';
-                    if ($isPostTestSubmit) {
+                    if ($hasQuizSessionCheck && $quizToken !== '') {
+                        apiValidateStudentQuizTimer($quizToken, (int) ($_SESSION['student_id'] ?? 0));
+                    } elseif (($targetQuizMeta['quiz_type'] ?? 'post_test') !== 'module_quiz') {
                         apiValidateStudentQuizTimer($quizToken, (int) ($_SESSION['student_id'] ?? 0));
                     }
                     $uploadedFiles = [];
@@ -102,9 +114,19 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                             ];
                         }
                     }
-                    $isAutoSubmit = $isPostTestSubmit && ((string) ($_POST['auto_submit'] ?? '0') === '1');
+                    $maxAllowedViol = max(0, (int) ($targetQuizMeta['max_tab_violations'] ?? 3));
+                    $serverViolExceeded = false;
+                    if ($quizToken !== '' && preg_match('/^[a-f0-9-]{36}$/i', $quizToken)) {
+                        $svStmt = db()->prepare("SELECT COALESCE(violation_count, 0) AS violation_count FROM course_quiz_attempt_sessions WHERE session_token=:t AND student_id=:sid LIMIT 1");
+                        $svStmt->execute(['t' => $quizToken, 'sid' => (int) ($_SESSION['student_id'] ?? 0)]);
+                        $svRow = $svStmt->fetch();
+                        if ($svRow && ((int) $svRow['violation_count']) > $maxAllowedViol) {
+                            $serverViolExceeded = true;
+                        }
+                    }
+                    $isAutoSubmit = $serverViolExceeded || ((string) ($_POST['auto_submit'] ?? '0') === '1');
                     apiSubmitStudentCourseQuiz($id, (int) ($_SESSION['student_id'] ?? 0), $submittedAnswers, $targetQuizId, $uploadedFiles, $isAutoSubmit);
-                    if ($isPostTestSubmit && $quizToken !== '') {
+                    if ($quizToken !== '') {
                         apiFinishStudentQuizSession($quizToken, (int) ($_SESSION['student_id'] ?? 0));
                     }
                     $quizIdQuery = $targetQuizId ? '&quiz_id=' . $targetQuizId : '';
@@ -113,9 +135,16 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                     exit();
                 }
                 $realQuiz = apiStudentCourseQuizDetails($id, (int) ($_SESSION['student_id'] ?? 0), $targetQuizId);
-                $isPostTestQuiz = (($realQuiz['quiz_type'] ?? 'post_test') !== 'module_quiz');
-                if ($isPostTestQuiz && !empty($realQuiz['has_quiz']) && ($realQuiz['status'] ?? '') === 'belum_dimulai' && empty($realQuiz['attempt'])) {
+                if (!empty($realQuiz['has_quiz']) && ($realQuiz['status'] ?? '') === 'belum_dimulai' && empty($realQuiz['attempt'])) {
                     $quizSession = apiStartStudentCourseQuiz($id, (int) ($_SESSION['student_id'] ?? 0), $targetQuizId);
+                    $maxAllowedOnLoad = max(0, (int) ($realQuiz['max_tab_violations'] ?? 3));
+                    if ($quizSession && ((int) ($quizSession['violation_count'] ?? 0)) > $maxAllowedOnLoad) {
+                        apiSubmitStudentCourseQuiz($id, (int) ($_SESSION['student_id'] ?? 0), [], $targetQuizId, [], true);
+                        apiFinishStudentQuizSession((string) $quizSession['session_token'], (int) ($_SESSION['student_id'] ?? 0));
+                        $quizIdQuery = $targetQuizId ? '&quiz_id=' . $targetQuizId : '';
+                        header('Location: ?route=/student/quiz&id=' . rawurlencode((string) $course['public_id']) . '&type=quiz' . $quizIdQuery . '&auto_submitted=1', true, 303);
+                        exit();
+                    }
                 }
             } catch (PDOException $error) {
                 error_log('Student quiz database error: ' . $error->getMessage());
@@ -127,8 +156,7 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                 $submittedAnswers = [];
                 try {
                     $realQuiz = apiStudentCourseQuizDetails($id, (int) ($_SESSION['student_id'] ?? 0), $targetQuizId);
-                    $isPostTestQuiz = (($realQuiz['quiz_type'] ?? 'post_test') !== 'module_quiz');
-                    if ($isPostTestQuiz && !empty($realQuiz['has_quiz']) && ($realQuiz['status'] ?? '') === 'belum_dimulai' && empty($realQuiz['attempt'])) {
+                    if (!empty($realQuiz['has_quiz']) && ($realQuiz['status'] ?? '') === 'belum_dimulai' && empty($realQuiz['attempt'])) {
                         $quizSession = apiStartStudentCourseQuiz($id, (int) ($_SESSION['student_id'] ?? 0), $targetQuizId);
                     }
                 } catch (Throwable $reloadError) {

@@ -32,7 +32,7 @@ function iconFor(label) {
 
 function decorateAction(control) {
   if (control.dataset.dlsActionIgnore === 'true') return;
-  if (control.closest('[data-dls-action-ignore="true"], .driver-popover')) return;
+  if (control.closest('[data-dls-action-ignore="true"], .driver-popover, .swal2-container')) return;
   if (control.getAttribute('role') === 'switch' || control.classList.contains('dls-toggle-switch')) return;
   if (control.closest('.dls-shell-chrome, .dls-shell-chrome-strong')) return;
   if (control.dataset.dlsActionDecorated === 'true') return;

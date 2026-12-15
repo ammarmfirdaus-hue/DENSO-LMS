@@ -282,11 +282,11 @@ export default function EnrollmentsPage() {
   const page = usePagination(requests, 10);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Manajemen Pendaftaran"
         title="Persetujuan Course"
-        description="Student memerlukan persetujuan sebelum membuka materi course. Teacher dapat merekomendasikan peserta pada course binaan; keputusan akses dikelola Admin."
+        description="Kelola target peserta dan persetujuan akses course."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-2 rounded-lg border border-outline/60 bg-surface-lowest px-3.5 py-2 text-xs font-semibold text-on-surface-variant dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">

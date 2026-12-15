@@ -50,7 +50,16 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
         $profileSaved = ($_GET['saved'] ?? '') === '1';
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SESSION['student_id'])) {
+            $isAjax = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
+                || stripos((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false;
+
             if (!verifyCsrf()) {
+                if ($isAjax) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    http_response_code(403);
+                    echo json_encode(['ok' => false, 'message' => 'Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.']);
+                    exit();
+                }
                 http_response_code(403);
                 exit('Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.');
             }
@@ -100,10 +109,35 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
                     $_SESSION['student_name'] = $fullname;
                     if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
                         $_SESSION['user']['name'] = $fullname;
+                        if (!empty($params['avatar_path'])) {
+                            $_SESSION['user']['photo_url'] = $params['avatar_path'];
+                        }
+                    }
+                    if ($isAjax) {
+                        header('Content-Type: application/json; charset=utf-8');
+                        echo json_encode([
+                            'ok' => true,
+                            'message' => 'Profil berhasil diperbarui.',
+                            'profile' => [
+                                'fullname' => $fullname,
+                                'email' => $email,
+                                'department' => $department,
+                                'position' => $position,
+                                'phone_number' => $phoneNumber,
+                                'photo_url' => $params['avatar_path'] ?? ($_SESSION['user']['photo_url'] ?? ''),
+                            ],
+                        ]);
+                        exit();
                     }
                     header('Location: ?route=/student/profil/detail&saved=1', true, 303);
                     exit();
                 }
+            }
+            if ($isAjax && $profileError !== '') {
+                header('Content-Type: application/json; charset=utf-8');
+                http_response_code(422);
+                echo json_encode(['ok' => false, 'message' => $profileError]);
+                exit();
             }
         }
 

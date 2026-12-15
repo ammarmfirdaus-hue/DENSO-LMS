@@ -30,6 +30,7 @@ import { compressImageToWebP } from '../../utils/compress-forum-image';
 import usePersistentDraft from '../../hooks/usePersistentDraft';
 import TargetStudentSelector from './TargetStudentSelector';
 import PostTestEditor from '../quizzes/PostTestEditor';
+import VideoPreviewBox from '../materials/VideoPreviewBox';
 
 const FIELD_CLASS =
   'h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
@@ -75,6 +76,7 @@ function createDefaultQuizState(label = 'Post Test') {
     title: label,
     description: '',
     passingScore: 75,
+    maxTabViolations: 3,
     status: 'published',
     questions: []
   };
@@ -181,9 +183,22 @@ export default function CreateCoursePage() {
     });
   }
 
+  const hasOtherPretestSession = sessions.some(
+    (s) => s.key !== editingSessionKey && String(s.sessionCategory || '').toLowerCase() === 'pretest'
+  );
+  const hasOtherPosttestSession = sessions.some(
+    (s) => s.key !== editingSessionKey && String(s.sessionCategory || '').toLowerCase() === 'posttest'
+  );
+
   function openAddSessionModal(defaultCat = 'modul') {
+    const alreadyPretest = sessions.some((s) => String(s.sessionCategory || '').toLowerCase() === 'pretest');
+    const alreadyPosttest = sessions.some((s) => String(s.sessionCategory || '').toLowerCase() === 'posttest');
+    const safeCat =
+      (defaultCat === 'pretest' && alreadyPretest) || (defaultCat === 'posttest' && alreadyPosttest)
+        ? 'modul'
+        : defaultCat;
     setEditingSessionKey(null);
-    setNewSessionCategory(defaultCat);
+    setNewSessionCategory(safeCat);
     setNewSessionTitle('');
     setNewSessionStatus('active');
     setAddSessionOpen(true);
@@ -200,6 +215,14 @@ export default function CreateCoursePage() {
   function handleConfirmAddSession(e) {
     e.preventDefault();
     e.stopPropagation();
+    if (newSessionCategory === 'pretest' && hasOtherPretestSession) {
+      showAlert.warning('Batas Sesi Pretest', 'Sesi Pretest hanya boleh dibuat maksimal 1 kali per course.');
+      return;
+    }
+    if (newSessionCategory === 'posttest' && hasOtherPosttestSession) {
+      showAlert.warning('Batas Sesi Posttest', 'Sesi Posttest hanya boleh dibuat maksimal 1 kali per course.');
+      return;
+    }
     const cleanTitle = newSessionTitle.trim();
     if (cleanTitle.length < 2) {
       showAlert.warning('Judul Sesi Wajib Diisi', 'Masukkan judul sesi minimal 2 karakter.');
@@ -570,9 +593,17 @@ export default function CreateCoursePage() {
         }
       }
       if (validQuizQuestions.length > 0) {
+        const kindLabel = sCat === 'pretest' ? 'Pretest' : sCat === 'posttest' ? 'Post Test' : 'Quiz Modul';
+        const maxViol = Number(s.quiz?.maxTabViolations ?? 3);
+        if (!Number.isInteger(maxViol) || maxViol < 0 || maxViol > 20) {
+          showAlert.warning(
+            `Batas Peringatan ${kindLabel} Tidak Valid`,
+            `Batas maksimal peringatan pelanggaran pada ${kindLabel} "${sTitle}" harus bilangan bulat antara 0 sampai 20.`
+          );
+          return;
+        }
         const totalPts = Math.round(validQuizQuestions.reduce((acc, q) => acc + Number(q.points || 0), 0) * 100) / 100;
         if (Math.abs(totalPts - 100) > 0.01) {
-          const kindLabel = sCat === 'pretest' ? 'Pretest' : sCat === 'posttest' ? 'Post Test' : 'Quiz Modul';
           showAlert.warning(
             `Total Skor ${kindLabel} Harus Tepat 100`,
             `Total bobot skor soal pada ${kindLabel} "${sTitle}" saat ini ${totalPts}. Seluruh soal wajib berjumlah tepat 100 poin (misal 2 soal = 50 + 50) sebelum disimpan.`
@@ -673,6 +704,7 @@ export default function CreateCoursePage() {
                 title: String(sess.quiz?.title || `Quiz ${sess.title}`).trim(),
                 description: String(sess.quiz?.description || '').trim(),
                 passingScore: Number(sess.quiz?.passingScore ?? 75),
+                maxTabViolations: Number(sess.quiz?.maxTabViolations ?? 3),
                 status: sess.quiz?.status || 'published',
                 sessionId,
                 questions: sess.validQuizQuestions
@@ -686,6 +718,7 @@ export default function CreateCoursePage() {
               title: String(sess.quiz?.title || sess.title || 'Pretest').trim(),
               description: String(sess.quiz?.description || '').trim(),
               passingScore: Number(sess.quiz?.passingScore ?? 75),
+              maxTabViolations: Number(sess.quiz?.maxTabViolations ?? 3),
               status: sess.quiz?.status || 'published',
               sessionId,
               questions: sess.validQuizQuestions
@@ -698,6 +731,7 @@ export default function CreateCoursePage() {
               title: String(sess.quiz?.title || sess.title || 'Post Test Evaluasi Akhir').trim(),
               description: String(sess.quiz?.description || '').trim(),
               passingScore: Number(sess.quiz?.passingScore ?? 75),
+              maxTabViolations: Number(sess.quiz?.maxTabViolations ?? 3),
               status: sess.quiz?.status || 'published',
               sessionId: 0,
               questions: sess.validQuizQuestions
@@ -749,11 +783,11 @@ export default function CreateCoursePage() {
   if (!canCreateCourse) return null;
 
   return (
-    <div className="w-full max-w-none space-y-6">
+    <div className="w-full max-w-none min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Manajemen Pembelajaran"
         title="Buat Course Baru"
-        description="Lengkapi informasi course, target enrollment student (All/Specific), dan susun sesi & konten materi terlebih dahulu sebelum mengajukan review ke Reviewer atau mempublikasikan."
+        description="Lengkapi info course, target peserta, sesi materi, Pretest, dan Post Test."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {hasSavedDraft && (
@@ -1281,17 +1315,26 @@ export default function CreateCoursePage() {
             </label>
             <div className="grid gap-3 sm:grid-cols-3">
               {SESSION_CATEGORIES.map((cat) => {
-                const active = newSessionCategory === cat.id;
+                const isLimitReached =
+                  (cat.id === 'pretest' && hasOtherPretestSession) ||
+                  (cat.id === 'posttest' && hasOtherPosttestSession);
+                const active = !isLimitReached && newSessionCategory === cat.id;
                 const Icon = cat.Icon;
                 return (
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => setNewSessionCategory(cat.id)}
-                    className={`flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition ${
-                      active
-                        ? 'border-primary bg-primary/[0.06] ring-2 ring-primary/20 dark:bg-red-950/30'
-                        : 'border-outline/70 bg-surface-lowest hover:border-primary/40 dark:border-slate-700 dark:bg-slate-900'
+                    data-dls-action-ignore="true"
+                    disabled={isLimitReached}
+                    onClick={() => {
+                      if (!isLimitReached) setNewSessionCategory(cat.id);
+                    }}
+                    className={`flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition ${
+                      isLimitReached
+                        ? 'cursor-not-allowed border-outline/50 bg-surface-low/60 opacity-60 dark:border-slate-800 dark:bg-slate-800/40'
+                        : active
+                          ? 'cursor-pointer border-primary bg-primary/[0.06] ring-2 ring-primary/20 dark:bg-red-950/30'
+                          : 'cursor-pointer border-outline/70 bg-surface-lowest hover:border-primary/40 dark:border-slate-700 dark:bg-slate-900'
                     }`}
                   >
                     <span
@@ -1301,7 +1344,14 @@ export default function CreateCoursePage() {
                     >
                       <Icon className="size-4" />
                     </span>
-                    <span className="text-sm font-bold text-on-surface">{cat.label}</span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-bold text-on-surface">{cat.label}</span>
+                      {isLimitReached && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                          Sudah ada (Maks. 1)
+                        </span>
+                      )}
+                    </span>
                     <span className="text-xs leading-snug text-muted">{cat.desc}</span>
                   </button>
                 );
@@ -1341,6 +1391,7 @@ export default function CreateCoursePage() {
                 <button
                   key={st.id}
                   type="button"
+                  data-dls-action-ignore="true"
                   onClick={() => setNewSessionStatus(st.id)}
                   className={`cursor-pointer rounded-xl border p-3 text-left transition ${
                     newSessionStatus === st.id
@@ -1526,6 +1577,13 @@ export default function CreateCoursePage() {
                       </button>
                     )}
                   </div>
+                  {mForm.type === 'video' && (attachedFile || mForm.content) && (
+                    <VideoPreviewBox
+                      file={attachedFile}
+                      url={!attachedFile ? mForm.content : ''}
+                      onClearFile={() => setMaterialModalState((prev) => ({ ...prev, file: null }))}
+                    />
+                  )}
                 </div>
               )}
 

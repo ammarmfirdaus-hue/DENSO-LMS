@@ -213,7 +213,7 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
   try {
     const store = getQuizStore();
     const [quizRows] = await store.execute(
-      `SELECT q.quiz_id,q.session_id,q.quiz_type,q.title,q.description,q.passing_score,q.status,q.updated_at
+      `SELECT q.quiz_id,q.session_id,q.quiz_type,q.title,q.description,q.passing_score,q.max_tab_violations,q.status,q.updated_at
        FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id WHERE c.course_code=?`,
       [course.course_code]
     );
@@ -226,6 +226,7 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
       const formatted = {
         ...qz,
         passing_score: Number(qz.passing_score ?? 75),
+        max_tab_violations: Number(qz.max_tab_violations ?? 3),
         total_points: Number(questions.reduce((acc, q) => acc + Number(q.points ?? 0), 0).toFixed(2)),
         questions: questions.map(q => ({
           ...q,
@@ -336,16 +337,20 @@ async function upsertCourseQuizInline(courseRow, quizData, actorNpk) {
     let quizId;
     if (existing.length) {
       quizId = existing[0].quiz_id;
-      await conn.execute('UPDATE course_quizzes SET title=?,description=?,passing_score=?,status=?,updated_by=? WHERE quiz_id=?',
-        [quizData.title, quizData.description || null, quizData.passingScore ?? 75, quizData.status || 'published', actorNpk, quizId]);
+      await conn.execute('UPDATE course_quizzes SET title=?,description=?,passing_score=?,max_tab_violations=?,status=?,updated_by=? WHERE quiz_id=?',
+        [quizData.title, quizData.description || null, quizData.passingScore ?? 75, Number(quizData.maxTabViolations ?? 3), quizData.status || 'published', actorNpk, quizId]);
       await conn.execute('DELETE FROM course_quiz_questions WHERE quiz_id=?', [quizId]);
     } else {
       const [created] = await conn.execute(
-        "INSERT INTO course_quizzes(course_id,session_id,quiz_type,title,description,passing_score,status,created_by,updated_by) VALUES(?,0,'post_test',?,?,?,?,?,?)",
-        [cRows[0].course_id, quizData.title, quizData.description || null, quizData.passingScore ?? 75, quizData.status || 'published', actorNpk, actorNpk]
+        "INSERT INTO course_quizzes(course_id,session_id,quiz_type,title,description,passing_score,max_tab_violations,status,created_by,updated_by) VALUES(?,0,'post_test',?,?,?,?,?,?,?)",
+        [cRows[0].course_id, quizData.title, quizData.description || null, quizData.passingScore ?? 75, Number(quizData.maxTabViolations ?? 3), quizData.status || 'published', actorNpk, actorNpk]
       );
       quizId = created.insertId;
     }
+    await conn.execute(
+      'UPDATE course_quizzes SET max_tab_violations=?,updated_by=? WHERE course_id=?',
+      [Number(quizData.maxTabViolations ?? 3), actorNpk, cRows[0].course_id]
+    );
     for (const [idx, q] of quizData.questions.entries()) {
       const qType = q.questionType || 'pg';
       const qPoints = Number(q.points ?? 10);
@@ -452,6 +457,12 @@ const inlineQuizSchema = z.object({
   title: z.string().trim().min(2).max(200),
   description: z.string().trim().max(2000).optional().default(''),
   passingScore: z.coerce.number().min(0).max(100).default(75),
+  maxTabViolations: z.coerce
+    .number({ invalid_type_error: 'Batas peringatan pelanggaran harus berupa angka.' })
+    .int('Batas peringatan pelanggaran harus berupa bilangan bulat.')
+    .min(0, 'Batas peringatan pelanggaran minimal 0.')
+    .max(20, 'Batas peringatan pelanggaran maksimal 20.')
+    .default(3),
   status: z.enum(['draft', 'published']).default('published'),
   questions: z.array(z.object({
     text: z.string().trim().min(2).max(2000),
@@ -1077,13 +1088,22 @@ router.get('/:id/review-overview', requirePermission('materials.review', 'course
   const id = parseCourseRouteId(req.params.id);
   if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID course tidak valid.' } });
   try {
-    if (isReviewSession(req) && Number(req.user.courseId) !== Number(id.data)) {
-      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Token reviewer tidak berlaku untuk course ini.' } });
-    }
     const overview = await loadCourseOverview(id.data, { includeSubmissions: false, user: req.user });
     if (!overview) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
-    if (req.user.role === 'reviewer' && overview.course.reviewer_npk !== req.user.sub && !isReviewSession(req)) {
-      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Course ini tidak ditugaskan kepada Anda.' } });
+    if (req.user.role === 'reviewer') {
+      const isDirectLinkCourse = isReviewSession(req) && Number(req.user.courseId) === Number(id.data);
+      const isAssignedReviewer = String(overview.course.reviewer_npk || '') === String(req.user.sub || '');
+      let hasReviewLinkHistory = false;
+      if (!isDirectLinkCourse && !isAssignedReviewer) {
+        const linkCheck = await pool.request()
+          .input('cid', sql.BigInt, id.data)
+          .input('npk', sql.VarChar(50), req.user.sub)
+          .query('SELECT TOP 1 1 AS ok FROM dbo.course_review_links WHERE course_id=@cid AND reviewer_npk=@npk');
+        hasReviewLinkHistory = Boolean(linkCheck.recordset.length);
+      }
+      if (!isDirectLinkCourse && !isAssignedReviewer && !hasReviewLinkHistory) {
+        return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Course ini tidak ditugaskan kepada Anda.' } });
+      }
     }
     res.json(overview);
   } catch (error) { next(error); }
@@ -1293,15 +1313,14 @@ router.post('/:id/review-decision', requirePermission('materials.review'), async
     return res.status(400).json({ error: { code: 'INVALID_DECISION', message: 'Isi catatan revisi minimal 3 karakter saat menolak course.' } });
   }
   try {
-    if (isReviewSession(req) && Number(req.user.courseId) !== Number(id.data)) {
-      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Token reviewer tidak berlaku untuk course ini.' } });
-    }
+    const tokenCourseId = isReviewSession(req) ? Number(req.user.courseId || 0) : 0;
+    const isDirectLinkCourse = tokenCourseId > 0 && tokenCourseId === Number(id.data);
     const nextStatus = input.data.decision === 'approved' ? 'approved' : 'revision_requested';
-    const canWideReview = req.user.role === 'admin' || !isReviewSession(req);
+    const canWideReview = req.user.role === 'admin';
     const result = await pool.request()
       .input('id', sql.BigInt, id.data)
       .input('npk', sql.VarChar(50), req.user.sub)
-      .input('wide', sql.Bit, canWideReview ? 1 : 0)
+      .input('wide', sql.Bit, canWideReview || isDirectLinkCourse ? 1 : 0)
       .input('nextStatus', sql.VarChar(30), nextStatus)
       .input('comment', sql.NVarChar(1000), input.data.comment || null)
       .query(`UPDATE dbo.courses
@@ -1469,6 +1488,21 @@ router.post('/:id/sessions', requirePermission('courses.manage_sessions'), async
     if (!(await courseAccess(id.data, req.user))) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
     const lock = await getCourseEditLock(id.data);
     if (lock) return sendCoursePublishedLock(res, lock);
+    if (input.data.sessionCategory === 'pretest' || input.data.sessionCategory === 'posttest') {
+      const existsRes = await pool.request()
+        .input('course', sql.BigInt, id.data)
+        .input('category', sql.NVarChar(30), input.data.sessionCategory)
+        .query("SELECT COUNT(*) AS cnt FROM dbo.course_sessions WHERE course_id=@course AND LOWER(ISNULL(session_category, 'modul'))=@category");
+      if (Number(existsRes.recordset[0]?.cnt || 0) > 0) {
+        const label = input.data.sessionCategory === 'pretest' ? 'Pretest' : 'Posttest';
+        return res.status(409).json({
+          error: {
+            code: 'SESSION_CATEGORY_LIMIT',
+            message: `Sesi ${label} hanya boleh dibuat maksimal 1 kali per course. Hapus atau edit sesi ${label} yang sudah ada.`
+          }
+        });
+      }
+    }
     const result = await pool.request().input('course', sql.BigInt, id.data).input('title', sql.NVarChar(200), input.data.title)
       .input('category', sql.NVarChar(30), input.data.sessionCategory)
       .input('status', sql.VarChar(20), input.data.status)
@@ -1500,6 +1534,22 @@ router.put('/sessions/:sessionId', requirePermission('courses.manage_sessions'),
     if (!row || !(await courseAccess(row.course_id, req.user))) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sesi tidak ditemukan.' } });
     const lock = await getCourseEditLock(row.course_id);
     if (lock) return sendCoursePublishedLock(res, lock);
+    if (input.data.sessionCategory === 'pretest' || input.data.sessionCategory === 'posttest') {
+      const existsRes = await pool.request()
+        .input('course', sql.BigInt, row.course_id)
+        .input('sid', sql.BigInt, sessionId.data)
+        .input('category', sql.NVarChar(30), input.data.sessionCategory)
+        .query("SELECT COUNT(*) AS cnt FROM dbo.course_sessions WHERE course_id=@course AND session_id<>@sid AND LOWER(ISNULL(session_category, 'modul'))=@category");
+      if (Number(existsRes.recordset[0]?.cnt || 0) > 0) {
+        const label = input.data.sessionCategory === 'pretest' ? 'Pretest' : 'Posttest';
+        return res.status(409).json({
+          error: {
+            code: 'SESSION_CATEGORY_LIMIT',
+            message: `Sesi ${label} hanya boleh ada maksimal 1 kali per course.`
+          }
+        });
+      }
+    }
     await pool.request().input('sid', sql.BigInt, sessionId.data)
       .input('title', sql.NVarChar(200), input.data.title ?? null)
       .input('category', sql.NVarChar(30), input.data.sessionCategory ?? null)
@@ -1772,6 +1822,154 @@ router.delete('/materials/:materialId', requirePermission('courses.manage_sessio
     }
     res.json({ deleted: true, reviewReset });
   } catch (error) { next(error); }
+});
+
+/**
+ * DELETE /courses/:id — Khusus Admin untuk menghapus course secara permanen beserta
+ * seluruh sesi, materi, evaluasi/quiz, enrollment, progres student, dan forum terkait
+ * pada SQL Server maupun MySQL.
+ */
+router.delete('/:id', async (req, res, next) => {
+  if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+    return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Hanya Admin yang dapat menghapus course.' } });
+  }
+  const id = parseCourseRouteId(req.params.id);
+  if (!id.success) {
+    return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID course tidak valid.' } });
+  }
+
+  let mysqlConn = null;
+  let mssqlTx = null;
+  try {
+    const courseRes = await pool.request()
+      .input('cid', sql.BigInt, id.data)
+      .query('SELECT course_id, course_code, title, thumbnail_path FROM dbo.courses WHERE course_id=@cid');
+    const course = courseRes.recordset[0];
+    if (!course) {
+      return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+    }
+
+    const materialFilesRes = await pool.request()
+      .input('cid', sql.BigInt, id.data)
+      .query(`SELECT m.file_path FROM dbo.course_materials m
+        JOIN dbo.course_sessions s ON s.session_id=m.session_id
+        WHERE s.course_id=@cid AND m.file_path IS NOT NULL
+        UNION
+        SELECT ms.file_path FROM dbo.material_submissions ms
+        JOIN dbo.course_sessions s ON s.session_id=ms.session_id
+        WHERE s.course_id=@cid AND ms.file_path IS NOT NULL`);
+    const filePathsToDelete = materialFilesRes.recordset.map((r) => r.file_path).filter(Boolean);
+
+    // 1. Bersihkan data terkait di MySQL (Portal Student) dalam satu transaksi
+    const mysqlPool = getQuizStore();
+    mysqlConn = await mysqlPool.getConnection();
+    await mysqlConn.beginTransaction();
+    try {
+      const [mCourses] = await mysqlConn.query('SELECT course_id FROM courses WHERE course_code=?', [course.course_code]);
+      for (const mc of mCourses) {
+        const mCid = mc.course_id;
+        const [mQuizzes] = await mysqlConn.query('SELECT quiz_id FROM course_quizzes WHERE course_id=?', [mCid]);
+        if (mQuizzes.length) {
+          const qIds = mQuizzes.map((q) => q.quiz_id);
+          const ph = qIds.map(() => '?').join(',');
+          await mysqlConn.query(`DELETE FROM course_quiz_attempt_sessions WHERE quiz_id IN (${ph})`, qIds).catch(() => {});
+          await mysqlConn.query(`DELETE FROM course_quiz_attempts WHERE quiz_id IN (${ph})`, qIds);
+          await mysqlConn.query(`DELETE FROM course_quiz_questions WHERE quiz_id IN (${ph})`, qIds);
+          await mysqlConn.query('DELETE FROM course_quizzes WHERE course_id=?', [mCid]);
+        }
+        await mysqlConn.query(
+          `DELETE mp FROM material_progress mp
+           JOIN course_materials m ON m.material_id=mp.material_id
+           JOIN course_sessions s ON s.session_id=m.session_id
+           WHERE s.course_id=?`,
+          [mCid]
+        );
+        await mysqlConn.query(
+          `DELETE m FROM course_materials m
+           JOIN course_sessions s ON s.session_id=m.session_id
+           WHERE s.course_id=?`,
+          [mCid]
+        );
+        await mysqlConn.query('DELETE FROM course_sessions WHERE course_id=?', [mCid]);
+        await mysqlConn.query('DELETE FROM course_enrollments WHERE course_id=?', [mCid]);
+        await mysqlConn.query('DELETE FROM course_enrollment_requests WHERE course_id=?', [mCid]);
+        await mysqlConn.query('DELETE FROM courses WHERE course_id=?', [mCid]);
+      }
+      await mysqlConn.commit();
+    } catch (mysqlErr) {
+      await mysqlConn.rollback().catch(() => {});
+      throw mysqlErr;
+    } finally {
+      mysqlConn.release();
+      mysqlConn = null;
+    }
+
+    // 2. Bersihkan data terkait di SQL Server dalam satu transaksi
+    mssqlTx = new sql.Transaction(pool);
+    await mssqlTx.begin();
+    try {
+      const txReq = () => new sql.Request(mssqlTx).input('cid', sql.BigInt, id.data).input('code', sql.VarChar(30), course.course_code);
+      await txReq().query(`
+        DELETE FROM dbo.forum_likes
+        WHERE (target_type='thread' AND target_id IN (SELECT thread_id FROM dbo.forum_threads WHERE course_code=@code))
+           OR (target_type='reply' AND target_id IN (
+             SELECT r.reply_id FROM dbo.forum_replies r
+             JOIN dbo.forum_threads t ON t.thread_id=r.thread_id
+             WHERE t.course_code=@code
+           ));
+        DELETE FROM dbo.forum_replies WHERE thread_id IN (SELECT thread_id FROM dbo.forum_threads WHERE course_code=@code);
+        DELETE FROM dbo.forum_threads WHERE course_code=@code;
+        DELETE FROM dbo.forum_session_settings WHERE course_code=@code;
+        DELETE FROM dbo.material_review_links WHERE submission_id IN (
+          SELECT ms.submission_id FROM dbo.material_submissions ms
+          JOIN dbo.course_sessions cs ON cs.session_id=ms.session_id
+          WHERE cs.course_id=@cid
+        );
+        DELETE FROM dbo.material_submissions WHERE session_id IN (SELECT session_id FROM dbo.course_sessions WHERE course_id=@cid);
+        DELETE FROM dbo.course_materials WHERE session_id IN (SELECT session_id FROM dbo.course_sessions WHERE course_id=@cid);
+        DELETE FROM dbo.course_review_links WHERE course_id=@cid;
+        DELETE FROM dbo.course_target_students WHERE course_id=@cid;
+        DELETE FROM dbo.course_sessions WHERE course_id=@cid;
+        DELETE FROM dbo.student_progress_snapshots WHERE course_code=@code;
+        UPDATE dbo.student_certificates SET course_id=NULL WHERE course_id=@cid;
+        DELETE FROM dbo.courses WHERE course_id=@cid;
+      `);
+      await mssqlTx.commit();
+      mssqlTx = null;
+    } catch (mssqlErr) {
+      if (mssqlTx) await mssqlTx.rollback().catch(() => {});
+      throw mssqlErr;
+    }
+
+    // 3. Best-effort hapus file fisik sampul & materi
+    if (course.thumbnail_path) {
+      const coverOnDisk = resolveStoredThumbnailPath(course.thumbnail_path);
+      if (coverOnDisk && fsSync.existsSync(coverOnDisk)) fs.unlink(coverOnDisk).catch(() => {});
+    }
+    for (const fp of filePathsToDelete) {
+      const onDisk = materialFileOnDisk(fp);
+      if (onDisk && fsSync.existsSync(onDisk)) fs.unlink(onDisk).catch(() => {});
+    }
+
+    // 4. Catat ke log aktivitas
+    await pool.request()
+      .input('actor', sql.VarChar(50), req.user.sub)
+      .input('action', sql.VarChar(60), 'course.delete')
+      .input('details', sql.NVarChar(500), `Admin menghapus course ${course.course_code} (${course.title})`)
+      .query('INSERT INTO dbo.activity_logs(actor_npk, action, details) VALUES(@actor, @action, @details)')
+      .catch(() => {});
+
+    res.json({ deleted: true, course_code: course.course_code, title: course.title });
+  } catch (error) {
+    if (mysqlConn) {
+      await mysqlConn.rollback().catch(() => {});
+      mysqlConn.release();
+    }
+    if (mssqlTx) {
+      await mssqlTx.rollback().catch(() => {});
+    }
+    next(error);
+  }
 });
 
 module.exports = router;

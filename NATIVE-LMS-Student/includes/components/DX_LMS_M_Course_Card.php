@@ -29,9 +29,9 @@ $isNewlyEnrolled = $hasAccess && $cStatus === 'belum_dimulai' && $enrolledAgeSec
 <article class="course-card dls-react-course-card flex flex-col h-full overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-[#334155] dark:bg-[#171E29]"
          data-course-status="<?= e($cStatus) ?>"
          data-filters="<?= htmlspecialchars(json_encode($cFilters, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>">
-    <div class="course-card-cover aspect-video bg-[#0F2744] relative overflow-hidden">
+    <div class="course-card-cover <?= $cThumb !== '' ? 'dls-lazy-host ' : '' ?>aspect-video bg-[#0F2744] relative overflow-hidden">
         <?php if ($cThumb !== ''): ?>
-        <img alt="<?= e($cTitle) ?>" class="w-full h-full object-cover" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" src="<?= e($cThumb) ?>">
+        <img alt="<?= e($cTitle) ?>" class="dls-lazy-img w-full h-full object-cover" decoding="async" data-fallback-next="1" data-fallback-display="flex" data-src="<?= e($cThumb) ?>">
         <?php endif; ?>
         <?php $showFallback = $cThumb === '' ? 'flex' : 'none'; ?>
         <div class="fd-cover-fallback<?= $cThumb !== '' ? ' hidden' : '' ?>" style="display:<?= $showFallback ?>">

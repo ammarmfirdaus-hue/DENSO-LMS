@@ -62,8 +62,8 @@
                     iconColor: danger ? '#ef4444' : '#d71920',
                     confirmButtonColor: danger ? '#dc2626' : '#d71920',
                     cancelButtonColor: dark ? '#334155' : '#64748b',
-                    background: dark ? '#1e293b' : '#ffffff',
-                    color: dark ? '#f8fafc' : '#0f172a',
+                    background: dark ? '#0f172a' : '#ffffff',
+                    color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
                         popup: 'dls-swal-popup'
                     }
@@ -92,8 +92,8 @@
                     iconColor: '#10b981',
                     timer: opts.timer || undefined,
                     timerProgressBar: Boolean(opts.timer),
-                    background: dark ? '#1e293b' : '#ffffff',
-                    color: dark ? '#f8fafc' : '#0f172a',
+                    background: dark ? '#0f172a' : '#ffffff',
+                    color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
                         popup: 'dls-swal-popup'
                     }
@@ -118,8 +118,8 @@
                     confirmButtonText: opts.confirmText || 'Mengerti',
                     confirmButtonColor: '#ef4444',
                     iconColor: '#ef4444',
-                    background: dark ? '#1e293b' : '#ffffff',
-                    color: dark ? '#f8fafc' : '#0f172a',
+                    background: dark ? '#0f172a' : '#ffffff',
+                    color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
                         popup: 'dls-swal-popup'
                     }
@@ -144,8 +144,8 @@
                     confirmButtonText: opts.confirmText || 'Mengerti',
                     confirmButtonColor: '#f59e0b',
                     iconColor: '#f59e0b',
-                    background: dark ? '#1e293b' : '#ffffff',
-                    color: dark ? '#f8fafc' : '#0f172a',
+                    background: dark ? '#0f172a' : '#ffffff',
+                    color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
                         popup: 'dls-swal-popup'
                     }
@@ -170,8 +170,8 @@
                     confirmButtonText: opts.confirmText || 'Baik',
                     confirmButtonColor: '#2563eb',
                     iconColor: '#3b82f6',
-                    background: dark ? '#1e293b' : '#ffffff',
-                    color: dark ? '#f8fafc' : '#0f172a',
+                    background: dark ? '#0f172a' : '#ffffff',
+                    color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
                         popup: 'dls-swal-popup'
                     }
@@ -199,8 +199,8 @@
                     reverseButtons: true,
                     confirmButtonColor: options.danger ? '#dc2626' : '#d71920',
                     cancelButtonColor: dark ? '#334155' : '#64748b',
-                    background: dark ? '#1e293b' : '#ffffff',
-                    color: dark ? '#f8fafc' : '#0f172a',
+                    background: dark ? '#0f172a' : '#ffffff',
+                    color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
                         popup: 'dls-swal-popup'
                     },
@@ -248,8 +248,8 @@
                     allowOutsideClick: false,
                     allowEscapeKey: false,
                     showConfirmButton: false,
-                    background: dark ? '#1e293b' : '#ffffff',
-                    color: dark ? '#f8fafc' : '#0f172a',
+                    background: dark ? '#0f172a' : '#ffffff',
+                    color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
                         popup: 'dls-swal-popup'
                     },

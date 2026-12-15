@@ -244,11 +244,11 @@ export default function HelpCenterPage() {
   }, [searchQuery]);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="DOKUMENTASI OPERASIONAL RESMI"
         title="Pusat Panduan & Bantuan DENSO LMS"
-        description="Panduan komprehensif alur operasional sistem pembelajaran, evaluasi, sertifikasi, administrasi hak akses, dan tata cara penggunaan portal."
+        description="Panduan alur pembelajaran, evaluasi, sertifikasi, dan hak akses portal."
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <Button

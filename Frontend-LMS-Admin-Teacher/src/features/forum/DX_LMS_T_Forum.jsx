@@ -23,6 +23,7 @@ import Button from '../../components/Button';
 import SearchableSelect from '../../components/SearchableSelect';
 import StatusBadge from '../../components/StatusBadge';
 import Pagination, { usePagination } from '../../components/Pagination';
+import ProgressiveImage from '../../components/ProgressiveImage';
 import showAlert from '../../utils/alert';
 
 const FIELD_CLASS =
@@ -336,11 +337,11 @@ export default function ForumPage() {
   }, [sessions]);
 
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Ruang Diskusi"
         title="Forum Diskusi"
-        description="Dampingi peserta belajar, jawab pertanyaan tiap sesi, dan kelola keterbukaan ruang diskusi dengan nyaman."
+        description="Pantau diskusi sesi dan jawab pertanyaan peserta."
         actions={
           selectedSession && (
             <StatusBadge
@@ -654,13 +655,14 @@ export default function ForumPage() {
                         </p>
 
                         {thread.attachment_path && (
-                          <img
-                            crossOrigin="use-credentials"
-                            src={`${API_BASE}${thread.attachment_path}`}
-                            alt="Lampiran diskusi"
-                            loading="lazy"
-                            className="mt-3 max-h-80 w-full max-w-xl rounded-lg border border-outline/40 object-contain dark:border-slate-700"
-                          />
+                          <div className="mt-3 max-h-80 w-full max-w-xl overflow-hidden rounded-lg border border-outline/40 dark:border-slate-700">
+                            <ProgressiveImage
+                              crossOrigin="use-credentials"
+                              src={`${API_BASE}${thread.attachment_path}`}
+                              alt="Lampiran diskusi"
+                              className="max-h-80 w-full object-contain"
+                            />
+                          </div>
                         )}
 
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-outline/40 pt-3 text-xs dark:border-slate-800">
@@ -736,13 +738,14 @@ export default function ForumPage() {
                                       {reply.body}
                                     </p>
                                     {reply.attachment_path && (
-                                      <img
-                                        crossOrigin="use-credentials"
-                                        src={`${API_BASE}${reply.attachment_path}`}
-                                        alt="Lampiran balasan"
-                                        loading="lazy"
-                                        className="mt-2 max-h-72 w-full max-w-lg rounded-lg border border-outline/40 object-contain dark:border-slate-700"
-                                      />
+                                      <div className="mt-2 max-h-72 w-full max-w-lg overflow-hidden rounded-lg border border-outline/40 dark:border-slate-700">
+                                        <ProgressiveImage
+                                          crossOrigin="use-credentials"
+                                          src={`${API_BASE}${reply.attachment_path}`}
+                                          alt="Lampiran balasan"
+                                          className="max-h-72 w-full object-contain"
+                                        />
+                                      </div>
                                     )}
                                     <button
                                       type="button"

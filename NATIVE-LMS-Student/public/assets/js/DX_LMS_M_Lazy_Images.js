@@ -1,0 +1,173 @@
+/**
+ * DENSO LMS — Staggered Progressive Lazy Image Loader (Student Portal)
+ *
+ * Memuat gambar secara perlahan dan bertahap hanya saat mendekati viewport:
+ * - Off-screen images tidak diunduh sama sekali (0 request jaringan sampai di-scroll).
+ * - Maksimal 2 gambar dimuat bersamaan dengan jeda 90ms antar item agar CPU/bandwidth tetap ringan.
+ * - Shimmer skeleton halus + fade-in mulus saat gambar selesai dimuat.
+ */
+(function () {
+    'use strict';
+
+    var MAX_CONCURRENT = 2;
+    var STAGGER_MS = 90;
+    var SLOT_TIMEOUT_MS = 10000;
+
+    var activeLoads = 0;
+    var lastDispatchAt = 0;
+    var scheduleTimer = null;
+    var queue = [];
+    var observer = null;
+
+    function pumpQueue() {
+        if (scheduleTimer) {
+            clearTimeout(scheduleTimer);
+            scheduleTimer = null;
+        }
+        while (activeLoads < MAX_CONCURRENT && queue.length > 0) {
+            var now = Date.now();
+            var wait = Math.max(0, STAGGER_MS - (now - lastDispatchAt));
+            if (wait > 0) {
+                scheduleTimer = setTimeout(pumpQueue, wait);
+                return;
+            }
+            var img = queue.shift();
+            if (!img || !img.isConnected || img.dataset.dlsLazyState === 'loaded' || img.dataset.dlsLazyState === 'error') {
+                continue;
+            }
+            loadSingleImage(img);
+        }
+    }
+
+    function loadSingleImage(img) {
+        var realSrc = img.getAttribute('data-src');
+        if (!realSrc) return;
+
+        activeLoads += 1;
+        lastDispatchAt = Date.now();
+        img.dataset.dlsLazyState = 'loading';
+
+        var settled = false;
+        var timeoutId = setTimeout(function () {
+            finish();
+        }, SLOT_TIMEOUT_MS);
+
+        function finish() {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeoutId);
+            activeLoads = Math.max(0, activeLoads - 1);
+            pumpQueue();
+        }
+
+        img.addEventListener('load', function onImgLoad() {
+            img.dataset.dlsLazyState = 'loaded';
+            img.classList.add('is-loaded');
+            var host = img.parentElement;
+            if (host && host.classList.contains('dls-lazy-host')) {
+                host.classList.add('is-loaded');
+            }
+            finish();
+        }, { once: true });
+
+        img.addEventListener('error', function onImgError() {
+            img.dataset.dlsLazyState = 'error';
+            var host = img.parentElement;
+            if (host && host.classList.contains('dls-lazy-host')) {
+                host.classList.add('is-loaded');
+            }
+            if (img.getAttribute('data-fallback-next') === '1') {
+                img.style.display = 'none';
+                var nextEl = img.nextElementSibling;
+                if (nextEl) {
+                    nextEl.classList.remove('hidden');
+                    nextEl.style.display = img.getAttribute('data-fallback-display') || 'flex';
+                }
+            }
+            finish();
+        }, { once: true });
+
+        img.setAttribute('decoding', 'async');
+        img.setAttribute('fetchpriority', 'low');
+        img.setAttribute('src', realSrc);
+
+        if (img.complete && img.naturalWidth > 0) {
+            img.dataset.dlsLazyState = 'loaded';
+            img.classList.add('is-loaded');
+            var host = img.parentElement;
+            if (host && host.classList.contains('dls-lazy-host')) {
+                host.classList.add('is-loaded');
+            }
+            finish();
+        }
+    }
+
+    function enqueue(img) {
+        if (!img || img.dataset.dlsLazyState) return;
+        img.dataset.dlsLazyState = 'queued';
+        queue.push(img);
+        pumpQueue();
+    }
+
+    function ensureObserver() {
+        if (observer || typeof IntersectionObserver === 'undefined') return observer;
+        observer = new IntersectionObserver(function (entries) {
+            for (var i = 0; i < entries.length; i += 1) {
+                var entry = entries[i];
+                if (entry.isIntersecting || entry.intersectionRatio > 0) {
+                    observer.unobserve(entry.target);
+                    enqueue(entry.target);
+                }
+            }
+        }, { rootMargin: '80px 0px', threshold: 0.01 });
+        return observer;
+    }
+
+    function observeImages(root) {
+        var scope = root && root.querySelectorAll ? root : document;
+        var imgs = scope.querySelectorAll('img[data-src]');
+        if (!imgs.length) return;
+        var obs = ensureObserver();
+        for (var i = 0; i < imgs.length; i += 1) {
+            var img = imgs[i];
+            if (img.dataset.dlsLazyObserved === '1' || img.dataset.dlsLazyState) continue;
+            img.dataset.dlsLazyObserved = '1';
+            if (obs) {
+                obs.observe(img);
+            } else {
+                enqueue(img);
+            }
+        }
+    }
+
+    function boot() {
+        observeImages(document);
+        if (typeof MutationObserver !== 'undefined' && document.body) {
+            var mo = new MutationObserver(function (mutations) {
+                for (var i = 0; i < mutations.length; i += 1) {
+                    var added = mutations[i].addedNodes;
+                    for (var j = 0; j < added.length; j += 1) {
+                        var node = added[j];
+                        if (node && node.nodeType === 1) {
+                            if (node.tagName === 'IMG' && node.hasAttribute('data-src')) {
+                                observeImages(node.parentElement || document);
+                            } else if (node.querySelector && node.querySelector('img[data-src]')) {
+                                observeImages(node);
+                            }
+                        }
+                    }
+                }
+            });
+            mo.observe(document.body, { childList: true, subtree: true });
+        }
+    }
+
+    window.DLS_LAZY_IMG = { observe: observeImages };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
+    }
+})();
+

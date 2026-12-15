@@ -53,11 +53,11 @@ $all_sessions_completed = $all_sessions_completed ?? false;
 
     <main class="dls-main flex-1 w-full bg-[#FAFAFA]">
         <!-- Hero Banner (FoodDash Dark Charcoal Cover) -->
-        <div class="dls-course-hero relative w-full min-h-[210px] md:min-h-[240px] rounded-[12px] overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.12)] bg-[#171717]">
+        <div class="dls-course-hero <?= !empty($course['thumbnail']) ? 'dls-lazy-host ' : '' ?>relative w-full min-h-[210px] md:min-h-[240px] rounded-[12px] overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.12)] bg-[#171717]">
             <?php if (!empty($course['thumbnail'])): ?>
             <img alt="<?= e(
                 $course['title'],
-            ) ?> banner" class="absolute inset-0 w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" src="<?= e(
+            ) ?> banner" class="dls-lazy-img absolute inset-0 w-full h-full object-cover" decoding="async" data-fallback-next="1" data-fallback-display="flex" data-src="<?= e(
      $course['thumbnail'],
  ) ?>">
             <?php endif; ?>
@@ -249,7 +249,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                         <?php if ($sqLocked): ?>
                         <div aria-disabled="true" class="fd-list-row opacity-50 cursor-not-allowed select-none">
                         <?php else: ?>
-                        <a href="<?= e($sqHref) ?>" class="fd-list-row <?= !$sqDone ? 'is-selected' : '' ?>">
+                        <a href="<?= e($sqHref) ?>" <?= !$sqDone ? 'data-eval-start-link="true" data-eval-type="' . e($sqLabel) . '" data-max-warnings="' . (int) ($sessQuiz['max_tab_violations'] ?? 3) . '"' : '' ?> class="fd-list-row <?= !$sqDone ? 'is-selected' : '' ?>">
                         <?php endif; ?>
                             <div class="fd-list-thumb <?= $sqLocked ? 'bg-[#F5F5F5] text-[#737373]' : ($sqDone ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF2F2] text-[#DC2626]') ?>">
                                 <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' <?= $sqDone ? '1' : '0' ?>;">quiz</span>
@@ -279,7 +279,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                         <?php if ($ptLocked): ?>
                         <div aria-disabled="true" class="fd-list-row opacity-50 cursor-not-allowed select-none">
                         <?php else: ?>
-                        <a href="?route=/student/quiz&id=<?= e($coursePublicId) ?>&type=quiz" <?= !$ptDone ? 'data-posttest-start-link="true"' : '' ?> class="fd-list-row <?= !$ptDone ? 'is-selected' : '' ?>">
+                        <a href="?route=/student/quiz&id=<?= e($coursePublicId) ?>&type=quiz" <?= !$ptDone ? 'data-eval-start-link="true" data-eval-type="Post Test" data-max-warnings="' . (int) ($ptQuiz['max_tab_violations'] ?? 3) . '"' : '' ?> class="fd-list-row <?= !$ptDone ? 'is-selected' : '' ?>">
                         <?php endif; ?>
                             <div class="fd-list-thumb <?= $ptLocked ? 'bg-[#F5F5F5] text-[#737373]' : ($ptDone ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF2F2] text-[#DC2626]') ?>">
                                 <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' <?= $ptDone ? '1' : '0' ?>;">assignment_turned_in</span>
@@ -327,7 +327,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                 <?php if ($quiz['status'] === 'terkunci'): ?>
                 <div aria-disabled="true" class="fd-list-row w-full text-left opacity-50 cursor-not-allowed select-none">
                 <?php else: ?>
-                <a href="?route=/student/quiz&id=<?= e($coursePublicId) ?>&type=quiz" <?= $quiz['status'] !== 'selesai' ? 'data-posttest-start-link="true"' : '' ?> class="fd-list-row w-full text-left is-selected">
+                <a href="?route=/student/quiz&id=<?= e($coursePublicId) ?>&type=quiz" <?= $quiz['status'] !== 'selesai' ? 'data-eval-start-link="true" data-eval-type="Post Test" data-max-warnings="' . (int) ($quiz['max_tab_violations'] ?? 3) . '"' : '' ?> class="fd-list-row w-full text-left is-selected">
                 <?php endif; ?>
                     <div class="fd-list-thumb <?= $quiz['status'] === 'terkunci'
                         ? 'bg-[#F5F5F5] text-[#737373]'
@@ -776,37 +776,51 @@ $all_sessions_completed = $all_sessions_completed ?? false;
             }
         }
 
-        // Modal peringatan wajib sebelum masuk ke Post Test (khusus Post Test, tidak berlaku untuk Pretest/Quiz Modul)
+        // Modal peringatan terpadu sebelum masuk ke seluruh evaluasi (Pretest, Quiz Modul, Post Test)
         document.addEventListener('click', function (e) {
-            const link = e.target.closest('a[data-posttest-start-link="true"]');
+            const link = e.target.closest('a[data-eval-start-link="true"]');
             if (!link) return;
             e.preventDefault();
             const targetUrl = link.getAttribute('href');
             if (!targetUrl) return;
+            const evalType = link.getAttribute('data-eval-type') || 'Evaluasi';
+            const parsedMax = parseInt(link.getAttribute('data-max-warnings') || '3', 10);
+            const maxWarnings = Number.isFinite(parsedMax) && parsedMax >= 0 ? parsedMax : 3;
+            const ruleViolationLine = maxWarnings > 0
+                ? '<li>Toleransi pelanggaran maksimal <strong>' + maxWarnings + ' kali peringatan</strong>. Pada pelanggaran ke-<strong>' + (maxWarnings + 1) + '</strong>, <strong>jawaban akan langsung dikirim (auto-submit) secara otomatis</strong>.</li>'
+                : '<li>Tanpa toleransi peringatan (0×): setiap pelanggaran fokus atau aktivitas terlarang <strong>langsung mengirim jawaban (auto-submit) secara otomatis</strong>.</li>';
             if (window.Swal) {
                 window.Swal.fire({
                     icon: 'warning',
-                    title: 'Perhatian Sebelum Memulai Post Test',
+                    title: 'Perhatian Sebelum Memulai ' + evalType,
                     html: '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
-                        + '<p style="margin-bottom:8px;">Mohon perhatikan aturan penting sebelum memulai <strong>Post Test</strong>:</p>'
+                        + '<p style="margin-bottom:8px;">Mohon perhatikan aturan pengawasan ketat sebelum memulai <strong>' + evalType + '</strong>:</p>'
                         + '<ul style="padding-left:18px;margin:0;list-style:disc;">'
-                        + '<li>Post Test hanya dapat dikerjakan <strong>1 kali</strong> dan tidak dapat diulang.</li>'
-                        + '<li><strong>Dilarang berpindah tab browser, mengganti jendela, atau keluar dari halaman ujian.</strong></li>'
-                        + '<li>Jika Anda berpindah tab atau meninggalkan halaman, <strong>jawaban akan langsung dikirim (auto-submit) secara otomatis</strong>.</li>'
-                        + '<li>Pastikan koneksi internet stabil dan Anda siap menyelesaikan seluruh soal tanpa gangguan.</li>'
+                        + '<li>Evaluasi hanya dapat dikerjakan <strong>1 kali</strong> dan seluruh urutan soal diacak per peserta.</li>'
+                        + '<li><strong>Dilarang berpindah tab, membuka jendela/aplikasi lain, split-screen, membuka tab evaluasi ganda, Developer Tools / Inspect, Print/Screenshot, maupun menyalin soal.</strong></li>'
+                        + ruleViolationLine
+                        + '<li>Seluruh pelanggaran dicatat langsung oleh server. Pastikan koneksi internet stabil sebelum memulai.</li>'
                         + '</ul></div>',
                     showCancelButton: true,
-                    confirmButtonText: 'Ya, Saya Mengerti & Mulai Post Test',
+                    confirmButtonText: 'Ya, Saya Mengerti & Mulai ' + evalType,
                     cancelButtonText: 'Batal',
                     confirmButtonColor: '#DC2626',
                     cancelButtonColor: '#64748B',
                     reverseButtons: true
                 }).then(function (result) {
                     if (result.isConfirmed) {
+                        if ('Notification' in window && Notification.permission === 'default') {
+                            try {
+                                Promise.resolve(Notification.requestPermission()).finally(function () {
+                                    window.location.href = targetUrl;
+                                });
+                                return;
+                            } catch (_) {}
+                        }
                         window.location.href = targetUrl;
                     }
                 });
-            } else if (window.confirm('Perhatian: Post Test hanya dapat dikerjakan 1 kali. Jika Anda berpindah tab atau keluar halaman, jawaban akan langsung di-submit otomatis. Lanjutkan memulai Post Test?')) {
+            } else if (window.confirm('Perhatian: ' + evalType + ' hanya dapat dikerjakan 1 kali (batas peringatan pindah tab: ' + maxWarnings + 'x). Lanjutkan memulai?')) {
                 window.location.href = targetUrl;
             }
         });

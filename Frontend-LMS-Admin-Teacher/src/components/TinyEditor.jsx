@@ -6,8 +6,7 @@ const TINYMCE_API_KEY =
   'ksyqj942fz74qh6oamlkvkh7d9che71f9e1lo89ephnd1loq';
 
 /**
- * Editor TinyMCE berbasis Cloud dengan konfigurasi resmi Tiny Cloud (Option 2 & 3).
- * Menggunakan API key dan paket plugin lengkap (Core + Premium).
+ * Editor TinyMCE berbasis Cloud menggunakan paket plugin Core agar bebas peringatan lisensi premium.
  *
  * @param {{
  *   value: string,
@@ -26,30 +25,12 @@ export default function TinyEditor({ value, onChange, height = 400 }) {
           height,
           menubar: false,
           plugins: [
-            // Core editing features
-            'anchor', 'autolink', 'charmap', 'codesample', 'emoticons', 'link', 'lists', 'media', 'searchreplace', 'table', 'visualblocks', 'wordcount',
-            // Premium features
-            'checklist', 'mediaembed', 'casechange', 'formatpainter', 'pageembed', 'a11ychecker', 'tinymcespellchecker', 'permanentpen', 'powerpaste', 'advtable', 'advcode', 'advtemplate', 'tinymceai', 'uploadcare', 'mentions', 'tinycomments', 'tableofcontents', 'footnotes', 'mergetags', 'autocorrect', 'typography', 'inlinecss', 'markdown', 'importword', 'exportword', 'exportpdf'
+            'anchor', 'autolink', 'charmap', 'codesample', 'emoticons',
+            'link', 'lists', 'media', 'searchreplace', 'table',
+            'visualblocks', 'wordcount', 'fullscreen', 'preview'
           ],
-          toolbar: 'undo redo | tinymceai-chat tinymceai-quickactions tinymceai-review | blocks fontfamily fontsize | bold italic underline strikethrough | link media table mergetags | addcomment showcomments | spellcheckdialog a11ycheck typography uploadcare | align lineheight | checklist numlist bullist indent outdent | emoticons charmap | removeformat',
-          tinycomments_mode: 'embedded',
-          tinycomments_author: 'Author name',
-          mergetags_list: [
-            { value: 'First.Name', title: 'First Name' },
-            { value: 'Email', title: 'Email' },
-          ],
-          tinymceai_token_provider: async () => {
-            await fetch(`https://demo.api.tiny.cloud/1/${TINYMCE_API_KEY}/auth/random`, {
-              method: 'POST',
-              credentials: 'include',
-            });
-            return {
-              token: await fetch(`https://demo.api.tiny.cloud/1/${TINYMCE_API_KEY}/jwt/tinymceai`, {
-                credentials: 'include',
-              }).then((r) => r.text()),
-            };
-          },
-          uploadcare_public_key: 'c7cd2603a9017bfc74e8',
+          toolbar:
+            'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | link media table | align lineheight | numlist bullist indent outdent | emoticons charmap | removeformat fullscreen',
           content_style: [
             "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:15px;color:#1e293b;line-height:1.7;padding:12px 16px}",
             'h1,h2,h3{color:#0f172a;font-weight:700;margin:1em 0 .4em}',

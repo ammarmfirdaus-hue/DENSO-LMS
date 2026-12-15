@@ -68,15 +68,26 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
 </form>
 <nav class="fixed bottom-0 left-0 w-full z-50 flex items-stretch px-0 h-[76px] shadow-[0_-4px_12px_0_rgba(0,0,0,0.05)] dark:shadow-none bg-surface dark:bg-on-background rounded-t-xl lg:h-screen lg:flex-col lg:justify-start lg:top-0 lg:left-0 lg:rounded-none border-t border-outline-variant dark:border-outline lg:border-t-0 lg:p-5 lg:gap-1.5 transition-all duration-300" id="bottomNavBar">
 
-    <!-- Brand untuk sidebar desktop -->
-    <a href="?route=/student/courses" class="dls-nav-brand hidden lg:flex items-center gap-3 px-2 pb-6 pt-1 text-decoration-none" id="dlsNavBrand">
-        <img src="<?= htmlspecialchars($base_path . 'assets/img/icon/denso-vector-logo.png', ENT_QUOTES, 'UTF-8') ?>" alt="Logo DENSO" class="w-9 h-9 object-contain shrink-0 dark:hidden">
-        <img src="<?= htmlspecialchars($base_path . 'assets/img/icon/denso-vector-logo-dark.png', ENT_QUOTES, 'UTF-8') ?>" alt="Logo DENSO" class="w-9 h-9 object-contain shrink-0 hidden dark:block">
-        <span class="flex flex-col leading-tight">
-            <strong class="text-[15px] font-bold tracking-tight text-[#181824] dark:text-white" style="font-family:'Poppins',sans-serif;">DENSO</strong>
-            <small class="text-[11px] font-bold tracking-[0.08em] text-[#DC2626] uppercase">Learning</small>
-        </span>
-    </a>
+    <!-- Brand + Show/Hide Toggle untuk sidebar desktop -->
+    <div class="dls-sidebar-brand-row hidden lg:flex items-center justify-between gap-2 pb-5 pt-1">
+        <a href="?route=/student/courses" class="dls-nav-brand flex items-center gap-3 min-w-0 text-decoration-none" id="dlsNavBrand">
+            <img src="<?= htmlspecialchars($base_path . 'assets/img/icon/denso-vector-logo.png', ENT_QUOTES, 'UTF-8') ?>" alt="Logo DENSO" class="w-9 h-9 object-contain shrink-0 dark:hidden">
+            <img src="<?= htmlspecialchars($base_path . 'assets/img/icon/denso-vector-logo-dark.png', ENT_QUOTES, 'UTF-8') ?>" alt="Logo DENSO" class="w-9 h-9 object-contain shrink-0 hidden dark:block">
+            <span class="dls-nav-brand-copy flex flex-col leading-tight min-w-0">
+                <strong class="text-[15px] font-bold tracking-tight text-[#181824] dark:text-white" style="font-family:'Poppins',sans-serif;">DENSO</strong>
+                <small class="text-[11px] font-bold tracking-[0.08em] text-[#DC2626] uppercase">Learning</small>
+            </span>
+        </a>
+        <button type="button"
+                id="dlsSidebarHideBtn"
+                data-dls-action-ignore="true"
+                onclick="window.toggleStudentSidebar()"
+                title="Sematkan / Auto-Hide Sidebar"
+                aria-label="Sematkan / Auto-Hide Sidebar"
+                class="dls-sidebar-toggle-btn inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-500 transition hover:border-red-200 hover:bg-red-50/60 hover:text-[#DC2626] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-red-400">
+            <span id="dlsSidebarHideIcon" class="material-symbols-outlined text-[18px]" aria-hidden="true">keep</span>
+        </button>
+    </div>
 
     <?php foreach ($tabs as $tab): ?>
     <?php
@@ -159,6 +170,16 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
         </div>
     </div>
 </nav>
+<!-- Left-edge Hover Sensor & Floating Trigger (Desktop only) -->
+<div id="dlsSidebarEdgeZone" aria-hidden="true"></div>
+<button type="button"
+        id="dlsSidebarShowBtn"
+        data-dls-action-ignore="true"
+        onclick="window.toggleStudentSidebar()"
+        title="Buka / Sematkan Sidebar"
+        aria-label="Buka / Sematkan Sidebar">
+    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">left_panel_open</span>
+</button>
 <?php if (empty($hide_right_panel)): ?>
 <?php include APP_ROOT . '/includes/components/DX_LMS_M_Right_Panel.php'; ?>
 <script>document.body.classList.add('dls-has-right-panel');</script>
@@ -169,65 +190,130 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
 <?php include APP_ROOT . '/includes/components/DX_LMS_M_Support_Chat_Widget.php'; ?>
 
 <script>
-/* ── Student Sidebar Mini-Rail Toggle ── */
+/* ── Student Desktop Sidebar Auto-Hide & Pin Toggle ── */
 (function() {
-    var STORAGE_KEY = 'dls_student_sidebar_collapsed';
+    var MODE_KEY = 'dls_student_sidebar_mode';
     var nav = document.getElementById('bottomNavBar');
+    var showBtn = document.getElementById('dlsSidebarShowBtn');
+    var hideBtn = document.getElementById('dlsSidebarHideBtn');
+    var hideIcon = document.getElementById('dlsSidebarHideIcon');
+    var edgeZone = document.getElementById('dlsSidebarEdgeZone');
     var isDesktop = function() { return window.innerWidth >= 1024; };
-    var isCollapsed = false;
+    var isPinned = false;
+    var hideTimer = null;
 
-    function applyState(collapsed, animate) {
-        if (!nav || !isDesktop()) return;
-        if (!animate) nav.style.transition = 'none';
-        if (collapsed) {
-            nav.classList.add('dls-sidebar-collapsed');
-        } else {
-            nav.classList.remove('dls-sidebar-collapsed');
+    function syncPinUi() {
+        if (hideBtn) {
+            hideBtn.title = isPinned ? 'Aktifkan Auto-Hide Sidebar' : 'Sematkan Sidebar Tetap Terbuka';
+            hideBtn.setAttribute('aria-label', hideBtn.title);
+            hideBtn.setAttribute('aria-expanded', isPinned ? 'true' : 'false');
         }
-        if (!animate) { nav.offsetHeight; nav.style.transition = ''; } // force reflow
-        // Update main area padding
-        var mains = document.querySelectorAll('.dls-main, .dls-main-sub');
-        mains.forEach(function(m) {
-            m.classList.toggle('dls-main-sidebar-mini', collapsed);
-        });
-        var progressTrack = document.getElementById('learningProgressBar');
-        if (progressTrack) progressTrack.classList.toggle('dls-progress-sidebar-mini', collapsed);
-        // Update top app bar left offset
-        var header = document.getElementById('topAppBar');
-        if (header) header.classList.toggle('dls-header-sidebar-mini', collapsed);
-        var toggle = document.getElementById('dlsDesktopSidebarToggle');
-        if (toggle) {
-            var label = collapsed ? 'Tampilkan sidebar' : 'Kecilkan sidebar';
-            toggle.setAttribute('aria-label', label);
-            toggle.setAttribute('title', label);
-            var icon = toggle.querySelector('.material-symbols-outlined');
-            if (icon) icon.textContent = collapsed ? 'menu_open' : 'menu';
+        if (hideIcon) {
+            hideIcon.textContent = isPinned ? 'left_panel_close' : 'keep';
+        }
+        if (showBtn) {
+            showBtn.setAttribute('aria-expanded', isPinned ? 'true' : 'false');
+        }
+    }
+
+    function setPeek(peekOpen) {
+        if (!isDesktop() || isPinned) {
+            document.body.classList.remove('dls-sidebar-peek');
+            return;
+        }
+        document.body.classList.toggle('dls-sidebar-peek', Boolean(peekOpen));
+        if (nav) {
+            nav.setAttribute('aria-hidden', peekOpen ? 'false' : 'true');
+        }
+    }
+
+    function cancelHideTimer() {
+        if (hideTimer) {
+            clearTimeout(hideTimer);
+            hideTimer = null;
+        }
+    }
+
+    function scheduleAutoHide(delayMs) {
+        cancelHideTimer();
+        if (!isDesktop() || isPinned) return;
+        hideTimer = setTimeout(function() {
+            setPeek(false);
+        }, typeof delayMs === 'number' ? delayMs : 280);
+    }
+
+    function openPeek() {
+        cancelHideTimer();
+        if (!isDesktop() || isPinned) return;
+        setPeek(true);
+    }
+
+    function applyState(pinned, animate) {
+        if (!nav) return;
+        if (!isDesktop()) {
+            document.body.classList.remove('dls-sidebar-hidden', 'dls-sidebar-peek');
+            nav.classList.remove('dls-sidebar-collapsed', 'dls-sidebar-hover-expand');
+            nav.setAttribute('aria-hidden', 'false');
+            return;
+        }
+        if (!animate) {
+            nav.style.transition = 'none';
+            document.body.classList.add('dls-sidebar-no-anim');
+        }
+        var hidden = !pinned;
+        document.body.classList.toggle('dls-sidebar-hidden', hidden);
+        if (pinned) {
+            document.body.classList.remove('dls-sidebar-peek');
+        }
+        nav.setAttribute('aria-hidden', hidden && !document.body.classList.contains('dls-sidebar-peek') ? 'true' : 'false');
+        syncPinUi();
+        if (!animate) {
+            nav.offsetHeight;
+            nav.style.transition = '';
+            document.body.classList.remove('dls-sidebar-no-anim');
         }
     }
 
     function restoreState() {
-        try { isCollapsed = localStorage.getItem(STORAGE_KEY) === 'true'; } catch(e) {}
-        applyState(isCollapsed, false);
+        try {
+            isPinned = localStorage.getItem(MODE_KEY) === 'pinned';
+        } catch(e) {
+            isPinned = false;
+        }
+        applyState(isPinned, false);
     }
 
     window.toggleStudentSidebar = function() {
-        isCollapsed = !isCollapsed;
-        try { localStorage.setItem(STORAGE_KEY, isCollapsed ? 'true' : 'false'); } catch(e) {}
-        applyState(isCollapsed, true);
+        cancelHideTimer();
+        isPinned = !isPinned;
+        try { localStorage.setItem(MODE_KEY, isPinned ? 'pinned' : 'auto'); } catch(e) {}
+        applyState(isPinned, true);
     };
 
-    // Hover expand when collapsed
+    if (edgeZone) {
+        edgeZone.addEventListener('mouseenter', openPeek);
+    }
+    if (showBtn) {
+        showBtn.addEventListener('mouseenter', openPeek);
+        showBtn.addEventListener('focus', openPeek);
+    }
     if (nav) {
         nav.addEventListener('mouseenter', function() {
-            if (isCollapsed && isDesktop()) nav.classList.add('dls-sidebar-hover-expand');
+            cancelHideTimer();
         });
-        nav.addEventListener('mouseleave', function() {
-            nav.classList.remove('dls-sidebar-hover-expand');
+        nav.addEventListener('mouseleave', function(ev) {
+            if (!isDesktop() || isPinned) return;
+            var toEl = ev && ev.relatedTarget;
+            if (toEl && (toEl === showBtn || toEl === edgeZone)) return;
+            scheduleAutoHide(260);
         });
     }
 
+    window.addEventListener('resize', function() {
+        applyState(isPinned, false);
+    });
+
     document.addEventListener('DOMContentLoaded', restoreState);
-    // Also restore if DOMContentLoaded already fired
     if (document.readyState !== 'loading') restoreState();
 })();
 

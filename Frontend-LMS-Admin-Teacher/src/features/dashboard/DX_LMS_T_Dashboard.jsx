@@ -195,11 +195,11 @@ export default function DashboardPage() {
   ].filter(Boolean);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="RINGKASAN OPERASIONAL"
         title="Dashboard"
-        description="Pantau statistik pelatihan, keaktifan pengguna, persetujuan materi, dan capaian peserta langsung dari database LMS."
+        description="Statistik pelatihan, pengguna, dan capaian peserta LMS."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div
@@ -247,7 +247,7 @@ export default function DashboardPage() {
       )}
 
       {/* Row 1: 4 Telemetry StatCards with real Chart.js sparklines */}
-      <section id="tour-overview" className="scroll-mt-20 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Statistik Utama">
+      <section id="tour-overview" className="scroll-mt-20 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Statistik Utama">
         <StatCard
           label="Course Aktif"
           to="/courses#courses-list"
@@ -325,7 +325,7 @@ export default function DashboardPage() {
       <section id="tour-charts" className="scroll-mt-20 grid gap-4 lg:grid-cols-[1.65fr_1fr]">
         <Card
           title="Tren Aktivitas & Pembelajaran Harian"
-          subtitle={`Perkembangan interaksi peserta, audit staff, dan pengajuan materi dalam ${days} hari terakhir.`}
+          subtitle={`${days} hari terakhir`}
           action={
             <span className="rounded-full border border-outline bg-surface-low px-2.5 py-0.5 font-mono text-xs font-semibold text-on-surface">
               {(analytics?.trends || []).reduce((sum, d) => sum + d.activities + d.studentUpdates, 0)} kejadian
