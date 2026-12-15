@@ -386,12 +386,18 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-5 py-3.5">
                             <div class="flex items-center gap-2 min-w-0">
                                 <span class="material-symbols-outlined text-[20px] text-[#DC2626]">picture_as_pdf</span>
-                                <span class="text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[50vw]">
+                                <span class="text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[45vw]">
                                     <?= e($materialFilename !== '' ? $materialFilename : $material['title'] . '.pdf') ?>
                                 </span>
+                                <span id="studentPdfPageBadge" class="hidden shrink-0 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-bold text-[#DC2626] dark:bg-red-950/50 dark:text-red-300"></span>
                             </div>
                             <?php if ($materialUrl !== ''): ?>
                             <div class="flex flex-wrap items-center gap-2">
+                                <div class="inline-flex items-center rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-1 py-0.5 text-[12px]">
+                                    <button type="button" id="studentPdfZoomOut" title="Perkecil" class="px-2 py-1 text-slate-600 dark:text-slate-300 hover:text-[#DC2626]">−</button>
+                                    <span id="studentPdfZoomLabel" class="px-1.5 font-semibold text-slate-700 dark:text-slate-200">100%</span>
+                                    <button type="button" id="studentPdfZoomIn" title="Perbesar" class="px-2 py-1 text-slate-600 dark:text-slate-300 hover:text-[#DC2626]">+</button>
+                                </div>
                                 <a href="<?= e($materialUrl) ?>" target="_blank" rel="noopener noreferrer" class="dls-solid-red-btn inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-3.5 py-1.5 text-[12px] font-semibold text-white hover:bg-[#B91C1C] transition">
                                     <span class="material-symbols-outlined text-[15px]">open_in_new</span> Buka Tab Baru
                                 </a>
@@ -403,9 +409,102 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                         </div>
                         <div class="p-3 sm:p-5 bg-slate-100 dark:bg-slate-950/60">
                             <?php if ($materialUrl !== ''): ?>
-                            <iframe src="<?= e($materialUrl) ?>#toolbar=1&navpanes=0&view=FitH" title="Pratinjau PDF: <?= e($material['title']) ?>" class="w-full h-[74vh] min-h-[520px] rounded-xl bg-white shadow-xs border border-slate-200 dark:border-slate-800" loading="lazy">
-                                Browser tidak dapat menampilkan PDF. <a href="<?= e($materialUrl) ?>">Unduh PDF</a>.
-                            </iframe>
+                            <div id="studentPdfCanvasRoot"
+                                 data-pdf-url="<?= e($materialUrl) ?>"
+                                 data-pdfjs-url="<?= e(($base_path ?? '/') . 'assets/vendor/pdfjs/pdf.min.mjs') ?>"
+                                 data-worker-url="<?= e(($base_path ?? '/') . 'assets/vendor/pdfjs/pdf.worker.min.mjs') ?>"
+                                 class="max-h-[74vh] min-h-[420px] space-y-4 overflow-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-3 sm:p-5">
+                                <div id="studentPdfLoading" class="flex flex-col items-center justify-center gap-2 py-16 text-xs text-slate-500 dark:text-slate-400">
+                                    <span class="material-symbols-outlined animate-spin text-[28px] text-[#DC2626]">progress_activity</span>
+                                    <span>Memuat dokumen PDF ke canvas…</span>
+                                </div>
+                                <div id="studentPdfError" class="hidden flex-col items-center justify-center gap-3 py-12 text-center">
+                                    <span class="material-symbols-outlined text-[32px] text-amber-500">error</span>
+                                    <p id="studentPdfErrorText" class="text-xs font-semibold text-slate-700 dark:text-slate-200">Gagal merender PDF.</p>
+                                    <a href="<?= e($materialUrl) ?>" target="_blank" rel="noopener noreferrer" class="dls-solid-red-btn inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-4 py-2 text-xs font-semibold text-white">Buka Dokumen di Tab Baru</a>
+                                </div>
+                                <div id="studentPdfPages" class="flex flex-col items-center gap-4"></div>
+                            </div>
+                            <script type="module">
+                            (async function () {
+                                const root = document.getElementById('studentPdfCanvasRoot');
+                                if (!root) return;
+                                const pdfUrl = root.dataset.pdfUrl;
+                                const pdfjsUrl = root.dataset.pdfjsUrl;
+                                const workerUrl = root.dataset.workerUrl;
+                                const loadingEl = document.getElementById('studentPdfLoading');
+                                const errorEl = document.getElementById('studentPdfError');
+                                const errorTextEl = document.getElementById('studentPdfErrorText');
+                                const pagesEl = document.getElementById('studentPdfPages');
+                                const badgeEl = document.getElementById('studentPdfPageBadge');
+                                const zoomOutBtn = document.getElementById('studentPdfZoomOut');
+                                const zoomInBtn = document.getElementById('studentPdfZoomIn');
+                                const zoomLabelEl = document.getElementById('studentPdfZoomLabel');
+                                let pdfDoc = null;
+                                let scale = 1.0;
+
+                                async function renderAllPages() {
+                                    if (!pdfDoc) return;
+                                    pagesEl.innerHTML = '';
+                                    const containerWidth = Math.max(280, pagesEl.clientWidth - 16);
+                                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                                    if (zoomLabelEl) zoomLabelEl.textContent = Math.round(scale * 100) + '%';
+                                    for (let p = 1; p <= pdfDoc.numPages; p++) {
+                                        const page = await pdfDoc.getPage(p);
+                                        const baseVp = page.getViewport({ scale: 1 });
+                                        const fitScale = (containerWidth / baseVp.width) * scale;
+                                        const vp = page.getViewport({ scale: fitScale });
+                                        const wrap = document.createElement('div');
+                                        wrap.className = 'flex flex-col items-center';
+                                        const canvas = document.createElement('canvas');
+                                        canvas.className = 'block max-w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white shadow-sm';
+                                        canvas.width = Math.floor(vp.width * dpr);
+                                        canvas.height = Math.floor(vp.height * dpr);
+                                        canvas.style.width = Math.floor(vp.width) + 'px';
+                                        canvas.style.height = Math.floor(vp.height) + 'px';
+                                        const ctx = canvas.getContext('2d');
+                                        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                                        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+                                        const label = document.createElement('span');
+                                        label.className = 'mt-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400';
+                                        label.textContent = 'Halaman ' + p;
+                                        wrap.appendChild(canvas);
+                                        wrap.appendChild(label);
+                                        pagesEl.appendChild(wrap);
+                                    }
+                                }
+
+                                try {
+                                    const pdfjsLib = await import(pdfjsUrl);
+                                    pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+                                    const res = await fetch(pdfUrl, { credentials: 'include' });
+                                    if (!res.ok) throw new Error('Gagal memuat dokumen (HTTP ' + res.status + ').');
+                                    const buf = await res.arrayBuffer();
+                                    pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+                                    if (loadingEl) loadingEl.classList.add('hidden');
+                                    if (badgeEl) {
+                                        badgeEl.textContent = pdfDoc.numPages + ' Halaman';
+                                        badgeEl.classList.remove('hidden');
+                                    }
+                                    await renderAllPages();
+                                    zoomOutBtn?.addEventListener('click', () => {
+                                        scale = Math.max(0.6, Number((scale - 0.15).toFixed(2)));
+                                        renderAllPages();
+                                    });
+                                    zoomInBtn?.addEventListener('click', () => {
+                                        scale = Math.min(2.2, Number((scale + 0.15).toFixed(2)));
+                                        renderAllPages();
+                                    });
+                                } catch (err) {
+                                    if (loadingEl) loadingEl.classList.add('hidden');
+                                    if (errorTextEl) errorTextEl.textContent = err?.message || 'Gagal merender dokumen PDF.';
+                                    if (errorEl) {
+                                        errorEl.classList.remove('hidden');
+                                        errorEl.classList.add('flex');
+                                    }
+                                }
+                            })();
+                            </script>
                             <?php else: ?>
                             <div class="mx-auto flex min-h-[300px] max-w-2xl flex-col items-center justify-center rounded-xl bg-white dark:bg-slate-900 p-8 text-center">
                                 <span class="inline-flex size-14 items-center justify-center rounded-full bg-red-50 text-[#DC2626] mb-3">

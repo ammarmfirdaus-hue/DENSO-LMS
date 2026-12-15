@@ -249,6 +249,56 @@ async function deleteStudentMaterial(sourceMaterialId) {
   }
 }
 
+/**
+ * Menonaktifkan course beserta materinya di database MySQL student saat course dihapus Admin.
+ * @param {string} courseCode Kode course dari SQL Server
+ * @returns {Promise<boolean>}
+ */
+async function deleteStudentCourse(courseCode) {
+  let connection;
+  let shouldClose = false;
+  try {
+    if (studentPool) {
+      connection = studentPool;
+    } else {
+      connection = await mysql.createConnection({
+        host: env.STUDENT_DB_HOST, port: env.STUDENT_DB_PORT, database: env.STUDENT_DB_NAME,
+        user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD, charset: 'utf8mb4', timezone: 'Z'
+      });
+      shouldClose = true;
+    }
+    await connection.execute(
+      `UPDATE course_materials m
+       JOIN course_sessions s ON s.session_id = m.session_id
+       JOIN courses c ON c.course_id = s.course_id
+       SET m.is_active = 0
+       WHERE c.course_code = ?`,
+      [String(courseCode)]
+    );
+    await connection.execute(
+      `UPDATE course_sessions s
+       JOIN courses c ON c.course_id = s.course_id
+       SET s.status = 'inactive'
+       WHERE c.course_code = ?`,
+      [String(courseCode)]
+    );
+    await connection.execute(
+      `UPDATE course_quizzes q
+       JOIN courses c ON c.course_id = q.course_id
+       SET q.status = 'inactive'
+       WHERE c.course_code = ?`,
+      [String(courseCode)]
+    );
+    await connection.execute("UPDATE courses SET status = 'inactive' WHERE course_code = ?", [String(courseCode)]);
+    return true;
+  } catch (err) {
+    console.error('Failed to deactivate student course in MySQL:', err.message);
+    return false;
+  } finally {
+    if (shouldClose && connection) await connection.end().catch(() => {});
+  }
+}
+
 async function syncOrgUnitsToStudent() {
   if (!studentPool || env.STUDENT_SYNC_ENABLED !== 'true') return false;
   const [deptsRes, posRes] = await Promise.all([
@@ -284,4 +334,4 @@ async function syncOrgUnitsToStudent() {
   }
 }
 
-module.exports = { startStudentSync, syncStudentNow, syncStudentGradeNow, deleteStudentMaterial, syncOrgUnitsToStudent, getStudentSyncStatus, resolveStudentThumbnailUrl };
+module.exports = { startStudentSync, syncStudentNow, syncStudentGradeNow, deleteStudentMaterial, deleteStudentCourse, syncOrgUnitsToStudent, getStudentSyncStatus, resolveStudentThumbnailUrl };

@@ -336,7 +336,7 @@ export default function DashboardPage() {
           subtitle={`Perkembangan interaksi peserta, audit staff, dan pengajuan materi dalam ${days} hari terakhir.`}
           action={
             <span className="rounded-full border border-outline bg-surface-low px-2.5 py-0.5 font-mono text-xs font-semibold text-on-surface">
-              {(analytics?.trends || []).reduce((sum, d) => sum + d.activities + d.studentUpdates, 0)} kejadian
+              {(analytics?.trends || []).reduce((sum, d) => sum + d.activities + d.studentUpdates, 0)} Kejadian
             </span>
           }
         >

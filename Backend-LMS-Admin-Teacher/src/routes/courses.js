@@ -7,14 +7,14 @@ const jwt = require('jsonwebtoken');
 const { z } = require('zod');
 const { sql, pool } = require('../config/database');
 const env = require('../config/env');
-const { authenticate, requirePermission, requestHasPermission } = require('../middleware/auth');
+const { authenticate, allowRoles, requirePermission, requestHasPermission } = require('../middleware/auth');
 const { paginateCollection } = require('../middleware/pagination');
 const { courseCoverUpload } = require('../middleware/forum-upload');
 const { materialUpload, uploadDirectory, hasExpectedFileSignature } = require('../middleware/material-upload');
 const { uploadLimiter } = require('../middleware/rate-limit');
 const { parseImageBuffer } = require('../services/forum-image');
 const { convertImageBufferToWebP, convertDiskImageToWebP } = require('../services/image-converter');
-const { syncStudentNow, deleteStudentMaterial } = require('../services/student-sync');
+const { syncStudentNow, deleteStudentMaterial, deleteStudentCourse } = require('../services/student-sync');
 const { encodePublicId, decodePublicId } = require('../services/public-route-id');
 const { getQuizStore } = require('../services/quiz-store');
 const { getStudentManagementPool } = require('../services/student-auth');
@@ -817,6 +817,73 @@ router.post('/:id/publish', requirePermission('materials.publish', 'courses.crea
     }).catch(() => ({ enrolled: 0 }));
 
     res.json({ published: true, review_status: 'published', synced, enrolled: enrolledResult.enrolled });
+  } catch (error) { next(error); }
+});
+
+router.delete('/:id', allowRoles('admin'), async (req, res, next) => {
+  const id = parseCourseRouteId(req.params.id);
+  if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID course tidak valid.' } });
+  try {
+    const courseRes = await pool.request().input('id', sql.BigInt, id.data)
+      .query('SELECT course_id, course_code, title, thumbnail_path FROM dbo.courses WHERE course_id=@id');
+    const course = courseRes.recordset[0];
+    if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+
+    const filesRes = await pool.request().input('id', sql.BigInt, id.data).query(`
+      SELECT m.file_path FROM dbo.course_materials m
+      JOIN dbo.course_sessions s ON s.session_id = m.session_id
+      WHERE s.course_id = @id AND m.file_path IS NOT NULL
+      UNION
+      SELECT ms.file_path FROM dbo.material_submissions ms
+      JOIN dbo.course_sessions s ON s.session_id = ms.session_id
+      WHERE s.course_id = @id AND ms.file_path IS NOT NULL
+    `);
+
+    const tx = new sql.Transaction(pool);
+    await tx.begin();
+    try {
+      await new sql.Request(tx).input('id', sql.BigInt, id.data).query(`
+        DELETE FROM dbo.material_review_links
+        WHERE submission_id IN (
+          SELECT ms.submission_id FROM dbo.material_submissions ms
+          JOIN dbo.course_sessions cs ON cs.session_id = ms.session_id
+          WHERE cs.course_id = @id
+        );
+        DELETE ms FROM dbo.material_submissions ms
+        JOIN dbo.course_sessions cs ON cs.session_id = ms.session_id
+        WHERE cs.course_id = @id;
+        DELETE m FROM dbo.course_materials m
+        JOIN dbo.course_sessions cs ON cs.session_id = m.session_id
+        WHERE cs.course_id = @id;
+        DELETE FROM dbo.course_sessions WHERE course_id = @id;
+        DELETE FROM dbo.course_target_students WHERE course_id = @id;
+        DELETE FROM dbo.course_review_links WHERE course_id = @id;
+      `);
+      await new sql.Request(tx).input('code', sql.VarChar(30), course.course_code).query(`
+        DELETE FROM dbo.forum_session_settings WHERE course_code = @code;
+        DELETE FROM dbo.forum_threads WHERE course_code = @code;
+      `);
+      await new sql.Request(tx).input('id', sql.BigInt, id.data).query('DELETE FROM dbo.courses WHERE course_id = @id');
+      await tx.commit();
+    } catch (error) {
+      await tx.rollback().catch(() => {});
+      throw error;
+    }
+
+    const thumbPath = resolveStoredThumbnailPath(course.thumbnail_path);
+    if (thumbPath) fs.unlink(thumbPath).catch(() => {});
+    for (const row of filesRes.recordset || []) {
+      const name = path.basename(String(row.file_path || ''));
+      if (name) fs.unlink(path.resolve(uploadDirectory, name)).catch(() => {});
+    }
+
+    const synced = await deleteStudentCourse(course.course_code).catch(() => false);
+    await pool.request().input('npk', sql.VarChar(50), req.user.sub)
+      .input('desc', sql.NVarChar(500), `Menghapus course "${course.title}" (${course.course_code}).`)
+      .query(`INSERT INTO dbo.activity_logs(employee_npk,activity_type,description) VALUES(@npk,'course_deleted',@desc)`)
+      .catch(() => {});
+
+    res.json({ deleted: true, synced });
   } catch (error) { next(error); }
 });
 

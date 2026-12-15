@@ -70,7 +70,9 @@ function apiDashboard(int $studentId): array
       SUM(CASE WHEN e.enrollment_status='active' THEN 1 ELSE 0 END) AS active_courses,
       SUM(CASE WHEN e.enrollment_status='completed' THEN 1 ELSE 0 END) AS completed_courses,
       COALESCE(AVG(CASE WHEN e.enrollment_status='completed' THEN e.progress END),0) AS average_progress
-      FROM course_enrollments e WHERE e.student_id=:student_id");
+      FROM course_enrollments e
+      JOIN courses c ON c.course_id=e.course_id AND c.status='active'
+      WHERE e.student_id=:student_id");
     $query->execute(['student_id' => $studentId]);
     return $query->fetch() ?: ['total_courses' => 0, 'active_courses' => 0, 'completed_courses' => 0, 'average_progress' => 0];
 }
@@ -85,7 +87,7 @@ function apiStudentGrades(int $studentId): array
     if ($studentId < 1) return [];
     $query = db()->prepare("SELECT c.course_code,c.title AS course_title,c.category,
         e.score,e.quiz_score,e.grade_feedback,e.graded_at,e.progress,e.enrollment_status
-      FROM course_enrollments e JOIN courses c ON c.course_id=e.course_id
+      FROM course_enrollments e JOIN courses c ON c.course_id=e.course_id AND c.status='active'
       WHERE e.student_id=:student_id
       ORDER BY e.graded_at DESC,c.title ASC");
     $query->execute(['student_id' => $studentId]);
@@ -137,21 +139,49 @@ function publishedStudentCourse(string $courseCode, int $studentId): ?array
 
     // Fetch all active sessions and their materials together to avoid one query
     // for every session on a course detail page.
-    $sessionQuery = db()->prepare("SELECT s.session_id,s.source_session_id,s.title AS session_title,s.sort_order AS session_sort,
+    $sessionQuery = db()->prepare("SELECT s.session_id,s.source_session_id,s.title AS session_title,s.session_category,s.sort_order AS session_sort,
         m.material_id,m.title AS material_title,m.material_type,COALESCE(m.min_read_minutes, 1) AS min_read_minutes,m.content,m.file_path,m.sort_order AS material_sort,
         mp.progress_status AS material_progress_status,COALESCE(mp.reading_seconds, 0) AS reading_seconds
       FROM course_sessions s LEFT JOIN course_materials m ON m.session_id=s.session_id AND m.is_active=1
       LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
       WHERE s.course_id=:course_id AND s.status='active'
-      ORDER BY s.sort_order,s.session_id,m.sort_order,m.material_id");
+      ORDER BY CASE s.session_category WHEN 'pretest' THEN 1 WHEN 'modul' THEN 2 WHEN 'posttest' THEN 3 ELSE 2 END, s.sort_order, s.session_id, m.sort_order, m.material_id");
     $sessionQuery->execute(['student_id' => $studentId, 'course_id' => $row['course_id']]);
+
+    $modQuizQuery = db()->prepare("SELECT q.quiz_id,q.session_id,q.title,q.passing_score,q.status,
+        (SELECT COUNT(*) FROM course_quiz_questions qq WHERE qq.quiz_id=q.quiz_id) AS question_count,
+        qa.attempt_id,qa.score
+      FROM course_quizzes q
+      LEFT JOIN course_quiz_attempts qa ON qa.quiz_id=q.quiz_id AND qa.student_id=:student_id
+      WHERE q.course_id=:course_id AND q.quiz_type='module_quiz' AND q.status='published'");
+    $modQuizQuery->execute(['student_id' => $studentId, 'course_id' => $row['course_id']]);
+    $modQuizzesBySourceSession = [];
+    foreach ($modQuizQuery->fetchAll() as $mq) {
+        if ((int) $mq['question_count'] > 0) {
+            $modQuizzesBySourceSession[(string) $mq['session_id']] = $mq;
+        }
+    }
+
     $sessionsById = [];
     foreach ($sessionQuery->fetchAll() as $item) {
         $sessionKey = (string) $item['session_id'];
         if (!isset($sessionsById[$sessionKey])) {
+            $sourceSessionKey = (string) ($item['source_session_id'] ?: $item['session_id']);
+            $mqRow = $modQuizzesBySourceSession[$sourceSessionKey] ?? ($modQuizzesBySourceSession[$sessionKey] ?? null);
             $sessionsById[$sessionKey] = [
-                'id' => (string) ($item['source_session_id'] ?: $item['session_id']),
-                'title' => $item['session_title'], 'status' => 'sedang_dipelajari', 'materials' => [],
+                'id' => $sourceSessionKey,
+                'session_category' => (string) ($item['session_category'] ?? 'modul'),
+                'title' => $item['session_title'],
+                'status' => 'sedang_dipelajari',
+                'materials' => [],
+                'module_quiz' => $mqRow ? [
+                    'quiz_id' => (int) $mqRow['quiz_id'],
+                    'title' => $mqRow['title'],
+                    'question_count' => (int) $mqRow['question_count'],
+                    'passing_score' => (float) ($mqRow['passing_score'] ?? 75),
+                    'score' => $mqRow['score'] === null ? null : (float) $mqRow['score'],
+                    'status' => $mqRow['attempt_id'] !== null ? 'selesai' : 'belum_dimulai',
+                ] : null,
             ];
         }
         if ($item['material_id'] === null) continue;
@@ -208,12 +238,25 @@ function publishedStudentCourse(string $courseCode, int $studentId): ?array
         }
         unset($courseMaterial);
 
+        if (!empty($courseSession['module_quiz'])) {
+            if ($courseSession['module_quiz']['status'] !== 'selesai') {
+                if (!$previousAllCompleted) {
+                    $courseSession['module_quiz']['status'] = 'terkunci';
+                }
+                $previousAllCompleted = false;
+            }
+        }
+
         $materialCount = count($courseSession['materials']);
         $completedCount = count(array_filter($courseSession['materials'], static fn($material) => $material['status'] === 'selesai'));
         $unlockedCount = count(array_filter($courseSession['materials'], static fn($material) => $material['status'] !== 'terkunci'));
-        if ($materialCount > 0 && $completedCount === $materialCount) {
+        $hasMq = !empty($courseSession['module_quiz']);
+        $mqDone = !$hasMq || ($courseSession['module_quiz']['status'] === 'selesai');
+        $mqUnlocked = $hasMq && ($courseSession['module_quiz']['status'] !== 'terkunci');
+
+        if (($materialCount > 0 || $hasMq) && $completedCount === $materialCount && $mqDone) {
             $courseSession['status'] = 'selesai';
-        } elseif ($unlockedCount > 0) {
+        } elseif ($unlockedCount > 0 || $mqUnlocked) {
             $courseSession['status'] = 'sedang_dipelajari';
         } else {
             $courseSession['status'] = 'terkunci';
@@ -279,7 +322,7 @@ function apiStudentCourseQuizSummary(string $courseCode, int $studentId, bool $a
 }
 
 /** Detail quiz yang sudah terbit, berisi opsi tanpa kolom jawaban benar. */
-function apiStudentCourseQuizDetails(string $courseCode, int $studentId): ?array
+function apiStudentCourseQuizDetails(string $courseCode, int $studentId, int $quizId = 0): ?array
 {
     $courseQuery = db()->prepare("SELECT c.course_id FROM courses c
       JOIN student_accounts student ON student.student_id=:student_id AND student.status='active'
@@ -290,62 +333,122 @@ function apiStudentCourseQuizDetails(string $courseCode, int $studentId): ?array
     $courseQuery->execute(['student_id' => $studentId, 'course_code' => $courseCode]);
     $course = $courseQuery->fetch();
     if (!$course) return null;
-    $quizQuery = db()->prepare("SELECT quiz_id,title,description,passing_score,status FROM course_quizzes
-      WHERE course_id=:course_id LIMIT 1");
-    $quizQuery->execute(['course_id' => $course['course_id']]);
+    if ($quizId > 0) {
+        $quizQuery = db()->prepare("SELECT quiz_id,session_id,quiz_type,title,description,passing_score,duration_seconds,status FROM course_quizzes
+          WHERE course_id=:course_id AND quiz_id=:quiz_id AND quiz_type='module_quiz' LIMIT 1");
+        $quizQuery->execute(['course_id' => $course['course_id'], 'quiz_id' => $quizId]);
+    } else {
+        $quizQuery = db()->prepare("SELECT quiz_id,session_id,quiz_type,title,description,passing_score,duration_seconds,status FROM course_quizzes
+          WHERE course_id=:course_id AND quiz_type='post_test' LIMIT 1");
+        $quizQuery->execute(['course_id' => $course['course_id']]);
+    }
     $quiz = $quizQuery->fetch();
     if (!$quiz) return ['has_quiz' => false, 'status' => 'terkunci', 'questions' => [], 'attempt' => null, 'all_materials_completed' => false];
 
-    $materialState = db()->prepare("SELECT COUNT(*) AS total,
-        SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
-      FROM courses c JOIN course_sessions cs ON cs.course_id=c.course_id AND cs.status='active'
-      JOIN course_materials m ON m.session_id=cs.session_id AND m.is_active=1
-      LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
-      WHERE c.course_id=:course_id");
-    $materialState->execute(['student_id' => $studentId, 'course_id' => $course['course_id']]);
-    $materialCounts = $materialState->fetch() ?: ['total' => 0, 'completed' => 0];
-    $allMaterialsCompleted = (int) $materialCounts['total'] > 0 && (int) $materialCounts['completed'] === (int) $materialCounts['total'];
-    $summary = apiStudentCourseQuizSummary($courseCode, $studentId, $allMaterialsCompleted);
-    $questionQuery = db()->prepare("SELECT question_id,question_text,options,sort_order,image_path
+    $isModuleQuiz = ($quiz['quiz_type'] ?? 'post_test') === 'module_quiz';
+    $sessionCategory = 'posttest';
+    if ($isModuleQuiz) {
+        $catQuery = db()->prepare("SELECT session_category FROM course_sessions WHERE course_id=:course_id AND (source_session_id=:source_sid OR session_id=:sid) LIMIT 1");
+        $catQuery->execute(['course_id' => $course['course_id'], 'source_sid' => (int) $quiz['session_id'], 'sid' => (int) $quiz['session_id']]);
+        $sessionCategory = (string) ($catQuery->fetchColumn() ?: 'modul');
+        $materialState = db()->prepare("SELECT COUNT(*) AS total,
+            SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
+          FROM course_sessions cs
+          JOIN course_materials m ON m.session_id=cs.session_id AND m.is_active=1
+          LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
+          WHERE cs.course_id=:course_id AND cs.status='active' AND (cs.source_session_id=:source_sid OR cs.session_id=:sid)");
+        $materialState->execute([
+            'student_id' => $studentId,
+            'course_id' => $course['course_id'],
+            'source_sid' => (int) $quiz['session_id'],
+            'sid' => (int) $quiz['session_id'],
+        ]);
+        $materialCounts = $materialState->fetch() ?: ['total' => 0, 'completed' => 0];
+        $allMaterialsCompleted = (int) $materialCounts['completed'] >= (int) $materialCounts['total'];
+    } else {
+        $materialState = db()->prepare("SELECT COUNT(*) AS total,
+            SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
+          FROM courses c JOIN course_sessions cs ON cs.course_id=c.course_id AND cs.status='active'
+          JOIN course_materials m ON m.session_id=cs.session_id AND m.is_active=1
+          LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
+          WHERE c.course_id=:course_id");
+        $materialState->execute(['student_id' => $studentId, 'course_id' => $course['course_id']]);
+        $materialCounts = $materialState->fetch() ?: ['total' => 0, 'completed' => 0];
+        $allMaterialsCompleted = (int) $materialCounts['total'] > 0 && (int) $materialCounts['completed'] === (int) $materialCounts['total'];
+    }
+
+    $attemptQuery = db()->prepare('SELECT attempt_id,score,correct_count,total_questions,submitted_at FROM course_quiz_attempts WHERE quiz_id=:quiz_id AND student_id=:student_id LIMIT 1');
+    $attemptQuery->execute(['quiz_id' => $quiz['quiz_id'], 'student_id' => $studentId]);
+    $attemptRow = $attemptQuery->fetch();
+    $questionQuery = db()->prepare("SELECT question_id,question_type,question_text,options,sort_order,image_path
       FROM course_quiz_questions WHERE quiz_id=:quiz_id ORDER BY sort_order,question_id");
     $questionQuery->execute(['quiz_id' => $quiz['quiz_id']]);
     $questions = [];
     foreach ($questionQuery->fetchAll() as $question) {
         $options = is_array($question['options']) ? $question['options'] : json_decode((string) $question['options'], true);
         if (!is_array($options)) $options = [];
+        $qType = in_array(($question['question_type'] ?? 'pg'), ['pg', 'essay', 'file_upload'], true)
+            ? $question['question_type']
+            : 'pg';
         $questions[] = [
             'id' => (int) $question['question_id'], 'question' => $question['question_text'],
-            'options' => array_values($options), 'type' => 'pg', 'weight' => 1,
+            'options' => array_values($options), 'type' => $qType, 'question_type' => $qType, 'weight' => 1,
             'image_path' => $question['image_path'] ?? null,
         ];
     }
+    $attempt = $attemptRow ? [
+        'attempt_id' => (int) $attemptRow['attempt_id'], 'score' => (float) $attemptRow['score'],
+        'correct_count' => (int) $attemptRow['correct_count'], 'total_questions' => (int) $attemptRow['total_questions'],
+        'submitted_at' => $attemptRow['submitted_at'],
+    ] : null;
+    $quizStatus = $attempt ? 'selesai' : (($quiz['status'] === 'published' && count($questions) > 0 && $allMaterialsCompleted) ? 'belum_dimulai' : 'terkunci');
     return [
-        'has_quiz' => true, 'quiz_id' => (int) $quiz['quiz_id'], 'title' => $quiz['title'],
-        'description' => $quiz['description'] ?? '', 'passing_score' => (float) $quiz['passing_score'],
-        'status' => $summary['status'], 'publication_status' => $quiz['status'], 'questions' => $questions, 'question_count' => count($questions),
-        'attempt' => $summary['attempt'], 'score' => $summary['score'], 'all_materials_completed' => $allMaterialsCompleted,
+        'has_quiz' => true, 'quiz_id' => (int) $quiz['quiz_id'], 'quiz_type' => (string) ($quiz['quiz_type'] ?? 'post_test'),
+        'session_category' => $sessionCategory,
+        'title' => $quiz['title'], 'description' => $quiz['description'] ?? '', 'passing_score' => (float) $quiz['passing_score'],
+        'duration_seconds' => max(60, min(86400, (int) ($quiz['duration_seconds'] ?? 1800))),
+        'status' => $quizStatus, 'publication_status' => $quiz['status'], 'questions' => $questions, 'question_count' => count($questions),
+        'attempt' => $attempt, 'score' => $attempt ? $attempt['score'] : null, 'all_materials_completed' => $allMaterialsCompleted,
         'total_materials' => (int) $materialCounts['total'], 'completed_materials' => (int) $materialCounts['completed'],
     ];
 }
 
+/** Mengonversi timestamp UTC dari MySQL (tanpa suffix zona waktu) ke Unix timestamp. */
+function apiParseUtcTimestamp(?string $utcDatetime): int
+{
+    $raw = trim((string) $utcDatetime);
+    if ($raw === '') return 0;
+    $parsed = strtotime($raw . ' UTC');
+    return $parsed === false ? 0 : $parsed;
+}
+
 /** Membuat atau mengambil timer quiz yang disimpan di database server. */
-function apiStartStudentCourseQuiz(string $courseCode, int $studentId): array
+function apiStartStudentCourseQuiz(string $courseCode, int $studentId, int $quizId = 0): array
 {
     if ($studentId < 1) throw new RuntimeException('Sesi Student tidak valid.');
     $connection = db();
-    $query = $connection->prepare("SELECT quiz.quiz_id,quiz.duration_seconds FROM course_quizzes quiz
-      JOIN courses course ON course.course_id=quiz.course_id AND course.status='active'
-      JOIN course_enrollments enrollment ON enrollment.course_id=course.course_id AND enrollment.student_id=:student_id
-        AND enrollment.enrollment_status IN ('active','completed')
-      WHERE course.course_code=:course_code AND quiz.status='published' LIMIT 1");
-    $query->execute(['student_id' => $studentId, 'course_code' => $courseCode]);
+    if ($quizId > 0) {
+        $query = $connection->prepare("SELECT quiz.quiz_id,quiz.duration_seconds FROM course_quizzes quiz
+          JOIN courses course ON course.course_id=quiz.course_id AND course.status='active'
+          JOIN course_enrollments enrollment ON enrollment.course_id=course.course_id AND enrollment.student_id=:student_id
+            AND enrollment.enrollment_status IN ('active','completed')
+          WHERE course.course_code=:course_code AND quiz.quiz_id=:quiz_id AND quiz.quiz_type='module_quiz' AND quiz.status='published' LIMIT 1");
+        $query->execute(['student_id' => $studentId, 'course_code' => $courseCode, 'quiz_id' => $quizId]);
+    } else {
+        $query = $connection->prepare("SELECT quiz.quiz_id,quiz.duration_seconds FROM course_quizzes quiz
+          JOIN courses course ON course.course_id=quiz.course_id AND course.status='active'
+          JOIN course_enrollments enrollment ON enrollment.course_id=course.course_id AND enrollment.student_id=:student_id
+            AND enrollment.enrollment_status IN ('active','completed')
+          WHERE course.course_code=:course_code AND quiz.quiz_type='post_test' AND quiz.status='published' LIMIT 1");
+        $query->execute(['student_id' => $studentId, 'course_code' => $courseCode]);
+    }
     $quiz = $query->fetch();
     if (!$quiz) throw new RuntimeException('Quiz belum tersedia atau akses course belum aktif.');
     $existing = $connection->prepare("SELECT session_token,started_at,expires_at FROM course_quiz_attempt_sessions
       WHERE quiz_id=:quiz_id AND student_id=:student_id AND status='active' ORDER BY started_at DESC LIMIT 1");
     $existing->execute(['quiz_id' => $quiz['quiz_id'], 'student_id' => $studentId]);
     $session = $existing->fetch();
-    if ($session && strtotime((string) $session['expires_at']) + 10 >= time()) return $session;
+    if ($session && apiParseUtcTimestamp((string) $session['expires_at']) + 10 >= time()) return $session;
     if ($session) $connection->prepare("UPDATE course_quiz_attempt_sessions SET status='expired' WHERE session_token=:token")->execute(['token' => $session['session_token']]);
     $token = sprintf('%s-%s-%s-%s-%s', bin2hex(random_bytes(4)), bin2hex(random_bytes(2)), bin2hex(random_bytes(2)), bin2hex(random_bytes(2)), bin2hex(random_bytes(6)));
     $duration = max(60, min(86400, (int) ($quiz['duration_seconds'] ?? 1800)));
@@ -363,7 +466,7 @@ function apiValidateStudentQuizTimer(string $token, int $studentId): void
     $query = db()->prepare("SELECT expires_at FROM course_quiz_attempt_sessions WHERE session_token=:token AND student_id=:student_id AND status='active' LIMIT 1");
     $query->execute(['token' => $token, 'student_id' => $studentId]);
     $session = $query->fetch();
-    if (!$session || strtotime((string) $session['expires_at']) + 10 < time()) {
+    if (!$session || apiParseUtcTimestamp((string) $session['expires_at']) + 10 < time()) {
         if ($session) db()->prepare("UPDATE course_quiz_attempt_sessions SET status='expired' WHERE session_token=:token")->execute(['token' => $token]);
         throw new RuntimeException('Waktu quiz sudah habis. Jawaban ditolak.');
     }
@@ -605,20 +708,62 @@ function apiCompleteStudentMaterial(string $courseCode, int $materialId, int $st
     }
 }
 
+/** Menyimpan file jawaban untuk soal bertipe file_upload ke direktori publik yang aman. */
+function apiStoreQuizAnswerUpload(array $uploadedFiles, string $questionId): string
+{
+    $errorCode = $uploadedFiles['error'][$questionId] ?? UPLOAD_ERR_NO_FILE;
+    if ($errorCode !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('Unggah file jawaban untuk semua pertanyaan upload yang wajib.');
+    }
+    $tmpPath = (string) ($uploadedFiles['tmp_name'][$questionId] ?? '');
+    $origName = (string) ($uploadedFiles['name'][$questionId] ?? '');
+    $fileSize = (int) ($uploadedFiles['size'][$questionId] ?? 0);
+    if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
+        throw new RuntimeException('File unggahan jawaban tidak valid.');
+    }
+    if ($fileSize <= 0 || $fileSize > 10 * 1024 * 1024) {
+        throw new RuntimeException('Ukuran file jawaban maksimal 10 MB.');
+    }
+    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+    $allowedExt = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt'];
+    if (!in_array($ext, $allowedExt, true)) {
+        throw new RuntimeException('Format file jawaban tidak didukung. Gunakan PDF, gambar, atau dokumen Office.');
+    }
+    $uploadDir = APP_ROOT . '/public/uploads/quiz_submissions';
+    if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+        throw new RuntimeException('Direktori penyimpanan jawaban tidak dapat dibuat.');
+    }
+    $targetName = 'quiz_' . bin2hex(random_bytes(16)) . '.' . $ext;
+    if (!move_uploaded_file($tmpPath, $uploadDir . '/' . $targetName)) {
+        throw new RuntimeException('Gagal menyimpan file jawaban ke server.');
+    }
+    return '/uploads/quiz_submissions/' . $targetName;
+}
+
 /** Simpan dan nilai satu-satunya attempt quiz dengan constraint unik di database. */
-function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $answers): array
+function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $answers, array $uploadedFiles = [], int $quizId = 0): array
 {
     if ($studentId < 1) throw new RuntimeException('Sesi Student tidak valid. Silakan masuk kembali.');
     $connection = db();
     $connection->beginTransaction();
     try {
-        $quizQuery = $connection->prepare("SELECT quiz.quiz_id,quiz.course_id,quiz.status,quiz.passing_score FROM course_quizzes quiz
-          JOIN courses course ON course.course_id=quiz.course_id AND course.status='active'
-          JOIN student_accounts student ON student.student_id=:student_id AND student.status='active'
-          JOIN course_enrollments enrollment ON enrollment.course_id=course.course_id AND enrollment.student_id=student.student_id
-            AND enrollment.enrollment_status IN ('active','completed')
-          WHERE course.course_code=:course_code LIMIT 1");
-        $quizQuery->execute(['student_id' => $studentId, 'course_code' => $courseCode]);
+        if ($quizId > 0) {
+            $quizQuery = $connection->prepare("SELECT quiz.quiz_id,quiz.course_id,quiz.session_id,quiz.quiz_type,quiz.status,quiz.passing_score FROM course_quizzes quiz
+              JOIN courses course ON course.course_id=quiz.course_id AND course.status='active'
+              JOIN student_accounts student ON student.student_id=:student_id AND student.status='active'
+              JOIN course_enrollments enrollment ON enrollment.course_id=course.course_id AND enrollment.student_id=student.student_id
+                AND enrollment.enrollment_status IN ('active','completed')
+              WHERE course.course_code=:course_code AND quiz.quiz_id=:quiz_id AND quiz.quiz_type='module_quiz' LIMIT 1");
+            $quizQuery->execute(['student_id' => $studentId, 'course_code' => $courseCode, 'quiz_id' => $quizId]);
+        } else {
+            $quizQuery = $connection->prepare("SELECT quiz.quiz_id,quiz.course_id,quiz.session_id,quiz.quiz_type,quiz.status,quiz.passing_score FROM course_quizzes quiz
+              JOIN courses course ON course.course_id=quiz.course_id AND course.status='active'
+              JOIN student_accounts student ON student.student_id=:student_id AND student.status='active'
+              JOIN course_enrollments enrollment ON enrollment.course_id=course.course_id AND enrollment.student_id=student.student_id
+                AND enrollment.enrollment_status IN ('active','completed')
+              WHERE course.course_code=:course_code AND quiz.quiz_type='post_test' LIMIT 1");
+            $quizQuery->execute(['student_id' => $studentId, 'course_code' => $courseCode]);
+        }
         $quiz = $quizQuery->fetch();
         if (!$quiz || $quiz['status'] !== 'published') throw new RuntimeException('Quiz belum tersedia untuk course ini.');
 
@@ -626,43 +771,80 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
         $attemptQuery->execute(['quiz_id' => $quiz['quiz_id'], 'student_id' => $studentId]);
         if ($attemptQuery->fetch()) throw new RuntimeException('Quiz ini sudah pernah Anda kerjakan. Percobaan ulang tidak tersedia.');
 
-        $materialQuery = $connection->prepare("SELECT COUNT(*) AS total,
-            SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
-          FROM course_sessions cs JOIN course_materials m ON m.session_id=cs.session_id
-          LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
-          WHERE cs.course_id=:course_id AND cs.status='active' AND m.is_active=1");
-        $materialQuery->execute(['student_id' => $studentId, 'course_id' => $quiz['course_id']]);
-        $materials = $materialQuery->fetch() ?: ['total' => 0, 'completed' => 0];
-        if ((int) $materials['total'] < 1 || (int) $materials['completed'] !== (int) $materials['total']) {
-            throw new RuntimeException('Selesaikan dan tandai semua materi course sebelum mengerjakan quiz.');
+        $isModuleQuiz = ($quiz['quiz_type'] ?? 'post_test') === 'module_quiz';
+        if ($isModuleQuiz) {
+            $materialQuery = $connection->prepare("SELECT COUNT(*) AS total,
+                SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
+              FROM course_sessions cs JOIN course_materials m ON m.session_id=cs.session_id AND m.is_active=1
+              LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
+              WHERE cs.course_id=:course_id AND cs.status='active' AND (cs.source_session_id=:source_sid OR cs.session_id=:sid)");
+            $materialQuery->execute([
+                'student_id' => $studentId,
+                'course_id' => $quiz['course_id'],
+                'source_sid' => (int) $quiz['session_id'],
+                'sid' => (int) $quiz['session_id'],
+            ]);
+            $materials = $materialQuery->fetch() ?: ['total' => 0, 'completed' => 0];
+            if ((int) $materials['completed'] < (int) $materials['total']) {
+                throw new RuntimeException('Selesaikan semua materi pada sesi ini sebelum mengerjakan quiz.');
+            }
+        } else {
+            $materialQuery = $connection->prepare("SELECT COUNT(*) AS total,
+                SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
+              FROM course_sessions cs JOIN course_materials m ON m.session_id=cs.session_id
+              LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
+              WHERE cs.course_id=:course_id AND cs.status='active' AND m.is_active=1");
+            $materialQuery->execute(['student_id' => $studentId, 'course_id' => $quiz['course_id']]);
+            $materials = $materialQuery->fetch() ?: ['total' => 0, 'completed' => 0];
+            if ((int) $materials['total'] < 1 || (int) $materials['completed'] !== (int) $materials['total']) {
+                throw new RuntimeException('Selesaikan dan tandai semua materi course sebelum mengerjakan quiz.');
+            }
         }
 
-        $questionQuery = $connection->prepare('SELECT question_id,options,correct_option,points FROM course_quiz_questions WHERE quiz_id=:quiz_id ORDER BY sort_order,question_id');
+        $questionQuery = $connection->prepare('SELECT question_id,question_type,options,correct_option,points FROM course_quiz_questions WHERE quiz_id=:quiz_id ORDER BY sort_order,question_id');
         $questionQuery->execute(['quiz_id' => $quiz['quiz_id']]);
         $questions = $questionQuery->fetchAll();
         if (!$questions) throw new RuntimeException('Quiz belum memiliki pertanyaan.');
-        if (count($answers) !== count($questions)) throw new RuntimeException('Jawab semua pertanyaan sebelum mengirim quiz.');
         $answerSnapshot = [];
         $correctCount = 0;
         $earnedPoints = 0.0;
-        $totalPoints = 0.0;
+        $pgTotalPoints = 0.0;
+        $hasManualQuestions = false;
         foreach ($questions as $question) {
             $questionId = (string) $question['question_id'];
+            $qType = (string) ($question['question_type'] ?? 'pg');
+            $points = (float) $question['points'];
+
+            if ($qType === 'file_upload') {
+                $hasManualQuestions = true;
+                $answerSnapshot[$questionId] = apiStoreQuizAnswerUpload($uploadedFiles, $questionId);
+                continue;
+            }
+
+            if ($qType === 'essay') {
+                $hasManualQuestions = true;
+                $essayText = trim((string) ($answers[$questionId] ?? ''));
+                if ($essayText === '') {
+                    throw new RuntimeException('Isi jawaban uraian untuk semua pertanyaan sebelum mengirim.');
+                }
+                $answerSnapshot[$questionId] = mb_substr($essayText, 0, 5000);
+                continue;
+            }
+
             if (!array_key_exists($questionId, $answers)) throw new RuntimeException('Jawab semua pertanyaan sebelum mengirim quiz.');
             $selected = $answers[$questionId];
             if (!is_string($selected) || !ctype_digit($selected)) throw new RuntimeException('Format jawaban tidak valid.');
             $options = is_array($question['options']) ? $question['options'] : json_decode((string) $question['options'], true);
             $selectedIndex = (int) $selected;
             if (!is_array($options) || !array_key_exists($selectedIndex, $options)) throw new RuntimeException('Pilih salah satu opsi untuk setiap pertanyaan.');
-            $points = (float) $question['points'];
-            $totalPoints += $points;
+            $pgTotalPoints += $points;
             $answerSnapshot[$questionId] = $selectedIndex;
             if ($selectedIndex === (int) $question['correct_option']) {
                 $correctCount++;
                 $earnedPoints += $points;
             }
         }
-        $score = $totalPoints > 0 ? round(($earnedPoints / $totalPoints) * 100, 2) : 0.0;
+        $score = $pgTotalPoints > 0 ? round(($earnedPoints / $pgTotalPoints) * 100, 2) : 0.0;
         $saveQuery = $connection->prepare("INSERT INTO course_quiz_attempts(quiz_id,student_id,score,correct_count,total_questions,answers,submitted_at)
           VALUES(:quiz_id,:student_id,:score,:correct_count,:total_questions,:answers,UTC_TIMESTAMP())");
         $saveQuery->execute([
@@ -671,16 +853,18 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
             'answers' => json_encode($answerSnapshot, JSON_THROW_ON_ERROR),
         ]);
         $passingScore = (float) ($quiz['passing_score'] ?? 75);
-        $passed = $score >= $passingScore;
-        if ($passed) {
-            $gradeQuery = $connection->prepare("UPDATE course_enrollments
-              SET quiz_score=:score, enrollment_status='completed', progress=100,
-                  completed_at=COALESCE(completed_at, UTC_TIMESTAMP())
-              WHERE student_id=:student_id AND course_id=:course_id");
-        } else {
-            $gradeQuery = $connection->prepare('UPDATE course_enrollments SET quiz_score=:score WHERE student_id=:student_id AND course_id=:course_id');
+        $passed = !$hasManualQuestions && $pgTotalPoints > 0 && $score >= $passingScore;
+        if (!$isModuleQuiz) {
+            if ($passed) {
+                $gradeQuery = $connection->prepare("UPDATE course_enrollments
+                  SET quiz_score=:score, enrollment_status='completed', progress=100,
+                      completed_at=COALESCE(completed_at, UTC_TIMESTAMP())
+                  WHERE student_id=:student_id AND course_id=:course_id");
+            } else {
+                $gradeQuery = $connection->prepare('UPDATE course_enrollments SET quiz_score=:score WHERE student_id=:student_id AND course_id=:course_id');
+            }
+            $gradeQuery->execute(['score' => $score, 'student_id' => $studentId, 'course_id' => $quiz['course_id']]);
         }
-        $gradeQuery->execute(['score' => $score, 'student_id' => $studentId, 'course_id' => $quiz['course_id']]);
         $connection->commit();
         return ['score' => $score, 'passing_score' => $passingScore, 'passed' => $passed, 'correct_count' => $correctCount, 'total_questions' => count($questions)];
     } catch (Throwable $error) {

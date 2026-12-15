@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowLeft,
@@ -98,6 +98,7 @@ function youtubeEmbed(value = '') {
  */
 export default function CourseDetailPage() {
   const { id: legacyId, publicId } = useParams();
+  const navigate = useNavigate();
   const id = publicId || legacyId;
   const user = useOutletContext();
   const isAdmin = user?.role === 'admin';
@@ -411,7 +412,7 @@ export default function CourseDetailPage() {
       });
       showAlert.success(
         'Course Dikirim ke Reviewer',
-        `Course dikirim ke ${res.reviewer_name}. ${res.emailSent ? 'Undangan email terkirim.' : 'Link review aktif di portal Reviewer.'}`
+        `Course dikirim ke ${res.reviewer_name}. ${res.emailSent ? 'Undangan email terkirim.' : 'Link review aktif di portal Reviewer.'}${res.reviewUrl ? `\n\nLink Review:\n${res.reviewUrl}` : ''}`
       );
       setAdminReviewComment('');
       await load();
@@ -433,6 +434,29 @@ export default function CourseDetailPage() {
       await load();
     } catch (e) {
       showAlert.error('Gagal Mempublikasikan Course', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteEntireCourse() {
+    if (!course || user?.role !== 'admin') return;
+    const confirmed = await showAlert.confirm({
+      title: 'Hapus Course Permanen?',
+      text: `Course "${course.title}" beserta seluruh sesi, materi, dan diskusi di Admin/Teacher akan dihapus permanen serta dinonaktifkan dari portal Student.`,
+      confirmText: 'Ya, Hapus Course',
+      cancelText: 'Batal',
+      icon: 'warning',
+      danger: true
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    try {
+      await api(`/courses/${id}`, { method: 'DELETE' });
+      showAlert.success('Course Dihapus', `Course "${course.title}" berhasil dihapus.`);
+      navigate('/courses');
+    } catch (e) {
+      showAlert.error('Gagal Menghapus Course', e.message);
     } finally {
       setBusy(false);
     }
@@ -745,9 +769,23 @@ export default function CourseDetailPage() {
           <ArrowLeft className="size-4" />
           Semua Course
         </Link>
-        <span className="text-xs font-semibold text-muted">
-          Kelola Course / Detail Course
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-semibold text-muted">
+            Kelola Course / Detail Course
+          </span>
+          {user?.role === 'admin' && (
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              disabled={busy}
+              icon={<Trash2 className="size-3.5" />}
+              onClick={deleteEntireCourse}
+            >
+              Hapus Course
+            </Button>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -891,15 +929,11 @@ export default function CourseDetailPage() {
         search={contentSearch}
         onSearch={setContentSearch}
         placeholder="Cari nama sesi, judul materi, atau tipe konten..."
-        filter={['sessions', 'post-test', 'enrollment', 'review'].includes(activeTab) ? activeTab : 'sessions'}
+        filter={['sessions', 'enrollment', 'review'].includes(activeTab) ? activeTab : 'sessions'}
         onFilter={setActiveTab}
         label="Pilih bagian workspace course"
         options={[
-          { value: 'sessions', label: `Sesi & Materi (${sessions.length} sesi)` },
-          {
-            value: 'post-test',
-            label: `Post Test (${hasExistingQuiz ? `${(postTest.questions || []).length} soal` : 'Belum diatur'})`
-          },
+          { value: 'sessions', label: `Sesi, Materi & Post Test (${sessions.length} sesi)` },
           {
             value: 'enrollment',
             label: `Target Peserta (${enrollmentScope === 'specific' ? `Specific (${targetStudentNpks.length})` : 'All Student'})`
@@ -1011,7 +1045,7 @@ export default function CourseDetailPage() {
       )}
 
       {/* TAB 1: Daftar Sesi & Materi (Index Bersih) */}
-      {(activeTab === 'sessions' || !['post-test', 'enrollment', 'review'].includes(activeTab)) && (
+      {(activeTab === 'sessions' || !['enrollment', 'review'].includes(activeTab)) && (
       <section id="course-sessions" className="space-y-4 scroll-mt-20">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -1115,7 +1149,7 @@ export default function CourseDetailPage() {
                             size="sm"
                             variant="primary"
                             icon={<ClipboardCheck className="size-3.5" />}
-                            onClick={() => setActiveTab('post-test')}
+                            onClick={() => document.getElementById('course-post-test')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                           >
                             {postTestCount ? `Kelola Post Test (${postTestCount} soal)` : 'Atur Soal Post Test'}
                           </Button>
@@ -1251,8 +1285,8 @@ export default function CourseDetailPage() {
       </section>
       )}
 
-      {/* TAB 2: Pengelolaan Post Test (Tahap Akhir Course) */}
-      {activeTab === 'post-test' && (
+      {/* Pengelolaan Post Test (Tahap Akhir Course) — tergabung di tab Sesi & Materi */}
+      {(activeTab === 'sessions' || !['enrollment', 'review'].includes(activeTab)) && (
       <section id="course-post-test" className="scroll-mt-20">
         <Card
           title="Post Test (Tahap Akhir Course)"
@@ -1264,6 +1298,16 @@ export default function CourseDetailPage() {
           }
         >
           <PostTestEditor value={postTest} onChange={setPostTest} disabled={busy} />
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-outline/40 pt-4 dark:border-slate-800">
+            <p className="text-xs text-muted">
+              {hasExistingQuiz
+                ? `Post Test tersimpan (${(postTest.questions || []).length} soal). Klik Simpan Post Test setelah mengubah soal.`
+                : 'Klik "Simpan Post Test" agar soal tersimpan ke database dan muncul di Portal Reviewer.'}
+            </p>
+            <Button type="button" size="sm" variant="primary" disabled={busy} loading={busy} icon={<Save className="size-3.5" />} onClick={savePostTest}>
+              Simpan Post Test
+            </Button>
+          </div>
         </Card>
       </section>
       )}
@@ -1273,7 +1317,7 @@ export default function CourseDetailPage() {
         isOpen={showAddSessionModal}
         onClose={() => setShowAddSessionModal(false)}
         title="Tambah Sesi Baru"
-        subtitle="Pilih kategori sesi (Pretest, Modul, atau Posttest) dan lengkapi judul pertemuan."
+        subtitle="Pilih kategori sesi (Pre-test atau Modul) dan lengkapi judul pertemuan. Post Test dikelola terpisah pada bagian Post Test (Tahap Akhir Course)."
         maxWidth="2xl"
       >
         <form onSubmit={addSession} className="space-y-5">
@@ -1281,11 +1325,11 @@ export default function CourseDetailPage() {
             <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
               1. Kategori Sesi *
             </label>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               {[
                 {
                   id: 'pretest',
-                  label: 'Pretest',
+                  label: 'Pre-test',
                   desc: 'Evaluasi awal sebelum materi modul dimulai.',
                   Icon: ClipboardCheck
                 },
@@ -1294,12 +1338,6 @@ export default function CourseDetailPage() {
                   label: 'Modul',
                   desc: 'Sesi pembelajaran inti berisi materi & quiz modul.',
                   Icon: Layers
-                },
-                {
-                  id: 'posttest',
-                  label: 'Posttest',
-                  desc: 'Evaluasi akhir setelah seluruh modul selesai.',
-                  Icon: CheckCircle2
                 }
               ].map((cat) => {
                 const active = newSessionCategory === cat.id;

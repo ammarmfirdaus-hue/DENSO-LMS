@@ -19,6 +19,7 @@ import Pagination, { usePagination } from '../../components/Pagination';
 import StatusBadge from '../../components/StatusBadge';
 import SearchableSelect from '../../components/SearchableSelect';
 import showAlert from '../../utils/alert';
+import PdfCanvasViewer from '../materials/PdfCanvasViewer';
 import { resolveQuizImageUrl } from '../quizzes/PostTestEditor';
 
 const REVIEW_TOKEN_KEY = 'dls_reviewer_portal_token';
@@ -107,7 +108,8 @@ export default function ReviewerPortalPage() {
             course: result.course,
             sessions: result.sessions || [],
             targetStudents: result.targetStudents || [],
-            quiz: result.quiz || null
+            quiz: result.quiz || null,
+            moduleQuizzes: result.moduleQuizzes || {}
           });
           setComment(result.course.reviewer_comment || '');
         }
@@ -180,9 +182,10 @@ export default function ReviewerPortalPage() {
       URL.revokeObjectURL(fileUrl);
       setFileUrl('');
     }
-    if (!material?.file_path || !sessionToken) return;
+    const targetFileUrl = material?.fileUrl || (material?.file_path ? `/material-workflow/published/${material.material_id}/file` : '');
+    if (!targetFileUrl || !sessionToken) return;
     try {
-      const response = await fetchApi(`/material-workflow/published/${material.material_id}/file`, {
+      const response = await fetchApi(targetFileUrl, {
         headers: { Authorization: `Bearer ${sessionToken}` },
         timeoutMs: 60000
       });
@@ -222,10 +225,11 @@ export default function ReviewerPortalPage() {
     });
     if (!confirmed) return;
 
+    const courseRouteId = course.public_id || course.course_id || course.id;
     setBusy(true);
     setError('');
     try {
-      await api(`/courses/${course.id}/review-decision`, {
+      await api(`/courses/${courseRouteId}/review-decision`, {
         method: 'POST',
         token: sessionToken,
         body: JSON.stringify({ decision, comment })
@@ -235,7 +239,7 @@ export default function ReviewerPortalPage() {
         isApprove ? 'Course telah disetujui dan siap diterbitkan Admin.' : 'Course dikembalikan untuk diperbaiki.'
       );
       await loadQueue(sessionToken);
-      const updated = await api(`/courses/${course.id}/review-overview`, { token: sessionToken });
+      const updated = await api(`/courses/${courseRouteId}/review-overview`, { token: sessionToken });
       setOverview(updated);
     } catch (e) {
       setError(e.message);
@@ -285,17 +289,31 @@ export default function ReviewerPortalPage() {
         <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Tautan video tidak dapat ditampilkan.</p>
       );
     }
-    if (!item.file_path) {
+    const hasFile = Boolean(item.fileUrl || item.file_path);
+    if (type === 'text') {
+      const plain = String(item.content || '').replace(/<[^>]+>/g, '').trim();
+      return (
+        <div className="rounded-lg border border-outline/50 bg-surface-low/50 p-4 text-sm leading-relaxed text-on-surface whitespace-pre-wrap">
+          {plain || 'Konten teks kosong.'}
+        </div>
+      );
+    }
+    if (!hasFile) {
       return item.content ? (
-        <a
-          className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white"
-          href={item.content}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Buka Tautan Materi
-        </a>
-      ) : null;
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline/50 bg-surface-low/50 p-3">
+          <span className="truncate text-xs text-muted">{item.content}</span>
+          <a
+            className="inline-flex h-9 shrink-0 items-center rounded-lg bg-primary px-4 text-xs font-semibold text-white"
+            href={item.content}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Buka Tautan Materi
+          </a>
+        </div>
+      ) : (
+        <p className="text-xs italic text-muted">Tidak ada file atau konten pratinjau.</p>
+      );
     }
     if (!fileUrl) {
       return <div className="grid min-h-32 place-items-center rounded-lg bg-surface-low text-sm text-muted">Memuat file materi…</div>;
@@ -303,15 +321,23 @@ export default function ReviewerPortalPage() {
     if (type === 'image') return <img src={fileUrl} alt={item.title} className="mx-auto max-h-[50vh] max-w-full rounded-lg object-contain" />;
     if (type === 'video') return <video src={fileUrl} controls className="max-h-[50vh] w-full rounded-lg bg-black" />;
     if (type === 'audio') return <audio src={fileUrl} controls className="w-full" />;
-    if (type === 'pdf') return <iframe title={item.title} src={fileUrl} className="h-[55vh] w-full rounded-lg border border-outline" />;
+    if (type === 'pdf' || (type === 'document' && /\.pdf$/i.test(item.original_file_name || ''))) {
+      return <PdfCanvasViewer fileUrl={fileUrl} fileName={item.original_file_name || `${item.title || 'Dokumen'}.pdf`} />;
+    }
     return (
-      <a
-        className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white"
-        href={fileUrl}
-        download={item.original_file_name || item.title}
-      >
-        Unduh {item.original_file_name || 'dokumen'}
-      </a>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline/50 bg-surface-low/50 p-4">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-on-surface">{item.original_file_name || item.title}</p>
+          <p className="mt-0.5 text-xs text-muted">Dokumen non-PDF (Word/PowerPoint/Excel) — unduh untuk meninjau isi file.</p>
+        </div>
+        <a
+          className="inline-flex h-9 shrink-0 items-center rounded-lg bg-primary px-4 text-xs font-semibold text-white"
+          href={fileUrl}
+          download={item.original_file_name || item.title}
+        >
+          Unduh {item.original_file_name || 'dokumen'}
+        </a>
+      </div>
     );
   }
 
@@ -506,11 +532,22 @@ export default function ReviewerPortalPage() {
                     Daftar Sesi & Materi ({sessions.length} Sesi)
                   </h3>
                   <div className="mt-3 space-y-3">
-                    {sessions.map((session, sIdx) => (
+                    {sessions.map((session, sIdx) => {
+                      const modQuiz = overview?.moduleQuizzes?.[String(session.session_id)] || null;
+                      const isPosttestSession = session.session_category === 'posttest';
+                      const isPretestSession = session.session_category === 'pretest';
+                      return (
                       <div key={session.session_id} className="rounded-xl border border-outline/60 bg-surface-low/40 p-4">
-                        <p className="text-sm font-bold text-on-surface">
-                          Sesi {session.session_order || sIdx + 1}: {session.title}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-bold text-on-surface">
+                            Sesi {session.session_order || sIdx + 1}: {session.title}
+                          </p>
+                          {session.session_category && (
+                            <span className="rounded bg-surface-low px-2 py-0.5 text-[10px] font-bold uppercase text-muted">
+                              {session.session_category}
+                            </span>
+                          )}
+                        </div>
                         <div className="mt-2 space-y-2">
                           {(session.materials || []).map((mat, mIdx) => {
                             const isPreviewing = activeMaterial?.material_id === mat.material_id;
@@ -543,12 +580,33 @@ export default function ReviewerPortalPage() {
                               </div>
                             );
                           })}
-                          {!(session.materials || []).length && (
-                            <p className="text-xs italic text-muted">Belum ada materi pada sesi ini.</p>
+                          {modQuiz && (
+                            <div className="rounded-lg border border-outline/50 bg-white p-3">
+                              <p className="text-xs font-bold text-on-surface">
+                                {isPretestSession ? 'Soal Pretest' : 'Quiz Modul'}: {modQuiz.title} ({(modQuiz.questions || []).length} soal · KKM {modQuiz.passing_score})
+                              </p>
+                              <div className="mt-2 space-y-1.5">
+                                {(modQuiz.questions || []).map((q, qIdx) => (
+                                  <p key={q.question_id || qIdx} className="text-xs text-muted">
+                                    {qIdx + 1}. {q.text} <span className="uppercase text-[10px]">({q.question_type || 'pg'})</span>
+                                  </p>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {!(session.materials || []).length && !modQuiz && (
+                            <p className="text-xs italic text-muted">
+                              {isPosttestSession
+                                ? (quiz
+                                    ? `Terhubung dengan Post Test Course di bawah (${(quiz.questions || []).length} soal · KKM ${quiz.passing_score}).`
+                                    : 'Terhubung dengan Post Test Course di bawah (belum ada soal tersimpan).')
+                                : 'Belum ada materi pada sesi ini.'}
+                            </p>
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -561,19 +619,27 @@ export default function ReviewerPortalPage() {
                     </h3>
                     {quiz && (
                       <span className="text-xs font-semibold text-on-surface">
-                        KKM {quiz.passingScore} · {quiz.durationMinutes} menit · {(quiz.questions || []).length} soal
+                        KKM {quiz.passing_score ?? quiz.passingScore ?? 75} · {(quiz.questions || []).length} soal
                       </span>
                     )}
                   </div>
                   {quiz && (quiz.questions || []).length ? (
                     <div className="mt-3 space-y-3">
                       {quiz.questions.map((q, qIdx) => {
-                        const imgUrl = resolveQuizImageUrl(q.imagePath);
+                        const imgUrl = resolveQuizImageUrl(q.image_path || q.imagePath);
+                        const qType = q.question_type || 'pg';
+                        const qText = q.text || q.questionText || '';
+                        const correctIdx = Number(q.correct_option ?? q.correctOptionIndex ?? -1);
                         return (
-                          <div key={q.id || qIdx} className="rounded-lg border border-outline/50 bg-white p-3 text-sm">
-                            <p className="font-semibold text-on-surface">
-                              {qIdx + 1}. {q.questionText}
-                            </p>
+                          <div key={q.question_id || q.id || qIdx} className="rounded-lg border border-outline/50 bg-white p-3 text-sm">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="font-semibold text-on-surface">
+                                {qIdx + 1}. {qText}
+                              </p>
+                              <span className="rounded bg-surface-low px-2 py-0.5 text-[10px] font-bold uppercase text-muted">
+                                {qType === 'file_upload' ? 'Upload File' : qType === 'essay' ? 'Essay' : 'Pilihan Ganda'}
+                              </span>
+                            </div>
                             {imgUrl && (
                               <img
                                 src={imgUrl}
@@ -581,21 +647,28 @@ export default function ReviewerPortalPage() {
                                 className="mt-2 max-h-48 rounded-lg border border-outline/50 object-contain"
                               />
                             )}
-                            <ul className="mt-2 grid gap-1 sm:grid-cols-2">
-                              {(q.options || []).map((opt, oIdx) => {
-                                const isCorrect = Number(q.correctOptionIndex) === oIdx;
-                                return (
-                                  <li
-                                    key={oIdx}
-                                    className={`rounded-md px-2.5 py-1 text-xs ${
-                                      isCorrect ? 'bg-emerald-50 font-semibold text-emerald-800 border border-emerald-200' : 'bg-surface-low text-muted'
-                                    }`}
-                                  >
-                                    {String.fromCharCode(65 + oIdx)}. {opt} {isCorrect ? '✓' : ''}
-                                  </li>
-                                );
-                              })}
-                            </ul>
+                            {qType === 'pg' && (q.options || []).length > 0 && (
+                              <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+                                {q.options.map((opt, oIdx) => {
+                                  const isCorrect = correctIdx === oIdx;
+                                  return (
+                                    <li
+                                      key={oIdx}
+                                      className={`rounded-md px-2.5 py-1 text-xs ${
+                                        isCorrect ? 'bg-emerald-50 font-semibold text-emerald-800 border border-emerald-200' : 'bg-surface-low text-muted'
+                                      }`}
+                                    >
+                                      {String.fromCharCode(65 + oIdx)}. {opt} {isCorrect ? '✓' : ''}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            )}
+                            {qType !== 'pg' && q.answer_key && (
+                              <p className="mt-2 rounded-md bg-surface-low px-2.5 py-1.5 text-xs text-muted">
+                                <span className="font-semibold text-on-surface">Kunci / Panduan Penilaian:</span> {q.answer_key}
+                              </p>
+                            )}
                           </div>
                         );
                       })}

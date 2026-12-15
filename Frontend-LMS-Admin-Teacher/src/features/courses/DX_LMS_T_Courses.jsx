@@ -8,6 +8,7 @@ import {
   Layers,
   Plus,
   ShieldCheck,
+  Trash2,
   UserCheck,
   X
 } from 'lucide-react';
@@ -201,6 +202,29 @@ export default function CoursesPage() {
     } catch (e) {
       setError(e.message);
       showAlert.error('Gagal Menugaskan Trainer', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteCourse(course) {
+    if (user?.role !== 'admin') return;
+    const confirmed = await showAlert.confirm({
+      title: 'Hapus Course Permanen?',
+      text: `Course "${course.title}" beserta seluruh sesi, materi, dan diskusi akan dihapus permanen serta dinonaktifkan dari portal Student.`,
+      confirmText: 'Ya, Hapus Course',
+      cancelText: 'Batal',
+      icon: 'warning',
+      danger: true
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    try {
+      await api(`/courses/${course.public_id || course.course_id}`, { method: 'DELETE' });
+      showAlert.success('Course Dihapus', `Course "${course.title}" berhasil dihapus.`);
+      await load();
+    } catch (err) {
+      showAlert.error('Gagal Menghapus Course', err.message);
     } finally {
       setBusy(false);
     }
@@ -413,14 +437,28 @@ export default function CoursesPage() {
                     </div>
                   )}
 
-                  <Link
+                  <div className="mt-5 flex items-center gap-2">
+                    <Link
                       to={`/courses/view/${course.public_id || course.course_id}`}
-                    data-dls-action-ignore="true"
-                    className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-secondary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary"
-                  >
-                    <span>Buka Detail Course</span>
-                    <ArrowRight className="size-4" />
-                  </Link>
+                      data-dls-action-ignore="true"
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-secondary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary"
+                    >
+                      <span>Buka Detail Course</span>
+                      <ArrowRight className="size-4" />
+                    </Link>
+                    {user?.role === 'admin' && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => deleteCourse(course)}
+                        title="Hapus Course"
+                        aria-label={`Hapus course ${course.title}`}
+                        className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             ))}

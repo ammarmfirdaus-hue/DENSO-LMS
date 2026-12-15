@@ -228,6 +228,37 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                             <?php endif; ?>
                         <?= $isLockedMat ? '</div>' : '</a>' ?>
                         <?php endforeach; ?>
+
+                        <?php if (!empty($session['module_quiz'])): ?>
+                        <?php
+                        $mq = $session['module_quiz'];
+                        $mqLocked = ($mq['status'] ?? 'terkunci') === 'terkunci';
+                        $mqDone = ($mq['status'] ?? '') === 'selesai';
+                        $mqLabel = ($session['session_category'] ?? '') === 'pretest' ? 'Pre-test' : 'Quiz Modul';
+                        ?>
+                        <?php if ($mqLocked): ?>
+                        <div aria-disabled="true" class="fd-list-row opacity-45 cursor-not-allowed select-none">
+                        <?php else: ?>
+                        <a href="<?= '?route=/student/quiz&id=' . rawurlencode((string) $coursePublicId) . '&type=quiz&quiz_id=' . (int) $mq['quiz_id'] ?>" class="fd-list-row <?= !$mqDone ? 'is-selected' : '' ?>">
+                        <?php endif; ?>
+                            <div class="fd-list-thumb <?= $mqLocked
+                                ? 'bg-[#F5F5F5] text-[#737373]'
+                                : ($mqDone ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF2F2] text-[#DC2626]') ?>">
+                                <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' <?= $mqDone ? '1' : '0' ?>;">quiz</span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <p class="font-medium text-[14px] leading-[20px] text-[#171717] truncate"><?= e($mq['title']) ?></p>
+                                <p class="fd-mono text-[12px] leading-[18px] text-[#737373] mt-[2px]"><?= e($mqLabel) ?> &bull; <?= (int) $mq['question_count'] ?> Pertanyaan<?= $mqDone && $mq['score'] !== null ? ' &bull; Nilai: ' . e((string) $mq['score']) : '' ?></p>
+                            </div>
+                            <?php if ($mqDone): ?>
+                            <span class="fd-chip fd-chip-success shrink-0">Selesai</span>
+                            <?php elseif (!$mqLocked): ?>
+                            <span class="fd-chip fd-chip-info shrink-0">Kerjakan</span>
+                            <?php else: ?>
+                            <span class="material-symbols-outlined text-[#737373] text-[18px] shrink-0">lock</span>
+                            <?php endif; ?>
+                        <?= $mqLocked ? '</div>' : '</a>' ?>
+                        <?php endif; ?>
                     </div>
 
 

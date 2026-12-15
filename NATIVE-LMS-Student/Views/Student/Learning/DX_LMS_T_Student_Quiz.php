@@ -1,7 +1,11 @@
 <?php
 /** Pengaturan properti basis evaluasi diturunkan oleh Pengontrol (Controller). */
 
-$title = 'Post Test: ' . $course['title'];
+$evalLabel = 'Post Test';
+if (!empty($isRealCourseQuiz) && ($realQuiz['quiz_type'] ?? 'post_test') === 'module_quiz') {
+    $evalLabel = ($realQuiz['session_category'] ?? '') === 'pretest' ? 'Pre-Test' : 'Quiz Modul';
+}
+$title = $evalLabel . ': ' . $course['title'];
 
 $questions = $quizData['full_questions'] ?? [];
 $totalQuestions = count($questions);
@@ -89,7 +93,25 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
             <?php if ($isRealCourseQuiz): ?>
             <div class="fd-card-elevated mb-[18px] rounded-[12px] bg-white p-[18px] shadow-[0_4px_12px_rgba(0,0,0,0.12)] sm:p-[24px]">
                 <div class="flex items-start gap-[12px]"><span class="material-symbols-outlined shrink-0 text-[32px] text-[#DC2626]">quiz</span><div class="min-w-0"><p class="inline-block rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#525252]"><?= e($course['title']) ?></p><h2 class="fd-h2 mt-[6px] text-[#171717]"><?= e($realQuiz['title'] ?? 'Quiz Course') ?></h2><p class="mt-[6px] text-[14px] leading-[22px] text-[#525252]"><?= e($realQuiz['description'] ?? '') ?></p></div></div>
-                <?php if (!empty($realQuiz['has_quiz'])): ?><div class="mt-[18px] flex flex-wrap gap-x-[18px] gap-y-[6px] border-t border-[#F5F5F5] pt-[12px] text-[13px] text-[#525252]"><span><strong class="fd-mono text-[#171717]"><?= (int) ($realQuiz['question_count'] ?? 0) ?></strong> pertanyaan</span><span>Nilai kelulusan <strong class="fd-mono text-[#171717]"><?= e((string) ($realQuiz['passing_score'] ?? 75)) ?></strong></span><span>Satu kali pengerjaan</span></div><?php endif; ?>
+                <?php if (!empty($realQuiz['has_quiz'])): ?>
+                <?php
+                $durationMinutes = max(1, (int) round(((int) ($realQuiz['duration_seconds'] ?? 1800)) / 60));
+                $expiresEpoch = !empty($quizSession['expires_at']) ? apiParseUtcTimestamp((string) $quizSession['expires_at']) : 0;
+                $remainingSec = $expiresEpoch > 0 ? max(0, $expiresEpoch - time()) : 0;
+                ?>
+                <div class="mt-[18px] flex flex-wrap items-center gap-x-[18px] gap-y-[6px] border-t border-[#F5F5F5] pt-[12px] text-[13px] text-[#525252]">
+                    <span><strong class="fd-mono text-[#171717]"><?= (int) ($realQuiz['question_count'] ?? 0) ?></strong> pertanyaan</span>
+                    <span>Nilai kelulusan <strong class="fd-mono text-[#171717]"><?= e((string) ($realQuiz['passing_score'] ?? 75)) ?></strong></span>
+                    <span>Durasi <strong class="fd-mono text-[#171717]"><?= $durationMinutes ?> menit</strong></span>
+                    <span>Satu kali pengerjaan</span>
+                    <?php if ($expiresEpoch > 0 && empty($realQuiz['attempt']) && ($realQuiz['status'] ?? '') === 'belum_dimulai'): ?>
+                    <span id="quizCountdownBadge" data-expires="<?= (int) $expiresEpoch ?>" class="ml-auto inline-flex items-center gap-1 rounded-full bg-[#FEF2F2] px-3 py-1 text-[12px] font-bold text-[#DC2626]">
+                        <span class="material-symbols-outlined text-[15px]">timer</span>
+                        <span>Sisa waktu: <span id="quizCountdownText" class="fd-mono"><?= sprintf('%02d:%02d', intdiv($remainingSec, 60), $remainingSec % 60) ?></span></span>
+                    </span>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
             </div>
             <?php if (($quizError ?? '') !== ''): ?><p role="alert" class="mb-[18px] rounded-[12px] bg-[#FEE2E2] p-[12px] text-[14px] font-medium text-[#EF4444]"><?= e((string) $quizError) ?></p><?php endif; ?>
             <?php if (empty($realQuiz['has_quiz'])): ?>
@@ -101,11 +123,14 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
             <section class="fd-card rounded-[12px] bg-white p-[24px] text-center shadow-[0_1px_3px_rgba(0,0,0,0.08)]"><span class="material-symbols-outlined text-4xl text-[#737373]">lock</span><h3 class="fd-h3 mt-[6px] text-[#171717]"><?= in_array(($realQuiz['publication_status'] ?? ''), ['draft', 'inactive'], true) ? 'Quiz belum dapat dikerjakan' : 'Quiz masih terkunci' ?></h3><p class="mx-auto mt-[6px] max-w-xl text-[14px] leading-[22px] text-[#525252]"><?php if (in_array(($realQuiz['publication_status'] ?? ''), ['draft', 'inactive'], true)): ?>Pengajar belum menerbitkan quiz ini.<?php else: ?>Selesaikan dan tandai seluruh <?= (int) ($realQuiz['total_materials'] ?? 0) ?> materi course sebagai selesai. Saat ini <?= (int) ($realQuiz['completed_materials'] ?? 0) ?> materi sudah selesai.<?php endif; ?></p><a href="<?= e($backUrl) ?>" class="fd-btn fd-btn-secondary fd-btn-md mt-[18px] rounded-full"><span class="material-symbols-outlined">menu_book</span>Kembali ke Materi</a></section>
             <?php else: ?>
             <?php $apiBaseUrl = rtrim((string) (getenv('ADMIN_API_BASE_URL') ?: 'http://127.0.0.1:4000/api/v1'), '/'); ?>
-            <form id="courseQuizForm" method="post" action="?route=/student/quiz&amp;id=<?= rawurlencode((string) $coursePublicId) ?>&amp;type=quiz" class="space-y-[18px]">
+            <?php $quizIdQuery = !empty($quizId) ? '&amp;quiz_id=' . (int) $quizId : ''; ?>
+            <form id="courseQuizForm" method="post" enctype="multipart/form-data" action="?route=/student/quiz&amp;id=<?= rawurlencode((string) $coursePublicId) ?>&amp;type=quiz<?= $quizIdQuery ?>" class="space-y-[18px]">
                 <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
+                <input type="hidden" name="_quiz_id" value="<?= (int) ($quizId ?? 0) ?>">
                 <input type="hidden" name="_quiz_session" value="<?= e((string) ($quizSession['session_token'] ?? '')) ?>">
                 <?php foreach ($realQuiz['questions'] as $index => $question): ?>
                 <?php
+                $qType = (string) ($question['question_type'] ?? ($question['type'] ?? 'pg'));
                 $rawImgPath = trim((string) ($question['image_path'] ?? ''));
                 $qImgUrl = '';
                 if ($rawImgPath !== '') {
@@ -114,10 +139,56 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
                         : $apiBaseUrl . (str_starts_with($rawImgPath, '/') ? $rawImgPath : '/' . $rawImgPath);
                 }
                 ?>
-                <fieldset class="fd-card rounded-[12px] bg-white p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)] sm:p-[24px]"><legend class="sr-only">Pertanyaan <?= $index + 1 ?></legend><div class="mb-[12px] flex items-start gap-[12px]"><span class="fd-mono grid size-8 shrink-0 place-items-center rounded-full bg-[#FEF2F2] text-[13px] font-bold text-[#DC2626]"><?= $index + 1 ?></span><p class="fd-h4 pt-1 text-[#171717]"><?= e($question['question']) ?><span class="ml-1 text-[#DC2626]" aria-label="Wajib diisi">*</span></p></div><?php if ($qImgUrl !== ''): ?><div class="mb-[14px] pl-0 sm:pl-11"><img src="<?= e($qImgUrl) ?>" alt="Gambar soal <?= $index + 1 ?>" class="max-h-72 rounded-[10px] border border-[#E5E5E5] object-contain"></div><?php endif; ?><div class="space-y-[10px] pl-0 sm:pl-11"><?php foreach ($question['options'] as $optionIndex => $option): ?><label class="flex cursor-pointer items-center gap-[12px] rounded-[12px] border border-[#E5E5E5] bg-white p-[14px] transition hover:border-[#A3A3A3] hover:bg-[#FAFAFA] has-[:checked]:border-[#DC2626] has-[:checked]:bg-[#FEF2F2]"><input type="radio" name="answers[<?= (int) $question['id'] ?>]" value="<?= (int) $optionIndex ?>" required class="fd-radio shrink-0" <?= (string) ($submittedAnswers[(string) $question['id']] ?? '') === (string) $optionIndex ? 'checked' : '' ?>><span class="fd-body text-[#171717]"><?= e($option) ?></span></label><?php endforeach; ?></div></fieldset>
+                <fieldset class="fd-card rounded-[12px] bg-white p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)] sm:p-[24px]">
+                    <legend class="sr-only">Pertanyaan <?= $index + 1 ?></legend>
+                    <div class="mb-[12px] flex items-start gap-[12px]">
+                        <span class="fd-mono grid size-8 shrink-0 place-items-center rounded-full bg-[#FEF2F2] text-[13px] font-bold text-[#DC2626]"><?= $index + 1 ?></span>
+                        <div class="flex-1 pt-1">
+                            <p class="fd-h4 text-[#171717]"><?= e($question['question']) ?><span class="ml-1 text-[#DC2626]" aria-label="Wajib diisi">*</span></p>
+                            <span class="mt-1 inline-block rounded-full bg-[#F5F5F5] px-2 py-0.5 text-[11px] font-semibold text-[#525252]">
+                                <?= $qType === 'file_upload' ? 'Unggah File' : ($qType === 'essay' ? 'Essay / Uraian' : 'Pilihan Ganda') ?>
+                            </span>
+                        </div>
+                    </div>
+                    <?php if ($qImgUrl !== ''): ?><div class="mb-[14px] pl-0 sm:pl-11"><img src="<?= e($qImgUrl) ?>" alt="Gambar soal <?= $index + 1 ?>" class="max-h-72 rounded-[10px] border border-[#E5E5E5] object-contain"></div><?php endif; ?>
+                    <div class="space-y-[10px] pl-0 sm:pl-11">
+                        <?php if ($qType === 'essay'): ?>
+                        <textarea name="answers[<?= (int) $question['id'] ?>]" rows="4" required class="fd-textarea w-full resize-y rounded-[12px] border border-[#E5E5E5] bg-white p-3 text-sm text-[#171717] focus:border-[#DC2626] focus:outline-none" placeholder="Ketik jawaban uraian Anda di sini..."><?= e((string) ($submittedAnswers[(string) $question['id']] ?? '')) ?></textarea>
+                        <?php elseif ($qType === 'file_upload'): ?>
+                        <div class="rounded-[12px] border border-dashed border-[#D4D4D4] bg-[#FAFAFA] p-4">
+                            <input type="file" name="answer_files[<?= (int) $question['id'] ?>]" required accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt" class="block w-full text-sm text-[#171717] file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-[#DC2626] file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-[#B91C1C]">
+                            <p class="mt-2 text-[12px] text-[#525252]">Format yang didukung: PDF, JPG/PNG/WebP, Word, PowerPoint, Excel, atau TXT (maks. 10 MB).</p>
+                        </div>
+                        <?php else: ?>
+                        <?php foreach ($question['options'] as $optionIndex => $option): ?>
+                        <label class="flex cursor-pointer items-center gap-[12px] rounded-[12px] border border-[#E5E5E5] bg-white p-[14px] transition hover:border-[#A3A3A3] hover:bg-[#FAFAFA] has-[:checked]:border-[#DC2626] has-[:checked]:bg-[#FEF2F2]"><input type="radio" name="answers[<?= (int) $question['id'] ?>]" value="<?= (int) $optionIndex ?>" required class="fd-radio shrink-0" <?= (string) ($submittedAnswers[(string) $question['id']] ?? '') === (string) $optionIndex ? 'checked' : '' ?>><span class="fd-body text-[#171717]"><?= e($option) ?></span></label>
+                        <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+                </fieldset>
                 <?php endforeach; ?>
-                <div class="fd-sticky-bottom-bar flex flex-col gap-[12px] sm:flex-row sm:items-center sm:justify-between"><p class="text-[12px] leading-[18px] text-[#525252]">Periksa kembali jawaban sebelum dikirim. Post Test hanya dapat dikerjakan satu kali.</p><button type="submit" class="fd-btn fd-btn-primary fd-btn-lg shrink-0 rounded-full w-full sm:w-auto"><span class="material-symbols-outlined">send</span>Kirim Jawaban Post Test</button></div>
+                <div class="fd-sticky-bottom-bar flex flex-col gap-[12px] sm:flex-row sm:items-center sm:justify-between"><p class="text-[12px] leading-[18px] text-[#525252]">Periksa kembali jawaban sebelum dikirim. <?= e($evalLabel) ?> hanya dapat dikerjakan satu kali.</p><button type="submit" class="fd-btn fd-btn-primary fd-btn-lg shrink-0 rounded-full w-full sm:w-auto"><span class="material-symbols-outlined">send</span>Kirim Jawaban <?= e($evalLabel) ?></button></div>
             </form>
+            <script>
+            (function () {
+                const badge = document.getElementById('quizCountdownBadge');
+                const textEl = document.getElementById('quizCountdownText');
+                if (!badge || !textEl) return;
+                const expiresAt = Number(badge.dataset.expires || 0) * 1000;
+                if (!expiresAt) return;
+                function tick() {
+                    const left = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+                    const hrs = Math.floor(left / 3600);
+                    const mins = Math.floor((left % 3600) / 60);
+                    const secs = left % 60;
+                    textEl.textContent = hrs > 0
+                        ? String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0')
+                        : String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+                    if (left > 0) setTimeout(tick, 1000);
+                }
+                tick();
+            })();
+            </script>
             <?php endif; ?>
             <?php else: ?>
             <?php if ($isHistoryMode): ?>

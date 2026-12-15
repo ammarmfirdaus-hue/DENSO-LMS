@@ -162,6 +162,10 @@ router.get('/me', authenticate, async (req, res, next) => {
       .input('npk', sql.VarChar(50), req.user.sub)
       .query(`SELECT employee_npk, fullname, email, role, status, department, position, phone_number, avatar_path FROM dbo.employee_accounts WHERE employee_npk = @npk`);
     const record = result.recordset[0];
+    if (req.user?.scope !== 'reviewer_portal' && (!record || record.status !== 'active')) {
+      clearSsoCookie(res);
+      return res.status(401).json({ error: { code: 'SESSION_INVALID', message: 'Akun tidak ditemukan atau tidak aktif. Silakan masuk kembali.' } });
+    }
     const effectiveRole = record?.role || req.user.role;
     const accessProfile = req.user?.scope === 'reviewer_portal'
       ? { canAccessStaffPortal: false, permissions: ['materials.review'] }

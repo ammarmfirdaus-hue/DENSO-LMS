@@ -25,6 +25,8 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
         $sessionId = resolveSessionId($rawSessionId) ?? '';
         $type = $_GET['type'] ?? 'quiz'; /** Jenis evaluasi: evaluasi awal, evaluasi akhir, kuis, dan penilaian akhir. */
         $attemptRaw = $_GET['attempt'] ?? null;
+        $quizIdRaw = $_GET['quiz_id'] ?? ($_POST['_quiz_id'] ?? '0');
+        $quizId = is_string($quizIdRaw) && ctype_digit($quizIdRaw) ? (int) $quizIdRaw : 0;
         if (!is_string($id) || $id === '' || !is_string($type) || !in_array($type, ['quiz', 'final_assessment'], true)) {
             header('Location: ?route=/student/courses');
             exit();
@@ -66,15 +68,17 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                         exit('Permintaan tidak valid. Muat ulang halaman lalu coba kembali.');
                     }
                     $quizToken = is_string($_POST['_quiz_session'] ?? null) ? $_POST['_quiz_session'] : '';
+                    $uploadedFiles = is_array($_FILES['answer_files'] ?? null) ? $_FILES['answer_files'] : [];
                     apiValidateStudentQuizTimer($quizToken, (int) ($_SESSION['student_id'] ?? 0));
-                    apiSubmitStudentCourseQuiz($id, (int) ($_SESSION['student_id'] ?? 0), $submittedAnswers);
+                    apiSubmitStudentCourseQuiz($id, (int) ($_SESSION['student_id'] ?? 0), $submittedAnswers, $uploadedFiles, $quizId);
                     apiFinishStudentQuizSession($quizToken, (int) ($_SESSION['student_id'] ?? 0));
-                    header('Location: ?route=/student/quiz&id=' . rawurlencode((string) $course['public_id']) . '&type=quiz&submitted=1', true, 303);
+                    $quizQuerySuffix = $quizId > 0 ? '&quiz_id=' . $quizId : '';
+                    header('Location: ?route=/student/quiz&id=' . rawurlencode((string) $course['public_id']) . '&type=quiz' . $quizQuerySuffix . '&submitted=1', true, 303);
                     exit();
                 }
-                $realQuiz = apiStudentCourseQuizDetails($id, (int) ($_SESSION['student_id'] ?? 0));
+                $realQuiz = apiStudentCourseQuizDetails($id, (int) ($_SESSION['student_id'] ?? 0), $quizId);
                 if (!empty($realQuiz['has_quiz']) && ($realQuiz['status'] ?? '') === 'belum_dimulai' && empty($realQuiz['attempt'])) {
-                    $quizSession = apiStartStudentCourseQuiz($id, (int) ($_SESSION['student_id'] ?? 0));
+                    $quizSession = apiStartStudentCourseQuiz($id, (int) ($_SESSION['student_id'] ?? 0), $quizId);
                 }
             } catch (PDOException $error) {
                 error_log('Student quiz database error: ' . $error->getMessage());
@@ -82,8 +86,12 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                 $realQuiz = null;
             } catch (RuntimeException $error) {
                 $quizError = $error->getMessage();
-                try { $realQuiz = apiStudentCourseQuizDetails($id, (int) ($_SESSION['student_id'] ?? 0)); }
-                catch (Throwable $reloadError) { error_log('Student quiz reload failed: ' . $reloadError->getMessage()); $realQuiz = null; }
+                try {
+                    $realQuiz = apiStudentCourseQuizDetails($id, (int) ($_SESSION['student_id'] ?? 0), $quizId);
+                    if (!empty($realQuiz['has_quiz']) && ($realQuiz['status'] ?? '') === 'belum_dimulai' && empty($realQuiz['attempt'])) {
+                        $quizSession = apiStartStudentCourseQuiz($id, (int) ($_SESSION['student_id'] ?? 0), $quizId);
+                    }
+                } catch (Throwable $reloadError) { error_log('Student quiz reload failed: ' . $reloadError->getMessage()); $realQuiz = null; }
             }
             $realQuiz = $realQuiz ?: ['has_quiz' => false, 'status' => 'terkunci', 'questions' => [], 'question_count' => 0, 'attempt' => null];
             $quizData = [
