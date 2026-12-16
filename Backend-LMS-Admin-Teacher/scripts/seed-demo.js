@@ -19,8 +19,7 @@ if (/(^|[_-])(prod|production|live)([_-]|$)/i.test(env.DB_NAME)) {
 }
 
 function dobToPassword(birthDate) {
-  const [y, m, d] = String(birthDate || '1990-01-01').split('-');
-  return `${d}-${m}-${y}`;
+  return String(birthDate || '1990-01-01');
 }
 
 async function clearOperationalTables(transaction) {
