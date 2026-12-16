@@ -588,7 +588,10 @@ router.post('/', requirePermission('users.manage'), async (req, res, next) => {
           status: 'active',
           department: data.department || '',
           position: data.position || '',
-          phone_number: data.phoneNumber || ''
+          phone_number: data.phoneNumber || '',
+          birth_date: data.birthDate || null,
+          birth_place: data.birthPlace || '',
+          plant: data.plant || ''
         },
         email
       });
@@ -598,10 +601,24 @@ router.post('/', requirePermission('users.manage'), async (req, res, next) => {
       .input('dept', sql.NVarChar(100), data.department || null)
       .input('pos', sql.NVarChar(100), data.position || null)
       .input('phone', sql.VarChar(30), data.phoneNumber || null)
-      .query(`INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,department,position,phone_number)
-              VALUES(@npk,@name,@email,@hash,@role,@dept,@pos,@phone)`);
+      .input('birthDate', sql.Date, data.birthDate || null)
+      .input('birthPlace', sql.NVarChar(120), data.birthPlace || null)
+      .input('plant', sql.NVarChar(80), data.plant || null)
+      .query(`INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,department,position,phone_number,birth_date,birth_place,plant)
+              VALUES(@npk,@name,@email,@hash,@role,@dept,@pos,@phone,@birthDate,@birthPlace,@plant)`);
     const email = data.sendEmail ? await sendCredentialsEmail(data) : { sent: false };
-    res.status(201).json({ user: { npk: data.npk, fullname: data.fullname, email: data.email, role: data.role }, email });
+    res.status(201).json({
+      user: {
+        npk: data.npk,
+        fullname: data.fullname,
+        email: data.email,
+        role: data.role,
+        birth_date: data.birthDate || null,
+        birth_place: data.birthPlace || '',
+        plant: data.plant || ''
+      },
+      email
+    });
   } catch (error) { if (error.number === 2627 || error.number === 2601 || error.code === 'ER_DUP_ENTRY') error.status = 409; next(error); }
 });
 

@@ -168,15 +168,15 @@ async function getActiveStudentRecipient(npk) {
   return rows[0] || null;
 }
 
-async function createStudentAccount({ npk, fullname, email, passwordHash, status = 'active', department = null, position = null, phoneNumber = null }) {
+async function createStudentAccount({ npk, fullname, email, passwordHash, status = 'active', department = null, position = null, phoneNumber = null, birthDate = null, birthPlace = null, plant = null }) {
   if (env.NODE_ENV === 'production' && !env.STUDENT_DB_PASSWORD) {
     const error = new Error('Kredensial database Student belum dikonfigurasi.');
     error.status = 503;
     throw error;
   }
   await getStudentManagementPool().execute(
-    `INSERT INTO student_accounts(npk,fullname,email,password_hash,status,department,position_name,phone_number) VALUES(?,?,?,?,?,?,?,?)`,
-    [npk, fullname, email, passwordHash, status, department || null, position || null, phoneNumber || null]
+    `INSERT INTO student_accounts(npk,fullname,email,password_hash,status,department,position_name,phone_number,birth_date,birth_place,plant) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+    [npk, fullname, email, passwordHash, status, department || null, position || null, phoneNumber || null, birthDate || null, birthPlace || null, plant || null]
   );
 }
 

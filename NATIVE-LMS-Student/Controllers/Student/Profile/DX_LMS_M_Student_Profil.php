@@ -69,6 +69,10 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
             $department = trim((string) ($_POST['department'] ?? ''));
             $position = trim((string) ($_POST['position'] ?? ''));
             $phoneNumber = substr(trim((string) ($_POST['phone_number'] ?? '')), 0, 30);
+            $birthDate = trim((string) ($_POST['birth_date'] ?? ''));
+            $birthDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthDate) ? $birthDate : '';
+            $birthPlace = substr(trim((string) ($_POST['birth_place'] ?? '')), 0, 120);
+            $plant = substr(trim((string) ($_POST['plant'] ?? '')), 0, 80);
 
             if ($fullname === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $department === '' || $position === '') {
                 $profileError = 'Nama lengkap, email valid, departemen, dan jabatan wajib diisi.';
@@ -81,6 +85,9 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
                     'department' => $department,
                     'position_name' => $position,
                     'phone_number' => $phoneNumber !== '' ? $phoneNumber : null,
+                    'birth_date' => $birthDate !== '' ? $birthDate : null,
+                    'birth_place' => $birthPlace !== '' ? $birthPlace : null,
+                    'plant' => $plant !== '' ? $plant : null,
                     'student_id' => $studentId,
                 ];
                 if (!empty($_FILES['avatar']['tmp_name']) && ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
@@ -104,7 +111,7 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
                     }
                 }
                 if ($profileError === '') {
-                    $stmt = db()->prepare("UPDATE student_accounts SET fullname=:fullname, email=:email, department=:department, position_name=:position_name, phone_number=:phone_number{$avatarSql} WHERE student_id=:student_id");
+                    $stmt = db()->prepare("UPDATE student_accounts SET fullname=:fullname, email=:email, department=:department, position_name=:position_name, phone_number=:phone_number, birth_date=:birth_date, birth_place=:birth_place, plant=:plant{$avatarSql} WHERE student_id=:student_id");
                     $stmt->execute($params);
                     $_SESSION['student_name'] = $fullname;
                     if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
@@ -124,6 +131,9 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
                                 'department' => $department,
                                 'position' => $position,
                                 'phone_number' => $phoneNumber,
+                                'birth_date' => $birthDate,
+                                'birth_place' => $birthPlace,
+                                'plant' => $plant,
                                 'photo_url' => $params['avatar_path'] ?? ($_SESSION['user']['photo_url'] ?? ''),
                             ],
                         ]);

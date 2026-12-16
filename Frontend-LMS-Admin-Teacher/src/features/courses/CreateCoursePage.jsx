@@ -8,15 +8,19 @@ import {
   Eye,
   EyeOff,
   FileEdit,
+  FileText,
+  Film,
   HelpCircle,
   ImagePlus,
   Pencil,
+  PlayCircle,
   Plus,
   RefreshCw,
   RotateCcw,
   Send,
   Trash2,
   Upload,
+  Video,
   X
 } from 'lucide-react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
@@ -33,6 +37,7 @@ import usePersistentDraft from '../../hooks/usePersistentDraft';
 import TargetStudentSelector from './TargetStudentSelector';
 import PostTestEditor from '../quizzes/PostTestEditor';
 import VideoPreviewBox from '../materials/VideoPreviewBox';
+import TinyEditor from '../../components/TinyEditor';
 
 const FIELD_CLASS =
   'h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
@@ -1409,18 +1414,24 @@ export default function CreateCoursePage() {
         onClose={() => setMaterialModalState(null)}
         title={materialModalState?.matKey ? 'Detail & Edit Konten Materi' : 'Tambah Konten Materi'}
         subtitle="Lengkapi judul, tipe konten, waktu baca minimal, dan isi/file materi pembelajaran."
-        maxWidth="2xl"
+        maxWidth="3xl"
       >
         {materialModalState && (() => {
           const mForm = materialModalState.form;
           const needsFile = ['pdf', 'image', 'document', 'audio'].includes(mForm.type);
           const supportsOptionalFile = mForm.type === 'video';
           const attachedFile = materialModalState.file;
+          const videoSource = materialModalState.videoSource || (attachedFile ? 'file' : 'url');
+          const contentCards = [
+            { value: 'text', label: 'Materi Teks', desc: 'Artikel & format kaya', Icon: FileText },
+            { value: 'video', label: 'Video', desc: 'URL atau unggah langsung', Icon: Video },
+            { value: 'pdf', label: 'Dokumen', desc: 'PDF, Word, PPT, Excel', Icon: Upload },
+          ];
           return (
             <form onSubmit={handleSaveMaterialModal} data-persist-form={!materialModalState?.matKey ? 'true' : undefined} className="space-y-4">
-              <div className="grid gap-3 md:grid-cols-[1.4fr_1fr_130px]">
-                <label className="block text-xs font-semibold text-on-surface-variant">
-                  Judul Materi *
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
+                <label className="block text-xs font-bold text-on-surface-variant">
+                  Judul Materi <span className="text-primary">*</span>
                   <input
                     type="text"
                     required
@@ -1434,30 +1445,11 @@ export default function CreateCoursePage() {
                       }))
                     }
                     placeholder="Contoh: Pengenalan Prosedur LOTO"
-                    className={`${FIELD_CLASS} mt-1`}
+                    className={`${FIELD_CLASS} mt-1.5`}
                   />
                 </label>
-                <label className="block text-xs font-semibold text-on-surface-variant">
-                  Tipe Konten *
-                  <select
-                    value={mForm.type}
-                    onChange={(e) =>
-                      setMaterialModalState((prev) => ({
-                        ...prev,
-                        form: { ...prev.form, type: e.target.value }
-                      }))
-                    }
-                    className={`${FIELD_CLASS} mt-1`}
-                  >
-                    {MATERIAL_TYPE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block text-xs font-semibold text-on-surface-variant">
-                  Waktu Baca (Menit)
+                <label className="block text-xs font-bold text-on-surface-variant">
+                  Waktu Baca &amp; Pahami (Menit)
                   <input
                     type="number"
                     min="0"
@@ -1469,31 +1461,82 @@ export default function CreateCoursePage() {
                         form: { ...prev.form, minReadMinutes: Number(e.target.value) }
                       }))
                     }
-                    className={`${FIELD_CLASS} mt-1`}
+                    className={`${FIELD_CLASS} mt-1.5 font-semibold tabular-nums`}
                   />
+                  <span className="mt-1 block text-[11px] font-normal text-muted">
+                    Durasi wajib sebelum tombol Tandai Selesai aktif (0 = tanpa batas).
+                  </span>
                 </label>
               </div>
 
-              {mForm.type === 'text' ? (
-                <label className="block text-xs font-semibold text-on-surface-variant">
-                  Isi Teks Materi *
-                  <textarea
-                    rows="5"
-                    maxLength="20000"
-                    value={mForm.content}
-                    onChange={(e) =>
-                      setMaterialModalState((prev) => ({
-                        ...prev,
-                        form: { ...prev.form, content: e.target.value }
-                      }))
-                    }
-                    placeholder="Tuliskan materi pembelajaran secara lengkap..."
-                    className={`${FIELD_CLASS} mt-1 h-auto py-2.5`}
-                  />
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
+                  Pilih Tipe Konten <span className="text-primary">*</span>
                 </label>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {contentCards.map((t) => {
+                    const isSelected = mForm.type === t.value;
+                    const IconComp = t.Icon;
+                    return (
+                      <button
+                        key={t.value}
+                        type="button"
+                        data-dls-action-ignore="true"
+                        onClick={() =>
+                          setMaterialModalState((prev) => ({
+                            ...prev,
+                            file: null,
+                            form: { ...prev.form, type: t.value }
+                          }))
+                        }
+                        className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
+                          isSelected
+                            ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/20 dark:bg-red-950/40 dark:text-red-300'
+                            : 'border-outline/50 bg-surface-lowest text-on-surface-variant hover:border-outline-strong hover:bg-surface-low dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`grid size-9 shrink-0 place-items-center rounded-lg ${
+                            isSelected
+                              ? 'bg-primary text-white'
+                              : 'bg-surface-low text-muted dark:bg-slate-800'
+                          }`}
+                        >
+                          <IconComp className="size-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block text-xs font-bold leading-tight">{t.label}</span>
+                          <span className="mt-0.5 block text-[11px] font-normal text-muted">{t.desc}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {mForm.type === 'text' ? (
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
+                    Isi Materi Teks Pembelajaran <span className="text-primary">*</span>
+                    <span className="ml-1 font-normal text-muted">
+                      (Mendukung heading, tabel, format teks, dan gambar)
+                    </span>
+                  </label>
+                  <div className="min-h-[280px]">
+                    <TinyEditor
+                      value={mForm.content}
+                      onChange={(val) =>
+                        setMaterialModalState((prev) => ({
+                          ...prev,
+                          form: { ...prev.form, content: val }
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
               ) : mForm.type === 'link' ? (
-                <label className="block text-xs font-semibold text-on-surface-variant">
-                  URL Tautan HTTPS *
+                <label className="block text-xs font-bold text-on-surface-variant">
+                  URL Tautan HTTPS <span className="text-primary">*</span>
                   <input
                     type="url"
                     value={mForm.content}
@@ -1504,14 +1547,61 @@ export default function CreateCoursePage() {
                       }))
                     }
                     placeholder="https://..."
-                    className={`${FIELD_CLASS} mt-1`}
+                    className={`${FIELD_CLASS} mt-1.5`}
                   />
                 </label>
               ) : (
                 <div className="space-y-3">
                   {supportsOptionalFile && (
-                    <label className="block text-xs font-semibold text-on-surface-variant">
-                      Link Video YouTube HTTPS (atau unggah file video di bawah)
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 dark:border-primary/30 dark:bg-primary/10">
+                      <p className="mb-2 text-xs font-bold text-on-surface-variant">
+                        Pilih Sumber Video <span className="text-primary">*</span>
+                      </p>
+                      <div className="grid max-w-lg grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          data-dls-action-ignore="true"
+                          onClick={() =>
+                            setMaterialModalState((prev) => ({
+                              ...prev,
+                              videoSource: 'url',
+                              file: null
+                            }))
+                          }
+                          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                            videoSource === 'url'
+                              ? 'bg-primary text-white shadow-xs'
+                              : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          <PlayCircle className="size-4" />
+                          URL Video (YouTube / Link)
+                        </button>
+                        <button
+                          type="button"
+                          data-dls-action-ignore="true"
+                          onClick={() =>
+                            setMaterialModalState((prev) => ({
+                              ...prev,
+                              videoSource: 'file',
+                              form: { ...prev.form, content: '' }
+                            }))
+                          }
+                          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                            videoSource === 'file'
+                              ? 'bg-primary text-white shadow-xs'
+                              : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          <Film className="size-4" />
+                          Unggah File Video
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {supportsOptionalFile && videoSource === 'url' && (
+                    <label className="block text-xs font-bold text-on-surface-variant">
+                      URL Video (YouTube / Link) <span className="text-primary">*</span>
                       <input
                         type="url"
                         value={mForm.content}
@@ -1522,22 +1612,23 @@ export default function CreateCoursePage() {
                           }))
                         }
                         placeholder="https://www.youtube.com/watch?v=..."
-                        className={`${FIELD_CLASS} mt-1`}
+                        className={`${FIELD_CLASS} mt-1.5`}
                       />
                     </label>
                   )}
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface-low px-3.5 text-xs font-semibold text-on-surface transition hover:border-primary hover:text-primary dark:border-slate-700 dark:bg-slate-800">
-                      <Upload className="size-4 text-primary" />
-                      <span>
-                        {attachedFile
-                          ? attachedFile.name
-                          : needsFile
-                            ? `Pilih File ${mForm.type.toUpperCase()} *`
-                            : 'Unggah File Video (Opsional)'}
-                      </span>
-                      <input
-                        type="file"
+                  {(!supportsOptionalFile || videoSource === 'file') && (
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface-low px-3.5 text-xs font-semibold text-on-surface transition hover:border-primary hover:text-primary dark:border-slate-700 dark:bg-slate-800">
+                        <Upload className="size-4 text-primary" />
+                        <span>
+                          {attachedFile
+                            ? attachedFile.name
+                            : needsFile
+                              ? `Pilih File ${mForm.type.toUpperCase()} *`
+                              : 'Unggah File Video (MP4 / WebM / MOV) *'}
+                        </span>
+                        <input
+                          type="file"
                         className="sr-only"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
@@ -1563,6 +1654,7 @@ export default function CreateCoursePage() {
                       </button>
                     )}
                   </div>
+                  )}
                   {mForm.type === 'video' && (attachedFile || mForm.content) && (
                     <VideoPreviewBox
                       file={attachedFile}

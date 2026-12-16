@@ -376,12 +376,14 @@ export default function AppLayout({ user: initialUser, onLogout }) {
         {/* Workspace Container: Full-width fluid responsive layout across all resolutions */}
         <main className="flex min-w-0 w-full max-w-none flex-1 flex-col px-3 py-4 sm:px-6 sm:py-6 lg:px-8 2xl:px-10">
           <GlobalSearchEnhancer />
-          <div className="min-w-0 flex-1 min-h-[calc(100dvh-11rem)]">
+          <div className="min-w-0 flex-1 min-h-[calc(100dvh-11rem)] pb-14 sm:pb-20">
             <Suspense fallback={<PageSkeleton />}>
               <Outlet context={user} />
             </Suspense>
           </div>
-          <Footer />
+          <div className="mt-8 sm:mt-12">
+            <Footer />
+          </div>
         </main>
       </div>
 
