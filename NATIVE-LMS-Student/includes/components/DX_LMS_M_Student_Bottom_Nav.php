@@ -74,7 +74,7 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
             <img src="<?= htmlspecialchars($base_path . 'assets/img/icon/denso-vector-logo.png', ENT_QUOTES, 'UTF-8') ?>" alt="Logo DENSO" class="w-9 h-9 object-contain shrink-0 dark:hidden">
             <img src="<?= htmlspecialchars($base_path . 'assets/img/icon/denso-vector-logo-dark.png', ENT_QUOTES, 'UTF-8') ?>" alt="Logo DENSO" class="w-9 h-9 object-contain shrink-0 hidden dark:block">
             <span class="dls-nav-brand-copy flex flex-col leading-tight min-w-0">
-                <strong class="text-[15px] font-bold tracking-tight text-[#181824] dark:text-white" style="font-family:'Poppins',sans-serif;">DENSO</strong>
+                <strong class="text-[15px] font-bold tracking-tight text-[#DC2626]" style="font-family:'Poppins',sans-serif;">DENSO</strong>
                 <small class="text-[11px] font-bold tracking-[0.08em] text-[#DC2626] uppercase">Learning</small>
             </span>
         </a>
@@ -85,7 +85,7 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
                 title="Sematkan / Auto-Hide Sidebar"
                 aria-label="Sematkan / Auto-Hide Sidebar"
                 class="dls-sidebar-toggle-btn inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-500 transition hover:border-red-200 hover:bg-red-50/60 hover:text-[#DC2626] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-red-400">
-            <span id="dlsSidebarHideIcon" class="material-symbols-outlined text-[18px]" aria-hidden="true">keep</span>
+            <span id="dlsSidebarHideIcon" class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
         </button>
     </div>
 
@@ -106,9 +106,11 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
        aria-label="Menu Profil"
        aria-haspopup="true"
        aria-expanded="false"
+       <?= $is_mobile_profile_active ? 'aria-current="page"' : '' ?>
        aria-controls="studentMobileProfileDropup">
         <span class="material-symbols-outlined mb-1" style="font-variation-settings: 'FILL' <?= $is_mobile_profile_active ? '1' : '0' ?>;">person</span>
         <span class="dls-nav-label font-label-sm text-label-sm">Profil</span>
+        <span data-notification-count class="dls-profile-nav-badge" aria-hidden="true"<?= ((int) ($notif_count ?? 0) > 0 && $active_tab !== 'notifikasi') ? '' : ' hidden' ?>><?= (int) ($notif_count ?? 0) > 99 ? '99+' : (int) ($notif_count ?? 0) ?></span>
     </button>
     <a href="<?= $tab['href'] ?>"
        class="dls-desktop-profile-link dls-nav-item flex-1 lg:flex-none hidden lg:flex flex-col lg:flex-row items-center lg:justify-start justify-center rounded-xl py-2 lg:w-full transition-transform duration-200 active:scale-95 relative <?= $active_class ?>"
@@ -125,11 +127,14 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
        title="<?= htmlspecialchars($tab['label'], ENT_QUOTES, 'UTF-8') ?>"
        aria-label="<?= $tab['label'] ?>"<?= $is_active ? ' aria-current="page"' : '' ?>>
         
-        <span class="material-symbols-outlined text-[20px] mb-1 lg:mb-0"
+        <span class="material-symbols-outlined dls-nav-icon-default text-[20px] mb-1 lg:mb-0"
               style="font-variation-settings: 'FILL' <?= $is_active ? '1' : '0' ?>;"
         ><?= $tab['icon'] ?></span>
+        <?php if ($tab['id'] === 'catalog'): ?>
+        <span class="material-symbols-outlined dls-nav-icon-center" aria-hidden="true">add</span>
+        <?php endif; ?>
         
-        <span class="dls-nav-label font-label-sm text-label-sm lg:text-[13.5px]"><?= $tab['label'] ?></span>
+        <span class="dls-nav-label font-label-sm text-label-sm lg:text-[13.5px] whitespace-nowrap"><?php if ($tab['id'] === 'catalog'): ?><span class="sm:hidden">Catalog</span><span class="hidden sm:inline"><?= $tab['label'] ?></span><?php else: ?><?= $tab['label'] ?><?php endif; ?></span>
 
         <?php if ($tab['id'] === 'notifikasi'): ?>
         <span data-notification-count class="dls-sidebar-notif-pill" aria-hidden="true"<?= ((int) ($notif_count ?? 0) > 0 && $active_tab !== 'notifikasi') ? '' : ' hidden' ?>><?= (int) ($notif_count ?? 0) > 99 ? '99+' : (int) ($notif_count ?? 0) ?></span>
@@ -178,7 +183,7 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
         onclick="window.toggleStudentSidebar()"
         title="Buka / Sematkan Sidebar"
         aria-label="Buka / Sematkan Sidebar">
-    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">left_panel_open</span>
+    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
 </button>
 <?php if (empty($hide_right_panel)): ?>
 <?php include APP_ROOT . '/includes/components/DX_LMS_M_Right_Panel.php'; ?>
@@ -199,7 +204,7 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
     var hideIcon = document.getElementById('dlsSidebarHideIcon');
     var edgeZone = document.getElementById('dlsSidebarEdgeZone');
     var isDesktop = function() { return window.innerWidth >= 1024; };
-    var isPinned = false;
+    var isPinned = true;
     var hideTimer = null;
 
     function syncPinUi() {
@@ -209,7 +214,7 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
             hideBtn.setAttribute('aria-expanded', isPinned ? 'true' : 'false');
         }
         if (hideIcon) {
-            hideIcon.textContent = isPinned ? 'left_panel_close' : 'keep';
+            hideIcon.textContent = isPinned ? 'menu_open' : 'menu';
         }
         if (showBtn) {
             showBtn.setAttribute('aria-expanded', isPinned ? 'true' : 'false');
@@ -276,9 +281,9 @@ $current_date_str = "{$current_day_name}, {$current_day_num} {$current_month_nam
 
     function restoreState() {
         try {
-            isPinned = localStorage.getItem(MODE_KEY) === 'pinned';
+            isPinned = localStorage.getItem(MODE_KEY) !== 'auto';
         } catch(e) {
-            isPinned = false;
+            isPinned = true;
         }
         applyState(isPinned, false);
     }
@@ -472,21 +477,3 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
-<div id="dlsPageSkeleton" class="dls-page-skeleton" aria-busy="true" aria-label="Memuat konten halaman...">
-    <div class="dls-skel-inner">
-        <div class="dls-skel-header">
-            <div style="display:flex;flex-direction:column;gap:8px;">
-                <div class="dls-skel-box" style="width:112px;height:14px;border-radius:6px;"></div>
-                <div class="dls-skel-box" style="width:210px;height:28px;border-radius:8px;"></div>
-            </div>
-            <div class="dls-skel-box" style="width:144px;height:40px;border-radius:10px;"></div>
-        </div>
-        <div class="dls-skel-kpis">
-            <div class="dls-skel-panel" style="height:136px;"></div>
-            <div class="dls-skel-panel" style="height:136px;"></div>
-            <div class="dls-skel-panel" style="height:136px;"></div>
-            <div class="dls-skel-panel" style="height:136px;"></div>
-        </div>
-        <div class="dls-skel-panel" style="height:300px;"></div>
-    </div>
-</div>

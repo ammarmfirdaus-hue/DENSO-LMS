@@ -44,6 +44,19 @@ function fileOnDisk(filePath) {
   return resolved.startsWith(`${uploadDirectory}${path.sep}`) ? resolved : null;
 }
 
+function buildAllowedFrameAncestors() {
+  const origins = new Set(["'self'"]);
+  for (const raw of [env.FRONTEND_ORIGIN, env.STUDENT_APP_URL]) {
+    try {
+      const u = new URL(String(raw || ''));
+      origins.add(u.origin);
+      if (u.hostname === '127.0.0.1') origins.add(`${u.protocol}//localhost${u.port ? `:${u.port}` : ''}`);
+      if (u.hostname === 'localhost') origins.add(`${u.protocol}//127.0.0.1${u.port ? `:${u.port}` : ''}`);
+    } catch { /* ignore invalid */ }
+  }
+  return `frame-ancestors ${[...origins].join(' ')}`;
+}
+
 function sendStoredFile(res, record) {
   const filePath = fileOnDisk(record.file_path);
   if (!filePath || !fs.existsSync(filePath)) return res.status(404).json({ error: { code: 'FILE_NOT_FOUND', message: 'File materi tidak ditemukan.' } });
@@ -51,8 +64,9 @@ function sendStoredFile(res, record) {
   const inline = ['.pdf','.png','.jpg','.jpeg','.gif','.webp','.mp4','.webm','.mov','.ogv','.mp3','.wav','.ogg','.m4a'].includes(extension);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Cache-Control', 'private, max-age=86400');
   res.removeHeader('X-Frame-Options');
-  res.removeHeader('Content-Security-Policy');
+  res.setHeader('Content-Security-Policy', buildAllowedFrameAncestors());
   res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${path.basename(filePath)}"`);
   res.type(extension);
   return res.sendFile(filePath);
@@ -62,11 +76,16 @@ function isReviewSession(req) {
   return req.user?.role === 'reviewer' && req.user?.scope === 'reviewer_portal';
 }
 
-router.get('/reviewers', authenticate, requirePermission('reviewers.view', 'reviewers.manage', 'materials.send_to_reviewer', 'courses.create', 'materials.submit'), async (_req, res, next) => {
+router.get('/reviewers', authenticate, requirePermission('reviewers.view', 'reviewers.manage', 'materials.send_to_reviewer', 'courses.create', 'materials.submit'), async (req, res, next) => {
   try {
+    const isAdmin = req.user?.role === 'admin';
     const result = await pool.request().query(`SELECT employee_npk,fullname,email,department,position,phone_number FROM dbo.employee_accounts
       WHERE role='reviewer' AND status='active' ORDER BY fullname`);
-    res.json({ reviewers: Array.isArray(result?.recordset) ? result.recordset : [] });
+    const rows = Array.isArray(result?.recordset) ? result.recordset : [];
+    const reviewers = isAdmin
+      ? rows
+      : rows.map(({ employee_npk, fullname, department, position }) => ({ employee_npk, fullname, department, position }));
+    res.json({ reviewers });
   } catch (error) { next(error); }
 });
 
@@ -243,13 +262,20 @@ router.post('/submissions/:id/admin-reject', authenticate, requirePermission('ma
   }
 
   try {
+    const isAdmin = req.user?.role === 'admin' ? 1 : 0;
     const result = await pool.request()
       .input('id', sql.BigInt, id.data)
+      .input('actor', sql.VarChar(50), String(req.user?.sub || ''))
+      .input('isAdmin', sql.Bit, isAdmin)
       .input('comment', sql.NVarChar(2000), input.data.comment)
       .query(`
-        UPDATE dbo.material_submissions
-        SET status = 'rejected', admin_comment = @comment, updated_at = SYSUTCDATETIME()
-        WHERE submission_id = @id AND status = 'pending_admin';
+        UPDATE ms
+        SET ms.status = 'rejected', ms.admin_comment = @comment, ms.updated_at = SYSUTCDATETIME()
+        FROM dbo.material_submissions ms
+        JOIN dbo.course_sessions s ON s.session_id = ms.session_id
+        JOIN dbo.courses c ON c.course_id = s.course_id
+        WHERE ms.submission_id = @id AND ms.status = 'pending_admin'
+          AND (@isAdmin = 1 OR c.created_by = @actor OR c.assigned_trainer_npk = @actor);
         SELECT @@ROWCOUNT AS affected;
       `);
 
@@ -510,7 +536,7 @@ router.post('/links/:token/consume', async (req, res, next) => {
 
 router.get('/reviewer/submissions', authenticate, requirePermission('materials.review'), async (req, res, next) => {
   try {
-    const canWideReview = req.user.role === 'admin' || !isReviewSession(req);
+    const canWideReview = req.user.role === 'admin';
     const result = await pool.request()
       .input('npk', sql.VarChar(50), req.user.sub || '')
       .input('wide', sql.Bit, canWideReview ? 1 : 0)
@@ -531,7 +557,7 @@ router.get('/reviewer/submissions/:id', authenticate, requirePermission('materia
   const id = z.coerce.number().int().positive().safeParse(req.params.id);
   if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID materi tidak valid.' } });
   try {
-    const canWideReview = req.user.role === 'admin' || !isReviewSession(req);
+    const canWideReview = req.user.role === 'admin';
     const result = await pool.request().input('id', sql.BigInt, id.data).input('npk', sql.VarChar(50), req.user.sub || '')
       .input('wide', sql.Bit, canWideReview ? 1 : 0)
       .query(`SELECT ms.submission_id,ms.title,ms.material_type,ms.content,ms.file_path,ms.original_file_name,ms.status,
@@ -552,7 +578,7 @@ router.get('/reviewer/submissions/:id/file', authenticate, requirePermission('ma
   const id = z.coerce.number().int().positive().safeParse(req.params.id);
   if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID materi tidak valid.' } });
   try {
-    const canWideReview = req.user.role === 'admin' || !isReviewSession(req);
+    const canWideReview = req.user.role === 'admin';
     const result = await pool.request().input('id', sql.BigInt, id.data).input('npk', sql.VarChar(50), req.user.sub)
       .input('wide', sql.Bit, canWideReview ? 1 : 0)
       .query(`SELECT file_path FROM dbo.material_submissions WHERE submission_id=@id AND (reviewer_npk=@npk OR @wide=1)`);
@@ -571,7 +597,7 @@ router.post('/reviewer/submissions/:id/decision', authenticate, requirePermissio
     return res.status(400).json({ error: { code: 'INVALID_DECISION', message: 'Isi alasan minimal 3 karakter saat menolak materi.' } });
   }
   try {
-    const canWideReview = req.user.role === 'admin' || !isReviewSession(req);
+    const canWideReview = req.user.role === 'admin';
     const result = await pool.request().input('id', sql.BigInt, id.data).input('npk', sql.VarChar(50), req.user.sub)
       .input('wide', sql.Bit, canWideReview ? 1 : 0)
       .input('status', sql.VarChar(24), input.data.decision).input('comment', sql.NVarChar(2000), input.data.comment || null)
@@ -812,7 +838,13 @@ router.get('/published/:materialId/file', authenticate, allowRoles('student', 'a
       if ((material.review_status || 'draft') !== 'published' || !await studentHasCourseAccess(Number(req.user.student_id), material.course_code, studentAccountType)) {
         return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File materi tidak tersedia.' } });
       }
-    } else if (!['admin', 'teacher', 'reviewer'].includes(req.user.role)) {
+    } else if (req.user.role === 'teacher') {
+      const actor = String(req.user.sub || '');
+      const ownsCourse = String(material.created_by || '') === actor || String(material.assigned_trainer_npk || '') === actor;
+      if (!ownsCourse && (material.review_status || 'draft') !== 'published') {
+        return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak mengakses file materi draf course lain.' } });
+      }
+    } else if (!['admin', 'reviewer'].includes(req.user.role)) {
       return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File materi tidak tersedia.' } });
     }
     return sendStoredFile(res, material);

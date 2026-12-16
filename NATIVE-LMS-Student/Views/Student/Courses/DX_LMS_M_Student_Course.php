@@ -79,7 +79,7 @@
         ?>
 
         <!-- Mobile Header & Filter Section -->
-        <section class="dls-course-list-heading lms-card p-[18px] sm:p-[20px] space-y-[12px]<?= $isCatalogPage ? ' lg:hidden' : '' ?>">
+        <section data-dls-no-skeleton class="dls-course-list-heading lms-card p-[18px] sm:p-[20px] space-y-[12px]<?= $isCatalogPage ? ' lg:hidden' : '' ?>">
             <div class="lg:hidden">
                 <h1 class="fd-h1 text-[20px] font-bold text-[#181824] dark:text-white"><?= $isCatalogPage ? 'Catalog Course' : 'My Course' ?></h1>
                 <p class="mt-1 text-[12.5px] text-[#64748B]"><?= $isCatalogPage ? 'Daftar seluruh course yang tersedia untuk dipelajari.' : 'Pilih dan temukan course yang sesuai untuk pengembangan kompetensi Anda.' ?></p>
@@ -113,18 +113,49 @@
             <?php endif; ?>
         </section>
 
+        <!-- Content-Only Loading Skeleton (header & filter chips remain visible) -->
+        <section id="dlsCourseCardsSkeleton" data-dls-content-skeleton aria-hidden="true" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-[6px]">
+            <?php for ($sk = 0; $sk < 6; $sk++): ?>
+            <div class="dls-skel-card overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
+                <div class="dls-skel-box h-36 w-full rounded-none"></div>
+                <div class="space-y-3 p-4">
+                    <div class="dls-skel-box h-3 w-20 rounded-full"></div>
+                    <div class="dls-skel-box h-4 w-5/6 rounded-md"></div>
+                    <div class="dls-skel-box h-3 w-full rounded-md"></div>
+                    <div class="dls-skel-box h-3 w-2/3 rounded-md"></div>
+                    <div class="pt-2">
+                        <div class="dls-skel-box h-9 w-full rounded-xl"></div>
+                    </div>
+                </div>
+            </div>
+            <?php endfor; ?>
+        </section>
+
         <!-- Courses List -->
-        <section id="course-results" data-api-course-list class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-[6px]">
+        <section id="course-results" data-api-course-list data-dls-content-target class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-[6px]">
             <?php
             $card_context = $isCatalogPage ? 'catalog' : 'course';
             foreach ($courses as $c):
                 include APP_ROOT . '/includes/components/DX_LMS_M_Course_Card.php';
             endforeach;
             ?>
+            <?php if (count($courses) === 0): ?>
+            <div class="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <span class="material-symbols-outlined mx-auto mb-3 block text-[44px] text-slate-400" aria-hidden="true">menu_book</span>
+                <h2 class="text-[18px] font-bold text-slate-900 dark:text-white">Belum ada course tersedia</h2>
+                <p class="mt-2 text-[14px] leading-relaxed text-slate-500 dark:text-slate-400">
+                    <?= $isCatalogPage
+                        ? 'Course pilihan yang dapat didaftarkan belum tersedia. Silakan kembali lagi setelah Admin/Teacher memublikasikan course.'
+                        : 'Course yang sedang dipelajari belum tersedia.' ?>
+                </p>
+            </div>
+            <?php endif; ?>
         </section>
 
         <!-- Pagination Controls -->
-        <?php include APP_ROOT . '/includes/components/DX_LMS_M_Pagination.php'; ?>
+        <div data-dls-content-target>
+            <?php include APP_ROOT . '/includes/components/DX_LMS_M_Pagination.php'; ?>
+        </div>
     </main>
 
     <!-- BottomNavBar Shared Component -->
@@ -313,9 +344,17 @@
                 }
             }
 
+            const triggerListUpdate = () => {
+                if (typeof window.dlsScheduleListSwap === 'function') {
+                    window.dlsScheduleListSwap(updateUI, 110);
+                } else {
+                    updateUI();
+                }
+            };
+
             /** Menangani perubahan ukuran layar untuk memperbarui batasan item per halaman. */
             window.addEventListener('resize', updateUI);
-            pageSizeSelect?.addEventListener('change', () => { currentPage = 1; updateUI(); });
+            pageSizeSelect?.addEventListener('change', () => { currentPage = 1; triggerListUpdate(); });
 
             /** Mendaftarkan fungsi penanganan (event listener) untuk setiap aksi klik pada chip. */
             chips.forEach(chip => {
@@ -332,7 +371,7 @@
                     }
                     sessionStorage.setItem('studentFilters', JSON.stringify(activeFilters));
                     currentPage = 1;
-                    updateUI();
+                    triggerListUpdate();
                 });
             });
 
@@ -346,7 +385,7 @@
             document.getElementById('prevPageBtn')?.addEventListener('click', () => {
                 if (currentPage > 1) {
                     currentPage--;
-                    updateUI();
+                    triggerListUpdate();
                     document.getElementById('course-results').scrollIntoView({
                         behavior: 'smooth'
                     });
@@ -355,7 +394,7 @@
 
             document.getElementById('nextPageBtn')?.addEventListener('click', () => {
                 currentPage++;
-                updateUI();
+                triggerListUpdate();
                 document.getElementById('course-results').scrollIntoView({
                     behavior: 'smooth'
                 });
@@ -1200,6 +1239,7 @@
             var isError = params.get('enroll_error') === '1';
             var isUnpublished = params.get('course_unpublished') === '1';
             var unpublishedTitle = params.get('course_title') || '';
+            var enrollReason = params.get('reason') || '';
             if (!isEnrolled && !isError && !isUnpublished) return;
 
             function notify() {
@@ -1213,10 +1253,14 @@
                 } else if (isEnrolled) {
                     window.DLS.success('Berhasil Mendaftar!', 'Course baru berhasil ditambahkan ke My Course Anda.');
                 } else if (isError) {
-                    window.DLS.error('Gagal Mendaftar', 'Course belum dapat didaftarkan. Silakan coba kembali.');
+                    window.DLS.error(
+                        'Gagal Mendaftar',
+                        enrollReason || 'Course belum dapat didaftarkan. Silakan coba kembali.'
+                    );
                 }
                 params.delete('enrolled');
                 params.delete('enroll_error');
+                params.delete('reason');
                 params.delete('course_unpublished');
                 params.delete('course_title');
                 var nextQuery = params.toString();

@@ -186,9 +186,10 @@ function apiStudentGrades(int $studentId): array
  *
  * @param string $courseCode Kode unik kursus.
  * @param int $studentId ID unik student.
+ * @param bool $markOpened Catat opened_at ketika student benar-benar membuka kursus.
  * @return array<string, mixed>|null Data detail kursus atau null jika tidak ditemukan/tidak aktif.
  */
-function publishedStudentCourse(string $courseCode, int $studentId): ?array
+function publishedStudentCourse(string $courseCode, int $studentId, bool $markOpened = false): ?array
 {
     if ($studentId < 1) return null;
     $query = db()->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.enrollment_scope,c.thumbnail_path,c.created_at,c.updated_at,
@@ -208,10 +209,11 @@ function publishedStudentCourse(string $courseCode, int $studentId): ?array
     if (!$row) return null;
 
     $thumbnailUrl = resolveCourseThumbnailUrl($row['thumbnail_path'] ?? null);
+    $publicId = function_exists('publicCourseId') ? publicCourseId((string) $row['course_code']) : (string) $row['course_code'];
     $accessStatus = (string) ($row['access_status'] ?? 'not_requested');
     if ((int) $row['has_access'] !== 1) {
         return [
-            'id' => $row['course_code'], 'title' => $row['title'], 'description' => $row['description'] ?? '',
+            'id' => $row['course_code'], 'public_id' => $publicId, 'title' => $row['title'], 'description' => $row['description'] ?? '',
             'thumbnail' => $thumbnailUrl, 'thumbnail_icon' => 'school', 'category' => $row['category'],
             'filters' => [$row['category']], 'modules_count' => 0, 'status' => 'belum_dimulai',
             'progress' => 0, 'created_at' => $row['created_at'] ?? null, 'updated_at' => $row['updated_at'] ?? null,
@@ -225,12 +227,15 @@ function publishedStudentCourse(string $courseCode, int $studentId): ?array
         ];
     }
 
-    // Catat waktu pertama kali student membuka course ini.
-    try {
-        $markCourseOpen = db()->prepare("UPDATE course_enrollments SET opened_at=COALESCE(opened_at, UTC_TIMESTAMP()) WHERE student_id=:student_id AND course_id=:course_id AND opened_at IS NULL");
-        $markCourseOpen->execute(['student_id' => $studentId, 'course_id' => $row['course_id']]);
-    } catch (Throwable $e) {
-        // Abaikan bila kolom belum tersedia di lingkungan lama
+    // Catat waktu pertama kali student benar-benar membuka course ini.
+    if ($markOpened && empty($row['opened_at'])) {
+        try {
+            $markCourseOpen = db()->prepare("UPDATE course_enrollments SET opened_at=COALESCE(opened_at, UTC_TIMESTAMP()) WHERE student_id=:student_id AND course_id=:course_id AND opened_at IS NULL");
+            $markCourseOpen->execute(['student_id' => $studentId, 'course_id' => $row['course_id']]);
+            $row['opened_at'] = gmdate('Y-m-d H:i:s');
+        } catch (Throwable $e) {
+            // Abaikan bila kolom belum tersedia di lingkungan lama
+        }
     }
 
     // Fetch all active sessions and their materials together to avoid one query
@@ -1143,6 +1148,32 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
                 if (!in_array($ext, $allowedExt, true)) {
                     throw new RuntimeException('Format file tidak didukung. Gunakan PDF, gambar (JPG/PNG/WebP), atau dokumen Office.');
                 }
+                $tmpMime = '';
+                if (function_exists('finfo_open')) {
+                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                    if ($finfo) {
+                        $tmpMime = (string) (@finfo_file($finfo, (string) $fileInfo['tmp_name']) ?: '');
+                        finfo_close($finfo);
+                    }
+                } elseif (function_exists('mime_content_type')) {
+                    $tmpMime = (string) (@mime_content_type((string) $fileInfo['tmp_name']) ?: '');
+                }
+                $allowedMimeByExt = [
+                    'pdf' => ['application/pdf'],
+                    'jpg' => ['image/jpeg'],
+                    'jpeg' => ['image/jpeg'],
+                    'png' => ['image/png'],
+                    'webp' => ['image/webp'],
+                    'doc' => ['application/msword', 'application/x-ole-storage', 'application/octet-stream'],
+                    'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
+                    'xls' => ['application/vnd.ms-excel', 'application/x-ole-storage', 'application/octet-stream'],
+                    'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
+                    'ppt' => ['application/vnd.ms-powerpoint', 'application/x-ole-storage', 'application/octet-stream'],
+                    'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip'],
+                ];
+                if ($tmpMime === '' || !isset($allowedMimeByExt[$ext]) || !in_array(strtolower($tmpMime), $allowedMimeByExt[$ext], true)) {
+                    throw new RuntimeException('Tipe konten file jawaban tidak cocok dengan ekstensi yang diizinkan.');
+                }
                 if (!is_dir($uploadDir)) {
                     @mkdir($uploadDir, 0775, true);
                 }
@@ -1215,11 +1246,17 @@ function apiInstantEnrollOptionalCourse(string $courseCode, int $studentId): arr
         throw new RuntimeException('Sesi Student tidak valid.');
     }
     $connection = db();
-    $courseQuery = $connection->prepare("SELECT course_id, category FROM courses WHERE course_code=:code AND status='active' LIMIT 1");
+    $courseQuery = $connection->prepare("SELECT course_id, category, enrollment_scope FROM courses WHERE course_code=:code AND status='active' LIMIT 1");
     $courseQuery->execute(['code' => $courseCode]);
     $course = $courseQuery->fetch();
     if (!$course) {
         throw new RuntimeException('Course tidak ditemukan atau belum aktif.');
+    }
+    $category = strtolower(trim((string) ($course['category'] ?? '')));
+    $isOptionalAll = in_array($category, ['pilihan', 'opsional', 'optional'], true)
+        && in_array(strtolower(trim((string) ($course['enrollment_scope'] ?? 'all'))), ['', 'all'], true);
+    if (!$isOptionalAll) {
+        throw new RuntimeException('Anda tidak terdaftar pada course wajib atau terbatas ini.');
     }
     $stmt = $connection->prepare("INSERT INTO course_enrollments (course_id, student_id, enrollment_status, progress, created_at, updated_at)
       VALUES (:course_id, :student_id, 'active', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP())
@@ -1248,7 +1285,7 @@ function publishedStudentCourses(int $studentId): array
     $query->execute(['student_id' => $studentId]);
     $courses = [];
     foreach ($query->fetchAll() as $row) {
-        $course = publishedStudentCourse((string) $row['course_code'], $studentId);
+        $course = publishedStudentCourse((string) $row['course_code'], $studentId, false);
         if ($course) $courses[] = $course;
     }
     return $courses;

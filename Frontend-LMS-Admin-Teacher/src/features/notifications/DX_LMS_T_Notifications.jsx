@@ -3,14 +3,17 @@ import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import {
   Bell,
   BookOpen,
+  Check,
   CheckCheck,
+  ChevronDown,
+  ChevronUp,
+  ChevronsUpDown,
   ClipboardCheck,
   Eye,
   Image as ImageIcon,
   Megaphone,
   MessageSquare,
   Plus,
-  Search,
   Send,
   Settings,
   Trash2,
@@ -23,9 +26,12 @@ import Card from '../../components/Card';
 import Button from '../../components/Button';
 import Modal from '../../components/Modal';
 import ModalNotif from '../../components/ModalNotif';
+import SearchInput from '../../components/SearchInput';
 import StatusBadge from '../../components/StatusBadge';
 import Pagination, { usePagination } from '../../components/Pagination';
+import ListSkeleton from '../../components/ListSkeleton';
 import ProgressiveImage from '../../components/ProgressiveImage';
+import usePersistentDraft from '../../hooks/usePersistentDraft';
 import { useQueryParamState } from '../../utils/useQueryParamState';
 import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
@@ -63,6 +69,48 @@ const CATEGORY_ICON = {
 const FIELD_CLASS =
   'mt-1.5 h-10 w-full min-w-0 rounded-md border border-outline bg-surface-lowest px-3 text-sm font-normal text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
 
+function parseNotificationMessage(rawText) {
+  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+  const blocks = [];
+  let currentParagraph = [];
+  let currentBullets = [];
+
+  const flushParagraph = () => {
+    if (currentParagraph.length) {
+      blocks.push({ type: 'text', value: currentParagraph.join('\n').trim() });
+      currentParagraph = [];
+    }
+  };
+  const flushBullets = () => {
+    if (currentBullets.length) {
+      blocks.push({ type: 'bullets', items: currentBullets });
+      currentBullets = [];
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushParagraph();
+      flushBullets();
+      continue;
+    }
+    if (/^[•\-\*]\s+/.test(line)) {
+      flushParagraph();
+      currentBullets.push(line.replace(/^[•\-\*]\s+/, '').trim());
+    } else {
+      flushBullets();
+      currentParagraph.push(line);
+    }
+  }
+  flushParagraph();
+  flushBullets();
+
+  const firstText = blocks.find((b) => b.type === 'text')?.value || '';
+  const snippetSource = firstText || blocks[0]?.items?.[0] || '';
+  return { blocks, snippet: snippetSource.replace(/\s+/g, ' ').trim() };
+}
+
 /**
  * Halaman Pusat Notifikasi untuk mengirim pengumuman dan membaca pemberitahuan portal.
  */
@@ -78,16 +126,36 @@ export default function NotificationsPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [sendModalOpen, setSendModalOpen] = useState(false);
+  const [composeDraft, setComposeDraft, clearComposeDraft] = usePersistentDraft(
+    'dls_draft_admin_notif_compose_v1',
+    () => ({
+      sendModalOpen: false,
+      targetMode: 'role',
+      targetRoles: ['student'],
+      selectedMembers: [],
+      sendEmail: false,
+      showPopup: false
+    })
+  );
+  const sendModalOpen = Boolean(composeDraft.sendModalOpen);
+  const setSendModalOpen = (val) =>
+    setComposeDraft((prev) => ({ ...prev, sendModalOpen: typeof val === 'function' ? val(prev.sendModalOpen) : val }));
+  const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   // Target modes: 'role' atau 'members' (pilihan anggota checklist)
-  const [targetMode, setTargetMode] = useState('role');
-  const [targetRoles, setTargetRoles] = useState(['student']);
+  const targetMode = composeDraft.targetMode || 'role';
+  const setTargetMode = (val) =>
+    setComposeDraft((prev) => ({ ...prev, targetMode: typeof val === 'function' ? val(prev.targetMode) : val }));
+  const targetRoles = Array.isArray(composeDraft.targetRoles) ? composeDraft.targetRoles : ['student'];
+  const setTargetRoles = (val) =>
+    setComposeDraft((prev) => ({ ...prev, targetRoles: typeof val === 'function' ? val(prev.targetRoles || ['student']) : val }));
   const [membersList, setMembersList] = useState([]);
   const [membersLoading, setMembersLoading] = useState(false);
-  const [selectedMembers, setSelectedMembers] = useState([]);
+  const selectedMembers = Array.isArray(composeDraft.selectedMembers) ? composeDraft.selectedMembers : [];
+  const setSelectedMembers = (val) =>
+    setComposeDraft((prev) => ({ ...prev, selectedMembers: typeof val === 'function' ? val(prev.selectedMembers || []) : val }));
   const [memberSearch, setMemberSearch] = useState('');
   const [viewingMemberDetail, setViewingMemberDetail] = useState(null);
 
@@ -97,8 +165,12 @@ export default function NotificationsPage() {
   const [imageCompressing, setImageCompressing] = useState(false);
 
   // Popup & Email
-  const [sendEmail, setSendEmail] = useState(false);
-  const [showPopup, setShowPopup] = useState(false);
+  const sendEmail = Boolean(composeDraft.sendEmail);
+  const setSendEmail = (val) =>
+    setComposeDraft((prev) => ({ ...prev, sendEmail: typeof val === 'function' ? val(prev.sendEmail) : val }));
+  const showPopup = Boolean(composeDraft.showPopup);
+  const setShowPopup = (val) =>
+    setComposeDraft((prev) => ({ ...prev, showPopup: typeof val === 'function' ? val(prev.showPopup) : val }));
 
   // Modal detail preview
   const [selectedDetail, setSelectedDetail] = useState(null);
@@ -233,6 +305,32 @@ export default function NotificationsPage() {
 
   const page = usePagination(filtered, 10);
 
+  const pagedKeys = useMemo(
+    () => page.pagedItems.map((item) => String(item.notification_id)),
+    [page.pagedItems]
+  );
+  const allPagedExpanded = pagedKeys.length > 0 && pagedKeys.every((k) => expandedIds.has(k));
+
+  function toggleNotificationExpand(id) {
+    const key = String(id);
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function toggleAllNotifications() {
+    if (!pagedKeys.length) return;
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (allPagedExpanded) pagedKeys.forEach((k) => next.delete(k));
+      else pagedKeys.forEach((k) => next.add(k));
+      return next;
+    });
+  }
+
   function toggleAudience(role) {
     setTargetRoles((current) =>
       current.includes(role) ? current.filter((value) => value !== role) : [...current, role]
@@ -297,13 +395,10 @@ export default function NotificationsPage() {
         body: JSON.stringify(payload)
       });
 
+      window.DLS_REACT_PERSIST?.clearContainer(form);
       form.reset();
-      setTargetRoles(['student']);
-      setSelectedMembers([]);
+      clearComposeDraft();
       removeImage();
-      setSendEmail(false);
-      setShowPopup(false);
-      setSendModalOpen(false);
       const emailNote = sendEmail
         ? ` ${result.emailQueued || 0} email masuk antrean pengiriman.`
         : '';
@@ -742,6 +837,16 @@ export default function NotificationsPage() {
               type="button"
               size="sm"
               variant="outline"
+              disabled={!pagedKeys.length}
+              icon={<ChevronsUpDown className="size-4" />}
+              onClick={toggleAllNotifications}
+            >
+              {allPagedExpanded ? 'Tutup Semua' : 'Buka Semua'}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
               disabled={busy || unreadCount === 0}
               icon={<CheckCheck className="size-4" />}
               onClick={markAllRead}
@@ -751,11 +856,10 @@ export default function NotificationsPage() {
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="danger"
               disabled={busy || items.length === 0}
               icon={<Trash2 className="size-4" />}
               onClick={clearNotificationHistory}
-              className="text-red-600 hover:border-red-300 hover:bg-red-50 dark:text-red-400 dark:hover:border-red-900 dark:hover:bg-red-950/40"
             >
               Hapus Riwayat
             </Button>
@@ -763,16 +867,13 @@ export default function NotificationsPage() {
         </div>
 
         <div className="space-y-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari judul, isi pesan, atau pengirim notifikasi..."
-              className="h-10 w-full min-w-0 rounded-md border border-outline bg-surface-lowest pl-9 pr-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onClear={() => setSearch('')}
+            placeholder="Cari judul, isi pesan, atau pengirim notifikasi..."
+            className="h-10 w-full min-w-0 rounded-md border border-outline bg-surface-lowest pl-9 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
 
           <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
             <div
@@ -788,7 +889,7 @@ export default function NotificationsPage() {
                   data-dls-action-ignore="true"
                   aria-selected={filter === key}
                   onClick={() => setFilter(key)}
-                  className={`min-h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition ${
+                  className={`min-h-10 sm:min-h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition ${
                     filter === key
                       ? 'bg-primary text-white shadow-xs'
                       : 'text-muted hover:bg-surface-low hover:text-on-surface dark:hover:bg-slate-800'
@@ -801,117 +902,220 @@ export default function NotificationsPage() {
           </div>
         </div>
 
-        <div className="space-y-3" aria-live="polite">
-          {loading ? (
-            <Card className="py-10 text-center text-sm text-muted">Memuat notifikasi...</Card>
+        <div className="space-y-2.5" aria-live="polite">
+          {loading || page.listLoading ? (
+            <ListSkeleton variant="rows" count={4} />
           ) : filtered.length ? (
             page.pagedItems.map((item) => {
               const IconComp = CATEGORY_ICON[item.category] || Megaphone;
+              const idKey = String(item.notification_id);
+              const isExpanded = expandedIds.has(idKey);
+              const { blocks, snippet } = parseNotificationMessage(item.message);
               return (
                 <article
                   key={item.notification_id}
-                  onClick={(e) => {
-                    if (e.target.closest('button, a, input, select, img')) return;
-                    setSelectedDetail(item);
-                  }}
-                  title="Klik untuk melihat detail notifikasi"
-                  className={`dls-card-surface dls-card-interactive min-w-0 cursor-pointer rounded-xl p-5 transition ${
-                    !item.is_read ? 'ring-1 ring-primary/35 dark:ring-primary/45' : ''
+                  className={`dls-card-surface overflow-hidden rounded-xl border transition-colors ${
+                    !item.is_read
+                      ? 'border-red-200/90 border-l-4 border-l-primary bg-red-50/20 dark:border-red-900/60 dark:border-l-primary dark:bg-red-950/15'
+                      : 'border-outline/60 dark:border-slate-800'
                   }`}
                 >
-                  <div className="flex min-w-0 items-start gap-3.5">
-                    <span className="mt-0.5 flex shrink-0 items-center justify-center">
-                      <IconComp
-                        className={`size-6 shrink-0 ${
-                          item.is_read
-                            ? 'text-muted'
-                            : 'text-primary dark:text-red-400'
-                        }`}
-                      />
+                  {/* Compact Summary Header Row */}
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={(e) => {
+                      if (e.target.closest('button, a, input, select')) return;
+                      toggleNotificationExpand(item.notification_id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleNotificationExpand(item.notification_id);
+                      }
+                    }}
+                    className="flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-surface-low/70 dark:hover:bg-slate-800/40"
+                  >
+                    <span
+                      className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg ${
+                        item.is_read
+                          ? 'bg-surface-low text-muted dark:bg-slate-800 dark:text-slate-300'
+                          : 'bg-red-50 text-primary dark:bg-red-950/50 dark:text-red-300'
+                      }`}
+                    >
+                      <IconComp className="size-[18px]" aria-hidden="true" />
                     </span>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="break-words font-bold text-on-surface">{item.title}</h3>
-                            {item.priority === 'important' && (
-                              <StatusBadge status="important" label="Penting" dot />
-                            )}
-                          </div>
-                          <p className="mt-1 text-xs text-muted">
-                            Dari {item.sender_name} ·{' '}
-                            {new Date(item.created_at).toLocaleString('id-ID')}
-                          </p>
-                        </div>
-
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {!item.is_read && (
                           <span
-                            className="mt-1 size-2.5 shrink-0 rounded-full bg-primary"
+                            className="size-2 shrink-0 rounded-full bg-primary"
                             aria-label="Belum dibaca"
                           />
                         )}
+                        <h3 className="min-w-0 break-words text-sm font-bold text-on-surface">
+                          {item.title}
+                        </h3>
+                        {item.priority === 'important' && (
+                          <StatusBadge status="important" label="Penting" dot />
+                        )}
+                        <span className="rounded-md bg-surface-low px-2 py-0.5 text-[10.5px] font-semibold text-muted dark:bg-slate-800 dark:text-slate-300">
+                          {CATEGORY_NAME[item.category] || item.category}
+                        </span>
                       </div>
 
-                      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-on-surface-variant">
-                        {item.message}
+                      <p className="mt-0.5 font-mono text-[11.5px] text-muted">
+                        Dari {item.sender_name || 'Sistem'} ·{' '}
+                        {new Date(item.created_at).toLocaleString('id-ID', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short'
+                        })}
                       </p>
 
+                      {!isExpanded && snippet && (
+                        <p className="mt-1 line-clamp-1 text-xs text-on-surface-variant/85">
+                          {snippet}
+                        </p>
+                      )}
+                    </div>
+
+                    <div
+                      className="flex shrink-0 items-center gap-1.5 self-center"
+                      data-dls-action-ignore="true"
+                    >
+                      {!item.is_read && (
+                        <button
+                          type="button"
+                          data-dls-action-ignore="true"
+                          title="Tandai sudah dibaca"
+                          aria-label={`Tandai dibaca ${item.title}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            markRead(item.notification_id);
+                          }}
+                          className="hidden size-8 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-surface-lowest text-primary transition hover:bg-red-50 sm:inline-flex dark:border-red-900/60 dark:bg-slate-900 dark:text-red-300 dark:hover:bg-red-950/50"
+                        >
+                          <Check className="size-4" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        data-dls-action-ignore="true"
+                        aria-expanded={isExpanded}
+                        title={isExpanded ? 'Sembunyikan isi notifikasi' : 'Lihat isi notifikasi'}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleNotificationExpand(item.notification_id);
+                        }}
+                        className={`inline-flex min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 sm:h-8 cursor-pointer items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition ${
+                          isExpanded
+                            ? 'border-red-200 bg-red-50 text-primary dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300'
+                            : 'border-outline/70 bg-surface-lowest text-on-surface-variant hover:border-outline hover:text-on-surface dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                        }`}
+                      >
+                        <span className="hidden sm:inline">{isExpanded ? 'Tutup' : 'Detail'}</span>
+                        {isExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Collapsible Content Panel */}
+                  {isExpanded && (
+                    <div className="space-y-3 border-t border-outline/40 bg-surface-low/40 px-4 pb-4 pt-3.5 sm:pl-[64px] dark:border-slate-800 dark:bg-slate-900/40">
+                      {blocks.map((block, bIdx) =>
+                        block.type === 'text' ? (
+                          <p
+                            key={bIdx}
+                            className="whitespace-pre-line break-words text-[13.5px] leading-relaxed text-on-surface-variant"
+                          >
+                            {block.value}
+                          </p>
+                        ) : (
+                          <div key={bIdx} className="space-y-1.5">
+                            {block.items.map((bText, itemIdx) => {
+                              const passMatch = bText.match(/\((Lulus KKM)\)\s*$/i);
+                              const failMatch = bText.match(/\((Belum Mencapai KKM)\)\s*$/i);
+                              const badgeLabel = passMatch?.[1] || failMatch?.[1] || '';
+                              const mainText = badgeLabel
+                                ? bText.slice(0, bText.lastIndexOf(`(${badgeLabel})`)).trim()
+                                : bText;
+                              return (
+                                <div
+                                  key={itemIdx}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-outline/40 bg-surface-lowest px-3 py-2 text-xs dark:border-slate-700/70 dark:bg-slate-800/60"
+                                >
+                                  <span className="break-words font-medium text-on-surface">
+                                    {mainText}
+                                  </span>
+                                  {badgeLabel && (
+                                    <span
+                                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                                        passMatch
+                                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                      }`}
+                                    >
+                                      {badgeLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )
+                      )}
+
                       {item.image_url && (
-                        <div className="mt-3 max-w-sm overflow-hidden rounded-lg border border-outline bg-surface-lowest">
+                        <div className="max-w-sm overflow-hidden rounded-lg border border-outline bg-surface-lowest dark:border-slate-700 dark:bg-slate-900">
                           <ProgressiveImage
                             src={resolveNotificationImageUrl(item.image_url)}
                             alt={item.title}
-                            className="max-h-48 w-full object-contain bg-slate-50 dark:bg-slate-900/50 cursor-pointer hover:opacity-90 transition"
-                            onClick={() => setSelectedDetail(item)}
+                            className="max-h-48 w-full bg-slate-50 object-contain transition hover:opacity-90 dark:bg-slate-900/50"
                           />
                         </div>
                       )}
 
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-outline/40 pt-3 dark:border-slate-800">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-md bg-surface-low px-2.5 py-1 text-xs font-medium text-muted dark:bg-slate-800 dark:text-slate-300">
-                            {CATEGORY_NAME[item.category] || item.category}
-                          </span>
-                        </div>
-
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline/30 pt-3 dark:border-slate-800">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Button
                             type="button"
                             size="xs"
-                            variant="ghost"
+                            variant="outline"
                             icon={<Eye className="size-3.5" />}
                             onClick={() => setSelectedDetail(item)}
-                            className="text-on-surface-variant hover:bg-surface-low"
                           >
-                            Detail
+                            Buka Popup
                           </Button>
                           {!item.is_read && (
                             <Button
                               type="button"
                               size="xs"
                               variant="ghost"
+                              icon={<Check className="size-3.5" />}
                               onClick={() => markRead(item.notification_id)}
                               className="text-primary hover:bg-primary/10"
                             >
                               Tandai Dibaca
                             </Button>
                           )}
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="ghost"
-                            icon={<Trash2 className="size-3.5" />}
-                            onClick={() => deleteNotification(item.notification_id)}
-                            className="text-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                            aria-label={`Hapus notifikasi ${item.title}`}
-                          >
-                            Hapus
-                          </Button>
                         </div>
+
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="danger"
+                          icon={<Trash2 className="size-3.5" />}
+                          onClick={() => deleteNotification(item.notification_id)}
+                          aria-label={`Hapus notifikasi ${item.title}`}
+                        >
+                          Hapus
+                        </Button>
                       </div>
                     </div>
-                  </div>
+                  )}
                 </article>
               );
             })

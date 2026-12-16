@@ -131,7 +131,7 @@ export default function ApiSettingsPage() {
             </span>
           }
         >
-          <form onSubmit={save} className="space-y-4">
+          <form onSubmit={save} data-no-persist="true" className="space-y-4">
             <label className="block text-sm font-semibold text-on-surface">
               URL API Backend
               <input

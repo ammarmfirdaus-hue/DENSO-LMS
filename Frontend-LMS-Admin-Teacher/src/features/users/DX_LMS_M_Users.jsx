@@ -894,7 +894,7 @@ export default function UsersPage() {
   const columns = [
     {
       key: 'select',
-      className: 'w-11 px-4',
+      className: 'w-10 !px-3',
       label: (
         <input
           type="checkbox"
@@ -906,12 +906,12 @@ export default function UsersPage() {
         />
       )
     },
-    { key: 'user', label: 'Pengguna / Reviewer', className: 'min-w-[280px]' },
-    { key: 'role', label: 'Peran & Departemen', className: 'min-w-[200px]' },
-    { key: 'contact', label: 'Kontak', className: 'min-w-[210px]' },
-    { key: 'status', label: 'Status', align: 'center', className: 'w-28 whitespace-nowrap' },
-    { key: 'reviews', label: 'Tugas Review', align: 'center', className: 'w-32 whitespace-nowrap' },
-    { key: 'actions', label: 'Aksi', align: 'right', className: 'min-w-[236px] whitespace-nowrap' }
+    { key: 'user', label: 'Pengguna / Reviewer', className: 'min-w-[175px] !px-3' },
+    { key: 'role', label: 'Peran & Unit', className: 'min-w-[130px] !px-2.5' },
+    { key: 'contact', label: 'Kontak', className: 'min-w-[160px] !px-2.5' },
+    { key: 'status', label: 'Status', align: 'center', className: 'w-24 !px-2.5 whitespace-nowrap' },
+    { key: 'reviews', label: 'Review', align: 'center', className: 'w-24 !px-2.5 whitespace-nowrap' },
+    { key: 'actions', label: 'Aksi', align: 'right', className: 'w-[168px] !px-3 whitespace-nowrap' }
   ];
 
   return (
@@ -921,11 +921,12 @@ export default function UsersPage() {
         title="Kelola Pengguna"
         description="Akun Student, Teacher, Admin, dan Reviewer."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto"
               icon={<Download className="h-4 w-4" />}
               onClick={handleExportCsv}
               disabled={loading || !users.length}
@@ -938,6 +939,7 @@ export default function UsersPage() {
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="w-full sm:w-auto"
                   icon={<Building2 className="h-4 w-4" />}
                   onClick={() => setOrgUnitsOpen(true)}
                 >
@@ -946,6 +948,7 @@ export default function UsersPage() {
                 <Button
                   type="button"
                   variant="primary"
+                  className="w-full sm:w-auto"
                   icon={<UserPlus className="h-4 w-4" />}
                   onClick={() => {
                     setShowCreateUserModal(true);
@@ -958,6 +961,7 @@ export default function UsersPage() {
                 <Button
                   type="button"
                   variant="outline"
+                  className="w-full sm:w-auto"
                   icon={<ShieldCheck className="h-4 w-4" />}
                   onClick={() => {
                     setShowCreateReviewerModal(true);
@@ -1054,7 +1058,7 @@ export default function UsersPage() {
       >
         <div className="space-y-4 p-4 sm:p-6">
           {/* Quick Role Tabs */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-outline/30 pb-3 dark:border-slate-800">
+          <div className="flex w-full items-center gap-2 overflow-x-auto border-b border-outline/30 pb-3 hide-scrollbar sm:flex-wrap sm:overflow-visible dark:border-slate-800">
             {[
               { id: 'all', label: 'Semua Peran', count: summary.total },
               { id: 'reviewer', label: 'Reviewer (HRD)', count: summary.reviewers },
@@ -1069,7 +1073,7 @@ export default function UsersPage() {
                   type="button"
                   data-dls-action-ignore="true"
                   onClick={() => setRoleFilter(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:min-h-0 sm:px-3 sm:py-1.5 ${
                     active
                       ? 'bg-primary text-white shadow-sm'
                       : 'bg-transparent border border-outline/40 text-on-surface hover:border-outline dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600'
@@ -1127,7 +1131,7 @@ export default function UsersPage() {
         <DataTable
           columns={columns}
           data={page.pagedItems}
-          loading={loading}
+          loading={loading || page.listLoading}
           emptyText="Tidak ada data akun pengguna yang cocok dengan kriteria filter."
         >
           {page.pagedItems.map((user) => {
@@ -1147,7 +1151,7 @@ export default function UsersPage() {
                 }`}
               >
                 {/* Checkbox */}
-                <td className="px-4 py-3.5 align-middle">
+                <td className="!px-3 py-3 align-middle">
                   <input
                     type="checkbox"
                     aria-label={`Pilih akun ${user.fullname}`}
@@ -1159,12 +1163,12 @@ export default function UsersPage() {
                 </td>
 
                 {/* User / Reviewer info */}
-                <td className="px-4 py-3.5 align-middle">
+                <td className="!px-3 py-3 align-middle max-w-[220px]">
                   <button
                     type="button"
                     data-dls-action-ignore="true"
                     onClick={() => setViewingUser(user)}
-                    className="flex cursor-pointer appearance-none items-center gap-3 border-0 bg-transparent p-0 text-left group-hover:opacity-90"
+                    className="flex w-full cursor-pointer appearance-none items-center gap-2.5 border-0 bg-transparent p-0 text-left group-hover:opacity-90"
                   >
                     <UserAvatar
                       name={user.fullname}
@@ -1172,33 +1176,28 @@ export default function UsersPage() {
                       fallbackClass={style.avatarBg}
                     />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <span className="font-semibold text-on-surface hover:text-primary transition truncate">
                           {user.fullname}
                         </span>
                         {isSelf && (
-                          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                          <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
                             Anda
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="font-mono text-xs text-muted">
-                          {user.employee_npk}
-                        </span>
-                        <span className="text-xs text-muted/70 truncate">
-                          {user.email || '—'}
-                        </span>
-                      </div>
+                      <p className="mt-0.5 font-mono text-xs text-muted truncate">
+                        {user.employee_npk}
+                      </p>
                     </div>
                   </button>
                 </td>
 
                 {/* Peran & Departemen */}
-                <td className="px-4 py-3.5 align-middle">
+                <td className="!px-2.5 py-3 align-middle max-w-[165px]">
                   <div className="space-y-1">
                     <StatusBadge status={user.role} />
-                    <div className="text-xs text-muted">
+                    <div className="truncate text-xs text-muted" title={`${user.department || (user.role === 'student' ? 'Student' : 'Umum')}${user.position ? ` · ${user.position}` : ''}`}>
                       {user.department || (user.role === 'student' ? 'Student' : 'Umum')}
                       {user.position ? ` · ${user.position}` : ''}
                     </div>
@@ -1206,24 +1205,24 @@ export default function UsersPage() {
                 </td>
 
                 {/* Kontak */}
-                <td className="px-4 py-3.5 align-middle">
+                <td className="!px-2.5 py-3 align-middle max-w-[185px]">
                   <div className="space-y-0.5 text-xs">
-                    <div className="text-on-surface font-medium truncate">
+                    <div className="text-on-surface font-medium truncate" title={user.email || ''}>
                       {user.email || '—'}
                     </div>
-                    <div className="text-muted font-mono">
+                    <div className="text-muted font-mono truncate">
                       {user.phone_number || '—'}
                     </div>
                   </div>
                 </td>
 
                 {/* Status */}
-                <td className="px-4 py-3.5 align-middle text-center">
+                <td className="!px-2.5 py-3 align-middle text-center">
                   <StatusBadge status={user.status} dot />
                 </td>
 
                 {/* Tugas Review */}
-                <td className="px-4 py-3.5 align-middle text-center">
+                <td className="!px-2.5 py-3 align-middle text-center">
                   {isReviewer ? (
                     hasActiveReviews ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
@@ -1241,8 +1240,8 @@ export default function UsersPage() {
                 </td>
 
                 {/* Aksi */}
-                <td className="px-4 py-3.5 align-middle text-right">
-                  <div className="flex items-center justify-end gap-1.5">
+                <td className="!px-3 py-3 align-middle text-right whitespace-nowrap">
+                  <div className="inline-flex items-center justify-end gap-1.5" data-dls-action-layout-ignore="true">
                     {/* Tombol Edit */}
                     <Button
                       type="button"
@@ -1363,7 +1362,7 @@ export default function UsersPage() {
         subtitle="Daftarkan akun pengguna baru untuk Student, Teacher, atau Admin."
         maxWidth="lg"
       >
-        <form onSubmit={handleCreateUser} className="space-y-4">
+        <form onSubmit={handleCreateUser} data-persist-form="true" className="space-y-4">
           {/* Role Picker */}
           <div>
             <label className="block text-xs font-semibold text-secondary dark:text-slate-300 mb-2">
@@ -1535,7 +1534,7 @@ export default function UsersPage() {
         subtitle="Daftarkan akun reviewer (HRD / Pimpinan perusahaan yang meninjau materi)."
         maxWidth="lg"
       >
-        <form onSubmit={handleCreateReviewer} className="space-y-4">
+        <form onSubmit={handleCreateReviewer} data-persist-form="true" className="space-y-4">
           <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-3.5 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
             <strong>Kewenangan Reviewer:</strong> Akun ini akan memiliki wewenang khusus untuk meninjau, menyetujui, atau meminta revisi materi pembelajaran sebelum diterbitkan ke seluruh student.
           </div>
@@ -1688,7 +1687,7 @@ export default function UsersPage() {
         maxWidth="2xl"
       >
         {editTarget && (
-          <form key={editTarget.employee_npk} onSubmit={handleUpdate} className="space-y-5">
+          <form key={editTarget.employee_npk} onSubmit={handleUpdate} data-no-persist="true" className="space-y-5">
             {/* Bagian 1: Foto Profil */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline/70 bg-surface-low/60 p-4 dark:border-slate-700/80 dark:bg-slate-800/40">
               <div className="flex items-center gap-3.5">

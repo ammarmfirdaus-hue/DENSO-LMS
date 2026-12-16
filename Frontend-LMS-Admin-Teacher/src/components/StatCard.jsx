@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { KpiSparklineChart } from './charts/DashboardCharts';
+
+const KpiSparklineChart = lazy(() =>
+  import('./charts/DashboardCharts').then((m) => ({ default: m.KpiSparklineChart }))
+);
 
 /**
  * StatCard Component (design.md operational metric card + optional Chart.js sparkline).
@@ -79,17 +82,17 @@ export default function StatCard({
     <CardRoot
       {...(to ? { to } : {})}
       {...(onClick ? { onClick } : {})}
-      className={`dls-card-surface relative flex flex-col justify-between overflow-hidden rounded-xl p-3.5 sm:p-5 lg:p-6 ${
+      className={`dls-card-surface relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-xl p-3.5 sm:p-5 lg:p-6 ${
         to || onClick ? 'dls-card-interactive cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : ''
       } ${className}`}
     >
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.05em] text-muted sm:text-xs">
+          <p className="line-clamp-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-muted sm:truncate sm:text-xs sm:tracking-[0.05em]">
             {label}
           </p>
           {loading ? (
-            <div className="mt-2 h-7 w-20 animate-pulse rounded-md bg-surface-container sm:mt-2.5 sm:h-8 sm:w-24" />
+            <div className="mt-2 h-7 w-20 rounded-md bg-slate-200/80 dark:bg-slate-800/80 sm:mt-2.5 sm:h-8 sm:w-24" />
           ) : (
             <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5 sm:mt-2 sm:gap-2.5">
               <p className="font-mono text-xl font-bold tracking-tight text-on-surface sm:text-[1.75rem]">
@@ -126,15 +129,21 @@ export default function StatCard({
         )}
       </div>
 
-      {hasSparkline && !loading && (
-        <div className="mt-3 -mx-1">
-          <KpiSparklineChart
-            values={sparkline}
-            labels={sparklineLabels}
-            color={activeTone.stroke}
-            fill={activeTone.fill}
-            unit={sparklineUnit}
-          />
+      {hasSparkline && (
+        <div className="mt-3 -mx-1 h-10">
+          {loading ? (
+            <div className="h-full w-full rounded bg-slate-200/70 dark:bg-slate-800/70" />
+          ) : (
+            <Suspense fallback={<div className="h-full w-full rounded bg-slate-200/50 dark:bg-slate-800/50" />}>
+              <KpiSparklineChart
+                values={sparkline}
+                labels={sparklineLabels}
+                color={activeTone.stroke}
+                fill={activeTone.fill}
+                unit={sparklineUnit}
+              />
+            </Suspense>
+          )}
         </div>
       )}
 
@@ -144,11 +153,17 @@ export default function StatCard({
         </div>
       )}
 
-      {(subtext || deltaLabel) && !loading && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-outline/60 pt-2.5 text-xs text-muted">
-          <span className="truncate">{subtext}</span>
-          {deltaLabel && <span className="shrink-0 font-medium text-on-surface/80">{deltaLabel}</span>}
-        </div>
+      {(subtext || deltaLabel) && (
+        loading ? (
+          <div className="mt-2.5 border-t border-outline/60 pt-2.5">
+            <div className="h-4 w-2/3 rounded bg-slate-200/70 dark:bg-slate-800/70" />
+          </div>
+        ) : (
+          <div className="mt-2.5 flex flex-col items-start gap-1 border-t border-outline/60 pt-2.5 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:text-xs">
+            <span className="w-full min-w-0 line-clamp-1 break-words sm:w-auto sm:truncate">{subtext}</span>
+            {deltaLabel && <span className="shrink-0 font-medium text-on-surface/80">{deltaLabel}</span>}
+          </div>
+        )
       )}
     </CardRoot>
   );

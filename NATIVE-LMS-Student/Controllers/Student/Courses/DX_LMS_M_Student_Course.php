@@ -43,7 +43,8 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
             exit();
         } catch (Throwable $error) {
             error_log('Instant optional enroll failed: ' . $error->getMessage());
-            header('Location: ?route=/student/catalog&enroll_error=1', true, 303);
+            $reason = rawurlencode($error->getMessage());
+            header('Location: ?route=/student/catalog&enroll_error=1&reason=' . $reason, true, 303);
             exit();
         }
     }
@@ -63,7 +64,10 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
             array_filter($allCourses, static function ($c) use ($isCatalog) {
                 $hasAccess = !empty($c['has_access']);
                 if ($isCatalog) {
-                    return !$hasAccess;
+                    $category = strtolower(trim((string) ($c['category'] ?? '')));
+                    $scope = strtolower(trim((string) ($c['enrollment_scope'] ?? 'all')));
+                    $isOptional = in_array($category, ['pilihan', 'opsional', 'optional'], true);
+                    return !$hasAccess && $isOptional && $scope === 'all';
                 }
                 return $hasAccess && ($c['status'] ?? '') !== 'selesai';
             }),
@@ -75,8 +79,8 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
             if ($isCatalog) {
                 return $timeB <=> $timeA;
             }
-            $isNewA = ($a['status'] ?? '') === 'belum_dimulai' && $timeA > 0 && (time() - $timeA) <= (12 * 3600);
-            $isNewB = ($b['status'] ?? '') === 'belum_dimulai' && $timeB > 0 && (time() - $timeB) <= (12 * 3600);
+            $isNewA = ($a['status'] ?? '') === 'belum_dimulai' && empty($a['opened_at']);
+            $isNewB = ($b['status'] ?? '') === 'belum_dimulai' && empty($b['opened_at']);
             if ($isNewA !== $isNewB) {
                 return $isNewB <=> $isNewA;
             }

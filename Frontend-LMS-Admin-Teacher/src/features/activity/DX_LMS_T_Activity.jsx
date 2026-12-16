@@ -18,6 +18,7 @@ import {
 import { api } from '../../api/client';
 import ListFilterBar from '../../components/ListFilterBar';
 import Pagination, { usePagination } from '../../components/Pagination';
+import ListSkeleton from '../../components/ListSkeleton';
 import PageHeader from '../../components/PageHeader';
 import StatCard from '../../components/StatCard';
 import Card from '../../components/Card';
@@ -43,6 +44,40 @@ function getActivityIcon(type = '', source = '', status = '') {
   if (value.includes('user') || value.includes('account')) return User;
   if (value.includes('quiz') || value.includes('grade')) return ClipboardCheck;
   return History;
+}
+
+const ACTIVITY_TYPE_LABELS = {
+  course_created: 'Course Dibuat',
+  course_updated: 'Course Diperbarui',
+  course_published: 'Course Dipublikasi',
+  course_unpublished: 'Publikasi Ditarik',
+  course_approved: 'Course Disetujui',
+  course_rejected: 'Revisi Course',
+  course_submitted: 'Diajukan Review',
+  course_deleted: 'Course Dihapus',
+  material_submitted: 'Materi Diajukan',
+  material_approved: 'Materi Disetujui',
+  material_rejected: 'Materi Ditolak',
+  quiz_submitted: 'Quiz Dikerjakan',
+  grade_published: 'Nilai Dipublikasi',
+  user_created: 'Pengguna Dibuat',
+  user_updated: 'Pengguna Diperbarui',
+  seed_system: 'Inisialisasi Sistem',
+  backup_created: 'Backup Dibuat',
+  restore_completed: 'Pemulihan Selesai',
+  login: 'Login Portal'
+};
+
+function formatActivityTypeLabel(type = '') {
+  const raw = String(type || '').trim();
+  if (!raw) return 'Umum';
+  const normalized = raw.toLowerCase();
+  if (ACTIVITY_TYPE_LABELS[normalized]) return ACTIVITY_TYPE_LABELS[normalized];
+  return normalized
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
 }
 
 function formatDate(value) {
@@ -235,7 +270,7 @@ export default function ActivityPage() {
                 label="Filter jenis aktivitas"
                 options={[
                   { value: 'all', label: 'Semua jenis' },
-                  ...types.map((value) => ({ value, label: value }))
+                  ...types.map((value) => ({ value, label: formatActivityTypeLabel(value) }))
                 ]}
               />
             </div>
@@ -259,7 +294,11 @@ export default function ActivityPage() {
         </div>
 
         {/* List Aktivitas */}
-        {page.pagedItems.length ? (
+        {loading || page.listLoading ? (
+          <div className="p-4">
+            <ListSkeleton variant="rows" count={5} />
+          </div>
+        ) : page.pagedItems.length ? (
           <div className="divide-y divide-outline/30 dark:divide-slate-800">
             {page.pagedItems.map((item) => {
               const isJob = item.activity_source === 'job' || Boolean(item.job_id);
@@ -329,8 +368,8 @@ export default function ActivityPage() {
                         ) : isStopped ? (
                           <StatusBadge status="dropped" label="Dihentikan" dot />
                         ) : (
-                          <span className="rounded-md bg-surface-low px-2.5 py-0.5 text-[11px] font-semibold capitalize text-on-surface-variant dark:bg-slate-800 dark:text-slate-300">
-                            {item.activity_type || 'Umum'}
+                          <span className="rounded-md bg-surface-low px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-variant dark:bg-slate-800 dark:text-slate-300">
+                            {formatActivityTypeLabel(item.activity_type)}
                           </span>
                         )}
                       </div>

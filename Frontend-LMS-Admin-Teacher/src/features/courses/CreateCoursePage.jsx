@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Eye,
+  EyeOff,
   FileEdit,
   HelpCircle,
   ImagePlus,
@@ -817,7 +819,7 @@ export default function CreateCoursePage() {
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
 
-      <form onSubmit={createCourse} className="space-y-6">
+      <form data-persist-managed="true" onSubmit={createCourse} className="space-y-6">
         <Card title="Informasi & Target Enrollment Course" subtitle="Field bertanda * wajib diisi.">
           <div className="grid gap-5 md:grid-cols-2">
             <label className="block text-xs font-semibold text-on-surface-variant">
@@ -941,33 +943,11 @@ export default function CreateCoursePage() {
                   : 'border-amber-200 bg-amber-50/70 text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200'
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-bold">
-                  {contentCompleteness.isComplete
-                    ? 'Kelengkapan Konten Wajib Terpenuhi (Siap Review / Publikasi)'
-                    : 'Syarat Wajib Sebelum Kirim ke Reviewer / Publikasi:'}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {!contentCompleteness.hasPretest && (
-                    <button
-                      type="button"
-                      onClick={() => openAddSessionModal('pretest')}
-                      className="cursor-pointer rounded-md border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-800 transition hover:bg-amber-100"
-                    >
-                      + Tambah Pretest
-                    </button>
-                  )}
-                  {!contentCompleteness.hasPostTest && (
-                    <button
-                      type="button"
-                      onClick={() => openAddSessionModal('posttest')}
-                      className="cursor-pointer rounded-md border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 transition hover:bg-red-50"
-                    >
-                      + Tambah Post Test
-                    </button>
-                  )}
-                </div>
-              </div>
+              <p className="font-bold">
+                {contentCompleteness.isComplete
+                  ? 'Kelengkapan Konten Wajib Terpenuhi (Siap Review / Publikasi)'
+                  : 'Syarat Wajib Sebelum Kirim ke Reviewer / Publikasi:'}
+              </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {[
                   { label: 'Teacher Pengampu', ok: contentCompleteness.hasTeacher },
@@ -1016,13 +996,19 @@ export default function CreateCoursePage() {
                             {catMeta.label}
                           </span>
                           <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                            title={isDraftSess ? 'Status: Draft (disembunyikan dari Reviewer & Student)' : 'Status: Aktif (Siap Review)'}
+                            aria-label={isDraftSess ? 'Draft' : 'Aktif (Siap Review)'}
+                            className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full border ${
                               isDraftSess
-                                ? 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
-                                : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/60 dark:bg-sky-950/50 dark:text-sky-200'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200'
                             }`}
                           >
-                            {isDraftSess ? 'Draft' : 'Aktif (Siap Review)'}
+                            {isDraftSess ? (
+                              <EyeOff className="size-3.5" aria-hidden="true" />
+                            ) : (
+                              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                            )}
                           </span>
                         </div>
                         <p className="mt-0.5 text-xs text-muted">
@@ -1038,7 +1024,7 @@ export default function CreateCoursePage() {
                         type="button"
                         onClick={() => openEditSessionModal(sess)}
                         title="Edit judul/kategori sesi"
-                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-outline bg-surface-lowest px-2.5 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-slate-700 dark:bg-slate-900"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-outline bg-surface-lowest px-2.5 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                       >
                         <Pencil className="size-3.5" />
                         <span>Edit</span>
@@ -1046,7 +1032,7 @@ export default function CreateCoursePage() {
                       <button
                         type="button"
                         onClick={() => updateSession(sess.key, { status: isDraftSess ? 'active' : 'draft' })}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-outline bg-surface-lowest px-2.5 text-xs font-semibold text-on-surface transition hover:border-primary/50 dark:border-slate-700 dark:bg-slate-900"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-outline bg-surface-lowest px-2.5 text-xs font-semibold text-on-surface transition hover:border-primary/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                       >
                         {isDraftSess ? 'Aktifkan' : 'Jadikan Draft'}
                       </button>
@@ -1308,7 +1294,7 @@ export default function CreateCoursePage() {
         subtitle="Pilih kategori sesi (Pretest, Modul, atau Posttest), lengkapi judul pertemuan, dan tentukan statusnya."
         maxWidth="2xl"
       >
-        <form onSubmit={handleConfirmAddSession} className="space-y-4">
+        <form onSubmit={handleConfirmAddSession} data-persist-form={!editingSessionKey ? 'true' : undefined} className="space-y-4">
           <div>
             <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
               1. Kategori Sesi *
@@ -1431,7 +1417,7 @@ export default function CreateCoursePage() {
           const supportsOptionalFile = mForm.type === 'video';
           const attachedFile = materialModalState.file;
           return (
-            <form onSubmit={handleSaveMaterialModal} className="space-y-4">
+            <form onSubmit={handleSaveMaterialModal} data-persist-form={!materialModalState?.matKey ? 'true' : undefined} className="space-y-4">
               <div className="grid gap-3 md:grid-cols-[1.4fr_1fr_130px]">
                 <label className="block text-xs font-semibold text-on-surface-variant">
                   Judul Materi *

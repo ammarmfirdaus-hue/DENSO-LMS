@@ -64,7 +64,7 @@ main [class*="rounded-xl"], main [class*="rounded-2xl"] {
     border-color: #e4eaf1;
 }
 main [class*="shadow-"] { box-shadow: 0 8px 24px rgba(23,39,57,.055); }
-main input:not([type=checkbox]):not([type=radio]), main select, main textarea {
+main input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.sr-only), main select, main textarea {
     max-width: 100%;
     min-height: 44px;
     border-color: #d7e0e9;
@@ -411,8 +411,8 @@ button, .course-card, [role="tab"], .filter-chip, .filter-tab, summary {
     transition-timing-function: ease;
 }
 button:not(:disabled):active, [role="button"]:active { transform: scale(.98); }
-a { color: inherit; }
-main a:not([class*="bg-"]):hover { color: #a81320; }
+a:not([class*="text-"]):not(.fd-btn) { color: inherit; }
+main a:not([class*="bg-"]):not(.fd-btn):hover { color: #a81320; }
 main :is(section, article, aside)[class*="bg-surface-container-lowest"],
 main .course-card,
 main [class*="bg-white"][class*="rounded"] {
@@ -544,6 +544,35 @@ body.dls-app-shell {
     gap: 16px;
     padding-inline: var(--dls-container-margin);
 }
+.dls-header-brand-left {
+    display: flex !important;
+    width: auto;
+    height: 44px;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 10px 5px 6px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #182433;
+}
+.dls-header-brand-left img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+}
+.dls-header-brand-copy {
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+}
+.dls-header-brand-copy strong {
+    color: #dc2626;
+    font-size: 20px;
+    font-weight: 900;
+}
 .dls-header-context { display: flex; min-width: 0; align-items: center; gap: 12px; }
 .dls-header-brand, .dls-header-back, .dls-header-notifications {
     display: grid;
@@ -563,7 +592,7 @@ body.dls-app-shell {
 .dls-header-notifications .material-symbols-outlined { font-size: 21px; }
 .dls-header-title-group { display: flex; min-width: 0; flex-direction: column; gap: 1px; }
 .dls-header-eyebrow { color: #8793a1; font-size: 9px; font-weight: 750; letter-spacing: .15em; line-height: 1.2; }
-.dls-header-title { overflow: hidden; color: #1d2938; font-size: 15px; font-weight: 700; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.dls-header-title { overflow: hidden; color: #1d2938; font-size: 18px; font-weight: 800; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .dls-header-notifications { position: relative; border-radius: 50%; color: #26364a; }
 .dls-notification-count {
     position: absolute;
@@ -705,12 +734,13 @@ main :is(.dls-card, .course-card, [class*="bg-surface-container-lowest"][class*=
 main .course-card { overflow: hidden; background: #fff; }
 main .course-card > div:first-child { min-height: 150px; }
 main .course-card :is(h2, h3) { line-height: 1.35; }
-main :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.sr-only), select, textarea) {
     min-height: 44px;
     border-color: #dce3ea;
     border-radius: 12px;
     background-color: #fff;
     color: #182433;
+    box-shadow: none;
 }
 main textarea { min-height: 120px; resize: vertical; }
 main :is(input, select, textarea):focus-visible { border-color: #174a70; outline: 0; box-shadow: 0 0 0 4px rgba(23,74,112,.11); }
@@ -803,9 +833,6 @@ body:not(.dls-app-shell) .login-logo-subtitle { color: #748194; font-size: 10px;
 .dls-app-header-inner { position: relative; }
 .dls-header-context { display: flex; min-width: 0; flex: 1; align-items: center; gap: 12px; }
 .dls-mobile-brand {
-    position: absolute;
-    top: 50%;
-    left: 50%;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -818,8 +845,31 @@ body:not(.dls-app-shell) .login-logo-subtitle { color: #748194; font-size: 10px;
 .dls-mobile-brand span { overflow: hidden; font-size: 14px; font-weight: 800; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 1023px) {
-    .dls-header-context { flex: 0 0 auto; }
+    .dls-header-context { flex: 1 1 0%; min-width: 0; }
     .dls-header-title-group { display: none; }
+    .dls-header-brand-left {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: 2;
+        width: auto;
+        height: 44px;
+        transform: translate(-50%, -50%);
+        justify-content: center;
+        gap: 7px;
+        padding: 4px 6px;
+    }
+    .dls-header-brand-left img {
+        width: 30px;
+        height: 30px;
+    }
+    .dls-header-brand-copy {
+        display: block;
+        font-size: 15px;
+    }
+    .dls-header-brand-copy strong {
+        font-size: 18px;
+    }
 }
 @media (min-width: 1024px) {
     .dls-mobile-brand { display: none !important; }
@@ -1051,12 +1101,34 @@ html.dark [class*="border-outline"] {
     border-color: #334155 !important;
 }
 
-html.dark input:not([type=checkbox]):not([type=radio]),
+html.dark input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.sr-only),
 html.dark select,
 html.dark textarea {
     background-color: #0f172a !important;
     border-color: #334155 !important;
     color: #f8fafc !important;
+}
+
+html.dark body.dls-app-shell main :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.sr-only), select, textarea):focus {
+    border-color: var(--student-red, #ed5961) !important;
+    box-shadow: 0 0 0 3px var(--student-focus, rgba(237, 89, 97, 0.25)) !important;
+    outline: 0 !important;
+}
+
+html.dark .notification-filter:not([aria-selected="true"]):not(.bg-primary) {
+    background-color: #1e293b !important;
+    color: #cbd5e1 !important;
+}
+
+html.dark .notification-filter:not([aria-selected="true"]):not(.bg-primary):hover {
+    background-color: #334155 !important;
+    color: #f8fafc !important;
+}
+
+html.dark .notification-filter[aria-selected="true"],
+html.dark .notification-filter.bg-primary {
+    background-color: #dc2626 !important;
+    color: #ffffff !important;
 }
 
 html.dark .swal2-popup.dls-swal-popup,

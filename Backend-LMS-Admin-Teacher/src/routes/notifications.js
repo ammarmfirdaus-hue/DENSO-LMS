@@ -62,7 +62,7 @@ router.get('/uploads/:filename', async (req, res, next) => {
     await fs.access(filePath);
     res.set({
       'Cross-Origin-Resource-Policy': 'cross-origin',
-      'Cache-Control': 'public, max-age=86400',
+      'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff'
     });
     res.type(path.extname(filePath));
@@ -173,8 +173,15 @@ router.get('/events', requirePermission('notifications.view'), (req, res) => {
     if (event.recipientNpk && event.recipientNpk !== String(req.user.sub)) return;
     res.write(`id: ${event.id}\nevent: notification\ndata: ${JSON.stringify({ type: event.type, showPopup: Boolean(event.showPopup) })}\n\n`);
   };
-  const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), 25000);
-  const remainingSessionMs = Math.max(1000, ((Number(req.user.exp) || Math.floor(Date.now() / 1000) + 8 * 60 * 60) * 1000) - Date.now());
+  const heartbeat = setInterval(() => {
+    if (req.user?.exp && Date.now() >= Number(req.user.exp) * 1000) {
+      res.end();
+      return;
+    }
+    res.write(': keep-alive\n\n');
+  }, 25000);
+  const rawRemainingMs = ((Number(req.user.exp) || Math.floor(Date.now() / 1000) + 8 * 60 * 60) * 1000) - Date.now();
+  const remainingSessionMs = Math.min(2_147_483_647, Math.max(1000, rawRemainingMs));
   const expiry = setTimeout(() => res.end(), remainingSessionMs);
   notificationEvents.on('change', send);
   res.on('close', () => {

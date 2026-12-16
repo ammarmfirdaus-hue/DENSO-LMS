@@ -18,8 +18,7 @@ $isRejected = $accessStatus === 'rejected';
     ?>
     <main data-student-access-page class="dls-main-sub flex w-full min-w-0 flex-1 flex-col">
       <div class="dls-access-layout flex w-full max-w-none min-w-0 flex-col gap-[18px]">
-        <a href="?route=/student/courses" class="fd-btn fd-btn-ghost fd-btn-sm w-fit max-w-full rounded-full text-[13px] font-semibold text-[#525252] hover:text-[#171717]"><span class="material-symbols-outlined shrink-0" aria-hidden="true">arrow_back</span><span>Kembali ke My Course</span></a>
-        <article class="fd-card-elevated min-w-0 overflow-hidden rounded-[12px] bg-white shadow-[0_4px_12px_rgba(0,0,0,0.12)]">
+       <article class="fd-card-elevated min-w-0 overflow-hidden rounded-[12px] bg-white shadow-[0_4px_12px_rgba(0,0,0,0.12)]">
             <div class="fd-on-dark relative overflow-hidden bg-[#171717] px-[18px] py-[24px] text-white sm:px-[24px]" style="background-image: radial-gradient(circle at 88% 18%, rgba(220,38,38,0.28), transparent 52%), linear-gradient(135deg, #262626 0%, #171717 100%);">
                 <div class="flex flex-wrap items-center justify-between gap-[12px]">
                     <span class="dls-access-status-badge fd-chip <?= $isRejected ? 'fd-chip-error' : ($isPending ? 'fd-chip-warning' : 'fd-chip-info') ?>">

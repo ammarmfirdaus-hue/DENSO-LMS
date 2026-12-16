@@ -7,7 +7,6 @@ $courses = array_map(static function (array $course): array {
     $course['public_id'] = publicCourseId((string) ($course['id'] ?? ''));
     return $course;
 }, $courses ?? []);
-?>
     $page_title = 'Filter Course - LMS';
     include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php';
     ?>
@@ -63,8 +62,22 @@ $courses = array_map(static function (array $course): array {
             </div>
         </section>
 
+        <!-- Hasil Course Skeleton (Header & Filter Chips tetap tampil) -->
+        <section id="dlsFiltersCardsSkeleton" data-dls-content-skeleton aria-hidden="true" class="filter-course-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-[6px] pb-[24px]">
+            <?php for ($sk = 0; $sk < 4; $sk++): ?>
+            <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
+                <div class="dls-skel-box h-36 w-full rounded-none"></div>
+                <div class="space-y-3 p-4">
+                    <div class="dls-skel-box h-4 w-4/5"></div>
+                    <div class="dls-skel-box h-3 w-full"></div>
+                    <div class="dls-skel-box h-9 w-full rounded-xl"></div>
+                </div>
+            </div>
+            <?php endfor; ?>
+        </section>
+
         <!-- Hasil Course dinamis -->
-        <section id="course-results" class="filter-course-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-[6px] content-start pb-[24px]" aria-live="polite" aria-label="Daftar course">
+        <section id="course-results" data-dls-content-target class="filter-course-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-[6px] content-start pb-[24px]" aria-live="polite" aria-label="Daftar course">
             <?php foreach ($courses as $course): ?>
             <?php
                 $courseIcon = $course['thumbnail_icon'] ?? 'school';
@@ -109,7 +122,9 @@ $courses = array_map(static function (array $course): array {
         </section>
 
         <!-- Pagination Controls -->
-        <?php include APP_ROOT . '/includes/components/DX_LMS_M_Pagination.php'; ?>
+        <div data-dls-content-target>
+            <?php include APP_ROOT . '/includes/components/DX_LMS_M_Pagination.php'; ?>
+        </div>
     </main>
 
     <!-- BottomNavBar Shared Component -->
@@ -194,6 +209,15 @@ $courses = array_map(static function (array $course): array {
                 displayPage();
             }
 
+            function escFilterHtml(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
             function displayPage() {
                 const itemsPerPage = getItemsPerPage();
                 const maxPage = Math.ceil(currentFilteredCourses.length / itemsPerPage);
@@ -205,34 +229,38 @@ $courses = array_map(static function (array $course): array {
 
                 const resultsContainer = document.getElementById('course-results');
                 resultsContainer.innerHTML = paginated.map(c => {
-                    const icon = c.thumbnail_icon || 'school';
+                    const icon = escFilterHtml(c.thumbnail_icon || 'school');
                     const progress = Math.max(0, Math.min(100, Number(c.progress || 0)));
                     const isInProgress = c.status === 'sedang_dipelajari';
                     const isCompleted = c.status === 'selesai';
                     const targetUrl = isCompleted ? `?route=/student/riwayat/detail&id=${encodeURIComponent(c.public_id || '')}` : `?route=/student/course/detail&id=${encodeURIComponent(c.public_id || '')}`;
+                    const safeTitle = escFilterHtml(c.title || '');
+                    const safeThumb = escFilterHtml(c.thumbnail || '');
+                    const safeCategory = escFilterHtml(c.category || 'Wajib');
 
                     const mediaHtml = c.thumbnail ?
-                        `<img alt="${c.title}" class="dls-lazy-img w-full h-full object-cover" decoding="async" data-src="${c.thumbnail}">` :
-                        `<div class="fd-cover-fallback">
-                           <span class="fd-cover-icon-badge">
-                               <span class="material-symbols-outlined" style="font-size: 32px; font-variation-settings: 'FILL' 1;">${icon}</span>
-                           </span>
-                       </div>`;
+                        `<img alt="${safeTitle}" class="dls-lazy-img w-full h-full object-cover" decoding="async" data-fallback-next="1" data-fallback-display="inline-flex" data-src="${safeThumb}">
+                         <span class="fd-cover-icon-badge transition-transform duration-200 group-hover:scale-110" style="display:none">
+                             <span class="material-symbols-outlined" style="font-size:32px; font-variation-settings: 'FILL' 1;">${icon}</span>
+                         </span>` :
+                        `<span class="fd-cover-icon-badge transition-transform duration-200 group-hover:scale-110" style="display:inline-flex">
+                             <span class="material-symbols-outlined" style="font-size:32px; font-variation-settings: 'FILL' 1;">${icon}</span>
+                         </span>`;
 
                     const statusLabel = isCompleted ? 'Selesai' : (isInProgress ? 'Sedang dipelajari' : 'Belum dimulai');
                     const statusChipClass = isCompleted ? 'fd-chip-success' : (isInProgress ? 'fd-chip-info' : 'fd-chip-neutral');
                     const btnLabel = isCompleted ? 'Lihat Detail' : (isInProgress ? 'Lanjutkan Belajar' : 'Mulai Course');
                     const btnClass = isCompleted ? 'fd-btn-secondary' : 'fd-btn-primary';
-                    const tagsHtml = (c.filters || []).map(f => `<span class="rounded-[6px] bg-[#F5F5F5] px-2 py-0.5 text-[11px] font-medium text-[#525252]">${f}</span>`).join('');
+                    const tagsHtml = (c.filters || []).map(f => `<span class="rounded-[6px] bg-[#F5F5F5] px-2 py-0.5 text-[11px] font-medium text-[#525252]">${escFilterHtml(f)}</span>`).join('');
 
                     return `
-                <article class="filter-course-card course-card fd-card flex flex-col overflow-hidden" data-filters='${JSON.stringify(c.filters||[])}' data-course-status="${c.status || ''}" data-progress="${progress}">
-                    <a class="course-card-cover group flex items-center justify-center" href="${targetUrl}" aria-label="Buka course ${c.title}">
+                <article class="filter-course-card course-card fd-card flex flex-col overflow-hidden" data-filters='${escFilterHtml(JSON.stringify(c.filters||[]))}' data-course-status="${escFilterHtml(c.status || '')}" data-progress="${progress}">
+                    <a class="course-card-cover ${c.thumbnail ? 'dls-lazy-host ' : ''}group relative flex items-center justify-center overflow-hidden" href="${targetUrl}" aria-label="Buka course ${safeTitle}">
                         ${mediaHtml}
-                        ${!isCompleted ? `<span class="fd-chip fd-chip-promo absolute top-[12px] left-[12px] text-[11px]">Wajib</span>` : ''}
+                        ${!isCompleted ? `<span class="fd-chip fd-chip-promo absolute top-[12px] left-[12px] text-[11px]">${safeCategory}</span>` : ''}
                         <span class="fd-chip absolute bottom-[12px] right-[12px] bg-white/95 text-[#171717] shadow-sm">
                             <span class="material-symbols-outlined text-[#EA580C]" style="font-size:15px;">menu_book</span>
-                            <span class="font-medium">${c.modules_count} Modul</span>
+                            <span class="font-medium">${Number(c.modules_count || 0)} Modul</span>
                         </span>
                     </a>
                     <div class="flex flex-1 flex-col p-[18px]">
@@ -240,8 +268,8 @@ $courses = array_map(static function (array $course): array {
                             <span class="fd-chip ${statusChipClass}">${statusLabel}</span>
                             <span class="fd-mono text-[13px] font-semibold text-[#171717]">${progress}%</span>
                         </div>
-                        <h3 class="fd-h3 line-clamp-2 text-[#171717]">${c.title}</h3>
-                        <p class="mt-[6px] line-clamp-2 flex-1 text-[14px] leading-[22px] text-[#525252]">${c.description || ''}</p>
+                        <h3 class="fd-h3 line-clamp-2 text-[#171717]">${safeTitle}</h3>
+                        <p class="mt-[6px] line-clamp-2 flex-1 text-[14px] leading-[22px] text-[#525252]">${escFilterHtml(c.description || '')}</p>
                         <div class="mt-[12px] flex flex-wrap gap-[6px]">${tagsHtml}</div>
                         <div class="mt-[12px]">
                             <div class="h-[6px] w-full overflow-hidden rounded-full bg-[#F5F5F5]"><span class="block h-full rounded-full ${isCompleted ? 'bg-[#16A34A]' : 'bg-[#DC2626]'}" style="width: ${progress}%"></span></div>
@@ -293,8 +321,11 @@ $courses = array_map(static function (array $course): array {
             });
 
             function updateUI() {
-                activeCountEl.textContent = activeFilters.length;
-                if (activeFilters.length > 0) {
+                const hasQuery = Boolean(searchInput?.value?.trim());
+                const hasSort = Boolean(sortSelect && sortSelect.value !== 'relevance');
+                const activeTotal = activeFilters.length + (hasQuery ? 1 : 0);
+                activeCountEl.textContent = activeTotal;
+                if (activeTotal > 0 || hasSort) {
                     resetBtn.classList.remove('hidden');
                 } else {
                     resetBtn.classList.add('hidden');
@@ -339,22 +370,44 @@ $courses = array_map(static function (array $course): array {
                         }
                     }
                     saveFilters();
-                    updateUI();
+                    if (typeof window.dlsScheduleListSwap === 'function') {
+                        window.dlsScheduleListSwap(updateUI, 110);
+                    } else {
+                        updateUI();
+                    }
                 });
             });
 
             resetBtn.addEventListener('click', () => {
                 activeFilters = [];
+                if (searchInput) {
+                    searchInput.value = '';
+                    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                if (sortSelect) {
+                    sortSelect.value = 'relevance';
+                }
                 saveFilters();
                 updateUI();
             });
 
 
             sortSelect.addEventListener('change', () => {
-                renderCourses();
+                updateUI();
             });
             pageSizeSelect?.addEventListener('change', () => renderCourses(true));
-            searchInput.addEventListener('input', () => renderCourses(true));
+            searchInput.addEventListener('input', () => {
+                const hasQuery = Boolean(searchInput?.value?.trim());
+                const hasSort = Boolean(sortSelect && sortSelect.value !== 'relevance');
+                const activeTotal = activeFilters.length + (hasQuery ? 1 : 0);
+                activeCountEl.textContent = activeTotal;
+                if (activeTotal > 0 || hasSort) {
+                    resetBtn.classList.remove('hidden');
+                } else {
+                    resetBtn.classList.add('hidden');
+                }
+                renderCourses(true);
+            });
 
             /** Menangani perubahan ukuran layar untuk memperbarui batasan item per halaman. */
             window.addEventListener('resize', () => {

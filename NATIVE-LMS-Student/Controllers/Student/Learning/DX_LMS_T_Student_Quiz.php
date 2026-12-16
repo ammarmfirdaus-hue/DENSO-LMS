@@ -36,7 +36,7 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
         }
         $attemptId = is_string($attemptRaw) && ctype_digit($attemptRaw) ? (int) $attemptRaw : null;
 
-        $course = DX_LMS_M_Student_Data::getCourseById($id);
+        $course = DX_LMS_M_Student_Data::getCourseById($id, true);
 
         if (!$course) {
             require_once APP_ROOT . '/includes/StudentApi.php';

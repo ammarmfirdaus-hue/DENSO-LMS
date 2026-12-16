@@ -148,9 +148,16 @@ router.get('/events', requirePermission('forum.view'), async (req, res) => {
     if (event.courseCode !== parsed.data.courseCode || event.sessionCode !== parsed.data.sessionCode) return;
     res.write(`id: ${event.id}\nevent: forum\ndata: ${JSON.stringify(event)}\n\n`);
   };
-  const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), 25000);
+  const heartbeat = setInterval(() => {
+    if (req.user?.exp && Date.now() >= Number(req.user.exp) * 1000) {
+      res.end();
+      return;
+    }
+    res.write(': keep-alive\n\n');
+  }, 25000);
   forumEvents.on('change', send);
-  const remainingSessionMs = Math.max(1000, ((Number(req.user.exp) || Math.floor(Date.now() / 1000) + 8 * 60 * 60) * 1000) - Date.now());
+  const rawRemainingMs = ((Number(req.user.exp) || Math.floor(Date.now() / 1000) + 8 * 60 * 60) * 1000) - Date.now();
+  const remainingSessionMs = Math.min(2_147_483_647, Math.max(1000, rawRemainingMs));
   const sessionExpiry = setTimeout(() => res.end(), remainingSessionMs);
   res.on('close', () => {
     clearInterval(heartbeat); clearTimeout(sessionExpiry); forumEvents.off('change', send);
@@ -377,7 +384,7 @@ router.get('/uploads/:filename', requirePermission('forum.view'), async (req, re
     await fs.access(filePath);
     res.set({
       'Cross-Origin-Resource-Policy': 'cross-origin',
-      'Cache-Control': 'private, max-age=300',
+      'Cache-Control': 'private, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff'
     });
     res.type(path.extname(filePath));

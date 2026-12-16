@@ -2,8 +2,7 @@ const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = rateLimit;
 
 function clientIpKey(req) {
-  const cfIp = String(req.headers?.['cf-connecting-ip'] || '').split(',')[0].trim();
-  const rawIp = cfIp || req.ip || '127.0.0.1';
+  const rawIp = req.ip || req.socket?.remoteAddress || '127.0.0.1';
   return typeof ipKeyGenerator === 'function' ? ipKeyGenerator(rawIp) : rawIp;
 }
 

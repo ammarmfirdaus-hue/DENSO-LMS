@@ -10,16 +10,18 @@ import {
   Loader2,
   LogOut,
   PlayCircle,
-  Search,
   Users,
   X
 } from 'lucide-react';
 import { api, fetchApi } from '../../api/client';
 import ProgressiveImage from '../../components/ProgressiveImage';
 import Pagination, { usePagination } from '../../components/Pagination';
+import ListSkeleton from '../../components/ListSkeleton';
 import StatusBadge from '../../components/StatusBadge';
 import SearchableSelect from '../../components/SearchableSelect';
+import SearchInput from '../../components/SearchInput';
 import showAlert from '../../utils/alert';
+import { sanitizeHtml } from '../../utils/sanitizeHtml';
 import { resolveQuizImageUrl } from '../quizzes/PostTestEditor';
 
 const REVIEW_TOKEN_KEY = 'dls_reviewer_portal_token';
@@ -170,7 +172,10 @@ export default function ReviewerPortalPage() {
       const targetId = courseItem.public_id || courseItem.course_id || courseItem.id;
       const data = await api(`/courses/${targetId}/review-overview`, opts);
       setOverview(data);
-      setComment(data?.course?.reviewer_comment || '');
+      const cId = data?.course?.course_id || courseItem.course_id || targetId;
+      let savedComment = '';
+      try { savedComment = localStorage.getItem(`dls_draft_reviewer_comment_${cId}`) || ''; } catch {}
+      setComment(savedComment || data?.course?.reviewer_comment || '');
     } catch (e) {
       setError(e.message);
       showAlert.error('Gagal Memuat Detail Course', e.message);
@@ -235,6 +240,7 @@ export default function ReviewerPortalPage() {
         token: sessionToken,
         body: JSON.stringify({ decision, comment })
       });
+      try { localStorage.removeItem(`dls_draft_reviewer_comment_${course.course_id}`); } catch {}
       showAlert.success(
         isApprove ? 'Course Disetujui' : 'Catatan Revisi Dikirim',
         isApprove ? 'Course telah disetujui dan siap diterbitkan Admin.' : 'Course dikembalikan untuk diperbaiki.'
@@ -270,7 +276,7 @@ export default function ReviewerPortalPage() {
       return (
         <div
           className="prose prose-sm max-h-[50vh] max-w-none overflow-auto rounded-lg bg-white p-4 text-sm leading-7 text-on-surface dark:prose-invert dark:bg-[#171e29]"
-          dangerouslySetInnerHTML={{ __html: item.content || '<em>Belum ada konten teks.</em>' }}
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.content || '<em>Belum ada konten teks.</em>') }}
         />
       );
     }
@@ -445,16 +451,14 @@ export default function ReviewerPortalPage() {
               <h2 className="mt-1 text-base font-bold text-on-surface">
                 Course Ditugaskan <span className="font-mono text-sm font-semibold text-muted">({filteredCourses.length})</span>
               </h2>
-              <div className="relative mt-4">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari judul atau kode course…"
-                  className="h-10 w-full rounded-md border border-outline bg-white pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                />
-              </div>
+              <SearchInput
+                wrapperClassName="mt-4"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onClear={() => setSearch('')}
+                placeholder="Cari judul atau kode course…"
+                className="h-10 w-full rounded-md border border-outline bg-white pl-9 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+              />
               <div className="mt-2.5">
                 <SearchableSelect
                   value={status}
@@ -477,6 +481,12 @@ export default function ReviewerPortalPage() {
             </div>
 
             <div className="divide-y divide-outline lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+              {loading || reviewerPage.listLoading ? (
+                <div className="p-3">
+                  <ListSkeleton variant="rows" count={5} />
+                </div>
+              ) : (
+              <>
               {reviewerPage.pagedItems.map((item) => {
                 const isSelected = (course?.course_id || course?.id) === (item.course_id || item.id);
                 return (
@@ -518,9 +528,11 @@ export default function ReviewerPortalPage() {
               {!reviewerPage.pagedItems.length && (
                 <div className="p-8 text-center">
                   <p className="text-sm font-semibold text-on-surface">
-                    {loading ? 'Memuat daftar course…' : courses.length ? 'Tidak ada course yang cocok.' : 'Belum ada course yang ditugaskan.'}
+                    {courses.length ? 'Tidak ada course yang cocok.' : 'Belum ada course yang ditugaskan.'}
                   </p>
                 </div>
+              )}
+              </>
               )}
             </div>
 
@@ -798,7 +810,14 @@ export default function ReviewerPortalPage() {
                       Catatan Review Course <span className="font-normal text-muted">(wajib diisi saat meminta revisi)</span>
                       <textarea
                         value={comment}
-                        onChange={(e) => setComment(e.target.value)}
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          setComment(nextVal);
+                          try {
+                            if (nextVal) localStorage.setItem(`dls_draft_reviewer_comment_${course.course_id}`, nextVal);
+                            else localStorage.removeItem(`dls_draft_reviewer_comment_${course.course_id}`);
+                          } catch {}
+                        }}
                         maxLength={2000}
                         className="mt-2 min-h-24 w-full rounded-md border border-outline bg-white p-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                         placeholder="Tuliskan hasil evaluasi atau bagian sesi/materi/Post Test yang perlu diperbaiki…"

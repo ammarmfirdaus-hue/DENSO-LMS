@@ -105,7 +105,7 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
     </div>
 
     <!-- Composer Footer -->
-    <form id="dlsSupportForm" class="dls-chat-footer" autocomplete="off">
+    <form id="dlsSupportForm" data-persist-scope="student_support_chat" class="dls-chat-footer" autocomplete="off">
       <div class="dls-chat-input-wrap">
         <input
           id="dlsSupportInput"
@@ -527,7 +527,10 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
         }
 
         showNotice('', false);
-        if (input) input.value = '';
+        if (input) {
+          input.value = '';
+          window.DLS_FORM_PERSIST && window.DLS_FORM_PERSIST.clearElement(input);
+        }
         var savedMsg = payload && (payload.data || payload.message);
         if (savedMsg) {
           appendMessage(savedMsg);
@@ -637,6 +640,11 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
       var h = toggleBtn.offsetHeight || 44;
       var maxX = Math.max(margin, window.innerWidth - w - margin);
       var maxY = Math.max(margin, window.innerHeight - h - margin);
+      var bottomNav = document.getElementById('bottomNavBar');
+      if (bottomNav && window.innerWidth < 1024 && window.getComputedStyle(bottomNav).display !== 'none') {
+        var navTop = bottomNav.getBoundingClientRect().top;
+        maxY = Math.min(maxY, Math.max(margin, navTop - h - margin));
+      }
       return {
         x: Math.min(Math.max(margin, x), maxX),
         y: Math.min(Math.max(margin, y), maxY)

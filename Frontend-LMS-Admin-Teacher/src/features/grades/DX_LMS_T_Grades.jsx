@@ -11,7 +11,6 @@ import {
   Download,
   Eye,
   Mail,
-  Pencil,
   RotateCcw,
   Search,
   Send,
@@ -31,6 +30,7 @@ import UserAvatar from '../../components/UserAvatar';
 import DataTable from '../../components/DataTable';
 import Modal from '../../components/Modal';
 import SearchableSelect from '../../components/SearchableSelect';
+import SearchInput from '../../components/SearchInput';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
 import { useOrgUnits } from '../../utils/org-units';
@@ -94,7 +94,6 @@ export default function GradesPage() {
   const [status, setStatus] = useQueryParamState('status', 'all');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(null);
   const [notifying, setNotifying] = useState(null);
   const [viewingStudentNpk, setViewingStudentNpk] = useState(null);
   const [modalCourseSearch, setModalCourseSearch] = useState('');
@@ -701,31 +700,6 @@ export default function GradesPage() {
     };
   }, [rows, groupedAllStudents]);
 
-  async function saveGrade(event) {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      await api(
-        `/grades/${encodeURIComponent(editing.student_npk)}/${encodeURIComponent(editing.course_code)}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ score: Number(editing.score), feedback: editing.feedback || '' })
-        }
-      );
-      setEditing(null);
-      setNotice('Nilai berhasil diperbarui.');
-      showAlert.success('Nilai Diperbarui', 'Nilai peserta telah berhasil diperbarui.');
-      await load();
-    } catch (e) {
-      setError(e.message);
-      showAlert.error('Gagal Memperbarui Nilai', e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function deleteGrade(row) {
     const confirmed = await showAlert.confirm({
       title: 'Hapus Nilai?',
@@ -788,13 +762,13 @@ export default function GradesPage() {
   }
 
   const tableColumns = [
-    { key: 'student', label: 'Student' },
-    { key: 'department', label: 'Departemen & Jabatan' },
-    { key: 'courses', label: 'Course Diikuti', className: 'text-center whitespace-nowrap' },
-    { key: 'post_test', label: 'Rata-rata Post Test', className: 'text-center whitespace-nowrap' },
-    { key: 'quiz_score', label: 'Rata-rata Nilai Quiz', className: 'text-center whitespace-nowrap' },
-    { key: 'progress', label: 'Rata-rata Progres', className: 'whitespace-nowrap' },
-    { key: 'actions', label: 'Aksi', className: 'text-right whitespace-nowrap' }
+    { key: 'student', label: 'Student', className: '!px-2.5' },
+    { key: 'department', label: 'Departemen & Jabatan', className: '!px-2 !whitespace-normal leading-tight max-w-[140px]' },
+    { key: 'courses', label: 'Course Diikuti', className: '!px-2 text-center !whitespace-normal leading-tight max-w-[100px]' },
+    { key: 'post_test', label: 'Rata-rata Post Test', className: '!px-2 text-center !whitespace-normal leading-tight max-w-[100px]' },
+    { key: 'quiz_score', label: 'Rata-rata Nilai Quiz', className: '!px-2 text-center !whitespace-normal leading-tight max-w-[105px]' },
+    { key: 'progress', label: 'Progres', className: '!px-2 whitespace-nowrap' },
+    { key: 'actions', label: 'Aksi', className: '!px-2.5 text-right whitespace-nowrap' }
   ];
 
   return (
@@ -999,7 +973,7 @@ export default function GradesPage() {
                 title="Filter Departemen / Divisi"
                 placeholder="Semua Departemen / Divisi"
                 clearable={false}
-                className="mt-1 h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="mt-1.5 h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 options={[
                   { value: 'all', label: 'Semua Departemen / Divisi' },
                   ...departmentOptions.map((dept) => ({ value: dept, label: dept })),
@@ -1015,7 +989,7 @@ export default function GradesPage() {
                 title="Filter Jabatan / Posisi"
                 placeholder="Semua Jabatan"
                 clearable={false}
-                className="mt-1 h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="mt-1.5 h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 options={[
                   { value: 'all', label: 'Semua Jabatan' },
                   ...positionOptions.map((pos) => ({ value: pos, label: pos })),
@@ -1031,7 +1005,7 @@ export default function GradesPage() {
                 title="Filter Kategori Course"
                 placeholder="Semua Kategori"
                 clearable={false}
-                className="mt-1 h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="mt-1.5 h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 options={[
                   { value: 'all', label: 'Semua Kategori' },
                   { value: 'Wajib', label: 'Mandatory (Wajib)' },
@@ -1047,7 +1021,7 @@ export default function GradesPage() {
                 title="Filter Status Post Test"
                 placeholder="Semua Hasil Post Test"
                 clearable={false}
-                className="mt-1 h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="mt-1.5 h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 options={[
                   { value: 'all', label: 'Semua Hasil Post Test' },
                   { value: 'passed', label: 'Lulus Post Test' },
@@ -1062,7 +1036,7 @@ export default function GradesPage() {
 
         <DataTable
           columns={tableColumns}
-          loading={loading}
+          loading={loading || page.listLoading}
           empty={!visibleStudents.length}
           emptyMessage={
             rows.length
@@ -1081,8 +1055,8 @@ export default function GradesPage() {
               className="group cursor-pointer transition hover:bg-surface-low/50 dark:hover:bg-slate-800/50"
               title="Klik untuk melihat rincian daftar nilai seluruh course student ini"
             >
-              <td className="px-4 py-3.5 align-middle">
-                <div className="flex items-center gap-3">
+              <td className="!px-2.5 py-3 align-middle max-w-[175px]">
+                <div className="flex items-center gap-2.5">
                   <UserAvatar
                     name={student.student_name || student.student_npk}
                     avatarPath={student.student_avatar}
@@ -1096,7 +1070,7 @@ export default function GradesPage() {
                   </div>
                 </div>
               </td>
-              <td className="max-w-[180px] px-3 py-3.5 align-middle">
+              <td className="max-w-[140px] !px-2 py-3 align-middle">
                 <div className="space-y-0.5 text-xs">
                   <p className="truncate font-semibold text-on-surface" title={student.department || ''}>
                     {student.department || '—'}
@@ -1108,7 +1082,7 @@ export default function GradesPage() {
                   )}
                 </div>
               </td>
-              <td className="px-3 py-3.5 align-middle text-center whitespace-nowrap">
+              <td className="!px-2 py-3 align-middle text-center whitespace-nowrap">
                 <div className="inline-flex flex-col items-center gap-1">
                   <span className="text-xs font-bold text-on-surface tabular-nums">
                     {student.completedCourses} / {student.totalCourses} Selesai
@@ -1118,7 +1092,7 @@ export default function GradesPage() {
                   </span>
                 </div>
               </td>
-              <td className="px-3 py-3.5 align-middle text-center whitespace-nowrap">
+              <td className="!px-2 py-3 align-middle text-center whitespace-nowrap">
                 {student.avgPostTest == null ? (
                   <span className="text-xs text-muted">—</span>
                 ) : (
@@ -1132,7 +1106,7 @@ export default function GradesPage() {
                   </div>
                 )}
               </td>
-              <td className="px-3 py-3.5 align-middle text-center whitespace-nowrap">
+              <td className="!px-2 py-3 align-middle text-center whitespace-nowrap">
                 {student.avgQuizScore == null ? (
                   <span className="text-xs text-muted">—</span>
                 ) : (
@@ -1141,14 +1115,14 @@ export default function GradesPage() {
                       {student.avgQuizScore.toLocaleString('id-ID')}
                     </span>
                     <span className="text-[10px] text-muted">
-                      {student.quizGradedCount} course dinilai
+                      {student.quizGradedCount} dinilai
                     </span>
                   </div>
                 )}
               </td>
-              <td className="px-3 py-3.5 align-middle whitespace-nowrap">
-                <div className="flex items-center gap-2">
-                  <div className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-container dark:bg-slate-700">
+              <td className="!px-2 py-3 align-middle whitespace-nowrap">
+                <div className="flex items-center gap-1.5">
+                  <div className="h-1.5 w-10 overflow-hidden rounded-full bg-surface-container dark:bg-slate-700">
                     <div
                       className={`h-full rounded-full ${student.avgProgress >= 100 ? 'bg-emerald-500' : 'bg-secondary dark:bg-sky-400'}`}
                       style={{ width: `${Math.min(100, Math.max(0, student.avgProgress))}%` }}
@@ -1159,8 +1133,8 @@ export default function GradesPage() {
                   </span>
                 </div>
               </td>
-              <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap">
-                <div className="inline-flex items-center justify-end gap-2">
+              <td className="!px-2.5 py-3 align-middle text-right whitespace-nowrap">
+                <div className="inline-flex items-center justify-end gap-1.5" data-dls-action-layout-ignore="true">
                   <div className="relative inline-flex">
                     <Button
                       type="button"
@@ -1168,8 +1142,9 @@ export default function GradesPage() {
                       variant="secondary"
                       icon={<ClipboardCheck className="size-3.5" />}
                       onClick={() => setOverallGradingStudent(student)}
+                      className="sm:!px-2"
                     >
-                      Nilai Keseluruhan
+                      Nilai Total
                     </Button>
                     {student.pendingOverallCount > 0 && (
                       <span
@@ -1187,8 +1162,9 @@ export default function GradesPage() {
                     variant="outline"
                     icon={<Eye className="size-3.5" />}
                     onClick={() => openStudentDetail(student.student_npk)}
+                    className="sm:!px-2"
                   >
-                    Detail ({student.totalCourses})
+                    Detail
                   </Button>
                   <Button
                     type="button"
@@ -1198,6 +1174,7 @@ export default function GradesPage() {
                     aria-label={`Ekspor nilai ${student.student_name}`}
                     icon={<Download className="size-3.5" />}
                     onClick={() => exportGrades(student.courses)}
+                    className="sm:!px-2"
                   />
                 </div>
               </td>
@@ -1205,56 +1182,6 @@ export default function GradesPage() {
           ))}
         </DataTable>
       </Card>
-
-      {/* Modal Edit Nilai */}
-      <Modal
-        isOpen={Boolean(editing)}
-        onClose={() => setEditing(null)}
-        title="Edit Nilai Quiz"
-        subtitle={
-          editing ? `${editing.student_name || editing.student_npk} (${editing.student_npk}) · ${editing.course_title || editing.course_code}` : ''
-        }
-        maxWidth="xl"
-      >
-        {editing && (
-          <form onSubmit={saveGrade} className="space-y-4">
-            <label className="block text-xs font-bold text-on-surface-variant">
-              Nilai (0–100) *
-              <input
-                autoFocus
-                required
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                value={editing.score}
-                onChange={(event) => setEditing({ ...editing, score: event.target.value })}
-                className={FIELD_CLASS}
-              />
-            </label>
-
-            <label className="block text-xs font-bold text-on-surface-variant">
-              Umpan Balik
-              <textarea
-                maxLength="1000"
-                value={editing.feedback}
-                onChange={(event) => setEditing({ ...editing, feedback: event.target.value })}
-                rows="3"
-                className="mt-1.5 w-full rounded-md border border-outline bg-surface-lowest p-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </label>
-
-            <div className="flex justify-end gap-2 border-t border-outline/40 pt-3 dark:border-slate-800">
-              <Button type="button" variant="outline" onClick={() => setEditing(null)}>
-                Batal
-              </Button>
-              <Button type="submit" variant="primary" disabled={busy} loading={busy}>
-                Simpan Nilai
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
 
       {/* Modal Kirim Pesan */}
       <Modal
@@ -1269,7 +1196,7 @@ export default function GradesPage() {
         maxWidth="xl"
       >
         {notifying && (
-          <form onSubmit={sendNotification} className="space-y-4">
+          <form onSubmit={sendNotification} data-persist-form="true" className="space-y-4">
             <label className="block text-xs font-bold text-on-surface-variant">
               Judul *
               <input
@@ -1685,23 +1612,6 @@ export default function GradesPage() {
                                 icon={<ClipboardList className="size-3.5" />}
                                 onClick={() => setAnswerModalCourse(courseRow)}
                               />
-                              {canEditGrades && (
-                                <Button
-                                  type="button"
-                                  size="xs"
-                                  variant="outline"
-                                  disabled={busy}
-                                  title="Edit nilai quiz"
-                                  icon={<Pencil className="size-3.5" />}
-                                  onClick={() =>
-                                    setEditing({
-                                      ...courseRow,
-                                      score: courseRow.score ?? '',
-                                      feedback: courseRow.grade_feedback || ''
-                                    })
-                                  }
-                                />
-                              )}
                               {canSendNotification && (
                                 <Button
                                   type="button"
@@ -1963,7 +1873,7 @@ export default function GradesPage() {
         subtitle="Pilih course & student dengan progres 100% dan seluruh evaluasi selesai."
         maxWidth="4xl"
       >
-        <form onSubmit={submitReleaseGrades} className="space-y-4">
+        <form onSubmit={submitReleaseGrades} data-persist-form="true" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div>
               <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
@@ -2104,12 +2014,13 @@ export default function GradesPage() {
                   </button>
                 </div>
               </div>
-              <input
-                type="search"
+              <SearchInput
                 value={releaseCourseSearch}
                 onChange={(e) => setReleaseCourseSearch(e.target.value)}
+                onClear={() => setReleaseCourseSearch('')}
                 placeholder="Cari judul atau kode course..."
-                className="h-9 w-full rounded-lg border border-outline bg-surface-lowest px-3 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
+                iconClassName="left-2.5 size-3.5 text-muted"
+                className="h-9 w-full rounded-lg border border-outline bg-surface-lowest pl-8 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
               />
               <div className="max-h-48 divide-y divide-outline/40 overflow-y-auto rounded-lg border border-outline/50 bg-surface-lowest dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900">
                 {eligibleReleaseCourses.length ? (
@@ -2214,13 +2125,14 @@ export default function GradesPage() {
                   </button>
                 </div>
               </div>
-              <input
-                type="search"
+              <SearchInput
                 value={releaseSearch}
                 onChange={(e) => setReleaseSearch(e.target.value)}
+                onClear={() => setReleaseSearch('')}
                 placeholder="Cari NPK, nama student, atau departemen..."
                 disabled={!activeReleaseCourseCodes.length}
-                className="h-9 w-full rounded-lg border border-outline bg-surface-lowest px-3 text-xs text-on-surface outline-none focus:border-primary disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
+                iconClassName="left-2.5 size-3.5 text-muted"
+                className="h-9 w-full rounded-lg border border-outline bg-surface-lowest pl-8 text-xs text-on-surface outline-none focus:border-primary disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
               />
               <div className="max-h-52 divide-y divide-outline/40 overflow-y-auto rounded-lg border border-outline/50 bg-surface-lowest dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900">
                 {!activeReleaseCourseCodes.length ? (

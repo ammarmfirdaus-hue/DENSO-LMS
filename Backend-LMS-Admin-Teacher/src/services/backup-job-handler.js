@@ -1,5 +1,17 @@
+const crypto = require('node:crypto');
+const env = require('../config/env');
 const { sql, pool } = require('../config/database');
 const { BACKUP_DATASETS, quoteBackupIdentifier } = require('./backup-datasets');
+
+function decryptBackupField(value) {
+  if (typeof value !== 'string' || !value.startsWith('enc:v1:')) return value;
+  const parts = value.slice(7).split(':');
+  if (parts.length !== 3) throw new Error('Format enkripsi field backup tidak valid.');
+  const key = crypto.createHash('sha256').update(String(env.JWT_SECRET || '')).digest();
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(parts[0], 'hex'));
+  decipher.setAuthTag(Buffer.from(parts[1], 'hex'));
+  return Buffer.concat([decipher.update(Buffer.from(parts[2], 'hex')), decipher.final()]).toString('utf8');
+}
 
 async function getIdentityColumn(transaction, rawTableName) {
   const result = await new sql.Request(transaction)
@@ -34,7 +46,9 @@ async function restoreBatch(item) {
       const request = new sql.Request(transaction);
       const values = columns.map((column, index) => {
         const name = `v${index}`;
-        request.input(name, row[column] === undefined ? null : row[column]);
+        const rawVal = row[column] === undefined ? null : row[column];
+        const decodedVal = (column === 'password_hash' || column === 'token_hash') ? decryptBackupField(rawVal) : rawVal;
+        request.input(name, decodedVal);
         return `@${name}`;
       }).join(',');
       const insertValues = columns.map(column => `source.${quoteBackupIdentifier(column)}`).join(',');

@@ -115,15 +115,12 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
      Tailwind CSS - Dimuat secara SYNCHRONOUS
      Mencegah FOUC (Flash of Unstyled Content) secara alami
      ===================================================== -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Poppins:wght@500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Dls_Tokens.css">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Dls_Layout.css">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Dls_Components.css">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Tailwind_Output.css?v=<?= @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Tailwind_Output.css') ?: '1' ?>">
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Responsive_Redesign.css">
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Coursera_Theme.css">
+<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Responsive_Redesign.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Responsive_Redesign.css') ?>">
+<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Coursera_Theme.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Coursera_Theme.css') ?>">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Student_Experience.css">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_FoodDash_Theme.css">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Modern_Lms_Theme.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Modern_Lms_Theme.css') ?>">
@@ -134,8 +131,11 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Student_Api.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_Api.js') ?>" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Helpers.js" defer></script>
+<script src="<?= $base_path ?>assets/js/DX_LMS_M_Form_Persist.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Form_Persist.js') ?>" defer></script>
+<script src="<?= $base_path ?>assets/js/DX_LMS_M_Image_Preview.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Image_Preview.js') ?>" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Notifications_Badge.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Notifications_Badge.js') ?>" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Action_Controls.js" defer></script>
+<script src="<?= $base_path ?>assets/js/DX_LMS_M_Table_Scroll_Hint.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Table_Scroll_Hint.js') ?>" defer></script>
 <script src="<?= htmlspecialchars($base_path . 'assets/js/DX_LMS_M_Pwa_Install.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Pwa_Install.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
 
 <!-- =====================================================
@@ -243,67 +243,14 @@ if ($__isDevAutoReload):
 </script>
 <?php endif; ?>
 <style>
-.dls-page-skeleton {
-    position: fixed;
-    top: 64px;
-    right: 0;
-    bottom: 76px;
-    left: 0;
-    z-index: 40;
-    padding: 20px 16px;
-    background: #F8FAFC;
-    overflow: hidden;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
+[data-dls-content-skeleton] {
+    display: none !important;
 }
-html.dark .dls-page-skeleton {
-    background: #0F141C;
+html.dls-page-loading [data-dls-content-skeleton] {
+    display: grid !important;
 }
-html.dls-page-loading .dls-page-skeleton {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-}
-main.dls-main {
-    transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-html.dls-page-loading main.dls-main {
-    opacity: 0;
-    transform: translateY(4px);
-}
-@media (min-width: 1024px) {
-    .dls-page-skeleton {
-        top: 64px;
-        bottom: 0;
-        left: 240px;
-        padding: 24px 28px;
-    }
-}
-@media (min-width: 1280px) {
-    body.dls-has-right-panel .dls-page-skeleton {
-        right: calc(var(--lms-right-w, 300px) + 8px);
-    }
-}
-.dls-skel-inner {
-    max-width: 1180px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    animation: dlsSkelPulse 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-@keyframes dlsSkelPulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.48; }
-}
-.dls-skel-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
+html.dls-page-loading [data-dls-content-target] {
+    display: none !important;
 }
 .dls-skel-box {
     background: #E2E8F0;
@@ -312,16 +259,6 @@ html.dls-page-loading main.dls-main {
 html.dark .dls-skel-box {
     background: #1E293B;
 }
-.dls-skel-kpis {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-}
-@media (min-width: 1024px) {
-    .dls-skel-kpis {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-}
 .dls-skel-panel {
     background: #E2E8F0;
     border-radius: 14px;
@@ -329,78 +266,84 @@ html.dark .dls-skel-box {
 html.dark .dls-skel-panel {
     background: #1E293B;
 }
-@media (prefers-reduced-motion: reduce) {
-    .dls-skel-inner { animation: none; }
-    .dls-page-skeleton, main.dls-main { transition: none; }
-}
 </style>
 <script>
 (function() {
     var root = document.documentElement;
-    root.classList.add('dls-page-loading');
-    var shownAt = Date.now();
-    var safetyTimer = setTimeout(hideSkeleton, 900);
+    var safetyTimer = null;
+    var swapTimer = null;
+
+    function hasContentSkeleton() {
+        return Boolean(document.querySelector('[data-dls-content-skeleton]'));
+    }
 
     function hideSkeleton() {
         clearTimeout(safetyTimer);
-        var elapsed = Date.now() - shownAt;
-        var remaining = Math.max(0, 180 - elapsed);
-        setTimeout(function() {
-            requestAnimationFrame(function() {
-                root.classList.remove('dls-page-loading');
-            });
-        }, remaining);
+        root.classList.remove('dls-page-loading');
     }
 
-    if (document.readyState === 'complete') {
-        hideSkeleton();
-    } else {
+    window.dlsScheduleListSwap = function(callback, delayMs) {
+        var wait = typeof delayMs === 'number' ? delayMs : 110;
+        clearTimeout(swapTimer);
+        if (!hasContentSkeleton()) {
+            if (typeof callback === 'function') callback();
+            return;
+        }
+        root.classList.add('dls-page-loading');
+        swapTimer = setTimeout(function() {
+            try {
+                if (typeof callback === 'function') callback();
+            } finally {
+                root.classList.remove('dls-page-loading');
+            }
+        }, wait);
+    };
+
+    if (document.readyState === 'loading') {
+        root.classList.add('dls-page-loading');
+        safetyTimer = setTimeout(hideSkeleton, 600);
         document.addEventListener('DOMContentLoaded', function() {
-            setTimeout(hideSkeleton, 60);
+            if (hasContentSkeleton()) {
+                setTimeout(hideSkeleton, 90);
+            } else {
+                hideSkeleton();
+            }
         });
         window.addEventListener('load', hideSkeleton);
     }
 
-    window.addEventListener('pageshow', function() {
-        clearTimeout(safetyTimer);
-        root.classList.remove('dls-page-loading');
-    });
+    window.addEventListener('pageshow', hideSkeleton);
 
     document.addEventListener('click', function(evt) {
         var anchor = evt.target && evt.target.closest ? evt.target.closest('a[href]') : null;
         if (!anchor) return;
         if (evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) return;
         if (anchor.target && anchor.target !== '_self') return;
+        if (anchor.closest('[role="dialog"], .swal2-container')) return;
         var href = anchor.getAttribute('href') || '';
         if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
         if (href.indexOf('?route=') !== -1 || href.charAt(0) === '/') {
-            shownAt = Date.now();
-            root.classList.add('dls-page-loading');
-            clearTimeout(safetyTimer);
-            safetyTimer = setTimeout(function() {
-                root.classList.remove('dls-page-loading');
-            }, 1800);
+            if (hasContentSkeleton()) {
+                root.classList.add('dls-page-loading');
+                clearTimeout(safetyTimer);
+                safetyTimer = setTimeout(hideSkeleton, 1200);
+            }
         }
     });
 })();
 </script>
 <style>
-@keyframes dlsLazyShimmer {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-}
 .dls-lazy-host {
-    background-image: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 25%, rgba(148, 163, 184, 0.28) 50%, rgba(148, 163, 184, 0.14) 75%);
-    background-size: 200% 100%;
-    animation: dlsLazyShimmer 1.4s ease-in-out infinite;
+    background-color: #E2E8F0;
+}
+html.dark .dls-lazy-host {
+    background-color: #1E293B;
 }
 .dls-lazy-host.is-loaded {
-    background-image: none;
-    animation: none;
+    background-color: transparent;
 }
 img.dls-lazy-img {
     opacity: 0;
-    transition: opacity 0.32s ease;
 }
 img.dls-lazy-img.is-loaded {
     opacity: 1;

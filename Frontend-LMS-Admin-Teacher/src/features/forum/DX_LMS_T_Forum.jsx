@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   ChevronDown,
@@ -10,7 +10,6 @@ import {
   MessageSquare,
   MessagesSquare,
   Plus,
-  Search,
   Send,
   X
 } from 'lucide-react';
@@ -21,9 +20,12 @@ import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
 import SearchableSelect from '../../components/SearchableSelect';
+import SearchInput from '../../components/SearchInput';
 import StatusBadge from '../../components/StatusBadge';
 import Pagination, { usePagination } from '../../components/Pagination';
+import ListSkeleton from '../../components/ListSkeleton';
 import ProgressiveImage from '../../components/ProgressiveImage';
+import usePersistentDraft from '../../hooks/usePersistentDraft';
 import showAlert from '../../utils/alert';
 
 const FIELD_CLASS =
@@ -44,17 +46,44 @@ export default function ForumPage() {
   const user = useOutletContext();
   const canParticipate = hasPermission(user, 'forum.participate');
   const canModerate = hasPermission(user, 'forum.moderate');
+  const [forumDraft, setForumDraft] = usePersistentDraft('dls_draft_admin_forum_ui_v1', () => ({
+    selectedKey: '',
+    statusFilter: 'all',
+    composerOpen: false,
+    expanded: null
+  }));
   const [sessions, setSessions] = useState([]);
-  const [selectedKey, setSelectedKey] = useState('');
+  const selectedKey = forumDraft.selectedKey || '';
+  const setSelectedKey = useCallback(
+    (updater) =>
+      setForumDraft((prev) => ({
+        ...prev,
+        selectedKey: typeof updater === 'function' ? updater(prev.selectedKey || '') : updater
+      })),
+    [setForumDraft]
+  );
   const [threads, setThreads] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [composerOpen, setComposerOpen] = useState(false);
+  const statusFilter = forumDraft.statusFilter || 'all';
+  const setStatusFilter = useCallback(
+    (val) => setForumDraft((prev) => ({ ...prev, statusFilter: typeof val === 'function' ? val(prev.statusFilter) : val })),
+    [setForumDraft]
+  );
+  const composerOpen = Boolean(forumDraft.composerOpen);
+  const setComposerOpen = useCallback(
+    (val) => setForumDraft((prev) => ({ ...prev, composerOpen: typeof val === 'function' ? val(prev.composerOpen) : val })),
+    [setForumDraft]
+  );
   const [composerPreview, setComposerPreview] = useState('');
   const [details, setDetails] = useState({});
-  const [expanded, setExpanded] = useState(null);
+  const expanded = forumDraft.expanded ?? null;
+  const setExpanded = useCallback(
+    (val) => setForumDraft((prev) => ({ ...prev, expanded: typeof val === 'function' ? val(prev.expanded) : val })),
+    [setForumDraft]
+  );
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const selectedSession = sessions.find((item) => sessionKey(item) === selectedKey);
@@ -104,8 +133,10 @@ export default function ForumPage() {
       setSelectedKey((current) =>
         next.some((item) => sessionKey(item) === current) ? current : sessionKey(next[0]) || ''
       );
+      if (!next.length) setLoading(false);
       setError('');
     } catch (e) {
+      setLoading(false);
       setError(e.message);
       showAlert.error('Gagal Memuat Sesi Forum', e.message);
     }
@@ -114,6 +145,7 @@ export default function ForumPage() {
   async function loadThreads() {
     if (!selectedSession) {
       setThreads([]);
+      setLoading(false);
       return;
     }
     try {
@@ -127,6 +159,8 @@ export default function ForumPage() {
     } catch (e) {
       setError(e.message);
       showAlert.error('Gagal Memuat Diskusi Forum', e.message);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -146,7 +180,13 @@ export default function ForumPage() {
 
   useEffect(() => {
     loadThreads();
-  }, [selectedKey]);
+  }, [selectedKey, sessions.length]);
+
+  useEffect(() => {
+    if (expanded && selectedSession && !details[expanded]) {
+      loadDetails(expanded);
+    }
+  }, [expanded, selectedSession?.course_code, selectedSession?.session_code]);
 
   useEffect(() => {
     if (!selectedSession) return undefined;
@@ -229,6 +269,7 @@ export default function ForumPage() {
         body.set('sessionCode', String(selectedSession.session_code));
       }
       await api('/forum/management/threads', { method: 'POST', body });
+      window.DLS_REACT_PERSIST?.clearContainer(form);
       form.reset();
       if (composerPreview) {
         URL.revokeObjectURL(composerPreview);
@@ -261,6 +302,7 @@ export default function ForumPage() {
           ? data
           : JSON.stringify({ body: data.get('body') });
       await api(`/forum/threads/${threadId}/replies`, { method: 'POST', body });
+      window.DLS_REACT_PERSIST?.clearContainer(form);
       form.reset();
       showAlert.success('Balasan Terkirim', 'Balasan Anda berhasil ditambahkan ke diskusi.');
       await Promise.all([loadDetails(threadId), loadThreads()]);
@@ -493,16 +535,14 @@ export default function ForumPage() {
                   )}
                 </div>
 
-                <div className="relative mt-4">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari judul, isi diskusi, atau nama pengirim..."
-                    className={`${FIELD_CLASS} pl-9`}
-                  />
-                </div>
+                <SearchInput
+                  wrapperClassName="mt-4"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onClear={() => setSearchQuery('')}
+                  placeholder="Cari judul, isi diskusi, atau nama pengirim..."
+                  className={`${FIELD_CLASS} pl-9`}
+                />
               </div>
 
               {/* Composer Diskusi Baru (Collapsible agar feed tetap lega) */}
@@ -512,9 +552,10 @@ export default function ForumPage() {
                     title="Tulis Topik Diskusi Baru"
                     subtitle="Bagikan pengumuman, panduan belajar, atau buka sesi tanya jawab."
                   >
-                    <form onSubmit={createThread} className="space-y-3">
+                    <form onSubmit={createThread} data-persist-form="true" className="space-y-3">
                       <input
                         name="title"
+                        data-persist-key={`forum-new-title-${selectedKey}`}
                         required
                         minLength="3"
                         maxLength="200"
@@ -523,6 +564,7 @@ export default function ForumPage() {
                       />
                       <textarea
                         name="body"
+                        data-persist-key={`forum-new-body-${selectedKey}`}
                         required
                         maxLength="2000"
                         rows="3"
@@ -594,7 +636,9 @@ export default function ForumPage() {
 
               {/* Daftar Thread */}
               <div id="forum-threads" className="space-y-3.5">
-                {filteredThreads.length ? (
+                {loading || threadPage.listLoading ? (
+                  <ListSkeleton variant="rows" count={4} />
+                ) : filteredThreads.length ? (
                   threadPage.pagedItems.map((thread) => {
                     const isExpanded = expanded === thread.thread_id;
                     const statusMeta = THREAD_STATUS_META[thread.status] || THREAD_STATUS_META.visible;
@@ -779,11 +823,13 @@ export default function ForumPage() {
 
                             {canParticipate && selectedSession.is_open && thread.status === 'visible' ? (
                               <form
+                                data-persist-form="true"
                                 onSubmit={(event) => replyToThread(event, thread.thread_id)}
                                 className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900/50"
                               >
                                 <textarea
                                   name="body"
+                                  data-persist-key={`forum-reply-body-${thread.thread_id}`}
                                   required
                                   maxLength="2000"
                                   rows="2"

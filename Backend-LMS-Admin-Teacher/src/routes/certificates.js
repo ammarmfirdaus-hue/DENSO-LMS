@@ -83,11 +83,17 @@ router.get('/', allowRoles('admin', 'teacher', 'student'), async (req, res, next
       }
       request.input('student_id', sql.BigInt, studentId);
       clauses.push('student_id = @student_id');
-    } else if (req.query.student_id) {
-      const filterStudentId = Number(req.query.student_id);
-      if (Number.isInteger(filterStudentId) && filterStudentId > 0) {
-        request.input('student_id', sql.BigInt, filterStudentId);
-        clauses.push('student_id = @student_id');
+    } else {
+      if (role === 'teacher') {
+        request.input('teacher_npk', sql.VarChar(50), String(req.user?.sub || ''));
+        clauses.push('(issued_by_npk = @teacher_npk OR course_id IN (SELECT course_id FROM dbo.courses WHERE created_by = @teacher_npk OR assigned_trainer_npk = @teacher_npk))');
+      }
+      if (req.query.student_id) {
+        const filterStudentId = Number(req.query.student_id);
+        if (Number.isInteger(filterStudentId) && filterStudentId > 0) {
+          request.input('student_id', sql.BigInt, filterStudentId);
+          clauses.push('student_id = @student_id');
+        }
       }
     }
 
@@ -134,7 +140,7 @@ router.post('/', trustedWriteOrigin, allowRoles('admin', 'teacher'), uploadLimit
     }
 
     const sigCategory = ext === '.pdf' ? 'pdf' : (['.png', '.jpg', '.jpeg', '.webp'].includes(ext) ? 'image' : 'document');
-    if (!(await hasExpectedFileSignature(req.file.path, sigCategory, ext))) {
+    if (!(await hasExpectedFileSignature(req.file.path, ext))) {
       cleanFile(req.file);
       return res.status(400).json({ error: { code: 'INVALID_FILE_SIGNATURE', message: 'Isi file tidak sesuai dengan ekstensi dokumen yang diizinkan.' } });
     }
@@ -173,9 +179,17 @@ router.post('/', trustedWriteOrigin, allowRoles('admin', 'teacher'), uploadLimit
     if (course_id) {
       const courseRes = await pool.request()
         .input('course_id', sql.BigInt, course_id)
-        .query('SELECT course_id, title FROM dbo.courses WHERE course_id = @course_id');
-      if (courseRes.recordset[0]) {
-        courseTitle = courseRes.recordset[0].title;
+        .query('SELECT course_id, title, created_by, assigned_trainer_npk FROM dbo.courses WHERE course_id = @course_id');
+      const courseRow = courseRes.recordset[0];
+      if (String(req.user?.role || '').toLowerCase() === 'teacher') {
+        const actor = String(req.user?.sub || '');
+        if (!courseRow || (String(courseRow.created_by || '') !== actor && String(courseRow.assigned_trainer_npk || '') !== actor)) {
+          cleanFile(req.file);
+          return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak menerbitkan sertifikat untuk course ini.' } });
+        }
+      }
+      if (courseRow) {
+        courseTitle = courseRow.title;
       }
     }
 
@@ -264,14 +278,25 @@ router.get('/:id/file', allowRoles('admin', 'teacher', 'student'), async (req, r
   try {
     const result = await pool.request()
       .input('id', sql.BigInt, certId.data)
-      .query('SELECT student_id, file_path, original_filename, mime_type FROM dbo.student_certificates WHERE certificate_id = @id');
+      .query(`SELECT sc.student_id, sc.course_id, sc.issued_by_npk, sc.file_path, sc.original_filename, sc.mime_type,
+        c.created_by AS course_created_by, c.assigned_trainer_npk AS course_trainer_npk
+        FROM dbo.student_certificates sc
+        LEFT JOIN dbo.courses c ON c.course_id = sc.course_id
+        WHERE sc.certificate_id = @id`);
     const row = result.recordset[0];
     if (!row) {
       return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sertifikat tidak ditemukan.' } });
     }
     const role = String(req.user?.role || '').toLowerCase();
+    const actor = String(req.user?.sub || '');
     if (role === 'student' && Number(row.student_id) !== Number(req.user?.student_id)) {
       return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak mengakses sertifikat ini.' } });
+    }
+    if (role === 'teacher'
+      && String(row.issued_by_npk || '') !== actor
+      && String(row.course_created_by || '') !== actor
+      && String(row.course_trainer_npk || '') !== actor) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak mengakses sertifikat course lain.' } });
     }
     const fullPath = fileOnDisk(row.file_path);
     if (!fullPath || !fs.existsSync(fullPath)) {
@@ -281,6 +306,7 @@ router.get('/:id/file', allowRoles('admin', 'teacher', 'student'), async (req, r
     res.setHeader('Content-Type', row.mime_type || 'application/octet-stream');
     res.setHeader('Content-Disposition', `${disposition}; filename="${sanitizeFilename(row.original_filename)}"`);
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     return res.sendFile(fullPath);
   } catch (err) {

@@ -215,12 +215,12 @@ body.dls-app-shell .fd-h3 {
         font-size: 16px !important;
         font-weight: 700 !important;
         line-height: 1.15 !important;
-        color: #181824 !important;
+        color: #DC2626 !important;
         letter-spacing: -0.02em !important;
     }
 
     html.dark #bottomNavBar a#dlsNavBrand .dls-nav-brand-copy strong {
-        color: #ffffff !important;
+        color: #f87171 !important;
     }
 
     #bottomNavBar a#dlsNavBrand .dls-nav-brand-copy small {
@@ -347,6 +347,67 @@ body.dls-app-shell .fd-h3 {
     }
 }
 
+@media (min-width: 1280px) and (max-width: 1399px) {
+    :root {
+        --lms-right-w: 268px;
+    }
+
+    body.dls-app-shell #dlsRightPanel {
+        padding: 18px 14px 20px 14px !important;
+    }
+
+    body.dls-app-shell main.dls-main {
+        padding-left: 24px !important;
+        padding-right: 24px !important;
+    }
+
+    .dls-workspace-topbar.has-search {
+        padding-right: 300px !important;
+    }
+
+    .dls-workspace-search {
+        width: 224px !important;
+    }
+
+    [data-student-courses] #course-results,
+    [data-student-courses] #dlsCourseCardsSkeleton {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .notification-filter.fd-filter-chip {
+        padding: 6px 10px !important;
+        font-size: 12px !important;
+    }
+
+    .sn-table th,
+    .sn-table td {
+        padding: 10px 7px !important;
+    }
+
+    .sn-eval-list {
+        min-width: 132px !important;
+    }
+}
+
+@media (min-width: 1024px) {
+    .sn-action-btn {
+        min-height: 36px !important;
+        height: 36px !important;
+        padding: 0 12px !important;
+        box-sizing: border-box;
+    }
+
+    .sn-table {
+        min-width: 0 !important;
+        width: 100% !important;
+    }
+}
+
+.dls-riwayat-cta {
+    min-height: 38px;
+    padding: 6px 14px;
+}
+
 /* ==========================================================================
    Mobile & Tablet Layout (< 1024px)
    ========================================================================== */
@@ -430,7 +491,7 @@ body.dls-app-shell .fd-h3 {
     }
 
     #bottomNavBar .dls-nav-item.is-active {
-        background: linear-gradient(90deg, #FEE2E2 0%, #FFF1F2 100%) !important;
+        background: #fff1f1 !important;
         color: #181824 !important;
         font-weight: 600 !important;
         box-shadow: 0 2px 8px -2px rgba(220, 38, 38, 0.16);
@@ -449,7 +510,7 @@ body.dls-app-shell .fd-h3 {
         bottom: 8px;
         width: 4px;
         border-radius: 0 4px 4px 0;
-        background: linear-gradient(180deg, #EF4444 0%, #B91C1C 100%);
+        background: #b51c28;
     }
 
     #bottomNavBar .dls-nav-item.is-active .material-symbols-outlined {
@@ -467,7 +528,7 @@ body.dls-app-shell .fd-h3 {
     height: 20px;
     padding: 0 6px;
     border-radius: 9999px;
-    background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
+    background: #d71920;
     color: #FFFFFF;
     font-size: 11px;
     font-weight: 700;
@@ -563,9 +624,8 @@ html.dark .dls-help-card-btn:hover,
     transform: translateY(-1px);
 }
 
-/* Center Workspace Top Header Row (Desktop) */
+/* Center Workspace Top Header Row (Desktop only; .lg:hidden cards handle mobile) */
 .dls-workspace-topbar {
-    display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
@@ -573,7 +633,50 @@ html.dark .dls-help-card-btn:hover,
     margin-bottom: 20px;
 }
 
+@media (max-width: 1023px) {
+    .dls-workspace-topbar {
+        display: none !important;
+    }
+
+    #topAppBar .dls-header-back {
+        width: 42px !important;
+        height: 42px !important;
+        min-width: 42px !important;
+        min-height: 42px !important;
+    }
+
+    #topAppBar .dls-mobile-brand {
+        min-height: 44px;
+        padding: 4px 6px;
+    }
+
+    .sn-action-btn {
+        min-height: 40px !important;
+        padding: 8px 14px !important;
+    }
+
+    .dls-riwayat-cta {
+        min-height: 42px !important;
+    }
+
+    #studentNotifications button[aria-expanded] {
+        min-width: 42px !important;
+        min-height: 42px !important;
+    }
+
+    .dls-map-ctrl-btn {
+        width: 38px !important;
+        height: 38px !important;
+        min-width: 38px !important;
+        min-height: 38px !important;
+    }
+}
+
 @media (min-width: 1024px) {
+    .dls-workspace-topbar {
+        display: flex;
+    }
+
     .dls-workspace-topbar.has-search {
         padding-right: 330px;
     }
@@ -1590,4 +1693,282 @@ html.dark #chip-container .filter-chip[data-filter="Wajib"]:not(.is-active):not(
     border-color: rgba(249, 115, 22, 0.35) !important;
     background-color: rgba(124, 45, 18, 0.28) !important;
     color: #FDBA74 !important;
+}
+
+@media (max-width: 1023px) {
+    [data-dls-can-scroll-right="true"] {
+        box-shadow: inset -18px 0 14px -14px rgba(15, 23, 42, 0.16);
+    }
+    html.dark [data-dls-can-scroll-right="true"] {
+        box-shadow: inset -18px 0 14px -14px rgba(0, 0, 0, 0.55);
+    }
+}
+
+.dls-mobile-table-hint-pill {
+    position: fixed;
+    z-index: 65;
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: rgba(15, 23, 42, 0.86);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+    opacity: 1;
+    transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.dls-mobile-table-hint-pill.is-fading {
+    opacity: 0;
+    transform: translateX(6px);
+}
+
+/* Student navigation refresh: DENSO red, clear destinations, and a polished raised catalog action. */
+.material-symbols-outlined {
+    font-family: 'Material Symbols Outlined' !important;
+    font-style: normal !important;
+    font-weight: 400 !important;
+    font-feature-settings: 'liga' 1 !important;
+    -webkit-font-feature-settings: 'liga' 1 !important;
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+.dls-nav-icon-center { display: none !important; }
+#bottomNavBar .dls-nav-item,
+#bottomNavBar .dls-mobile-profile-trigger,
+#bottomNavBar .dls-desktop-profile-link {
+    transition: color .18s ease, background-color .18s ease, box-shadow .18s ease, transform .18s ease !important;
+}
+#bottomNavBar .dls-mobile-profile-menu {
+    border-color: #e5eaf0 !important;
+    border-radius: 18px !important;
+    box-shadow: 0 16px 42px rgba(24,36,51,.18) !important;
+}
+#bottomNavBar .dls-mobile-profile-menu:not(.hidden) {
+    animation: dls-profile-dropup-in .2s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes dls-profile-dropup-in {
+    from { opacity: 0; transform: translateY(9px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 1023px) {
+    #bottomNavBar {
+        inset: auto !important;
+        left: 16px !important;
+        right: 16px !important;
+        bottom: calc(24px + env(safe-area-inset-bottom)) !important;
+        width: auto !important;
+        height: 76px !important;
+        align-items: stretch !important;
+        justify-content: space-around !important;
+        gap: 3px !important;
+        padding: 8px 9px !important;
+        overflow: visible !important;
+        border: 1px solid rgba(255,255,255,.94) !important;
+        border-radius: 24px !important;
+        background: rgba(255,255,255,.96) !important;
+        box-shadow: 0 12px 34px rgba(18,37,55,.16), 0 3px 8px rgba(18,37,55,.07) !important;
+        backdrop-filter: blur(20px) saturate(1.2) !important;
+        -webkit-backdrop-filter: blur(20px) saturate(1.2) !important;
+    }
+    html.dark #bottomNavBar {
+        border-color: rgba(51,65,85,.9) !important;
+        background: rgba(15,23,42,.94) !important;
+        box-shadow: 0 10px 34px rgba(0,0,0,.38) !important;
+    }
+    #bottomNavBar > .dls-nav-item,
+    #bottomNavBar > .dls-mobile-profile-trigger {
+        position: relative !important;
+        min-width: 0 !important;
+        min-height: 58px !important;
+        height: 58px !important;
+        flex: 1 1 0 !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 4px !important;
+        padding: 5px 2px !important;
+        border: 0 !important;
+        border-radius: 15px !important;
+        background: transparent !important;
+        color: #667486 !important;
+        text-decoration: none !important;
+        transform: translateY(0) !important;
+    }
+    #bottomNavBar #nav-course { order: 1; }
+    #bottomNavBar #nav-nilai { order: 2; }
+    #bottomNavBar #nav-catalog {
+        order: 3;
+        top: 0 !important;
+        width: 68px !important;
+        max-width: 68px !important;
+        min-height: 64px !important;
+        height: 64px !important;
+        flex: 0 0 68px !important;
+        align-self: flex-start !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        color: #fff !important;
+        transform: none !important;
+    }
+    #bottomNavBar #nav-riwayat { order: 4; }
+    #bottomNavBar #nav-profil { order: 5; }
+    #bottomNavBar #nav-notifikasi { display: none !important; }
+    #bottomNavBar .dls-nav-icon-default { margin: 0 !important; font-size: 21px !important; line-height: 1 !important; }
+    #bottomNavBar .dls-nav-label {
+        display: block !important;
+        max-width: 100% !important;
+        overflow: hidden !important;
+        color: inherit !important;
+        font-size: 9px !important;
+        font-weight: 650 !important;
+        line-height: 1.15 !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+    }
+    #bottomNavBar .dls-profile-nav-badge {
+        position: absolute !important;
+        top: 4px !important;
+        right: calc(50% - 19px) !important;
+        display: grid !important;
+        min-width: 16px !important;
+        height: 16px !important;
+        place-items: center !important;
+        padding: 0 3px !important;
+        border: 2px solid #fff !important;
+        border-radius: 999px !important;
+        background: #b51c28 !important;
+        color: #fff !important;
+        font-size: 8px !important;
+        font-weight: 800 !important;
+        line-height: 1 !important;
+    }
+    html.dark #bottomNavBar .dls-profile-nav-badge { border-color: #0f172a !important; }
+    #bottomNavBar .dls-profile-nav-badge[hidden] { display: none !important; }
+    #bottomNavBar #nav-catalog .dls-nav-icon-default { display: none !important; }
+    #bottomNavBar #nav-catalog .dls-nav-icon-center {
+        position: absolute !important;
+        top: -12px !important;
+        left: 50% !important;
+        display: grid !important;
+        width: 54px !important;
+        height: 54px !important;
+        place-items: center !important;
+        margin: 0 !important;
+        border: 4px solid #fff !important;
+        border-radius: 50% !important;
+        background: #b51c28 !important;
+        box-shadow: 0 5px 12px rgba(168,19,32,.28), 0 1px 0 rgba(255,255,255,.4) inset !important;
+        color: #fff !important;
+        font-size: 27px !important;
+        transform: translateX(-50%);
+        transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+    }
+    html.dark #bottomNavBar #nav-catalog .dls-nav-icon-center { border-color: #0f172a !important; }
+    #bottomNavBar #nav-catalog .dls-nav-label {
+        position: absolute !important;
+        right: 0 !important;
+        bottom: 2px !important;
+        left: 0 !important;
+        text-align: center !important;
+    }
+    #bottomNavBar #nav-course[aria-current="page"],
+    #bottomNavBar #nav-nilai[aria-current="page"],
+    #bottomNavBar #nav-riwayat[aria-current="page"],
+    #bottomNavBar #nav-profil[aria-current="page"],
+    #bottomNavBar .dls-mobile-profile-trigger[aria-current="page"] {
+        background: #fff3f3 !important;
+        color: #a81320 !important;
+    }
+    html.dark #bottomNavBar #nav-course[aria-current="page"],
+    html.dark #bottomNavBar #nav-nilai[aria-current="page"],
+    html.dark #bottomNavBar #nav-riwayat[aria-current="page"],
+    html.dark #bottomNavBar #nav-profil[aria-current="page"],
+    html.dark #bottomNavBar .dls-mobile-profile-trigger[aria-current="page"] {
+        background: rgba(168,19,32,.2) !important;
+        color: #fca5a5 !important;
+    }
+    #bottomNavBar .dls-mobile-profile-trigger[aria-expanded="true"] { background: #fff3f3 !important; color: #a81320 !important; }
+    #bottomNavBar #nav-profil::after {
+        position: absolute;
+        right: 7px;
+        bottom: 12px;
+        color: currentColor;
+        content: 'expand_less';
+        font-family: 'Material Symbols Outlined';
+        font-size: 13px;
+        line-height: 1;
+        transition: transform .2s ease;
+    }
+    #bottomNavBar .dls-mobile-profile-trigger[aria-expanded="true"]::after {
+        transform: rotate(180deg);
+    }
+    #bottomNavBar #nav-catalog[aria-current="page"] .dls-nav-icon-center {
+        background: #8f141e !important;
+        box-shadow: 0 6px 15px rgba(168,19,32,.36), 0 0 0 3px rgba(168,19,32,.1) !important;
+    }
+    #bottomNavBar #nav-catalog:active .dls-nav-icon-center { transform: translateX(-50%) scale(.94); }
+    #bottomNavBar #nav-catalog:hover .dls-nav-icon-center { transform: translate(-50%,-2px); }
+    #bottomNavBar .dls-mobile-profile-menu { bottom: calc(100% + 13px) !important; right: 0 !important; }
+    .dls-main, .dls-main-sub { padding-bottom: calc(104px + env(safe-area-inset-bottom)) !important; }
+}
+@media (max-width: 380px) {
+    #bottomNavBar { inset-inline: 9px !important; padding-inline: 5px !important; gap: 1px !important; }
+    #bottomNavBar #nav-catalog { width: 58px !important; flex-basis: 58px !important; }
+    #bottomNavBar .dls-nav-label { font-size: 8px !important; }
+}
+@media (min-width: 1024px) {
+    #bottomNavBar {
+        padding: 25px 15px 18px !important;
+        gap: 7px !important;
+        border-right: 1px solid #e5eaf0 !important;
+        background: #fff !important;
+        box-shadow: 8px 0 28px rgba(22,39,58,.045) !important;
+    }
+    html.dark #bottomNavBar {
+        border-color: #1e293b !important;
+        background: #0f172a !important;
+        box-shadow: 8px 0 30px rgba(0,0,0,.24) !important;
+    }
+    #bottomNavBar .dls-nav-item,
+    #bottomNavBar .dls-desktop-profile-link {
+        position: relative !important;
+        min-height: 48px !important;
+        flex: 0 0 48px !important;
+        gap: 12px !important;
+        padding: 0 13px !important;
+        border-radius: 13px !important;
+        color: #5f6f80 !important;
+        text-decoration: none !important;
+    }
+    #bottomNavBar .dls-nav-item:hover,
+    #bottomNavBar .dls-desktop-profile-link:hover {
+        background: #f7f8fa !important;
+        color: #a81320 !important;
+        transform: translateX(2px) !important;
+    }
+    #bottomNavBar .dls-nav-item[aria-current="page"],
+    #bottomNavBar .dls-desktop-profile-link[aria-current="page"] {
+        background: #fff1f1 !important;
+        color: #a81320 !important;
+        box-shadow: inset 3px 0 0 #b51c28 !important;
+    }
+    html.dark #bottomNavBar .dls-nav-item:hover,
+    html.dark #bottomNavBar .dls-desktop-profile-link:hover { background: #172335 !important; color: #fca5a5 !important; }
+    html.dark #bottomNavBar .dls-nav-item[aria-current="page"],
+    html.dark #bottomNavBar .dls-desktop-profile-link[aria-current="page"] { background: rgba(168,19,32,.18) !important; color: #fca5a5 !important; }
+    #bottomNavBar .dls-nav-icon-center { display: none !important; }
+    #bottomNavBar .dls-nav-label { font-weight: 650 !important; }
+    #bottomNavBar .dls-sidebar-brand-row { margin-bottom: 10px !important; padding-bottom: 17px !important; border-bottom: 1px solid #edf0f4; }
+    html.dark #bottomNavBar .dls-sidebar-brand-row { border-color: #263449; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #bottomNavBar *, #studentMobileProfileDropup { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { api, resolveCourseThumbnailUrl } from '../../api/client';
 import ListFilterBar from '../../components/ListFilterBar';
+import ListSkeleton from '../../components/ListSkeleton';
 import Pagination, { usePagination } from '../../components/Pagination';
 import PageHeader from '../../components/PageHeader';
 import StatCard from '../../components/StatCard';
@@ -53,6 +54,7 @@ export default function CoursesPage() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [courseSearch, setCourseSearch] = useState('');
+  const [, setSearchParams] = useSearchParams();
   const [category, setCategory] = useQueryParamState('category', 'all');
   const [reviewStatusFilter, setReviewStatusFilter] = useQueryParamState('reviewStatus', 'all');
   const [coverFile, setCoverFile] = useState(null);
@@ -369,7 +371,7 @@ export default function CoursesPage() {
         </div>
 
         {/* Quick Filter Tabs Status Review & Publikasi */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center gap-1.5 overflow-x-auto pb-1 hide-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
           {[
             { id: 'all', label: 'Semua', count: reviewCounts.all },
             { id: 'published', label: 'Dipublikasikan', count: reviewCounts.published },
@@ -385,7 +387,7 @@ export default function CoursesPage() {
                 type="button"
                 data-dls-action-ignore="true"
                 onClick={() => setReviewStatusFilter(tab.id)}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:min-h-0 sm:px-2.5 sm:py-1.5 ${
                   active
                     ? 'bg-primary text-white shadow-sm'
                     : 'border border-outline/50 bg-surface-lowest text-on-surface hover:border-outline dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
@@ -411,6 +413,19 @@ export default function CoursesPage() {
           filter={category === 'Pilihan' ? 'Opsional' : category}
           onFilter={setCategory}
           label="Filter kategori"
+          hasActiveFilters={Boolean(courseSearch) || category !== 'all' || reviewStatusFilter !== 'all'}
+          onReset={() => {
+            setCourseSearch('');
+            setSearchParams(
+              (prev) => {
+                const next = new URLSearchParams(prev);
+                next.delete('category');
+                next.delete('reviewStatus');
+                return next;
+              },
+              { replace: true }
+            );
+          }}
           options={[
             { value: 'all', label: 'Semua Kategori' },
             { value: 'Wajib', label: 'Mandatory (Wajib)' },
@@ -418,7 +433,9 @@ export default function CoursesPage() {
           ]}
         />
 
-        {filteredCourses.length ? (
+        {loading || coursePage.listLoading ? (
+          <ListSkeleton variant="cards" count={6} />
+        ) : filteredCourses.length ? (
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {coursePage.pagedItems.map((course) => (
               <article

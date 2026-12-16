@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, ArrowRight, CheckCircle2, Clock, Database, Download, ShieldCheck, Trash2 } from 'lucide-react';
+import { Archive, ArrowRight, CheckCircle2, Clock, Database, Download, Trash2 } from 'lucide-react';
 import { fetchApi } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
@@ -204,15 +204,6 @@ export default function BackupPage() {
                 </span>
               </span>
             </label>
-          </div>
-
-          <div className="mt-4 rounded-xl border border-emerald-200/70 bg-emerald-50/70 p-3 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
-            <div className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>
-                File backup dibuat langsung saat Anda menekan tombol unduh dan tidak ditinggalkan di server.
-              </span>
-            </div>
           </div>
 
           <Button

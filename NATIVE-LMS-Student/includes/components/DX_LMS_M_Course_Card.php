@@ -21,10 +21,11 @@ $cModulesCount = (string) ($c['modules_count'] ?? 0);
 $cCategory = (string) ($c['category'] ?? 'Course');
 $cFilters = is_array($c['filters'] ?? null) ? $c['filters'] : [];
 $cThumb = (string) ($c['thumbnail'] ?? '');
-$enrolledRef = $c['enrolled_at'] ?? ($c['created_at'] ?? null);
-$enrolledTs = $enrolledRef ? strtotime((string) $enrolledRef . ' UTC') : false;
-$enrolledAgeSec = $enrolledTs !== false ? (time() - $enrolledTs) : null;
-$isNewlyEnrolled = $hasAccess && $cStatus === 'belum_dimulai' && $enrolledAgeSec !== null && $enrolledAgeSec <= (12 * 3600);
+$hasOpened = !empty($c['opened_at']);
+$isNewlyEnrolled = $hasAccess
+    && $cStatus === 'belum_dimulai'
+    && !$hasOpened
+    && (!empty($c['is_live']) || !empty($c['is_new']));
 ?>
 <article class="course-card dls-react-course-card flex flex-col h-full overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-[#334155] dark:bg-[#171E29]"
          data-course-status="<?= e($cStatus) ?>"

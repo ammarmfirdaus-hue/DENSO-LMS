@@ -107,11 +107,9 @@ $active_tab = 'profil'; ?>
                         ) ?></p>
                     </div>
                     <div>
-                        <p class="text-[11px] uppercase font-bold text-on-surface-variant tracking-wider mb-1">DIVISI / SEKSI</p>
-                        <p class="font-body-md text-on-surface font-semibold truncate" title="<?= e(
-                            $profile['division'] ?? '-',
-                        ) ?> / <?= e($profile['section'] ?? '-') ?>">
-                            <?= e($profile['division'] ?? '-') ?> / <?= e($profile['section'] ?? '-') ?>
+                        <p class="text-[11px] uppercase font-bold text-on-surface-variant tracking-wider mb-1">JABATAN / POSISI</p>
+                        <p class="font-body-md text-on-surface font-semibold truncate" title="<?= e($profile['position'] ?? '-') ?>">
+                            <?= e($profile['position'] ?? '-') ?>
                         </p>
                     </div>
                 </div>

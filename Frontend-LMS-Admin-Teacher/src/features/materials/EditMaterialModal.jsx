@@ -22,15 +22,13 @@ const FIELD_CLASS =
  */
 export default function EditMaterialModal({ submission, onClose, onSuccess }) {
   const initialType = submission?.material_type === 'pdf' ? 'document' : (submission?.material_type || 'text');
-  const [type, setType] = useState(
-    ['text', 'video', 'document'].includes(initialType) ? initialType : 'document'
-  );
+  const defaultType = ['text', 'video', 'document'].includes(initialType) ? initialType : 'document';
   const isInitialUrl = Boolean(
     submission?.content && /^https?:\/\//i.test(submission.content.trim())
   );
-  const [videoSource, setVideoSource] = useState(
-    isInitialUrl ? 'youtube' : submission?.file_path ? 'file' : 'youtube'
-  );
+  const defaultVideoSource = isInitialUrl ? 'youtube' : submission?.file_path ? 'file' : 'youtube';
+  const [type, setType] = useState(defaultType);
+  const [videoSource, setVideoSource] = useState(defaultVideoSource);
   const [htmlContent, setHtmlContent] = useState(submission?.content || '');
   const [urlInput, setUrlInput] = useState(submission?.content || '');
   const [selectedFile, setSelectedFile] = useState(null);
@@ -130,6 +128,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
       className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
       role="dialog"
       aria-modal="true"
+      data-no-persist="true"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

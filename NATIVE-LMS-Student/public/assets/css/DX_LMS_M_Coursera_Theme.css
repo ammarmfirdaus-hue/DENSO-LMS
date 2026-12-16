@@ -94,11 +94,12 @@ html.dark #topAppBar {
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
+    gap: 12px !important;
     width: 100% !important;
     max-width: none !important;
     height: 68px !important;
     box-sizing: border-box !important;
-    padding-inline: clamp(24px, 4vw, 56px) !important;
+    padding-inline: clamp(14px, 3.5vw, 56px) !important;
     position: relative !important;
 }
 
@@ -106,25 +107,30 @@ html.dark #topAppBar {
 .dls-header-context {
     display: flex !important;
     align-items: center !important;
-    gap: 12px !important;
+    gap: 10px !important;
+    flex: 1 1 0% !important;
     min-width: 0 !important;
-    flex-shrink: 0 !important;
+    overflow: hidden !important;
 }
 .dls-header-title-group {
     display: flex !important;
     align-items: center !important;
+    flex: 1 1 0% !important;
     min-width: 0 !important;
+    overflow: hidden !important;
 }
 .dls-header-eyebrow { display: none !important; }
 .dls-header-title {
-    font-size: 17px !important;
+    display: block !important;
+    max-width: 100% !important;
+    font-size: clamp(14px, 2.5vw, 17px) !important;
     font-weight: 700 !important;
     letter-spacing: -.02em !important;
     color: var(--crs-text) !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
-    line-height: 1.2 !important;
+    line-height: 1.25 !important;
 }
 html.dark .dls-header-title { color: var(--crs-text) !important; }
 
@@ -137,14 +143,26 @@ html.dark .dls-header-title { color: var(--crs-text) !important; }
     transform: translate(-50%, -50%) !important;
     display: flex !important;
     align-items: center !important;
+    justify-content: center !important;
     gap: 8px !important;
+    width: max-content !important;
     color: var(--crs-text) !important;
     text-decoration: none !important;
     font-size: 14px !important;
     font-weight: 800 !important;
     letter-spacing: -.03em !important;
-    max-width: calc(100% - 108px) !important;
+    max-width: calc(100% - 116px) !important;
+    margin: 0 !important;
     transition: opacity var(--crs-dur) !important;
+}
+html:not(.dark) #topAppBar .dls-mobile-brand img.hidden {
+    display: none !important;
+}
+html.dark #topAppBar .dls-mobile-brand img.dark\:hidden {
+    display: none !important;
+}
+html.dark #topAppBar .dls-mobile-brand img.dark\:block {
+    display: block !important;
 }
 .dls-mobile-brand:hover,
 #topAppBar a.dls-mobile-brand:hover {
@@ -161,10 +179,8 @@ html.dark .dls-header-title { color: var(--crs-text) !important; }
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
-    color: var(--crs-text) !important;
 }
-html.dark .dls-mobile-brand,
-html.dark .dls-mobile-brand span { color: var(--crs-text) !important; }
+html.dark .dls-mobile-brand { color: var(--crs-text) !important; }
 
 @media (min-width: 1024px) {
     .dls-mobile-brand { display: none !important; }
@@ -175,6 +191,7 @@ html.dark .dls-mobile-brand span { color: var(--crs-text) !important; }
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
+    flex-shrink: 0 !important;
     width: 38px !important;
     height: 38px !important;
     border-radius: 12px !important;
@@ -658,23 +675,10 @@ html.dark ::-webkit-scrollbar-thumb:hover { background: #3a5570; }
 ::selection { background: #d6e9ff; color: var(--crs-text); }
 html.dark ::selection { background: #1a3a60; color: var(--crs-text); }
 
-/* ============================================================
-   MICRO-ANIMATIONS (fade-up per section)
-   ============================================================ */
-@keyframes crs-fade-up {
-    from { opacity: 0; transform: translateY(12px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
+/* Entrance animations disabled so header, navigation, and sections render immediately without extra CPU/GPU overhead. */
 .dls-main > section,
 .dls-main > div,
-.dls-main-sub > section { animation: crs-fade-up .3s var(--crs-ease) both; }
-.dls-main > *:nth-child(2) { animation-delay: .04s; }
-.dls-main > *:nth-child(3) { animation-delay: .08s; }
-.dls-main > *:nth-child(4) { animation-delay: .12s; }
-.dls-main > *:nth-child(5) { animation-delay: .16s; }
-@media (prefers-reduced-motion: reduce) {
-    .dls-main > section, .dls-main > div, .dls-main-sub > section { animation: none !important; }
-}
+.dls-main-sub > section { animation: none; }
 /* Desktop navigation toggle and persisted compact sidebar state. */
 .dls-desktop-sidebar-toggle {
     display: none;
@@ -777,10 +781,16 @@ html.dark ::selection { background: #1a3a60; color: var(--crs-text); }
         right: 12px !important;
         left: auto !important;
     }
-    #bottomNavBar.dls-sidebar-hover-expand .dls-nav-brand-copy { display: flex !important; }
+    #bottomNavBar.dls-sidebar-hover-expand a#dlsNavBrand .dls-nav-brand-copy,
+    #bottomNavBar:not(.dls-sidebar-collapsed) a#dlsNavBrand .dls-nav-brand-copy {
+        display: flex !important;
+        width: auto !important;
+        overflow: visible !important;
+    }
     #bottomNavBar.dls-sidebar-hover-expand > .dls-nav-section-label { display: block !important; }
     #bottomNavBar.dls-sidebar-hover-expand #dlsSidebarCollapseBtn { display: flex !important; }
-    #bottomNavBar.dls-sidebar-hover-expand > .dls-nav-brand { justify-content: flex-start; gap: 11px; padding-inline: 12px; }
+    #bottomNavBar.dls-sidebar-hover-expand .dls-sidebar-brand-row,
+    #bottomNavBar.dls-sidebar-hover-expand > .dls-nav-brand { justify-content: flex-start; gap: 11px; padding-inline: 4px; }
     #bottomNavBar.dls-sidebar-hover-expand a { justify-content: flex-start !important; padding-inline: 13px !important; }
     #bottomNavBar.dls-sidebar-hover-expand > div.hidden.lg\:block > button { justify-content: flex-start; padding-inline: 8px; }
     .dls-main.dls-main-sidebar-mini,

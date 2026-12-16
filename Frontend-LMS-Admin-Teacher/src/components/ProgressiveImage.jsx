@@ -3,6 +3,42 @@ import { useEffect, useRef, useState } from 'react';
 const MAX_CONCURRENT = 2;
 const STAGGER_MS = 90;
 const SLOT_TIMEOUT_MS = 10000;
+const SESSION_CACHE_KEY = 'dls_admin_img_loaded_v1';
+const MAX_TRACKED_URLS = 400;
+
+const loadedImageUrls = new Set();
+try {
+  const saved = sessionStorage.getItem(SESSION_CACHE_KEY);
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    if (Array.isArray(parsed)) {
+      for (const url of parsed) {
+        if (typeof url === 'string' && url) loadedImageUrls.add(url);
+      }
+    }
+  }
+} catch {
+  // Abaikan jika sessionStorage dibatasi
+}
+
+function isImageCached(url) {
+  return typeof url === 'string' && url.length > 0 && loadedImageUrls.has(url);
+}
+
+function markImageCached(url) {
+  if (typeof url !== 'string' || !url || url.startsWith('blob:') || url.startsWith('data:')) return;
+  if (loadedImageUrls.has(url)) return;
+  if (loadedImageUrls.size >= MAX_TRACKED_URLS) {
+    const first = loadedImageUrls.values().next().value;
+    if (first) loadedImageUrls.delete(first);
+  }
+  loadedImageUrls.add(url);
+  try {
+    sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify([...loadedImageUrls]));
+  } catch {
+    // Abaikan kuota penuh
+  }
+}
 
 let activeLoads = 0;
 let lastDispatchAt = 0;
@@ -84,20 +120,28 @@ export default function ProgressiveImage({
   const hostRef = useRef(null);
   const imgRef = useRef(null);
   const jobRef = useRef(null);
-  const [inView, setInView] = useState(Boolean(priority));
-  const [allowedSrc, setAllowedSrc] = useState(priority ? src : '');
-  const [loaded, setLoaded] = useState(false);
+  const initiallyCached = Boolean(priority || isImageCached(src));
+  const [inView, setInView] = useState(initiallyCached);
+  const [allowedSrc, setAllowedSrc] = useState(initiallyCached ? src : '');
+  const [loaded, setLoaded] = useState(() => isImageCached(src));
 
-  // Reset saat src berubah
+  // Reset hanya jika src berubah ke URL yang belum ada di cache sesi
   useEffect(() => {
-    setLoaded(false);
-    setAllowedSrc(priority ? src : '');
-    if (priority) setInView(true);
+    const cached = isImageCached(src);
+    const immediate = Boolean(priority || cached);
+    setLoaded(cached);
+    setAllowedSrc(immediate ? src : '');
+    setInView(immediate);
   }, [src, priority]);
 
-  // Amati kapan elemen masuk dekat viewport (80px margin)
+  // Amati kapan elemen masuk dekat viewport (80px margin) untuk gambar baru
   useEffect(() => {
     if (priority || inView || !src) return undefined;
+    if (isImageCached(src)) {
+      setInView(true);
+      setAllowedSrc(src);
+      return undefined;
+    }
     const node = hostRef.current;
     if (!node) return undefined;
     if (typeof IntersectionObserver === 'undefined') {
@@ -120,10 +164,10 @@ export default function ProgressiveImage({
     return () => observer.disconnect();
   }, [priority, inView, src]);
 
-  // Masukkan ke antrean pemuatan bertahap setelah masuk viewport
+  // Masukkan ke antrean pemuatan bertahap hanya jika gambar belum pernah dimuat
   useEffect(() => {
     if (!src || !inView) return undefined;
-    if (priority) {
+    if (priority || isImageCached(src)) {
       setAllowedSrc(src);
       return undefined;
     }
@@ -142,12 +186,14 @@ export default function ProgressiveImage({
     if (!allowedSrc) return;
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
+      markImageCached(allowedSrc);
       setLoaded(true);
       jobRef.current?.done();
     }
   }, [allowedSrc]);
 
   function handleLoad(event) {
+    markImageCached(allowedSrc || src);
     setLoaded(true);
     jobRef.current?.done();
     onLoad?.(event);
@@ -155,6 +201,7 @@ export default function ProgressiveImage({
 
   function handleError(event) {
     jobRef.current?.done();
+    setLoaded(true);
     onError?.(event);
   }
 

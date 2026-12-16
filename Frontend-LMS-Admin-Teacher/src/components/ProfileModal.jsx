@@ -252,6 +252,7 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
       role="dialog"
       aria-modal="true"
       aria-label="Edit Profil Akun"
+      data-no-persist="true"
       className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={(e) => {
         if (!requiredMode && e.target === e.currentTarget) onClose?.();

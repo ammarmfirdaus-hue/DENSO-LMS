@@ -24,24 +24,322 @@ $all_sessions_completed = $all_sessions_completed ?? false;
 
 
         .animate-fade-in-up {
-            animation: fadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: none;
         }
 
-        @keyframes fadeInUp {
-            0% {
-                opacity: 0;
-                transform: translateY(20px);
+        /* Course material list redesign */
+        body.dls-course-detail-page .dls-course-materials {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            align-items: start;
+            gap: 16px;
+        }
+        body.dls-course-detail-page .dls-course-material-heading {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 4px 2px 2px;
+        }
+        body.dls-course-detail-page .dls-course-material-heading h2 {
+            margin: 4px 0 0;
+            color: #17212e;
+            font-size: clamp(20px, 2vw, 27px);
+            font-weight: 750;
+            line-height: 1.2;
+            letter-spacing: -.035em;
+        }
+        body.dls-course-detail-page .dls-course-material-heading p {
+            margin: 6px 0 0;
+            color: #647184;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        body.dls-course-detail-page .dls-course-session-count {
+            display: inline-flex;
+            min-height: 38px;
+            flex: 0 0 auto;
+            align-items: center;
+            gap: 7px;
+            padding: 0 12px;
+            border: 1px solid #e5e9ef;
+            border-radius: 999px;
+            background: #fff;
+            color: #3b4756;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        body.dls-course-detail-page .dls-course-session-count .material-symbols-outlined { color: #c91f2a; font-size: 17px; }
+        body.dls-course-detail-page .dls-course-material-search {
+            grid-column: 1 / -1;
+            position: sticky;
+            top: 122px;
+            z-index: 20;
+            padding: 3px 0 8px;
+            background: #f7f8fa;
+        }
+        body.dls-course-detail-page .dls-course-material-search input {
+            min-height: 48px;
+            border: 1px solid #dfe3e8;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 3px 12px rgb(18 28 45 / 5%);
+        }
+        body.dls-course-detail-page .course-session-card {
+            min-width: 0;
+            padding: 16px;
+            border: 1px solid #e4e8ed;
+            border-radius: 18px;
+            background: #fff;
+            box-shadow: 0 5px 18px rgb(20 30 45 / 5%);
+            transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+        }
+        body.dls-course-detail-page .course-session-card:hover {
+            border-color: #d3d9e0;
+            box-shadow: 0 9px 24px rgb(20 30 45 / 8%);
+            transform: translateY(-1px);
+        }
+        body.dls-course-detail-page .dls-course-session-head {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: start;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        body.dls-course-detail-page .dls-course-session-title {
+            margin-top: 7px;
+            color: #1d2733;
+            font-size: 16px;
+            font-weight: 750;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+        }
+        body.dls-course-detail-page .dls-course-session-kicker {
+            display: inline-flex;
+            min-height: 27px;
+            align-items: center;
+            padding: 0 10px;
+            border-radius: 8px;
+            background: #f1f3f6;
+            color: #344154;
+            font-size: 11px;
+            font-weight: 750;
+            letter-spacing: .04em;
+        }
+        body.dls-course-detail-page .dls-course-material-list {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            padding: 7px;
+            overflow: visible;
+            border: 1px solid #edf0f3;
+            border-radius: 15px;
+            background: #f8f9fb;
+        }
+        body.dls-course-detail-page .dls-course-material-list .fd-list-row {
+            display: flex;
+            min-width: 0;
+            min-height: 68px;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 11px;
+            border: 1px solid transparent;
+            border-radius: 11px;
+            background: #fff;
+            color: inherit;
+            text-decoration: none;
+            transition: border-color .16s ease, background .16s ease, transform .16s ease;
+        }
+        body.dls-course-detail-page .dls-course-material-list a.fd-list-row:hover,
+        body.dls-course-detail-page .dls-course-material-list a.fd-list-row:focus-visible {
+            border-color: #f0b8bc;
+            background: #fffafa;
+            outline: none;
+            transform: translateX(2px);
+        }
+        body.dls-course-detail-page .dls-course-material-list .fd-list-row.is-selected {
+            border-color: #f2c9cc;
+            background: #fff8f8;
+        }
+        body.dls-course-detail-page .dls-course-material-list .fd-list-row[aria-disabled="true"] {
+            background: #f1f3f5;
+            opacity: .68;
+        }
+        body.dls-course-detail-page .dls-course-material-list .fd-list-thumb {
+            display: flex;
+            width: 42px;
+            height: 42px;
+            flex: 0 0 42px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+        }
+        body.dls-course-detail-page .dls-course-material-list .fd-list-row > .flex-1 {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        body.dls-course-detail-page .dls-course-material-list .fd-list-row p:first-child {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+        body.dls-course-detail-page .dls-course-material-list .fd-chip {
+            max-width: 132px;
+            white-space: normal;
+            text-align: center;
+            line-height: 1.25;
+        }
+        body.dls-course-detail-page #paginationContainer {
+            grid-column: 1 / -1;
+            width: 100%;
+        }
+        @media (min-width: 900px) {
+            body.dls-course-detail-page .dls-course-materials {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 18px;
             }
+            body.dls-course-detail-page .course-session-card { padding: 20px; }
+        }
+        @media (max-width: 520px) {
+            body.dls-course-detail-page .dls-course-materials { gap: 13px; }
+            body.dls-course-detail-page .dls-course-material-search { top: 62px; }
+            body.dls-course-detail-page .course-session-card { padding: 13px; border-radius: 16px; }
+            body.dls-course-detail-page .dls-course-session-head { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+            body.dls-course-detail-page .dls-course-session-head > .fd-chip { justify-self: start; }
+            body.dls-course-detail-page .dls-course-session-title { font-size: 15px; }
+            body.dls-course-detail-page .dls-course-material-list { padding: 5px; gap: 5px; }
+            body.dls-course-detail-page .dls-course-material-list .fd-list-row { min-height: 64px; gap: 9px; padding: 9px; }
+            body.dls-course-detail-page .dls-course-material-list .fd-list-thumb { width: 38px; height: 38px; flex-basis: 38px; border-radius: 11px; }
+            body.dls-course-detail-page .dls-course-material-list .fd-chip { max-width: 88px; font-size: 10px; }
+            body.dls-course-detail-page .dls-course-material-heading { align-items: flex-start; }
+            body.dls-course-detail-page .dls-course-material-heading p { max-width: 34ch; }
+            body.dls-course-detail-page .dls-course-session-count { min-height: 32px; padding: 0 9px; font-size: 11px; }
+        }
 
-            100% {
-                opacity: 1;
-                transform: translateY(0);
+        /* Page level polish: clear rhythm, readable content width, calmer controls */
+        body.dls-course-detail-page main.dls-main {
+            gap: 18px;
+            padding-bottom: max(28px, env(safe-area-inset-bottom));
+        }
+        body.dls-course-detail-page main.dls-main > .dls-course-summary,
+        body.dls-course-detail-page main.dls-main > .dls-course-tabs,
+        body.dls-course-detail-page main.dls-main > [data-dls-content-skeleton] {
+            margin-top: 0 !important;
+        }
+        body.dls-course-detail-page .dls-course-hero,
+        body.dls-course-detail-page .dls-course-summary,
+        body.dls-course-detail-page .dls-course-tabs,
+        body.dls-course-detail-page [data-dls-content-skeleton],
+        body.dls-course-detail-page [data-dls-content-target] {
+            width: 100%;
+            max-width: 1440px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        body.dls-course-detail-page .dls-course-hero {
+            min-height: 250px;
+            border: 1px solid rgb(15 23 42 / 7%);
+            border-radius: 22px;
+            box-shadow: 0 12px 30px rgb(15 23 42 / 10%);
+        }
+        body.dls-course-detail-page .dls-course-hero-overlay {
+            background: linear-gradient(90deg, rgb(9 14 22 / 82%) 0%, rgb(9 14 22 / 52%) 56%, rgb(9 14 22 / 10%) 100%),
+                        linear-gradient(0deg, rgb(9 14 22 / 34%), transparent 72%);
+        }
+        body.dls-course-detail-page .dls-course-summary {
+            gap: 16px;
+            border: 1px solid #e7ebf0;
+            border-radius: 18px;
+            box-shadow: 0 4px 16px rgb(15 23 42 / 4%);
+        }
+        body.dls-course-detail-page .dls-course-summary .fd-body {
+            max-width: 92ch;
+            color: #4b5563;
+            line-height: 1.7;
+        }
+        body.dls-course-detail-page .dls-course-tabs {
+            top: 66px;
+            z-index: 32;
+            padding: 5px;
+            border: 1px solid #e3e7ed;
+            background: rgb(247 248 250 / 94%);
+            box-shadow: 0 6px 18px rgb(15 23 42 / 7%);
+            backdrop-filter: blur(14px);
+        }
+        body.dls-course-detail-page .dls-course-tab {
+            min-height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 650;
+        }
+        body.dls-course-detail-page .dls-course-tab.is-active {
+            background: #c91f2a;
+            box-shadow: 0 3px 9px rgb(201 31 42 / 22%);
+        }
+        body.dls-course-detail-page .dls-course-tab:focus-visible {
+            outline: 3px solid rgb(201 31 42 / 32%);
+            outline-offset: 2px;
+        }
+        body.dls-course-detail-page .dls-course-material-search {
+            position: relative;
+            top: auto;
+            z-index: 1;
+            padding: 0 0 2px;
+            background: transparent;
+        }
+        body.dls-course-detail-page .dls-course-material-search input {
+            padding-top: 13px;
+            padding-bottom: 13px;
+            color: #202a36;
+            font-size: 14px;
+        }
+        body.dls-course-detail-page .dls-course-material-search input::placeholder { color: #8993a1; }
+        body.dls-course-detail-page .dls-course-material-search:focus-within input {
+            border-color: #d94b54;
+            box-shadow: 0 0 0 3px rgb(201 31 42 / 11%);
+            outline: none;
+        }
+        body.dls-course-detail-page .course-session-card { box-shadow: 0 4px 16px rgb(15 23 42 / 4%); }
+        body.dls-course-detail-page .dls-course-material-list .fd-list-row p:first-child {
+            color: #222d3a;
+            font-size: 14px;
+            font-weight: 650;
+            line-height: 1.45;
+        }
+        body.dls-course-detail-page .dls-course-material-list .fd-list-row p:nth-child(2) {
+            color: #687385;
+            line-height: 1.45;
+        }
+        body.dls-course-detail-page .dls-course-material-list .fd-list-row:focus-visible {
+            outline: 3px solid rgb(201 31 42 / 25%);
+            outline-offset: 1px;
+        }
+        @media (min-width: 1024px) {
+            body.dls-course-detail-page main.dls-main { gap: 20px; }
+            body.dls-course-detail-page .dls-course-hero { min-height: 300px; }
+        }
+        @media (max-width: 640px) {
+            body.dls-course-detail-page main.dls-main { gap: 12px; }
+            body.dls-course-detail-page .dls-course-hero {
+                min-height: 220px;
+                border-radius: 16px;
+            }
+            body.dls-course-detail-page .dls-course-tabs {
+                top: 60px;
+                border-radius: 15px;
+            }
+            body.dls-course-detail-page .dls-course-tab {
+                min-height: 40px;
+                padding-left: 8px;
+                padding-right: 8px;
+                font-size: 13px;
             }
         }
     </style>
 </head>
 
-<body class="dls-app-shell bg-surface text-on-surface antialiased min-h-screen flex flex-col pt-safe pb-[80px]">
+<body class="dls-app-shell dls-course-detail-page bg-surface text-on-surface antialiased min-h-screen flex flex-col pt-safe pb-[80px]">
     <!-- TopAppBar Shared Component -->
     <?php
     $header_title = 'Detail Course';
@@ -104,11 +402,6 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                     <span class="material-symbols-outlined text-[16px]">sell</span> Tags:
                 </span>
                 <?php foreach ($course['filters'] as $tag): ?>
-                <a href="?route=/student/courses/filters&filter=<?= urlencode(
-                    $tag,
-                ) ?>" class="mt-2 px-3 py-1 bg-[#F5F5F5] text-[#525252] hover:bg-[#DC2626] hover:text-white transition-colors duration-200 text-[12px] font-medium rounded-full cursor-pointer flex items-center">
-                    <?= e($tag) ?>
-                </a>
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>
@@ -148,28 +441,48 @@ $all_sessions_completed = $all_sessions_completed ?? false;
             </nav>
         </div>
 
+        <!-- List-Only Static Loading Skeleton (Hero, Deskripsi, Tags & Tabs tetap langsung tampil) -->
+        <div data-dls-content-skeleton aria-hidden="true" class="grid grid-cols-1 gap-3 mt-4 pb-8">
+            <?php for ($sk = 0; $sk < 3; $sk++): ?>
+            <div class="rounded-xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 space-y-2.5">
+                <div class="dls-skel-box h-4 w-1/3"></div>
+                <div class="dls-skel-box h-3.5 w-3/4"></div>
+                <div class="dls-skel-box h-3 w-1/2"></div>
+            </div>
+            <?php endfor; ?>
+        </div>
+
+        <div data-dls-content-target>
         <?php if ($tab === 'materi'): ?>
         <!-- Content Area: Materi (FoodDash 64px List Rows Inside Session Cards) -->
-        <div class="p-[18px] flex flex-col gap-[18px] mt-[6px]">
-            <div class="flex flex-col gap-[18px]">
+        <div class="p-[14px] sm:p-[22px] mt-[6px]">
+            <div class="dls-course-materials">
                 <?php if (!empty($course['sessions'])): ?>
-                <label class="relative block"><span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[#737373]" style="font-size:20px;">search</span><input id="courseMaterialSearch" type="search" class="fd-input fd-search-input w-full rounded-full pl-11 pr-4" placeholder="Cari sesi atau materi..." aria-label="Cari sesi dan materi"></label>
+                <div class="dls-course-material-heading">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-[.14em] text-[#C91F2A]">Rencana belajar</span>
+                        <h2>Materi course</h2>
+                        <p>Pilih materi untuk melanjutkan pembelajaran. Progres tersimpan pada setiap sesi.</p>
+                    </div>
+                    <span class="dls-course-session-count"><span class="material-symbols-outlined">view_module</span><?= count($course['sessions']) ?> sesi</span>
+                </div>
+                <label class="dls-course-material-search block"><span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[#737373]" style="font-size:20px;">search</span><input id="courseMaterialSearch" type="search" class="fd-input fd-search-input w-full pl-11 pr-4" placeholder="Cari sesi atau materi..." aria-label="Cari sesi dan materi"></label>
                 <?php foreach ($course['sessions'] as $index => $session):
                     $sessCat = (string) ($session['session_category'] ?? 'modul');
                     $isPretestSess = $sessCat === 'pretest';
                     $isPosttestSess = $sessCat === 'posttest';
                     $sessQuiz = is_array($session['session_quiz'] ?? null) ? $session['session_quiz'] : null;
                 ?>
-                <div class="course-session-card fd-card bg-white rounded-[12px] p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)]">
-                    <div class="flex justify-between items-start mb-[12px] gap-[12px]">
+                <div class="course-session-card fd-card">
+                    <div class="dls-course-session-head">
                         <div>
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="fd-mono text-[12px] font-medium text-[#737373] uppercase tracking-wider">Sesi <?= $index + 1 ?></span>
+                                <span class="dls-course-session-kicker">Sesi <?= str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT) ?></span>
                                 <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide <?= $isPretestSess ? 'bg-amber-50 text-amber-800 border border-amber-200' : ($isPosttestSess ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-blue-50 text-blue-700 border border-blue-200') ?>">
                                     <?= $isPretestSess ? 'Pretest' : ($isPosttestSess ? 'Posttest' : 'Modul') ?>
                                 </span>
                             </div>
-                            <h3 class="fd-h3 text-[#171717] mt-[3px]"><?= e(
+                            <h3 class="dls-course-session-title fd-h3"><?= e(
                                 $session['title'],
                             ) ?></h3>
                         </div>
@@ -192,7 +505,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                     </div>
 
                     <!-- Materials (FoodDash 64px List Rows, 48px Square Radius 8px Thumbnail Slots) -->
-                    <div class="fd-list divide-y divide-[#F5F5F5] rounded-[12px] overflow-hidden border border-[#F5F5F5]">
+                    <div class="fd-list dls-course-material-list">
                         <?php foreach ($session['materials'] as $mIndex => $material): ?>
                         <?php
                         $isLockedMat = ($material['status'] ?? '') === 'terkunci';
@@ -475,7 +788,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                     <p class="fd-body <?= $isCoursePassed ? 'text-[#15803D]' : 'text-[#525252]' ?>">
                         <?= $isCoursePassed
                             ? 'Anda telah menyelesaikan course ini dengan baik.'
-                            : 'Selesaikan materi dan assessment untuk meraih sertifikat.' ?>
+                            : 'Selesaikan materi dan assessment untuk menuntaskan course.' ?>
                     </p>
                 </div>
             </div>
@@ -594,41 +907,9 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                 </div>
             </section>
 
-            <!-- Sertifikat Section -->
-            <section class="flex flex-col gap-[12px]">
-                <h3 class="fd-h4 text-[#171717]">Sertifikat Digital</h3>
-                <div class="fd-card bg-white rounded-[12px] shadow-[0_1px_3px_rgba(0,0,0,0.08)] overflow-hidden relative <?= !$isCoursePassed ? 'opacity-85' : '' ?>">
-                    <div class="h-44 fd-cover-fallback relative overflow-hidden">
-                        <div class="flex flex-col items-center justify-center text-white/90 gap-[8px]">
-                            <span class="fd-cover-icon-badge">
-                                <span class="material-symbols-outlined" style="font-size:32px; font-variation-settings:'FILL' 1;"><?= $isCoursePassed ? 'workspace_premium' : 'lock' ?></span>
-                            </span>
-                            <span class="text-[12px] font-medium text-white/80"><?= $isCoursePassed ? 'Sertifikat Siap Diunduh' : 'Terkunci Hingga Lulus' ?></span>
-                        </div>
-                        <?php if ($isCoursePassed): ?>
-                        <div class="fd-chip fd-chip-success absolute top-[12px] right-[12px] shadow-sm">
-                            <span class="material-symbols-outlined text-[14px]" style="font-variation-settings:'FILL' 1;">verified</span> Valid
-                        </div>
-                        <?php endif; ?>
-                    </div>
-                    <div class="p-[18px] bg-white flex flex-col gap-[12px]">
-                        <div>
-                            <p class="fd-h4 text-[#171717]">Certificate of Completion</p>
-                            <p class="fd-body text-[#525252] mt-1">
-                                <?= $isCoursePassed
-                                    ? 'Diterbitkan secara otomatis oleh sistem LMS. Dapat digunakan sebagai bukti kelulusan.'
-                                    : 'Selesaikan seluruh materi (100%) dan capai nilai Final Assessment minimal 75 untuk membuka sertifikat.' ?>
-                            </p>
-                        </div>
-                        <button type="button" class="fd-btn <?= $isCoursePassed ? 'fd-btn-primary' : 'fd-btn-secondary' ?> fd-btn-md w-full rounded-full" <?= !$isCoursePassed ? 'disabled' : '' ?>>
-                            <span class="material-symbols-outlined text-[18px]"><?= $isCoursePassed ? 'download' : 'lock' ?></span>
-                            <span><?= $isCoursePassed ? 'Unduh Sertifikat (PDF)' : 'Sertifikat Terkunci' ?></span>
-                        </button>
-                    </div>
-                </div>
-            </section>
         </div>
         <?php endif; ?>
+        </div>
     </main>
 
     <!-- BottomNavBar Shared Component -->

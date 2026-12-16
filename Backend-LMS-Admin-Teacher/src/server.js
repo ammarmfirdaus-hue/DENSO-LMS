@@ -1,4 +1,5 @@
 require('dotenv').config();
+const zlib = require('node:zlib');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -95,6 +96,31 @@ app.use((req, res, next) => {
   if (req.originalUrl.length > 4096 || /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(req.originalUrl)) {
     return res.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'Format request tidak valid.' } });
   }
+  return next();
+});
+// Kompresi respons JSON/teks (> 1 KB) via native zlib gzip untuk menghemat bandwidth & mempercepat API
+app.use((req, res, next) => {
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (!/\bgzip\b/i.test(accept) || req.method === 'HEAD') return next();
+  const originalSend = res.send.bind(res);
+  res.send = function compressedSend(body) {
+    if (res.headersSent || body === undefined || body === null) return originalSend(body);
+    const ct = String(res.getHeader('Content-Type') || '');
+    if (/text\/event-stream|image\/|video\/|audio\/|application\/pdf|application\/octet-stream/i.test(ct) || res.getHeader('Content-Encoding')) {
+      return originalSend(body);
+    }
+    const buf = Buffer.isBuffer(body) ? body : (typeof body === 'string' ? Buffer.from(body, 'utf8') : null);
+    if (!buf || buf.length < 1024) return originalSend(body);
+    try {
+      const zipped = zlib.gzipSync(buf, { level: 6 });
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.removeHeader('Content-Length');
+      return originalSend(zipped);
+    } catch {
+      return originalSend(body);
+    }
+  };
   return next();
 });
 app.use('/api/v1', apiLimiter, paginationMiddleware);

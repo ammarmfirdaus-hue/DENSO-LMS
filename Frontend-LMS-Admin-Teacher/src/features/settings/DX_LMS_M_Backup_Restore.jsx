@@ -6,7 +6,6 @@ import {
   FileJson,
   RefreshCw,
   RotateCcw,
-  ShieldAlert,
   UploadCloud
 } from 'lucide-react';
 import { api, fetchApi } from '../../api/client';
@@ -227,15 +226,6 @@ export default function BackupRestorePage() {
                 </div>
               </div>
             )}
-
-            <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-              <div className="flex items-start gap-2">
-                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                <span>
-                  Pemulihan memproses baris per batch melalui antrean latar belakang agar server tetap stabil.
-                </span>
-              </div>
-            </div>
 
             <Button
               className="w-full"

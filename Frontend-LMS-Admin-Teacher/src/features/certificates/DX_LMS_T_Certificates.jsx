@@ -7,7 +7,6 @@ import {
   FileText,
   Filter,
   Plus,
-  Search,
   Trash2,
   Upload
 } from 'lucide-react';
@@ -15,7 +14,10 @@ import { API_BASE, api } from '../../api/client';
 import Button from '../../components/Button';
 import Modal from '../../components/Modal';
 import SearchableSelect from '../../components/SearchableSelect';
+import SearchInput from '../../components/SearchInput';
 import StatusBadge from '../../components/StatusBadge';
+import ListSkeleton from '../../components/ListSkeleton';
+import usePersistentDraft from '../../hooks/usePersistentDraft';
 import showAlert from '../../utils/alert';
 
 const AWARD_TYPE_OPTIONS = [
@@ -70,13 +72,27 @@ export default function DX_LMS_T_Certificates({ session }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
 
+  const [certDraft, setCertDraft, clearCertDraft] = usePersistentDraft('dls_draft_certificates_modal_v1', () => ({
+    studentId: '',
+    courseId: '',
+    awardType: 'certificate',
+    title: '',
+    certificateNo: '',
+    description: ''
+  }));
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [studentId, setStudentId] = useState('');
-  const [courseId, setCourseId] = useState('');
-  const [awardType, setAwardType] = useState('certificate');
-  const [title, setTitle] = useState('');
-  const [certificateNo, setCertificateNo] = useState('');
-  const [description, setDescription] = useState('');
+  const studentId = certDraft.studentId || '';
+  const setStudentId = (val) => setCertDraft((prev) => ({ ...prev, studentId: typeof val === 'function' ? val(prev.studentId) : val }));
+  const courseId = certDraft.courseId || '';
+  const setCourseId = (val) => setCertDraft((prev) => ({ ...prev, courseId: typeof val === 'function' ? val(prev.courseId) : val }));
+  const awardType = certDraft.awardType || 'certificate';
+  const setAwardType = (val) => setCertDraft((prev) => ({ ...prev, awardType: typeof val === 'function' ? val(prev.awardType) : val }));
+  const title = certDraft.title || '';
+  const setTitle = (val) => setCertDraft((prev) => ({ ...prev, title: typeof val === 'function' ? val(prev.title) : val }));
+  const certificateNo = certDraft.certificateNo || '';
+  const setCertificateNo = (val) => setCertDraft((prev) => ({ ...prev, certificateNo: typeof val === 'function' ? val(prev.certificateNo) : val }));
+  const description = certDraft.description || '';
+  const setDescription = (val) => setCertDraft((prev) => ({ ...prev, description: typeof val === 'function' ? val(prev.description) : val }));
   const [file, setFile] = useState(null);
   const [viewingCert, setViewingCert] = useState(null);
 
@@ -151,17 +167,11 @@ export default function DX_LMS_T_Certificates({ session }) {
   }, [items]);
 
   function resetForm() {
-    setStudentId('');
-    setCourseId('');
-    setAwardType('certificate');
-    setTitle('');
-    setCertificateNo('');
-    setDescription('');
+    clearCertDraft();
     setFile(null);
   }
 
   function openSendModal() {
-    resetForm();
     setIsModalOpen(true);
   }
 
@@ -288,16 +298,15 @@ export default function DX_LMS_T_Certificates({ session }) {
       {/* Filters & Table */}
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-gray-200 dark:border-slate-700 flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama student, NPK, judul, atau nomor sertifikat..."
-              className="w-full pl-10 pr-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E60012]"
-            />
-          </div>
+          <SearchInput
+            wrapperClassName="flex-1"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery('')}
+            placeholder="Cari nama student, NPK, judul, atau nomor sertifikat..."
+            iconClassName="left-3.5 size-4 text-gray-400"
+            className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 text-sm text-gray-900 focus:border-[#E60012] focus:outline-none focus:ring-2 focus:ring-red-500/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          />
           <div className="relative sm:w-56">
             <Filter className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
             <SearchableSelect
@@ -317,8 +326,8 @@ export default function DX_LMS_T_Certificates({ session }) {
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-sm text-gray-500 dark:text-slate-400">
-            Memuat daftar sertifikat & penghargaan...
+          <div className="p-4">
+            <ListSkeleton variant="rows" count={4} />
           </div>
         ) : items.length === 0 ? (
           <div className="p-10 text-center">

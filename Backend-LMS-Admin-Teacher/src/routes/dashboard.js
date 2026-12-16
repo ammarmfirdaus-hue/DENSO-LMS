@@ -233,8 +233,15 @@ router.get('/activity/events', requirePermission('activity.view'), async (req, r
       } finally { checking = false; }
     };
     const pollTimer = setInterval(poll, 4000);
-    const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), 25000);
-    const remainingSessionMs = Math.max(1000, ((Number(req.user.exp) || Math.floor(Date.now() / 1000) + 8 * 60 * 60) * 1000) - Date.now());
+    const heartbeat = setInterval(() => {
+      if (req.user?.exp && Date.now() >= Number(req.user.exp) * 1000) {
+        res.end();
+        return;
+      }
+      res.write(': keep-alive\n\n');
+    }, 25000);
+    const rawRemainingMs = ((Number(req.user.exp) || Math.floor(Date.now() / 1000) + 8 * 60 * 60) * 1000) - Date.now();
+    const remainingSessionMs = Math.min(2_147_483_647, Math.max(1000, rawRemainingMs));
     const expiry = setTimeout(() => res.end(), remainingSessionMs);
     res.on('close', () => {
       clearInterval(pollTimer);

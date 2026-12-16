@@ -577,7 +577,7 @@ $epPosNames = array_column($epPositions, 'name');
         </div>
 
         <!-- Modal Form Body -->
-        <form id="dlsEditProfileForm" method="POST" action="?route=/student/profil/detail" enctype="multipart/form-data" class="dls-ep-body">
+        <form id="dlsEditProfileForm" data-no-persist="true" method="POST" action="?route=/student/profil/detail" enctype="multipart/form-data" class="dls-ep-body">
             <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
             <input type="hidden" name="fullname" id="dlsEpFullnameHidden" value="<?= e($epFullname) ?>">
             <input type="hidden" name="phone_number" id="dlsEpPhoneHidden" value="<?= e($epRawPhone) ?>">

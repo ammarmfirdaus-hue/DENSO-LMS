@@ -94,6 +94,89 @@ $formatSeconds = static function (int $seconds): string {
     return sprintf('%02d:%02d', $mins, $secs);
 };
 
+$renderLockedVideoPlayer = static function (string $url, string $title, bool $isEmbed, string $ext = ''): string {
+    if ($url === '') return '';
+    if ($isEmbed) {
+        $parts = parse_url($url);
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $embedSrc = $url;
+        $isYouTube = str_contains($host, 'youtube') || str_contains($host, 'youtu.be');
+        if ($isYouTube) {
+            parse_str((string) ($parts['query'] ?? ''), $qParams);
+            $qParams['controls'] = '0';
+            $qParams['disablekb'] = '1';
+            $qParams['rel'] = '0';
+            $qParams['modestbranding'] = '1';
+            $qParams['iv_load_policy'] = '3';
+            $qParams['playsinline'] = '1';
+            $qParams['enablejsapi'] = '1';
+            $scheme = $parts['scheme'] ?? 'https';
+            $port = isset($parts['port']) ? ':' . $parts['port'] : '';
+            $path = $parts['path'] ?? '';
+            $embedSrc = "{$scheme}://{$host}{$port}{$path}?" . http_build_query($qParams);
+        } elseif (str_contains($host, 'vimeo')) {
+            parse_str((string) ($parts['query'] ?? ''), $qParams);
+            $qParams['controls'] = '0';
+            $qParams['keyboard'] = '0';
+            $qParams['api'] = '1';
+            $scheme = $parts['scheme'] ?? 'https';
+            $path = $parts['path'] ?? '';
+            $embedSrc = "{$scheme}://{$host}{$path}?" . http_build_query($qParams);
+        }
+        ob_start();
+        ?>
+        <div class="dls-locked-embed-wrap relative w-full aspect-video bg-slate-950 overflow-hidden select-none group" data-dls-locked-embed="1" data-playing="0">
+            <div class="dls-video-stage relative w-full h-full overflow-hidden">
+                <iframe src="<?= e($embedSrc) ?>" title="<?= e($title) ?>" class="pointer-events-none" style="position:absolute;inset:-64px 0;width:100%;height:calc(100% + 128px);border:0;" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" loading="lazy"></iframe>
+                <button type="button" data-dls-embed-toggle aria-label="Putar / Jeda Video" class="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/95 transition cursor-pointer border-0">
+                    <span data-dls-embed-icon-wrap class="inline-flex size-14 sm:size-16 items-center justify-center rounded-full bg-white text-slate-900 shadow-lg transition-transform hover:scale-105">
+                        <span class="material-symbols-outlined text-[32px] sm:text-[36px]" data-dls-embed-icon>play_arrow</span>
+                    </span>
+                </button>
+            </div>
+            <button type="button" data-dls-video-fs aria-label="Perbesar Layar" title="Perbesar Layar" class="absolute bottom-2.5 right-2.5 sm:bottom-3.5 sm:right-3.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-white/95 hover:bg-white text-slate-900 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11.5px] sm:text-xs font-bold shadow-lg border border-slate-200/90 transition cursor-pointer">
+                <span class="material-symbols-outlined text-[18px] sm:text-[20px]" data-dls-video-fs-icon>fullscreen</span>
+                <span data-dls-video-fs-label>Perbesar</span>
+            </button>
+            <button type="button" data-dls-video-restart aria-label="Mulai Ulang Video" title="Mulai Ulang Video" class="absolute top-2.5 right-[52px] z-20 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white/95 text-red-600 shadow-md transition hover:bg-white cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">replay</span>
+            </button>
+        </div>
+        <?php
+        return (string) ob_get_clean();
+    }
+
+    $mimeSuffix = $ext !== '' ? ' type="video/' . e($ext === 'ogv' ? 'ogg' : $ext) . '"' : '';
+    ob_start();
+    ?>
+    <div class="dls-locked-video-wrap relative w-full aspect-video bg-slate-950 overflow-hidden select-none group" data-dls-locked-video="1" tabindex="0">
+        <div class="dls-video-stage relative w-full h-full overflow-hidden">
+            <video class="w-full h-full object-contain cursor-pointer" playsinline preload="metadata" controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture oncontextmenu="return false;">
+                <source src="<?= e($url) ?>"<?= $mimeSuffix ?>>
+                Browser Anda tidak mendukung pemutar video.
+            </video>
+            <button type="button" data-dls-video-center-play aria-label="Putar Video" class="absolute inset-0 z-10 flex items-center justify-center bg-black/35 transition cursor-pointer border-0">
+                <span class="inline-flex size-14 sm:size-16 items-center justify-center rounded-full bg-white text-slate-900 shadow-lg transition-transform hover:scale-105">
+                    <span class="material-symbols-outlined text-[32px] sm:text-[36px]">play_arrow</span>
+                </span>
+            </button>
+        </div>
+        <button type="button" data-dls-video-toggle aria-label="Putar / Jeda" class="absolute bottom-2.5 left-2.5 sm:bottom-3.5 sm:left-3.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-white/95 hover:bg-white text-slate-900 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11.5px] sm:text-xs font-bold shadow-lg border border-slate-200/90 transition cursor-pointer">
+            <span class="material-symbols-outlined text-[18px] sm:text-[20px]" data-dls-video-toggle-icon>play_arrow</span>
+            <span data-dls-video-toggle-label>Putar</span>
+        </button>
+        <button type="button" data-dls-video-fs aria-label="Perbesar Layar" title="Perbesar Layar" class="absolute bottom-2.5 right-2.5 sm:bottom-3.5 sm:right-3.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-white/95 hover:bg-white text-slate-900 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11.5px] sm:text-xs font-bold shadow-lg border border-slate-200/90 transition cursor-pointer">
+            <span class="material-symbols-outlined text-[18px] sm:text-[20px]" data-dls-video-fs-icon>fullscreen</span>
+            <span data-dls-video-fs-label>Perbesar</span>
+        </button>
+        <button type="button" data-dls-video-restart aria-label="Mulai Ulang Video" title="Mulai Ulang Video" class="absolute top-2.5 right-[52px] z-20 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white/95 text-red-600 shadow-md transition hover:bg-white cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">replay</span>
+        </button>
+    </div>
+    <?php
+    return (string) ob_get_clean();
+};
+
 $courseSessions = is_array($course['sessions'] ?? null) ? $course['sessions'] : [];
 $completedMaterialsCount = 0;
 $totalMaterialsCount = 0;
@@ -186,6 +269,12 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
         html, body {
             overflow-x: clip !important;
         }
+        /* Learning view is a focused workspace: keep navigation from covering material. */
+        body.dls-learning-focus #bottomNavBar,
+        body.dls-learning-focus #dlsSidebarEdgeZone,
+        body.dls-learning-focus #dlsSidebarShowBtn {
+            display: none !important;
+        }
         .dls-main > .learning-shell-inner {
             animation: none !important;
             transform: none !important;
@@ -199,14 +288,48 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
             z-index: 9999 !important;
             pointer-events: none;
         }
-        #classroomHeaderWrap {
-            position: sticky;
-            top: 66px;
-            z-index: 38;
+        body.dls-learning-focus #topAppBar {
+            display: block !important;
+            position: fixed !important;
+            inset: 0 0 auto 0 !important;
+            width: 100% !important;
+            z-index: 10020 !important;
         }
+        body.dls-learning-focus #topAppBar .dls-app-header-inner {
+            width: 100% !important;
+            max-width: none !important;
+        }
+        #classroomHeaderWrap {
+            position: static !important;
+            top: auto !important;
+            z-index: 100 !important;
+            align-self: stretch;
+        }
+        #classroomHeaderWrap.dls-learning-header-fixed {
+            position: fixed !important;
+            z-index: 100 !important;
+            margin: 0 !important;
+        }
+        .dls-learning-header-spacer { display: block; width: 100%; pointer-events: none; }
         @media (min-width: 1024px) {
+            body.dls-learning-focus #learningScrollMain { padding-top: 84px !important; }
+            body.dls-learning-focus #topAppBar .dls-app-header-inner { padding-inline: 28px !important; }
             #classroomHeaderWrap {
-                top: 20px;
+                position: sticky !important;
+                top: 14px !important;
+            }
+            /* This focused page hides the sidebar, so its desktop rail offset must also go. */
+            body.dls-learning-focus #learningScrollMain.dls-main {
+                width: 100% !important;
+                max-width: none !important;
+                margin: 0 !important;
+                padding-left: 24px !important;
+                padding-right: 24px !important;
+            }
+            body.dls-learning-focus #learningShellInner {
+                max-width: 1360px;
+                padding-left: 24px;
+                padding-right: 24px;
             }
         }
 
@@ -267,18 +390,177 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
         @media (prefers-reduced-motion: reduce) {
             #curriculumDropdown[data-open="true"] { animation: none; }
         }
+        .dls-video-modal-open {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 10050 !important;
+            width: 100vw !important;
+            height: 100dvh !important;
+            aspect-ratio: auto !important;
+            border-radius: 0 !important;
+            background: #020617 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) !important;
+        }
+        .dls-video-modal-open .dls-video-stage {
+            width: 100% !important;
+            max-width: 100vw !important;
+            height: auto !important;
+            max-height: 100dvh !important;
+            aspect-ratio: 16 / 9 !important;
+        }
+        .dls-learning-focus [data-dls-video-fs],
+        .dls-learning-focus [data-dls-video-restart] {
+            display: inline-flex !important;
+            position: absolute !important;
+            bottom: auto !important;
+            z-index: 100 !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            align-items: center;
+            justify-content: center;
+            width: 34px !important;
+            height: 34px !important;
+            min-height: 34px !important;
+            min-width: 34px !important;
+            padding: 0;
+            border: 1px solid rgba(255,255,255,.95);
+            border-radius: 9px;
+            background: rgba(255,255,255,.96);
+            color: #dc2626;
+            box-shadow: 0 2px 7px rgba(15,23,42,.28);
+            backdrop-filter: blur(6px);
+        }
+        .dls-learning-focus [data-dls-video-fs] { top: 12px !important; right: 12px !important; left: auto !important; }
+        .dls-learning-focus [data-dls-video-restart] { top: 12px !important; right: 54px !important; left: auto !important; }
+        .dls-learning-focus [data-dls-video-fs-label] {
+            position: absolute !important;
+            width: 1px !important;
+            height: 1px !important;
+            padding: 0 !important;
+            margin: -1px !important;
+            overflow: hidden !important;
+            clip: rect(0, 0, 0, 0) !important;
+            white-space: nowrap !important;
+            border: 0 !important;
+        }
+        .dls-learning-focus [data-dls-video-fs-icon] { font-size: 18px !important; }
+        .dls-learning-back {
+            display: inline-flex;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            min-width: 38px;
+            min-height: 38px;
+            padding: 0 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 11px;
+            background: #fff;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: color .16s ease, background .16s ease, border-color .16s ease, transform .16s ease;
+        }
+        .dls-learning-back:hover {
+            border-color: #fecaca;
+            background: #fff5f5;
+            color: #dc2626;
+            transform: translateX(-1px);
+        }
+        .dls-learning-back .material-symbols-outlined { font-size: 19px; }
+        .dls-learning-back-label { display: none; }
+        html.dark .dls-learning-back { border-color: #334155; background: #0f172a; color: #e2e8f0; }
+        html.dark .dls-learning-back:hover { border-color: #7f1d1d; background: #1f1720; color: #fca5a5; }
+        @media (min-width: 1024px) {
+            .dls-learning-back { min-height: 40px; padding: 0 13px; }
+            .dls-learning-back-label { display: inline; }
+        }
+        .dls-learning-focus [data-dls-video-fs]:hover,
+        .dls-learning-focus [data-dls-video-fs]:focus-visible {
+            background: #fff;
+            color: #b91c1c;
+            box-shadow: 0 4px 14px rgba(15,23,42,.4);
+            outline: 2px solid rgba(220,38,38,.65);
+            outline-offset: 2px;
+        }
+        .dls-learning-focus [data-dls-embed-icon-wrap],
+        .dls-learning-focus [data-dls-video-center-play] > span {
+            display: inline-flex !important;
+            width: 58px !important;
+            height: 58px !important;
+            align-items: center !important;
+            justify-content: center !important;
+            border: 2px solid rgba(255,255,255,.95) !important;
+            border-radius: 50% !important;
+            background: #dc2626 !important;
+            color: #fff !important;
+            box-shadow: 0 5px 18px rgba(0,0,0,.35) !important;
+            transition: transform .16s ease, background .16s ease, box-shadow .16s ease;
+        }
+        .dls-learning-focus [data-dls-embed-toggle]:hover [data-dls-embed-icon-wrap],
+        .dls-learning-focus [data-dls-video-center-play]:hover > span {
+            transform: scale(1.06);
+            background: #b91c1c !important;
+            box-shadow: 0 7px 22px rgba(0,0,0,.42) !important;
+        }
+        .dls-learning-focus [data-dls-embed-icon],
+        .dls-learning-focus [data-dls-video-center-play] .material-symbols-outlined {
+            color: #fff !important;
+        }
+        .dls-learning-focus [data-dls-embed-toggle] {
+            background: transparent !important;
+        }
+        .dls-learning-focus [data-dls-video-toggle] {
+            min-height: 36px;
+            padding: 6px 11px !important;
+            border: 1px solid rgba(255,255,255,.9) !important;
+            border-radius: 10px !important;
+            background: #dc2626 !important;
+            color: #fff !important;
+            box-shadow: 0 3px 10px rgba(0,0,0,.28) !important;
+            font-weight: 700 !important;
+        }
+        .dls-learning-focus [data-dls-video-toggle]:hover,
+        .dls-learning-focus [data-dls-video-toggle]:focus-visible {
+            background: #b91c1c !important;
+            outline: 2px solid rgba(255,255,255,.85);
+            outline-offset: 2px;
+        }
+        .dls-learning-focus [data-dls-video-toggle] .material-symbols-outlined { color: #fff !important; }
+        .dls-learning-focus [data-dls-video-restart] { cursor: pointer; }
+        .dls-learning-focus [data-dls-video-restart]:hover,
+        .dls-learning-focus [data-dls-video-restart]:focus-visible {
+            background: #fff !important;
+            color: #b91c1c !important;
+            outline: 2px solid rgba(220,38,38,.65);
+            outline-offset: 2px;
+        }
+        .dls-learning-focus [data-dls-video-restart] .material-symbols-outlined { font-size: 18px !important; }
+        @media (max-width: 640px) {
+            .dls-learning-focus #learningScrollMain { padding-bottom: max(20px, env(safe-area-inset-bottom)) !important; }
+            .dls-learning-focus #learningShellInner { padding-left: 12px; padding-right: 12px; gap: 14px; }
+            .dls-learning-focus #classroomStickyHeader { align-items: stretch; padding: 12px; }
+            .dls-learning-focus #classroomStickyHeader > div { width: 100%; justify-content: space-between; }
+            .dls-learning-focus [data-dls-video-fs],
+            .dls-learning-focus [data-dls-video-restart] { width: 34px !important; height: 34px !important; min-height: 34px !important; min-width: 34px !important; }
+            .dls-learning-focus [data-dls-video-fs-icon] { font-size: 17px !important; }
+        }
     </style>
 </head>
 
-<body class="dls-app-shell bg-[#F8FAFC] dark:bg-slate-950 text-[#171717] dark:text-slate-100 antialiased min-h-screen flex flex-col pt-safe">
+<body class="dls-app-shell dls-learning-focus bg-[#F8FAFC] dark:bg-slate-950 text-[#171717] dark:text-slate-100 antialiased min-h-screen flex flex-col pt-safe">
     <!-- TopAppBar Shared Component -->
     <?php
     $header_title = (string) $material['title'];
     $show_back = true;
     $coursePublicId = $course['public_id'] ?? publicCourseId($course['id'] ?? '');
-    $back_url = $isCompleted
-        ? '?route=/student/riwayat/detail&id=' . urlencode($coursePublicId)
-        : '?route=/student/course/detail&id=' . urlencode($coursePublicId);
+    // Tombol panah header dan breadcrumb selalu kembali ke detail kursus.
+    $back_url = '?route=/student/course/detail&id=' . urlencode($coursePublicId);
     $notif_count = isset($stats['unread_notifs']) ? $stats['unread_notifs'] : 0;
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
@@ -289,7 +571,7 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
     </div>
 
     <!-- Main Classroom Area -->
-    <main id="learningScrollMain" class="dls-main flex-1 w-full bg-[#F8FAFC] dark:bg-slate-950 relative flex flex-col transition-all duration-300 pt-[66px] pb-[92px] lg:pb-8">
+    <main id="learningScrollMain" class="dls-main flex-1 w-full bg-[#F8FAFC] dark:bg-slate-950 relative flex flex-col transition-all duration-300 pt-[66px] pb-8">
         <div id="learningShellInner" class="learning-shell-inner w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex-1 flex flex-col gap-5 pb-8">
 
             <!-- Classroom Sub-Header: Sticky Breadcrumb + Dropdown Daftar Materi -->
@@ -426,47 +708,12 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
 
                 <!-- LEFT / CENTER: Primary Lesson Viewer & Reading Bar -->
                 <div class="min-w-0 flex flex-col gap-5">
-
-                    <!-- Lesson Hero Card + Realtime Reading Timer -->
-                    <section class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-xs">
-                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold <?= $activeTypeMeta['chip'] ?>">
-                                    <span class="material-symbols-outlined text-[15px]"><?= $activeTypeMeta['icon'] ?></span>
-                                    <span><?= e($activeTypeMeta['label']) ?></span>
-                                </span>
-                                <?php if ($minReadMinutes > 0): ?>
-                                <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1 text-[12px] font-semibold text-slate-700 dark:text-slate-200">
-                                    <span class="material-symbols-outlined text-[15px] text-amber-600">schedule</span>
-                                    <span>Waktu Baca &amp; Pahami: <?= $minReadMinutes ?> Menit</span>
-                                </span>
-                                <?php endif; ?>
-                            </div>
-
-                            <?php if (!empty($materialIsCompleted)): ?>
-                            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3 py-1 text-[12px] font-bold text-emerald-700 dark:text-emerald-300">
-                                <span class="material-symbols-outlined text-[15px]" style="font-variation-settings:'FILL' 1;">verified</span>
-                                <span>Materi Selesai</span>
-                            </span>
-                            <?php endif; ?>
-                        </div>
-
-                        <h1 class="text-[22px] sm:text-[28px] font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
-                            <?= e($material['title']) ?>
-                        </h1>
-                    </section>
-
                     <!-- Content Viewer Surface -->
                     <?php if ($materialType === 'video'): ?>
                     <section class="overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
                         <div class="w-full aspect-video bg-slate-950 overflow-hidden">
-                            <?php if ($materialUrl !== '' && $isVideoEmbed): ?>
-                            <iframe src="<?= e($materialUrl) ?>" title="<?= e($material['title']) ?>" class="w-full h-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>
-                            <?php elseif ($materialUrl !== ''): ?>
-                            <video class="w-full h-full" controls playsinline preload="metadata">
-                                <source src="<?= e($materialUrl) ?>"<?= $materialExtension !== '' ? ' type="video/' . e($materialExtension === 'ogv' ? 'ogg' : $materialExtension) . '"' : '' ?>>
-                                Browser Anda tidak mendukung pemutar video. <a href="<?= e($materialUrl) ?>">Buka video</a>.
-                            </video>
+                            <?php if ($materialUrl !== ''): ?>
+                            <?= $renderLockedVideoPlayer($materialUrl, (string) $material['title'], (bool) $isVideoEmbed, (string) $materialExtension) ?>
                             <?php else: ?>
                             <div class="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-white">
                                 <span class="grid size-14 place-items-center rounded-2xl bg-white/10"><span class="material-symbols-outlined text-[32px]">video_file</span></span>
@@ -613,8 +860,7 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                             <?php elseif ($blockType === 'text'): ?>
                             <?php
                             $isHtml = $blockContent !== strip_tags($blockContent);
-                            $allowedTags = '<p><br><strong><b><em><i><u><s><h1><h2><h3><h4><h5><h6><ul><ol><li><a><blockquote><table><thead><tbody><tr><td><th><img><hr><pre><code><span><div>';
-                            $safeHtml = strip_tags($blockContent, $allowedTags);
+                            $safeHtml = sanitizeRichHtml($blockContent);
                             ?>
                             <?php if ($isHtml): ?>
                             <div class="tinymce-content"><?= $safeHtml ?></div>
@@ -624,12 +870,12 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                             <?php elseif ($blockType === 'image' && $blockUrl !== ''): ?>
                             <figure><img data-src="<?= e($blockUrl) ?>" decoding="async" alt="<?= e($block['caption'] ?? 'Gambar materi') ?>" class="dls-lazy-img mx-auto max-h-[70vh] w-full rounded-xl object-contain"><figcaption class="mt-2 text-center text-sm text-slate-500"><?= e($block['caption'] ?? '') ?></figcaption></figure>
                             <?php elseif ($blockType === 'video_embed' && $blockUrl !== ''): ?>
-                            <?php $blockHost = strtolower((string) ($blockParts['host'] ?? '')); ?>
-                            <?php if (in_array($blockHost, $trustedVideoHosts, true) && strtolower((string) ($blockParts['scheme'] ?? '')) === 'https'): ?>
-                            <iframe src="<?= e($blockUrl) ?>" title="Video materi" class="aspect-video w-full rounded-xl bg-slate-900" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>
-                            <?php else: ?>
-                            <video controls playsinline preload="metadata" class="aspect-video w-full rounded-xl bg-slate-900"><source src="<?= e($blockUrl) ?>">Browser Anda tidak mendukung pemutar video.</video>
-                            <?php endif; ?>
+                            <?php
+                            $blockHost = strtolower((string) ($blockParts['host'] ?? ''));
+                            $blockIsEmbed = in_array($blockHost, $trustedVideoHosts, true) && strtolower((string) ($blockParts['scheme'] ?? '')) === 'https';
+                            $blockExt = strtolower(pathinfo((string) ($blockParts['path'] ?? ''), PATHINFO_EXTENSION));
+                            ?>
+                            <div class="rounded-xl overflow-hidden"><?= $renderLockedVideoPlayer($blockUrl, 'Video materi', $blockIsEmbed, $blockExt) ?></div>
                             <?php elseif ($blockType === 'file_attachment'): ?>
                             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-4">
                                 <div class="flex min-w-0 items-center gap-3"><span class="material-symbols-outlined text-2xl text-[#DC2626]">attach_file</span><div class="min-w-0"><p class="truncate font-semibold text-slate-800 dark:text-slate-100"><?= e($block['filename'] ?? 'Lampiran materi') ?></p><?php if (!empty($block['size'])): ?><p class="text-sm text-slate-500"><?= e($block['size']) ?></p><?php endif; ?></div></div>
@@ -655,7 +901,7 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                     <?php endif; ?>
 
                     <!-- Bottom Action Bar (Prev / Timer Status / Complete or Next — NO "Materi 1 / 5") -->
-                    <div class="sticky bottom-3 z-20 rounded-2xl border border-slate-200/95 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
+                    <div class="sticky bottom-3 mt-2 z-20 rounded-2xl border border-slate-200/95 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <?php if (($isFirstCourseMaterial ?? ($materialIndex === 0)) && !$isCompleted): ?>
                             <a href="<?= e($prevUrl) ?>" class="inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-[13px] font-semibold text-slate-400 opacity-50 pointer-events-none" aria-disabled="true" tabindex="-1">
@@ -736,6 +982,7 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
     <!-- Sidebar / Bottom Nav Component -->
     <?php
     $hide_right_panel = true;
+    $hide_footer = true;
     $active_tab = $isCompleted ? 'riwayat' : 'course';
     include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php';
     ?>
@@ -747,6 +994,64 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
             var dropdown = document.getElementById('curriculumDropdown');
             var headerWrap = document.getElementById('classroomHeaderWrap');
             var toggleLabel = document.getElementById('toggleCurriculumLabel');
+            var headerSpacer = null;
+            var headerFixed = false;
+            var headerActivationY = 0;
+            var headerTopOffset = function() { return window.innerWidth >= 1024 ? 14 : 66; };
+            var currentScrollTop = function() {
+                return Math.max(window.scrollY || 0, document.documentElement.scrollTop || 0, document.body.scrollTop || 0);
+            };
+
+            function measureHeaderThreshold() {
+                if (!headerWrap || headerFixed) return;
+                headerActivationY = headerWrap.getBoundingClientRect().top + currentScrollTop() - headerTopOffset();
+            }
+
+            function updateFixedHeader() {
+                if (!headerWrap) return;
+                var topOffset = headerTopOffset();
+                if (!headerFixed) {
+                    measureHeaderThreshold();
+                    if (currentScrollTop() < headerActivationY) return;
+                    var rect = headerWrap.getBoundingClientRect();
+                    headerSpacer = document.createElement('div');
+                    headerSpacer.className = 'dls-learning-header-spacer';
+                    headerSpacer.style.height = rect.height + 'px';
+                    headerSpacer.style.width = rect.width + 'px';
+                    headerWrap.parentNode.insertBefore(headerSpacer, headerWrap);
+                    headerWrap.classList.add('dls-learning-header-fixed');
+                    headerFixed = true;
+                }
+                var anchorRect = headerSpacer.getBoundingClientRect();
+                headerWrap.style.top = topOffset + 'px';
+                headerWrap.style.left = anchorRect.left + 'px';
+                headerWrap.style.width = anchorRect.width + 'px';
+            }
+
+            function releaseFixedHeader(force) {
+                if (!headerWrap || !headerFixed || (!force && currentScrollTop() >= headerActivationY)) return;
+                headerWrap.classList.remove('dls-learning-header-fixed');
+                headerWrap.style.top = '';
+                headerWrap.style.left = '';
+                headerWrap.style.width = '';
+                if (headerSpacer && headerSpacer.parentNode) headerSpacer.parentNode.removeChild(headerSpacer);
+                headerSpacer = null;
+                headerFixed = false;
+                measureHeaderThreshold();
+            }
+
+            var onHeaderScroll = function() {
+                if (currentScrollTop() >= headerActivationY) updateFixedHeader();
+                else releaseFixedHeader(false);
+            };
+            window.addEventListener('scroll', onHeaderScroll, { passive: true });
+            document.addEventListener('scroll', onHeaderScroll, { passive: true, capture: true });
+            window.addEventListener('resize', function() {
+                if (headerFixed) updateFixedHeader();
+                else measureHeaderThreshold();
+            }, { passive: true });
+            measureHeaderThreshold();
+            updateFixedHeader();
 
             function setDropdownOpen(isOpen) {
                 if (!dropdown || !toggleBtn) return;
@@ -1134,6 +1439,332 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                     var nextEl = document.getElementById('nextLessonLink');
                     if (nextEl) nextEl.click();
                 }
+            });
+        })();
+    </script>
+    <script>
+        (function () {
+            function bindVideoExpand(wrap) {
+                var fsBtn = wrap.querySelector('[data-dls-video-fs]');
+                var fsIcon = wrap.querySelector('[data-dls-video-fs-icon]');
+                var fsLabel = wrap.querySelector('[data-dls-video-fs-label]');
+                if (!fsBtn) return;
+
+                function syncExpandState() {
+                    var isExpanded = wrap.classList.contains('dls-video-modal-open') || document.fullscreenElement === wrap;
+                    if (fsIcon) fsIcon.textContent = isExpanded ? 'fullscreen_exit' : 'fullscreen';
+                    if (fsLabel) fsLabel.textContent = isExpanded ? 'Perkecil' : 'Perbesar';
+                    fsBtn.setAttribute('title', isExpanded ? 'Keluar Layar Penuh' : 'Perbesar Layar');
+                    fsBtn.setAttribute('aria-label', isExpanded ? 'Keluar Layar Penuh' : 'Perbesar Layar');
+                }
+
+                function closeExpand() {
+                    wrap.classList.remove('dls-video-modal-open');
+                    document.documentElement.style.overflow = '';
+                    if (document.fullscreenElement === wrap && document.exitFullscreen) {
+                        document.exitFullscreen().catch(function () {});
+                    }
+                    syncExpandState();
+                }
+
+                fsBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    var isCurrentlyOpen = wrap.classList.contains('dls-video-modal-open') || document.fullscreenElement === wrap;
+                    if (isCurrentlyOpen) {
+                        closeExpand();
+                    } else {
+                        wrap.classList.add('dls-video-modal-open');
+                        document.documentElement.style.overflow = 'hidden';
+                        if (wrap.requestFullscreen) {
+                            wrap.requestFullscreen().catch(function () {});
+                        }
+                        syncExpandState();
+                    }
+                });
+
+                document.addEventListener('fullscreenchange', function () {
+                    if (document.fullscreenElement !== wrap && wrap.classList.contains('dls-video-modal-open')) {
+                        wrap.classList.remove('dls-video-modal-open');
+                        document.documentElement.style.overflow = '';
+                    }
+                    syncExpandState();
+                });
+
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape' && wrap.classList.contains('dls-video-modal-open')) {
+                        closeExpand();
+                    }
+                });
+            }
+
+            document.querySelectorAll('[data-dls-locked-video]').forEach(function (wrap) {
+                var video = wrap.querySelector('video');
+                var centerBtn = wrap.querySelector('[data-dls-video-center-play]');
+                var toggleBtn = wrap.querySelector('[data-dls-video-toggle]');
+                var restartBtn = wrap.querySelector('[data-dls-video-restart]');
+                var toggleIcon = wrap.querySelector('[data-dls-video-toggle-icon]');
+                var toggleLabel = wrap.querySelector('[data-dls-video-toggle-label]');
+                if (!video) return;
+
+                var maxWatched = 0;
+                var query = new URLSearchParams(window.location.search);
+                var positionKey = 'dls_video_position_v1:' + [query.get('id') || '', query.get('session_id') || '', query.get('material_index') || ''].join(':');
+                var savedPosition = 0;
+                try { savedPosition = Math.max(0, Number(localStorage.getItem(positionKey)) || 0); } catch (_) {}
+
+                function savePosition() {
+                    if (!Number.isFinite(video.currentTime) || video.currentTime < 1) return;
+                    try { localStorage.setItem(positionKey, String(Math.floor(video.currentTime))); } catch (_) {}
+                }
+
+                function syncPlayState() {
+                    var paused = video.paused || video.ended;
+                    if (centerBtn) centerBtn.style.display = paused ? 'flex' : 'none';
+                    if (toggleBtn) toggleBtn.style.display = paused ? 'none' : 'inline-flex';
+                    if (toggleIcon) toggleIcon.textContent = paused ? 'play_arrow' : 'pause';
+                    if (toggleLabel) toggleLabel.textContent = paused ? 'Putar' : 'Jeda';
+                }
+
+                function togglePlay() {
+                    if (video.paused || video.ended) {
+                        video.play().catch(function () {});
+                    } else {
+                        video.pause();
+                    }
+                }
+
+                if (centerBtn) centerBtn.addEventListener('click', togglePlay);
+                if (toggleBtn) toggleBtn.addEventListener('click', togglePlay);
+                if (restartBtn) restartBtn.addEventListener('click', function() {
+                    maxWatched = 0;
+                    try { localStorage.removeItem(positionKey); } catch (_) {}
+                    video.currentTime = 0;
+                    video.play().catch(function() {});
+                });
+                video.addEventListener('click', togglePlay);
+
+                video.addEventListener('play', syncPlayState);
+                video.addEventListener('pause', syncPlayState);
+                video.addEventListener('ended', syncPlayState);
+                syncPlayState();
+
+                video.addEventListener('timeupdate', function () {
+                    if (!video.seeking && video.currentTime - maxWatched <= 1.5) {
+                        if (video.currentTime > maxWatched) maxWatched = video.currentTime;
+                    }
+                    var dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+                    if (progressBar && dur > 0) {
+                        progressBar.style.width = Math.min(100, (video.currentTime / dur) * 100).toFixed(2) + '%';
+                    }
+                    if (timeEl) {
+                        timeEl.textContent = fmtTime(video.currentTime) + ' / ' + fmtTime(dur);
+                    }
+                    if (Math.floor(video.currentTime) % 2 === 0) savePosition();
+                });
+
+                video.addEventListener('loadedmetadata', function () {
+                    if (savedPosition > 0 && Number.isFinite(video.duration) && savedPosition < video.duration - 2) {
+                        video.currentTime = savedPosition;
+                        maxWatched = savedPosition;
+                    }
+                    if (timeEl) timeEl.textContent = fmtTime(video.currentTime) + ' / ' + fmtTime(video.duration);
+                });
+                video.addEventListener('pause', savePosition);
+                video.addEventListener('ended', function () {
+                    try { localStorage.removeItem(positionKey); } catch (_) {}
+                });
+                window.addEventListener('pagehide', savePosition);
+
+                video.addEventListener('seeking', function () {
+                    if (video.currentTime > maxWatched + 0.5) {
+                        video.currentTime = maxWatched;
+                    }
+                });
+
+                video.addEventListener('ratechange', function () {
+                    if (video.playbackRate !== 1) video.playbackRate = 1;
+                });
+
+                wrap.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+                wrap.addEventListener('keydown', function (e) {
+                    if (['ArrowRight', 'ArrowLeft', 'l', 'L', 'j', 'J'].indexOf(e.key) !== -1 || /^[0-9]$/.test(e.key)) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                });
+
+                bindVideoExpand(wrap);
+            });
+
+            document.querySelectorAll('[data-dls-locked-embed]').forEach(function (wrap) {
+                var iframe = wrap.querySelector('iframe');
+                var btn = wrap.querySelector('[data-dls-embed-toggle]');
+                var iconWrap = wrap.querySelector('[data-dls-embed-icon-wrap]');
+                var icon = wrap.querySelector('[data-dls-embed-icon]');
+                var restartBtn = wrap.querySelector('[data-dls-video-restart]');
+                var embedPlayer = null;
+                var embedProvider = '';
+                if (!iframe || !btn) return;
+
+                var query = new URLSearchParams(window.location.search);
+                var positionKey = 'dls_video_position_v1:' + [query.get('id') || '', query.get('session_id') || '', query.get('material_index') || ''].join(':');
+                var embedHost = '';
+                try { embedHost = new URL(iframe.src).hostname.toLowerCase(); } catch (_) {}
+
+                function startEmbedResume(player, provider) {
+                    embedPlayer = player;
+                    embedProvider = provider;
+                    var saved = 0;
+                    try { saved = Math.max(0, Number(localStorage.getItem(positionKey)) || 0); } catch (_) {}
+                    var restored = false;
+                    var lastSave = 0;
+                    var poll = window.setInterval(function () {
+                        if (provider === 'youtube') {
+                            try {
+                                var now = player.getCurrentTime();
+                                if (Number.isFinite(now) && now > 1 && Date.now() - lastSave > 1800) {
+                                    localStorage.setItem(positionKey, String(Math.floor(now)));
+                                    lastSave = Date.now();
+                                }
+                                if (!restored && saved > 0 && now >= 0) {
+                                    player.seekTo(saved, true);
+                                    restored = true;
+                                }
+                            } catch (_) {}
+                        } else {
+                            player.getCurrentTime().then(function (now) {
+                                if (Number.isFinite(now) && now > 1 && Date.now() - lastSave > 1800) {
+                                    localStorage.setItem(positionKey, String(Math.floor(now)));
+                                    lastSave = Date.now();
+                                }
+                            }).catch(function () {});
+                            if (!restored && saved > 0) {
+                                player.setCurrentTime(saved).then(function () { restored = true; }).catch(function () { restored = true; });
+                            }
+                        }
+                    }, 1000);
+                    window.addEventListener('pagehide', function () {
+                        if (provider === 'youtube') {
+                            try { localStorage.setItem(positionKey, String(Math.floor(player.getCurrentTime()))); } catch (_) {}
+                        } else {
+                            player.getCurrentTime().then(function (now) {
+                                if (Number.isFinite(now) && now > 1) localStorage.setItem(positionKey, String(Math.floor(now)));
+                            }).catch(function () {});
+                        }
+                        window.clearInterval(poll);
+                    }, { once: true });
+                    return player;
+                }
+
+                function syncEmbedPlayState(isPlaying) {
+                    wrap.setAttribute('data-playing', isPlaying ? '1' : '0');
+                    if (icon) icon.textContent = isPlaying ? 'pause' : 'play_arrow';
+                    if (iconWrap) iconWrap.style.opacity = isPlaying ? '0' : '1';
+                    btn.style.background = 'transparent';
+                }
+
+                if (embedHost.indexOf('youtube') !== -1 || embedHost.indexOf('youtu.be') !== -1) {
+                    window.dlsYouTubePlayers = window.dlsYouTubePlayers || [];
+                    var initYouTubePlayer = function () {
+                        if (!window.YT || !window.YT.Player || iframe.dataset.resumeBound === '1') return;
+                        iframe.dataset.resumeBound = '1';
+                        new window.YT.Player(iframe, { events: {
+                            onReady: function (event) { startEmbedResume(event.target, 'youtube'); syncEmbedPlayState(false); },
+                            onStateChange: function (event) {
+                                if (event.data === window.YT.PlayerState.PLAYING) syncEmbedPlayState(true);
+                                else if (event.data === window.YT.PlayerState.PAUSED || event.data === window.YT.PlayerState.ENDED || event.data === window.YT.PlayerState.CUED) syncEmbedPlayState(false);
+                                if (event.data === window.YT.PlayerState.ENDED) {
+                                    try { localStorage.removeItem(positionKey); } catch (_) {}
+                                }
+                            }
+                        } });
+                    };
+                    if (window.YT && window.YT.Player) {
+                        initYouTubePlayer();
+                    } else {
+                        window.dlsYouTubePlayers.push(initYouTubePlayer);
+                        if (!window.dlsYouTubeApiLoading) {
+                            window.dlsYouTubeApiLoading = true;
+                            var previousYouTubeReady = window.onYouTubeIframeAPIReady;
+                            window.onYouTubeIframeAPIReady = function () {
+                                if (typeof previousYouTubeReady === 'function') previousYouTubeReady();
+                                window.dlsYouTubePlayers.forEach(function (init) { init(); });
+                            };
+                            var ytScript = document.createElement('script');
+                            ytScript.src = 'https://www.youtube.com/iframe_api';
+                            document.head.appendChild(ytScript);
+                        }
+                    }
+                } else if (embedHost.indexOf('vimeo') !== -1) {
+                    var initVimeoPlayer = function () {
+                        if (!window.Vimeo || !window.Vimeo.Player || iframe.dataset.resumeBound === '1') return;
+                        iframe.dataset.resumeBound = '1';
+                        var vimeoPlayer = new window.Vimeo.Player(iframe);
+                        vimeoPlayer.ready().then(function () {
+                            startEmbedResume(vimeoPlayer, 'vimeo');
+                            syncEmbedPlayState(false);
+                            vimeoPlayer.on('play', function() { syncEmbedPlayState(true); });
+                            vimeoPlayer.on('pause', function() { syncEmbedPlayState(false); });
+                            vimeoPlayer.on('ended', function() {
+                                syncEmbedPlayState(false);
+                                try { localStorage.removeItem(positionKey); } catch (_) {}
+                            });
+                        }).catch(function () {});
+                    };
+                    if (window.Vimeo && window.Vimeo.Player) {
+                        initVimeoPlayer();
+                    } else {
+                        var vimeoScript = document.createElement('script');
+                        vimeoScript.src = 'https://player.vimeo.com/api/player.js';
+                        vimeoScript.onload = initVimeoPlayer;
+                        document.head.appendChild(vimeoScript);
+                    }
+                }
+
+                bindVideoExpand(wrap);
+
+                if (restartBtn) restartBtn.addEventListener('click', function() {
+                    try { localStorage.removeItem(positionKey); } catch (_) {}
+                    if (embedPlayer && embedProvider === 'youtube') {
+                        try { embedPlayer.seekTo(0, true); embedPlayer.playVideo(); } catch (_) {}
+                        syncEmbedPlayState(true);
+                    } else if (embedPlayer && embedProvider === 'vimeo') {
+                        embedPlayer.setCurrentTime(0).then(function() { return embedPlayer.play(); }).then(function() {
+                            syncEmbedPlayState(true);
+                        }).catch(function() {});
+                    } else {
+                        var src = iframe.getAttribute('src') || '';
+                        try {
+                            if (src.indexOf('vimeo.com') !== -1) {
+                                iframe.contentWindow.postMessage(JSON.stringify({ method: 'setCurrentTime', value: 0 }), '*');
+                                iframe.contentWindow.postMessage(JSON.stringify({ method: 'play' }), '*');
+                            } else {
+                                iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [0, true] }), '*');
+                                iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
+                            }
+                        } catch (_) {}
+                        syncEmbedPlayState(true);
+                    }
+                });
+
+                btn.addEventListener('click', function () {
+                    var isPlaying = wrap.getAttribute('data-playing') === '1';
+                    var nextPlaying = !isPlaying;
+                    var src = iframe.getAttribute('src') || '';
+                    try {
+                        if (embedPlayer && embedProvider === 'youtube') {
+                            if (nextPlaying) embedPlayer.playVideo(); else embedPlayer.pauseVideo();
+                        } else if (embedPlayer && embedProvider === 'vimeo') {
+                            if (nextPlaying) embedPlayer.play(); else embedPlayer.pause();
+                        } else if (src.indexOf('vimeo.com') !== -1) {
+                            iframe.contentWindow.postMessage(JSON.stringify({ method: nextPlaying ? 'play' : 'pause' }), '*');
+                        } else {
+                            iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: nextPlaying ? 'playVideo' : 'pauseVideo', args: [] }), '*');
+                        }
+                    } catch (_) {}
+                    syncEmbedPlayState(nextPlaying);
+                });
+                wrap.addEventListener('contextmenu', function (e) { e.preventDefault(); });
             });
         })();
     </script>

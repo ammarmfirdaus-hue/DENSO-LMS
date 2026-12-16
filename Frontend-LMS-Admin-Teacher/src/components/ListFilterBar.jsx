@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { RotateCcw, Search, X } from 'lucide-react';
 import SearchableSelect from './SearchableSelect';
 
 /**
@@ -13,7 +13,9 @@ export default function ListFilterBar({
   onFilter,
   options = [],
   label = 'Semua kategori',
-  suggestions
+  suggestions,
+  hasActiveFilters,
+  onReset
 }) {
   const wrapRef = useRef(null);
   const [open, setOpen] = useState(false);
@@ -57,11 +59,18 @@ export default function ListFilterBar({
   }, []);
 
   const handleKeyDown = event => {
-    if (!open || !filteredSuggestions.length) return;
     if (event.key === 'Escape') {
-      setOpen(false);
-      return;
+      if (open) {
+        setOpen(false);
+        return;
+      }
+      if (search) {
+        event.preventDefault();
+        onSearch?.('');
+        return;
+      }
     }
+    if (!open || !filteredSuggestions.length) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       setActiveIdx(i => (i + 1) % filteredSuggestions.length);
@@ -75,11 +84,24 @@ export default function ListFilterBar({
     }
   };
 
+  const defaultFilterVal = options[0]?.value ?? 'all';
+  const showResetBtn =
+    Boolean(onReset) &&
+    (Boolean(hasActiveFilters) || Boolean(search) || (options.length > 0 && filter != null && filter !== defaultFilterVal));
+
   return (
     <div
       role="search"
       aria-label="Pencarian dan filter daftar data"
-      className={`mb-4 grid gap-3 ${options.length > 0 ? 'sm:grid-cols-[minmax(0,1fr)_220px]' : 'grid-cols-1'}`}
+      className={`mb-4 grid gap-3 ${
+        options.length > 0 && showResetBtn
+          ? 'sm:grid-cols-[minmax(0,1fr)_220px_auto]'
+          : options.length > 0
+            ? 'sm:grid-cols-[minmax(0,1fr)_220px]'
+            : showResetBtn
+              ? 'sm:grid-cols-[minmax(0,1fr)_auto]'
+              : 'grid-cols-1'
+      }`}
     >
       <div className="relative block" ref={wrapRef}>
         <label htmlFor="list-search-input" className="sr-only">
@@ -109,7 +131,7 @@ export default function ListFilterBar({
           }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="h-10 w-full rounded-xl border border-red-200 bg-white pl-9 pr-9 text-sm text-on-surface outline-none transition placeholder:text-muted focus:border-red-600 focus:ring-2 focus:ring-red-500/20 dark:border-slate-700 dark:bg-slate-900"
+          className="h-10 w-full rounded-xl border border-red-200 bg-white pl-9 pr-11 sm:pr-9 text-sm text-on-surface outline-none transition placeholder:text-muted focus:border-red-600 focus:ring-2 focus:ring-red-500/20 dark:border-slate-700 dark:bg-slate-900"
         />
         {Boolean(search) && (
           <button
@@ -121,9 +143,9 @@ export default function ListFilterBar({
             }}
             aria-label="Hapus kata kunci pencarian"
             title="Bersihkan"
-            className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-red-600 transition hover:bg-red-50"
+            className="absolute right-1 top-1/2 grid size-9 sm:right-2 sm:size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-red-600 transition hover:bg-red-50"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </button>
         )}
 
@@ -174,6 +196,19 @@ export default function ListFilterBar({
             className="h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-sm font-medium text-on-surface outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-500/15 dark:border-slate-700 dark:bg-slate-900"
           />
         </div>
+      )}
+
+      {showResetBtn && (
+        <button
+          type="button"
+          data-dls-action-ignore="true"
+          onClick={onReset}
+          className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-outline bg-white px-3.5 text-xs font-semibold text-on-surface-variant transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-red-800 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+          title="Reset pencarian dan filter"
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Reset</span>
+        </button>
       )}
     </div>
   );

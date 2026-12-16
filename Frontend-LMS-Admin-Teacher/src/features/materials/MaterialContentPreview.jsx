@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   AlertCircle,
   Download,
@@ -15,7 +15,9 @@ import {
   PlayCircle
 } from 'lucide-react';
 import { API_BASE } from '../../api/client';
-import PdfCanvasViewer from './PdfCanvasViewer';
+import { sanitizeHtml } from '../../utils/sanitizeHtml';
+
+const PdfCanvasViewer = lazy(() => import('./PdfCanvasViewer'));
 
 /**
  * Mengekstrak URL embed YouTube / Vimeo dari berbagai format tautan (watch, youtu.be, shorts, embed, live, vimeo).
@@ -121,7 +123,7 @@ export default function MaterialContentPreview({ material }) {
         {material.content ? (
           <div
             className="prose prose-slate max-w-none text-sm leading-relaxed text-on-surface dark:prose-invert [&_blockquote]:border-l-4 [&_blockquote]:border-primary [&_blockquote]:pl-4 [&_blockquote]:italic [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-semibold [&_img]:max-w-full [&_img]:rounded-xl [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2.5 [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-outline/40 [&_td]:p-2.5 [&_th]:border [&_th]:border-outline/40 [&_th]:bg-surface-low [&_th]:p-2.5 [&_ul]:list-disc [&_ul]:pl-5"
-            dangerouslySetInnerHTML={{ __html: material.content }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(material.content) }}
           />
         ) : (
           <p className="text-sm italic text-muted">Materi ini belum memiliki isi konten teks.</p>
@@ -253,10 +255,12 @@ export default function MaterialContentPreview({ material }) {
 
   if (type === 'pdf' || (type === 'document' && /\.pdf$/i.test(material.original_file_name || ''))) {
     return fileUrl ? (
-      <PdfCanvasViewer
-        fileUrl={fileUrl}
-        fileName={material.original_file_name || `${material.title || 'Dokumen'}.pdf`}
-      />
+      <Suspense fallback={<div className="h-[420px] rounded-xl border border-outline/60 bg-surface-low/60 p-6 text-center text-xs text-muted">Memuat pratinjau dokumen PDF...</div>}>
+        <PdfCanvasViewer
+          fileUrl={fileUrl}
+          fileName={material.original_file_name || `${material.title || 'Dokumen'}.pdf`}
+        />
+      </Suspense>
     ) : (
       <div className="rounded-xl border border-dashed border-outline p-8 text-center text-sm text-muted">
         File PDF tidak ditemukan di server.

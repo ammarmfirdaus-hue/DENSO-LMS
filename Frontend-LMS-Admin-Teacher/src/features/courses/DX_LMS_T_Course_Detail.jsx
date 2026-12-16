@@ -12,6 +12,7 @@ import {
   Edit3,
   ExternalLink,
   Eye,
+  EyeOff,
   File,
   FileBadge,
   FileText,
@@ -31,12 +32,15 @@ import {
   Users
 } from 'lucide-react';
 import { api, API_BASE, fetchApi, resolveCourseThumbnailUrl } from '../../api/client';
+import { sanitizeHtml } from '../../utils/sanitizeHtml';
 import ListFilterBar from '../../components/ListFilterBar';
 import Pagination, { usePagination } from '../../components/Pagination';
+import ListSkeleton from '../../components/ListSkeleton';
 import StatCard from '../../components/StatCard';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
 import SearchableSelect from '../../components/SearchableSelect';
+import SearchInput from '../../components/SearchInput';
 import StatusBadge from '../../components/StatusBadge';
 import Modal from '../../components/Modal';
 import ProgressiveImage from '../../components/ProgressiveImage';
@@ -49,6 +53,7 @@ import showAlert from '../../utils/alert';
 import { compressImageToWebP } from '../../utils/compress-forum-image';
 import { hasPermission } from '../../utils/access-control';
 import { useQueryParamState } from '../../utils/useQueryParamState';
+import { useListTransition } from '../../hooks/useListTransition';
 import {
   getCourseCategoryLabel,
   getCourseReviewBadgeStatus,
@@ -759,6 +764,7 @@ export default function CourseDetailPage() {
   }, [participantsState.participants, participantStatusFilter, participantSearch]);
   const participantsPage = usePagination(filteredParticipants, 10);
   const participantsSummary = participantsState.summary || { total: 0, in_progress: 0, completed: 0, not_started: 0 };
+  const tabTransitionLoading = useListTransition(activeTab);
 
   const hasPretestSession = (detail?.sessions || []).some(
     (s) => String(s.session_category || '').toLowerCase() === 'pretest'
@@ -1359,6 +1365,10 @@ export default function CourseDetailPage() {
       />
 
       {/* TAB: Daftar Student yang Mengerjakan & Progres Peserta Course */}
+      {tabTransitionLoading ? (
+        <ListSkeleton variant="rows" count={4} />
+      ) : (
+      <>
       {activeTab === 'participants' && (
         <Card
           title="Daftar Student & Progres Course"
@@ -1403,12 +1413,13 @@ export default function CourseDetailPage() {
 
             {/* Pencarian Student */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <input
-                type="search"
+              <SearchInput
+                wrapperClassName="w-full max-w-md"
                 value={participantSearch}
                 onChange={(e) => setParticipantSearch(e.target.value)}
+                onClear={() => setParticipantSearch('')}
                 placeholder="Cari nama student, NPK, email, atau departemen..."
-                className="w-full max-w-md rounded-lg border border-outline bg-surface px-3.5 py-2 text-sm text-on-surface placeholder:text-muted focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900"
+                className="w-full rounded-lg border border-outline bg-surface py-2 pl-9 text-sm text-on-surface placeholder:text-muted focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900"
               />
               <span className="text-xs font-medium text-muted">
                 Menampilkan <strong className="text-on-surface">{filteredParticipants.length}</strong> dari {participantsSummary.total} student
@@ -1887,6 +1898,9 @@ export default function CourseDetailPage() {
         </div>
 
         {visibleSessions.length ? (
+          sessionPage.listLoading ? (
+            <ListSkeleton variant="rows" count={3} />
+          ) : (
           <div className="space-y-5">
             {sessionPage.pagedItems.map((session, index) => {
               const visibleMaterials = session.materials.filter((material) =>
@@ -1911,10 +1925,10 @@ export default function CourseDetailPage() {
               const postTestCount = (postTest.questions || []).length;
               const isSessionDraft = session.status === 'draft';
               const sessionStatusBadge = isSessionDraft
-                ? { status: 'pending_review', label: 'Draft (Disembunyikan dari Reviewer)' }
+                ? { status: 'draft', label: 'Draft' }
                 : isCoursePublished
-                  ? { status: 'completed', label: 'Dipublikasikan' }
-                  : { status: 'approved', label: 'Aktif (Siap Review)' };
+                  ? { status: 'published', label: 'Dipublikasikan' }
+                  : { status: 'active', label: 'Aktif (Siap Review)' };
 
               return (
                 <article
@@ -1922,14 +1936,14 @@ export default function CourseDetailPage() {
                   className="dls-card-surface overflow-hidden rounded-xl"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline/40 bg-surface-low/70 px-5 py-4 dark:border-slate-800 dark:bg-slate-800/60">
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-sm font-bold text-primary dark:bg-red-950/50 dark:text-red-300">
                         {String((sessionPage.page - 1) * sessionPage.pageSize + index + 1).padStart(
                           2,
                           '0'
                         )}
                       </span>
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-base font-bold text-on-surface">{session.title}</h3>
                           <span
@@ -1943,17 +1957,33 @@ export default function CourseDetailPage() {
                           >
                             {isPretest ? 'Pretest' : isPosttest ? 'Posttest' : 'Modul'}
                           </span>
-                          <StatusBadge
-                            status={sessionStatusBadge.status}
-                            label={sessionStatusBadge.label}
-                            dot
-                          />
+                          <span
+                            title={
+                              isSessionDraft
+                                ? 'Status: Draft (disembunyikan dari Reviewer & Student)'
+                                : isCoursePublished
+                                  ? 'Status: Dipublikasikan'
+                                  : 'Status: Aktif (Siap Review)'
+                            }
+                            aria-label={sessionStatusBadge.label}
+                            className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full border ${
+                              isSessionDraft
+                                ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/60 dark:bg-sky-950/50 dark:text-sky-200'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200'
+                            }`}
+                          >
+                            {isSessionDraft ? (
+                              <EyeOff className="size-3.5" aria-hidden="true" />
+                            ) : (
+                              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                            )}
+                          </span>
                         </div>
-                        <p className="text-xs text-muted">
+                        <p className="mt-0.5 text-xs text-muted">
                           {isPretest
                             ? `${modQuizCount} soal Pretest`
                             : isPosttest
-                              ? `${postTestCount} soal Post Test (terhubung ke tab Post Test)`
+                              ? `${postTestCount} soal Post Test`
                               : `${visibleMaterials.length} konten materi${modQuizCount ? ` · ${modQuizCount} soal Quiz Modul` : ''}`}
                         </p>
                       </div>
@@ -2044,7 +2074,7 @@ export default function CourseDetailPage() {
                       ) : (
                         <p className="text-xs text-muted">
                           {postTestCount
-                            ? `Terhubung dengan Post Test Course (${postTestCount} soal · KKM ${postTest.passingScore ?? 75}).`
+                            ? `Post Test Course (${postTestCount} soal · KKM ${postTest.passingScore ?? 75}).`
                             : 'Post Test belum diatur. Klik "Atur Soal Post Test" untuk menambahkan soal evaluasi akhir.'}
                         </p>
                       )}
@@ -2108,6 +2138,7 @@ export default function CourseDetailPage() {
               );
             })}
           </div>
+          )
         ) : (
           <Card className="border-dashed text-center">
             <div className="mx-auto flex max-w-md flex-col items-center py-8">
@@ -2219,7 +2250,7 @@ export default function CourseDetailPage() {
 
       {/* TAB 2: Pengelolaan Post Test (Tahap Akhir Course) */}
       {activeTab === 'post-test' && (
-      <section id="course-post-test" className="scroll-mt-20">
+      <section id="course-post-test" data-persist-form={!hasExistingQuiz ? 'true' : undefined} data-no-persist={hasExistingQuiz ? 'true' : undefined} className="scroll-mt-20">
         <Card
           title="Post Test (Tahap Akhir Course)"
           subtitle="Post Test menjadi tahap akhir penilaian student setelah menyelesaikan seluruh materi sesi (tidak ada Final Assessment terpisah)."
@@ -2247,6 +2278,8 @@ export default function CourseDetailPage() {
         </Card>
       </section>
       )}
+      </>
+      )}
 
       {/* Modal Tambah Sesi Baru */}
       <Modal
@@ -2256,7 +2289,7 @@ export default function CourseDetailPage() {
         subtitle="Pilih kategori sesi (Pretest, Modul, atau Posttest) dan lengkapi judul pertemuan."
         maxWidth="2xl"
       >
-        <form onSubmit={addSession} className="space-y-5">
+        <form onSubmit={addSession} data-persist-form="true" className="space-y-5">
           <div>
             <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
               1. Kategori Sesi *
@@ -2425,7 +2458,7 @@ export default function CourseDetailPage() {
             }
             maxWidth="4xl"
           >
-            <div className="space-y-4">
+            <div className="space-y-4" data-persist-form={!moduleQuizModalSession?.quiz ? 'true' : undefined} data-no-persist={moduleQuizModalSession?.quiz ? 'true' : undefined}>
               <PostTestEditor
                 value={moduleQuizDraft}
                 onChange={setModuleQuizDraft}
@@ -2502,7 +2535,7 @@ export default function CourseDetailPage() {
         }
         maxWidth="lg"
       >
-        <form onSubmit={handleAdminReject} className="space-y-4">
+        <form onSubmit={handleAdminReject} data-persist-form="true" className="space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
               Alasan Penolakan / Catatan Perbaikan *
@@ -2577,18 +2610,20 @@ function MaterialRow({
               disabled={materialNumber <= 1}
               onClick={onMoveUp}
               title="Naikkan urutan"
-              className="grid size-5 cursor-pointer place-items-center rounded hover:bg-surface-container disabled:opacity-30"
+              aria-label="Naikkan urutan"
+              className="grid size-9 cursor-pointer place-items-center rounded-lg hover:bg-surface-container disabled:opacity-30 sm:size-6 sm:rounded"
             >
-              <ArrowUp className="size-3" />
+              <ArrowUp className="size-4 sm:size-3" />
             </button>
             <button
               type="button"
               disabled={materialNumber >= totalMaterials}
               onClick={onMoveDown}
               title="Turunkan urutan"
-              className="grid size-5 cursor-pointer place-items-center rounded hover:bg-surface-container disabled:opacity-30"
+              aria-label="Turunkan urutan"
+              className="grid size-9 cursor-pointer place-items-center rounded-lg hover:bg-surface-container disabled:opacity-30 sm:size-6 sm:rounded"
             >
-              <ArrowDown className="size-3" />
+              <ArrowDown className="size-4 sm:size-3" />
             </button>
           </div>
         )}
@@ -2614,7 +2649,7 @@ function MaterialRow({
           {material.material_type === 'text' && material.content && (
             <div
               className="prose prose-sm prose-slate mt-2 line-clamp-2 max-w-none text-xs text-muted dark:prose-invert"
-              dangerouslySetInnerHTML={{ __html: material.content }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(material.content) }}
             />
           )}
 
@@ -2726,7 +2761,7 @@ function SubmissionRow({
           (item.material_type === 'text' ? (
             <div
               className="mt-2 line-clamp-3 text-sm text-muted [&_*]:inline"
-              dangerouslySetInnerHTML={{ __html: previewText }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(previewText) }}
             />
           ) : (
             <p className="mt-2 line-clamp-3 text-sm text-muted">{previewText}</p>

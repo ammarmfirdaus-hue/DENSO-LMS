@@ -566,7 +566,7 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
             border-radius: 16px;
             padding: 16px 20px;
             display: flex;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
@@ -577,13 +577,37 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
             border-color: #334155;
         }
         .eb-step-indicator {
+            flex: 1 1 auto;
+            min-width: 0;
+            text-align: center;
             font-size: 13px;
             font-weight: 700;
             color: #475569;
             font-variant-numeric: tabular-nums;
+            line-height: 1.25;
         }
         html.dark .eb-step-indicator {
             color: #cbd5e1;
+        }
+        .eb-submit-card .eb-btn-secondary,
+        .eb-submit-card .eb-btn-next {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        @media (max-width: 639px) {
+            .eb-submit-card {
+                padding: 12px;
+                gap: 8px;
+            }
+            .eb-submit-card .eb-btn-secondary,
+            .eb-submit-card .eb-btn-next {
+                padding: 10px 12px;
+                font-size: 12.5px;
+                gap: 5px;
+            }
+            .eb-step-indicator {
+                font-size: 11.5px;
+            }
         }
         .eb-btn-primary,
         .eb-btn-primary:visited {
@@ -830,37 +854,6 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
     <main class="eb-main">
         <div>
             <?php if ($isRealCourseQuiz): ?>
-            <div class="eb-info-card">
-                <div class="eb-info-top">
-                    <div class="eb-info-icon">
-                        <span class="material-symbols-outlined" style="font-size:26px;">quiz</span>
-                    </div>
-                    <div style="min-width:0;flex:1;">
-                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                            <span style="display:inline-block;padding:2px 10px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;"><?= e($evalLabel) ?></span>
-                            <span style="font-size:12.5px;color:#64748b;"><?= e($course['title']) ?></span>
-                        </div>
-                        <h2 style="margin:6px 0 0;font-size:20px;font-weight:800;line-height:1.3;"><?= e($realQuiz['title'] ?? 'Quiz Course') ?></h2>
-                        <?php if (!empty($realQuiz['description'])): ?>
-                        <p style="margin:6px 0 0;font-size:14px;line-height:1.55;color:#64748b;"><?= e($realQuiz['description']) ?></p>
-                        <?php endif; ?>
-                    </div>
-                </div>
-                <?php if (!empty($realQuiz['has_quiz'])): ?>
-                <div class="eb-info-meta">
-                    <span><strong><?= (int) ($realQuiz['question_count'] ?? 0) ?></strong> Pertanyaan</span>
-                    <span>KKM / Nilai Kelulusan: <strong><?= e((string) ($realQuiz['passing_score'] ?? 75)) ?></strong></span>
-                    <span>Aturan: <strong>Satu kali pengerjaan</strong></span>
-                    <?php if ($isStrictExam): ?>
-                    <span>Peringatan Pelanggaran: <strong id="examViolationMeta"><?= (int) $serverViolationCount ?> / <?= (int) $maxTabViolations ?></strong></span>
-                    <?php endif; ?>
-                    <?php if ($studentDisplayName !== ''): ?>
-                    <span>Peserta: <strong><?= e($studentDisplayName) ?><?= $studentNpkDisplay !== '' ? ' (' . e($studentNpkDisplay) . ')' : '' ?></strong></span>
-                    <?php endif; ?>
-                </div>
-                <?php endif; ?>
-            </div>
-
             <?php if (($_GET['auto_submitted'] ?? '') === '1'): ?>
             <div class="eb-alert eb-alert-danger">
                 <span class="material-symbols-outlined" style="color:#dc2626;font-size:22px;flex-shrink:0;">gpp_maybe</span>

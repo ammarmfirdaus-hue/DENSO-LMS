@@ -1,16 +1,41 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 
 const DEFAULT_PAGE_SIZES = [10, 15, 25, 50, 100];
 
+function resolveItemSig(item) {
+  if (!item || typeof item !== 'object') return String(item ?? '');
+  return String(
+    item.course_id ??
+      item.student_id ??
+      item.employee_npk ??
+      item.notification_id ??
+      item.activity_id ??
+      item.thread_id ??
+      item.session_id ??
+      item.quiz_id ??
+      item.request_id ??
+      item.id ??
+      ''
+  );
+}
+
 /**
- * Custom hook untuk mengelola kalkulasi pagination data array di sisi browser.
+ * Custom hook untuk mengelola kalkulasi pagination data array di sisi browser
+ * sekaligus memberi indikator transisi list saat tab/nav/filter/halaman berpindah.
  */
 export function usePagination(items, initialPageSize = 10) {
+  const location = useLocation();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
+  const [listLoading, setListLoading] = useState(false);
   const total = items.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const dataSig = `${total}:${resolveItemSig(items[0])}:${resolveItemSig(items[total - 1])}`;
+  const navSig = `${location.pathname}${location.search}|${page}|${pageSize}|${dataSig}`;
+  const prevNavSigRef = useRef(navSig);
+  const didMountWithDataRef = useRef(total > 0);
 
   useEffect(() => {
     setPage(1);
@@ -19,6 +44,17 @@ export function usePagination(items, initialPageSize = 10) {
   useEffect(() => {
     if (page > pageCount) setPage(pageCount);
   }, [page, pageCount]);
+
+  useEffect(() => {
+    if (prevNavSigRef.current === navSig) return undefined;
+    const hadDataBefore = didMountWithDataRef.current;
+    if (total > 0) didMountWithDataRef.current = true;
+    prevNavSigRef.current = navSig;
+    if (!hadDataBefore) return undefined;
+    setListLoading(true);
+    const timer = setTimeout(() => setListLoading(false), 110);
+    return () => clearTimeout(timer);
+  }, [navSig, total]);
 
   return {
     page,
@@ -30,6 +66,7 @@ export function usePagination(items, initialPageSize = 10) {
     },
     total,
     pageCount,
+    listLoading,
     pagedItems: items.slice((page - 1) * pageSize, page * pageSize)
   };
 }
@@ -164,7 +201,7 @@ export default function Pagination({
             aria-label="Halaman pertama"
             disabled={page <= 1}
             onClick={() => onPageChange?.(1)}
-            className="grid size-8 cursor-pointer place-items-center rounded-lg border border-outline/70 bg-white text-on-surface-variant transition hover:border-primary/50 hover:bg-surface-low hover:text-on-surface disabled:pointer-events-none disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="grid size-10 sm:size-8 cursor-pointer place-items-center rounded-lg border border-outline/70 bg-white text-on-surface-variant transition hover:border-primary/50 hover:bg-surface-low hover:text-on-surface disabled:pointer-events-none disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             title="Halaman pertama (awal)"
           >
             <ChevronsLeft className="size-3.5" aria-hidden="true" />
@@ -177,7 +214,7 @@ export default function Pagination({
             aria-label="Halaman sebelumnya"
             disabled={page <= 1}
             onClick={() => onPageChange?.(page - 1)}
-            className="grid size-8 cursor-pointer place-items-center rounded-lg border border-outline/70 bg-white text-on-surface-variant transition hover:border-primary/50 hover:bg-surface-low hover:text-on-surface disabled:pointer-events-none disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="grid size-10 sm:size-8 cursor-pointer place-items-center rounded-lg border border-outline/70 bg-white text-on-surface-variant transition hover:border-primary/50 hover:bg-surface-low hover:text-on-surface disabled:pointer-events-none disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             title="Halaman sebelumnya"
           >
             <ChevronLeft className="size-3.5" aria-hidden="true" />
@@ -206,7 +243,7 @@ export default function Pagination({
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={`Halaman ${value}`}
                 onClick={() => onPageChange?.(value)}
-                className={`h-8 min-w-8 cursor-pointer rounded-lg border px-2 text-xs font-semibold transition ${
+                className={`h-10 min-w-10 sm:h-8 sm:min-w-8 cursor-pointer rounded-lg border px-2 text-xs font-semibold transition ${
                   isActive
                     ? 'border-primary bg-primary text-white shadow-xs font-bold'
                     : 'border-outline/70 bg-white text-on-surface-variant hover:border-primary/50 hover:bg-surface-low hover:text-on-surface dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -224,7 +261,7 @@ export default function Pagination({
             aria-label="Halaman berikutnya"
             disabled={page >= pageCount}
             onClick={() => onPageChange?.(page + 1)}
-            className="grid size-8 cursor-pointer place-items-center rounded-lg border border-outline/70 bg-white text-on-surface-variant transition hover:border-primary/50 hover:bg-surface-low hover:text-on-surface disabled:pointer-events-none disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="grid size-10 sm:size-8 cursor-pointer place-items-center rounded-lg border border-outline/70 bg-white text-on-surface-variant transition hover:border-primary/50 hover:bg-surface-low hover:text-on-surface disabled:pointer-events-none disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             title="Halaman berikutnya"
           >
             <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -237,7 +274,7 @@ export default function Pagination({
             aria-label="Halaman terakhir"
             disabled={page >= pageCount}
             onClick={() => onPageChange?.(pageCount)}
-            className="grid size-8 cursor-pointer place-items-center rounded-lg border border-outline/70 bg-white text-on-surface-variant transition hover:border-primary/50 hover:bg-surface-low hover:text-on-surface disabled:pointer-events-none disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="grid size-10 sm:size-8 cursor-pointer place-items-center rounded-lg border border-outline/70 bg-white text-on-surface-variant transition hover:border-primary/50 hover:bg-surface-low hover:text-on-surface disabled:pointer-events-none disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             title="Halaman terakhir (akhir)"
           >
             <ChevronsRight className="size-3.5" aria-hidden="true" />

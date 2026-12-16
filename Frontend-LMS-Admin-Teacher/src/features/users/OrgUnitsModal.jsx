@@ -211,7 +211,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
 
         {tab === 'departments' ? (
           <div className="space-y-4">
-            <form onSubmit={handleAddDepartment} className="flex flex-col gap-2 sm:flex-row">
+            <form onSubmit={handleAddDepartment} data-persist-form="true" className="flex flex-col gap-2 sm:flex-row">
               <input
                 type="text"
                 required
@@ -239,6 +239,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                       {isEditing ? (
                         <input
                           type="text"
+                          data-no-persist="true"
                           value={editingDept.name}
                           onChange={(e) => setEditingDept({ ...editingDept, name: e.target.value })}
                           className="h-8 flex-1 rounded-md border border-primary bg-white px-2.5 text-sm dark:bg-slate-900"
@@ -319,7 +320,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
           </div>
         ) : (
           <div className="space-y-4">
-            <form onSubmit={handleAddPosition} className="grid gap-2 sm:grid-cols-[1fr_200px_auto]">
+            <form onSubmit={handleAddPosition} data-persist-form="true" className="grid gap-2 sm:grid-cols-[1fr_200px_auto]">
               <input
                 type="text"
                 required
@@ -357,7 +358,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                   return (
                     <div key={pos.position_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
                       {isEditing ? (
-                        <div className="flex flex-1 flex-wrap gap-2">
+                        <div className="flex flex-1 flex-wrap gap-2" data-no-persist="true">
                           <input
                             type="text"
                             value={editingPos.name}

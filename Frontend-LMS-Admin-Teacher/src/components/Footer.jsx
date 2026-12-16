@@ -13,7 +13,6 @@ import {
   FileText,
   Award,
   HelpCircle,
-  HelpCircle as FileQuestion,
   MessageSquare,
   Users
 } from 'lucide-react';
@@ -166,15 +165,6 @@ export default function Footer() {
               >
                 <HelpCircle className="size-3.5 shrink-0 text-[#DC2626]" />
                 <span>Panduan Pengguna</span>
-              </Link>
-            </li>
-            <li>
-              <Link
-                to="/help#faq"
-                className="inline-flex items-center gap-2 text-[12.5px] text-[#64748B] dark:text-[#94A3B8] hover:text-[#DC2626] dark:hover:text-[#EF4444] transition-all duration-150 hover:translate-x-0.5"
-              >
-                <FileQuestion className="size-3.5 shrink-0" />
-                <span>Tanya Jawab (FAQ)</span>
               </Link>
             </li>
             <li>

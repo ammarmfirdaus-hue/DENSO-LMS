@@ -106,6 +106,7 @@ function MediaCover({ item, onPreview }) {
       <button
         type="button"
         data-dls-action-ignore="true"
+        data-no-preview="true"
         onClick={onPreview}
         className={`group block bg-slate-900 text-left ${wrapClass}`}
         aria-label={`Pratinjau video ${item.title}`}
@@ -128,6 +129,7 @@ function MediaCover({ item, onPreview }) {
       <button
         type="button"
         data-dls-action-ignore="true"
+        data-no-preview="true"
         onClick={onPreview}
         className={`group block bg-slate-900 text-left ${wrapClass}`}
         aria-label={`Buka pratinjau ${preview.platform}: ${item.title}`}

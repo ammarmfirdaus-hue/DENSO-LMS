@@ -1,0 +1,391 @@
+import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Image as ImageIcon,
+  RotateCw,
+  X,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react';
+
+const EXCLUDED_SRC_RE = /(denso-vector-logo|dls-admin-teacher-|dls-student-pwa-|brand-placeholder)/i;
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 3;
+
+function isLogoAlt(alt) {
+  const clean = String(alt || '').trim();
+  return /^logo\b/i.test(clean) || /^denso(\s+lms|\s+learning)?$/i.test(clean);
+}
+
+/**
+ * Menentukan apakah elemen <img> layak dibuka di modal pratinjau global.
+ */
+export function isPreviewableImageElement(img) {
+  if (!img || img.tagName !== 'IMG') return false;
+  if (!img.complete || img.naturalWidth === 0) return false;
+  if (
+    img.closest(
+      '[data-dls-image-preview-modal], [data-no-preview="true"], .dls-pwa-banner, footer, .driver-popover'
+    )
+  ) {
+    return false;
+  }
+  // Hindari logo pada header / sidebar, namun izinkan foto/gambar di dalam modal dialog.
+  if (img.closest('header, aside') && !img.closest('[role="dialog"]')) return false;
+
+  const rawSrc = img.currentSrc || img.getAttribute('src') || '';
+  if (!rawSrc || EXCLUDED_SRC_RE.test(rawSrc)) return false;
+  if (isLogoAlt(img.getAttribute('alt'))) return false;
+
+  const rect = img.getBoundingClientRect();
+  if (rect.width < 20 && rect.height < 20) return false;
+  return true;
+}
+
+function resolveImgLabel(img) {
+  return (
+    img.getAttribute('data-preview-title') ||
+    img.getAttribute('alt') ||
+    img.getAttribute('title') ||
+    'Pratinjau Gambar'
+  ).trim();
+}
+
+function collectGalleryItems(clickedImg) {
+  const scope = clickedImg.closest('[role="dialog"]') || clickedImg.closest('main') || document.body;
+  const allImgs = Array.from(scope.querySelectorAll('img')).filter(isPreviewableImageElement);
+  const items = [];
+  const seen = new Set();
+  for (const el of allImgs) {
+    const src = el.currentSrc || el.getAttribute('src') || '';
+    if (!src || seen.has(src)) continue;
+    seen.add(src);
+    items.push({
+      src,
+      alt: resolveImgLabel(el),
+      width: el.naturalWidth || 0,
+      height: el.naturalHeight || 0
+    });
+  }
+  const clickedSrc = clickedImg.currentSrc || clickedImg.getAttribute('src') || '';
+  let activeIndex = items.findIndex((item) => item.src === clickedSrc);
+  if (activeIndex === -1 && clickedSrc) {
+    items.unshift({
+      src: clickedSrc,
+      alt: resolveImgLabel(clickedImg),
+      width: clickedImg.naturalWidth || 0,
+      height: clickedImg.naturalHeight || 0
+    });
+    activeIndex = 0;
+  }
+  return { items, activeIndex: Math.max(0, activeIndex) };
+}
+
+/**
+ * Modal Pratinjau Gambar Global — aktif di seluruh halaman data list, detail,
+ * forum, notifikasi, evaluasi, avatar profil, dan lampiran jawaban.
+ */
+export default function GlobalImagePreview() {
+  const [viewer, setViewer] = useState(null);
+  const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(0);
+  const [dims, setDims] = useState({ width: 0, height: 0 });
+
+  const closeViewer = useCallback(() => {
+    setViewer(null);
+    setZoom(1);
+    setRotation(0);
+  }, []);
+
+  const openDirectPreview = useCallback(({ src, alt = 'Pratinjau Gambar', width = 0, height = 0 }) => {
+    if (!src) return;
+    setZoom(1);
+    setRotation(0);
+    setDims({ width, height });
+    setViewer({
+      items: [{ src, alt, width, height }],
+      index: 0
+    });
+  }, []);
+
+  const stepIndex = useCallback((delta) => {
+    setViewer((prev) => {
+      if (!prev || prev.items.length <= 1) return prev;
+      const nextIdx = (prev.index + delta + prev.items.length) % prev.items.length;
+      return { ...prev, index: nextIdx };
+    });
+    setZoom(1);
+    setRotation(0);
+  }, []);
+
+  // Tangani klik global pada elemen <img> serta event pratinjau kustom (mis. canvas jawaban).
+  useEffect(() => {
+    const handleCaptureClick = (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target;
+      const img = target?.tagName === 'IMG' ? target : null;
+      if (!isPreviewableImageElement(img)) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const { items, activeIndex } = collectGalleryItems(img);
+      if (!items.length) return;
+      const active = items[activeIndex];
+      setZoom(1);
+      setRotation(0);
+      setDims({ width: active.width || 0, height: active.height || 0 });
+      setViewer({ items, index: activeIndex });
+    };
+
+    const handleCustomOpen = (event) => {
+      const detail = event?.detail;
+      if (detail?.src) openDirectPreview(detail);
+    };
+
+    document.addEventListener('click', handleCaptureClick, true);
+    window.addEventListener('dls:open-image-preview', handleCustomOpen);
+    return () => {
+      document.removeEventListener('click', handleCaptureClick, true);
+      window.removeEventListener('dls:open-image-preview', handleCustomOpen);
+    };
+  }, [openDirectPreview]);
+
+  // Kunci scroll & pintasan keyboard saat modal terbuka.
+  useEffect(() => {
+    if (!viewer) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    if (!prevOverflow) document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeViewer();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        stepIndex(-1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        stepIndex(1);
+      } else if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        setZoom((z) => Math.min(MAX_ZOOM, Number((z + 0.25).toFixed(2))));
+      } else if (event.key === '-') {
+        event.preventDefault();
+        setZoom((z) => Math.max(MIN_ZOOM, Number((z - 0.25).toFixed(2))));
+      } else if (event.key === '0') {
+        event.preventDefault();
+        setZoom(1);
+        setRotation(0);
+      } else if (event.key === 'r' || event.key === 'R') {
+        event.preventDefault();
+        setRotation((deg) => (deg + 90) % 360);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true);
+      if (!prevOverflow) document.body.style.overflow = '';
+    };
+  }, [viewer, closeViewer, stepIndex]);
+
+  if (!viewer) return null;
+
+  const current = viewer.items[viewer.index] || viewer.items[0];
+  if (!current) return null;
+
+  const hasGallery = viewer.items.length > 1;
+  const shownWidth = dims.width || current.width || 0;
+  const shownHeight = dims.height || current.height || 0;
+
+  async function handleDownload() {
+    try {
+      const res = await fetch(current.src, { credentials: 'include' });
+      if (!res.ok) throw new Error('download');
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objUrl;
+      const safeName = String(current.alt || 'gambar-denso-lms')
+        .replace(/[^\w\s.-]+/g, '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .slice(0, 60);
+      link.download = safeName || 'gambar-denso-lms';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 1500);
+    } catch {
+      window.open(current.src, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  const modalNode = (
+    <div
+      data-dls-image-preview-modal="true"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Pratinjau gambar: ${current.alt}`}
+      className="fixed inset-0 z-[240] flex flex-col bg-slate-950/92 text-white backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) closeViewer();
+      }}
+    >
+      {/* Top Toolbar */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-slate-950/80 px-3 py-2.5 sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 text-red-400">
+            <ImageIcon className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold text-white sm:text-sm">
+              {current.alt || 'Pratinjau Gambar'}
+            </p>
+            <p className="font-mono text-[11px] text-slate-300">
+              {shownWidth > 0 && shownHeight > 0 ? `${shownWidth} × ${shownHeight} px` : 'Gambar'}
+              {hasGallery ? ` · ${viewer.index + 1} / ${viewer.items.length}` : ''}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5" data-dls-action-ignore="true">
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={() => setZoom((z) => Math.max(MIN_ZOOM, Number((z - 0.25).toFixed(2))))}
+            disabled={zoom <= MIN_ZOOM}
+            title="Perkecil (-)"
+            aria-label="Perkecil gambar"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40 sm:size-9"
+          >
+            <ZoomOut className="size-4" />
+          </button>
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={() => {
+              setZoom(1);
+              setRotation(0);
+            }}
+            title="Reset zoom & rotasi (0)"
+            aria-label="Reset zoom"
+            className="inline-flex h-8 min-w-[50px] cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/10 px-2 font-mono text-[11px] font-semibold text-white transition hover:bg-white/20 sm:h-9"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={() => setZoom((z) => Math.min(MAX_ZOOM, Number((z + 0.25).toFixed(2))))}
+            disabled={zoom >= MAX_ZOOM}
+            title="Perbesar (+)"
+            aria-label="Perbesar gambar"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40 sm:size-9"
+          >
+            <ZoomIn className="size-4" />
+          </button>
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={() => setRotation((deg) => (deg + 90) % 360)}
+            title="Putar 90° (R)"
+            aria-label="Putar gambar 90 derajat"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition hover:bg-white/20 sm:size-9"
+          >
+            <RotateCw className="size-4" />
+          </button>
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={handleDownload}
+            title="Unduh gambar"
+            aria-label="Unduh gambar"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition hover:bg-white/20 sm:size-9"
+          >
+            <Download className="size-4" />
+          </button>
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={closeViewer}
+            title="Tutup (Esc)"
+            aria-label="Tutup pratinjau gambar"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-red-500/40 bg-red-600 text-white transition hover:bg-red-500 sm:size-9"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Center Stage */}
+      <div
+        className="relative flex min-h-0 flex-1 overflow-auto p-3 sm:p-8"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) closeViewer();
+        }}
+      >
+        {hasGallery && (
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={(e) => {
+              e.stopPropagation();
+              stepIndex(-1);
+            }}
+            aria-label="Gambar sebelumnya"
+            className="fixed left-2.5 top-1/2 z-10 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-slate-900/80 text-white shadow-lg transition hover:bg-white/20 sm:left-5 sm:size-11"
+          >
+            <ChevronLeft className="size-5" />
+          </button>
+        )}
+
+        <img
+          src={current.src}
+          alt={current.alt || 'Pratinjau Gambar'}
+          onLoad={(e) => {
+            const { naturalWidth, naturalHeight } = e.currentTarget;
+            if (naturalWidth && naturalHeight) {
+              setDims({ width: naturalWidth, height: naturalHeight });
+            }
+          }}
+          onDoubleClick={() => setZoom((z) => (z > 1 ? 1 : 1.75))}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            transform: `scale(${zoom}) rotate(${rotation}deg)`,
+            transformOrigin: 'center center'
+          }}
+          className="m-auto max-h-[78dvh] max-w-[90vw] select-none rounded-xl border border-white/15 bg-slate-900/70 object-contain shadow-2xl transition-transform duration-150"
+        />
+
+        {hasGallery && (
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={(e) => {
+              e.stopPropagation();
+              stepIndex(1);
+            }}
+            aria-label="Gambar berikutnya"
+            className="fixed right-2.5 top-1/2 z-10 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-slate-900/80 text-white shadow-lg transition hover:bg-white/20 sm:right-5 sm:size-11"
+          >
+            <ChevronRight className="size-5" />
+          </button>
+        )}
+      </div>
+
+      {/* Footer Hint */}
+      <div className="hidden shrink-0 items-center justify-center border-t border-white/10 bg-slate-950/70 px-4 py-2 text-[11px] text-slate-300 sm:flex">
+        Klik luar area gambar atau tekan <span className="mx-1 rounded bg-white/10 px-1.5 py-0.5 font-mono text-white">ESC</span> untuk menutup · Klik 2× pada gambar untuk perbesar
+      </div>
+    </div>
+  );
+
+  return createPortal(modalNode, document.body);
+}

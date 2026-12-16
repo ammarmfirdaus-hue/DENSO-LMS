@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import Button from '../../components/Button';
 import TinyEditor from '../../components/TinyEditor';
+import usePersistentDraft from '../../hooks/usePersistentDraft';
 import showAlert from '../../utils/alert';
 
 const MATERIAL_TYPES = [
@@ -76,10 +77,23 @@ const FIELD_CLASS =
  * TinyMCE digunakan untuk tipe "text".
  */
 export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
-  const [type, setType] = useState('text');
-  const [videoSource, setVideoSource] = useState('youtube');
-  const [htmlContent, setHtmlContent] = useState('');
-  const [urlInput, setUrlInput] = useState('');
+  const [matDraft, setMatDraft, clearMatDraft] = usePersistentDraft(
+    `dls_draft_submit_material_v1_${sessionId || 'default'}`,
+    () => ({
+      type: 'text',
+      videoSource: 'youtube',
+      htmlContent: '',
+      urlInput: ''
+    })
+  );
+  const type = matDraft.type || 'text';
+  const setType = (val) => setMatDraft((prev) => ({ ...prev, type: typeof val === 'function' ? val(prev.type) : val }));
+  const videoSource = matDraft.videoSource || 'youtube';
+  const setVideoSource = (val) => setMatDraft((prev) => ({ ...prev, videoSource: typeof val === 'function' ? val(prev.videoSource) : val }));
+  const htmlContent = matDraft.htmlContent || '';
+  const setHtmlContent = (val) => setMatDraft((prev) => ({ ...prev, htmlContent: typeof val === 'function' ? val(prev.htmlContent) : val }));
+  const urlInput = matDraft.urlInput || '';
+  const setUrlInput = (val) => setMatDraft((prev) => ({ ...prev, urlInput: typeof val === 'function' ? val(prev.urlInput) : val }));
   const formRef = useRef(null);
 
   const needsFile =
@@ -175,11 +189,11 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
   const prevBusy = useRef(busy);
   useEffect(() => {
     if (prevBusy.current && !busy) {
-      setHtmlContent('');
-      setUrlInput('');
+      clearMatDraft();
+      if (formRef.current) window.DLS_REACT_PERSIST?.clearContainer(formRef.current);
     }
     prevBusy.current = busy;
-  }, [busy]);
+  }, [busy, clearMatDraft]);
 
   const typeInfo = MATERIAL_TYPES.find((t) => t.value === type) || MATERIAL_TYPES[0];
   const ActiveIcon = typeInfo.Icon;

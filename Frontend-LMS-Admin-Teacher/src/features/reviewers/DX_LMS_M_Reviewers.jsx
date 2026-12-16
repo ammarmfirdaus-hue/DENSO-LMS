@@ -606,7 +606,7 @@ export default function ReviewersPage() {
 
         <DataTable
           columns={columns}
-          loading={loading}
+          loading={loading || page.listLoading}
           empty={!page.pagedItems.length}
           emptyMessage={
             reviewers.length
@@ -874,7 +874,7 @@ export default function ReviewersPage() {
         subtitle="Daftarkan akun reviewer (HRD / Pimpinan perusahaan)."
         maxWidth="lg"
       >
-        <form onSubmit={handleCreate} className="space-y-4">
+        <form onSubmit={handleCreate} data-persist-form="true" className="space-y-4">
           <div className="grid gap-3.5 sm:grid-cols-2">
             <label className="block">
               <span className="text-xs font-semibold text-secondary dark:text-slate-300">
@@ -998,7 +998,7 @@ export default function ReviewersPage() {
         maxWidth="lg"
       >
         {editTarget && (
-          <form key={editTarget.employee_npk} onSubmit={handleUpdate} className="space-y-4">
+          <form key={editTarget.employee_npk} onSubmit={handleUpdate} data-no-persist="true" className="space-y-4">
             <div className="grid gap-3.5 sm:grid-cols-2">
               <label className="block">
                 <span className="text-xs font-semibold text-secondary dark:text-slate-300">

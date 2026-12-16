@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const express = require('express');
 const { z } = require('zod');
 const env = require('../config/env');
@@ -14,6 +15,34 @@ const router = express.Router();
 // Hanya tabel berikut yang boleh diekspor. Nama tabel tidak pernah diterima
 // langsung dari client sehingga tidak dapat dipakai untuk SQL injection.
 const backupUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } });
+
+function getBackupCryptoKey() {
+  return crypto.createHash('sha256').update(String(env.JWT_SECRET || '')).digest();
+}
+
+function encryptBackupField(value) {
+  if (value === null || value === undefined || value === '') return value;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getBackupCryptoKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(String(value), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc:v1:${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+function signBackupDatasets(datasets) {
+  return crypto.createHmac('sha256', getBackupCryptoKey()).update(JSON.stringify(datasets)).digest('hex');
+}
+
+function sanitizeBackupRows(key, rows) {
+  if (!Array.isArray(rows)) return [];
+  if (key === 'employee_accounts') {
+    return rows.map(row => ({ ...row, password_hash: encryptBackupField(row.password_hash) }));
+  }
+  if (key === 'material_review_links') {
+    return rows.map(row => ({ ...row, token_hash: encryptBackupField(row.token_hash) }));
+  }
+  return rows;
+}
 
 // Bootstrap endpoint lets the admin frontend discover its database-persisted API URL.
 router.get('/runtime-config', (req, res) => {
@@ -78,11 +107,12 @@ router.post('/backup', async (req, res, next) => {
       // exclusively from the server-side allowlist and is quoted/validated by
       // the shared helper before being included in the statement.
       const result = await pool.request().query(`SELECT * FROM dbo.${quoteBackupIdentifier(table)}`);
-      datasets[key] = { table, count: result.recordset.length, rows: result.recordset };
+      const safeRows = sanitizeBackupRows(key, result.recordset);
+      datasets[key] = { table, count: safeRows.length, rows: safeRows };
     }
     const payload = JSON.stringify({
-      format: 'dls-lms-json-backup', version: 1, exportedAt: new Date().toISOString(),
-      exportedBy: req.user.sub, scope: parsed.data.scope, datasets
+      format: 'dls-lms-json-backup', version: 2, exportedAt: new Date().toISOString(),
+      exportedBy: req.user.sub, scope: parsed.data.scope, datasets, signature: signBackupDatasets(datasets)
     });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     res.status(200).set({
@@ -100,6 +130,11 @@ router.post('/backup/restore', backupUpload.single('backup'), async (req, res, n
   catch { return res.status(400).json({ error: { code: 'INVALID_BACKUP_FILE', message: 'File backup bukan JSON yang valid.' } }); }
   if (!parsed || parsed.format !== 'dls-lms-json-backup' || !parsed.datasets || typeof parsed.datasets !== 'object') {
     return res.status(400).json({ error: { code: 'INVALID_BACKUP_FILE', message: 'Format file backup tidak dikenali.' } });
+  }
+  const expectedSig = signBackupDatasets(parsed.datasets);
+  const actualSig = typeof parsed.signature === 'string' ? parsed.signature : '';
+  if (actualSig.length !== expectedSig.length || !crypto.timingSafeEqual(Buffer.from(actualSig, 'utf8'), Buffer.from(expectedSig, 'utf8'))) {
+    return res.status(400).json({ error: { code: 'INVALID_BACKUP_SIGNATURE', message: 'Tanda tangan integritas backup tidak valid atau file telah dimodifikasi.' } });
   }
   const items = [];
   for (const [dataset, value] of Object.entries(parsed.datasets)) {

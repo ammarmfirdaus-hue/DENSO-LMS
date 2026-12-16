@@ -158,7 +158,7 @@ export default function QuestionFormModal({
       subtitle="Pilih tipe soal (Pilihan Ganda, Essay, atau Upload File) lalu lengkapi pertanyaan dan media pendukung."
       maxWidth="4xl"
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} data-persist-form={questionIndex === null ? 'true' : undefined} className="space-y-5">
         {/* Step 1: Tipe Soal */}
         <div>
           <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">

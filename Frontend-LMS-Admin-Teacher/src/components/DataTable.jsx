@@ -23,7 +23,7 @@ export default function DataTable({
         aria-label={ariaLabel}
         tabIndex={0}
       >
-        <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[700px] lg:min-w-0 border-collapse text-left text-sm">
           {columns.length > 0 && (
             <thead>
               <tr>
@@ -51,10 +51,10 @@ export default function DataTable({
           <tbody>
             {loading ? (
               Array.from({ length: 5 }).map((_, idx) => (
-                <tr key={idx} className="animate-pulse">
+                <tr key={idx}>
                   {columns.map((col, colIdx) => (
                     <td key={colIdx} className="px-4 py-3.5">
-                      <div className="h-4 w-3/4 rounded bg-surface-container" />
+                      <div className="h-4 w-3/4 rounded bg-slate-200/80 dark:bg-slate-800/80" />
                     </td>
                   ))}
                 </tr>

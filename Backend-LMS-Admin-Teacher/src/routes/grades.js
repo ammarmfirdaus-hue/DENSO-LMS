@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const express = require('express');
 const { z } = require('zod');
 const { sql, pool } = require('../config/database');
@@ -497,6 +498,24 @@ const ANSWER_MIME_MAP = {
 router.get('/answer-file/:filename', requirePermission('grades.view'), async (req, res, next) => {
   const filename = String(req.params.filename || '').trim();
   if (!ANSWER_FILE_REGEX.test(filename)) return res.sendStatus(404);
+  if (req.user?.role === 'teacher') {
+    const match = filename.match(/^qa_(\d+)_(\d+)_/i);
+    const questionId = match ? Number(match[2]) : 0;
+    const mPool = getStudentManagementPool();
+    if (!mPool || !questionId) return res.sendStatus(403);
+    const [qRows] = await mPool.execute(
+      'SELECT c.course_code FROM course_quiz_questions q JOIN course_quizzes qz ON qz.quiz_id = q.quiz_id JOIN courses c ON c.course_id = qz.course_id WHERE q.question_id = ? LIMIT 1',
+      [questionId]
+    );
+    const courseCode = qRows[0]?.course_code;
+    if (!courseCode) return res.sendStatus(404);
+    const owns = await pool.request()
+      .input('code', sql.VarChar(30), String(courseCode))
+      .input('teacher', sql.VarChar(50), String(req.user.sub || ''))
+      .query('SELECT TOP 1 1 AS ok FROM dbo.courses WHERE course_code=@code AND (created_by=@teacher OR assigned_trainer_npk=@teacher)');
+    if (!owns.recordset[0]) return res.sendStatus(403);
+  }
+  const proxySig = crypto.createHmac('sha256', String(env.JWT_SECRET || '')).update(`answer-file:${filename}`).digest('hex');
   const candidates = [
     `http://denso-lms-student:8082/uploads/quiz-answers/${encodeURIComponent(filename)}`,
     `http://student:8082/uploads/quiz-answers/${encodeURIComponent(filename)}`,
@@ -506,14 +525,17 @@ router.get('/answer-file/:filename', requirePermission('grades.view'), async (re
   ].filter(Boolean);
   for (const url of candidates) {
     try {
-      const upstream = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const upstream = await fetch(url, {
+        headers: { 'X-Internal-Proxy-Key': proxySig },
+        signal: AbortSignal.timeout(8000)
+      });
       if (!upstream.ok) continue;
       const buf = Buffer.from(await upstream.arrayBuffer());
       const ext = filename.slice(filename.lastIndexOf('.')).toLowerCase();
       res.set({
         'Content-Type': ANSWER_MIME_MAP[ext] || upstream.headers.get('content-type') || 'application/octet-stream',
         'Cross-Origin-Resource-Policy': 'cross-origin',
-        'Cache-Control': 'private, max-age=300',
+        'Cache-Control': 'private, max-age=31536000, immutable',
         'X-Content-Type-Options': 'nosniff'
       });
       return res.send(buf);

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import Modal from './Modal';
+import SearchInput from './SearchInput';
 import useDebouncedValue from '../hooks/useDebouncedValue';
 
 /**
@@ -79,18 +80,18 @@ export default function SearchableSelect({
         maxWidth="lg"
         >
         <div className="space-y-3">
-          <label className="relative block">
-            <span className="sr-only">Cari {title.toLowerCase()}</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <input
-              type="search"
+          <div>
+            <SearchInput
+              data-no-persist="true"
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onClear={() => setQuery('')}
               placeholder={`Cari ${title.toLowerCase()}...`}
-              className="h-10 w-full rounded-lg border border-outline bg-surface-lowest pl-9 pr-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              aria-label={`Cari ${title.toLowerCase()}`}
+              className="h-10 w-full rounded-lg border border-outline bg-surface-lowest pl-9 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
-          </label>
+          </div>
 
           {clearable && currentValue && (
             <button

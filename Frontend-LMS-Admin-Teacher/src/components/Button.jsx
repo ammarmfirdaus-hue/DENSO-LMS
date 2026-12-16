@@ -121,8 +121,8 @@ export default function Button({
   };
 
   const sizes = {
-    xs: 'h-7 px-2.5 text-xs gap-1.5 rounded-md',
-    sm: 'h-8 px-3 text-xs gap-1.5 rounded-lg',
+    xs: 'min-h-9 sm:min-h-0 h-9 sm:h-7 px-3 sm:px-2.5 text-xs gap-1.5 rounded-lg sm:rounded-md',
+    sm: 'min-h-10 sm:min-h-0 h-10 sm:h-8 px-3.5 sm:px-3 text-xs gap-1.5 rounded-lg',
     md: 'h-10 px-4 text-sm gap-2 rounded-lg',
     lg: 'h-11 px-5 text-sm gap-2 rounded-lg'
   };

@@ -26,7 +26,7 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
         $tab = $_GET['tab'] ?? 'materi';
         $courseId = resolveCourseId($publicCourseId) ?? '';
         if (!is_string($tab) || !in_array($tab, ['materi', 'quiz', 'forum', 'capaian'], true)) $tab = 'materi';
-        $course = DX_LMS_M_Student_Data::getCourseById($courseId);
+        $course = DX_LMS_M_Student_Data::getCourseById($courseId, true);
 
         if (!$course) {
             require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
@@ -42,16 +42,23 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
         $course['public_id'] = publicCourseId((string) $course['id']);
 
         if (empty($course['has_access']) && !empty($_SESSION['student_id'])) {
+            $courseCategory = strtolower(trim((string) ($course['category'] ?? '')));
+            if (!in_array($courseCategory, ['pilihan', 'opsional', 'optional'], true)) {
+                header('Location: ?route=/student/courses&access_denied=1', true, 303);
+                exit();
+            }
             try {
                 require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
                 apiInstantEnrollOptionalCourse((string) $course['id'], (int) $_SESSION['student_id']);
-                $reloaded = DX_LMS_M_Student_Data::getCourseById($courseId);
+                $reloaded = DX_LMS_M_Student_Data::getCourseById($courseId, true);
                 if ($reloaded) {
                     $course = $reloaded;
                     $course['public_id'] = publicCourseId((string) $course['id']);
                 }
             } catch (Throwable $error) {
                 error_log('Direct student course access failed: ' . $error->getMessage());
+                header('Location: ?route=/student/courses&access_denied=1', true, 303);
+                exit();
             }
         }
 

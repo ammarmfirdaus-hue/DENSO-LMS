@@ -5,7 +5,7 @@
 @font-face { font-family: Inter; src: url('/assets/fonts/DX_LMS_M_Inter_Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
 @font-face { font-family: Inter; src: url('/assets/fonts/DX_LMS_M_Inter_Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
 @font-face { font-family: Inter; src: url('/assets/fonts/DX_LMS_M_Inter_Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Material Symbols Outlined'; src: url('/assets/fonts/DX_LMS_M_MaterialSymbolsOutlined.ttf') format('truetype'); font-weight: 100 700; font-style: normal; font-display: block; }
+@font-face { font-family: 'Material Symbols Outlined'; src: url('/assets/fonts/DX_LMS_M_MaterialSymbolsOutlined.ttf') format('truetype'); font-weight: 100 700; font-style: normal; font-display: swap; }
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
@@ -838,16 +838,71 @@ html.dark .driver-popover-close-btn:hover {
 }
 
 
-/* Progressive staggered lazy-image skeleton shimmer */
-@keyframes dlsImgShimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
+/* Progressive staggered lazy-image static placeholder (no shimmer animation) */
 .dls-img-skeleton {
-  background-image: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 25%, rgba(148, 163, 184, 0.28) 50%, rgba(148, 163, 184, 0.14) 75%);
-  background-size: 200% 100%;
-  animation: dlsImgShimmer 1.4s ease-in-out infinite;
+  background-color: #e2e8f0;
 }
 html.dark .dls-img-skeleton {
-  background-image: linear-gradient(90deg, rgba(30, 41, 59, 0.7) 25%, rgba(51, 65, 85, 0.9) 50%, rgba(30, 41, 59, 0.7) 75%);
+  background-color: #1e293b;
+}
+
+/* Global image preview hover affordance */
+main img:not([data-no-preview="true"]):not(.dls-pwa-icon):not([alt^="Logo"]),
+[role="dialog"]:not([data-dls-image-preview-modal="true"]) img:not([data-no-preview="true"]):not(.dls-pwa-icon):not([alt^="Logo"]) {
+  cursor: zoom-in;
+}
+
+/* Mobile horizontal table scroll affordance + one-time hint pill */
+@media (max-width: 1023px) {
+  [data-dls-can-scroll-right="true"] {
+    box-shadow: inset -18px 0 14px -14px rgba(15, 23, 42, 0.16);
+  }
+  html.dark [data-dls-can-scroll-right="true"] {
+    box-shadow: inset -18px 0 14px -14px rgba(0, 0, 0, 0.55);
+  }
+}
+
+.dls-mobile-table-hint-pill {
+  position: fixed;
+  z-index: 65;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.86);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+  opacity: 1;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.dls-mobile-table-hint-pill.is-fading {
+  opacity: 0;
+  transform: translateX(6px);
+}
+
+/* Mobile bottom-sheet sticky modal action footer */
+@media (max-width: 639px) {
+  .dls-modal-body form > div:last-child:has(button),
+  .dls-modal-body > div > div:last-child:has(> button) {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 15;
+    margin-inline: -1rem;
+    margin-bottom: -1rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid #ebecef;
+  }
+  html.dark .dls-modal-body form > div:last-child:has(button),
+  html.dark .dls-modal-body > div > div:last-child:has(> button) {
+    background: rgba(15, 23, 42, 0.96);
+    border-top-color: #1e293b;
+  }
 }

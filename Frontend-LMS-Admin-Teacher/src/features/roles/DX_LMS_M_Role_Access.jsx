@@ -12,7 +12,6 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
-  Search,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -28,6 +27,7 @@ import Button from '../../components/Button';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import StatusBadge from '../../components/StatusBadge';
 import SearchableSelect from '../../components/SearchableSelect';
+import SearchInput from '../../components/SearchInput';
 import showAlert from '../../utils/alert';
 
 const ROLE_VISUALS = {
@@ -154,10 +154,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
       if (!keepDrafts) {
         const nextDrafts = {};
         for (const role of data.roles || []) {
-          nextDrafts[role.role_key] = {
-            ...role,
-            permissions: [...(role.permissions || [])]
-          };
+          nextDrafts[role.role_key] = { ...role, permissions: [...(role.permissions || [])] };
         }
         setDrafts(nextDrafts);
       }
@@ -584,7 +581,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
           </aside>
 
           {/* Kolom Kanan: Detail Profil, Preset & Matriks Izin */}
-          <div className="min-w-0 space-y-5 lg:col-span-8 xl:col-span-9">
+          <div data-no-persist="true" className="min-w-0 space-y-5 lg:col-span-8 xl:col-span-9">
             {draftSelected ? (
               <>
                 {/* Kartu Profil Role & Akses Portal Staff */}
@@ -697,16 +694,13 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
                   subtitle="Centang fitur dan aksi API yang boleh dilakukan oleh role terpilih."
                 >
                   <div className="grid gap-3 border-b border-outline/40 pb-4 sm:grid-cols-2 xl:grid-cols-4 dark:border-slate-800">
-                    <div className="relative">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-                      <input
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Cari izin / kunci API..."
-                        className={`${INPUT_CLASS} pl-9`}
-                      />
-                    </div>
+                    <SearchInput
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      onClear={() => setSearch('')}
+                      placeholder="Cari izin / kunci API..."
+                      className={`${INPUT_CLASS} pl-9`}
+                    />
 
                     <select
                       aria-label="Filter modul izin"
@@ -748,9 +742,9 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
                   </div>
 
                   {/* Daftar Modul & Kartu Toggle Izin */}
-                  <div className="mt-5 space-y-6">
+                  <div className="mt-5 grid gap-4 xl:grid-cols-2 items-start">
                     {groupedCatalog.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-outline/60 py-10 text-center text-sm text-muted dark:border-slate-700">
+                      <div className="col-span-full rounded-xl border border-dashed border-outline/60 py-10 text-center text-sm text-muted dark:border-slate-700">
                         Tidak ada izin yang cocok dengan filter pencarian saat ini.
                       </div>
                     ) : (
@@ -993,16 +987,13 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
           }
         >
           <div className="mb-4 grid gap-3 sm:grid-cols-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama izin atau kunci modul..."
-                className={`${INPUT_CLASS} pl-9`}
-              />
-            </div>
+            <SearchInput
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onClear={() => setSearch('')}
+              placeholder="Cari nama izin atau kunci modul..."
+              className={`${INPUT_CLASS} pl-9`}
+            />
 
             <SearchableSelect
               aria-label="Filter kategori matriks"
@@ -1101,16 +1092,14 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
           subtitle="Setiap perubahan izin, status Portal Staff, maupun penerapan preset tercatat lengkap untuk kepatuhan audit."
         >
           <div className="mb-4">
-            <div className="relative max-w-md">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-              <input
-                type="search"
-                value={auditSearch}
-                onChange={(e) => setAuditSearch(e.target.value)}
-                placeholder="Cari role, NPK/nama Admin, atau ringkasan perubahan..."
-                className={`${INPUT_CLASS} pl-9`}
-              />
-            </div>
+            <SearchInput
+              wrapperClassName="max-w-md"
+              value={auditSearch}
+              onChange={(e) => setAuditSearch(e.target.value)}
+              onClear={() => setAuditSearch('')}
+              placeholder="Cari role, NPK/nama Admin, atau ringkasan perubahan..."
+              className={`${INPUT_CLASS} pl-9`}
+            />
           </div>
 
           {filteredAuditLogs.length === 0 ? (

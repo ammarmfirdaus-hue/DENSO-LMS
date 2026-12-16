@@ -5,13 +5,13 @@ import {
   ChevronRight,
   ClipboardCheck,
   Eye,
-  Search,
   Send
 } from 'lucide-react';
 import { api } from '../../api/client';
 import Modal from '../../components/Modal';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
+import SearchInput from '../../components/SearchInput';
 import showAlert from '../../utils/alert';
 
 function examBadgeTone(label) {
@@ -437,16 +437,15 @@ export default function StudentOverallGradingModal({
                 </h4>
               </div>
               <div className="flex items-center gap-2">
-                <div className="relative flex-1 sm:w-48 sm:flex-none">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-                  <input
-                    type="search"
-                    value={courseSearch}
-                    onChange={(e) => setCourseSearch(e.target.value)}
-                    placeholder="Cari course..."
-                    className="h-8 w-full rounded-lg border border-outline bg-surface-lowest pl-8 pr-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
-                  />
-                </div>
+                <SearchInput
+                  wrapperClassName="flex-1 sm:w-48 sm:flex-none"
+                  value={courseSearch}
+                  onChange={(e) => setCourseSearch(e.target.value)}
+                  onClear={() => setCourseSearch('')}
+                  placeholder="Cari course..."
+                  iconClassName="left-2.5 size-3.5 text-muted"
+                  className="h-8 w-full rounded-lg border border-outline bg-surface-lowest pl-8 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
+                />
                 <button
                   type="button"
                   data-dls-action-ignore="true"
@@ -634,16 +633,15 @@ export default function StudentOverallGradingModal({
 
             {/* Filter Ujian */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-              <div className="relative sm:col-span-6">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari judul ujian..."
-                  className="h-9 w-full rounded-lg border border-outline bg-surface-lowest pl-8 pr-3 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
-                />
-              </div>
+              <SearchInput
+                wrapperClassName="sm:col-span-6"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onClear={() => setSearch('')}
+                placeholder="Cari judul ujian..."
+                iconClassName="left-3 size-3.5 text-muted"
+                className="h-9 w-full rounded-lg border border-outline bg-surface-lowest pl-8 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
+              />
               <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}

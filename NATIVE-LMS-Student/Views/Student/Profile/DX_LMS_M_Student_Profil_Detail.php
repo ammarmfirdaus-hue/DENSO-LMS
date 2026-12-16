@@ -162,7 +162,7 @@ if (!function_exists('formatMonthYear')) {
                     <span class="material-symbols-outlined text-primary text-[20px]" style="font-variation-settings:'FILL' 1;">edit_square</span>
                     <h2 class="font-headline-sm text-on-surface font-bold text-[15px]">Kelengkapan Data &amp; Foto Profil</h2>
                 </div>
-                <form method="POST" action="?route=/student/profil/detail" enctype="multipart/form-data" class="p-4 grid gap-4 sm:grid-cols-2">
+                <form method="POST" action="?route=/student/profil/detail" enctype="multipart/form-data" data-no-persist="true" class="p-4 grid gap-4 sm:grid-cols-2">
                     <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
                     <div class="sm:col-span-2">
                         <label for="studentAvatarInput" class="block text-xs font-semibold text-on-surface-variant mb-1">Foto Profil (Opsional · JPG/PNG/WebP maks. 5 MB)</label>
@@ -326,8 +326,6 @@ if (!function_exists('formatMonthYear')) {
                             'icon' => 'military_tech',
                         ],
                         ['label' => 'Departemen', 'value' => $p['department'] ?? '', 'icon' => 'apartment'],
-                        ['label' => 'Divisi', 'value' => $p['division'] ?? '', 'icon' => 'domain'],
-                        ['label' => 'Seksi', 'value' => $p['section'] ?? '', 'icon' => 'schema'],
                         [
                             'label' => 'Atasan Langsung',
                             'value' => $p['direct_supervisor'] ?? '',

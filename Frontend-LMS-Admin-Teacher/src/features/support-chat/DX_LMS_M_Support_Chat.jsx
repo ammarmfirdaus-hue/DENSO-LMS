@@ -6,7 +6,24 @@ import StatusBadge from '../../components/StatusBadge';
 import showAlert from '../../utils/alert';
 
 const CHAT_CACHE_KEY = 'dls_admin_support_chat_cache_v1';
+const CHAT_DRAFT_STORAGE_KEY = 'dls_draft_admin_support_chat_v1';
 const CHAT_CACHE_TTL_MS = 15 * 60 * 1000; // 15 menit tanpa interaksi -> bersihkan cache pesan
+
+function readChatDrafts() {
+  try {
+    const raw = localStorage.getItem(CHAT_DRAFT_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeChatDrafts(state) {
+  try {
+    localStorage.setItem(CHAT_DRAFT_STORAGE_KEY, JSON.stringify(state));
+  } catch {}
+}
 
 function readChatCacheMap() {
   try {
@@ -89,9 +106,28 @@ function formatClock(iso) {
 
 export default function DX_LMS_M_Support_Chat() {
   const [conversations, setConversations] = useState([]);
-  const [selectedStudentId, setSelectedStudentId] = useState(null);
+  const [selectedStudentId, setSelectedStudentId] = useState(() => readChatDrafts().selectedStudentId || null);
   const [messages, setMessages] = useState([]);
-  const [draft, setDraft] = useState('');
+  const [draftsByStudent, setDraftsByStudent] = useState(() => readChatDrafts().byStudent || {});
+  const draft = selectedStudentId ? String(draftsByStudent[String(selectedStudentId)] || '') : '';
+  const setDraft = useCallback(
+    (val) => {
+      if (!selectedStudentId) return;
+      const key = String(selectedStudentId);
+      setDraftsByStudent((prev) => {
+        const nextVal = typeof val === 'function' ? val(prev[key] || '') : val;
+        const next = { ...prev };
+        if (nextVal) next[key] = nextVal;
+        else delete next[key];
+        return next;
+      });
+    },
+    [selectedStudentId]
+  );
+
+  useEffect(() => {
+    writeChatDrafts({ selectedStudentId, byStudent: draftsByStudent });
+  }, [selectedStudentId, draftsByStudent]);
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loadingConvos, setLoadingConvos] = useState(true);

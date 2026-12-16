@@ -36,7 +36,7 @@ router.get('/images/:filename', async (req, res, next) => {
     await fs.access(filePath);
     res.set({
       'Cross-Origin-Resource-Policy': 'cross-origin',
-      'Cache-Control': 'public, max-age=300',
+      'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff'
     });
     res.type(path.extname(filePath));

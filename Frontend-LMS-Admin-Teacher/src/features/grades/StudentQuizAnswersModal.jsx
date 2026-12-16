@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -13,8 +13,9 @@ import { API_BASE, api, fetchApi } from '../../api/client';
 import Modal from '../../components/Modal';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
-import PdfCanvasViewer from '../materials/PdfCanvasViewer';
 import showAlert from '../../utils/alert';
+
+const PdfCanvasViewer = lazy(() => import('../materials/PdfCanvasViewer'));
 
 function resolveQuestionImageUrl(imagePath) {
   if (!imagePath) return '';
@@ -56,7 +57,21 @@ function ImageCanvasPreview({ blobUrl, alt }) {
         <canvas
           ref={canvasRef}
           aria-label={alt}
-          className="mx-auto block max-h-[60vh] max-w-full rounded-lg shadow-xs"
+          title="Klik untuk memperbesar gambar jawaban"
+          onClick={() => {
+            if (!blobUrl) return;
+            window.dispatchEvent(
+              new CustomEvent('dls:open-image-preview', {
+                detail: {
+                  src: blobUrl,
+                  alt: alt || 'Gambar jawaban student',
+                  width: dimensions?.w || 0,
+                  height: dimensions?.h || 0
+                }
+              })
+            );
+          }}
+          className="mx-auto block max-h-[60vh] max-w-full cursor-zoom-in rounded-lg shadow-xs"
           style={{ height: 'auto' }}
         />
       </div>
@@ -184,7 +199,9 @@ function StudentAnswerFilePreview({ answer }) {
             </p>
           ) : blobUrl ? (
             isPdf ? (
-              <PdfCanvasViewer url={blobUrl} title={answer.originalName || 'Dokumen PDF'} />
+              <Suspense fallback={<div className="h-[360px] rounded-xl border border-outline/50 bg-surface-low/40 p-4 text-center text-xs text-muted">Memuat penampil PDF...</div>}>
+                <PdfCanvasViewer url={blobUrl} title={answer.originalName || 'Dokumen PDF'} />
+              </Suspense>
             ) : isImage ? (
               <ImageCanvasPreview blobUrl={blobUrl} alt={answer.originalName || 'Gambar jawaban'} />
             ) : (
@@ -197,6 +214,30 @@ function StudentAnswerFilePreview({ answer }) {
       )}
     </div>
   );
+}
+
+function readGradeDraft(attemptId) {
+  if (!attemptId) return null;
+  try {
+    const raw = localStorage.getItem(`dls_draft_grade_attempt_${attemptId}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeGradeDraft(attemptId, payload) {
+  if (!attemptId) return;
+  try {
+    localStorage.setItem(`dls_draft_grade_attempt_${attemptId}`, JSON.stringify(payload));
+  } catch {}
+}
+
+function removeGradeDraft(attemptId) {
+  if (!attemptId) return;
+  try {
+    localStorage.removeItem(`dls_draft_grade_attempt_${attemptId}`);
+  } catch {}
 }
 
 export default function StudentQuizAnswersModal({
@@ -251,7 +292,12 @@ export default function StudentQuizAnswersModal({
 
   useEffect(() => {
     if (activeAttempt) {
-      setFeedbackInput(activeAttempt.grader_feedback || courseRow?.grade_feedback || '');
+      const saved = readGradeDraft(activeAttempt.attempt_id);
+      setFeedbackInput(
+        saved && typeof saved.feedback === 'string'
+          ? saved.feedback
+          : (activeAttempt.grader_feedback || courseRow?.grade_feedback || '')
+      );
       const initialMap = {};
       (activeAttempt.questions || []).forEach((q) => {
         if (q.question_type === 'pg') {
@@ -262,6 +308,11 @@ export default function StudentQuizAnswersModal({
           initialMap[String(q.question_id)] = null;
         }
       });
+      if (saved && saved.results && typeof saved.results === 'object') {
+        Object.entries(saved.results).forEach(([k, v]) => {
+          if (v === true || v === false) initialMap[k] = v;
+        });
+      }
       setQuestionResults(initialMap);
     }
   }, [activeAttempt?.attempt_id, activeAttempt?.score, activeAttempt?.score_released]);
@@ -289,7 +340,13 @@ export default function StudentQuizAnswersModal({
   })();
 
   function setQuestionVerdict(questionId, isCorrect) {
-    setQuestionResults((prev) => ({ ...prev, [String(questionId)]: Boolean(isCorrect) }));
+    setQuestionResults((prev) => {
+      const next = { ...prev, [String(questionId)]: Boolean(isCorrect) };
+      if (activeAttempt?.attempt_id) {
+        writeGradeDraft(activeAttempt.attempt_id, { feedback: feedbackInput, results: next });
+      }
+      return next;
+    });
   }
 
   async function saveScoreAction(releaseScore = false) {
@@ -320,6 +377,7 @@ export default function StudentQuizAnswersModal({
           })
         }
       );
+      removeGradeDraft(activeAttempt.attempt_id);
       showAlert.success(
         releaseScore ? 'Nilai Dipublikasikan ke Student' : 'Koreksi Nilai Disimpan',
         releaseScore
@@ -515,8 +573,18 @@ export default function StudentQuizAnswersModal({
                       <input
                         type="text"
                         maxLength="1000"
+                        data-persist-managed="true"
                         value={feedbackInput}
-                        onChange={(e) => setFeedbackInput(e.target.value)}
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          setFeedbackInput(nextVal);
+                          if (activeAttempt?.attempt_id) {
+                            writeGradeDraft(activeAttempt.attempt_id, {
+                              feedback: nextVal,
+                              results: questionResults
+                            });
+                          }
+                        }}
                         placeholder="Catatan penilaian untuk student (opsional)..."
                         className="mt-1 h-9 w-full rounded-lg border border-outline bg-surface-lowest px-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-950"
                       />

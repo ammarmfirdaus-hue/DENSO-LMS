@@ -53,6 +53,21 @@ export default defineConfig(({ mode }) => {
         '/uploads': { target: apiTarget, changeOrigin: false }
       }
     },
-    preview: { host: '127.0.0.1', port: 5173, strictPort: true }
+    preview: { host: '127.0.0.1', port: 5173, strictPort: true },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('react-router') || id.includes('/react-dom/') || id.includes('/react/')) return 'vendor-react';
+            if (id.includes('chart.js') || id.includes('react-chartjs-2')) return 'vendor-charts';
+            if (id.includes('pdfjs-dist')) return 'vendor-pdfjs';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('sweetalert2') || id.includes('driver.js')) return 'vendor-ui';
+            return 'vendor-misc';
+          }
+        }
+      }
+    }
   };
 });

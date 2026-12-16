@@ -20,6 +20,7 @@ import Button from '../../components/Button';
 import SearchableSelect from '../../components/SearchableSelect';
 import StatusBadge from '../../components/StatusBadge';
 import TinyEditor from '../../components/TinyEditor';
+import usePersistentDraft from '../../hooks/usePersistentDraft';
 import showAlert from '../../utils/alert';
 import VideoPreviewBox from './VideoPreviewBox';
 
@@ -49,28 +50,54 @@ export default function SubmitMaterialModal({
   initialSessionTitle = '',
   directCourseMode = Boolean(initialCourseId && initialSessionId)
 }) {
+  const modalDraftKey = initialSessionId
+    ? `dls_draft_submit_material_modal_s_${initialSessionId}`
+    : initialCourseId
+      ? `dls_draft_submit_material_modal_c_${initialCourseId}`
+      : 'dls_draft_submit_material_modal_global';
+  const [modalDraft, setModalDraft, clearModalDraft] = usePersistentDraft(modalDraftKey, () => ({
+    selectedCourseId: initialCourseId ? String(initialCourseId) : '',
+    selectedSessionId: initialSessionId ? String(initialSessionId) : '',
+    title: '',
+    minReadMinutes: 1,
+    type: 'text',
+    videoSource: 'url',
+    htmlContent: '',
+    urlInput: ''
+  }));
+
   const [courses, setCourses] = useState([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
-  const [selectedCourseId, setSelectedCourseId] = useState(
-    initialCourseId ? String(initialCourseId) : ''
-  );
+  const selectedCourseId = modalDraft.selectedCourseId || (initialCourseId ? String(initialCourseId) : '');
+  const setSelectedCourseId = (val) =>
+    setModalDraft((prev) => ({ ...prev, selectedCourseId: typeof val === 'function' ? val(prev.selectedCourseId || '') : val }));
 
   const [sessions, setSessions] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
-  const [selectedSessionId, setSelectedSessionId] = useState(
-    initialSessionId ? String(initialSessionId) : ''
-  );
+  const selectedSessionId = modalDraft.selectedSessionId || (initialSessionId ? String(initialSessionId) : '');
+  const setSelectedSessionId = (val) =>
+    setModalDraft((prev) => ({ ...prev, selectedSessionId: typeof val === 'function' ? val(prev.selectedSessionId || '') : val }));
 
   const [showNewSessionInput, setShowNewSessionInput] = useState(false);
   const [newSessionTitle, setNewSessionTitle] = useState('');
   const [creatingSession, setCreatingSession] = useState(false);
 
-  const [title, setTitle] = useState('');
-  const [minReadMinutes, setMinReadMinutes] = useState(1);
-  const [type, setType] = useState('text');
-  const [videoSource, setVideoSource] = useState('url');
-  const [htmlContent, setHtmlContent] = useState('');
-  const [urlInput, setUrlInput] = useState('');
+  const title = modalDraft.title || '';
+  const setTitle = (val) => setModalDraft((prev) => ({ ...prev, title: typeof val === 'function' ? val(prev.title || '') : val }));
+  const minReadMinutes = modalDraft.minReadMinutes ?? 1;
+  const setMinReadMinutes = (val) =>
+    setModalDraft((prev) => ({ ...prev, minReadMinutes: typeof val === 'function' ? val(prev.minReadMinutes ?? 1) : val }));
+  const type = modalDraft.type || 'text';
+  const setType = (val) => setModalDraft((prev) => ({ ...prev, type: typeof val === 'function' ? val(prev.type || 'text') : val }));
+  const videoSource = modalDraft.videoSource || 'url';
+  const setVideoSource = (val) =>
+    setModalDraft((prev) => ({ ...prev, videoSource: typeof val === 'function' ? val(prev.videoSource || 'url') : val }));
+  const htmlContent = modalDraft.htmlContent || '';
+  const setHtmlContent = (val) =>
+    setModalDraft((prev) => ({ ...prev, htmlContent: typeof val === 'function' ? val(prev.htmlContent || '') : val }));
+  const urlInput = modalDraft.urlInput || '';
+  const setUrlInput = (val) =>
+    setModalDraft((prev) => ({ ...prev, urlInput: typeof val === 'function' ? val(prev.urlInput || '') : val }));
   const [file, setFile] = useState(null);
 
   const [busy, setBusy] = useState(false);
@@ -279,6 +306,7 @@ export default function SubmitMaterialModal({
 
       const nextCount = submittedCount + 1;
       setSubmittedCount(nextCount);
+      clearModalDraft();
       onSuccess?.();
 
       if (continueAdding || keepOpenAfterSave) {

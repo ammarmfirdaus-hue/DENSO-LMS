@@ -219,10 +219,10 @@ $current_year = date('Y');
                             href="https://www.google.com/maps"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="text-slate-400 hover:text-slate-600 dark:hover:text-white transition p-0.5"
+                            class="dls-map-ctrl-btn inline-flex size-6 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white transition"
                             title="Buka di Google Maps"
                         >
-                            <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+                            <span class="material-symbols-outlined text-[15px]">open_in_new</span>
                         </a>
                     </div>
                 </div>
@@ -245,7 +245,7 @@ $current_year = date('Y');
                         <button
                             type="button"
                             onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(1)"
-                            class="size-5 rounded border border-slate-200 dark:border-slate-700 grid place-items-center font-mono text-[10px] hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                            class="dls-map-ctrl-btn size-6 rounded-lg border border-slate-200 dark:border-slate-700 grid place-items-center font-mono text-xs sm:text-[10px] hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                             title="Perbesar"
                         >
                             +
@@ -253,7 +253,7 @@ $current_year = date('Y');
                         <button
                             type="button"
                             onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(-1)"
-                            class="size-5 rounded border border-slate-200 dark:border-slate-700 grid place-items-center font-mono text-[10px] hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                            class="dls-map-ctrl-btn size-6 rounded-lg border border-slate-200 dark:border-slate-700 grid place-items-center font-mono text-xs sm:text-[10px] hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                             title="Perkecil"
                         >
                             −

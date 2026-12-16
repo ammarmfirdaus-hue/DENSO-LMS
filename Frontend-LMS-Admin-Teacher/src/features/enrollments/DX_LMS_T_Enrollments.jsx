@@ -323,7 +323,7 @@ export default function EnrollmentsPage() {
           title="Target Enrollment Course (All vs Specific Student)"
           subtitle="Atur peserta course secara langsung: seluruh student aktif atau hanya student tertentu yang dipilih."
         >
-          <form onSubmit={handleBulkEnroll} className="space-y-4">
+          <form onSubmit={handleBulkEnroll} data-persist-form="true" className="space-y-4">
             <div>
               <label htmlFor="bulk-course-select" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
                 Pilih Course *
@@ -374,7 +374,7 @@ export default function EnrollmentsPage() {
             title="Rekomendasikan Student"
             subtitle="Ajukan rekomendasi peserta untuk bergabung ke course yang Anda ampu."
           >
-            <form onSubmit={recommend} className="grid gap-4 lg:grid-cols-2">
+            <form onSubmit={recommend} data-persist-form="true" className="grid gap-4 lg:grid-cols-2">
               <div className="relative">
                 <label htmlFor="student-search" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
                   Cari Student Aktif *
@@ -534,7 +534,7 @@ export default function EnrollmentsPage() {
             { key: 'date', label: 'Tanggal' },
             { key: 'action', label: 'Keputusan / Aksi', className: 'text-right' }
           ]}
-          loading={loading}
+          loading={loading || page.listLoading}
           empty={!requests.length}
           emptyMessage="Belum ada permintaan akses pada filter status ini."
           ariaLabel="Tabel permintaan akses course"

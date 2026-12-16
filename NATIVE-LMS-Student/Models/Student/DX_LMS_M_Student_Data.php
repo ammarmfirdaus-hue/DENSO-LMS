@@ -782,14 +782,14 @@ class DX_LMS_M_Student_Data
         );
     }
 
-    public static function getCourseById($id): ?array
+    public static function getCourseById($id, bool $markOpened = false): ?array
     {
         self::initData();
         $studentId = (int) ($_SESSION['student_id'] ?? 0);
         if ($studentId > 0) {
             try {
                 require_once dirname(__DIR__, 2) . '/includes/StudentApi.php';
-                return publishedStudentCourse((string) $id, $studentId);
+                return publishedStudentCourse((string) $id, $studentId, $markOpened);
             } catch (Throwable $error) {
                 error_log('Live course lookup failed: ' . $error->getMessage());
                 return null;
@@ -1235,11 +1235,12 @@ class DX_LMS_M_Student_Data
                         $photoUrl = $apiBase . (str_starts_with($rawAvatar, '/') ? $rawAvatar : '/' . $rawAvatar);
                     }
                 }
+                $department = trim((string) ($account['department'] ?? ''));
                 return [
                     'npk' => $account['npk'], 'name' => $account['fullname'], 'fullname' => $account['fullname'], 'email' => $account['email'],
                     'phone' => (string) ($account['phone_number'] ?? ''), 'phone_number' => (string) ($account['phone_number'] ?? ''), 'photo_url' => $photoUrl, 'avatar_path' => $rawAvatar, 'role' => 'Student', 'position' => $account['position_name'] ?? '',
-                    'golongan' => '', 'golongan_label' => '', 'department' => $account['department'] ?? '',
-                    'division' => '', 'section' => '', 'status' => $account['status'] === 'active' ? 'Aktif' : 'Nonaktif',
+                    'golongan' => '', 'golongan_label' => '', 'department' => $department,
+                    'status' => $account['status'] === 'active' ? 'Aktif' : 'Nonaktif',
                     'join_date' => '', 'direct_supervisor' => '', 'work_location' => '',
                 ];
             }

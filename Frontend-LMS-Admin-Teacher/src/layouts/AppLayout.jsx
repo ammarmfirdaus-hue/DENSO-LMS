@@ -226,12 +226,17 @@ export default function AppLayout({ user: initialUser, onLogout }) {
       notifSseErrors += 1;
       if (notifSseErrors >= 3) events.close();
     };
+    const closeEvents = () => events.close();
     window.addEventListener('focus', refreshCount);
+    window.addEventListener('pagehide', closeEvents);
+    window.addEventListener('beforeunload', closeEvents);
     return () => {
       mounted = false;
       events.close();
       window.clearTimeout(notificationToastTimer.current);
       window.removeEventListener('focus', refreshCount);
+      window.removeEventListener('pagehide', closeEvents);
+      window.removeEventListener('beforeunload', closeEvents);
     };
   }, [user?.role, user?.npk, canViewNotifications]);
 
@@ -268,8 +273,13 @@ export default function AppLayout({ user: initialUser, onLogout }) {
       actSseErrors += 1;
       if (actSseErrors >= 3) events.close();
     };
+    const closeEvents = () => events.close();
+    window.addEventListener('pagehide', closeEvents);
+    window.addEventListener('beforeunload', closeEvents);
     return () => {
       events.close();
+      window.removeEventListener('pagehide', closeEvents);
+      window.removeEventListener('beforeunload', closeEvents);
       window.clearTimeout(toastTimer.current);
     };
   }, [user?.role, user?.npk, canViewActivity]);
@@ -295,9 +305,9 @@ export default function AppLayout({ user: initialUser, onLogout }) {
               type="button"
               data-dls-action-ignore="true"
               onClick={handleToggleSidebar}
-              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-white/75 transition hover:bg-white/10 hover:text-white"
-              aria-label={desktopCollapsed ? 'Tampilkan sidebar' : 'Ciutkan sidebar'}
-              title={desktopCollapsed ? 'Tampilkan sidebar' : 'Ciutkan sidebar'}
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-white/75 transition hover:bg-white/10 hover:text-white lg:hidden"
+              aria-label="Buka menu sidebar"
+              title="Buka menu sidebar"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -366,10 +376,11 @@ export default function AppLayout({ user: initialUser, onLogout }) {
         {/* Workspace Container: Full-width fluid responsive layout across all resolutions */}
         <main className="flex min-w-0 w-full max-w-none flex-1 flex-col px-3 py-4 sm:px-6 sm:py-6 lg:px-8 2xl:px-10">
           <GlobalSearchEnhancer />
-          <Suspense fallback={<PageSkeleton />}>
-            <Outlet context={user} />
-          </Suspense>
-          <div className="flex-1 min-h-7 pointer-events-none" aria-hidden="true" />
+          <div className="min-w-0 flex-1 min-h-[calc(100dvh-11rem)]">
+            <Suspense fallback={<PageSkeleton />}>
+              <Outlet context={user} />
+            </Suspense>
+          </div>
           <Footer />
         </main>
       </div>
@@ -510,21 +521,13 @@ export default function AppLayout({ user: initialUser, onLogout }) {
 
 function PageSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Memuat konten halaman...">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-2">
-          <div className="h-3.5 w-28 rounded bg-surface-container" />
-          <div className="h-7 w-52 rounded-md bg-surface-container" />
-        </div>
-        <div className="h-10 w-36 rounded-lg bg-surface-container" />
+    <div className="space-y-4" aria-busy="true" aria-label="Memuat daftar konten...">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="h-44 rounded-xl bg-slate-200/75 dark:bg-slate-800/75" />
+        <div className="h-44 rounded-xl bg-slate-200/75 dark:bg-slate-800/75" />
+        <div className="h-44 rounded-xl bg-slate-200/75 dark:bg-slate-800/75" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="h-36 rounded-xl bg-surface-container" />
-        <div className="h-36 rounded-xl bg-surface-container" />
-        <div className="h-36 rounded-xl bg-surface-container" />
-        <div className="h-36 rounded-xl bg-surface-container" />
-      </div>
-      <div className="h-80 rounded-xl bg-surface-container" />
+      <div className="h-64 rounded-xl bg-slate-200/75 dark:bg-slate-800/75" />
     </div>
   );
 }

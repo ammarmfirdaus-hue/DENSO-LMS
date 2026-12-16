@@ -34,7 +34,7 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
         }
         $materialIndex = (int) $materialIndexRaw;
 
-        $course = DX_LMS_M_Student_Data::getCourseById($id);
+        $course = DX_LMS_M_Student_Data::getCourseById($id, true);
 
         if (!$course) {
             require_once APP_ROOT . '/includes/StudentApi.php';

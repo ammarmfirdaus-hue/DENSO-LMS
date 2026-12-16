@@ -213,7 +213,7 @@ export default function DashboardPage() {
                   type="button"
                   data-dls-action-ignore="true"
                   onClick={() => setDays(opt.value)}
-                  className={`h-8 cursor-pointer rounded-md px-3 text-xs font-semibold transition ${
+                  className={`h-9 sm:h-8 cursor-pointer rounded-md px-3 text-xs font-semibold transition ${
                     days === opt.value
                       ? 'bg-primary text-white shadow-xs'
                       : 'text-muted hover:text-on-surface'

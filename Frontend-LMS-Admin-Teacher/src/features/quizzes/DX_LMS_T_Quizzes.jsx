@@ -20,8 +20,10 @@ import Card from '../../components/Card';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
 import Pagination, { usePagination } from '../../components/Pagination';
+import ListSkeleton from '../../components/ListSkeleton';
 import Modal from '../../components/Modal';
 import SearchableSelect from '../../components/SearchableSelect';
+import SearchInput from '../../components/SearchInput';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
 import { hasPermission } from '../../utils/access-control';
@@ -355,17 +357,15 @@ export default function QuizzesPage() {
         description="Kelola evaluasi & soal Post Test per course."
         actions={
           <div className="flex w-full max-w-xl flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Cari course atau judul quiz..."
-                aria-label="Cari Course"
-                className="h-10 w-full rounded-md border border-outline bg-surface-lowest pl-9 pr-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
+            <SearchInput
+              wrapperClassName="flex-1"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onClear={() => setSearch('')}
+              placeholder="Cari course atau judul quiz..."
+              aria-label="Cari Course"
+              className="h-10 w-full rounded-md border border-outline bg-surface-lowest pl-9 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            />
             <SearchableSelect
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
@@ -451,8 +451,8 @@ export default function QuizzesPage() {
       )}
 
       <div id="quizzes-list" className="scroll-mt-20 space-y-4">
-      {loading ? (
-        <Card className="py-12 text-center text-sm text-muted">Memuat daftar course...</Card>
+      {loading || quizPage.listLoading ? (
+        <ListSkeleton variant="rows" count={4} />
       ) : filtered.length ? (
         <>
           {isAdmin && (
@@ -616,6 +616,8 @@ export default function QuizzesPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="quiz-editor-title"
+            data-persist-form={!editor.quizId ? 'true' : undefined}
+            data-no-persist={editor.quizId ? 'true' : undefined}
             className="dls-modal-panel my-auto flex max-h-[92dvh] min-h-[60vh] w-full max-w-5xl flex-col overflow-hidden"
           >
             <header className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-3 border-b border-[#EBECEF] bg-white px-6 py-4 sm:px-7 sm:py-5 dark:border-slate-800 dark:bg-slate-900">

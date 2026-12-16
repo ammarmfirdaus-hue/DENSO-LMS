@@ -33,7 +33,7 @@
 
     function registerServiceWorker() {
         if (!('serviceWorker' in navigator)) return;
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function (error) {
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(function (error) {
             console.warn('PWA service worker belum dapat diaktifkan.', error);
         });
     }

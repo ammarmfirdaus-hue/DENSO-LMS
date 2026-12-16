@@ -94,7 +94,7 @@ router.get('/thumbnails/:filename', async (req, res, next) => {
     await fs.access(filePath);
     res.set({
       'Cross-Origin-Resource-Policy': 'cross-origin',
-      'Cache-Control': 'public, max-age=300',
+      'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff'
     });
     res.type(path.extname(filePath));
@@ -1088,6 +1088,9 @@ router.get('/:id/review-overview', requirePermission('materials.review', 'course
   const id = parseCourseRouteId(req.params.id);
   if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID course tidak valid.' } });
   try {
+    if (req.user.role === 'teacher' && !(await courseAccess(id.data, req.user))) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak melihat ringkasan course lain.' } });
+    }
     const overview = await loadCourseOverview(id.data, { includeSubmissions: false, user: req.user });
     if (!overview) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
     if (req.user.role === 'reviewer') {
@@ -1339,6 +1342,9 @@ router.post('/:id/request-revision', requirePermission('materials.send_to_review
   const input = z.object({ comment: z.string().trim().min(3).max(1000) }).safeParse(req.body);
   if (!id.success || !input.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Isi catatan revisi minimal 3 karakter.' } });
   try {
+    if (!(await courseAccess(id.data, req.user))) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak meminta revisi pada course ini.' } });
+    }
     await pool.request().input('id', sql.BigInt, id.data).input('comment', sql.NVarChar(1000), input.data.comment).input('by', sql.VarChar(50), req.user.sub)
       .query(`UPDATE dbo.courses SET review_status='revision_requested',admin_comment=@comment,updated_by=@by,updated_at=SYSUTCDATETIME() WHERE course_id=@id`);
     res.json({ updated: true, review_status: 'revision_requested' });

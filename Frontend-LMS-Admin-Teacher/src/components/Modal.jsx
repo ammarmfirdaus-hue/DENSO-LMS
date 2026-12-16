@@ -93,7 +93,7 @@ export default function Modal({
 
   const modalContent = (
     <div
-      className="dls-modal-backdrop fixed inset-0 flex items-center justify-center overflow-y-auto p-3 sm:p-6"
+      className="dls-modal-backdrop fixed inset-0 flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-6"
       style={{ zIndex }}
       onClick={handleBackdropClick}
       role="dialog"
@@ -102,13 +102,17 @@ export default function Modal({
     >
       <div
         ref={dialogRef}
-        className={`dls-modal-panel my-auto flex max-h-[92dvh] w-full flex-col overflow-hidden ${
+        className={`dls-modal-panel my-0 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl rounded-b-none sm:my-auto sm:rounded-[14px] ${
           maxWidthClasses[resolvedSizeKey] || maxWidthClasses.lg
         } ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
+        <div
+          className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300/80 sm:hidden dark:bg-slate-700"
+          aria-hidden="true"
+        />
         {/* Crisp Pure White Header with Hairline Divider */}
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#EBECEF] px-4 py-3.5 sm:px-7 sm:py-5 dark:border-slate-800">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#EBECEF] px-4 py-3 sm:px-7 sm:py-5 dark:border-slate-800">
           <div className="flex min-w-0 items-start gap-3">
             {icon && (
               <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px] bg-red-50 text-primary dark:bg-red-950/50 dark:text-red-400">
@@ -139,7 +143,7 @@ export default function Modal({
             type="button"
             data-dls-action-ignore="true"
             onClick={onClose}
-            className="-mr-1 -mt-0.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="-mr-1 -mt-0.5 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] sm:size-8 sm:rounded-lg dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
             aria-label="Tutup dialog"
           >
             <X className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
@@ -147,13 +151,13 @@ export default function Modal({
         </div>
 
         {/* Scrollable Content Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-7 sm:py-6">
+        <div className="dls-modal-body flex-1 overflow-y-auto px-4 py-4 sm:px-7 sm:py-6">
           {children}
         </div>
 
         {/* Optional Sticky Footer Tray */}
         {footer && (
-          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#EBECEF] bg-[#FAFBFD]/80 px-6 py-4 sm:px-7 dark:border-slate-800 dark:bg-slate-900/80">
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#EBECEF] bg-[#FAFBFD]/90 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-4 dark:border-slate-800 dark:bg-slate-900/90">
             {footer}
           </div>
         )}

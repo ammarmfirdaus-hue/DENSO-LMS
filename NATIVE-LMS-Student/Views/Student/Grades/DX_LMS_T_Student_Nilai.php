@@ -594,7 +594,15 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
             </div>
 
             <!-- Tabel Nilai Detail (Proporsional & Tanpa Overflow di Workspace 3-Kolom) -->
-            <div class="sn-table-wrap">
+            <div id="dlsNilaiTableSkeleton" data-dls-content-skeleton aria-hidden="true" class="grid grid-cols-1 gap-2.5">
+                <?php for ($sk = 0; $sk < 4; $sk++): ?>
+                <div class="rounded-xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 space-y-2">
+                    <div class="dls-skel-box h-4 w-2/5"></div>
+                    <div class="dls-skel-box h-3.5 w-3/4"></div>
+                </div>
+                <?php endfor; ?>
+            </div>
+            <div data-dls-content-target class="sn-table-wrap">
                 <div class="sn-table-scroll">
                     <table class="sn-table">
                         <thead>
@@ -759,7 +767,7 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
             </div>
 
             <?php if (!empty($grades)): ?>
-            <div class="mt-4">
+            <div data-dls-content-target class="mt-4">
                 <?php include APP_ROOT . '/includes/components/DX_LMS_M_Pagination.php'; ?>
             </div>
             <?php endif; ?>
@@ -843,15 +851,22 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                 currentPage = 1;
                 render();
             });
-            catFilter?.addEventListener('change', () => { currentPage = 1; render(); });
-            statusFilter?.addEventListener('change', () => { currentPage = 1; render(); });
-            pageSizeSelect?.addEventListener('change', () => { currentPage = 1; render(); });
-            prevPageBtn?.addEventListener('click', () => { if (currentPage > 1) { currentPage--; render(); } });
+            const triggerRender = () => {
+                if (typeof window.dlsScheduleListSwap === 'function') {
+                    window.dlsScheduleListSwap(render, 110);
+                } else {
+                    render();
+                }
+            };
+            catFilter?.addEventListener('change', () => { currentPage = 1; triggerRender(); });
+            statusFilter?.addEventListener('change', () => { currentPage = 1; triggerRender(); });
+            pageSizeSelect?.addEventListener('change', () => { currentPage = 1; triggerRender(); });
+            prevPageBtn?.addEventListener('click', () => { if (currentPage > 1) { currentPage--; triggerRender(); } });
             nextPageBtn?.addEventListener('click', () => {
                 const matched = getMatchedRows();
                 const pageSize = Number(pageSizeSelect?.value) || 15;
                 const totalPages = Math.ceil(matched.length / pageSize) || 1;
-                if (currentPage < totalPages) { currentPage++; render(); }
+                if (currentPage < totalPages) { currentPage++; triggerRender(); }
             });
             render();
 

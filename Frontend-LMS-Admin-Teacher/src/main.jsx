@@ -28,6 +28,9 @@ const ReviewerPortalPage = React.lazy(() => import('./features/reviewer/DX_LMS_M
 const HelpCenterPage = React.lazy(() => import('./features/help/DX_LMS_M_Help_Center'));
 import { canAccessStaffPortal, hasPermission } from './utils/access-control';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
+import GlobalImagePreview from './components/GlobalImagePreview';
+import GlobalFormPersistence from './components/GlobalFormPersistence';
+import MobileTableScrollHint from './components/MobileTableScrollHint';
 import { registerPwaServiceWorker } from './pwa/registerServiceWorker';
 import './styles/index.css';
 import './utils/action-controls.js';
@@ -195,9 +198,12 @@ createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <BrowserRouter basename={routerBasename}>
+        <GlobalFormPersistence />
+        <MobileTableScrollHint />
         <Application />
       </BrowserRouter>
     </ErrorBoundary>
     <PwaInstallPrompt />
+    <GlobalImagePreview />
   </React.StrictMode>
 );
