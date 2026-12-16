@@ -1933,11 +1933,11 @@ export default function CourseDetailPage() {
               return (
                 <article
                   key={session.session_id}
-                  className="dls-card-surface overflow-hidden rounded-xl"
+                  className="overflow-hidden rounded-2xl border border-outline/60 bg-white shadow-xs transition hover:border-outline dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline/40 bg-surface-low/70 px-5 py-4 dark:border-slate-800 dark:bg-slate-800/60">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-sm font-bold text-primary dark:bg-red-950/50 dark:text-red-300">
+                  <div className="flex flex-col gap-3.5 border-b border-outline/40 bg-slate-50/80 px-4 py-3.5 sm:px-5 sm:py-4 lg:flex-row lg:items-center lg:justify-between dark:border-slate-800 dark:bg-slate-800/50">
+                    <div className="flex min-w-0 items-start gap-3 sm:items-center">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-extrabold text-primary ring-1 ring-primary/15 dark:bg-red-950/50 dark:text-red-300">
                         {String((sessionPage.page - 1) * sessionPage.pageSize + index + 1).padStart(
                           2,
                           '0'

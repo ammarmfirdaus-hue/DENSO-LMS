@@ -1212,6 +1212,11 @@ export default function UsersPage() {
                     </div>
                     <div className="text-muted font-mono truncate">
                       {user.phone_number || '—'}
+                      {user.plant ? (
+                        <span className="ml-1.5 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          {user.plant}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 </td>
@@ -1499,6 +1504,41 @@ export default function UsersPage() {
             />
           </label>
 
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Tempat Lahir
+              </span>
+              <input
+                name="birthPlace"
+                maxLength="120"
+                placeholder="Contoh: Bekasi"
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Tanggal Lahir
+              </span>
+              <input
+                type="date"
+                name="birthDate"
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Penempatan Plant
+              </span>
+              <select name="plant" className={FIELD_CLASS} defaultValue="">
+                <option value="">— Pilih Plant —</option>
+                <option value="Bekasi">Bekasi</option>
+                <option value="Fajar">Fajar</option>
+                <option value="Sunter">Sunter</option>
+              </select>
+            </label>
+          </div>
+
           <label className="flex items-center gap-2 pt-1 text-xs text-secondary dark:text-slate-300">
             <input
               type="checkbox"
@@ -1641,6 +1681,41 @@ export default function UsersPage() {
               className={FIELD_CLASS}
             />
           </label>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Tempat Lahir
+              </span>
+              <input
+                name="birthPlace"
+                maxLength="120"
+                placeholder="Contoh: Bekasi"
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Tanggal Lahir
+              </span>
+              <input
+                type="date"
+                name="birthDate"
+                className={FIELD_CLASS}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                Penempatan Plant
+              </span>
+              <select name="plant" className={FIELD_CLASS} defaultValue="">
+                <option value="">— Pilih Plant —</option>
+                <option value="Bekasi">Bekasi</option>
+                <option value="Fajar">Fajar</option>
+                <option value="Sunter">Sunter</option>
+              </select>
+            </label>
+          </div>
 
           <label className="flex items-center gap-2 pt-1 text-xs text-secondary dark:text-slate-300">
             <input
@@ -1822,9 +1897,9 @@ export default function UsersPage() {
                     className={editTarget.employee_npk === currentUser?.npk ? DISABLED_FIELD_CLASS : FIELD_CLASS}
                   >
                     <option value="student">Student</option>
-                    <option value="teacher">Teacher</option>
+                    <option value="teacher" disabled={currentUser?.role === 'teacher'}>Teacher</option>
                     <option value="reviewer">Reviewer (HRD)</option>
-                    <option value="admin">Admin</option>
+                    <option value="admin" disabled={currentUser?.role === 'teacher'}>Admin</option>
                   </select>
                   {editTarget.employee_npk === currentUser?.npk && (
                     <span className="mt-1 block text-[11px] text-muted">
@@ -1917,6 +1992,42 @@ export default function UsersPage() {
                   className={FIELD_CLASS}
                 />
               </label>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    Tempat Lahir
+                  </span>
+                  <input
+                    name="birthPlace"
+                    defaultValue={editTarget.birth_place || ''}
+                    maxLength="120"
+                    placeholder="Contoh: Bekasi"
+                    className={FIELD_CLASS}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    Tanggal Lahir
+                  </span>
+                  <input
+                    type="date"
+                    name="birthDate"
+                    defaultValue={editTarget.birth_date ? String(editTarget.birth_date).slice(0, 10) : ''}
+                    className={FIELD_CLASS}
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-secondary dark:text-slate-300">
+                    Penempatan Plant
+                  </span>
+                  <select name="plant" defaultValue={editTarget.plant || ''} className={FIELD_CLASS}>
+                    <option value="">— Pilih Plant —</option>
+                    <option value="Bekasi">Bekasi</option>
+                    <option value="Fajar">Fajar</option>
+                    <option value="Sunter">Sunter</option>
+                  </select>
+                </label>
+              </div>
             </div>
 
             {/* Bagian 4: Keamanan & Kredensial */}

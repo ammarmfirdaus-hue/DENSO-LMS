@@ -17,9 +17,10 @@ if (/(^|[_-])(prod|production|live)([_-]|$)/i.test(env.DB_NAME)) {
   console.error(`Refusing to seed production-like database '${env.DB_NAME}'. Use a separate staging database.`);
   process.exit(1);
 }
-if (seedPassword.length < 12 || Buffer.byteLength(seedPassword, 'utf8') > 72) {
-  console.error('Set SEED_DEMO_PASSWORD to a password with 12-72 UTF-8 bytes.');
-  process.exit(1);
+
+function dobToPassword(birthDate) {
+  const [y, m, d] = String(birthDate || '1990-01-01').split('-');
+  return `${d}-${m}-${y}`;
 }
 
 async function clearOperationalTables(transaction) {
@@ -62,20 +63,33 @@ async function main() {
   try {
     await clearOperationalTables(transaction);
 
-    // 1. Seed Staff (1 Admin, 1 Reviewer, 2 Trainers)
+    // 1. Seed Staff (1 Admin, 1 Reviewer, 1 Teacher)
+    const defaultStaffMeta = {
+      admin: { birthDate: '1988-04-12', birthPlace: 'Jakarta', plant: 'Sunter' },
+      reviewer: { birthDate: '1991-08-23', birthPlace: 'Bekasi', plant: 'Bekasi' },
+      teacher: { birthDate: '1989-11-05', birthPlace: 'Bandung', plant: 'Fajar' },
+    };
     for (const member of staff) {
+      const meta = defaultStaffMeta[member.role] || { birthDate: '1990-01-15', birthPlace: 'Bekasi', plant: 'Bekasi' };
+      const birthDate = member.birthDate || meta.birthDate;
+      const birthPlace = member.birthPlace || meta.birthPlace;
+      const plant = member.plant || meta.plant;
+      const dobHash = await bcrypt.hash(dobToPassword(birthDate), 12);
       await transaction.request()
         .input('npk', sql.VarChar(50), member.npk)
         .input('name', sql.NVarChar(150), member.name)
         .input('email', sql.NVarChar(254), member.email)
-        .input('hash', sql.VarChar(255), passwordHash)
+        .input('hash', sql.VarChar(255), dobHash)
         .input('role', sql.VarChar(20), member.role)
         .input('department', sql.NVarChar(100), member.department)
         .input('position', sql.NVarChar(100), member.position)
         .input('phone', sql.VarChar(30), member.phone)
+        .input('birthDate', sql.Date, birthDate)
+        .input('birthPlace', sql.NVarChar(120), birthPlace)
+        .input('plant', sql.NVarChar(80), plant)
         .query(`
-          INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,department,position,phone_number,status)
-          VALUES(@npk,@name,@email,@hash,@role,@department,@position,@phone,'active');
+          INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,department,position,phone_number,birth_date,birth_place,plant,status)
+          VALUES(@npk,@name,@email,@hash,@role,@department,@position,@phone,@birthDate,@birthPlace,@plant,'active');
         `);
     }
 

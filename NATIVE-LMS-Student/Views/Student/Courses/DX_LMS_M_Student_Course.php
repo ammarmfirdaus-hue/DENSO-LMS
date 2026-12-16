@@ -12,7 +12,7 @@
 <head>
     <?php
     $isCatalogPage = ($page_mode ?? 'my_course') === 'catalog';
-    $page_title = ($isCatalogPage ? 'Catalog Course' : 'My Course') . ' - LMS';
+    $page_title = ($isCatalogPage ? 'Katalog Kursus' : 'My Course') . ' - LMS';
     include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php';
     ?>
 </head>
@@ -20,7 +20,7 @@
 <body class="dls-app-shell bg-surface text-on-surface font-body-md antialiased min-h-screen flex flex-col pt-safe">
     <!-- TopAppBar Shared Component -->
     <?php
-    $header_title = $isCatalogPage ? 'Catalog Course' : 'My Course';
+    $header_title = $isCatalogPage ? 'Katalog Kursus' : 'My Course';
     $notif_count = isset($stats['unread_notifs']) ? $stats['unread_notifs'] : 0;
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
@@ -29,7 +29,7 @@
     <main class="dls-main flex-1 overflow-y-auto space-y-[18px] pb-[96px] pt-[72px] px-[18px]" data-student-courses>
         <p data-api-status hidden role="status" class="rounded-[12px] bg-[#FEE2E2] p-[12px] text-[14px] font-medium text-[#EF4444]"></p>
         <?php
-        $topbar_title = $isCatalogPage ? 'Catalog Course' : 'My Course';
+        $topbar_title = $isCatalogPage ? 'Katalog Kursus' : 'My Course';
         $topbar_subtitle = $isCatalogPage
             ? 'Daftar seluruh course yang tersedia untuk dipelajari.'
             : 'Daftar course wajib dan course pilihan yang sedang Anda pelajari.';
@@ -81,7 +81,7 @@
         <!-- Mobile Header & Filter Section -->
         <section data-dls-no-skeleton class="dls-course-list-heading lms-card p-[18px] sm:p-[20px] space-y-[12px]<?= $isCatalogPage ? ' lg:hidden' : '' ?>">
             <div class="lg:hidden">
-                <h1 class="fd-h1 text-[20px] font-bold text-[#181824] dark:text-white"><?= $isCatalogPage ? 'Catalog Course' : 'My Course' ?></h1>
+                <h1 class="fd-h1 text-[20px] font-bold text-[#181824] dark:text-white"><?= $isCatalogPage ? 'Katalog Kursus' : 'My Course' ?></h1>
                 <p class="mt-1 text-[12.5px] text-[#64748B]"><?= $isCatalogPage ? 'Daftar seluruh course yang tersedia untuk dipelajari.' : 'Pilih dan temukan course yang sesuai untuk pengembangan kompetensi Anda.' ?></p>
                 <div class="relative pt-3">
                     <span class="absolute left-3.5 top-1/2 -translate-y-1/2 mt-[6px] material-symbols-outlined text-[#64748B]" style="font-size:18px;">search</span>

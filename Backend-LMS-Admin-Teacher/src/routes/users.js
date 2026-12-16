@@ -18,8 +18,7 @@ router.use(authenticate);
 router.get('/', requirePermission('users.view'), async (req, res, next) => {
   try {
     const students = await listStudentAccounts();
-    const employees = req.user.role === 'admin'
-      ? (await pool.request().query(`
+    const employees = (await pool.request().query(`
           SELECT 
             ea.employee_npk,
             ea.fullname,
@@ -29,13 +28,15 @@ router.get('/', requirePermission('users.view'), async (req, res, next) => {
             ea.department,
             ea.position,
             ea.phone_number,
+            ea.birth_date,
+            ea.birth_place,
+            ea.plant,
             ea.avatar_path,
             ea.created_at,
             ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk), 0) AS total_reviews,
             ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk AND ms.status = 'pending_review'), 0) AS active_reviews
           FROM dbo.employee_accounts ea
-        `)).recordset
-      : [];
+        `)).recordset;
     const combined = [...employees, ...students].sort((a, b) => {
       const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
       const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
@@ -55,7 +56,7 @@ router.get('/:npk/detail', requirePermission('users.view'), async (req, res, nex
     if (mPool) {
       const [stuRows] = await mPool.execute(
         `SELECT student_id, npk AS employee_npk, fullname, email, 'student' AS role, status, department,
-                position_name AS position, phone_number, avatar_path, created_at, updated_at
+                position_name AS position, phone_number, birth_date, birth_place, plant, avatar_path, created_at, updated_at
          FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1`,
         [npk.data]
       );
@@ -113,7 +114,7 @@ router.get('/:npk/detail', requirePermission('users.view'), async (req, res, nex
       .input('npk', sql.VarChar(50), npk.data)
       .query(`
         SELECT ea.employee_npk, ea.fullname, ea.email, ea.role, ea.status, ea.department,
-               ea.position, ea.phone_number, ea.avatar_path, ea.created_at, ea.updated_at
+               ea.position, ea.phone_number, ea.birth_date, ea.birth_place, ea.plant, ea.avatar_path, ea.created_at, ea.updated_at
         FROM dbo.employee_accounts ea
         WHERE ea.employee_npk = @npk
       `);
@@ -178,10 +179,16 @@ const userUpdateSchema = z.object({
   email: z.string().trim().email().max(254),
   role: z.enum(['student', 'admin', 'teacher', 'reviewer']),
   status: z.enum(['active', 'inactive']),
-  password: z.union([z.string().min(12).max(200), z.literal('')]).optional().default(''),
+  password: z.preprocess(
+    (v) => (v === null || v === undefined ? '' : String(v).trim()),
+    z.union([z.literal(''), z.string().min(12).max(200)])
+  ).optional().default(''),
   department: z.string().trim().max(100).optional(),
   position: z.string().trim().max(100).optional(),
   phoneNumber: z.string().trim().max(30).optional(),
+  birthDate: z.string().trim().max(20).optional().nullable(),
+  birthPlace: z.string().trim().max(120).optional().nullable(),
+  plant: z.string().trim().max(80).optional().nullable(),
   sendEmail: z.boolean().optional().default(false),
   targetReviewerNpk: z.string().trim().min(1).max(50).optional()
 }).strict();
@@ -330,7 +337,10 @@ router.put('/:npk', requirePermission('users.manage'), async (req, res, next) =>
         passwordHash: hash,
         department: data.department,
         position: data.position,
-        phoneNumber: data.phoneNumber
+        phoneNumber: data.phoneNumber,
+        birthDate: data.birthDate,
+        birthPlace: data.birthPlace,
+        plant: data.plant
       });
       if (!updated) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna Student tidak ditemukan.' } });
       if (isRenamingNpk) {
@@ -452,6 +462,12 @@ router.put('/:npk', requirePermission('users.manage'), async (req, res, next) =>
         .input('pos', sql.NVarChar(100), data.position ? data.position : null)
         .input('hasPhone', sql.Bit, data.phoneNumber !== undefined)
         .input('phone', sql.VarChar(30), data.phoneNumber ? data.phoneNumber : null)
+        .input('hasBirthDate', sql.Bit, data.birthDate !== undefined)
+        .input('birthDate', sql.Date, data.birthDate ? data.birthDate : null)
+        .input('hasBirthPlace', sql.Bit, data.birthPlace !== undefined)
+        .input('birthPlace', sql.NVarChar(120), data.birthPlace ? data.birthPlace : null)
+        .input('hasPlant', sql.Bit, data.plant !== undefined)
+        .input('plant', sql.NVarChar(80), data.plant ? data.plant : null)
         .input('hasPassword', sql.Bit, Boolean(hash)).input('hash', sql.VarChar(255), hash)
         .query(`UPDATE dbo.employee_accounts SET
           fullname=@name,
@@ -461,6 +477,9 @@ router.put('/:npk', requirePermission('users.manage'), async (req, res, next) =>
           department=CASE WHEN @hasDept=1 THEN @dept ELSE department END,
           position=CASE WHEN @hasPos=1 THEN @pos ELSE position END,
           phone_number=CASE WHEN @hasPhone=1 THEN @phone ELSE phone_number END,
+          birth_date=CASE WHEN @hasBirthDate=1 THEN @birthDate ELSE birth_date END,
+          birth_place=CASE WHEN @hasBirthPlace=1 THEN @birthPlace ELSE birth_place END,
+          plant=CASE WHEN @hasPlant=1 THEN @plant ELSE plant END,
           password_hash=CASE WHEN @hasPassword=1 THEN @hash ELSE password_hash END,
           updated_at=SYSUTCDATETIME()
           OUTPUT INSERTED.employee_npk,INSERTED.fullname,INSERTED.email,INSERTED.role,INSERTED.status,INSERTED.department,INSERTED.position,INSERTED.phone_number,INSERTED.avatar_path
@@ -536,6 +555,9 @@ router.post('/', requirePermission('users.manage'), async (req, res, next) => {
     department: z.string().trim().max(100).optional().default(''),
     position: z.string().trim().max(100).optional().default(''),
     phoneNumber: z.string().trim().max(30).optional().default(''),
+    birthDate: z.string().trim().max(20).optional().default(''),
+    birthPlace: z.string().trim().max(120).optional().default(''),
+    plant: z.string().trim().max(80).optional().default(''),
     sendEmail: z.boolean().optional().default(false)
   }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Data akun tidak valid; kata sandi minimal 12 karakter.' } });
@@ -550,7 +572,10 @@ router.post('/', requirePermission('users.manage'), async (req, res, next) => {
         passwordHash: hash,
         department: data.department,
         position: data.position,
-        phoneNumber: data.phoneNumber
+        phoneNumber: data.phoneNumber,
+        birthDate: data.birthDate,
+        birthPlace: data.birthPlace,
+        plant: data.plant
       });
       await enrollStudentInAllScopeCourses(data.npk).catch(() => {});
       const email = data.sendEmail ? await sendCredentialsEmail(data) : { sent: false };

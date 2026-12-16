@@ -67,7 +67,7 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
                     $category = strtolower(trim((string) ($c['category'] ?? '')));
                     $scope = strtolower(trim((string) ($c['enrollment_scope'] ?? 'all')));
                     $isOptional = in_array($category, ['pilihan', 'opsional', 'optional'], true);
-                    return !$hasAccess && $isOptional && $scope === 'all';
+                    return !$hasAccess && $isOptional && ($scope === '' || $scope === 'all');
                 }
                 return $hasAccess && ($c['status'] ?? '') !== 'selesai';
             }),

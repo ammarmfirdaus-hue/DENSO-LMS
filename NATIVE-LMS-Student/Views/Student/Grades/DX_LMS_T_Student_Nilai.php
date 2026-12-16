@@ -535,7 +535,7 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
             ?>
             <div class="lg:hidden">
                 <?php
-                $page_eyebrow = 'CAPAIAN & EVALUASI';
+                $page_eyebrow = '';
                 $page_title_heading = 'Nilai Saya';
                 $page_description = 'Rincian nilai Pretest, Quiz Modul, Post Test, dan progres belajar Anda.';
                 $page_actions_html = '<span class="inline-flex min-h-9 items-center rounded-full bg-[#FEF2F2] px-3.5 text-xs font-semibold text-[#DC2626]"><strong class="fd-mono mr-1 text-[#B91C1C]">' . $totalCourses . '</strong> course</span>';

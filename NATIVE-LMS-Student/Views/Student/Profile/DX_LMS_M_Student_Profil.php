@@ -112,6 +112,23 @@ $active_tab = 'profil'; ?>
                             <?= e($profile['position'] ?? '-') ?>
                         </p>
                     </div>
+                    <div>
+                        <p class="text-[11px] uppercase font-bold text-on-surface-variant tracking-wider mb-1">TEMPAT / TANGGAL LAHIR</p>
+                        <p class="font-body-md text-on-surface font-semibold truncate">
+                            <?php
+                            $bp = trim((string) ($profile['birth_place'] ?? ''));
+                            $bdRaw = trim((string) ($profile['birth_date'] ?? ''));
+                            $bdFmt = $bdRaw !== '' && strtotime($bdRaw) ? date('d-m-Y', strtotime($bdRaw)) : '';
+                            echo e(($bp !== '' ? $bp : '-') . ($bdFmt !== '' ? ', ' . $bdFmt : ''));
+                            ?>
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] uppercase font-bold text-on-surface-variant tracking-wider mb-1">PENEMPATAN PLANT</p>
+                        <p class="font-body-md text-on-surface font-semibold truncate" title="<?= e($profile['plant'] ?? '-') ?>">
+                            <?= e(!empty($profile['plant']) ? $profile['plant'] : '-') ?>
+                        </p>
+                    </div>
                 </div>
             </section>
 

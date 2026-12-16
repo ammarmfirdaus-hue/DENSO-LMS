@@ -134,8 +134,8 @@ const MENU_GROUPS = [
           { to: "/users#users-list", label: "Semua Pengguna" },
           { to: "/users?role=reviewer#users-list", label: "Reviewer (HRD)" },
           { to: "/users?role=student#users-list", label: "Daftar Student" },
-          { to: "/users?role=teacher#users-list", label: "Daftar Teacher" },
-          { to: "/users?role=admin#users-list", label: "Daftar Admin" },
+          { to: "/users?role=teacher#users-list", label: "Daftar Teacher", permission: "users.view" },
+          { to: "/users?role=admin#users-list", label: "Daftar Admin", permission: "users.view" },
           {
             to: "/users?action=create-user#create-user",
             label: "+ Tambah Pengguna",

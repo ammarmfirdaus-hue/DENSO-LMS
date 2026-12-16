@@ -577,7 +577,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                             <?php if ($sqDone): ?>
                             <span class="fd-chip fd-chip-success shrink-0">Selesai</span>
                             <?php elseif (!$sqLocked): ?>
-                            <span class="fd-chip fd-chip-promo shrink-0">Mulai <?= $sqLabel ?></span>
+                            <span class="fd-chip fd-chip-promo shrink-0">Mulai</span>
                             <?php else: ?>
                             <span class="material-symbols-outlined text-[#737373] text-[18px] shrink-0">lock</span>
                             <?php endif; ?>
@@ -607,7 +607,7 @@ $all_sessions_completed = $all_sessions_completed ?? false;
                             <?php if ($ptDone): ?>
                             <span class="fd-chip fd-chip-success shrink-0">Selesai</span>
                             <?php elseif (!$ptLocked): ?>
-                            <span class="fd-chip fd-chip-promo shrink-0">Mulai Post Test</span>
+                            <span class="fd-chip fd-chip-promo shrink-0">Mulai</span>
                             <?php else: ?>
                             <span class="material-symbols-outlined text-[#737373] text-[18px] shrink-0">lock</span>
                             <?php endif; ?>

@@ -180,6 +180,11 @@ if ($isHistoryMode) $title = 'Riwayat ' . $title;
             color: #a7f3d0;
             font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         }
+        .eb-pill-timer.is-warning {
+            background: rgba(245, 158, 11, 0.22);
+            border-color: rgba(251, 191, 36, 0.65);
+            color: #fde68a;
+        }
         .eb-pill-timer.is-urgent {
             background: rgba(220, 38, 38, 0.28);
             border-color: rgba(248, 113, 113, 0.65);
@@ -827,13 +832,6 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
                     <span class="material-symbols-outlined" style="font-size:18px;">arrow_back</span>
                     <span>Keluar</span>
                 </a>
-                <div class="eb-title-wrap">
-                    <div class="eb-badges-row">
-                        <span class="eb-type-badge"><?= e($evalLabel) ?></span>
-                        <span class="eb-course-name"><?= e($course['title']) ?></span>
-                    </div>
-                    <h1 class="eb-quiz-title"><?= e($realQuiz['title'] ?? $title) ?></h1>
-                </div>
             </div>
             <div class="eb-topbar-right">
                 <?php if ($isStrictExam && $expiresTimestamp > 0): ?>
@@ -1418,7 +1416,8 @@ $expiresTimestamp = !empty($quizSession['expires_at']) ? strtotime((string) $qui
                         const mins = Math.floor(left / 60);
                         const secs = left % 60;
                         countdownText.textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-                        countdownPill.classList.toggle('is-urgent', left <= 300);
+                        countdownPill.classList.toggle('is-warning', left > 180 && left <= 600);
+                        countdownPill.classList.toggle('is-urgent', left <= 180);
                         if (left <= 0 && typeof triggerAutoSubmit === 'function') {
                             triggerAutoSubmit();
                         }

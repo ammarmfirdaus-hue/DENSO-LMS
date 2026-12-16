@@ -182,16 +182,16 @@ async function createStudentAccount({ npk, fullname, email, passwordHash, status
 
 async function listStudentAccounts() {
   const [rows] = await getStudentManagementPool().query(
-    `SELECT npk AS employee_npk,fullname,email,'student' AS role,status,department,position_name AS position,phone_number,avatar_path,created_at
+    `SELECT npk AS employee_npk,fullname,email,'student' AS role,status,department,position_name AS position,phone_number,birth_date,birth_place,plant,avatar_path,created_at
      FROM student_accounts WHERE account_type='student' ORDER BY created_at DESC, student_id DESC`
   );
   return rows;
 }
 
-async function updateStudentAccount(npk, { newNpk, fullname, email, status, passwordHash, department, position, phoneNumber }) {
+async function updateStudentAccount(npk, { newNpk, fullname, email, status, passwordHash, department, position, phoneNumber, birthDate, birthPlace, plant }) {
   const pool = getStudentManagementPool();
   const [existing] = await pool.execute(
-    "SELECT student_id, npk, department, position_name, phone_number, avatar_path FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
+    "SELECT student_id, npk, department, position_name, phone_number, birth_date, birth_place, plant, avatar_path FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
     [npk]
   );
   if (!existing.length) return null;
@@ -208,16 +208,22 @@ async function updateStudentAccount(npk, { newNpk, fullname, email, status, pass
   const nextDept = department !== undefined ? (department || null) : existing[0].department;
   const nextPos = position !== undefined ? (position || null) : existing[0].position_name;
   const nextPhone = phoneNumber !== undefined ? (phoneNumber || null) : existing[0].phone_number;
+  const nextBirthDate = birthDate !== undefined ? (birthDate || null) : existing[0].birth_date;
+  const nextBirthPlace = birthPlace !== undefined ? (birthPlace || null) : existing[0].birth_place;
+  const nextPlant = plant !== undefined ? (plant || null) : existing[0].plant;
   await pool.execute(
-    `UPDATE student_accounts SET npk=?,fullname=?,email=?,status=?,department=?,position_name=?,phone_number=?,
+    `UPDATE student_accounts SET npk=?,fullname=?,email=?,status=?,department=?,position_name=?,phone_number=?,birth_date=?,birth_place=?,plant=?,
      password_hash=COALESCE(?,password_hash),updated_at=CURRENT_TIMESTAMP WHERE student_id=?`,
-    [targetNpk, fullname, email, status, nextDept, nextPos, nextPhone, passwordHash, existing[0].student_id]
+    [targetNpk, fullname, email, status, nextDept, nextPos, nextPhone, nextBirthDate, nextBirthPlace, nextPlant, passwordHash, existing[0].student_id]
   );
   return {
     npk: targetNpk,
     department: nextDept,
     position: nextPos,
     phone_number: nextPhone,
+    birth_date: nextBirthDate,
+    birth_place: nextBirthPlace,
+    plant: nextPlant,
     avatar_path: existing[0].avatar_path || null
   };
 }

@@ -212,10 +212,19 @@ function publishedStudentCourse(string $courseCode, int $studentId, bool $markOp
     $publicId = function_exists('publicCourseId') ? publicCourseId((string) $row['course_code']) : (string) $row['course_code'];
     $accessStatus = (string) ($row['access_status'] ?? 'not_requested');
     if ((int) $row['has_access'] !== 1) {
+        $modCountStmt = db()->prepare('SELECT COUNT(*) FROM course_materials m INNER JOIN course_sessions s ON s.session_id = m.session_id WHERE s.course_id = :cid AND COALESCE(m.is_active, 1) = 1');
+        $modCountStmt->execute(['cid' => (int) $row['course_id']]);
+        $modCount = (int) $modCountStmt->fetchColumn();
+        if ($modCount === 0) {
+            $sessCountStmt = db()->prepare('SELECT COUNT(*) FROM course_sessions WHERE course_id = :cid');
+            $sessCountStmt->execute(['cid' => (int) $row['course_id']]);
+            $modCount = (int) $sessCountStmt->fetchColumn();
+        }
         return [
             'id' => $row['course_code'], 'public_id' => $publicId, 'title' => $row['title'], 'description' => $row['description'] ?? '',
             'thumbnail' => $thumbnailUrl, 'thumbnail_icon' => 'school', 'category' => $row['category'],
-            'filters' => [$row['category']], 'modules_count' => 0, 'status' => 'belum_dimulai',
+            'enrollment_scope' => $row['enrollment_scope'] ?? 'all',
+            'filters' => [$row['category']], 'modules_count' => $modCount, 'status' => 'belum_dimulai',
             'progress' => 0, 'created_at' => $row['created_at'] ?? null, 'updated_at' => $row['updated_at'] ?? null,
             'last_accessed' => null, 'sessions' => [], 'is_live' => true,
             'has_access' => false, 'access_status' => $accessStatus,

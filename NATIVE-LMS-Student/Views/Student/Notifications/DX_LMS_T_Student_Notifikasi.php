@@ -23,7 +23,7 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
             ?>
             <div class="lg:hidden">
                 <?php
-                $page_eyebrow = 'PUSAT INFORMASI';
+                $page_eyebrow = '';
                 $page_title_heading = 'Notifikasi';
                 $page_description = 'Pengumuman, publikasi nilai, dan pembaruan pembelajaran Anda.';
                 $page_actions_html = '<span class="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#FEF2F2] px-3.5 text-xs font-semibold text-[#DC2626] dark:bg-red-950/50 dark:text-red-300"><span class="fd-mono mr-1 font-bold" data-notification-unread-count>' . $notif_count . '</span> belum dibaca</span>';

@@ -576,29 +576,23 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
 
             <!-- Classroom Sub-Header: Sticky Breadcrumb + Dropdown Daftar Materi -->
             <div id="classroomHeaderWrap" class="mt-4">
-                <div id="classroomStickyHeader" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 shadow-sm">
-                    <nav aria-label="Breadcrumb Materi" class="flex flex-wrap items-center gap-1.5 text-[12.5px] font-medium text-slate-600 dark:text-slate-400 min-w-0">
-                        <a href="<?= e($back_url) ?>" class="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200 hover:text-[#DC2626] transition truncate max-w-[220px] sm:max-w-xs">
-                            <span class="material-symbols-outlined text-[16px]">menu_book</span>
-                            <span class="truncate"><?= e((string) ($course['title'] ?? 'Course')) ?></span>
-                        </a>
-                        <span class="text-slate-400" aria-hidden="true">&rsaquo;</span>
-                        <span class="truncate max-w-[180px] sm:max-w-xs">Sesi <?= (int) ($sessionNumber ?? 1) ?>: <?= e((string) ($session['title'] ?? 'Sesi')) ?></span>
-                        <span class="text-slate-400" aria-hidden="true">&rsaquo;</span>
-                        <span class="font-semibold text-[#DC2626] truncate max-w-[220px] sm:max-w-sm"><?= e((string) ($material['title'] ?? 'Materi')) ?></span>
-                    </nav>
+                <div id="classroomStickyHeader" class="w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm">
+                    <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#DC2626]/10 text-[#DC2626] shrink-0">
+                            <span class="material-symbols-outlined text-[16px]">layers</span>
+                        </span>
+                        <span class="min-w-0 flex-1 text-[12.5px] sm:text-[13.5px] font-semibold text-slate-800 dark:text-slate-100 truncate">
+                            Sesi <?= (int) ($sessionNumber ?? 1) ?>: <?= e((string) ($session['title'] ?? 'Sesi')) ?>
+                        </span>
+                    </div>
 
                     <div class="flex items-center gap-2 shrink-0">
-                        <div class="hidden sm:flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-1 text-[12px] font-semibold text-slate-700 dark:text-slate-300">
-                            <span class="text-[#DC2626] font-bold"><?= $courseProgressPct ?>%</span>
-                            <span>Progres Course</span>
-                        </div>
                         <button type="button"
                                 id="toggleCurriculumBtn"
                                 data-dls-action-ignore="true"
                                 aria-expanded="false"
                                 aria-controls="curriculumDropdown"
-                                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-1.5 text-[12px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#DC2626]/50 hover:text-[#DC2626] transition cursor-pointer">
+                                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 sm:px-3.5 py-1.5 text-[12px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#DC2626]/50 hover:text-[#DC2626] transition cursor-pointer whitespace-nowrap">
                             <span class="material-symbols-outlined text-[16px]" id="toggleCurriculumIcon">format_list_bulleted</span>
                             <span id="toggleCurriculumLabel">Daftar Materi</span>
                             <span class="material-symbols-outlined text-[16px] transition-transform duration-150" id="toggleCurriculumChevron">expand_more</span>

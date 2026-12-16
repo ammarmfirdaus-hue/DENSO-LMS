@@ -709,6 +709,26 @@ $epPosNames = array_column($epPositions, 'name');
                             <span class="material-symbols-outlined dls-ep-chevron">expand_more</span>
                         </div>
                     </div>
+                    <div class="dls-ep-field">
+                        <label for="dlsEpBirthPlace" class="dls-ep-label">Tempat Lahir</label>
+                        <input type="text" id="dlsEpBirthPlace" name="birth_place" maxlength="120" value="<?= e((string) ($epUser['birth_place'] ?? '')) ?>" placeholder="Contoh: Bekasi" class="dls-ep-input">
+                    </div>
+                    <div class="dls-ep-field">
+                        <label for="dlsEpBirthDate" class="dls-ep-label">Tanggal Lahir</label>
+                        <input type="date" id="dlsEpBirthDate" name="birth_date" value="<?= e(!empty($epUser['birth_date']) ? substr((string) $epUser['birth_date'], 0, 10) : '') ?>" class="dls-ep-input">
+                    </div>
+                    <div class="dls-ep-field">
+                        <label for="dlsEpPlant" class="dls-ep-label">Penempatan Plant</label>
+                        <div class="dls-ep-select-wrap">
+                            <select id="dlsEpPlant" name="plant" class="dls-ep-select">
+                                <option value="">— Pilih Plant —</option>
+                                <?php foreach (['Bekasi', 'Fajar', 'Sunter'] as $plOpt): ?>
+                                <option value="<?= e($plOpt) ?>" <?= ((string) ($epUser['plant'] ?? '')) === $plOpt ? 'selected' : '' ?>><?= e($plOpt) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <span class="material-symbols-outlined dls-ep-chevron">expand_more</span>
+                        </div>
+                    </div>
                 </div>
             </div>
 

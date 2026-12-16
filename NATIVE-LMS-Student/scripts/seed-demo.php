@@ -17,11 +17,18 @@ if (preg_match('/(^|[_-])(prod|production|live)([_-]|$)/i', DB_NAME)) {
     exit(2);
 }
 
-$seedPassword = getenv('STUDENT_PASSWORD') ?: '';
-if (strlen($seedPassword) < 12) {
-    fwrite(STDERR, "Set STUDENT_PASSWORD to a password with at least 12 characters before running this seeder.\n");
-    exit(2);
-}
+$studentBirthMeta = [
+    '400001' => ['1995-03-14', 'Bekasi', 'Bekasi'],
+    '400002' => ['1994-07-22', 'Jakarta', 'Sunter'],
+    '400003' => ['1993-11-08', 'Bandung', 'Fajar'],
+    '400004' => ['1996-01-19', 'Karawang', 'Bekasi'],
+    '400005' => ['1992-05-30', 'Semarang', 'Fajar'],
+    '400006' => ['1997-09-12', 'Tangerang', 'Sunter'],
+    '400007' => ['1994-12-03', 'Surabaya', 'Bekasi'],
+    '400008' => ['1995-06-25', 'Cikarang', 'Fajar'],
+    '400009' => ['1993-02-17', 'Bogor', 'Sunter'],
+    '400010' => ['1996-08-29', 'Depok', 'Bekasi'],
+];
 
 $students = [
     ['400001', 'Dina Rahmawati', 'dina.rahmawati@denso-lms.co.id', 'Produksi', 'Operator', '0812-8400-0001'],
@@ -49,7 +56,7 @@ $courses = [
     ['DX-ISO9-010', 'Sistem Manajemen Mutu ISO 9001:2015 & IATF 16949', 'Pemahaman standar manajemen mutu ISO 9001:2015 dan persyaratan spesifik industri otomotif IATF 16949 terkait pengendalian dokumen, traceability, dan audit internal.', 'Wajib', 'all', '300001', []],
 ];
 
-$passwordHash = password_hash($seedPassword, PASSWORD_BCRYPT, ['cost' => 12]);
+// Password setiap student di-hash dari tanggal lahir (DD-MM-YYYY) masing-masing.
 $pdo = db();
 
 try {
@@ -71,18 +78,24 @@ try {
 
     $studentIds = [];
     $stuInsert = $pdo->prepare(
-        "INSERT INTO student_accounts(npk,fullname,email,password_hash,department,position_name,phone_number,status,account_type)
-         VALUES(:npk,:fullname,:email,:password_hash,:department,:position_name,:phone_number,'active','student')"
+        "INSERT INTO student_accounts(npk,fullname,email,password_hash,department,position_name,phone_number,birth_date,birth_place,plant,status,account_type)
+         VALUES(:npk,:fullname,:email,:password_hash,:department,:position_name,:phone_number,:birth_date,:birth_place,:plant,'active','student')"
     );
     foreach ($students as [$npk, $fullname, $email, $department, $position, $phoneNumber]) {
+        [$birthDate, $birthPlace, $plant] = $studentBirthMeta[$npk] ?? ['1995-01-01', 'Bekasi', 'Bekasi'];
+        $parts = explode('-', $birthDate);
+        $dobPassword = $parts[2] . '-' . $parts[1] . '-' . $parts[0];
         $stuInsert->execute([
             'npk' => $npk,
             'fullname' => $fullname,
             'email' => $email,
-            'password_hash' => $passwordHash,
+            'password_hash' => password_hash($dobPassword, PASSWORD_BCRYPT, ['cost' => 12]),
             'department' => $department,
             'position_name' => $position,
             'phone_number' => $phoneNumber,
+            'birth_date' => $birthDate,
+            'birth_place' => $birthPlace,
+            'plant' => $plant,
         ]);
         $studentIds[$npk] = (int) $pdo->lastInsertId();
     }
