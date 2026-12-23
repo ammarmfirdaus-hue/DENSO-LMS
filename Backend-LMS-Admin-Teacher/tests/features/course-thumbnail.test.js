@@ -1,7 +1,7 @@
 require('../helpers/security-test-helpers');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const test = require('node:test');
+const { test, afterAll, beforeAll } = require('@jest/globals');
 const { parseImageBuffer } = require('../../src/services/forum-image');
 const { resolveStoredThumbnailPath } = require('../../src/routes/courses');
 const { resolveStudentThumbnailUrl } = require('../../src/services/student-sync');

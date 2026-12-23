@@ -1,6 +1,6 @@
 require('../helpers/security-test-helpers');
 const assert = require('node:assert/strict');
-const test = require('node:test');
+const { test, afterAll, beforeAll } = require('@jest/globals');
 const Module = require('node:module');
 const path = require('node:path');
 
@@ -44,25 +44,12 @@ test('records_delete job handler safely syncs student grade without iterable err
     })
   };
 
-  const originalLoad = Module._load;
-  Module._load = function (request, parent, isMain) {
-    if (request === '../config/database') {
-      return { sql: { VarChar: () => {}, BigInt: 'BigInt' }, pool: fakePool };
-    }
-    if (request === 'mysql2/promise') {
-      return fakeMysql;
-    }
-    return originalLoad.call(this, request, parent, isMain);
-  };
-
   let recordDeleteModule;
-  try {
-    delete require.cache[require.resolve('../../src/services/student-sync')];
-    delete require.cache[require.resolve('../../src/services/record-delete-job-handler')];
+  jest.isolateModules(() => {
+    jest.doMock('../../src/config/database', () => ({ sql: { VarChar: () => {}, BigInt: 'BigInt' }, pool: fakePool }));
+    jest.doMock('mysql2/promise', () => fakeMysql);
     recordDeleteModule = require('../../src/services/record-delete-job-handler');
-  } finally {
-    Module._load = originalLoad;
-  }
+  });
 
   let registeredHandler = null;
   recordDeleteModule.registerRecordDeleteJobHandler((type, handler) => {

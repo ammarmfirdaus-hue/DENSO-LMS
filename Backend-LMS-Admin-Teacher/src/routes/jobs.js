@@ -13,6 +13,7 @@ function addOwner(request, req) {
   if (req.user.role !== 'admin') request.input('owner', sql.VarChar(50), req.user.sub);
   return request;
 }
+// Parses the incremental event cursor from ?after or Last-Event-ID (returns null on invalid input).
 function parseEventCursor(req, headerOnly = false) {
   const raw = headerOnly ? req.get('Last-Event-ID') : (req.query.after ?? req.get('Last-Event-ID'));
   if (raw === undefined || raw === null || raw === '') return 0;
@@ -113,6 +114,7 @@ router.post('/records/delete', requirePermission('users.manage', 'materials.dele
   } catch (error) { next(error); }
 });
 
+// Enqueues bulk user mutations; teachers are restricted to modifying/deactivating/deleting existing students without email.
 router.post('/users', requirePermission('users.manage'), async (req, res, next) => {
   const parsed = inputSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_JOB', message: 'Data job pengguna tidak valid.' } });
@@ -168,6 +170,7 @@ router.get('/:id/events', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Streams live job progress and item events over SSE (1s poll) until the job reaches a terminal state.
 router.get('/:id/stream', async (req, res, next) => {
   const jobId = z.coerce.number().int().positive().safeParse(req.params.id);
   if (!jobId.success) return res.status(400).end();
@@ -217,7 +220,7 @@ router.get('/:id/stream', async (req, res, next) => {
     res.on('error', cleanup);
     req.on('aborted', cleanup);
     timer = setInterval(poll, 1000);
-    poll();
+    void poll();
   } catch (error) { next(error); }
 });
 

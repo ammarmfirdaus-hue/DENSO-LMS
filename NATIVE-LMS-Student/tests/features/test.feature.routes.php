@@ -6,7 +6,7 @@ require_once APP_ROOT . '/Core/DX_LMS_M_Route_Catalog.php';
 featureTest('Student page route catalog points to existing controller actions', static function (): void {
     $expectedPaths = [
         '/student', '/student/courses', '/student/catalog', '/student/course/enroll',
-        '/student/courses/filters', '/student/riwayat', '/student/nilai',
+        '/student/courses/filters', '/student/riwayat', '/student/certificates/file', '/student/nilai',
         '/student/notifikasi', '/student/profil', '/student/profil/detail',
         '/student/profil/pengaturan', '/student/profil/bantuan', '/student/course/detail',
         '/student/course/status', '/student/forum/category', '/student/forum/thread',
@@ -33,14 +33,16 @@ featureTest('Student page route catalog points to existing controller actions', 
 
 featureTest('Student logout controls submit POST with CSRF instead of navigating to GET', static function (): void {
     $component = file_get_contents(APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php');
-    assertTrueValue(is_string($component), 'shared student navigation component can be read');
+    $navScript = file_get_contents(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_Nav.js');
+    assertTrueValue(is_string($component) && is_string($navScript), 'shared student navigation component and script can be read');
+    $navBundle = $component . "\n" . $navScript;
     assertTrueValue(
         preg_match('/<form\s+id="studentNavLogoutForm"[^>]*method="POST"[^>]*action="\?route=\/auth\/logout"/i', $component) === 1,
         'shared navigation exposes a POST logout form'
     );
     assertTrueValue(str_contains($component, 'name="_csrf" value="<?= e(csrfToken()) ?>"'), 'shared logout form includes a CSRF token');
-    assertTrueValue(str_contains($component, 'window.submitStudentLogout()'), 'logout confirmation submits the protected form');
-    assertTrueValue(!str_contains($component, "window.location.href = '?route=/auth/logout'"), 'logout controls do not fall back to an unsafe GET');
+    assertTrueValue(str_contains($navBundle, 'window.submitStudentLogout'), 'logout confirmation submits the protected form');
+    assertTrueValue(!str_contains($navBundle, "window.location.href = '?route=/auth/logout'"), 'logout controls do not fall back to an unsafe GET');
 
     $controller = file_get_contents(APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php');
     assertTrueValue(is_string($controller) && str_contains($controller, "\$_SERVER['REQUEST_METHOD'] === 'GET'"), 'direct GET opens a confirmation instead of rejecting the request');

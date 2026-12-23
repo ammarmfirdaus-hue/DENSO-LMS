@@ -1,6 +1,7 @@
 const VALID_WINDOWS = new Set([7, 14, 30]);
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
+// Restricts trend windows to supported presets (7, 14, or 30 days), defaulting to 7.
 function normalizeDaysWindow(raw) {
   const numeric = Number(raw);
   return VALID_WINDOWS.has(numeric) ? numeric : 7;
@@ -16,6 +17,7 @@ function formatShortDateLabel(isoDate) {
   return `${Number(day)} ${monthLabel}`;
 }
 
+// Builds an inclusive UTC day axis ending at anchorDate with short Indonesian month labels.
 function buildDateWindow(days, anchorDate = new Date()) {
   const normalizedDays = normalizeDaysWindow(days);
   const utcMidnight = new Date(Date.UTC(
@@ -32,6 +34,7 @@ function buildDateWindow(days, anchorDate = new Date()) {
   return result;
 }
 
+// Aggregates material counts by type while keeping core types (text, video, pdf, link) visible even at zero.
 function parseMaterialTypes(rows) {
   const order = ['text', 'video', 'pdf', 'document', 'image', 'audio', 'link'];
   const counts = new Map(order.map(type => [type, 0]));

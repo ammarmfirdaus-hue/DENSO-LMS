@@ -1,26 +1,8 @@
-/**
- * DLS Helper Functions untuk Learning Management System.
- *
- * File ini menyediakan wrapper functions untuk SweetAlert2 dengan styling
- * dan behavior yang konsisten sesuai design system DLS.
- *
- * Dependencies: SweetAlert2 (harus dimuat terlebih dahulu)
- *
- * @author DLS Development Team
- * @version 1.0.0
- */
-
+// SweetAlert2 wrapper exposing window.DLS dialog helpers styled for light/dark themes.
 (function() {
     'use strict';
 
-    /**
-     * Tunggu hingga SweetAlert2 tersedia
-     * Ini mengatasi masalah race condition jika script dimuat dengan defer
-     */
-    /**
-     * Tunggu hingga SweetAlert2 tersedia
-     * Ini mengatasi masalah race condition jika script dimuat dengan defer
-     */
+    // Wait for deferred SweetAlert2 to load before initializing window.DLS.
     function initDLS() {
         if (typeof Swal === 'undefined') {
             setTimeout(initDLS, 50);
@@ -32,20 +14,9 @@
                    document.documentElement.getAttribute('data-theme') === 'dark';
         }
 
-        // SweetAlert2 sudah ready, initialize DLS helpers
+        // Initialize DLS modal helpers once SweetAlert2 is available.
         window.DLS = {
-            /**
-             * Menampilkan dialog konfirmasi interaktif.
-             * @param {Object} options
-             * @param {string} [options.title]
-             * @param {string} [options.text]
-             * @param {string} [options.html]
-             * @param {string} [options.confirmText]
-             * @param {string} [options.cancelText]
-             * @param {string} [options.icon] - 'question'|'warning'|'info'|'success'|'error'
-             * @param {boolean} [options.danger] - jika true tombol konfirmasi berwarna merah
-             * @returns {Promise<boolean>}
-             */
+            // Opens a confirmation dialog and resolves to true when confirmed.
             confirm: function(options) {
                 options = options || {};
                 var danger = Boolean(options.danger || options.isDestructive);
@@ -72,12 +43,7 @@
                 });
             },
 
-            /**
-             * Menampilkan dialog sukses.
-             * @param {string} title
-             * @param {string} [text]
-             * @param {Object} [opts]
-             */
+            // Opens a success alert dialog.
             success: function(title, text, opts) {
                 opts = opts || {};
                 var dark = isDarkMode();
@@ -100,12 +66,7 @@
                 });
             },
 
-            /**
-             * Menampilkan dialog error.
-             * @param {string} title
-             * @param {string} [text]
-             * @param {Object} [opts]
-             */
+            // Opens an error alert dialog.
             error: function(title, text, opts) {
                 opts = opts || {};
                 var dark = isDarkMode();
@@ -126,12 +87,7 @@
                 });
             },
 
-            /**
-             * Menampilkan dialog peringatan.
-             * @param {string} title
-             * @param {string} [text]
-             * @param {Object} [opts]
-             */
+            // Opens a warning alert dialog.
             warning: function(title, text, opts) {
                 opts = opts || {};
                 var dark = isDarkMode();
@@ -152,12 +108,7 @@
                 });
             },
 
-            /**
-             * Menampilkan dialog info.
-             * @param {string} title
-             * @param {string} [text]
-             * @param {Object} [opts]
-             */
+            // Opens an informational alert dialog.
             info: function(title, text, opts) {
                 opts = opts || {};
                 var dark = isDarkMode();
@@ -178,11 +129,7 @@
                 });
             },
 
-            /**
-             * Menampilkan dialog prompt input teks.
-             * @param {Object} options
-             * @returns {Promise<string|null>}
-             */
+            // Opens a text/textarea prompt dialog; resolves to trimmed input or null if cancelled.
             prompt: function(options) {
                 options = options || {};
                 var dark = isDarkMode();
@@ -217,11 +164,7 @@
                 });
             },
 
-            /**
-             * Menampilkan toast notification.
-             * @param {string} title
-             * @param {string} [icon]
-             */
+            // Shows a top-right auto-dismissing toast notification.
             toast: function(title, icon) {
                 var dark = isDarkMode();
                 return Swal.fire({
@@ -237,9 +180,7 @@
                 });
             },
 
-            /**
-             * Menampilkan modal loading processing.
-             */
+            // Displays a blocking loading spinner modal.
             loading: function(title, text) {
                 var dark = isDarkMode();
                 return Swal.fire({
@@ -264,7 +205,7 @@
             }
         };
 
-        // Dispatch custom event untuk memberitahu bahwa DLS helpers sudah ready
+        // Notify listeners waiting for deferred window.DLS initialization.
         if (typeof CustomEvent !== 'undefined') {
             window.dispatchEvent(new CustomEvent('DLSReady'));
         }

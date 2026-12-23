@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api, authToken, initializeApiBase } from './api/client';
-import AppLayout from './layouts/AppLayout';
+import showAlert from './utils/alert';
+import { I18nProvider } from './utils/i18n';
 import LoginPage from './features/auth/DX_LMS_M_Auth_Login';
 import ErrorPage, { ErrorBoundary } from './components/ErrorPage';
+const AppLayout = React.lazy(() => import('./layouts/AppLayout'));
 const DashboardPage = React.lazy(() => import('./features/dashboard/DX_LMS_T_Dashboard'));
 const CoursesPage = React.lazy(() => import('./features/courses/DX_LMS_T_Courses'));
 const CreateCoursePage = React.lazy(() => import('./features/courses/CreateCoursePage'));
@@ -37,13 +39,33 @@ import './utils/action-controls.js';
 
 registerPwaServiceWorker();
 
-function Application() {
+// Root application shell handling auth restoration, reviewer-route isolation, and RBAC route guards.
+export function Application() {
   const [session, setSession] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const isReviewerRoute = location.pathname === '/review' || location.pathname.startsWith('/review/');
+  const sessionExpiryHandledRef = useRef(false);
 
+  const forceLogout = useCallback((message = '') => {
+    if (sessionExpiryHandledRef.current) return;
+    sessionExpiryHandledRef.current = true;
+    authToken.clear();
+    setSession(null);
+    try {
+      localStorage.removeItem('dls_staff_has_session');
+      localStorage.setItem('dls_auth_sync_logout', String(Date.now()));
+    } catch { /* ignore */ }
+    if (location.pathname !== '/login') {
+      void navigate('/login', { replace: true });
+    }
+    if (message) {
+      void showAlert.warning('Sesi Berakhir', message);
+    }
+  }, [location.pathname, navigate]);
+
+  // On startup, resolve API base and restore cookie session (redirects students to the student app).
   useEffect(() => {
     if (isReviewerRoute) {
       setAuthReady(true);
@@ -53,6 +75,14 @@ function Application() {
     setAuthReady(false);
 
     async function restoreSession() {
+      const hasSessionHint = (() => {
+        try { return localStorage.getItem('dls_staff_has_session') === '1'; } catch { return false; }
+      })();
+      if (location.pathname === '/login' && !hasSessionHint) {
+        await initializeApiBase();
+        if (mounted) setAuthReady(true);
+        return;
+      }
       try {
         await initializeApiBase();
         const result = await api('/auth/me');
@@ -63,17 +93,20 @@ function Application() {
         }
         if (!canAccessStaffPortal(result.user)) {
           authToken.clear();
+          try { localStorage.removeItem('dls_staff_has_session'); } catch { /* ignore */ }
           return;
         }
+        try { localStorage.setItem('dls_staff_has_session', '1'); } catch { /* ignore */ }
         if (mounted) setSession(result.user);
       } catch {
         authToken.clear();
+        try { localStorage.removeItem('dls_staff_has_session'); } catch { /* ignore */ }
       } finally {
         if (mounted) setAuthReady(true);
       }
     }
 
-    restoreSession();
+    void restoreSession();
     return () => { mounted = false; };
   }, [isReviewerRoute]);
 
@@ -81,25 +114,60 @@ function Application() {
     try {
       const result = await api('/auth/me');
       if (canAccessStaffPortal(result.user)) {
+        sessionExpiryHandledRef.current = false;
         setSession(result.user);
       } else {
-        authToken.clear();
-        setSession(null);
-        navigate('/login');
+        forceLogout('Akses akun Anda telah berubah. Silakan masuk kembali.');
       }
-    } catch { /* ignore transient error */ }
+    } catch (error) {
+      const msg = String(error?.message || '').toLowerCase();
+      if (msg.includes('sesi') || msg.includes('login') || msg.includes('unauthorized') || msg.includes('401') || msg.includes('autentikasi')) {
+        forceLogout('Sesi Anda telah berakhir. Demi keamanan, silakan masuk kembali.');
+      }
+    }
   }
 
+  // Listen for 401 session expiry from any API request and sync logout across browser tabs.
+  useEffect(() => {
+    if (isReviewerRoute) return undefined;
+    const handleExpired = (event) => {
+      if (!session) return;
+      forceLogout(event?.detail?.message || 'Sesi Anda telah berakhir. Demi keamanan, silakan masuk kembali.');
+    };
+    const handleStorage = (event) => {
+      if (event.key === 'dls_auth_sync_logout' && session) {
+        authToken.clear();
+        setSession(null);
+        void navigate('/login', { replace: true });
+      }
+    };
+    window.addEventListener('dls_session_expired', handleExpired);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('dls_session_expired', handleExpired);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [session, isReviewerRoute, forceLogout, navigate]);
+
+  // Re-syncs permissions and checks session validity on tab focus, visibility return, and every 60s.
   useEffect(() => {
     if (!session || isReviewerRoute) return undefined;
     let lastCheckedAt = Date.now();
-    const handleFocus = () => {
-      if (Date.now() - lastCheckedAt < 15000) return;
+    const checkNow = (minIntervalMs = 15000) => {
+      if (document.visibilityState === 'hidden') return;
+      if (Date.now() - lastCheckedAt < minIntervalMs) return;
       lastCheckedAt = Date.now();
-      refreshSession();
+      void refreshSession();
     };
+    const handleFocus = () => checkNow(15000);
+    const interval = window.setInterval(() => checkNow(55000), 60000);
     window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleFocus);
+    };
   }, [session?.npk, isReviewerRoute]);
 
   async function login(npk, password, rememberMe = false) {
@@ -114,15 +182,23 @@ function Application() {
       return;
     }
     if (!canAccessStaffPortal(result.user)) throw new Error('Akun tidak memiliki akses ke portal ini.');
-    setSession(result.user); navigate('/');
+    sessionExpiryHandledRef.current = false;
+    try { localStorage.setItem('dls_staff_has_session', '1'); } catch { /* ignore */ }
+    setSession(result.user); void navigate('/');
   }
   async function logout() {
     try { await api('/auth/logout', { method: 'POST', body: '{}' }); } catch { /* local logout still proceeds */ }
-    authToken.clear(); setSession(null); navigate('/login');
+    authToken.clear();
+    setSession(null);
+    try {
+      localStorage.removeItem('dls_staff_has_session');
+      localStorage.setItem('dls_auth_sync_logout', String(Date.now()));
+    } catch { /* ignore */ }
+    void navigate('/login', { replace: true });
   }
   if (isReviewerRoute) {
     return (
-      <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#0f141c] dark:text-slate-400">Memuat portal reviewer...</div>}>
+      <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">Memuat portal reviewer...</div>}>
         <Routes>
           <Route path="/review" element={<ReviewerPortalPage />} />
           <Route path="/review/course" element={<ReviewerPortalPage />} />
@@ -137,6 +213,7 @@ function Application() {
   }
   if (!session) return <Routes><Route path="/login" element={<LoginPage onLogin={login} />} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes>;
 
+  // Picks the first accessible route when the user lacks dashboard.view permission.
   const fallbackRoute = (() => {
     if (hasPermission(session, 'dashboard.view')) return null;
     const candidates = [
@@ -158,8 +235,9 @@ function Application() {
   const protect = (perm, element) => (hasPermission(session, perm) ? element : <Navigate to={fallbackRoute || '/'} replace />);
 
   return (
-    <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#0f141c] dark:text-slate-400">Memuat portal LMS...</div>}>
+    <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">Memuat portal LMS...</div>}>
       <Routes>
+        <Route path="/login" element={<Navigate to={fallbackRoute || '/'} replace />} />
         <Route element={<AppLayout user={session} onLogout={logout} />}>
           <Route index element={hasPermission(session, 'dashboard.view') ? <DashboardPage /> : (fallbackRoute ? <Navigate to={fallbackRoute} replace /> : <DashboardPage />)} />
           <Route path="courses" element={protect('courses.view', <CoursesPage />)} />
@@ -194,16 +272,21 @@ function Application() {
 }
 
 const routerBasename = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') || '/';
-createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <ErrorBoundary>
-      <BrowserRouter basename={routerBasename}>
-        <GlobalFormPersistence />
-        <MobileTableScrollHint />
-        <Application />
-      </BrowserRouter>
-    </ErrorBoundary>
-    <PwaInstallPrompt />
-    <GlobalImagePreview />
-  </React.StrictMode>
-);
+const rootElement = document.getElementById('root');
+if (rootElement) {
+  createRoot(rootElement).render(
+    <React.StrictMode>
+      <I18nProvider>
+        <ErrorBoundary>
+          <BrowserRouter basename={routerBasename}>
+            <GlobalFormPersistence />
+            <MobileTableScrollHint />
+            <Application />
+          </BrowserRouter>
+        </ErrorBoundary>
+        <PwaInstallPrompt />
+        <GlobalImagePreview />
+      </I18nProvider>
+    </React.StrictMode>
+  );
+}

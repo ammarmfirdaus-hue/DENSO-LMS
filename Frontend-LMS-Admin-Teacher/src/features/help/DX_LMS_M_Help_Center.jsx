@@ -218,12 +218,14 @@ const FAQS = [
   }
 ];
 
+// Role-filtered operational guide and FAQ center with interactive tour launcher.
 export default function HelpCenterPage() {
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedGuide, setExpandedGuide] = useState('course-management');
   const [expandedFaq, setExpandedFaq] = useState(null);
 
+  // Filter guides by active role tab and search term across title, summary, and steps.
   const filteredGuides = useMemo(() => {
     return GUIDES.filter((g) => {
       if (activeTab !== 'all' && !g.roles.includes(activeTab)) return false;
@@ -267,8 +269,8 @@ export default function HelpCenterPage() {
         }
       />
 
-      {/* Hero Search Bar */}
-      <div className="dls-card-surface rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-surface-low to-surface-lowest border border-outline/60 dark:from-slate-900 dark:to-slate-950">
+      {/* Search banner */}
+      <div className="dls-card-surface rounded-2xl p-6 sm:p-8 bg-surface-elevated border border-outline dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
         <div className="max-w-4xl mx-auto text-center space-y-3">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
             <HelpCircle className="size-3.5" /> Bantuan &amp; Dokumentasi
@@ -287,14 +289,14 @@ export default function HelpCenterPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari panduan fitur, tata cara, atau jawaban kendala..."
-              className="w-full h-11 pl-11 pr-4 text-sm rounded-xl border border-outline bg-white text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 shadow-xs"
+              className="w-full h-11 pl-11 pr-4 text-sm rounded-xl border border-outline bg-white text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] shadow-xs"
             />
           </div>
         </div>
       </div>
 
-      {/* Role Tab Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline/50 pb-3 dark:border-slate-800">
+      {/* Role filter tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline/50 pb-3 dark:border-[#2e2e2e]">
         <div className="flex flex-wrap gap-1.5">
           {ROLE_TABS.map((tab) => (
             <button
@@ -304,7 +306,7 @@ export default function HelpCenterPage() {
               className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
                 activeTab === tab.id
                   ? 'bg-primary text-white shadow-xs'
-                  : 'bg-surface-low text-on-surface-variant hover:bg-surface-container dark:bg-slate-800'
+                  : 'bg-surface-low text-on-surface-variant hover:bg-surface-container dark:bg-[#242424]'
               }`}
             >
               {tab.label}
@@ -316,7 +318,7 @@ export default function HelpCenterPage() {
         </span>
       </div>
 
-      {/* Accordion Daftar Panduan Fitur */}
+      {/* Guide accordion list */}
       <section className="space-y-4" id="overview">
         {filteredGuides.length ? (
           filteredGuides.map((guide) => {
@@ -345,7 +347,7 @@ export default function HelpCenterPage() {
                           {guide.roles.map((r) => (
                             <span
                               key={r}
-                              className="rounded bg-surface-low px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted dark:bg-slate-800"
+                              className="rounded bg-surface-low px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted dark:bg-[#242424]"
                             >
                               {r}
                             </span>
@@ -365,7 +367,7 @@ export default function HelpCenterPage() {
                 </button>
 
                 {isExpanded && (
-                  <div className="border-t border-outline/40 bg-surface-low/30 p-5 space-y-4 dark:border-slate-800 dark:bg-slate-900/30">
+                  <div className="border-t border-outline/40 bg-surface-low/30 p-5 space-y-4 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/30">
                     <p className="text-xs font-semibold uppercase tracking-wider text-primary">
                       Tahapan &amp; Prosedur Pengoperasian:
                     </p>
@@ -373,7 +375,7 @@ export default function HelpCenterPage() {
                       {guide.steps.map((step, idx) => (
                         <div
                           key={idx}
-                          className="rounded-lg border border-outline/40 bg-surface-lowest p-4 text-xs dark:border-slate-800 dark:bg-slate-900"
+                          className="rounded-lg border border-outline/40 bg-surface-lowest p-4 text-xs dark:border-[#2e2e2e] dark:bg-[#1a1a1a]"
                         >
                           <div className="flex items-center gap-2 font-bold text-on-surface">
                             <span className="grid size-5 place-items-center rounded-full bg-primary text-white text-[10px] font-mono shrink-0">
@@ -401,7 +403,7 @@ export default function HelpCenterPage() {
         )}
       </section>
 
-      {/* Bagian FAQ (Tanya Jawab Kendala & Panduan Operasional) */}
+      {/* FAQ accordion */}
       <section className="space-y-4 pt-4" id="faq">
         <div>
           <h3 className="text-lg font-bold text-on-surface">Tanya Jawab yang Sering Diajukan (FAQ)</h3>
@@ -431,7 +433,7 @@ export default function HelpCenterPage() {
                   />
                 </button>
                 {isOpen && (
-                  <div className="border-t border-outline/30 bg-surface-low/30 px-4 py-3 text-xs leading-relaxed text-muted dark:border-slate-800">
+                  <div className="border-t border-outline/30 bg-surface-low/30 px-4 py-3 text-xs leading-relaxed text-muted dark:border-[#2e2e2e]">
                     {faq.a}
                   </div>
                 )}
@@ -441,7 +443,7 @@ export default function HelpCenterPage() {
         </div>
       </section>
 
-      {/* Hub Kontak & Dukungan Cepat */}
+      {/* Helpdesk contact card */}
       <section className="dls-card-surface rounded-2xl p-6 sm:p-7 border border-outline/60 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-4 text-center sm:text-left">
           <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-red-600 text-white shadow-sm">

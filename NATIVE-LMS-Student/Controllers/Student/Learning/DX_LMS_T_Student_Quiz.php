@@ -1,20 +1,8 @@
 <?php
-/**
- * Kelas Pengontrol Evaluasi dan Kuis (Student Quiz Controller).
- *
- * Pusat logika untuk merender quiz course dan final assessment.
- */
+// Handles quiz/assessment delivery, server-side timers, focus-violation logging, and attempt submission.
 class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
 {
-    /**
-     * Menyiapkan dan Menampilkan Antarmuka Kuis/Ujian.
-     *
-     * Mendeteksi jenis evaluasi (type) dari parameter URL, kemudian mencari
-     * dan merender kumpulan soal yang relevan dari sesi atau pelatihan terkait.
-     * Mencegah akses ke evaluasi yang statusnya masih 'terkunci'.
-     *
-     * @return void Merender tampilan kuis, atau mengalihkan kembali ke rincian kursus jika tidak valid.
-     */
+    // Serves active quizzes or read-only attempt reviews; handles submission, file uploads, and violation beacons on POST.
     public function index()
     {
         startAppSession();
@@ -26,35 +14,15 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
         $id = resolveCourseId($publicCourseId);
         $rawSessionId = $_GET['session_id'] ?? '';
         $sessionId = resolveSessionId($rawSessionId) ?? '';
-        $type = $_GET['type'] ?? 'quiz'; /** Jenis evaluasi: evaluasi awal, evaluasi akhir, kuis, dan penilaian akhir. */
+        $type = $_GET['type'] ?? 'quiz'; // Evaluation mode: quiz or final_assessment.
         $quizIdRaw = $_GET['quiz_id'] ?? ($_POST['quiz_id'] ?? null);
         $targetQuizId = is_string($quizIdRaw) && ctype_digit($quizIdRaw) && (int) $quizIdRaw > 0 ? (int) $quizIdRaw : null;
         $attemptRaw = $_GET['attempt'] ?? null;
         if (!is_string($id) || $id === '' || !is_string($type) || !in_array($type, ['quiz', 'final_assessment'], true)) {
-            header('Location: ?route=/student/courses');
-            exit();
+            redirectTo('?route=/student/courses');
         }
         $attemptId = is_string($attemptRaw) && ctype_digit($attemptRaw) ? (int) $attemptRaw : null;
-
-        $course = DX_LMS_M_Student_Data::getCourseById($id, true);
-
-        if (!$course) {
-            require_once APP_ROOT . '/includes/StudentApi.php';
-            $pubStatus = apiGetCoursePublishStatus((string) $id);
-            if ($pubStatus['found'] && !$pubStatus['published']) {
-                $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
-                header('Location: ?route=/student/courses&course_unpublished=1' . $titleParam, true, 303);
-                exit();
-            }
-            header('Location: ?route=/student/courses');
-            exit();
-        }
-        $course['public_id'] = publicCourseId((string) $course['id']);
-
-        if (empty($course['has_access'])) {
-            header('Location: ?route=/student/course/detail&id=' . rawurlencode((string) $course['public_id']), true, 303);
-            exit();
-        }
+        $course = $this->loadAccessibleCourseOrRedirect((string) $id);
 
         $quizData = null;
         $session = null;
@@ -80,19 +48,16 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                     require_once APP_ROOT . '/includes/StudentApi.php';
                     $postAction = (string) ($_GET['action'] ?? ($_POST['action'] ?? ''));
                     if ($postAction === 'record_violation') {
-                        header('Content-Type: application/json; charset=utf-8');
                         $vToken = is_string($_POST['_quiz_session'] ?? null) ? $_POST['_quiz_session'] : '';
                         $vType = is_string($_POST['violation_type'] ?? null) ? $_POST['violation_type'] : 'focus_lost';
                         $vReason = is_string($_POST['reason'] ?? null) ? $_POST['reason'] : '';
                         $vResult = apiRecordStudentQuizViolation($vToken, (int) ($_SESSION['student_id'] ?? 0), $vType, $vReason);
-                        echo json_encode($vResult, JSON_UNESCAPED_UNICODE);
-                        exit();
+                        jsonResponse($vResult, 200);
                     }
                     $pubStatus = apiGetCoursePublishStatus((string) $id);
                     if ($pubStatus['found'] && !$pubStatus['published']) {
                         $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
-                        header('Location: ?route=/student/courses&course_unpublished=1' . $titleParam, true, 303);
-                        exit();
+                        redirectTo('?route=/student/courses&course_unpublished=1' . $titleParam, 303);
                     }
                     $targetQuizMeta = apiStudentCourseQuizDetails($id, (int) ($_SESSION['student_id'] ?? 0), $targetQuizId);
                     $hasQuizSessionCheck = !empty($targetQuizMeta['has_quiz']);
@@ -131,8 +96,7 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                     }
                     $quizIdQuery = $targetQuizId ? '&quiz_id=' . $targetQuizId : '';
                     $autoFlag = $isAutoSubmit ? '&auto_submitted=1' : '&submitted=1';
-                    header('Location: ?route=/student/quiz&id=' . rawurlencode((string) $course['public_id']) . '&type=quiz' . $quizIdQuery . $autoFlag, true, 303);
-                    exit();
+                    redirectTo('?route=/student/quiz&id=' . rawurlencode((string) $course['public_id']) . '&type=quiz' . $quizIdQuery . $autoFlag, 303);
                 }
                 $realQuiz = apiStudentCourseQuizDetails($id, (int) ($_SESSION['student_id'] ?? 0), $targetQuizId);
                 if (!empty($realQuiz['has_quiz']) && ($realQuiz['status'] ?? '') === 'belum_dimulai' && empty($realQuiz['attempt'])) {
@@ -142,10 +106,11 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                         apiSubmitStudentCourseQuiz($id, (int) ($_SESSION['student_id'] ?? 0), [], $targetQuizId, [], true);
                         apiFinishStudentQuizSession((string) $quizSession['session_token'], (int) ($_SESSION['student_id'] ?? 0));
                         $quizIdQuery = $targetQuizId ? '&quiz_id=' . $targetQuizId : '';
-                        header('Location: ?route=/student/quiz&id=' . rawurlencode((string) $course['public_id']) . '&type=quiz' . $quizIdQuery . '&auto_submitted=1', true, 303);
-                        exit();
+                        redirectTo('?route=/student/quiz&id=' . rawurlencode((string) $course['public_id']) . '&type=quiz' . $quizIdQuery . '&auto_submitted=1', 303);
                     }
                 }
+            } catch (DlsTestJsonExitException $testExit) {
+                throw $testExit;
             } catch (PDOException $error) {
                 error_log('Student quiz database error: ' . $error->getMessage());
                 $quizError = 'Quiz belum dapat dimuat atau disimpan. Coba lagi sebentar.';
@@ -176,7 +141,7 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
             ];
         }
 
-        /** Memeriksa kelengkapan sesi guna membuka akses penilaian akhir secara dinamis. */
+        // Check whether all sessions are complete to unlock the final assessment dynamically.
         $all_sessions_completed = true;
         if (!empty($course['sessions'])) {
             foreach ($course['sessions'] as $s) {
@@ -189,7 +154,7 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
             $all_sessions_completed = false;
         }
 
-        /** Membuka akses penilaian akhir jika seluruh prasyarat (sesi dan kuis) telah diselesaikan. */
+        // Unlock final assessment once all sessions and course quizzes are completed.
         if ($type === 'final_assessment' && $quizData && $quizData['status'] === 'terkunci') {
             $isQuizCompleted = empty($course['quiz']['has_quiz']) || $course['quiz']['status'] === 'selesai';
             if ($all_sessions_completed && $isQuizCompleted) {
@@ -198,12 +163,11 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
         }
 
         if (!$isRealCourseQuiz && (!$quizData || $quizData['status'] === 'terkunci')) {
-            header('Location: ?route=/student/course/detail&id=' . urlencode($id));
-            exit();
+            redirectTo('?route=/student/course/detail&id=' . urlencode($id));
         }
 
         if (!$isRealCourseQuiz) {
-            /** Mengambil data lengkap soal dari bank soal berdasarkan ID yang diberikan. */
+            // Hydrate question payloads from the legacy question bank.
             $bank = DX_LMS_M_Student_Data::getQuestionBank();
             $fullQuestions = [];
             if (!empty($quizData['questions'])) {
@@ -215,11 +179,11 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                 }
             }
 
-            /** Mengurutkan daftar soal: format Pilihan Ganda ditampilkan sebelum soal uraian (Essay). */
+            // Keep multiple-choice items before essay items.
             usort($fullQuestions, function ($a, $b) {
                 $isEssayA = in_array($a['type'], ['essay', 'essay_image']) ? 1 : 0;
                 $isEssayB = in_array($b['type'], ['essay', 'essay_image']) ? 1 : 0;
-                /** Mengurutkan daftar berdasarkan identitas (ID) jika format soal sama. */
+                // Tie-break identical question types by ID.
                 if ($isEssayA === $isEssayB) {
                     return $a['id'] <=> $b['id'];
                 }
@@ -229,7 +193,7 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
             $quizData['full_questions'] = $fullQuestions;
         }
 
-        /** Mengaktifkan mode riwayat (hanya-baca). */
+        // Enable read-only history mode when reviewing a submitted attempt.
         $isHistoryMode = $isRealCourseQuiz && !empty($realQuiz['attempt']);
         $historyAttempt = $isHistoryMode ? $realQuiz['attempt'] : null;
         if (!$isRealCourseQuiz && $attemptId !== null && !empty($quizData['history'])) {
@@ -237,19 +201,19 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                 if ($hist['attempt'] === $attemptId) {
                     $isHistoryMode = true;
                     $historyAttempt = $hist;
-                    /** Memasukkan data jawaban sementara jika belum terdapat data jawaban pengguna. */
+                    // Populate placeholder answers for legacy history previews missing user_answers.
                     if (!isset($historyAttempt['user_answers'])) {
                         $userAnswers = [];
                         foreach ($fullQuestions as $q) {
                             if ($q['type'] === 'pg' || $q['type'] === 'pg_image') {
-                                /** Konfigurasi data sementara: mengatur probabilitas kebenaran sebesar 80%. */
-                                $userAnswers[$q['id']] = rand(1, 10) > 2 ? $q['correct_answer'] : 'A';
+                                // Placeholder accuracy (~80%) for legacy mock history.
+                                $userAnswers[$q['id']] = random_int(1, 10) > 2 ? $q['correct_answer'] : 'A';
                             } else {
                                 $userAnswers[$q['id']] = 'Ini adalah jawaban essay dari student.';
                             }
                         }
                         $historyAttempt['user_answers'] = $userAnswers;
-                        $historyAttempt['review_status'] = 'under_review'; /** Konfigurasi status sementara untuk soal uraian. */
+                        $historyAttempt['review_status'] = 'under_review'; // Default review state for essay items.
                     }
                     break;
                 }

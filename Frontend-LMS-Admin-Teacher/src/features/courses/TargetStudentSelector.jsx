@@ -2,9 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileText, Sparkles, Trash2, Users, X } from 'lucide-react';
 import { api } from '../../api/client';
 
-/**
- * Memecah teks dokumen menjadi daftar entri per baris (mendukung newline, koma, atau titik koma).
- */
+// Splits bulk input by newline, comma, or semicolon while keeping 1-based line numbers for errors.
 function parseEntries(text) {
   const rawLines = String(text || '').split(/\r?\n/);
   const entries = [];
@@ -23,9 +21,7 @@ function parseEntries(text) {
   return entries;
 }
 
-/**
- * Pemilih target peserta course: All (semua student aktif) atau Specific (ketik bulk seperti dokumen).
- */
+// Course target selector: all active students or bulk-entered NPK/name list with live validation.
 export default function TargetStudentSelector({
   scope = 'all',
   onScopeChange,
@@ -67,6 +63,7 @@ export default function TargetStudentSelector({
   const dirtyRef = useRef(Boolean(bulkText));
   const textareaRef = useRef(null);
 
+  // Lazily fetch active students only when switching to specific targeting mode.
   useEffect(() => {
     if (scope !== 'specific' || students.length > 0) return;
     setLoading(true);
@@ -76,6 +73,7 @@ export default function TargetStudentSelector({
       .finally(() => setLoading(false));
   }, [scope, students.length]);
 
+  // Seed the textarea once from pre-selected NPKs unless the user has started editing.
   useEffect(() => {
     if (scope !== 'specific') return;
     if (!dirtyRef.current && bulkText === '' && selectedNpks.length > 0) {
@@ -83,6 +81,7 @@ export default function TargetStudentSelector({
     }
   }, [scope, selectedNpks, bulkText]);
 
+  // Build case-insensitive NPK and full-name lookup maps for O(1) bulk validation.
   const studentLookup = useMemo(() => {
     const byNpk = new Map();
     const byName = new Map();
@@ -126,7 +125,7 @@ export default function TargetStudentSelector({
     };
   }, [bulkText, studentLookup]);
 
-  // Jika user mengetik sebelum daftar student selesai dimuat, sinkronkan begitu data student tersedia.
+  // Reconcile dirty bulk text with parent selection once student options finish loading.
   useEffect(() => {
     if (scope !== 'specific' || loading || students.length === 0 || !dirtyRef.current) return;
     const sameLength = analysis.validNpks.length === selectedNpks.length;
@@ -136,6 +135,7 @@ export default function TargetStudentSelector({
     }
   }, [scope, loading, students.length, analysis.validNpks, selectedNpks, onSelectedNpksChange]);
 
+  // Suggest matches only for a single partial token on the cursor line.
   const activeLineQuery = useMemo(() => {
     const lines = bulkText.split(/\r?\n/);
     const current = (lines[activeLineIndex] ?? '').trim();
@@ -159,6 +159,7 @@ export default function TargetStudentSelector({
       .slice(0, 5);
   }, [activeLineQuery, students, analysis.validNpks]);
 
+  // Updates bulk text and emits deduplicated valid NPKs when lookup data is ready.
   function syncTextAndSelection(nextText) {
     dirtyRef.current = true;
     setBulkText(nextText);
@@ -198,6 +199,7 @@ export default function TargetStudentSelector({
     textareaRef.current?.focus();
   }
 
+  // Strips matching NPK or full-name entries across inline comma/semicolon lists.
   function removeStudentByNpk(npk) {
     if (disabled) return;
     const targetStudent = studentLookup.byNpk.get(String(npk).toLowerCase());
@@ -236,15 +238,15 @@ export default function TargetStudentSelector({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-outline/60 bg-surface-low/60 p-4 dark:border-slate-700/80 dark:bg-slate-900/40">
+    <div className="space-y-3 rounded-xl border border-outline/60 bg-surface-low/60 p-4 dark:border-[#3f3f3f]/80 dark:bg-[#1a1a1a]/40">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Users className="size-4 text-primary" />
-          <span className="text-xs font-semibold text-on-surface dark:text-slate-100">
+          <span className="text-xs font-semibold text-on-surface dark:text-[#ededed]">
             Target Enrollment Student Course
           </span>
         </div>
-        <div className="flex rounded-lg border border-outline/70 bg-surface-lowest p-0.5 dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex rounded-lg border border-outline/70 bg-surface-lowest p-0.5 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
           <button
             type="button"
             data-dls-action-ignore="true"
@@ -253,7 +255,7 @@ export default function TargetStudentSelector({
             className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition ${
               scope === 'all'
                 ? 'bg-primary text-white shadow-xs'
-                : 'text-muted hover:text-on-surface dark:text-slate-400'
+                : 'text-muted hover:text-on-surface dark:text-[#8f8f8f]'
             }`}
           >
             All (Semua Student)
@@ -266,7 +268,7 @@ export default function TargetStudentSelector({
             className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition ${
               scope === 'specific'
                 ? 'bg-primary text-white shadow-xs'
-                : 'text-muted hover:text-on-surface dark:text-slate-400'
+                : 'text-muted hover:text-on-surface dark:text-[#8f8f8f]'
             }`}
           >
             Specific (Student Tertentu)
@@ -274,7 +276,7 @@ export default function TargetStudentSelector({
         </div>
       </div>
 
-      <p className="text-xs text-muted dark:text-slate-400">
+      <p className="text-xs text-muted dark:text-[#8f8f8f]">
         {scope === 'all'
           ? 'Seluruh akun student aktif (termasuk student baru) otomatis terdaftar pada course ini setelah dipublikasikan.'
           : `Ketik atau tempel NPK / nama lengkap student per baris seperti dokumen (${selectedNpks.length} student terdeteksi).`}
@@ -283,7 +285,7 @@ export default function TargetStudentSelector({
       {scope === 'specific' && (
         <div className="space-y-2.5 pt-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant dark:text-slate-300">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant dark:text-[#b8b8b8]">
               <FileText className="size-3.5 text-primary" />
               Daftar NPK / Nama Lengkap (1 student per baris)
             </span>
@@ -306,7 +308,7 @@ export default function TargetStudentSelector({
                   data-dls-action-ignore="true"
                   disabled={disabled}
                   onClick={clearAll}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-outline bg-surface-lowest px-2.5 py-1 text-[11px] font-semibold text-muted transition hover:border-red-400 hover:text-red-600 dark:border-slate-700 dark:bg-slate-900"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-outline bg-surface-lowest px-2.5 py-1 text-[11px] font-semibold text-muted transition hover:border-red-400 hover:text-red-600 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
                 >
                   <Trash2 className="size-3" />
                   <span>Reset</span>
@@ -327,17 +329,17 @@ export default function TargetStudentSelector({
             onClick={(e) => updateCursorLine(e.target)}
             onKeyUp={(e) => updateCursorLine(e.target)}
             placeholder={'Contoh ketik per baris:\n400001\n400002\nDina Rahmawati'}
-            className={`w-full rounded-lg border bg-surface-lowest px-3 py-2.5 font-mono text-xs leading-relaxed text-on-surface outline-none transition dark:bg-slate-900 dark:text-slate-100 ${
+            className={`w-full rounded-lg border bg-surface-lowest px-3 py-2.5 font-mono text-xs leading-relaxed text-on-surface outline-none transition dark:bg-[#1a1a1a] dark:text-[#ededed] ${
               analysis.invalidEntries.length > 0
                 ? 'border-amber-500/80 focus:border-amber-600'
                 : analysis.validStudents.length > 0
                   ? 'border-emerald-500/70 focus:border-emerald-600'
-                  : 'border-outline focus:border-primary dark:border-slate-700'
+                  : 'border-outline focus:border-primary dark:border-[#3f3f3f]'
             }`}
           />
 
           {lineSuggestions.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-outline/60 bg-surface-lowest px-2.5 py-2 dark:border-slate-700 dark:bg-slate-950/60">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-outline/60 bg-surface-lowest px-2.5 py-2 dark:border-[#3f3f3f] dark:bg-[#121212]/60">
               <span className="text-[11px] font-medium text-muted">
                 Saran untuk &ldquo;{activeLineQuery}&rdquo;:
               </span>
@@ -419,11 +421,11 @@ export default function TargetStudentSelector({
                   {analysis.validStudents.map(({ student }) => (
                     <span
                       key={student.npk}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-on-surface dark:border-primary/40 dark:bg-primary/20 dark:text-slate-100"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-on-surface dark:border-primary/40 dark:bg-primary/20 dark:text-[#ededed]"
                     >
                       <span>
                         <strong>{student.fullname}</strong>{' '}
-                        <span className="font-mono text-muted dark:text-slate-300">({student.npk})</span>
+                        <span className="font-mono text-muted dark:text-[#b8b8b8]">({student.npk})</span>
                       </span>
                       <button
                         type="button"

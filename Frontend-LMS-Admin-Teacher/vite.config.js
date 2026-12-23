@@ -15,19 +15,9 @@ export default defineConfig(({ mode }) => {
       return code.replace(/url\((['"]?)\/assets\//g, `url($1${normalizedBase}assets/`);
     }
   };
-  const injectLiveCodeHighlight = {
-    name: 'inject-live-code-highlight',
-    apply: 'serve',
-    transformIndexHtml(html) {
-      return html.replace(
-        '</body>',
-        '<script src="http://127.0.0.1:47821/client.js" defer></script></body>'
-      );
-    }
-  };
   return {
     base: normalizedBase,
-    plugins: [rewritePublicAssetsInCss, injectLiveCodeHighlight, react(), tailwindcss()],
+    plugins: [rewritePublicAssetsInCss, react(), tailwindcss()],
     server: {
       host: '127.0.0.1',
       port: 5173,
@@ -59,12 +49,12 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
-            if (id.includes('react-router') || id.includes('/react-dom/') || id.includes('/react/')) return 'vendor-react';
             if (id.includes('chart.js') || id.includes('react-chartjs-2')) return 'vendor-charts';
             if (id.includes('pdfjs-dist')) return 'vendor-pdfjs';
             if (id.includes('lucide-react')) return 'vendor-icons';
             if (id.includes('sweetalert2') || id.includes('driver.js')) return 'vendor-ui';
-            return 'vendor-misc';
+            if (id.includes('react-router') || id.includes('/react-dom/') || id.includes('/react/')) return 'vendor-react';
+            return undefined;
           }
         }
       }

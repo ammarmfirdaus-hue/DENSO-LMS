@@ -1,10 +1,10 @@
 const assert = require('node:assert/strict');
-const test = require('node:test');
+const { test, afterAll, beforeAll } = require('@jest/globals');
 const { parseForumImageBuffer } = require('../../src/services/forum-image');
 const { forumEvents, publishForumEvent } = require('../../src/services/forum-events');
 const { notificationEvents, publishNotificationEvent } = require('../../src/services/notification-events');
 
-test('forum image validation checks format signatures and MIME type', async t => {
+test('forum image validation checks format signatures and MIME type', async () => {
   const valid = [
     ['image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0x00]), '.jpg'],
     ['image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), '.png'],
@@ -12,7 +12,7 @@ test('forum image validation checks format signatures and MIME type', async t =>
     ['image/webp', Buffer.from('RIFFxxxxWEBP'), '.webp']
   ];
   for (const [mime, content, extension] of valid) {
-    await t.test(mime, () => assert.deepEqual(parseForumImageBuffer(mime, content), { extension }));
+    assert.deepEqual(parseForumImageBuffer(mime, content), { extension });
   }
   assert.equal(parseForumImageBuffer('image/png', Buffer.from('<script>')), null);
   assert.equal(parseForumImageBuffer('image/jpeg', Buffer.alloc(0)), null);

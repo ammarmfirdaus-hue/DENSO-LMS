@@ -14,9 +14,7 @@ const IMAGE_MIME_TYPES = new Set([
   'image/avif'
 ]);
 
-/**
- * Memeriksa apakah file atau MIME type merupakan gambar yang didukung untuk konversi.
- */
+// Returns true if the MIME type or filename extension belongs to a supported image format.
 function isConvertibleImage(mimeType, filename = '') {
   const mime = String(mimeType || '').toLowerCase();
   if (IMAGE_MIME_TYPES.has(mime)) return true;
@@ -24,14 +22,7 @@ function isConvertibleImage(mimeType, filename = '') {
   return IMAGE_EXTENSIONS.has(ext);
 }
 
-/**
- * Mengonversi buffer gambar apa pun ke format WebP terkompresi optimal.
- * Mendukung animasi untuk GIF/WebP animasi jika ada.
- * 
- * @param {Buffer} inputBuffer Buffer gambar mentah
- * @param {object} options Opsi konversi (quality, maxEdge)
- * @returns {Promise<{ buffer: Buffer, mimeType: string, extension: string, width?: number, height?: number }>}
- */
+// Converts any image buffer to compressed WebP (preserves animation when present).
 async function convertImageBufferToWebP(inputBuffer, { quality = 85, maxEdge = 1920 } = {}) {
   if (!Buffer.isBuffer(inputBuffer) || inputBuffer.length === 0) {
     const error = new Error('Buffer gambar tidak valid atau kosong.');
@@ -43,10 +34,10 @@ async function convertImageBufferToWebP(inputBuffer, { quality = 85, maxEdge = 1
     let pipeline = sharp(inputBuffer, { animated: true });
     const metadata = await pipeline.metadata();
 
-    // Auto-orient berdasarkan EXIF orientation
+    // Auto-orient based on EXIF orientation metadata.
     pipeline = pipeline.rotate();
 
-    // Resize proporsional jika dimensi melebihi batas maksimal (maxEdge)
+    // Scale down proportionally when either edge exceeds maxEdge (never upscale).
     if (maxEdge && (metadata.width > maxEdge || metadata.height > maxEdge)) {
       pipeline = pipeline.resize({
         width: metadata.width >= metadata.height ? maxEdge : undefined,
@@ -73,18 +64,11 @@ async function convertImageBufferToWebP(inputBuffer, { quality = 85, maxEdge = 1
   }
 }
 
-/**
- * Mengonversi file gambar yang sudah tersimpan di disk (misal oleh Multer diskStorage) ke format WebP.
- * Menghapus file non-WebP asli dan menggantikannya dengan file .webp ber-UUID.
- *
- * @param {string} filePath Path absolut ke file di disk
- * @param {object} options Opsi konversi
- * @returns {Promise<{ filePath: string, filename: string, mimeType: string, size: number }>}
- */
+// Converts a saved disk image to WebP and removes the original non-WebP file.
 async function convertDiskImageToWebP(filePath, options = {}) {
   const ext = path.extname(filePath).toLowerCase();
   if (!IMAGE_EXTENSIONS.has(ext)) {
-    return null; // Bukan file gambar, biarkan apa adanya (misal PDF atau dokumen Office)
+    return null; // Leave non-image files (PDF, Office docs, etc.) untouched.
   }
 
   const rawBuffer = await fs.readFile(filePath);
@@ -97,7 +81,7 @@ async function convertDiskImageToWebP(filePath, options = {}) {
 
   await fs.writeFile(newFilePath, buffer, { mode: 0o640 });
 
-  // Hapus file lama jika path berbeda
+  // Remove the original file when replaced by a new UUID WebP path.
   if (path.resolve(filePath) !== path.resolve(newFilePath)) {
     await fs.unlink(filePath).catch(() => {});
   }

@@ -1,6 +1,7 @@
 const sql = require('mssql');
 const env = require('./env');
 
+// Shared SQL Server connection pool for the Admin/Teacher database.
 const pool = new sql.ConnectionPool({
   server: env.DB_SERVER,
   port: env.DB_PORT,

@@ -63,6 +63,7 @@ router.post('/recommendations', requirePermission('enrollments.recommend'), trus
   } catch (error) { next(error); }
 });
 
+// Records an admin approval/rejection and emits a best-effort in-app notification to the student.
 router.post('/:requestId/decision', requirePermission('enrollments.decide'), trustedStaffOrigin, async (req, res, next) => {
   const requestId = z.coerce.number().int().positive().safeParse(req.params.requestId);
   const parsed = z.object({ action: z.enum(['approved', 'rejected']), note: z.string().trim().max(1000).optional().default('') })
@@ -90,6 +91,7 @@ router.post('/:requestId/decision', requirePermission('enrollments.decide'), tru
   } catch (error) { next(error); }
 });
 
+// Persists course enrollment scope ('all' or 'specific' student list) and enrolls immediately if already published.
 router.post('/bulk', requirePermission('enrollments.decide', 'enrollments.recommend'), trustedStaffOrigin, async (req, res, next) => {
   const parsed = z.object({
     courseCode: z.string().trim().min(2).max(30),

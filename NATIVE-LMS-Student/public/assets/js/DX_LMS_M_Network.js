@@ -1,3 +1,4 @@
+// Shared fetch wrapper adding timeout, safe GET/HEAD retries, and cross-origin SSO Bearer auth.
 (() => {
   'use strict';
 
@@ -21,6 +22,7 @@
     } catch { return false; }
   }
 
+  // Fetches and memoizes a short-lived SSO Bearer token for cross-origin API calls.
   window.dlsGetCrossOriginToken = async function dlsGetCrossOriginToken() {
     const apiOrigin = getApiOrigin();
     if (!apiOrigin || apiOrigin === window.location.origin) return '';

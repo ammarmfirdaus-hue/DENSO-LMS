@@ -125,30 +125,30 @@ fi
 
 if [[ "$MODE" == "docker" ]]; then
   cd "$ROOT_DIR"
-  echo "Menjalankan seeder Admin/Teacher (SQL Server) via Docker..."
-  if docker ps --format '{{.Names}}' | grep -qx 'denso-lms-backend'; then
-    docker exec -e SEED_DEMO=true -e SEED_DEMO_PASSWORD="$DEMO_PASSWORD" denso-lms-backend npm run db:seed:demo
-  else
-    docker compose run --rm --no-deps -e SEED_DEMO=true -e SEED_DEMO_PASSWORD="$DEMO_PASSWORD" backend npm run db:seed:demo
-  fi
-
   echo "Menjalankan seeder Student (MySQL) via Docker..."
   if docker ps --format '{{.Names}}' | grep -qx 'denso-lms-student'; then
-    docker exec -e STUDENT_PASSWORD="$DEMO_PASSWORD" denso-lms-student php scripts/seed-demo.php
+    docker exec -e SEED_DEMO_PASSWORD="$DEMO_PASSWORD" denso-lms-student php /app/NATIVE-LMS-Student/database/migrate.php seed
   else
-    docker compose run --rm --no-deps -e STUDENT_PASSWORD="$DEMO_PASSWORD" student php scripts/seed-demo.php
+    docker compose run --rm --no-deps -e SEED_DEMO_PASSWORD="$DEMO_PASSWORD" student php /app/NATIVE-LMS-Student/database/migrate.php seed
+  fi
+
+  echo "Menjalankan seeder Admin/Teacher/Reviewer (SQL Server) via Docker..."
+  if docker ps --format '{{.Names}}' | grep -qx 'denso-lms-backend'; then
+    docker exec -e SEED_DEMO_PASSWORD="$DEMO_PASSWORD" denso-lms-backend node /app/Backend-LMS-Admin-Teacher/database/migrate.js seed
+  else
+    docker compose run --rm --no-deps -e SEED_DEMO_PASSWORD="$DEMO_PASSWORD" backend node /app/Backend-LMS-Admin-Teacher/database/migrate.js seed
   fi
 else
-  echo "Menjalankan seeder Admin/Teacher (SQL Server)..."
-  (
-    cd "$BACKEND"
-    SEED_DEMO=true SEED_DEMO_PASSWORD="$DEMO_PASSWORD" npm run db:seed:demo
-  )
-
   echo "Menjalankan seeder Student (MySQL)..."
   (
     cd "$STUDENT"
-    STUDENT_PASSWORD="$DEMO_PASSWORD" php scripts/seed-demo.php
+    SEED_DEMO_PASSWORD="$DEMO_PASSWORD" php database/migrate.php seed
+  )
+
+  echo "Menjalankan seeder Admin/Teacher/Reviewer (SQL Server)..."
+  (
+    cd "$BACKEND"
+    SEED_DEMO_PASSWORD="$DEMO_PASSWORD" npm run db:seed
   )
 fi
 

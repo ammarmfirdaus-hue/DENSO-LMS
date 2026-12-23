@@ -1,20 +1,26 @@
 <?php
+/**
+ * @var string $csrf_token
+ */
 $page_title = 'Konfirmasi Keluar - DENSO Learning';
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= class_exists('Lang') ? Lang::locale() : 'id' ?>">
 <head>
     <?php include __DIR__ . '/../../includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
 </head>
-<body class="min-h-screen bg-[#FAFAFA] dark:bg-slate-950 flex items-center justify-center p-4 text-[#171717] dark:text-slate-100">
-    <main class="w-full max-w-md rounded-[12px] bg-white dark:bg-slate-900 p-[24px] shadow-[0_4px_12px_rgba(0,0,0,0.12)] sm:p-[30px]">
+<body class="min-h-screen bg-[#f8f7f5] dark:bg-[#121212] flex items-center justify-center p-4 text-[#25292e] dark:text-slate-100">
+    <div class="fixed top-4 right-4 z-50">
+        <?= class_exists('Lang') ? Lang::switcherHtml() : '' ?>
+    </div>
+    <main class="w-full max-w-md rounded-2xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-[24px] shadow-sm sm:p-[30px]">
         <div class="mb-[18px] flex items-center gap-[12px]">
             <div class="inline-flex shrink-0 items-center justify-center">
-                <img src="assets/img/icon/denso-vector-logo.png" alt="DENSO" class="h-10 w-10 object-contain dark:hidden">
-                <img src="assets/img/icon/denso-vector-logo-dark.png" alt="DENSO" class="hidden h-10 w-10 object-contain dark:block">
+                <img src="assets/img/icon/denso-vector-logo.png" alt="DENSO" class="size-10 object-contain dark:hidden">
+                <img src="assets/img/icon/denso-vector-logo-dark.png" alt="DENSO" class="hidden size-10 object-contain dark:block">
             </div>
             <div>
-                <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#DC2626]">DENSO Learning</p>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#d71920]">DENSO Learning</p>
                 <p class="text-[12px] text-[#737373]">Konfirmasi Keamanan Sesi</p>
             </div>
         </div>

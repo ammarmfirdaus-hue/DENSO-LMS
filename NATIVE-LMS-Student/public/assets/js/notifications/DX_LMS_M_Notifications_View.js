@@ -1,0 +1,313 @@
+// Pure DOM rendering helpers for the student notification inbox.
+(() => {
+  'use strict';
+
+  const labels = { announcement: 'Pengumuman', course: 'Course', assessment: 'Assessment', forum: 'Forum', system: 'System' };
+  const icons = { announcement: 'campaign', course: 'school', assessment: 'assignment', forum: 'forum', system: 'settings' };
+
+  function make(tag, className, text = '') {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  function iconEl(name, cls = 'text-[18px]') {
+    const span = make('span', `material-symbols-outlined ${cls}`, name);
+    span.setAttribute('aria-hidden', 'true');
+    return span;
+  }
+
+  // Splits notification body text into paragraph and bullet-list blocks plus a single-line preview snippet.
+  function parseNotificationMessage(rawText) {
+    const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+    const blocks = [];
+    let textBuf = [];
+    let bulletBuf = [];
+    const flushText = () => {
+      if (textBuf.length) {
+        blocks.push({ type: 'text', value: textBuf.join('\n') });
+        textBuf = [];
+      }
+    };
+    const flushBullets = () => {
+      if (bulletBuf.length) {
+        blocks.push({ type: 'bullets', items: bulletBuf });
+        bulletBuf = [];
+      }
+    };
+    for (const rawLine of lines) {
+      const clean = rawLine.trim();
+      if (!clean) {
+        flushText();
+        flushBullets();
+        continue;
+      }
+      const marker = clean[0];
+      const hasBulletMarker = (marker === '•' || marker === '-' || marker === '*') && clean.length > 1 && /\s/.test(clean[1]);
+      if (hasBulletMarker) {
+        const body = clean.slice(1).trim();
+        if (body) {
+          flushText();
+          bulletBuf.push(body);
+          continue;
+        }
+      }
+      flushBullets();
+      textBuf.push(clean);
+    }
+    flushText();
+    flushBullets();
+    const previewSource = blocks.find((b) => b.type === 'text')?.value || blocks[0]?.items?.[0] || '';
+    return { blocks, snippet: previewSource.replace(/\s+/g, ' ').trim() };
+  }
+
+  // Renders a single bullet row and highlights trailing pass/fail KKM tags as pills.
+  function renderStructuredBullet(text) {
+    const row = make(
+      'div',
+      'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/90 px-3 py-2 text-xs dark:border-slate-700/70 dark:bg-slate-800/60'
+    );
+    const passMatch = /\((Lulus KKM)\)\s*$/i.exec(text);
+    const failMatch = /\((Belum Mencapai KKM)\)\s*$/i.exec(text);
+    const badgeLabel = passMatch?.[1] || failMatch?.[1] || '';
+    const mainText = badgeLabel ? text.slice(0, text.lastIndexOf(`(${badgeLabel})`)).trim() : text;
+
+    row.append(make('span', 'font-medium text-slate-700 dark:text-slate-200 break-words', mainText));
+    if (badgeLabel) {
+      row.append(
+        make(
+          'span',
+          `inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+            passMatch
+              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+          }`,
+          badgeLabel
+        )
+      );
+    }
+    return row;
+  }
+
+  function resolveShortcut(item) {
+    const text = `${item.title || ''} ${item.message || ''}`.toLowerCase();
+    if (item.category === 'assessment' || /nilai|riwayat|pretest|post test|quiz/i.test(text)) {
+      return { href: '?route=/student/nilai', label: 'Lihat Nilai', icon: 'grade' };
+    }
+    if (item.category === 'course') {
+      return { href: '?route=/student/courses', label: 'Buka My Course', icon: 'school' };
+    }
+    return null;
+  }
+
+  // Builds an expandable accordion card for a single notification item.
+  function renderCard(item, { read, isExpanded, apiBase, onToggle, onMarkRead, onDelete }) {
+    const { blocks, snippet } = parseNotificationMessage(item.message || '');
+
+    const card = make(
+      'article',
+      `overflow-hidden rounded-2xl border transition-colors ${
+        read
+          ? 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+          : 'border-red-200/90 border-l-4 border-l-[#DC2626] bg-red-50/25 dark:border-red-900/60 dark:border-l-[#DC2626] dark:bg-red-950/15'
+      } shadow-xs`
+    );
+
+    const headerRow = make(
+      'div',
+      'flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
+    );
+    headerRow.setAttribute('role', 'button');
+    headerRow.setAttribute('tabindex', '0');
+    headerRow.setAttribute('aria-expanded', String(isExpanded));
+
+    const thumb = make(
+      'div',
+      `mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl ${
+        read
+          ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+          : 'bg-red-100/80 text-[#DC2626] dark:bg-red-950/60 dark:text-red-300'
+      }`
+    );
+    thumb.append(iconEl(icons[item.category] || 'notifications', 'text-[19px]'));
+    headerRow.append(thumb);
+
+    const summaryCol = make('div', 'min-w-0 flex-1');
+    const topMeta = make('div', 'flex flex-wrap items-center gap-1.5');
+    if (!read) topMeta.append(make('span', 'size-2 shrink-0 rounded-full bg-[#DC2626]'));
+    topMeta.append(
+      make(
+        'h2',
+        `min-w-0 break-words text-[14px] leading-snug ${
+          read ? 'font-semibold text-slate-800 dark:text-slate-100' : 'font-bold text-slate-900 dark:text-white'
+        }`,
+        item.title || 'Notifikasi'
+      )
+    );
+    if (item.priority === 'important') {
+      const importantBadge = make(
+        'span',
+        'inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white',
+        'Penting'
+      );
+      importantBadge.style.backgroundColor = '#c2410c';
+      topMeta.append(importantBadge);
+    }
+    topMeta.append(
+      make(
+        'span',
+        'inline-flex shrink-0 items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+        labels[item.category] || 'Notifikasi'
+      )
+    );
+    summaryCol.append(topMeta);
+
+    const sender = item.sender_name ? `Dari ${item.sender_name} · ` : '';
+    const date = new Date(item.created_at);
+    const timeText = sender + (Number.isNaN(date.valueOf()) ? '' : date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }));
+    summaryCol.append(make('p', 'mt-0.5 font-mono text-[11.5px] text-slate-600 dark:text-slate-400', timeText));
+
+    if (!isExpanded && snippet) {
+      summaryCol.append(make('p', 'mt-1 truncate text-xs text-slate-600 dark:text-slate-300', snippet));
+    }
+    headerRow.append(summaryCol);
+
+    const controls = make('div', 'flex shrink-0 items-center gap-1.5 self-center');
+    controls.dataset.dlsActionIgnore = 'true';
+
+    if (!read) {
+      const quickReadBtn = make(
+        'button',
+        'hidden sm:inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-red-200/80 bg-white text-[#DC2626] transition hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-800 dark:text-red-300 dark:hover:bg-red-950/60'
+      );
+      quickReadBtn.type = 'button';
+      quickReadBtn.title = 'Tandai sudah dibaca';
+      quickReadBtn.setAttribute('aria-label', 'Tandai sudah dibaca');
+      quickReadBtn.dataset.dlsActionIgnore = 'true';
+      quickReadBtn.append(iconEl('done', 'text-[17px]'));
+      quickReadBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        void onMarkRead(item.notification_id);
+      });
+      controls.append(quickReadBtn);
+    }
+
+    const toggleBtn = make(
+      'button',
+      `inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition ${
+        isExpanded
+          ? 'border-red-200 bg-red-50 text-[#DC2626] dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300'
+          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white'
+      }`
+    );
+    toggleBtn.type = 'button';
+    toggleBtn.dataset.dlsActionIgnore = 'true';
+    toggleBtn.setAttribute('aria-expanded', String(isExpanded));
+    toggleBtn.append(
+      make('span', 'hidden sm:inline', isExpanded ? 'Tutup' : 'Detail'),
+      iconEl(isExpanded ? 'expand_less' : 'expand_more', 'text-[17px]')
+    );
+    controls.append(toggleBtn);
+    headerRow.append(controls);
+
+    toggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onToggle();
+    });
+    headerRow.addEventListener('click', onToggle);
+    headerRow.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onToggle();
+      }
+    });
+    card.append(headerRow);
+
+    if (isExpanded) {
+      const detailPanel = make(
+        'div',
+        'space-y-3 border-t border-slate-100 bg-slate-50/50 px-4 pb-4 pt-3.5 sm:pl-[64px] dark:border-slate-800 dark:bg-slate-950/30'
+      );
+
+      for (const block of blocks) {
+        if (block.type === 'text') {
+          detailPanel.append(
+            make(
+              'p',
+              'whitespace-pre-line break-words text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-300',
+              block.value
+            )
+          );
+        } else if (block.type === 'bullets') {
+          const listWrap = make('div', 'space-y-1.5');
+          block.items.forEach((bText) => listWrap.append(renderStructuredBullet(bText)));
+          detailPanel.append(listWrap);
+        }
+      }
+
+      if (item.image_url) {
+        const imgWrap = make('div', 'max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900');
+        const img = document.createElement('img');
+        const rawUrl = item.image_url;
+        img.src = /^https?:\/\//i.test(rawUrl)
+          ? rawUrl
+          : `${apiBase}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
+        img.alt = item.title || 'Lampiran notifikasi';
+        img.className = 'max-h-56 w-full object-contain';
+        img.loading = 'lazy';
+        imgWrap.append(img);
+        detailPanel.append(imgWrap);
+      }
+
+      const footer = make('div', 'flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800');
+      const leftActions = make('div', 'flex flex-wrap items-center gap-2');
+      leftActions.dataset.dlsActionIgnore = 'true';
+
+      const shortcut = resolveShortcut(item);
+      if (shortcut) {
+        const link = make(
+          'a',
+          'inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#DC2626] px-3 text-xs font-bold !text-white shadow-2xs transition hover:bg-[#B91C1C] hover:!text-white'
+        );
+        link.href = shortcut.href;
+        link.append(iconEl(shortcut.icon, 'text-[15px] !text-white'), make('span', '', shortcut.label));
+        leftActions.append(link);
+      }
+
+      if (!read) {
+        const readButton = make(
+          'button',
+          'inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-[#DC2626] transition hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300'
+        );
+        readButton.type = 'button';
+        readButton.dataset.dlsActionIgnore = 'true';
+        readButton.append(iconEl('done', 'text-[15px]'), make('span', '', 'Tandai dibaca'));
+        readButton.addEventListener('click', () => { void onMarkRead(item.notification_id); });
+        leftActions.append(readButton);
+      }
+
+      const rightActions = make('div', 'flex items-center gap-2');
+      rightActions.dataset.dlsActionIgnore = 'true';
+      const deleteButton = make(
+        'button',
+        'inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-[#DC2626] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:border-red-900/60 dark:hover:text-red-300'
+      );
+      deleteButton.type = 'button';
+      deleteButton.dataset.dlsActionIgnore = 'true';
+      deleteButton.setAttribute('aria-label', `Hapus notifikasi ${item.title || ''}`.trim());
+      deleteButton.append(iconEl('delete_outline', 'text-[15px]'), make('span', '', 'Hapus'));
+      deleteButton.addEventListener('click', () => { void onDelete(item.notification_id); });
+      rightActions.append(deleteButton);
+
+      footer.append(leftActions, rightActions);
+      detailPanel.append(footer);
+      card.append(detailPanel);
+    }
+
+    return card;
+  }
+
+  window.DlsNotifView = { make, renderCard };
+})();
+

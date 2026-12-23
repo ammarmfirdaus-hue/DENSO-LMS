@@ -29,8 +29,8 @@ services:
       SQLSERVER_PORT: "1433"
       MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-DimasErlan123}"
     volumes:
-      - ./database/init-sqlserver.sql:/init/init-sqlserver.sql:ro
-      - ./database/init-sqlserver.sh:/init/init-sqlserver.sh:ro
+      - ./Backend-LMS-Admin-Teacher/database/init-sqlserver.sql:/init/init-sqlserver.sql:ro
+      - ./Backend-LMS-Admin-Teacher/database/init-sqlserver.sh:/init/init-sqlserver.sh:ro
       - ./Backend-LMS-Admin-Teacher/.env:/init/backend.env:ro
     entrypoint: ["/bin/sh", "/init/init-sqlserver.sh"]
     restart: "no"
@@ -45,7 +45,7 @@ services:
       - "127.0.0.1:3308:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./database/dls_student_init.sql:/docker-entrypoint-initdb.d/01-dls_student.sql:ro
+      - ./NATIVE-LMS-Student/database/init-mysql.sql:/docker-entrypoint-initdb.d/01-dls_student.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s
@@ -78,7 +78,7 @@ services:
     volumes:
       - ./Backend-LMS-Admin-Teacher/.env:/app/Backend-LMS-Admin-Teacher/.env:ro
       - ./Backend-LMS-Admin-Teacher/uploads:/app/Backend-LMS-Admin-Teacher/uploads
-      - ./database:/app/database:ro
+      - ./Backend-LMS-Admin-Teacher/database:/app/Backend-LMS-Admin-Teacher/database:ro
     restart: unless-stopped
 
   frontend:

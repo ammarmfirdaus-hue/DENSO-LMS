@@ -20,12 +20,14 @@ const RESOURCE_MAP = [
   { prefix: '/health', resource: 'HEALTH', action: 'HEALTH' }
 ];
 
+// Formats a local timestamp as "YYYY-MM-DD HH:MM:SS" for structured log lines.
 function formatTimestamp(date = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
     + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
+// Derives a logical resource and action label from the HTTP method and request path.
 function inferActionAndResource(method, originalUrl = '/') {
   const cleanPath = String(originalUrl).split('?')[0];
   const matched = RESOURCE_MAP.find((item) => cleanPath.startsWith(item.prefix));
@@ -44,6 +46,7 @@ function inferActionAndResource(method, originalUrl = '/') {
   return { action, resource, cleanPath };
 }
 
+// Redacts credential-like key/value pairs and collapses newlines to prevent log injection.
 function sanitizeMessage(text) {
   return String(text || '')
     .replace(/(password|token|secret|apikey|api_key|authorization)\s*[:=]\s*\S+/gi, '$1=[REDACTED]')
@@ -51,6 +54,7 @@ function sanitizeMessage(text) {
     .trim();
 }
 
+// Emits a structured single-line log entry; attaches short stack traces outside production for errors.
 function logAppEvent({
   level = 'INFO',
   action = 'SYSTEM',
@@ -87,6 +91,7 @@ function logAppEvent({
   }
 }
 
+// Assigns a short request ID and logs request completion, skipping noisy health checks and 304 job polls.
 function requestLoggerMiddleware() {
   return (req, res, next) => {
     const start = performance.now();
@@ -110,7 +115,7 @@ function requestLoggerMiddleware() {
           ? 'WARNING'
           : 'INFO';
 
-      const user = req.user?.npk || req.user?.id || undefined;
+      const user = req.user?.sub || req.user?.npk || req.user?.id || undefined;
       const message = `${req.method} ${cleanPath} -> ${res.statusCode}`;
 
       logAppEvent({
@@ -128,6 +133,7 @@ function requestLoggerMiddleware() {
   };
 }
 
+// Installs global unhandledRejection/uncaughtException handlers once per process; exits on uncaughtException.
 function installProcessErrorHandlers() {
   if (global.__dlsErrorHandlersInstalled) return;
   global.__dlsErrorHandlersInstalled = true;

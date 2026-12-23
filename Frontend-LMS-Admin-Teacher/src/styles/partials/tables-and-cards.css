@@ -1,0 +1,199 @@
+/* Operational data table grid styles and workspace card surfaces. */
+/* Operational list data tables: collapsed grid borders, header bar, and row hover */
+.dls-table-wrap table,
+div[role="region"] > table,
+.overflow-x-auto > table {
+  border-collapse: collapse;
+  border-spacing: 0;
+  width: 100%;
+}
+
+.dls-table-wrap table thead th,
+div[role="region"] > table thead th,
+.overflow-x-auto > table thead th {
+  height: 44px;
+  padding: 0.625rem 1rem;
+  background-color: #f3f1ee !important;
+  border-bottom: 1px solid #e2dfda;
+  border-right: 1px solid #e2dfda;
+  color: #25292e !important;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.dls-table-wrap table tbody td:not(.dls-empty-cell):not([colspan]),
+div[role="region"] > table tbody td:not(.dls-empty-cell):not([colspan]),
+.overflow-x-auto > table tbody td:not(.dls-empty-cell):not([colspan]) {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #e9e6e2;
+  border-right: 1px solid #e9e6e2;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: left;
+  vertical-align: middle;
+}
+
+/* Full-width centered empty-state table cell (overrides data-cell alignment and inline-flex wrappers) */
+.dls-table-wrap table tbody td.dls-empty-cell,
+.dls-table-wrap table tbody td[colspan],
+div[role="region"] > table tbody td.dls-empty-cell,
+div[role="region"] > table tbody td[colspan],
+.overflow-x-auto > table tbody td.dls-empty-cell,
+.overflow-x-auto > table tbody td[colspan] {
+  width: 100%;
+  padding: 2.75rem 1.5rem !important;
+  border-bottom: none;
+  border-right: none;
+  text-align: center !important;
+  vertical-align: middle !important;
+  white-space: normal !important;
+}
+
+.dls-table-wrap table tbody tr.dls-empty-row:hover td,
+.dls-table-wrap table tbody tr:has(> td.dls-empty-cell):hover td,
+div[role="region"] > table tbody tr:has(> td.dls-empty-cell):hover td,
+.overflow-x-auto > table tbody tr:has(> td.dls-empty-cell):hover td {
+  background-color: transparent !important;
+}
+
+.dls-empty-state {
+  display: flex !important;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: normal !important;
+}
+
+.dls-table-wrap table thead th:first-child:has(input[type="checkbox"]),
+.dls-table-wrap table tbody td:first-child:has(input[type="checkbox"]) {
+  width: 44px;
+  max-width: 44px;
+  text-align: center;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+/* Keep action cell containers compact and centered; 4-button grids wrap in two fixed columns */
+.dls-table-wrap table tbody td:not(.dls-empty-cell):not([colspan]).text-right > div:not(.grid):not(.dls-action-grid-2x2):not(.dls-empty-state),
+.dls-table-wrap table tbody td:not(.dls-empty-cell):not([colspan]).text-center > div:not(.grid):not(.dls-action-grid-2x2):not(.dls-empty-state),
+.dls-table-wrap table tbody td:not(.dls-empty-cell):not([colspan]) > .inline-flex:not(.grid) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.dls-table-wrap table tbody td.text-right > div.grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem;
+  width: 216px;
+  max-width: 100%;
+  margin-left: auto;
+  white-space: normal;
+}
+
+.dls-table-wrap table thead th:last-child,
+.dls-table-wrap table tbody td:last-child,
+div[role="region"] > table thead th:last-child,
+div[role="region"] > table tbody td:last-child,
+.overflow-x-auto > table thead th:last-child,
+.overflow-x-auto > table tbody td:last-child {
+  border-right: none;
+}
+
+.dls-table-wrap table tbody tr:last-child td,
+div[role="region"] > table tbody tr:last-child td,
+.overflow-x-auto > table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.dls-table-wrap table tbody tr:hover td,
+div[role="region"] > table tbody tr:hover td,
+.overflow-x-auto > table tbody tr:hover td {
+  background-color: rgba(15, 23, 42, 0.045);
+}
+
+html.dark .dls-table-wrap table thead th,
+html.dark div[role="region"] > table thead th,
+html.dark .overflow-x-auto > table thead th {
+  background-color: #202020 !important;
+  border-bottom-color: #2e2e2e;
+  border-right-color: #2e2e2e;
+  color: #ededed !important;
+}
+
+html.dark .dls-table-wrap table tbody td:not(.dls-empty-cell):not([colspan]),
+html.dark div[role="region"] > table tbody td:not(.dls-empty-cell):not([colspan]),
+html.dark .overflow-x-auto > table tbody td:not(.dls-empty-cell):not([colspan]) {
+  border-bottom-color: #2e2e2e;
+  border-right-color: #2e2e2e;
+  color: #d4d4d4;
+}
+
+html.dark .dls-table-wrap table tbody td.dls-empty-cell,
+html.dark .dls-table-wrap table tbody td[colspan],
+html.dark div[role="region"] > table tbody td.dls-empty-cell,
+html.dark div[role="region"] > table tbody td[colspan],
+html.dark .overflow-x-auto > table tbody td.dls-empty-cell,
+html.dark .overflow-x-auto > table tbody td[colspan] {
+  color: #a3a3a3;
+}
+
+html.dark .dls-table-wrap table tbody tr:hover td,
+html.dark div[role="region"] > table tbody tr:hover td,
+html.dark .overflow-x-auto > table tbody tr:hover td {
+  background-color: rgba(255, 255, 255, 0.045);
+}
+
+html.dark .dls-table-wrap table tbody tr.dls-empty-row:hover td,
+html.dark .dls-table-wrap table tbody tr:has(> td.dls-empty-cell):hover td,
+html.dark div[role="region"] > table tbody tr:has(> td.dls-empty-cell):hover td,
+html.dark .overflow-x-auto > table tbody tr:has(> td.dls-empty-cell):hover td {
+  background-color: transparent !important;
+}
+
+/* Explicit opt-in spreadsheet cells (if ever used on export preview) */
+.excel-table th,
+.excel-table td {
+  border: 1px solid var(--color-outline);
+}
+
+/* Restrained workspace card surfaces and subtle hover lift */
+.dls-card-surface,
+.dls-card-solid {
+  background-color: var(--color-surface-elevated);
+  border: 1px solid var(--color-outline);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.dls-card-interactive {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.dls-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  border-color: rgba(215, 25, 32, 0.25);
+}
+
+html.dark .dls-card-surface,
+html.dark .dls-card-solid {
+  background-color: var(--color-surface-elevated);
+  border-color: var(--color-outline);
+}
+
+html.dark .dls-card-interactive:hover {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+

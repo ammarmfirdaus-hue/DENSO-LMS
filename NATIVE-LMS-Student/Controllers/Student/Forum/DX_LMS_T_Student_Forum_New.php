@@ -1,20 +1,8 @@
 <?php
-/**
- * Kelas Pengontrol Pembuatan Topik Forum Baru (New Forum Topic Controller).
- *
- * Mengelola proses interaksi ketika siswa ingin membuat ruang diskusi
- * atau topik forum yang baru terkait dengan suatu materi atau kursus.
- */
+// Renders the new forum thread creation form for a validated course session.
 class DX_LMS_T_Student_Forum_New extends DX_LMS_M_Controller
 {
-    /**
-     * Menampilkan Halaman Formulir Topik Baru.
-     *
-     * Merender antarmuka pengguna yang memuat formulir masukan (input)
-     * untuk judul dan konten diskusi (thread) baru.
-     *
-     * @return void
-     */
+    // Verifies course and session access before displaying the thread composer.
     public function index()
     {
         $rawCourseId = $_GET['course_id'] ?? '';
@@ -24,22 +12,19 @@ class DX_LMS_T_Student_Forum_New extends DX_LMS_M_Controller
         if (!is_string($courseId) || $courseId === '' || !preg_match('/^[A-Za-z0-9_-]{1,80}$/', $courseId)
             || !is_string($sessionId) || $sessionId === ''
             || !is_string($categoryType) || !in_array($categoryType, ['materi', 'quiz', 'final_assessment'], true)) {
-            header('Location: ?route=/student/courses', true, 303);
-            exit;
+            redirectTo('?route=/student/courses', 303);
         }
         $course = DX_LMS_M_Student_Data::getCourseById($courseId);
         if (!$course || empty($course['has_access'])) {
-            header('Location: ?route=/student/courses', true, 303);
-            exit;
+            redirectTo('?route=/student/courses', 303);
         }
         $session = null;
         foreach (($course['sessions'] ?? []) as $candidate) {
             if ((string) ($candidate['id'] ?? '') === $sessionId) { $session = $candidate; break; }
         }
         if (!$session) {
-            header('Location: ?route=/student/forum/category&course_id=' . rawurlencode(publicCourseId($courseId))
-                . '&category_type=' . rawurlencode($categoryType) . '&session_id=' . rawurlencode(publicSessionId($sessionId)), true, 303);
-            exit;
+            redirectTo('?route=/student/forum/category&course_id=' . rawurlencode(publicCourseId($courseId))
+                . '&category_type=' . rawurlencode($categoryType) . '&session_id=' . rawurlencode(publicSessionId($sessionId)), 303);
         }
         $categoryUrl = '?route=/student/forum/category&course_id=' . rawurlencode(publicCourseId($courseId))
             . '&category_type=' . rawurlencode($categoryType) . '&session_id=' . rawurlencode(publicSessionId($sessionId));

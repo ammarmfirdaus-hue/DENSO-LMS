@@ -1,23 +1,8 @@
 <?php
-/**
- * Kelas Pengontrol Profil Pengguna (Student Profile Controller).
- *
- * Bertanggung jawab dalam mengelola antarmuka profil siswa, detail informasi diri,
- * pengaturan akun pengguna, riwayat masuk (login), serta halaman pusat bantuan.
- *
- * @package LMS
- * @subpackage Controllers\Student
- */
+// Manages the student profile hub, editable employee detail form, notification settings, and help center.
 class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
 {
-    /**
-     * Menampilkan Halaman Dasbor Profil Utama (Hub).
-     *
-     * Mengambil data statistik belajar, profil pengguna, dan memuat tampilan
-     * utama untuk fitur profil yang mencakup gambaran umum akun siswa.
-     *
-     * @return void Merender antarmuka DX_LMS_M_Student_Profil.
-     */
+    // Renders the main profile hub with summary learning stats and grade mappings.
     public function index()
     {
         startAppSession();
@@ -34,15 +19,7 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
         $this->view('DX_LMS_M_Student_Profil', $data);
     }
 
-    /**
-     * Menampilkan Halaman Detail Profil Karyawan.
-     *
-     * Mengambil data lengkap profil karyawan, termasuk riwayat karier,
-     * status golongan, dan ringkasan pembelajaran, kemudian merendernya
-     * ke dalam antarmuka detail profil.
-     *
-     * @return void Merender antarmuka DX_LMS_M_Student_Profil_Detail.
-     */
+    // Displays and saves the student profile form (supports both standard POST and AJAX JSON responses + avatar upload).
     public function detail()
     {
         startAppSession();
@@ -121,8 +98,7 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
                         }
                     }
                     if ($isAjax) {
-                        header('Content-Type: application/json; charset=utf-8');
-                        echo json_encode([
+                        jsonResponse([
                             'ok' => true,
                             'message' => 'Profil berhasil diperbarui.',
                             'profile' => [
@@ -136,18 +112,13 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
                                 'plant' => $plant,
                                 'photo_url' => $params['avatar_path'] ?? ($_SESSION['user']['photo_url'] ?? ''),
                             ],
-                        ]);
-                        exit();
+                        ], 200);
                     }
-                    header('Location: ?route=/student/profil/detail&saved=1', true, 303);
-                    exit();
+                    redirectTo('?route=/student/profil/detail&saved=1', 303);
                 }
             }
             if ($isAjax && $profileError !== '') {
-                header('Content-Type: application/json; charset=utf-8');
-                http_response_code(422);
-                echo json_encode(['ok' => false, 'message' => $profileError]);
-                exit();
+                jsonResponse(['ok' => false, 'message' => $profileError], 422);
             }
         }
 
@@ -184,36 +155,52 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
         $this->view('DX_LMS_M_Student_Profil_Detail', $data);
     }
 
-    /**
-     * Menampilkan Halaman Pengaturan Akun dan Keamanan.
-     *
-     * Mengambil riwayat akses (login history) pengguna serta pengaturan
-     * preferensi akun lainnya, kemudian menampilkannya di halaman pengaturan.
-     *
-     * @return void Merender antarmuka DX_LMS_M_Student_Profil_Pengaturan.
-     */
+    // Renders account settings and login history; persists notification preferences via CSRF-protected JSON POST.
     public function pengaturan()
     {
         startAppSession();
+        require_once APP_ROOT . '/includes/DX_LMS_M_Notification_Prefs.php';
+        $studentId = (int) ($_SESSION['student_id'] ?? 0);
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            header('Content-Type: application/json; charset=utf-8');
+            if ($studentId <= 0) {
+                http_response_code(401);
+                echo json_encode(['ok' => false, 'message' => 'Sesi login tidak aktif.']);
+                exit();
+            }
+            if (!verifyCsrf()) {
+                http_response_code(403);
+                echo json_encode(['ok' => false, 'message' => 'Token keamanan tidak valid. Muat ulang halaman lalu coba kembali.']);
+                exit();
+            }
+            $rawBody = file_get_contents('php://input');
+            $jsonBody = is_string($rawBody) && $rawBody !== '' ? json_decode($rawBody, true) : null;
+            $input = is_array($jsonBody) ? $jsonBody : $_POST;
+            try {
+                $saved = dlsSaveNotificationPrefs($studentId, $input);
+                echo json_encode(['ok' => true, 'preferences' => $saved]);
+            } catch (Throwable $e) {
+                http_response_code(500);
+                echo json_encode(['ok' => false, 'message' => 'Gagal menyimpan preferensi notifikasi.']);
+            }
+            exit();
+        }
+
         $stats = DX_LMS_M_Student_Data::getStats();
         $profile = DX_LMS_M_Student_Data::getEmployeeProfile();
         $loginHistory = DX_LMS_M_Student_Data::getLoginHistory();
+        $notificationPrefs = dlsGetNotificationPrefs($studentId);
         $data = [
             'stats' => $stats,
             'profile' => $profile,
             'loginHistory' => $loginHistory,
+            'notificationPrefs' => $notificationPrefs,
         ];
         $this->view('DX_LMS_M_Student_Profil_Pengaturan', $data);
     }
 
-    /**
-     * Menampilkan Halaman Pusat Bantuan (Help Center).
-     *
-     * Memuat panduan pengguna, kontak dukungan (support), dan
-     * informasi teknis aplikasi untuk membantu kendala pengguna.
-     *
-     * @return void Merender antarmuka DX_LMS_M_Student_Profil_Bantuan.
-     */
+    // Renders the student help center and support guide page.
     public function bantuan()
     {
         startAppSession();

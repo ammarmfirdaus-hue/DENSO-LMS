@@ -127,3 +127,52 @@ self.addEventListener('fetch', (event) => {
   event.waitUntil(refresh.catch(() => undefined));
   event.respondWith(caches.match(request).then((cached) => cached || refresh));
 });
+
+// Handles Web Push payloads sent even when the browser tab/window is closed (requires VAPID push subscription).
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { title: 'DENSO LMS', body: event.data ? event.data.text() : '' };
+  }
+
+  const title = payload.title || 'DENSO LMS';
+  const options = {
+    body: payload.body || payload.message || 'Ada pemberitahuan baru untuk Anda.',
+    icon: payload.icon || ASSETS_PREFIX + 'img/icon/dls-admin-teacher-192.png',
+    badge: payload.badge || ASSETS_PREFIX + 'img/icon/dls-admin-teacher-192.png',
+    tag: payload.tag || (payload.notification_id ? `dls-notif-${payload.notification_id}` : 'dls-notif'),
+    renotify: true,
+    requireInteraction: Boolean(payload.priority === 'important' || payload.requireInteraction),
+    data: {
+      url: payload.url || SCOPE_PATH + 'notifications'
+    }
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Focuses an existing portal window or opens the notification target URL when clicked.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || SCOPE_PATH + 'notifications';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            return client.navigate(targetUrl).catch(() => undefined);
+          }
+          return undefined;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
+});

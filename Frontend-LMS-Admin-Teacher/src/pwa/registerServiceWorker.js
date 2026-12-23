@@ -1,3 +1,4 @@
+// Registers the PWA service worker on HTTPS or localhost origins, skipping HTTP LAN origins.
 export function registerPwaServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);

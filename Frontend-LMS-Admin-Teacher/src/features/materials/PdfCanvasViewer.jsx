@@ -13,6 +13,7 @@ import {
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
+// Renders a single PDF page onto a HiDPI-capped canvas (max 2x DPR), cancelling stale renders on zoom/unmount.
 function PdfPageCanvas({ pdfDoc, pageNumber, scale }) {
   const canvasRef = useRef(null);
   const [rendering, setRendering] = useState(true);
@@ -50,7 +51,7 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale }) {
       }
     }
 
-    renderPage();
+    void renderPage();
     return () => {
       cancelled = true;
       renderTask?.cancel?.();
@@ -59,7 +60,7 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale }) {
 
   return (
     <div className="relative flex flex-col items-center">
-      <div className="relative overflow-hidden rounded-lg border border-outline/40 bg-white shadow-md dark:border-slate-700">
+      <div className="relative overflow-hidden rounded-lg border border-outline/40 bg-white shadow-md dark:border-[#3f3f3f]">
         {rendering && (
           <div className="absolute inset-0 flex items-center justify-center bg-white/70">
             <Loader2 className="size-5 animate-spin text-primary" />
@@ -74,9 +75,7 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale }) {
   );
 }
 
-/**
- * Viewer dokumen PDF berbasis HTML5 <canvas> yang merender seluruh halaman secara penuh.
- */
+// Canvas-based PDF viewer that fetches with credentials and renders every page inline with zoom controls.
 export default function PdfCanvasViewer({ fileUrl, fileName }) {
   const [pdfDoc, setPdfDoc] = useState(null);
   const [numPages, setNumPages] = useState(0);
@@ -84,6 +83,7 @@ export default function PdfCanvasViewer({ fileUrl, fileName }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // Fetch bytes with session cookies so pdfjs can render protected files, destroying the doc on cleanup.
   useEffect(() => {
     if (!fileUrl) return;
     let cancelled = false;
@@ -114,7 +114,7 @@ export default function PdfCanvasViewer({ fileUrl, fileName }) {
       }
     }
 
-    loadPdf();
+    void loadPdf();
     return () => {
       cancelled = true;
       loadedDoc?.destroy?.();
@@ -124,9 +124,9 @@ export default function PdfCanvasViewer({ fileUrl, fileName }) {
   const zoomPercent = Math.round((scale / 1.15) * 100);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-outline/50 bg-slate-100/80 shadow-sm dark:border-slate-800 dark:bg-slate-950/70">
+    <div className="overflow-hidden rounded-2xl border border-outline/50 bg-slate-100/80 shadow-sm dark:border-[#2e2e2e] dark:bg-[#121212]/70">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline/40 bg-surface-low/90 px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline/40 bg-surface-low/90 px-4 py-2.5 text-xs dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
         <div className="flex min-w-0 items-center gap-2">
           <FileBadge className="size-4 shrink-0 text-primary" />
           <span className="truncate font-semibold text-on-surface">
@@ -140,7 +140,7 @@ export default function PdfCanvasViewer({ fileUrl, fileName }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex items-center rounded-md border border-outline bg-white dark:border-slate-700 dark:bg-slate-800">
+          <div className="inline-flex items-center rounded-md border border-outline bg-white dark:border-[#3f3f3f] dark:bg-[#242424]">
             <button
               type="button"
               onClick={() => setScale((s) => Math.max(0.65, Number((s - 0.15).toFixed(2))))}
@@ -153,7 +153,7 @@ export default function PdfCanvasViewer({ fileUrl, fileName }) {
               type="button"
               onClick={() => setScale(1.15)}
               title="Reset zoom"
-              className="border-x border-outline/50 px-2 text-[11px] font-semibold text-on-surface dark:border-slate-700"
+              className="border-x border-outline/50 px-2 text-[11px] font-semibold text-on-surface dark:border-[#3f3f3f]"
             >
               {zoomPercent}%
             </button>
@@ -170,8 +170,8 @@ export default function PdfCanvasViewer({ fileUrl, fileName }) {
           <a
             href={fileUrl}
             target="_blank"
-            rel="noreferrer"
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-outline bg-white px-2.5 font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-slate-700 dark:bg-slate-800"
+            rel="noopener noreferrer"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-outline bg-white px-2.5 font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#242424]"
           >
             <ExternalLink className="size-3.5" />
             Tab Baru
@@ -203,7 +203,7 @@ export default function PdfCanvasViewer({ fileUrl, fileName }) {
             <a
               href={fileUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white"
             >
               <ExternalLink className="size-3.5" />

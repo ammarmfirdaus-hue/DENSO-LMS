@@ -4,6 +4,12 @@
  *
  * Menyajikan rekam jejak pelatihan yang telah diselesaikan oleh siswa
  * beserta pencapaian nilainya.
+ 
+ * @var mixed $stats
+ * @var mixed $completedCourses
+ * @var mixed $certificates
+ * @var mixed $quickResumeCourse
+ * @var string $quickResumeCoursePublicId
  */
 $active_tab = 'riwayat'; ?>
 <!DOCTYPE html>
@@ -40,28 +46,53 @@ $active_tab = 'riwayat'; ?>
         $topbar_search_placeholder = 'Cari riwayat course...';
         include APP_ROOT . '/includes/components/DX_LMS_M_Workspace_Topbar.php';
         ?>
-        <!-- Header & Stats Section -->
-        <section class="px-container-margin py-2 lg:py-0 mb-5">
-            <div class="lg:hidden mb-4">
-                <h1 class="fd-h1 text-[22px] font-bold text-[#181824] dark:text-white mb-[4px]">Riwayat Belajar</h1>
-                <p class="fd-body text-[13px] text-[#64748B]">Pantau course yang telah Anda selesaikan dan pencapaian nilainya.</p>
-                <div class="relative mt-3">
-                    <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-[#64748B]">search</span>
-                    <input type="text" oninput="var d=document.getElementById('searchInput');if(d){d.value=this.value;d.dispatchEvent(new Event('input'));}" class="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-[13px]" placeholder="Cari riwayat course...">
+        <!-- Clean Flat KPI Row (Pure Tailwind, Real DB Data) -->
+        <?php
+        $riwDone = (int) ($stats['completed_count'] ?? count($completedCourses ?? []));
+        $riwActive = (int) ($stats['active_count'] ?? 0);
+        $riwAvg = (int) round((float) ($stats['avg_score'] ?? 0));
+        $riwCerts = (int) ($stats['certificates_count'] ?? count($certificates ?? []));
+        $certificates = is_array($certificates ?? null) ? $certificates : [];
+        ?>
+        <section class="space-y-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3.5">
+                <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-3 sm:p-4">
+                    <div class="flex items-center justify-between gap-1">
+                        <p class="text-[11px] sm:text-xs font-medium text-[#666d75] dark:text-slate-400 truncate">Selesai</p>
+                        <span class="hidden sm:inline-flex material-symbols-outlined text-[18px] text-[#94a3b8] dark:text-slate-500" aria-hidden="true">verified</span>
+                    </div>
+                    <p class="mt-1 sm:mt-2 text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-[#25292e] dark:text-white"><?= $riwDone ?></p>
                 </div>
+                <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-3 sm:p-4">
+                    <div class="flex items-center justify-between gap-1">
+                        <p class="text-[11px] sm:text-xs font-medium text-[#666d75] dark:text-slate-400 truncate">Berjalan</p>
+                        <span class="hidden sm:inline-flex material-symbols-outlined text-[18px] text-[#94a3b8] dark:text-slate-500" aria-hidden="true">pending_actions</span>
+                    </div>
+                    <p class="mt-1 sm:mt-2 text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-[#25292e] dark:text-white"><?= $riwActive ?></p>
+                </div>
+                <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-3 sm:p-4">
+                    <div class="flex items-center justify-between gap-1">
+                        <p class="text-[11px] sm:text-xs font-medium text-[#666d75] dark:text-slate-400 truncate">Rata-Rata</p>
+                        <span class="hidden sm:inline-flex material-symbols-outlined text-[18px] text-[#94a3b8] dark:text-slate-500" aria-hidden="true">grade</span>
+                    </div>
+                    <p class="mt-1 sm:mt-2 text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-[#25292e] dark:text-white"><?= $riwDone > 0 || $riwAvg > 0 ? ($riwAvg . '%') : '—' ?></p>
+                </div>
+                <a href="#student-certificates-section" class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-3 sm:p-4 transition hover:border-[#d71920]/50">
+                    <div class="flex items-center justify-between gap-1">
+                        <p class="text-[11px] sm:text-xs font-medium text-[#666d75] dark:text-slate-400 truncate">Sertifikat</p>
+                        <span class="hidden sm:inline-flex material-symbols-outlined text-[18px] text-[#d71920] dark:text-[#ff5f63]" aria-hidden="true">workspace_premium</span>
+                    </div>
+                    <p class="mt-1 sm:mt-2 text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-[#25292e] dark:text-white"><?= $riwCerts ?></p>
+                </a>
             </div>
-            <!-- Stats Card -->
-            <div class="lms-card p-[20px] flex items-center justify-between gap-4">
-                <div>
-                    <span class="rounded-full bg-[#DCFCE7] px-3 py-1 text-[11px] font-bold text-[#16A34A] uppercase tracking-wider">Total Kursus Selesai</span>
-                    <p class="mt-2 text-[13px] text-[#64748B]">Semua pelatihan wajib yang berhasil Anda tuntaskan.</p>
-                </div>
-                <div class="flex items-center gap-[10px] shrink-0">
-                    <span class="fd-mono text-[34px] leading-none text-[#181824] dark:text-white font-bold tracking-tight"><?= e(
-                        (string) $stats['completed_count'],
-                    ) ?></span>
-                    <span class="material-symbols-outlined text-[#16A34A] text-[30px]" style='font-variation-settings: "FILL" 1;'>verified</span>
-                </div>
+
+            <!-- Search Toolbar -->
+            <div class="flex flex-col gap-3 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <p class="text-sm font-semibold text-[#25292e] dark:text-white">Riwayat &amp; Sertifikat</p>
+                <label class="relative w-full sm:w-64">
+                    <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[17px] text-[#666d75]" aria-hidden="true">search</span>
+                    <input id="searchInput" type="search" class="h-9 w-full rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] pl-9 pr-3 text-xs text-[#25292e] dark:text-white" placeholder="Cari riwayat course...">
+                </label>
             </div>
         </section>
         <?php if (!empty($quickResumeCourse)): ?>
@@ -69,21 +100,21 @@ $active_tab = 'riwayat'; ?>
         <section class="px-container-margin mb-6 space-y-2.5">
             <div class="flex items-center justify-between">
                 <h2 class="text-[17px] font-bold text-[#181824] dark:text-white">Lanjutkan Aktivitas</h2>
-                <a href="?route=/student/courses" class="dls-riwayat-cta inline-flex items-center px-2 text-[12px] font-semibold text-[#64748B] hover:text-[#DC2626]">Katalog →</a>
+                <a href="?route=/student/courses" class="dls-riwayat-cta inline-flex items-center px-2 text-[12px] font-semibold text-[#475569] dark:text-slate-300 hover:text-[#d71920]">Katalog →</a>
             </div>
             <div class="lms-card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex items-center gap-3.5 min-w-0">
-                    <div class="flex shrink-0 items-center justify-center text-[#DC2626]">
+                    <div class="flex shrink-0 items-center justify-center text-[#d71920]">
                         <span class="material-symbols-outlined text-[32px]" style="font-variation-settings:'FILL' 1;">play_circle</span>
                     </div>
                     <div class="min-w-0">
-                        <p class="truncate text-[14px] font-bold text-[#181824] dark:text-white"><?= e((string) $quickResumeCourse['title']) ?></p>
+                        <p class="line-clamp-2 text-[14px] font-bold text-[#181824] dark:text-white leading-snug"><?= e((string) $quickResumeCourse['title']) ?></p>
                         <p class="mt-0.5 text-[12px] text-[#64748B]">Progres saat ini <?= e((string) ($quickResumeCourse['progress'] ?? 0)) ?>% · <?= e((string) ($quickResumeCourse['modules_count'] ?? 0)) ?> Modul</p>
                     </div>
                 </div>
                 <div class="grid w-full grid-cols-2 items-center gap-2.5 shrink-0 sm:flex sm:w-auto">
-                    <a href="?route=/student/courses" class="dls-riwayat-cta inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-4 text-[12px] font-semibold text-[#181824] transition hover:border-red-200 hover:text-[#DC2626]">Semua Course</a>
-                    <a href="?route=/student/course/detail&amp;id=<?= urlencode((string) ($quickResumeCoursePublicId ?? '')) ?>" class="dls-riwayat-cta inline-flex items-center justify-center rounded-full bg-[#FEF2F2] px-4 text-[12px] font-bold text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white">
+                    <a href="?route=/student/courses" class="dls-riwayat-cta inline-flex h-10 items-center justify-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-4 text-xs font-semibold text-[#181824] dark:text-[#ededed] transition hover:border-[#d71920]">Semua Course</a>
+                    <a href="?route=/student/course/detail&amp;id=<?= urlencode((string) ($quickResumeCoursePublicId ?? '')) ?>" class="dls-riwayat-cta inline-flex h-10 items-center justify-center rounded-lg bg-[#d71920] px-4 text-xs font-bold text-white transition hover:bg-[#b9141b]">
                         <?= ($quickResumeCourse['status'] ?? '') === 'sedang_dipelajari' ? 'Lanjutkan' : 'Mulai Belajar' ?>
                     </a>
                 </div>
@@ -97,7 +128,7 @@ $active_tab = 'riwayat'; ?>
             <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
                 <div class="dls-skel-box h-36 w-full rounded-none"></div>
                 <div class="space-y-3 p-4">
-                    <div class="dls-skel-box h-4 w-4/5"></div>
+                    <div class="dls-skel-box size-4/5"></div>
                     <div class="dls-skel-box h-3 w-full"></div>
                     <div class="dls-skel-box h-9 w-full rounded-xl"></div>
                 </div>
@@ -113,12 +144,67 @@ $active_tab = 'riwayat'; ?>
                 include APP_ROOT . '/includes/components/DX_LMS_M_Course_Card.php';
             endforeach;
             ?>
+            <?php if (empty($completedCourses)): ?>
+            <div class="col-span-full flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-6 py-12 text-center">
+                <span class="material-symbols-outlined mb-3 block text-[40px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">history_edu</span>
+                <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Belum ada riwayat course selesai.</p>
+                <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Course yang telah Anda selesaikan akan tampil di sini.</p>
+            </div>
+            <?php else: ?>
+            <div id="riwayatFilterEmpty" class="hidden col-span-full [&:not(.hidden)]:flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-6 py-12 text-center">
+                <span class="material-symbols-outlined mb-3 block text-[40px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">search_off</span>
+                <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Tidak ada riwayat course yang cocok dengan kriteria pencarian.</p>
+                <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Coba ubah kata kunci pencarian untuk melihat course lainnya.</p>
+            </div>
+            <?php endif; ?>
         </section>
 
         <!-- Pagination Controls -->
         <div data-dls-content-target>
             <?php include APP_ROOT . '/includes/components/DX_LMS_M_Pagination.php'; ?>
         </div>
+
+        <!-- Student Certificates & Awards Section -->
+        <section id="student-certificates-section" class="mt-8 space-y-4 scroll-mt-24">
+            <div class="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                    <p class="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d71920] dark:text-[#ff5f63]">
+                        Pencapaian &amp; Penghargaan
+                    </p>
+                    <h2 class="mt-0.5 text-lg font-bold text-[#25292e] dark:text-[#ededed]">
+                        Sertifikat &amp; Penghargaan Saya
+                    </h2>
+                    <p class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]">
+                        Dokumen penghargaan yang diterbitkan untuk course yang telah Anda selesaikan 100%.
+                    </p>
+                </div>
+                <span class="inline-flex items-center rounded-full border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-3 py-1 text-xs font-semibold tabular-nums text-[#25292e] dark:text-[#ededed]">
+                    <?= count($certificates) ?> Dokumen
+                </span>
+            </div>
+
+            <?php if (!empty($certificates)): ?>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <?php foreach ($certificates as $cert):
+                    include APP_ROOT . '/includes/components/DX_LMS_M_Certificate_Card.php';
+                endforeach; ?>
+            </div>
+            <?php else: ?>
+            <div class="rounded-xl border border-dashed border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] p-8 text-center">
+                <span class="mx-auto grid size-12 place-items-center rounded-xl bg-[#f8f7f5] dark:bg-[#242424] text-[#666d75] dark:text-[#8f8f8f]">
+                    <span class="material-symbols-outlined text-[26px]" aria-hidden="true">workspace_premium</span>
+                </span>
+                <p class="mt-3 text-sm font-semibold text-[#25292e] dark:text-[#ededed]">
+                    Belum ada sertifikat atau penghargaan yang diterbitkan
+                </p>
+                <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">
+                    <?= $riwDone > 0
+                        ? 'Course yang telah selesai 100% akan mendapatkan sertifikat/penghargaan setelah diterbitkan oleh Teacher atau Admin.'
+                        : 'Selesaikan course hingga 100% agar berhak menerima sertifikat dan penghargaan.' ?>
+                </p>
+            </div>
+            <?php endif; ?>
+        </section>
     </main>
     <!-- BottomNavBar Shared Component -->
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
@@ -178,6 +264,13 @@ $active_tab = 'riwayat'; ?>
                     card.style.display = '';
                 });
 
+                const riwEmpty = document.getElementById('riwayatFilterEmpty');
+                if (riwEmpty) {
+                    const showEmpty = visibleCards.length === 0;
+                    riwEmpty.classList.toggle('hidden', !showEmpty);
+                    riwEmpty.style.display = showEmpty ? 'flex' : 'none';
+                }
+
                 const pagContainer = document.getElementById('paginationContainer');
                 if (visibleCards.length > itemsPerPage) {
                     pagContainer.classList.remove('hidden');
@@ -224,11 +317,6 @@ $active_tab = 'riwayat'; ?>
             updateUI();
         });
     </script>
-
-    <!-- SweetAlert2 & DLS Helpers (loaded with defer for optimal performance) -->
-    <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
-    <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
-
 
 </body>
 

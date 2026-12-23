@@ -1,3 +1,4 @@
+// Global notification badge updater with SSE live stream, expandable toast, and priority popup modal.
 (() => {
   'use strict';
   const badges = Array.from(document.querySelectorAll('[data-notification-count]'));
@@ -18,6 +19,7 @@
     return result.notifications?.[0] || null;
   }
 
+  // Displays or updates the expandable top-right notification toast (auto-dismisses after 7s).
   function showNotificationToast(notification) {
     toastCount += 1;
     if (!toastElement) {
@@ -191,6 +193,7 @@
     document.head.appendChild(style);
   }
 
+  // Displays a blocking modal for show_popup notifications and marks it read on close.
   function showNotificationModal(notification) {
     ensureNotificationModalStyles();
     if (modalElement) {
@@ -366,8 +369,33 @@
     if (notify) window.dispatchEvent(new CustomEvent('dls_notifications_changed', { detail: { unreadCount: count } }));
   }
 
+  function isAllowedByPrefs(notification) {
+    if (typeof window.dlsShouldShowNotification === 'function') {
+      return window.dlsShouldShowNotification(notification);
+    }
+    return true;
+  }
+
+  function hasDisabledPref() {
+    const p = window.DLS_NOTIF_PREFS;
+    if (!p || typeof p !== 'object') return false;
+    return Object.values(p).some(v => v === false);
+  }
+
+  // Refreshes the unread count (fetching the list client-side when any preference category is muted).
   async function refresh(notify = true) {
     try {
+      if (hasDisabledPref()) {
+        const res = await window.dlsFetch(`${apiBase}/notifications?limit=200`, {
+          credentials: 'include', headers: { Accept: 'application/json' }, cache: 'no-store'
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        const items = Array.isArray(data.notifications) ? data.notifications : [];
+        const filteredUnread = items.filter(n => !n.is_read && isAllowedByPrefs(n)).length;
+        updateBadges(filteredUnread, notify);
+        return true;
+      }
       const response = await window.dlsFetch(`${apiBase}/notifications/unread-count`, {
         credentials: 'include', headers: { Accept: 'application/json' }, cache: 'no-store'
       });
@@ -384,6 +412,7 @@
   let events = null;
   let sseErrorCount = 0;
 
+  // Opens the SSE notification stream with cross-origin Bearer token fallback and closes after 3 errors.
   async function startEventStream() {
     const ok = await refresh(false);
     if (!ok) return;
@@ -395,12 +424,12 @@
     events = new EventSource(streamUrl, { withCredentials: true });
     events.addEventListener('ready', async () => {
       sseErrorCount = 0;
-      refresh(false);
+      void refresh(false);
       try {
         const latest = await getLatestNotification();
         if (latest) {
           if (latestNotificationId === null) latestNotificationId = latest.notification_id ?? null;
-          if ((latest.show_popup === true || latest.show_popup === 1) && !latest.is_read) {
+          if ((latest.show_popup === true || latest.show_popup === 1) && !latest.is_read && isAllowedByPrefs(latest)) {
             const seenKey = `dls_seen_modal_${latest.notification_id}`;
             if (!sessionStorage.getItem(seenKey)) {
               showNotificationModal(latest);
@@ -410,7 +439,7 @@
       } catch { /* Retry through the event stream later. */ }
     });
     events.addEventListener('notification', event => {
-      refresh();
+      void refresh();
       let detail = {};
       try { detail = JSON.parse(event.data || '{}'); } catch {}
       if (detail.type !== 'notification_created') return;
@@ -419,6 +448,7 @@
         const currentId = String(notification.notification_id);
         if (latestNotificationId !== null && String(latestNotificationId) === currentId) return;
         latestNotificationId = currentId;
+        if (!isAllowedByPrefs(notification)) return;
         if (notification.show_popup === true || notification.show_popup === 1) {
           showNotificationModal(notification);
         } else {
@@ -435,10 +465,11 @@
     };
   }
 
-  startEventStream();
+  void startEventStream();
+  window.addEventListener('dls_notif_prefs_changed', () => refresh(false));
   window.addEventListener('focus', () => refresh());
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refresh();
+    if (document.visibilityState === 'visible') void refresh();
   });
   window.addEventListener('pagehide', () => { if (events) events.close(); }, { once: true });
 })();

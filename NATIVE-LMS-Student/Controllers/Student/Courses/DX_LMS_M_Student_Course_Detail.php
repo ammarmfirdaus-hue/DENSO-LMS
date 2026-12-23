@@ -1,27 +1,13 @@
 <?php
-/**
- * Kelas Pengontrol Rincian Pelatihan (Course Detail Controller).
- *
- * Bertanggung jawab untuk menyajikan antarmuka rincian dari sebuah pelatihan spesifik,
- * mengelola navigasi antar tab (Materi, Kuis, Forum), dan memastikan kelengkapan sesi
- * sebelum memperbolehkan akses ke fitur evaluasi (Kuis/Assessment).
- */
+// Serves the course detail view (materials, quizzes, forum, achievements) and live publish-status endpoint.
 class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
 {
-    /**
-     * Menampilkan Halaman Rincian Pelatihan (Detail Course).
-     *
-     * Memuat objek data pelatihan secara spesifik berdasarkan parameter ID (course_id).
-     * Metode ini juga mengevaluasi kemajuan (progress) dari seluruh sesi pembelajaran
-     * dan meneruskan konfirmasi (flag) ke View untuk mengontrol visibilitas tab.
-     *
-     * @return void Merender antarmuka detail pelatihan lengkap dengan sesi dan materi.
-     */
+    // Resolves the course, auto-enrolls optional courses on first visit, normalizes quiz/session arrays, and renders the view.
     public function index()
     {
         startAppSession();
 
-        /** Mengambil ID course hanya dari parameter URL yang valid. */
+        // Resolve course ID strictly from the query parameter.
         $publicCourseId = $_GET['id'] ?? '';
         $tab = $_GET['tab'] ?? 'materi';
         $courseId = resolveCourseId($publicCourseId) ?? '';
@@ -33,19 +19,16 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
             $pubStatus = apiGetCoursePublishStatus((string) $courseId);
             if ($pubStatus['found'] && !$pubStatus['published']) {
                 $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
-                header('Location: ?route=/student/courses&course_unpublished=1' . $titleParam, true, 303);
-                exit();
+                redirectTo('?route=/student/courses&course_unpublished=1' . $titleParam, 303);
             }
-            header('Location: ?route=/student/courses');
-            exit();
+            redirectTo('?route=/student/courses');
         }
         $course['public_id'] = publicCourseId((string) $course['id']);
 
         if (empty($course['has_access']) && !empty($_SESSION['student_id'])) {
             $courseCategory = strtolower(trim((string) ($course['category'] ?? '')));
             if (!in_array($courseCategory, ['pilihan', 'opsional', 'optional'], true)) {
-                header('Location: ?route=/student/courses&access_denied=1', true, 303);
-                exit();
+                redirectTo('?route=/student/courses&access_denied=1', 303);
             }
             try {
                 require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
@@ -57,8 +40,7 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
                 }
             } catch (Throwable $error) {
                 error_log('Direct student course access failed: ' . $error->getMessage());
-                header('Location: ?route=/student/courses&access_denied=1', true, 303);
-                exit();
+                redirectTo('?route=/student/courses&access_denied=1', 303);
             }
         }
 
@@ -93,7 +75,7 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
         }
         unset($session);
 
-        /** Memeriksa apakah seluruh sesi pembelajaran telah diselesaikan. */
+        // Determine whether all sessions are complete before unlocking evaluations.
         $all_sessions_completed = true;
         if (!empty($course['sessions'])) {
             foreach ($course['sessions'] as $session) {
@@ -103,7 +85,7 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
                 }
             }
         } else {
-            $all_sessions_completed = false; /** Jika tidak terdapat sesi, sistem menganggap pembelajaran belum selesai sesuai logika bisnis. */
+            $all_sessions_completed = false; // Courses without sessions are treated as incomplete.
         }
 
         $stats = DX_LMS_M_Student_Data::getStats();
@@ -118,9 +100,7 @@ class DX_LMS_M_Student_Course_Detail extends DX_LMS_M_Controller
         $this->view('DX_LMS_M_Student_Course_Detail', $data);
     }
 
-    /**
-     * Endpoint JSON real-time untuk memverifikasi status publikasi course saat student sedang belajar/quiz.
-     */
+    // JSON endpoint polled by learning/quiz pages to detect mid-session course unpublishing.
     public function status()
     {
         startAppSession();

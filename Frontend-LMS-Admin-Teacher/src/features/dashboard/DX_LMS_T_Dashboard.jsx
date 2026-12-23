@@ -7,9 +7,6 @@ import {
   Award,
   ArrowRight,
   RefreshCw,
-  CheckCircle2,
-  XCircle,
-  Clock,
   FileCheck2,
   UserPlus,
   PlusCircle,
@@ -20,7 +17,6 @@ import { api } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import StatCard from '../../components/StatCard';
 import Card from '../../components/Card';
-import StatusBadge from '../../components/StatusBadge';
 import Button from '../../components/Button';
 import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
@@ -31,6 +27,8 @@ import {
   ProgressBucketChart,
   MaterialTypeChart
 } from '../../components/charts/DashboardCharts';
+import DashboardRecentLists from './dashboard-page/DashboardRecentLists';
+import DashboardQuickActions from './dashboard-page/DashboardQuickActions';
 
 const WINDOW_OPTIONS = [
   { value: 7, label: '7 Hari' },
@@ -38,6 +36,7 @@ const WINDOW_OPTIONS = [
   { value: 30, label: '30 Hari' }
 ];
 
+// Computes first-to-last delta badge metadata for a KPI sparkline series.
 function computeSeriesDelta(values = []) {
   if (!Array.isArray(values) || values.length < 2) return null;
   const first = Number(values[0] || 0);
@@ -48,9 +47,7 @@ function computeSeriesDelta(values = []) {
   return { text: 'Stabil', tone: 'neutral' };
 }
 
-/**
- * Operational Command Center Dashboard backed by real SQL Server + MySQL telemetry and Chart.js.
- */
+// Operational dashboard combining analytics, course breakdown, live activity feed, and role-gated quick actions.
 export default function DashboardPage() {
   const user = useOutletContext();
   const isAdmin = user?.role === 'admin';
@@ -64,6 +61,7 @@ export default function DashboardPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
+  // Loads analytics, summary fallback, recent courses, and activity in parallel without failing the whole view if one endpoint errors.
   const loadDashboard = useCallback(async ({ silent = false } = {}) => {
     if (silent) setRefreshing(true);
     else setLoading(true);
@@ -95,7 +93,7 @@ export default function DashboardPage() {
           summaryRes.reason?.message ||
           'Gagal memuat ringkasan dashboard.';
         setError(msg);
-        showAlert.error('Gagal Memuat Dashboard', msg);
+        void showAlert.error('Gagal Memuat Dashboard', msg);
       } else {
         setError('');
       }
@@ -190,7 +188,7 @@ export default function DashboardPage() {
       title: 'Lihat nilai',
       description: 'Pantau nilai dan progres peserta.',
       Icon: BarChart3,
-      iconColor: 'text-slate-600 dark:text-slate-400'
+      iconColor: 'text-slate-600 dark:text-[#8f8f8f]'
     }
   ].filter(Boolean);
 
@@ -200,10 +198,12 @@ export default function DashboardPage() {
         eyebrow="RINGKASAN OPERASIONAL"
         title="Dashboard"
         description="Statistik pelatihan, pengguna, dan capaian peserta LMS."
+        onRefresh={() => loadDashboard({ silent: false })}
+        refreshing={loading || refreshing}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="inline-flex rounded-lg border border-outline bg-white p-1 dark:bg-[#171e29]"
+              className="inline-flex rounded-lg border border-outline bg-white p-1 dark:bg-[#1a1a1a]"
               role="group"
               aria-label="Rentang waktu grafik"
             >
@@ -223,16 +223,6 @@ export default function DashboardPage() {
                 </button>
               ))}
             </div>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={refreshing}
-              icon={<RefreshCw className="h-3.5 w-3.5" />}
-              onClick={() => loadDashboard({ silent: true })}
-            >
-              Muat Ulang
-            </Button>
           </div>
         }
       />
@@ -252,7 +242,7 @@ export default function DashboardPage() {
           label="Course Aktif"
           to="/courses#courses-list"
           value={activeCoursesValue}
-          icon={<BookOpen className="h-5 w-5" />}
+          icon={<BookOpen className="size-5" />}
           tone="primary"
           loading={loading}
           delta={courseDelta?.text}
@@ -272,7 +262,7 @@ export default function DashboardPage() {
           label="Pengguna Aktif"
           to="/users?status=active#users-list"
           value={activeUsersValue}
-          icon={<Users className="h-5 w-5" />}
+          icon={<Users className="size-5" />}
           tone="secondary"
           loading={loading}
           delta={userDelta?.text}
@@ -292,7 +282,7 @@ export default function DashboardPage() {
           label="Sesi Belajar"
           to="/courses#courses-list"
           value={activeSessionsValue}
-          icon={<Layers className="h-5 w-5" />}
+          icon={<Layers className="size-5" />}
           tone="info"
           loading={loading}
           delta={sessionDelta?.text}
@@ -308,7 +298,7 @@ export default function DashboardPage() {
           label="Rata-rata Progres"
           to="/grades#grades-list"
           value={`${avgProgressValue}%`}
-          icon={<Award className="h-5 w-5" />}
+          icon={<Award className="size-5" />}
           tone="tertiary"
           loading={loading}
           delta={s.avgScore !== null && s.avgScore !== undefined ? `Nilai ${s.avgScore}` : 'Aktif'}
@@ -322,7 +312,7 @@ export default function DashboardPage() {
       </section>
 
       {/* Row 2: Activity Trend Line Chart + Material Moderation Doughnut */}
-      <section id="tour-charts" className="scroll-mt-20 grid gap-4 lg:grid-cols-[1.65fr_1fr]">
+      <section id="tour-charts" className="scroll-mt-20 grid gap-4 lg:grid-cols-[1.5fr_1fr] items-stretch min-h-[320px]">
         <Card
           title="Tren Aktivitas & Pembelajaran Harian"
           subtitle={`${days} hari terakhir`}
@@ -350,7 +340,7 @@ export default function DashboardPage() {
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
             >
               <span>Kelola</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="size-3.5" />
             </Link>
           }
           footer={
@@ -377,7 +367,7 @@ export default function DashboardPage() {
       </section>
 
       {/* Row 3: Top Course Performance + Progress Distribution / Material Formats */}
-      <section className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <section className="grid gap-4 lg:grid-cols-[1.5fr_1fr] items-stretch">
         <Card
           title="Perbandingan Course Teraktif"
           subtitle="Jumlah peserta terdaftar, peserta tuntas, dan materi terbit pada course teratas."
@@ -387,7 +377,7 @@ export default function DashboardPage() {
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
             >
               <span>Lihat Katalog</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="size-3.5" />
             </Link>
           }
         >
@@ -414,7 +404,7 @@ export default function DashboardPage() {
                 data-dls-action-ignore="true"
                 onClick={() => setDistTab('progress')}
                 className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                  distTab === 'progress' ? 'bg-white text-on-surface shadow-2xs dark:bg-slate-800' : 'text-muted hover:text-on-surface'
+                  distTab === 'progress' ? 'bg-white text-on-surface shadow-2xs dark:bg-[#242424]' : 'text-muted hover:text-on-surface'
                 }`}
               >
                 Progres
@@ -424,7 +414,7 @@ export default function DashboardPage() {
                 data-dls-action-ignore="true"
                 onClick={() => setDistTab('formats')}
                 className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                  distTab === 'formats' ? 'bg-white text-on-surface shadow-2xs dark:bg-slate-800' : 'text-muted hover:text-on-surface'
+                  distTab === 'formats' ? 'bg-white text-on-surface shadow-2xs dark:bg-[#242424]' : 'text-muted hover:text-on-surface'
                 }`}
               >
                 Format
@@ -468,174 +458,9 @@ export default function DashboardPage() {
         </Card>
       </section>
 
-      {/* Row 4: Course Summary Table & Live Activity Feed */}
-      <section className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
-        <Card
-          title="Ringkasan Course Terbaru"
-          subtitle="Akses cepat detail modul, jumlah sesi, dan materi yang tersedia."
-          noPadding
-          action={
-            <Link
-              to="/courses"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-            >
-              <span>Kelola Course</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          }
-        >
-          {loading ? (
-            <div className="space-y-3 p-6 animate-pulse">
-              {[1, 2, 3, 4].map(idx => (
-                <div key={idx} className="h-10 rounded-lg bg-surface-container" />
-              ))}
-            </div>
-          ) : courses.length ? (
-            <div className="divide-y divide-outline">
-              {courses.slice(0, 6).map(course => (
-                <Link
-                  key={course.course_id}
-                  to={`/courses/view/${course.public_id || course.course_id}`}
-                  className="flex items-center justify-between gap-4 px-6 py-3.5 transition hover:bg-surface-low/70"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-muted">{course.course_code}</span>
-                      <StatusBadge status={course.category} label={course.category} />
-                    </div>
-                    <p className="mt-1 truncate text-sm font-semibold text-on-surface">{course.title}</p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      Trainer: {course.assigned_trainer_name || course.assigned_trainer_npk || 'Belum ditentukan'}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-4 text-right text-xs">
-                    <div>
-                      <span className="block font-mono text-sm font-bold text-on-surface">
-                        {course.session_count ?? 0}
-                      </span>
-                      <span className="text-muted">Sesi</span>
-                    </div>
-                    <div>
-                      <span className="block font-mono text-sm font-bold text-primary">
-                        {course.material_count ?? 0}
-                      </span>
-                      <span className="text-muted">Materi</span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="p-8 text-center text-sm text-muted">Belum ada course yang tersedia.</div>
-          )}
-        </Card>
+      <DashboardRecentLists loading={loading} courses={courses} activities={activities} />
 
-        <div id="tour-recent-activity" className="scroll-mt-20">
-          <Card
-            title="Aktivitas Terkini"
-            subtitle="Catatan perubahan sistem, persetujuan materi, dan pembaruan peserta."
-            noPadding
-            action={
-              <Link
-                to="/activity"
-                aria-label="Buka halaman semua aktivitas"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-              >
-                <span>Lihat Semua</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            }
-          >
-          {loading ? (
-            <div className="space-y-3 p-6 animate-pulse">
-              {[1, 2, 3, 4].map(idx => (
-                <div key={idx} className="h-10 rounded-lg bg-surface-container" />
-              ))}
-            </div>
-          ) : activities.length ? (
-            <div className="divide-y divide-outline">
-              {activities.slice(0, 6).map((item, index) => {
-                const isJob = item.activity_source === 'job' || Boolean(item.job_id);
-                const isFailed =
-                  item.item_status === 'failed' ||
-                  String(item.activity_type || '').toLowerCase().includes('gagal');
-                return (
-                  <div key={item.activity_id || index} className="flex items-start gap-3 px-6 py-3.5">
-                    <span className="mt-0.5 flex shrink-0 items-center justify-center">
-                      {isFailed ? (
-                        <XCircle className="size-5 text-red-600 dark:text-red-400" aria-hidden="true" />
-                      ) : isJob ? (
-                        <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                      ) : (
-                        <Clock className="size-5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-                      )}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-sm font-medium leading-snug text-on-surface">
-                        {item.description || item.activity_type}
-                      </p>
-                      <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-                        {item.actor_name && <span className="font-medium text-on-surface/80">{item.actor_name}</span>}
-                        <span>
-                          {item.created_at
-                            ? new Date(item.created_at).toLocaleString('id-ID', {
-                                dateStyle: 'short',
-                                timeStyle: 'short'
-                              })
-                            : ''}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="p-8 text-center text-sm text-muted">Belum ada catatan aktivitas terbaru.</div>
-          )}
-        </Card>
-      </div>
-    </section>
-
-      {/* Quick Action Cards */}
-      <section
-        id="quick-actions"
-        aria-labelledby="quick-actions-title"
-        className="dls-card-surface rounded-xl p-4 sm:p-5"
-      >
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold text-primary">Langkah cepat</p>
-            <h2 id="quick-actions-title" className="mt-0.5 text-lg font-bold text-on-surface">
-              Mulai dari sini
-            </h2>
-            <p className="mt-1 text-sm text-muted">Akses menu yang paling sering digunakan.</p>
-          </div>
-          <span className="text-xs text-muted">{quickActions.length} pilihan</span>
-        </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {quickActions.map(({ key, to, title, description, count, countLabel, Icon, iconColor }) => (
-            <Link
-              key={key}
-              to={to}
-              className="dls-card-surface dls-card-interactive group flex min-h-32 flex-col rounded-xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-              <Icon className={`size-6 shrink-0 ${iconColor}`} aria-hidden="true" />
-              <span className="mt-3 flex items-start justify-between gap-2">
-                <span className="text-sm font-semibold text-on-surface">{title}</span>
-                <ArrowRight className="mt-0.5 size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
-              </span>
-              <span className="mt-1 text-xs leading-relaxed text-muted">{description}</span>
-              {count !== undefined && (
-                <span className="mt-auto pt-3 text-xs font-semibold text-on-surface-variant">
-                  {count} {countLabel}
-                </span>
-              )}
-            </Link>
-          ))}
-        </div>
-      </section>
+      <DashboardQuickActions quickActions={quickActions} />
     </div>
   );
 }

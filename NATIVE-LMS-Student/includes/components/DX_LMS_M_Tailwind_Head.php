@@ -1,20 +1,5 @@
 <?php
-/**
- * Komponen Unified Head — Learning Management System.
- *
- * Menyediakan elemen <head> standar untuk seluruh halaman aplikasi,
- * termasuk pemuatan Tailwind CSS (build dari CLI) dan konfigurasi font lokal (Inter, Material Symbols).
- *
- * Variabel yang Diterima:
- *   $page_title  - string  : Judul halaman untuk elemen <title>.
- *   $base_path   - string  : (opsional) Jalur relatif menuju direktori root.
- *
- * CATATAN DEVELOPER:
- * File ini menggunakan Tailwind CLI (bukan CDN).
- * Jika Anda menambahkan class Tailwind baru yang di-assign secara dinamis via PHP variable,
- * tambahkan class tersebut ke dalam "safelist" di tailwind.config.js,
- * lalu jalankan: npm run build
- */
+// Shared <head> fragment loading local Tailwind CSS build and fonts.
 
 $page_title = $page_title ?? 'LMS - Learning Management System';
 $base_path = $base_path ?? '';
@@ -44,23 +29,24 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
 <link rel="apple-touch-icon" sizes="180x180" href="<?= htmlspecialchars($base_path . 'assets/img/icon/dls-student-pwa-180.png', ENT_QUOTES, 'UTF-8') ?>">
 <link rel="manifest" href="<?= htmlspecialchars($base_path . 'manifest.webmanifest', ENT_QUOTES, 'UTF-8') ?>">
 <link rel="stylesheet" href="<?= htmlspecialchars($base_path . 'assets/css/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>">
-<?php if (defined('APP_ENV') && APP_ENV === 'development'): ?>
-<script src="http://127.0.0.1:47821/client.js" defer></script>
-<?php endif; ?>
+<?php if (class_exists('Lang')): $activeLocale = Lang::locale(); ?>
+<script>window.DLS_I18N={locale:<?= json_encode($activeLocale) ?>,dict:<?= $activeLocale === 'en' ? json_encode(Lang::all('en'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '{}' ?>};</script>
+<?php if ($activeLocale === 'en'): ?>
+<script src="<?= htmlspecialchars($base_path . 'assets/js/dls-i18n.js', ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<?php endif; endif; ?>
 <title><?= htmlspecialchars($page_title) ?></title>
 
 <!-- =====================================================
-     CRITICAL RESOURCE PRELOADING
-     Mencegah FOUT (Flash of Unstyled Text)
+     CRITICAL RESOURCE PRELOADING (Compressed WOFF2)
      ===================================================== -->
-<link rel="preload" href="<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Regular.ttf" as="font" type="font/ttf" crossorigin="anonymous">
-<link rel="preload" href="<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Medium.ttf" as="font" type="font/ttf" crossorigin="anonymous">
-<link rel="preload" href="<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Bold.ttf" as="font" type="font/ttf" crossorigin="anonymous">
-<link rel="preload" href="<?= $base_path ?>assets/fonts/DX_LMS_M_MaterialSymbolsOutlined.ttf" as="font" type="font/ttf" crossorigin="anonymous">
+<link rel="preload" href="<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+<link rel="preload" href="<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+<?php if (empty($skip_heavy_plugins)): ?>
+<link rel="preload" href="<?= $base_path ?>assets/fonts/DX_LMS_M_MaterialSymbolsOutlined.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+<?php endif; ?>
 
 <!-- =====================================================
-     FONT FACE DECLARATIONS
-     Font swap menjaga teks tetap terbaca sebelum font lokal selesai dimuat
+     FONT FACE DECLARATIONS (WOFF2 for ~66% smaller download)
      ===================================================== -->
 <style>
     @font-face {
@@ -68,28 +54,28 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
         font-style: normal;
         font-weight: 400;
         font-display: swap;
-        src: url('<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Regular.ttf') format('truetype');
+        src: url('<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Regular.woff2') format('woff2');
     }
     @font-face {
         font-family: 'Inter';
         font-style: normal;
         font-weight: 500;
         font-display: swap;
-        src: url('<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Medium.ttf') format('truetype');
+        src: url('<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Medium.woff2') format('woff2');
     }
     @font-face {
         font-family: 'Inter';
         font-style: normal;
         font-weight: 700;
         font-display: swap;
-        src: url('<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Bold.ttf') format('truetype');
+        src: url('<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Bold.woff2') format('woff2');
     }
     @font-face {
         font-family: 'Material Symbols Outlined';
         font-style: normal;
         font-weight: 400;
         font-display: swap;
-        src: url('<?= $base_path ?>assets/fonts/DX_LMS_M_MaterialSymbolsOutlined.ttf') format('truetype');
+        src: url('<?= $base_path ?>assets/fonts/DX_LMS_M_MaterialSymbolsOutlined.woff2') format('woff2');
     }
 
     /* Sembunyikan tombol cancel/clear bawaan browser (Chromium/Safari/Edge) agar tidak terjadi duplikasi tombol 'X' */
@@ -112,21 +98,18 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
 </style>
 
 <!-- =====================================================
-     Tailwind CSS - Dimuat secara SYNCHRONOUS
-     Mencegah FOUC (Flash of Unstyled Content) secara alami
+     Single Unified Stylesheet Stack (Zero Legacy Overrides)
      ===================================================== -->
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Dls_Tokens.css">
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Dls_Layout.css">
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Dls_Components.css">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Tailwind_Output.css?v=<?= @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Tailwind_Output.css') ?: '1' ?>">
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Responsive_Redesign.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Responsive_Redesign.css') ?>">
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Coursera_Theme.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Coursera_Theme.css') ?>">
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Student_Experience.css">
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_FoodDash_Theme.css">
-<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Modern_Lms_Theme.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Modern_Lms_Theme.css') ?>">
+<?php if (empty($skip_heavy_plugins)): ?>
+<link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_SmartEd_Clean.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_SmartEd_Clean.css') ?>">
+<link rel="stylesheet" href="<?= $base_path ?>assets/css/smarted/DX_LMS_M_Dark_Mode.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Dark_Mode.css') ?>">
+<link rel="stylesheet" href="<?= $base_path ?>assets/css/smarted/DX_LMS_M_Support_Chat.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Support_Chat.css') ?>">
+<link rel="stylesheet" href="<?= $base_path ?>assets/css/smarted/DX_LMS_M_Driver_And_Actions.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Driver_And_Actions.css') ?>">
 <link rel="stylesheet" href="<?= $base_path ?>assets/vendor/driverjs/driver.css">
 <script src="<?= $base_path ?>assets/vendor/driverjs/driver.js.iife.js" defer></script>
-<script src="<?= $base_path ?>assets/js/DX_LMS_M_Student_User_Guide.js" defer></script>
+<script src="<?= $base_path ?>assets/js/guide/DX_LMS_M_Student_Guide_Steps.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/guide/DX_LMS_M_Student_Guide_Steps.js') ?>" defer></script>
+<script src="<?= $base_path ?>assets/js/DX_LMS_M_Student_User_Guide.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_User_Guide.js') ?>" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Network.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Network.js') ?>" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Student_Api.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_Api.js') ?>" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
@@ -136,7 +119,33 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Notifications_Badge.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Notifications_Badge.js') ?>" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Action_Controls.js" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Table_Scroll_Hint.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Table_Scroll_Hint.js') ?>" defer></script>
+<?php endif; ?>
 <script src="<?= htmlspecialchars($base_path . 'assets/js/DX_LMS_M_Pwa_Install.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Pwa_Install.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+
+<?php
+require_once APP_ROOT . '/includes/DX_LMS_M_Notification_Prefs.php';
+$__dlsNotifPrefs = dlsGetNotificationPrefs((int) ($_SESSION['student_id'] ?? 0));
+?>
+<script>
+(function() {
+    'use strict';
+    window.DLS_NOTIF_PREFS = <?= json_encode($__dlsNotifPrefs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    window.dlsShouldShowNotification = function(item) {
+        var p = window.DLS_NOTIF_PREFS;
+        if (!p || typeof p !== 'object' || !item) return true;
+        var cat = String(item.category || '').toLowerCase();
+        var text = (String(item.title || '') + ' ' + String(item.message || '')).toLowerCase();
+        if (cat === 'forum') return p.notif_forum !== false;
+        if (cat === 'assessment') return p.notif_quiz !== false;
+        if (cat === 'reminder' || (cat === 'course' && /pengingat|reminder|tenggat|deadline|belum selesai|lanjutkan belajar/.test(text))) {
+            return p.notif_remind !== false;
+        }
+        if (cat === 'course') return p.notif_course !== false;
+        if (cat === 'system' || cat === 'announcement') return p.notif_system !== false;
+        return true;
+    };
+})();
+</script>
 
 <!-- =====================================================
      Dark Mode Early Initialization (Prevent FOUC) & DLS Theme Controller
@@ -212,7 +221,7 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
 })();
 </script>
 <?php
-$__devHost = strtolower((string) parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
+$__devHost = strtolower((string) parse_url('https://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
 $__isDevAutoReload = getenv('APP_ENV') !== 'production'
     && in_array((string) ($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true)
     && in_array($__devHost, ['127.0.0.1', 'localhost'], true);

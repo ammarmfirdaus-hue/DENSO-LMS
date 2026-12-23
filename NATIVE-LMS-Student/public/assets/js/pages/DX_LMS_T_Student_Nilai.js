@@ -1,0 +1,301 @@
+/**
+ * Student Grades view controller: table search/filtering, pagination,
+ * detail modal rendering, and evaluation score bar chart.
+ */
+(function () {
+    'use strict';
+
+    function esc(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function fmtDate(val) {
+        if (!val) return '—';
+        var d = new Date(val.replace(' ', 'T') + (val.includes('Z') ? '' : 'Z'));
+        if (Number.isNaN(d.getTime())) return val;
+        return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function initGradesTableAndModal() {
+        var rows = Array.from(document.querySelectorAll('.grade-row'));
+        var quickSearch = document.getElementById('nilaiQuickSearch');
+        var tableSearch = document.getElementById('nilaiTableSearch');
+        var catFilter = document.getElementById('nilaiCategoryFilter');
+        var statusFilter = document.getElementById('nilaiStatusFilter');
+        var pageSizeSelect = document.getElementById('pageSizeSelect');
+        var pagContainer = document.getElementById('paginationContainer');
+        var pageIndicator = document.getElementById('pageIndicator');
+        var prevPageBtn = document.getElementById('prevPageBtn');
+        var nextPageBtn = document.getElementById('nextPageBtn');
+        var currentPage = 1;
+
+        function getMatchedRows() {
+            var q = (tableSearch?.value || quickSearch?.value || '').trim().toLocaleLowerCase('id');
+            var cat = catFilter?.value || 'all';
+            var st = statusFilter?.value || 'all';
+            return rows.filter(function (r) {
+                if (q && !(r.dataset.search || r.textContent.toLocaleLowerCase('id')).includes(q)) return false;
+                if (cat !== 'all' && r.dataset.category !== cat) return false;
+                if (st !== 'all' && r.dataset.status !== st) return false;
+                return true;
+            });
+        }
+
+        function render() {
+            if (!rows.length) return;
+            var matched = getMatchedRows();
+            var emptyRow = document.getElementById('nilaiEmptyRow');
+            var pageSize = Number(pageSizeSelect?.value) || 15;
+            var totalPages = Math.ceil(matched.length / pageSize) || 1;
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+            var start = (currentPage - 1) * pageSize;
+            var end = start + pageSize;
+            rows.forEach(function (r) { r.style.display = 'none'; });
+            matched.slice(start, end).forEach(function (r) { r.style.display = ''; });
+            if (emptyRow) emptyRow.style.display = matched.length === 0 ? '' : 'none';
+            if (matched.length > pageSize) {
+                pagContainer?.classList.remove('hidden');
+                if (pageIndicator) pageIndicator.textContent = 'Halaman ' + currentPage + ' dari ' + totalPages;
+                if (prevPageBtn) prevPageBtn.disabled = currentPage === 1;
+                if (nextPageBtn) nextPageBtn.disabled = currentPage === totalPages;
+            } else {
+                pagContainer?.classList.add('hidden');
+            }
+        }
+
+        quickSearch?.addEventListener('input', function () {
+            if (tableSearch) tableSearch.value = quickSearch.value;
+            currentPage = 1;
+            render();
+        });
+        tableSearch?.addEventListener('input', function () {
+            if (quickSearch) quickSearch.value = tableSearch.value;
+            currentPage = 1;
+            render();
+        });
+
+        var triggerRender = function () {
+            if (typeof window.dlsScheduleListSwap === 'function') {
+                window.dlsScheduleListSwap(render, 110);
+            } else {
+                render();
+            }
+        };
+        catFilter?.addEventListener('change', function () { currentPage = 1; triggerRender(); });
+        statusFilter?.addEventListener('change', function () { currentPage = 1; triggerRender(); });
+        pageSizeSelect?.addEventListener('change', function () { currentPage = 1; triggerRender(); });
+        prevPageBtn?.addEventListener('click', function () {
+            if (currentPage > 1) {
+                currentPage--;
+                triggerRender();
+            }
+        });
+        nextPageBtn?.addEventListener('click', function () {
+            var matched = getMatchedRows();
+            var pageSize = Number(pageSizeSelect?.value) || 15;
+            var totalPages = Math.ceil(matched.length / pageSize) || 1;
+            if (currentPage < totalPages) {
+                currentPage++;
+                triggerRender();
+            }
+        });
+        render();
+
+        var modal = document.getElementById('gradeDetailModal');
+        var mTitle = document.getElementById('gradeDetailTitle');
+        var mCode = document.getElementById('gradeDetailCode');
+        var mBody = document.getElementById('gradeDetailBody');
+        var mOpenLink = document.getElementById('gradeDetailOpenLink');
+
+        function closeModal() {
+            modal?.classList.remove('is-open');
+        }
+        document.getElementById('gradeDetailCloseBtn')?.addEventListener('click', closeModal);
+        document.getElementById('gradeDetailCloseFootBtn')?.addEventListener('click', closeModal);
+        modal?.addEventListener('click', function (e) {
+            if (e.target === modal) closeModal();
+        });
+
+        document.querySelectorAll('[data-open-grade-detail]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var info = null;
+                try { info = JSON.parse(btn.dataset.openGradeDetail || '{}'); } catch (_) {}
+                if (!info) return;
+                if (mCode) mCode.textContent = (info.course_code || '') + ' · ' + (info.category || 'Wajib');
+                if (mTitle) mTitle.textContent = info.course_title || 'Detail Nilai Course';
+                if (mOpenLink) mOpenLink.href = info.detail_url || '?route=/student/courses';
+
+                var evals = Array.isArray(info.evaluations) ? info.evaluations : [];
+                var evalHtml = '';
+                if (!evals.length) {
+                    evalHtml = '<div class="sn-detail-empty">Belum ada evaluasi (Pretest, Quiz Modul, atau Post Test) pada course ini.</div>';
+                } else {
+                    evalHtml = '<div style="display:flex;flex-direction:column;gap:10px;">' + evals.map(function (ev) {
+                        var released = Boolean(ev.score_released && ev.score !== null);
+                        var passed = released && Number(ev.score) >= Number(ev.passing_score || 75);
+                        var badgeStyle = ev.eval_type === 'Pretest'
+                            ? 'background:#fef3c7;color:#92400e;'
+                            : ev.eval_type === 'Quiz Modul'
+                                ? 'background:#dbeafe;color:#b9141b;'
+                                : 'background:#fee2e2;color:#b9141b;';
+                        var rightPart = released
+                            ? '<div style="text-align:right;"><div style="font-family:ui-monospace,monospace;font-size:20px;font-weight:800;color:' + (passed ? '#15803d' : '#d71920') + ';">' + Number(ev.score).toFixed(2).replace('.', ',') + '</div><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;' + (passed ? 'background:#dcfce7;color:#15803d;' : 'background:#fee2e2;color:#b9141b;') + '">' + (passed ? 'Lulus KKM' : 'Belum KKM') + '</span></div>'
+                            : ev.has_attempt
+                                ? '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;">Menunggu Penilaian</span>'
+                                : '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#f1f5f9;color:#64748b;">Belum Dikerjakan</span>';
+                        var fbHtml = released && ev.grader_feedback
+                            ? '<div class="sn-detail-note"><strong>Catatan Teacher/Admin:</strong> ' + esc(ev.grader_feedback) + '</div>'
+                            : '';
+                        return '<div class="sn-detail-eval-card">' +
+                            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
+                                '<div style="min-width:0;flex:1;">' +
+                                    '<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:800;' + badgeStyle + '">' + esc(ev.eval_type) + '</span>' +
+                                    '<div class="sn-detail-eval-title">' + esc(ev.quiz_title) + '</div>' +
+                                    '<div class="sn-detail-eval-meta">KKM: ' + esc(ev.passing_score) + (ev.submitted_at ? ' · Dikirim: ' + esc(fmtDate(ev.submitted_at)) : '') + (ev.released_at ? ' · Dipublikasi: ' + esc(fmtDate(ev.released_at)) : '') + '</div>' +
+                                '</div>' +
+                                rightPart +
+                            '</div>' +
+                            fbHtml +
+                        '</div>';
+                    }).join('') + '</div>';
+                }
+
+                if (mBody) {
+                    mBody.innerHTML =
+                        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px;">' +
+                            '<div class="sn-detail-stat">' +
+                                '<div class="sn-detail-stat-label">Progres Materi</div>' +
+                                '<div class="sn-detail-stat-val is-lg">' + Number(info.progress || 0) + '% (' + Number(info.completed_materials || 0) + '/' + Number(info.total_materials || 0) + ')</div>' +
+                            '</div>' +
+                            '<div class="sn-detail-stat">' +
+                                '<div class="sn-detail-stat-label">Mulai Dibuka</div>' +
+                                '<div class="sn-detail-stat-val">' + esc(fmtDate(info.opened_at)) + '</div>' +
+                            '</div>' +
+                            '<div class="sn-detail-stat">' +
+                                '<div class="sn-detail-stat-label">Selesai Course</div>' +
+                                '<div class="sn-detail-stat-val">' + esc(fmtDate(info.completed_at)) + '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<h4 class="sn-detail-section-title">Rincian Nilai Evaluasi (Pretest, Quiz Modul &amp; Post Test)</h4>' +
+                        evalHtml;
+                }
+                modal?.classList.add('is-open');
+            });
+        });
+    }
+
+    function initGradesChart() {
+        var dataEl = document.getElementById('dlsGradesChartData');
+        if (!dataEl) return;
+        var scoreData = [];
+        try { scoreData = JSON.parse(dataEl.textContent || '[]'); } catch (_) {}
+        if (!Array.isArray(scoreData) || !scoreData.length) return;
+
+        var gChart = null;
+        function renderGradesChart() {
+            if (typeof window.Chart !== 'function') return;
+            var cv = document.getElementById('dlsGradesChart');
+            if (!cv) return;
+            var isDark = document.documentElement.classList.contains('dark');
+            var grid = isDark ? '#2a2a2a' : '#f0ede8';
+            var muted = isDark ? '#8f8f8f' : '#666d75';
+            var text = isDark ? '#ededed' : '#25292e';
+            var green = isDark ? '#22c55e' : '#15803d';
+            var amber = isDark ? '#d97706' : '#b45309';
+
+            if (gChart) gChart.destroy();
+            gChart = new window.Chart(cv, {
+                type: 'bar',
+                data: {
+                    labels: scoreData.map(function (d) { return d.label; }),
+                    datasets: [
+                        {
+                            label: 'Nilai',
+                            data: scoreData.map(function (d) { return d.score; }),
+                            backgroundColor: scoreData.map(function (d) { return d.score >= d.kkm ? green : amber; }),
+                            borderRadius: 6,
+                            maxBarThickness: 44
+                        },
+                        {
+                            type: 'line',
+                            label: 'KKM',
+                            data: scoreData.map(function (d) { return d.kkm; }),
+                            borderColor: isDark ? '#8f8f8f' : '#64748b',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDark ? '#202020' : '#ffffff',
+                            titleColor: text,
+                            bodyColor: isDark ? '#b8b8b8' : '#475569',
+                            borderColor: isDark ? '#3f3f3f' : '#e2dfda',
+                            borderWidth: 1,
+                            padding: 10,
+                            callbacks: {
+                                title: function (items) {
+                                    var i = items[0] ? items[0].dataIndex : 0;
+                                    return (scoreData[i] && scoreData[i].title) || '';
+                                },
+                                label: function (ctx) {
+                                    return ctx.dataset.label + ': ' + ctx.parsed.y;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 100,
+                            grid: { color: grid },
+                            border: { display: false },
+                            ticks: { color: muted, font: { size: 11 }, stepSize: 25 }
+                        },
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: { color: muted, font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        if (typeof window.Chart === 'function') {
+            renderGradesChart();
+        } else {
+            var tries = 0;
+            var t = setInterval(function () {
+                tries++;
+                if (typeof window.Chart === 'function') {
+                    clearInterval(t);
+                    renderGradesChart();
+                } else if (tries > 25) {
+                    clearInterval(t);
+                }
+            }, 100);
+        }
+        window.addEventListener('dls_theme_change', renderGradesChart);
+    }
+
+    function boot() {
+        initGradesTableAndModal();
+        initGradesChart();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
+    }
+}());
+

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+// Global request hardening middleware: security headers, input guards, and rate limits.
 final class DX_LMS_M_Request_Middleware
 {
     private const WINDOW_SECONDS = 60;
@@ -8,6 +9,7 @@ final class DX_LMS_M_Request_Middleware
     private const IP_WINDOW_SECONDS = 60;
     private const IP_MAX_REQUESTS = 300;
 
+    // Runs all request checks before dispatching to a controller or API handler.
     public static function handle(): void
     {
         startAppSession();
@@ -17,6 +19,7 @@ final class DX_LMS_M_Request_Middleware
         self::enforceSessionRateLimit();
     }
 
+    // Sets defensive HTTP response headers and disables caching on dynamic pages.
     private static function setSecurityHeaders(): void
     {
         header('X-Content-Type-Options: nosniff');
@@ -29,6 +32,7 @@ final class DX_LMS_M_Request_Middleware
         header('Cache-Control: no-store, private');
     }
 
+    // Rejects oversized payloads, disallowed origins, and suspicious query/post input.
     private static function validateRequestShape(): void
     {
         $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
@@ -80,6 +84,7 @@ final class DX_LMS_M_Request_Middleware
         }
     }
 
+    // Recursively detects raw or URL-encoded directory traversal sequences.
     private static function hasPathTraversal(mixed $value): bool
     {
         if (is_array($value)) {
@@ -92,6 +97,7 @@ final class DX_LMS_M_Request_Middleware
         );
     }
 
+    // Recursively flags common script/HTML injection markers in GET parameters.
     private static function hasScriptInjection(mixed $value): bool
     {
         if (is_array($value)) {
@@ -101,6 +107,7 @@ final class DX_LMS_M_Request_Middleware
         return is_string($value) && preg_match('/<\s*script|javascript:|data:text\/html|<\s*iframe|<\s*object/i', $value) === 1;
     }
 
+    // Recursively flags obvious SQL injection signatures in GET parameters.
     private static function hasSqlInjection(mixed $value): bool
     {
         if (is_array($value)) {
@@ -110,6 +117,7 @@ final class DX_LMS_M_Request_Middleware
         return is_string($value) && preg_match('/(?:\bunion\s+select\b|\binformation_schema\b|\bwaitfor\s+delay\b|\bbenchmark\(|\bpg_sleep\(|--\s*$|\/\*.*?\*\/)/i', $value) === 1;
     }
 
+    // Recursively blocks non-printable ASCII control bytes (preserving tab/CR/LF).
     private static function containsControlByte(mixed $value): bool
     {
         if (is_array($value)) {
@@ -119,6 +127,7 @@ final class DX_LMS_M_Request_Middleware
         return is_string($value) && preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $value) === 1;
     }
 
+    // In-process per-IP fixed-window rate limiter (300 requests / 60s).
     private static function enforceIpRateLimit(): void
     {
         static $buckets = [];
@@ -137,6 +146,7 @@ final class DX_LMS_M_Request_Middleware
         exit('Terlalu banyak permintaan. Silakan coba lagi nanti.');
     }
 
+    // Session-scoped fixed-window rate limiter (180 requests / 60s) with JSON/HTML 429 output.
     private static function enforceSessionRateLimit(): void
     {
         $now = time();

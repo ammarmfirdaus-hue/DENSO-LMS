@@ -3,6 +3,8 @@ const { listStudentActivityLogs } = require('./student-auth');
 
 const MAX_ACTIVITY_ITEMS = 100;
 
+// Merges employee activity, student activity (MySQL), and terminal admin job events into one feed.
+// Admins see all records; teachers see only teacher-scoped employee and job events.
 async function getActivityFeed(role, limit = MAX_ACTIVITY_ITEMS) {
   const safeLimit = Math.max(1, Math.min(MAX_ACTIVITY_ITEMS, Number(limit) || MAX_ACTIVITY_ITEMS));
   const employeeQuery = pool.request()

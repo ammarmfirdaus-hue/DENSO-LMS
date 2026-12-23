@@ -1,15 +1,9 @@
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
-const { isStudentSessionActive } = require('../services/student-auth');
+const studentAuth = require('../services/student-auth');
 const { hasRolePermission } = require('../services/role-permissions');
 
-/**
- * Membaca nilai cookie tertentu dari header request HTTP.
- *
- * @param {import('express').Request} req Objek request Express.
- * @param {string} name Nama cookie yang dicari.
- * @returns {string} Nilai cookie yang telah didecode, atau string kosong jika tidak ada.
- */
+// Reads a single URL-decoded cookie value from the raw HTTP Cookie header.
 function readCookie(req, name) {
   const cookieHeader = req.get('cookie') || '';
   for (const part of cookieHeader.split(';')) {
@@ -20,14 +14,8 @@ function readCookie(req, name) {
   return '';
 }
 
-/**
- * Middleware autentikasi JWT terpusat (Bearer header dan cookie SSO HttpOnly).
- * Memvalidasi signature HS256, issuer, audience, dan menyematkan payload ke `req.user`.
- *
- * @param {import('express').Request} req Objek request Express.
- * @param {import('express').Response} res Objek response Express.
- * @param {import('express').NextFunction} next Fungsi middleware berikutnya.
- */
+// Validates the JWT from Bearer header, HttpOnly SSO cookie, or query token and populates req.user.
+// Prefers the dedicated student cookie for student-portal requests and checks DB session revocation for students.
 async function authenticate(req, res, next) {
   const value = req.get('authorization') || '';
   const [scheme, token] = value.split(' ');
@@ -53,7 +41,7 @@ async function authenticate(req, res, next) {
           return res.status(401).json({ error: { code: 'INVALID_STUDENT_SESSION', message: 'Sesi Student tidak valid. Silakan masuk kembali.' } });
         }
         try {
-          const active = await isStudentSessionActive({
+          const active = await studentAuth.isStudentSessionActive({
             studentId: claims.student_id, npk: claims.sub, mode: claims.mode || '', sourceRole: claims.source_role || ''
           });
           if (!active) return res.status(401).json({ error: { code: 'STUDENT_SESSION_REVOKED', message: 'Akun atau sesi Student sudah tidak aktif. Silakan masuk kembali.' } });
@@ -69,27 +57,14 @@ async function authenticate(req, res, next) {
   return res.status(401).json({ error: { code: 'INVALID_TOKEN', message: 'Sesi tidak valid atau telah berakhir.' } });
 }
 
-/**
- * Middleware otorisasi berbasis Role-Based Access Control (RBAC).
- * Memastikan role pengguna dalam `req.user` termasuk dalam daftar role yang diizinkan.
- *
- * @param {...string} roles Daftar role yang diperbolehkan mengakses route (mis. 'admin', 'teacher').
- * @returns {import('express').RequestHandler} Fungsi middleware filter role.
- */
+// Static role guard: allows the request only if req.user.role matches one of the listed roles.
 function allowRoles(...roles) {
   return (req, res, next) => roles.includes(req.user?.role)
     ? next()
     : res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak memiliki akses.' } });
 }
 
-/**
- * Mengecek secara terprogram apakah request saat ini memenuhi minimal salah satu izin RBAC.
- * Token magic-link reviewer portal tetap terkurung pada izin 'materials.review' saja.
- *
- * @param {import('express').Request} req
- * @param {...string} permissions
- * @returns {Promise<boolean>}
- */
+// Returns true if the request satisfies at least one required RBAC permission.
 async function requestHasPermission(req, ...permissions) {
   const role = req.user?.role;
   if (!role) return false;
@@ -99,13 +74,7 @@ async function requestHasPermission(req, ...permissions) {
   return hasRolePermission(role, permissions);
 }
 
-/**
- * Middleware otorisasi dinamis berbasis izin (RBAC) dari konfigurasi role di database.
- * Lolos apabila peran pengguna aktif memiliki minimal satu dari daftar izin yang diminta.
- *
- * @param {...string} permissions Daftar kunci izin yang diperbolehkan.
- * @returns {import('express').RequestHandler}
- */
+// Dynamic RBAC guard backed by role permissions in the database; passes if any listed permission matches.
 function requirePermission(...permissions) {
   return async (req, res, next) => {
     try {

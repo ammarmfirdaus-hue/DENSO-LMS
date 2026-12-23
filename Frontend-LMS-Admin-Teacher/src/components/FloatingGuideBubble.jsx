@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getPageGuideInfo, startUserGuide } from '../utils/userGuide';
 
+// Interactive page-guide launcher (inline in the topbar or draggable floating bubble) backed by Driver.js.
 export default function FloatingGuideBubble({ role, inlineHeader = true }) {
   const { pathname } = useLocation();
   const bubbleRef = useRef(null);
@@ -27,6 +28,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
   const [isClosingMenu, setIsClosingMenu] = useState(false);
   const [guideInfo, setGuideInfo] = useState(null);
 
+  // Animates the guide popover shrinking back into the launcher button before unmounting it.
   function closeMenuWithSuck() {
     if (!menuOpen || isClosingMenu) return;
     const menuEl = menuRef.current;
@@ -127,6 +129,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
     };
   }, [menuOpen]);
 
+  // Distinguishes click vs. drag using a 4px movement threshold; persists position on drag end.
   function handlePointerDown(e) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const el = bubbleRef.current;
@@ -202,7 +205,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
     ? { left: `${position.x}px`, top: `${position.y}px`, right: 'auto', bottom: 'auto' }
     : undefined;
 
-  // Hitung posisi menu agar selalu responsif & muat di layar
+  // Compute popover placement so the menu stays inside the viewport on mobile and desktop.
   const rect = bubbleRef.current?.getBoundingClientRect();
   const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 640;
   const openLeft = !rect || rect.left > window.innerWidth / 2;
@@ -242,7 +245,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
           ref={menuRef}
           data-dls-action-ignore="true"
           style={menuPositionStyle}
-          className="rounded-xl border border-outline bg-surface p-4 text-on-surface shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          className="rounded-xl border border-outline bg-surface p-4 text-on-surface shadow-xl dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
         >
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -262,7 +265,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
             </button>
           </div>
 
-          <p className="mt-1.5 text-xs leading-relaxed text-muted dark:text-slate-300">
+          <p className="mt-1.5 text-xs leading-relaxed text-muted dark:text-[#b8b8b8]">
             {guideInfo.roleSummary}
           </p>
 
@@ -280,7 +283,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
                       setMenuOpen(false);
                       startUserGuide(pathname, role, sec.index, false);
                     }}
-                    className="flex w-full items-center justify-between rounded-lg border border-outline/60 px-2.5 py-1.5 text-left text-xs font-medium hover:border-primary hover:bg-primary/5 dark:border-slate-700"
+                    className="flex w-full items-center justify-between rounded-lg border border-outline/60 px-2.5 py-1.5 text-left text-xs font-medium hover:border-primary hover:bg-primary/5 dark:border-[#3f3f3f]"
                   >
                     <span className="truncate">{sec.label}</span>
                     <span className="ml-2 text-[11px] text-primary">Lihat →</span>
@@ -352,7 +355,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
           </div>
         )}
 
-        <div className="flex size-11 items-center justify-center rounded-full bg-primary text-white shadow-md hover:bg-primary-container border-2 border-white dark:border-slate-800 transition-colors">
+        <div className="flex size-11 items-center justify-center rounded-full bg-primary text-white shadow-md hover:bg-primary-container border-2 border-white dark:border-[#2e2e2e] transition-colors">
           <span className="text-xl font-bold leading-none select-none font-sans">
             ?
           </span>

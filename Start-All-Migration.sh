@@ -4,9 +4,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND="$ROOT_DIR/Backend-LMS-Admin-Teacher"
 STUDENT="$ROOT_DIR/NATIVE-LMS-Student"
-MIGRATE_SCRIPT="$ROOT_DIR/database/migrate.js"
-INIT_SQLSERVER_SCRIPT="$ROOT_DIR/database/init-sqlserver.js"
-INIT_MYSQL_SCRIPT="$ROOT_DIR/database/init-mysql.js"
+MIGRATE_ADMIN_SCRIPT="$BACKEND/database/migrate.js"
+MIGRATE_STUDENT_SCRIPT="$STUDENT/database/migrate.php"
+INIT_SQLSERVER_SCRIPT="$BACKEND/database/init-sqlserver.js"
 BACKEND_ENV="$BACKEND/.env"
 STUDENT_ENV="$STUDENT/.env"
 
@@ -147,16 +147,36 @@ done
 run_migrate() {
   local subcmd="$1"
   local tgt="$2"
+  local admin_cmd="migrate"
+  local student_cmd="migrate"
+  if [[ "$subcmd" == "status" ]]; then
+    admin_cmd="status"; student_cmd="status"
+  elif [[ "$subcmd" == "fresh" ]]; then
+    admin_cmd="migrate:fresh"; student_cmd="migrate:fresh"
+  fi
   if [[ "$MODE" == "docker" ]]; then
     cd "$ROOT_DIR"
-    if docker ps --format '{{.Names}}' | grep -qx 'denso-lms-backend'; then
-      docker exec denso-lms-backend node /app/database/migrate.js "$subcmd" "$tgt"
-    else
-      docker compose run --rm --no-deps backend node /app/database/migrate.js "$subcmd" "$tgt"
+    if [[ "$tgt" == "all" || "$tgt" == "student" ]]; then
+      if docker ps --format '{{.Names}}' | grep -qx 'denso-lms-student'; then
+        docker exec denso-lms-student php /app/NATIVE-LMS-Student/database/migrate.php "$student_cmd"
+      else
+        docker compose run --rm --no-deps student php /app/NATIVE-LMS-Student/database/migrate.php "$student_cmd"
+      fi
+    fi
+    if [[ "$tgt" == "all" || "$tgt" == "admin" ]]; then
+      if docker ps --format '{{.Names}}' | grep -qx 'denso-lms-backend'; then
+        docker exec denso-lms-backend node /app/Backend-LMS-Admin-Teacher/database/migrate.js "$admin_cmd"
+      else
+        docker compose run --rm --no-deps backend node /app/Backend-LMS-Admin-Teacher/database/migrate.js "$admin_cmd"
+      fi
     fi
   else
-    cd "$ROOT_DIR"
-    node "$MIGRATE_SCRIPT" "$subcmd" "$tgt"
+    if [[ "$tgt" == "all" || "$tgt" == "student" ]]; then
+      (cd "$STUDENT" && php "$MIGRATE_STUDENT_SCRIPT" "$student_cmd")
+    fi
+    if [[ "$tgt" == "all" || "$tgt" == "admin" ]]; then
+      (cd "$BACKEND" && node "$MIGRATE_ADMIN_SCRIPT" "$admin_cmd")
+    fi
   fi
 }
 
@@ -188,18 +208,7 @@ bootstrap_mysql() {
     return 0
   fi
 
-  echo "Memastikan database MySQL student sudah siap..."
-  if [[ "$MODE" == "docker" ]]; then
-    cd "$ROOT_DIR"
-    if docker ps --format '{{.Names}}' | grep -qx 'denso-lms-backend'; then
-      docker exec denso-lms-backend node /app/database/init-mysql.js
-    else
-      docker compose run --rm --no-deps backend node /app/database/init-mysql.js
-    fi
-  elif [[ -f "$INIT_MYSQL_SCRIPT" ]]; then
-    cd "$ROOT_DIR"
-    node "$INIT_MYSQL_SCRIPT"
-  fi
+  echo "Database MySQL student dikelola oleh NATIVE-LMS-Student/database/init-mysql.sql dan migrate.php."
   echo ""
 }
 

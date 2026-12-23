@@ -13,10 +13,7 @@ const crypto = require('crypto');
 const router = express.Router();
 router.use(authenticate);
 
-/**
- * GET /api/v1/reviewers
- * Mengambil seluruh daftar reviewer beserta statistik review aktif.
- */
+// GET /api/v1/reviewers - lists reviewer accounts with total and pending review counts.
 router.get('/', requirePermission('reviewers.view', 'reviewers.manage'), async (req, res, next) => {
   try {
     const result = await pool.request().query(`
@@ -50,10 +47,7 @@ router.get('/', requirePermission('reviewers.view', 'reviewers.manage'), async (
   }
 });
 
-/**
- * POST /api/v1/reviewers
- * Mendaftarkan akun reviewer baru dengan profil HRD/eksekutif. Hanya untuk Admin.
- */
+// POST /api/v1/reviewers - registers a new reviewer account (Admin only).
 router.post('/', requirePermission('reviewers.manage'), async (req, res, next) => {
   const parsed = reviewerSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -103,10 +97,7 @@ router.post('/', requirePermission('reviewers.manage'), async (req, res, next) =
   }
 });
 
-/**
- * PUT /api/v1/reviewers/:npk
- * Memperbarui data profil, status akun, atau mereset kata sandi reviewer. Hanya untuk Admin.
- */
+// PUT /api/v1/reviewers/:npk - updates reviewer profile/status/password; deactivating requires transferring pending tasks.
 router.put('/:npk', requirePermission('reviewers.manage'), async (req, res, next) => {
   const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
   if (!npk.success) {
@@ -195,11 +186,7 @@ router.put('/:npk', requirePermission('reviewers.manage'), async (req, res, next
   }
 });
 
-/**
- * POST /api/v1/reviewers/:npk/transfer-review-tasks
- * Memindahkan seluruh antrean review aktif ke reviewer aktif lain. Tautan lama
- * dicabut agar reviewer asal tidak dapat lagi membuka portal review.
- */
+// POST /api/v1/reviewers/:npk/transfer-review-tasks - moves active reviews to another reviewer and revokes old links.
 router.post('/:npk/transfer-review-tasks', requirePermission('reviewers.manage'), async (req, res, next) => {
   const sourceNpk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
   const body = z.object({ targetReviewerNpk: z.string().trim().min(1).max(50) }).safeParse(req.body);

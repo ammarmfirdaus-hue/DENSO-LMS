@@ -10,18 +10,28 @@ import showAlert from '../../utils/alert';
 
 const BACKUP_HISTORY_KEY = 'dls_lms_backup_history_v1';
 
+// Whitelisted dataset keys exported as JSON backups; also imported by BackupRestorePage for labels.
 export const DATASETS = [
-  ['employees', 'Pengguna'],
+  ['departments', 'Departemen'],
+  ['positions', 'Jabatan / Posisi'],
+  ['employees', 'Pengguna (Staff)'],
   ['courses', 'Course'],
+  ['courseTargetStudents', 'Target peserta course'],
+  ['courseReviewLinks', 'Tautan review course'],
   ['sessions', 'Sesi course'],
   ['materials', 'Materi'],
   ['submissions', 'Pengajuan materi'],
-  ['reviewLinks', 'Tugas reviewer'],
-  ['enrollments', 'Progres student'],
+  ['reviewLinks', 'Tugas reviewer materi'],
+  ['enrollments', 'Progres & nilai student'],
+  ['studentCertificates', 'Sertifikat & penghargaan'],
+  ['forumSessionSettings', 'Pengaturan sesi forum'],
   ['forumThreads', 'Diskusi forum'],
   ['forumReplies', 'Balasan forum'],
+  ['forumLikes', 'Apresiasi forum'],
   ['notifications', 'Notifikasi'],
+  ['supportChatMessages', 'Pesan Live Chat'],
   ['activity', 'Aktivitas'],
+  ['dashboardDailySnapshots', 'Snapshot tren dashboard'],
   ['settings', 'Pengaturan sistem'],
   ['roleDefinitions', 'Definisi role'],
   ['rolePermissions', 'Hak akses']
@@ -52,6 +62,7 @@ function formatBytes(bytes) {
   return `${(num / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+// Exports selected or full LMS datasets as JSON and tracks recent downloads in localStorage.
 export default function BackupPage() {
   const [selected, setSelected] = useState([]);
   const [mode, setMode] = useState('selected');
@@ -64,6 +75,7 @@ export default function BackupPage() {
     );
   }
 
+  // Streams the generated JSON blob to disk and keeps up to 20 download records locally.
   async function downloadBackup() {
     const keys = mode === 'all' ? DATASETS.map(([key]) => key) : selected;
     if (!keys.length) {
@@ -116,9 +128,9 @@ export default function BackupPage() {
       setHistory(nextHistory);
       writeBackupHistory(nextHistory);
 
-      showAlert.success('Backup Berhasil Diunduh', 'File JSON backup sudah tersimpan di perangkat Anda.');
+      void showAlert.success('Backup Berhasil Diunduh', 'File JSON backup sudah tersimpan di perangkat Anda.');
     } catch (error) {
-      showAlert.error('Backup Gagal', error);
+      void showAlert.error('Backup Gagal', error);
     } finally {
       setBusy(false);
     }
@@ -143,6 +155,7 @@ export default function BackupPage() {
         eyebrow="Administrasi Data"
         title="Backup Data"
         description="Unduh salinan data LMS dalam format JSON secara aman sesuai kebutuhan Anda."
+        onRefresh={() => setHistory(readBackupHistory())}
         actions={
           <Link
             to="/settings/backup/restore"
@@ -161,49 +174,51 @@ export default function BackupPage() {
           action={<Archive className="size-5 text-primary" />}
         >
           <div className="space-y-2.5">
-            <label
-              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
+            <div
+              className={`flex items-start gap-3 rounded-xl border p-3.5 transition ${
                 mode === 'selected'
                   ? 'border-primary bg-primary/5'
                   : 'border-outline hover:border-primary/50'
               }`}
             >
               <input
+                id="backup-mode-selected"
                 type="radio"
                 name="backup-mode"
                 checked={mode === 'selected'}
                 onChange={() => setMode('selected')}
-                className="mt-1 accent-primary"
+                className="mt-1 cursor-pointer accent-primary"
               />
-              <span>
+              <label htmlFor="backup-mode-selected" className="cursor-pointer flex-1">
                 <strong className="block text-sm text-on-surface">Data pilihan (Manual)</strong>
                 <span className="text-xs text-muted">
                   Centang sendiri jenis data yang ingin dicadangkan.
                 </span>
-              </span>
-            </label>
+              </label>
+            </div>
 
-            <label
-              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
+            <div
+              className={`flex items-start gap-3 rounded-xl border p-3.5 transition ${
                 mode === 'all'
                   ? 'border-primary bg-primary/5'
                   : 'border-outline hover:border-primary/50'
               }`}
             >
               <input
+                id="backup-mode-all"
                 type="radio"
                 name="backup-mode"
                 checked={mode === 'all'}
                 onChange={() => setMode('all')}
-                className="mt-1 accent-primary"
+                className="mt-1 cursor-pointer accent-primary"
               />
-              <span>
+              <label htmlFor="backup-mode-all" className="cursor-pointer flex-1">
                 <strong className="block text-sm text-on-surface">Semua data LMS</strong>
                 <span className="text-xs text-muted">
                   Salinan lengkap seluruh {DATASETS.length} tabel utama sistem.
                 </span>
-              </span>
-            </label>
+              </label>
+            </div>
           </div>
 
           <Button
@@ -289,7 +304,7 @@ export default function BackupPage() {
         </Card>
       </div>
 
-      {/* Riwayat Backup */}
+      {/* Backup download history */}
       <Card
         title="Riwayat Backup"
         subtitle="Daftar file backup yang pernah Anda unduh dari perangkat ini."
@@ -320,14 +335,14 @@ export default function BackupPage() {
             {history.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-col gap-2 rounded-xl border border-outline/60 bg-surface-low/50 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/40"
+                className="flex flex-col gap-2 rounded-xl border border-outline/60 bg-surface-low/50 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#242424]/40"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate font-mono text-xs font-bold text-on-surface">
                       {item.filename}
                     </span>
-                    <StatusBadge status="completed" label="Berhasil Diunduh" dot />
+                    <StatusBadge status="completed" label="Berhasil Diunduh" />
                     <StatusBadge
                       status={item.scope === 'all' ? 'info' : 'neutral'}
                       label={item.scope === 'all' ? 'Semua Data' : 'Data Pilihan'}

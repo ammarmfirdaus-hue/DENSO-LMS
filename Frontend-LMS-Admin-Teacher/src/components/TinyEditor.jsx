@@ -5,15 +5,7 @@ const TINYMCE_API_KEY =
   import.meta.env.VITE_TINYMCE_LICENSE_KEY ||
   'ksyqj942fz74qh6oamlkvkh7d9che71f9e1lo89ephnd1loq';
 
-/**
- * Editor TinyMCE berbasis Cloud menggunakan paket plugin Core agar bebas peringatan lisensi premium.
- *
- * @param {{
- *   value: string,
- *   onChange: (content: string) => void,
- *   height?: number
- * }} props
- */
+// TinyMCE editor configured with core plugins only.
 export default function TinyEditor({ value, onChange, height = 400 }) {
   return (
     <div className="w-full overflow-hidden rounded-xl border border-outline/50 shadow-xs">

@@ -43,10 +43,9 @@ installProcessErrorHandlers();
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-// Hanya percayai satu hop proxy yang didefinisikan oleh deployment. Ini membuat
-// key rate-limit memakai IP klien yang benar tanpa menerima header spoofing mentah.
+// Trust a single proxy hop so rate limiting uses the real client IP instead of spoofed forwarded headers.
 
-// Pengukuran latensi respons (ms) dan header performa
+// Measure response latency and attach X-Response-Time before headers are sent.
 app.use((req, res, next) => {
   const start = performance.now();
   const originalEnd = res.end;
@@ -90,15 +89,14 @@ app.use(cors({
   maxAge: 600,
   optionsSuccessStatus: 204
 }));
-// Tolak URL/path dengan byte kontrol atau ukuran berlebihan sebelum parser dan
-// router berjalan. Payload tetap divalidasi ketat di masing-masing route dengan Zod.
+// Reject oversized URLs or control characters before routing; body payloads are validated per-route with Zod.
 app.use((req, res, next) => {
   if (req.originalUrl.length > 4096 || /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(req.originalUrl)) {
     return res.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'Format request tidak valid.' } });
   }
   return next();
 });
-// Kompresi respons JSON/teks (> 1 KB) via native zlib gzip untuk menghemat bandwidth & mempercepat API
+// Async gzip JSON/text responses >= 1 KB when accepted, skipping SSE streams, binary content, and pre-encoded responses.
 app.use((req, res, next) => {
   const accept = String(req.headers['accept-encoding'] || '');
   if (!/\bgzip\b/i.test(accept) || req.method === 'HEAD') return next();
@@ -111,20 +109,22 @@ app.use((req, res, next) => {
     }
     const buf = Buffer.isBuffer(body) ? body : (typeof body === 'string' ? Buffer.from(body, 'utf8') : null);
     if (!buf || buf.length < 1024) return originalSend(body);
-    try {
-      const zipped = zlib.gzipSync(buf, { level: 6 });
+    zlib.gzip(buf, { level: 6 }, (err, zipped) => {
+      if (err || res.headersSent) {
+        if (!res.headersSent) originalSend(body);
+        return;
+      }
       res.setHeader('Content-Encoding', 'gzip');
       res.setHeader('Vary', 'Accept-Encoding');
       res.removeHeader('Content-Length');
-      return originalSend(zipped);
-    } catch {
-      return originalSend(body);
-    }
+      originalSend(zipped);
+    });
+    return res;
   };
   return next();
 });
 app.use('/api/v1', apiLimiter, paginationMiddleware);
-app.use('/api/v1', (req, res, next) => req.method === 'GET' ? next() : writeLimiter(req, res, next));
+app.use('/api/v1', (req, res, next) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? next() : writeLimiter(req, res, next));
 app.use(express.json({ limit: '8mb', strict: true }));
 app.use(express.urlencoded({ extended: false, limit: '64kb', parameterLimit: 100 }));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
@@ -148,6 +148,7 @@ app.use('/api/v1/org-units', orgUnitRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
+// Connects to SQL Server, loads settings, starts background workers, and binds the HTTP server.
 async function start() {
   let stopSync = async () => {};
   let stopNotificationMail = async () => {};
@@ -199,18 +200,30 @@ async function start() {
       message: `DLS API listening at http://${listenHost}:${env.PORT}`
     });
   });
+  // Drain the HTTP server, background workers, and DB pools in reverse startup order on exit signals (10s force-exit guard).
+  let shuttingDown = false;
   const stop = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const forceTimer = setTimeout(() => process.exit(1), 10000);
+    forceTimer.unref?.();
     server.close();
+    server.closeIdleConnections?.();
     await stopSync();
     await stopAdminJobs();
     await stopNotificationMail();
     await closeStudentAuthPool();
     await closeQuizStore();
     await pool.close();
+    clearTimeout(forceTimer);
     process.exit(0);
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
 }
 
-start();
+if (require.main === module) {
+  void start();
+}
+
+module.exports = app;

@@ -3,6 +3,9 @@ const { sql, pool: defaultPool } = require('../config/database');
 const { sendReviewInvitation } = require('./review-mail');
 const env = require('../config/env');
 
+// Atomically moves all pending_review submissions from sourceNpk to targetReviewerNpk, revokes old review links,
+// issues a fresh 48h token for the target reviewer, and sends an invitation email after commit (best-effort).
+// Pass an existing transaction (`tx`) to participate in a larger unit of work; otherwise runs SERIALIZABLE locally.
 async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, pool = defaultPool }) {
   if (!sourceNpk || !targetReviewerNpk) {
     const error = new Error('Reviewer asal dan reviewer tujuan harus ditentukan.');

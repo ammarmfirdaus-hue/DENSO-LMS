@@ -19,6 +19,7 @@ const TAG_ATTRS = {
   th: new Set(['colspan', 'rowspan', 'scope'])
 };
 
+// Allowlist-based URL check: permits relative paths, http(s), mailto on <a>, and base64 raster images on <img>.
 function isSafeUrl(tag, rawValue) {
   const trimmed = String(rawValue || '').trim();
   if (!trimmed) return false;
@@ -30,6 +31,8 @@ function isSafeUrl(tag, rawValue) {
   return false;
 }
 
+// Recursively strips blocked tags, unwraps unknown tags, drops event handlers/disallowed attrs,
+// and enforces rel="noopener noreferrer" on target="_blank" links.
 function cleanNodeTree(parent, doc) {
   const children = Array.from(parent.childNodes);
   for (const child of children) {
@@ -69,9 +72,7 @@ function cleanNodeTree(parent, doc) {
   }
 }
 
-/**
- * Membersihkan HTML rich-text sebelum dirender ke DOM agar bebas dari Stored XSS.
- */
+// Sanitizes rich-text HTML via DOMParser before rendering to mitigate stored XSS (escapes if DOMParser is absent).
 export function sanitizeHtml(rawHtml) {
   const input = String(rawHtml || '');
   if (!input.trim()) return '';

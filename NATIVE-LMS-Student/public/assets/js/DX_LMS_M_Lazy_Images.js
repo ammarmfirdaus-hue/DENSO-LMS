@@ -1,12 +1,4 @@
-/**
- * DENSO LMS — Staggered Progressive Lazy Image Loader (Student Portal)
- *
- * Memuat gambar secara perlahan dan bertahap hanya saat pertama kali dilihat:
- * - Off-screen images tidak diunduh sama sekali (0 request jaringan sampai di-scroll).
- * - Gambar yang belum pernah dimuat dibatasi maks 2 bersamaan dengan jeda 90ms agar ringan.
- * - Gambar yang sudah pernah dimuat (cache sesi / Service Worker) langsung tampil instan
- *   tanpa menunggu antrean atau shimmer ulang.
- */
+// Staggered IntersectionObserver lazy loader (max 2 concurrent, 90ms stagger; previously loaded URLs bypass the queue).
 (function () {
     'use strict';
 
@@ -36,7 +28,7 @@
             }
         }
     } catch (_) {
-        // Abaikan jika sessionStorage tidak tersedia
+        // Ignore if sessionStorage is unavailable.
     }
 
     function isLoadedBefore(url) {
@@ -54,7 +46,7 @@
         try {
             sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(Array.from(loadedUrls)));
         } catch (_) {
-            // Abaikan kuota penuh
+            // Ignore storage quota errors.
         }
     }
 
@@ -67,6 +59,7 @@
         }
     }
 
+    // Dispatches queued images while enforcing MAX_CONCURRENT and STAGGER_MS limits.
     function pumpQueue() {
         if (scheduleTimer) {
             clearTimeout(scheduleTimer);
@@ -87,6 +80,7 @@
         }
     }
 
+    // Loads a single data-src image and wires load/error fallbacks (fastCached skips concurrency throttling).
     function loadSingleImage(img, fastCached) {
         var realSrc = img.getAttribute('data-src');
         if (!realSrc) return;

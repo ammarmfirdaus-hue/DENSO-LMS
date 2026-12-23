@@ -1,431 +1,12 @@
-/**
- * DLS Student Interactive Tour & User Guide (Driver.js)
- * Panduan interaktif per-bagian (section-by-section) dan role-aware
- * untuk Portal Pembelajaran Siswa DENSO-LMS.
- */
+// Driver.js interactive section-by-section tour and floating guide menu for the Student portal.
 (function() {
     'use strict';
 
-    var PAGE_META = {
-        'beranda': {
-            title: 'Beranda Siswa',
-            summary: 'Pantau ringkasan progres belajar Anda, cari kursus aktif, lalu tekan Lanjutkan Belajar untuk langsung masuk ke ruang materi.'
-        },
-        'courses': {
-            title: 'Katalog Course',
-            summary: 'Jelajahi seluruh pelatihan Wajib & Pilihan, saring kategori, buka materi belajar, atau ajukan permintaan akses (enrollment).'
-        },
-        'course-detail': {
-            title: 'Ruang Belajar & Detail Course',
-            summary: 'Pelajari materi tiap sesi secara berurutan hingga 100%, kerjakan evaluasi Quiz, berdiskusi di Forum, dan pantau Capaian Anda.'
-        },
-        'course-access': {
-            title: 'Permintaan Akses Course',
-            summary: 'Periksa status persetujuan akses kursus Anda dan kirim pengajuan enrollment ke Admin.'
-        },
-        'filters': {
-            title: 'Pencarian & Filter Course',
-            summary: 'Cari kursus berdasarkan kata kunci, reset filter, dan urutkan daftar pelatihan.'
-        },
-        'nilai': {
-            title: 'Buku Nilai Saya',
-            summary: 'Lihat rekapitulasi progres materi (%) dan nilai evaluasi Quiz pada seluruh kursus yang Anda ikuti.'
-        },
-        'riwayat': {
-            title: 'Riwayat Belajar & Sertifikat',
-            summary: 'Unduh berkas PDF Sertifikat & Penghargaan resmi serta tinjau ulang kursus yang telah Anda selesaikan.'
-        },
-        'riwayat-detail': {
-            title: 'Detail Riwayat Pelatihan',
-            summary: 'Tinjau kembali materi, aktivitas belajar, dan hasil evaluasi pada kursus yang sudah tuntas.'
-        },
-        'notifikasi': {
-            title: 'Kotak Masuk Notifikasi',
-            summary: 'Baca pengumuman resmi dari Admin/Pengajar, saring berdasarkan tanggal, dan tandai pesan sudah dibaca.'
-        },
-        'forum': {
-            title: 'Forum Diskusi Sesi',
-            summary: 'Buat topik pertanyaan baru, lampirkan gambar pendukung, beri tanda suka, dan ikuti balasan diskusi secara langsung.'
-        },
-        'profil': {
-            title: 'Profil & Pengaturan Siswa',
-            summary: 'Lihat identitas karyawan, ubah tema tampilan (Normal/Gelap), buka Pusat Bantuan FAQ & Live Chat, atau keluar akun.'
-        },
-        'profil-detail': {
-            title: 'Detail Identitas Karyawan',
-            summary: 'Periksa data NPK, nama, email, dan departemen Anda, atau hubungi Admin melalui Live Chat jika ada perubahan data.'
-        },
-        'profil-pengaturan': {
-            title: 'Pengaturan Akun',
-            summary: 'Kelola preferensi tampilan dan pengaturan akun Portal Siswa Anda.'
-        },
-        'profil-bantuan': {
-            title: 'Pusat Bantuan FAQ & Live Chat',
-            summary: 'Cari jawaban cepat pada daftar FAQ atau berkomunikasi langsung dengan Admin melalui Live Chat.'
-        }
-    };
+    var guideData = window.DLS_STUDENT_GUIDE_DATA || {};
+    var PAGE_META = guideData.PAGE_META || {};
+    var STUDENT_GUIDES = guideData.STUDENT_GUIDES || {};
 
-    var STUDENT_GUIDES = {
-        'beranda': [
-            {
-                label: 'Navigasi Utama Siswa',
-                element: '#bottomNavBar',
-                popover: {
-                    title: '1. Menu Navigasi Portal Siswa',
-                    description: 'Gunakan bilah navigasi ini untuk berpindah cepat antara Beranda, Katalog Course, Nilai, Riwayat & Sertifikat, Notifikasi, dan Profil.',
-                    side: 'responsive-nav',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Pencarian Course Saya',
-                element: '#dashboardCourseSearch, #dashboardCourseSearchMobile',
-                popover: {
-                    title: '2. Pencarian Course Aktif',
-                    description: 'Ketik judul atau kode pelatihan untuk mencari kursus yang sedang Anda ikuti di beranda.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Filter Status (Semua / Aktif / Selesai)',
-                element: '.lms-tab-bar',
-                popover: {
-                    title: '3. Tab Filter Status Course',
-                    description: 'Klik tab Semua, Aktif, atau Selesai untuk menyaring daftar kursus Anda secara instan.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Daftar Course & Lanjut Belajar',
-                element: '#course-results',
-                popover: {
-                    title: '4. Kartu Course & Tombol Lanjutkan Belajar',
-                    description: 'Pantau persentase progres setiap kursus, lalu tekan Lanjutkan Belajar untuk langsung membuka ruang materi.',
-                    side: 'top',
-                    align: 'center'
-                }
-            }
-        ],
-        'courses': [
-            {
-                label: 'Pencarian & Filter',
-                element: '.dls-course-list-heading',
-                popover: {
-                    title: '1. Pencarian & Filter Kategori Course',
-                    description: 'Cari judul kursus atau gunakan filter Semua, Pilihan, dan Wajib untuk menemukan pelatihan yang sesuai dengan kebutuhan Anda.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Chip Kategori Cepat',
-                element: '#chip-container',
-                popover: {
-                    title: '2. Filter Cepat Status & Kategori',
-                    description: 'Pilih chip kategori untuk menyaring daftar katalog kursus secara instan tanpa memuat ulang halaman.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Kartu Katalog Course',
-                element: '#course-results',
-                popover: {
-                    title: '3. Daftar Kartu Katalog Course',
-                    description: 'Setiap kartu menampilkan kategori, jumlah materi, dan status akses. Klik kursus untuk membuka ruang belajar atau mengajukan permintaan akses.',
-                    side: 'top',
-                    align: 'center'
-                }
-            }
-        ],
-        'course-detail': [
-            {
-                label: 'Banner & Identitas Course',
-                element: '.dls-course-hero',
-                popover: {
-                    title: '1. Banner & Identitas Course',
-                    description: 'Menampilkan foto sampul, judul pelatihan, kategori, serta nama trainer pengampu pada kursus ini.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Progres Belajar (Gate 100%)',
-                element: '.dls-course-summary',
-                popover: {
-                    title: '2. Ringkasan Progres Belajar',
-                    description: 'Menampilkan persentase materi yang sudah Anda selesaikan. Pastikan mencapai 100% agar evaluasi Quiz dapat dibuka.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Tab Materi, Quiz & Forum',
-                element: '.dls-course-tabs',
-                popover: {
-                    title: '3. Tab Materi, Quiz, Forum, Riwayat & Capaian',
-                    description: 'Coba klik tab untuk berpindah antara ruang baca/tonton Materi, pengerjaan Quiz, Forum diskusi sesi, Riwayat, dan Capaian Anda.',
-                    side: 'bottom',
-                    align: 'center'
-                }
-            }
-        ],
-        'course-access': [
-            {
-                label: 'Form Permintaan Akses',
-                element: '.dls-access-layout',
-                popover: {
-                    title: 'Formulir Permintaan Akses (Enrollment)',
-                    description: 'Lihat status persetujuan akses kursus Anda saat ini, tulis alasan pengajuan bila diperlukan, lalu kirim permintaan ke Admin.',
-                    side: 'top',
-                    align: 'start'
-                }
-            }
-        ],
-        'filters': [
-            {
-                label: 'Input Pencarian & Reset',
-                element: '#courseSearch',
-                popover: {
-                    title: '1. Pencarian & Reset Filter',
-                    description: 'Ketik kata kunci judul atau topik pelatihan untuk menyaring katalog, atau tekan Reset untuk mengembalikan semua filter.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Urutkan Hasil',
-                element: '#sort-select',
-                popover: {
-                    title: '2. Urutkan Hasil Pencarian',
-                    description: 'Atur urutan tampilan kursus sesuai preferensi Anda sebelum memilih pelatihan.',
-                    side: 'bottom',
-                    align: 'end'
-                }
-            },
-            {
-                label: 'Daftar Hasil',
-                element: '#course-results',
-                popover: {
-                    title: '3. Daftar Hasil Pelatihan',
-                    description: 'Menampilkan seluruh kursus yang cocok dengan kriteria pencarian dan filter Anda.',
-                    side: 'top',
-                    align: 'start'
-                }
-            }
-        ],
-        'nilai': [
-            {
-                label: 'Pencarian Nilai',
-                element: 'main section:first-of-type',
-                popover: {
-                    title: '1. Pencarian & Ringkasan Nilai Saya',
-                    description: 'Gunakan kolom pencarian untuk mencari nama kursus tertentu dan melihat ringkasan nilai evaluasi Anda.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Tabel Rekap Nilai',
-                element: '.dls-grade-table-scroll',
-                popover: {
-                    title: '2. Tabel Rekapitulasi Nilai Quiz & Progres',
-                    description: 'Menampilkan daftar kursus, persentase penyelesaian materi, skor evaluasi quiz, serta status kelulusan Anda.',
-                    side: 'top',
-                    align: 'center'
-                }
-            }
-        ],
-        'riwayat': [
-            {
-                label: 'Panel Sertifikat PDF',
-                element: '#student-certificates-section',
-                popover: {
-                    title: '1. Panel Sertifikat & Penghargaan Diterima',
-                    description: 'Seluruh sertifikat resmi yang dikirim oleh Pengajar atau Admin muncul di sini dan dapat langsung Anda lihat atau unduh dalam format PDF.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Daftar Riwayat Selesai',
-                element: '#course-results',
-                popover: {
-                    title: '2. Daftar Riwayat Pelatihan Selesai',
-                    description: 'Menampilkan daftar kursus yang telah Anda selesaikan. Klik detail riwayat untuk melihat kembali materi, capaian, dan aktivitas belajar.',
-                    side: 'top',
-                    align: 'start'
-                }
-            }
-        ],
-        'riwayat-detail': [
-            {
-                label: 'Detail Kursus Selesai',
-                element: '.dls-course-hero',
-                popover: {
-                    title: '1. Detail Kursus Selesai',
-                    description: 'Menampilkan informasi utama kursus yang telah Anda tuntaskan.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Tab Tinjauan Riwayat',
-                element: '.dls-course-tabs',
-                popover: {
-                    title: '2. Tab Tinjauan Materi, Aktivitas & Capaian',
-                    description: 'Gunakan tab ini untuk meninjau ulang materi, riwayat aktivitas belajar, maupun ringkasan hasil evaluasi pada kursus tersebut.',
-                    side: 'bottom',
-                    align: 'center'
-                }
-            }
-        ],
-        'notifikasi': [
-            {
-                label: 'Filter & Tandai Dibaca',
-                element: '#notificationSearch',
-                popover: {
-                    title: '1. Pencarian, Filter Tanggal & Tandai Dibaca',
-                    description: 'Cari pengumuman berdasarkan kata kunci atau tanggal, lalu gunakan tombol Tandai Semua Dibaca untuk membersihkan notifikasi yang belum dibaca.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Daftar Pengumuman',
-                element: '#studentNotifications',
-                popover: {
-                    title: '2. Daftar Pengumuman & Pengingat Belajar',
-                    description: 'Menampilkan pesan resmi dari Admin dan Pengajar mengenai kelas baru, pengingat evaluasi, atau pembaruan sistem.',
-                    side: 'top',
-                    align: 'start'
-                }
-            }
-        ],
-        'forum': [
-            {
-                label: 'Buat Topik / Balasan',
-                element: 'main form, #forum-title',
-                popover: {
-                    title: '1. Buat Topik atau Kirim Balasan Diskusi',
-                    description: 'Ajukan pertanyaan terkait materi sesi kepada pengajar atau rekan peserta lainnya, lengkap dengan dukungan lampiran gambar.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Daftar Utas Diskusi',
-                element: '[data-forum-view], main section',
-                popover: {
-                    title: '2. Daftar Topik & Utas Percakapan',
-                    description: 'Baca pembahasan yang sudah dibuat di sesi ini, berikan tanda suka (like), dan ikuti balasan secara langsung.',
-                    side: 'top',
-                    align: 'start'
-                }
-            }
-        ],
-        'profil': [
-            {
-                label: 'Kartu Identitas Akun',
-                element: 'main section:first-of-type',
-                popover: {
-                    title: '1. Kartu Identitas & Ringkasan Akun',
-                    description: 'Menampilkan nama, NPK karyawan, dan status akun Anda pada DENSO Learning Portal.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Menu Detail & Bantuan',
-                element: 'main section:nth-of-type(2)',
-                popover: {
-                    title: '2. Menu Detail Profil, Pengaturan & Pusat Bantuan',
-                    description: 'Buka Detail Profil untuk melihat data lengkap karyawan, Pengaturan untuk preferensi akun, atau Pusat Bantuan & FAQ untuk menghubungi Admin.',
-                    side: 'top',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Tema & Keluar Akun',
-                element: '#btn-toggle-tema-profil, #btn-keluar',
-                popover: {
-                    title: '3. Pengaturan Tema Tampilan & Keluar Akun',
-                    description: 'Ubah tema tampilan antara mode Normal dan Gelap (Dark Mode), atau tekan Keluar untuk mengakhiri sesi login Anda dengan aman.',
-                    side: 'top',
-                    align: 'start'
-                }
-            }
-        ],
-        'profil-detail': [
-            {
-                label: 'Identitas Karyawan',
-                element: 'main section:first-of-type',
-                popover: {
-                    title: '1. Informasi Identitas Karyawan',
-                    description: 'Menampilkan data NPK, nama lengkap, email, departemen, dan jabatan Anda yang terdaftar di sistem.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Tombol Hubungi Admin',
-                element: '#btnProfilHubungiAdmin, main section:last-of-type',
-                popover: {
-                    title: '2. Bantuan & Hubungi Admin',
-                    description: 'Apabila terdapat perbedaan data akun atau kendala akses pelatihan, gunakan tombol Hubungi Admin untuk membuka Live Chat bantuan.',
-                    side: 'top',
-                    align: 'start'
-                }
-            }
-        ],
-        'profil-pengaturan': [
-            {
-                label: 'Preferensi Akun',
-                element: 'main section:first-of-type',
-                popover: {
-                    title: 'Pengaturan Preferensi Akun Siswa',
-                    description: 'Atur preferensi tampilan dan konfigurasi akun Anda pada halaman pengaturan ini.',
-                    side: 'top',
-                    align: 'start'
-                }
-            }
-        ],
-        'profil-bantuan': [
-            {
-                label: 'Pencarian FAQ',
-                element: '#faqSearch',
-                popover: {
-                    title: '1. Pencarian Pertanyaan Umum (FAQ)',
-                    description: 'Ketik kata kunci kendala Anda (misalnya login, quiz, materi, atau sertifikat) untuk menemukan solusi cepat.',
-                    side: 'bottom',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Daftar Topik FAQ',
-                element: 'main section:nth-of-type(2)',
-                popover: {
-                    title: '2. Daftar Panduan & Jawaban FAQ',
-                    description: 'Klik setiap topik pertanyaan untuk membaca langkah penyelesaian masalah secara mandiri.',
-                    side: 'top',
-                    align: 'start'
-                }
-            },
-            {
-                label: 'Live Chat Admin',
-                element: 'main section:last-of-type',
-                popover: {
-                    title: '3. Pusat Bantuan & Live Chat Admin',
-                    description: 'Jika kendala belum terjawab di FAQ, gunakan layanan Live Chat Admin untuk berkomunikasi langsung dengan tim pengelola LMS.',
-                    side: 'top',
-                    align: 'start'
-                }
-            }
-        ]
-    };
-
+    // Maps the active ?route= query parameter to its guide configuration key.
     function getActiveTab() {
         var urlParams = new URLSearchParams(window.location.search);
         var route = urlParams.get('route') || '/student';
@@ -448,7 +29,7 @@
     function isElementVisible(el) {
         if (!el) return false;
         var style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) {
+        if (style.display === 'none' || style.visibility === 'hidden' || Number.parseFloat(style.opacity) === 0) {
             return false;
         }
         var rect = el.getBoundingClientRect();
@@ -478,8 +59,9 @@
         return side || 'bottom';
     }
 
+    // Filters guide steps to visible DOM elements, falling back to main sections when none match.
     function getAvailableSteps(activeTab) {
-        var raw = STUDENT_GUIDES[activeTab] || STUDENT_GUIDES['beranda'];
+        var raw = STUDENT_GUIDES[activeTab] || STUDENT_GUIDES['beranda'] || [];
         var steps = [];
         for (var i = 0; i < raw.length; i++) {
             var s = raw[i];
@@ -499,7 +81,7 @@
         }
         if (!steps.length) {
             var secs = Array.prototype.slice.call(document.querySelectorAll('main section, main form'), 0, 6);
-            secs.forEach(function(sec, idx) {
+            secs.forEach(function(sec) {
                 if (!isElementVisible(sec)) return;
                 var h = sec.querySelector('h1, h2, h3');
                 var label = (h && h.textContent) ? h.textContent.trim() : ('Bagian ' + (steps.length + 1));
@@ -534,6 +116,7 @@
         );
     }
 
+    // Animates the Driver.js popover shrinking back into the header guide button on close.
     function animateStudentTourSuckBack(driverInstance) {
         if (isDestroyingStudentTour) return;
         isDestroyingStudentTour = true;
@@ -605,17 +188,8 @@
         var activeTab = getActiveTab();
         var steps = getAvailableSteps(activeTab).slice();
 
-        if (includeBubble !== false && document.getElementById('tour-student-guide-btn')) {
-            steps.push({
-                label: 'Tombol Panduan (?)',
-                element: '#tour-student-guide-btn',
-                popover: {
-                    title: 'Tombol Panduan Interaktif (?)',
-                    description: 'Tombol ini dapat digeser ke mana saja. Klik kapan pun untuk membuka daftar bagian halaman ini atau melompat langsung ke bagian tertentu.',
-                    side: 'top',
-                    align: 'end'
-                }
-            });
+        if (includeBubble !== false && isElementVisible(document.getElementById('tour-student-guide-btn'))) {
+            steps.push(['Tombol Panduan (?)', '#tour-student-guide-btn', 'Tombol Panduan Interaktif', 'Klik ikon ini kapan saja untuk membuka panduan bagian halaman aktif.', 'top', 'end']);
         }
 
         if (!steps.length) return;
@@ -627,10 +201,13 @@
             allowClose: true,
             disableActiveInteraction: false,
             overlayColor: 'rgba(15, 23, 42, 0.72)',
-            nextBtnText: 'Lanjut &rarr;',
-            prevBtnText: '&larr; Kembali',
-            doneBtnText: 'Selesai Panduan',
-            progressText: 'Langkah {{current}} dari {{total}}',
+            popoverOffset: 10,
+            stagePadding: 6,
+            stageRadius: 10,
+            nextBtnText: 'Lanjut',
+            prevBtnText: 'Kembali',
+            doneBtnText: 'Selesai',
+            progressText: '{{current}} / {{total}}',
             onHighlightStarted: function(element) {
                 if (element && typeof element.scrollIntoView === 'function') {
                     try {
@@ -648,6 +225,7 @@
         driverInstance.drive(idx);
     };
 
+    // Wires the header guide button to a floating section-picker menu and keyboard dismissal.
     function initStudentFloatingBubble() {
         var existingHeaderBtn = document.getElementById('tour-student-guide-btn');
         if (!existingHeaderBtn) return;
@@ -657,17 +235,10 @@
         menu.id = 'dls-student-guide-menu';
         menu.setAttribute('data-dls-action-ignore', 'true');
         menu.style.cssText = [
-            'display:none',
-            'position:fixed',
-            'z-index:10050',
-            'width:min(330px, calc(100vw - 24px))',
-            'background:#ffffff',
-            'color:#0f172a',
-            'border:1px solid #cbd5e1',
-            'border-radius:12px',
-            'padding:14px',
-            'box-shadow:0 16px 36px rgba(15,23,42,0.22)',
-            'font-family:inherit'
+            'display:none', 'position:fixed', 'z-index:10050',
+            'width:min(330px, calc(100vw - 24px))', 'background:#ffffff',
+            'color:#0f172a', 'border:1px solid #cbd5e1', 'border-radius:12px',
+            'padding:14px', 'box-shadow:0 16px 36px rgba(15,23,42,0.22)', 'font-family:inherit'
         ].join(';');
         document.body.appendChild(menu);
 
@@ -709,15 +280,15 @@
 
             var rect = bubble.getBoundingClientRect();
             var isSmallScreen = window.innerWidth < 640;
+            var openUp = rect.top > window.innerHeight / 2;
             if (isSmallScreen) {
                 menu.style.left = '12px';
                 menu.style.right = '12px';
                 menu.style.width = 'auto';
-                menu.style.top = 'auto';
-                menu.style.bottom = Math.max(84, window.innerHeight - rect.top + 10) + 'px';
+                menu.style.top = openUp ? 'auto' : Math.max(12, rect.bottom + 8) + 'px';
+                menu.style.bottom = openUp ? Math.max(84, window.innerHeight - rect.top + 10) + 'px' : 'auto';
             } else {
                 var openLeft = rect.left > window.innerWidth / 2;
-                var openUp = rect.top > window.innerHeight / 2;
                 menu.style.width = 'min(330px, calc(100vw - 24px))';
                 menu.style.left = openLeft ? 'auto' : Math.max(12, rect.left) + 'px';
                 menu.style.right = openLeft ? Math.max(12, window.innerWidth - rect.right) + 'px' : 'auto';
@@ -760,7 +331,7 @@
 
             Array.prototype.forEach.call(menu.querySelectorAll('[data-guide-step]'), function(btn) {
                 btn.addEventListener('click', function() {
-                    var idx = parseInt(btn.getAttribute('data-guide-step'), 10) || 0;
+                    var idx = Number.parseInt(btn.getAttribute('data-guide-step'), 10) || 0;
                     closeMenu(true);
                     window.startStudentUserGuide(idx, false);
                 });
@@ -768,12 +339,10 @@
         }
 
         function toggleMenu() {
-            if (menu.style.display === 'none' || !menu.style.display) {
-                openMenu();
-            } else {
-                closeMenu();
-            }
+            if (menu.style.display === 'none' || !menu.style.display) openMenu();
+            else closeMenu();
         }
+        window.toggleStudentUserGuideMenu = toggleMenu;
 
         document.addEventListener('pointerdown', function(e) {
             if (menu.style.display === 'block' && !menu.contains(e.target) && !bubble.contains(e.target)) {
@@ -786,6 +355,7 @@
 
         bubble.addEventListener('click', function(e) {
             e.stopPropagation();
+            if (bubble.dataset.guideBoundInline === '1') return;
             toggleMenu();
         });
     }

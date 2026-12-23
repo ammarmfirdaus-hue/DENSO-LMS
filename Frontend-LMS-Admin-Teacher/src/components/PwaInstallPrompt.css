@@ -1,3 +1,4 @@
+/* PWA install modal backdrop, dialog surface, and action button styles */
 .dls-pwa-backdrop {
   position: fixed;
   inset: 0;
@@ -44,14 +45,15 @@
   .dls-pwa-actions { grid-template-columns: 1fr 1fr; }
 }
 
-html.dark .dls-pwa-backdrop { background: rgba(2, 6, 23, 0.62); }
-html.dark .dls-pwa-dialog { background: #0f172a; border-color: rgba(51, 65, 85, 0.85); color: #f8fafc; box-shadow: 0 28px 64px -12px rgba(0, 0, 0, 0.62); }
-html.dark .dls-pwa-title { color: #f8fafc; }
-html.dark .dls-pwa-copy { color: #94a3b8; }
-html.dark .dls-pwa-steps { background: rgba(127, 29, 29, 0.25); border-color: rgba(153, 27, 27, 0.5); color: #e2e8f0; }
+/* Dark mode overrides for the PWA install dialog */
+html.dark .dls-pwa-backdrop { background: rgba(0, 0, 0, 0.68); }
+html.dark .dls-pwa-dialog { background: #1a1a1a; border-color: #3f3f3f; color: #ededed; box-shadow: 0 28px 64px -12px rgba(0, 0, 0, 0.62); }
+html.dark .dls-pwa-title { color: #ededed; }
+html.dark .dls-pwa-copy { color: #b8b8b8; }
+html.dark .dls-pwa-steps { background: rgba(127, 29, 29, 0.25); border-color: rgba(153, 27, 27, 0.5); color: #ededed; }
 html.dark .dls-pwa-steps strong { color: #fca5a5; }
-html.dark .dls-pwa-button-secondary { background: #1e293b; border-color: #334155; color: #e2e8f0; }
-html.dark .dls-pwa-button-secondary:hover { background: #334155; color: #ffffff; }
+html.dark .dls-pwa-button-secondary { background: #242424; border-color: #3f3f3f; color: #ededed; }
+html.dark .dls-pwa-button-secondary:hover { background: #2e2e2e; color: #ffffff; }
 
 @media (prefers-reduced-motion: reduce) {
   .dls-pwa-backdrop, .dls-pwa-dialog, .dls-pwa-button { animation: none; transition: none; }

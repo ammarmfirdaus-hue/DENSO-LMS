@@ -1,15 +1,13 @@
 require('../helpers/security-test-helpers');
 const assert = require('node:assert/strict');
-const test = require('node:test');
-const Module = require('node:module');
-const path = require('node:path');
+const { test } = require('@jest/globals');
 
 test('enrollments_decision job handler approves enrollment and sends notification safely', async () => {
   let enrollmentDecided = false;
   let notificationInserted = false;
 
   const fakeEnrollmentsService = {
-    decideEnrollmentRequest: async ({ requestId, action, adminNpk, note }) => {
+    decideEnrollmentRequest: async ({ requestId, action, adminNpk }) => {
       enrollmentDecided = true;
       assert.equal(requestId, 42);
       assert.equal(action, 'approved');
@@ -40,27 +38,13 @@ test('enrollments_decision job handler approves enrollment and sends notificatio
     }
   };
 
-  const originalLoad = Module._load;
-  Module._load = function (request, parent, isMain) {
-    if (request === '../config/database') {
-      return { sql: { VarChar: () => {}, NVarChar: () => {}, BigInt: 'BigInt' }, pool: fakePool };
-    }
-    if (request === './course-enrollments') {
-      return fakeEnrollmentsService;
-    }
-    if (request === './notification-events') {
-      return { publishNotificationEvent: () => {} };
-    }
-    return originalLoad.call(this, request, parent, isMain);
-  };
-
   let handlerModule;
-  try {
-    delete require.cache[require.resolve('../../src/services/enrollment-job-handler')];
+  jest.isolateModules(() => {
+    jest.doMock('../../src/config/database', () => ({ sql: { VarChar: () => {}, NVarChar: () => {}, BigInt: 'BigInt' }, pool: fakePool }));
+    jest.doMock('../../src/services/course-enrollments', () => fakeEnrollmentsService);
+    jest.doMock('../../src/services/notification-events', () => ({ publishNotificationEvent: () => {} }));
     handlerModule = require('../../src/services/enrollment-job-handler');
-  } finally {
-    Module._load = originalLoad;
-  }
+  });
 
   let registeredHandler = null;
   handlerModule.registerEnrollmentJobHandler((type, handler) => {

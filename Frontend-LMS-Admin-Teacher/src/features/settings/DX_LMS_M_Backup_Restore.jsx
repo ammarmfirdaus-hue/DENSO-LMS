@@ -25,6 +25,7 @@ function formatBytes(bytes) {
   return `${(num / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+// Uploads and restores LMS JSON backup archives via background jobs with live progress polling.
 export default function BackupRestorePage() {
   const [restoreFile, setRestoreFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);
@@ -42,7 +43,7 @@ export default function BackupRestorePage() {
       const restoreJobs = allJobs.filter((j) => j.job_type === 'backup_restore');
       setHistory(restoreJobs);
     } catch {
-      /* Abaikan error sementara saat polling daftar job */
+      /* Ignore transient errors while refreshing job history */
     } finally {
       setLoadingHistory(false);
     }
@@ -52,6 +53,7 @@ export default function BackupRestorePage() {
     loadRestoreHistory();
   }, [loadRestoreHistory]);
 
+  // Poll the active restore job every 1.5s and refresh history once it reaches a terminal state.
   useEffect(() => {
     if (!restoreJob?.jobId) return undefined;
     let active = true;
@@ -68,10 +70,10 @@ export default function BackupRestorePage() {
           loadRestoreHistory();
         }
       } catch {
-        /* Fallback ke refresh manual jika polling gagal */
+        /* Fall back to manual refresh if event polling fails */
       }
     };
-    poll();
+    void poll();
     const timer = window.setInterval(poll, 1500);
     return () => {
       active = false;
@@ -79,6 +81,7 @@ export default function BackupRestorePage() {
     };
   }, [restoreJob?.jobId, loadRestoreHistory]);
 
+  // Client-side format validation and per-dataset row count preview before queuing restore.
   async function handleFileChange(event) {
     const file = event.target.files?.[0] || null;
     setRestoreFile(file);
@@ -146,10 +149,10 @@ export default function BackupRestorePage() {
         success_count: 0,
         failure_count: 0
       });
-      showAlert.success('Pemulihan Masuk Antrean', 'Proses pemulihan sedang berjalan dan dapat dipantau di halaman ini.');
+      void showAlert.success('Pemulihan Masuk Antrean', 'Proses pemulihan sedang berjalan dan dapat dipantau di halaman ini.');
       loadRestoreHistory();
     } catch (error) {
-      showAlert.error('Pemulihan Gagal', error);
+      void showAlert.error('Pemulihan Gagal', error);
     } finally {
       setRestoreBusy(false);
     }
@@ -161,6 +164,8 @@ export default function BackupRestorePage() {
         eyebrow="Administrasi Data"
         title="Pemulihan Data"
         description="Unggah file JSON hasil backup untuk mengembalikan data LMS melalui antrean secara aman."
+        onRefresh={loadRestoreHistory}
+        refreshing={loadingHistory}
         actions={
           <Link
             to="/settings/backup"
@@ -179,7 +184,7 @@ export default function BackupRestorePage() {
           action={<UploadCloud className="size-5 text-primary" />}
         >
           <div className="space-y-4">
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline bg-surface-low/50 p-6 text-center transition hover:border-primary/60 dark:border-slate-700 dark:bg-slate-800/40">
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline bg-surface-low/50 p-6 text-center transition hover:border-primary/60 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
               <FileJson className="size-8 text-primary" />
               <div className="space-y-0.5">
                 <p className="text-sm font-semibold text-on-surface">
@@ -205,10 +210,10 @@ export default function BackupRestorePage() {
             )}
 
             {filePreview && (
-              <div className="rounded-xl border border-outline/60 bg-surface-low/60 p-3.5 text-xs space-y-2 dark:border-slate-800 dark:bg-slate-800/40">
+              <div className="rounded-xl border border-outline/60 bg-surface-low/60 p-3.5 text-xs space-y-2 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-on-surface">Pratinjau Isi Backup</span>
-                  <StatusBadge status="active" label="Format Valid" dot />
+                  <StatusBadge status="active" label="Format Valid" />
                 </div>
                 <p className="text-muted">
                   Diekspor oleh <strong className="text-on-surface">{filePreview.exportedBy}</strong>
@@ -218,7 +223,7 @@ export default function BackupRestorePage() {
                   {filePreview.datasets.map((ds) => (
                     <span
                       key={ds.key}
-                      className="rounded-full border border-outline/60 bg-surface-lowest px-2.5 py-0.5 text-[11px] font-medium text-on-surface-variant dark:border-slate-700 dark:bg-slate-900"
+                      className="rounded-full border border-outline/60 bg-surface-lowest px-2.5 py-0.5 text-[11px] font-medium text-on-surface-variant dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
                     >
                       {ds.label}: <strong className="font-mono">{ds.count}</strong>
                     </span>
@@ -243,7 +248,7 @@ export default function BackupRestorePage() {
           title="Progres Pemulihan Aktif"
           subtitle="Pantau proses antrean restore yang baru saja dijalankan."
           action={
-            restoreJob && <StatusBadge status={restoreJob.status} dot />
+            restoreJob && <StatusBadge status={restoreJob.status} />
           }
         >
           {!restoreJob ? (
@@ -257,7 +262,7 @@ export default function BackupRestorePage() {
           ) : (
             <div className="space-y-4">
               <div className="grid grid-cols-3 gap-2.5 text-center">
-                <div className="rounded-xl border border-outline/50 bg-surface-low/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="rounded-xl border border-outline/50 bg-surface-low/60 p-3 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
                   <span className="block text-[11px] text-muted">Diproses</span>
                   <strong className="font-mono text-lg font-bold text-on-surface">
                     {restoreJob.processed_items || 0}/{restoreJob.total_items || 0}
@@ -303,7 +308,7 @@ export default function BackupRestorePage() {
         </Card>
       </div>
 
-      {/* Riwayat Pemulihan Data */}
+      {/* Restore history */}
       <Card
         title="Riwayat Pemulihan Data"
         subtitle="Daftar pekerjaan restore yang tercatat di antrean server."
@@ -335,14 +340,14 @@ export default function BackupRestorePage() {
             {history.map((job) => (
               <div
                 key={job.job_id}
-                className="flex flex-col gap-2 rounded-xl border border-outline/60 bg-surface-low/50 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/40"
+                className="flex flex-col gap-2 rounded-xl border border-outline/60 bg-surface-low/50 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#242424]/40"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-bold text-on-surface">
                       Restore Job #{job.job_id}
                     </span>
-                    <StatusBadge status={job.status || 'pending'} dot />
+                    <StatusBadge status={job.status || 'pending'} />
                   </div>
                   <p className="text-xs text-muted">
                     Diproses {job.processed_items || 0}/{job.total_items || 0} batch · Berhasil{' '}

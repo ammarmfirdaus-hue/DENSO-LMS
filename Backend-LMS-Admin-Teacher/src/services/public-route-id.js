@@ -5,6 +5,7 @@ const env = require('../config/env');
 // for authorization. Every route still checks the current user's scope.
 const key = crypto.createHash('sha256').update(`${env.JWT_SECRET}:public-route-id`).digest();
 
+// Encrypts a typed numeric ID into an authenticated AES-256-GCM base64url route token (iv.ciphertext.tag).
 function encodePublicId(type, value) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -12,6 +13,7 @@ function encodePublicId(type, value) {
   return `${iv.toString('base64url')}.${ciphertext.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}`;
 }
 
+// Decrypts and verifies a public route token, ensuring its embedded type prefix matches before returning the ID.
 function decodePublicId(type, token) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 180 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) return null;
   try {

@@ -1,24 +1,19 @@
 const assert = require('node:assert/strict');
-const Module = require('node:module');
-const path = require('node:path');
-const test = require('node:test');
+const { test } = require('@jest/globals');
 
 let lastMessage = null;
-const originalLoad = Module._load;
-Module._load = function loadWithMailMocks(request, parent, isMain) {
-  if (request === 'nodemailer' && parent?.filename.endsWith(`${path.sep}services${path.sep}account-mail.js`)) {
-    return { createTransport: () => ({ sendMail: async message => { lastMessage = message; } }) };
-  }
-  if (request === '../config/env' && parent?.filename.endsWith(`${path.sep}services${path.sep}account-mail.js`)) {
-    return {
-      SMTP_HOST: 'smtp.example.test', SMTP_PORT: 587, SMTP_SECURE: 'false', SMTP_USER: 'lms@example.test',
-      SMTP_PASSWORD: 'test-only-password', SMTP_FROM: 'lms@example.test'
-    };
-  }
-  return originalLoad.call(this, request, parent, isMain);
-};
+jest.mock('nodemailer', () => ({
+  createTransport: () => ({ sendMail: async (message) => { lastMessage = message; } })
+}));
+jest.mock('../../src/config/env', () => ({
+  SMTP_HOST: 'smtp.example.test',
+  SMTP_PORT: 587,
+  SMTP_SECURE: 'false',
+  SMTP_USER: 'lms@example.test',
+  SMTP_PASSWORD: 'test-only-password',
+  SMTP_FROM: 'lms@example.test'
+}));
 const { sendAccountCredentials } = require('../../src/services/account-mail');
-Module._load = originalLoad;
 
 test('account email contains the usable password in both plain text and HTML', async () => {
   lastMessage = null;

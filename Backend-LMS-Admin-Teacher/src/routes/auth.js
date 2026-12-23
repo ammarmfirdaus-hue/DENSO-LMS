@@ -11,6 +11,7 @@ const env = require('../config/env');
 const { pool, sql } = require('../config/database');
 const { ensureTeacherShadowAccount, getStudentManagementPool } = require('../services/student-auth');
 const { getRoleAccessProfile } = require('../services/role-permissions');
+const { sendTwoFactorOtpEmail } = require('../services/account-mail');
 const { courseCoverUpload } = require('../middleware/forum-upload');
 const {
   AVATAR_PREFIX,
@@ -19,7 +20,9 @@ const {
   saveAccountAvatar,
   deleteAccountAvatar
 } = require('../services/avatar');
+const { sendImmutableMediaFile } = require('../services/static-media');
 
+// Returns true when all required staff profile fields are populated.
 function isStaffProfileComplete(rec) {
   if (!rec) return false;
   return Boolean(
@@ -69,6 +72,7 @@ function hasOrigin(req, expectedUrl) {
   return isAllowedOrigin(req, [expectedUrl]);
 }
 
+// Switches an active teacher into a 30m student-portal preview session backed by a teacher_shadow account.
 router.post('/student-mode', authenticate, allowRoles('teacher'), async (req, res, next) => {
   if (!hasOrigin(req, env.FRONTEND_ORIGIN)) {
     return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan mode belajar berasal dari halaman yang tidak diizinkan.' } });
@@ -89,6 +93,7 @@ router.post('/student-mode', authenticate, allowRoles('teacher'), async (req, re
   } catch (error) { next(error); }
 });
 
+// Returns from teacher_student study mode back to the staff portal after verifying origin and active teacher status.
 router.post('/teacher-mode', authenticate, allowRoles('student'), async (req, res, next) => {
   if (!hasOrigin(req, env.STUDENT_APP_URL)) {
     return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan kembali ke portal teacher berasal dari halaman yang tidak diizinkan.' } });
@@ -108,26 +113,14 @@ router.post('/teacher-mode', authenticate, allowRoles('student'), async (req, re
   } catch (error) { next(error); }
 });
 
+// Serves immutable UUID-named avatar files; validates filename against AVATAR_FILENAME_REGEX to prevent traversal.
 router.get('/avatars/:filename', async (req, res, next) => {
   const filename = z.string().regex(AVATAR_FILENAME_REGEX).safeParse(req.params.filename);
   if (!filename.success) return res.sendStatus(404);
-  try {
-    const filePath = resolveAvatarFilePath(`${AVATAR_PREFIX}${filename.data}`);
-    if (!filePath) return res.sendStatus(404);
-    await fs.access(filePath);
-    res.set({
-      'Cross-Origin-Resource-Policy': 'cross-origin',
-      'Cache-Control': 'public, max-age=31536000, immutable',
-      'X-Content-Type-Options': 'nosniff'
-    });
-    res.type(path.extname(filePath));
-    res.sendFile(filePath, error => { if (error && !res.headersSent) next(error); });
-  } catch (error) {
-    if (error.code === 'ENOENT') return res.sendStatus(404);
-    next(error);
-  }
+  return sendImmutableMediaFile(res, next, resolveAvatarFilePath(`${AVATAR_PREFIX}${filename.data}`));
 });
 
+// Returns the active user profile plus resolved RBAC permissions; reviewer_portal tokens are pinned to materials.review.
 router.get('/me', authenticate, async (req, res, next) => {
   if (req.user.role === 'student') {
     const accessProfile = await getRoleAccessProfile('student');
@@ -302,6 +295,40 @@ router.put('/profile', authenticate, allowRoles('admin', 'teacher', 'reviewer'),
 router.post('/logout', (_req, res) => {
   clearSsoCookie(res);
   res.status(204).end();
+});
+
+const internalOtpLimiter = buildLimiter({ windowMs: 60 * 1000, max: 30 });
+const internalOtpSchema = z.object({
+  to: z.string().email().max(254),
+  fullname: z.string().max(150).optional().default('Student'),
+  npk: z.string().max(50).optional().default('-'),
+  code: z.string().regex(/^\d{6}$/),
+  purpose: z.enum(['login', 'enable_verify']).optional().default('login'),
+  expiresMinutes: z.number().int().min(1).max(15).optional().default(5)
+});
+
+// Internal service-to-service endpoint used by Student Portal to dispatch 2FA OTP emails via SMTP.
+router.post('/internal/send-2fa-otp', internalOtpLimiter, async (req, res, next) => {
+  try {
+    const provided = String(req.get('X-Internal-Secret') || '');
+    const expected = crypto.createHmac('sha256', env.JWT_SECRET).update('dls-internal-2fa-otp').digest('hex');
+    const a = Buffer.from(provided);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Akses internal ditolak.' } });
+    }
+    const parsed = internalOtpSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Payload OTP tidak valid.' } });
+    }
+    await sendTwoFactorOtpEmail(parsed.data);
+    return res.json({ sent: true });
+  } catch (error) {
+    if (error?.code === 'EMAIL_NOT_CONFIGURED') {
+      return res.status(503).json({ error: { code: 'EMAIL_NOT_CONFIGURED', message: error.message } });
+    }
+    next(error);
+  }
 });
 
 module.exports = router;

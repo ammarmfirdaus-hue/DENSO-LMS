@@ -4,6 +4,8 @@ function notFound(_req, res) {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint tidak ditemukan.' } });
 }
 
+// Central error handler: maps known upload/parse errors to HTTP status codes, logs warnings/errors,
+// and hides internal stack/message details from 5xx responses.
 function errorHandler(error, req, res, _next) {
   const status = error.code === 'LIMIT_FILE_SIZE' || error.type === 'entity.too.large' ? 413
     : error instanceof SyntaxError && error.status === 400 ? 400

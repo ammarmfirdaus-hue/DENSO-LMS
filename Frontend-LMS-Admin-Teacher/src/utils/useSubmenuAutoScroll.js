@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 
+// Maps the current location hash or /materials?view=published query to a scroll target element ID.
 function resolveTargetId(location) {
   const rawHash = location.hash ? location.hash.replace(/^#/, '').trim() : '';
   if (rawHash) return rawHash;
@@ -12,6 +13,7 @@ function resolveTargetId(location) {
   return '';
 }
 
+// Smoothly scrolls to an element by ID; returns false if it is not yet mounted.
 export function scrollToTargetById(targetId) {
   if (!targetId) return false;
   const el = document.getElementById(targetId);
@@ -20,10 +22,8 @@ export function scrollToTargetById(targetId) {
   return true;
 }
 
-/**
- * Automatically scrolls the viewport to the submenu target section (tracking initial
- * mount and brief async layout shifts) or smoothly back to top on standalone route changes.
- */
+// Tracks submenu hash targets across initial mount and brief async layout shifts (stops after 1.5s or user input),
+// or scrolls smoothly back to top on standalone route changes.
 export default function useSubmenuAutoScroll() {
   const location = useLocation();
   const prevPathnameRef = useRef(location.pathname);

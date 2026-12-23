@@ -1,0 +1,133 @@
+import { jest, test, expect, beforeEach, afterEach } from '@jest/globals';
+import { render, screen, act, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import React from 'react';
+
+jest.mock('../../src/api/client', () => ({
+  api: jest.fn(),
+  authToken: { clear: jest.fn(), set: jest.fn(), get: jest.fn(() => '') },
+  initializeApiBase: jest.fn(async () => 'http://127.0.0.1:3001/api/v1')
+}));
+
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: { warning: jest.fn(async () => ({})), error: jest.fn(async () => ({})), success: jest.fn(async () => ({})) }
+}));
+
+jest.mock('../../src/pwa/registerServiceWorker', () => ({
+  registerPwaServiceWorker: jest.fn()
+}));
+
+jest.mock('../../src/layouts/AppLayout', () => {
+  const { Outlet } = require('react-router-dom');
+  return function MockAppLayout({ user, onLogout }) {
+    return (
+      <div>
+        <span data-testid="layout-user">{user?.npk}</span>
+        <button onClick={onLogout}>LogoutBtn</button>
+        <Outlet />
+      </div>
+    );
+  };
+});
+
+jest.mock('../../src/features/dashboard/DX_LMS_T_Dashboard', () => () => <div>DashboardStub</div>);
+jest.mock('../../src/features/courses/DX_LMS_T_Courses', () => () => <div>CoursesStub</div>);
+jest.mock('../../src/features/reviewer/DX_LMS_M_Reviewer_Portal', () => () => <div>ReviewerPortalStub</div>);
+jest.mock('../../src/features/certificates/DX_LMS_T_Certificates', () => () => <div>CertificatesStub</div>);
+jest.mock('../../src/features/support-chat/DX_LMS_M_Support_Chat', () => () => <div>SupportChatStub</div>);
+
+const { api, authToken } = require('../../src/api/client');
+const { Application } = require('../../src/main');
+const { I18nProvider } = require('../../src/utils/i18n');
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  localStorage.clear();
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+test('Application renders reviewer route directly and handles unauthenticated /login fast-path', async () => {
+  const { unmount } = render(
+    <I18nProvider>
+      <MemoryRouter initialEntries={['/review/tok123']}>
+        <Application />
+      </MemoryRouter>
+    </I18nProvider>
+  );
+  const revStub = await screen.findByText('ReviewerPortalStub');
+  expect(revStub).toBeTruthy();
+  unmount();
+
+  render(
+    <I18nProvider>
+      <MemoryRouter initialEntries={['/login']}>
+        <Application />
+      </MemoryRouter>
+    </I18nProvider>
+  );
+  expect(await screen.findByRole('button', { name: /Masuk/i })).toBeTruthy();
+});
+
+test('Application restores admin session, enforces RBAC fallback, and handles expiry & cross-tab logout', async () => {
+  localStorage.setItem('dls_staff_has_session', '1');
+  api.mockImplementation(async (url) => {
+    if (url === '/auth/me') {
+      return {
+        user: {
+          npk: '100001',
+          role: 'admin',
+          can_access_staff_portal: true,
+          permissions: ['dashboard.view', 'courses.view']
+        }
+      };
+    }
+    return { ok: true };
+  });
+
+  render(
+    <I18nProvider>
+      <MemoryRouter initialEntries={['/unknown-404']}>
+        <Application />
+      </MemoryRouter>
+    </I18nProvider>
+  );
+
+  await screen.findByTestId('layout-user');
+  expect(screen.getByText(/Halaman Tidak Ditemukan/i)).toBeTruthy();
+
+  act(() => {
+    window.dispatchEvent(new CustomEvent('dls_session_expired', { detail: { message: 'Token expired' } }));
+  });
+  await waitFor(() => expect(authToken.clear).toHaveBeenCalled());
+  await screen.findByRole('button', { name: /Masuk/i });
+});
+
+test('Application routes teacher without dashboard permission to /courses fallback and supports storage logout', async () => {
+  localStorage.setItem('dls_staff_has_session', '1');
+  api.mockResolvedValue({
+    user: {
+      npk: '200001',
+      role: 'teacher',
+      can_access_staff_portal: true,
+      permissions: ['courses.view']
+    }
+  });
+
+  render(
+    <I18nProvider>
+      <MemoryRouter initialEntries={['/']}>
+        <Application />
+      </MemoryRouter>
+    </I18nProvider>
+  );
+
+  await screen.findByText('CoursesStub');
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'dls_auth_sync_logout', newValue: '1' }));
+  });
+  expect(await screen.findByRole('button', { name: /Masuk/i })).toBeTruthy();
+});

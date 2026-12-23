@@ -1,9 +1,9 @@
 const assert = require('node:assert/strict');
-const test = require('node:test');
+const { test, afterAll, beforeAll } = require('@jest/globals');
 const { invokeMiddleware } = require('../helpers/security-test-helpers');
 const { paginationMiddleware, paginateCollection, MAX_PAGE_SIZE } = require('../../src/middleware/pagination');
 
-test('rejects hostile and oversized pagination query values', async t => {
+test('rejects hostile and oversized pagination query values', async () => {
   const attacks = [
     ['SQL-like input', { page: '1 OR 1=1', limit: '10' }],
     ['scientific notation', { page: '1e9', limit: '10' }],
@@ -16,12 +16,12 @@ test('rejects hostile and oversized pagination query values', async t => {
   ];
 
   for (const [name, query] of attacks) {
-    await t.test(name, () => {
+    await (async () => {
       const { res, nextCalled } = invokeMiddleware(paginationMiddleware, { query });
       assert.equal(nextCalled, false);
       assert.equal(res.statusCode, 400);
       assert.equal(res.body.error.code, 'INVALID_PAGINATION');
-    });
+    })();
   }
 });
 

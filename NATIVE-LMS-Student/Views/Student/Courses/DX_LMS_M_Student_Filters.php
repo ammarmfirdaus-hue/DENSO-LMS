@@ -1,3 +1,8 @@
+<?php
+/**
+ * @var mixed $categories
+ */
+?>
 <!DOCTYPE html>
 <html lang="id">
 
@@ -39,7 +44,7 @@ $courses = array_map(static function (array $course): array {
 
                 <div class="filter-toolbar flex justify-between items-center mb-[12px]">
                     <span class="text-[13px] font-medium text-[#525252]"><span id="active-count" class="fd-mono font-semibold text-[#171717]">0</span> Filter Aktif</span>
-                    <button id="reset-btn" class="fd-btn fd-btn-ghost fd-btn-sm text-[#DC2626] font-semibold hidden">Reset Semua</button>
+                    <button type="button" id="reset-btn" class="fd-btn fd-btn-ghost fd-btn-sm text-[#d71920] font-semibold hidden">Reset Semua</button>
                 </div>
 
                 <!-- Filter Chips -->
@@ -54,7 +59,8 @@ $courses = array_map(static function (array $course): array {
             <!-- Sorting & Results Summary -->
             <div class="filter-results-toolbar flex justify-between items-center pb-[12px] mb-[12px] border-b border-[#F5F5F5]">
                 <div><h2 class="fd-h2 text-[#171717]"><span id="result-count"><?= count($courses) ?></span> Course</h2><p class="text-[13px] text-[#525252]">Course yang tersedia untuk Anda</p></div>
-                <select id="sort-select" class="fd-select min-h-[38px] text-[13px]">
+                <label for="sort-select" class="sr-only">Urutkan course</label>
+                <select id="sort-select" aria-label="Urutkan course" class="fd-select min-h-[38px] text-[13px]">
                     <option value="relevance">Relevansi</option>
                     <option value="newest">Terbaru</option>
                     <option value="progress">Progress Tertinggi</option>
@@ -68,7 +74,7 @@ $courses = array_map(static function (array $course): array {
             <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
                 <div class="dls-skel-box h-36 w-full rounded-none"></div>
                 <div class="space-y-3 p-4">
-                    <div class="dls-skel-box h-4 w-4/5"></div>
+                    <div class="dls-skel-box size-4/5"></div>
                     <div class="dls-skel-box h-3 w-full"></div>
                     <div class="dls-skel-box h-9 w-full rounded-xl"></div>
                 </div>
@@ -110,7 +116,7 @@ $courses = array_map(static function (array $course): array {
                     <p class="mt-[6px] line-clamp-2 flex-1 text-[14px] leading-[22px] text-[#525252]"><?= e($course['description']) ?></p>
                     <div class="mt-[12px] flex flex-wrap gap-[6px]"><?php foreach ($course['filters'] ?? [] as $filter): ?><span class="rounded-[6px] bg-[#F5F5F5] px-2 py-0.5 text-[11px] font-medium text-[#525252]"><?= e($filter) ?></span><?php endforeach; ?></div>
                     <div class="mt-[12px]">
-                        <div class="h-[6px] w-full overflow-hidden rounded-full bg-[#F5F5F5]"><span class="block h-full rounded-full <?= $isCompleted ? 'bg-[#16A34A]' : 'bg-[#DC2626]' ?>" style="width: <?= $progress ?>%"></span></div>
+                        <div class="h-[6px] w-full overflow-hidden rounded-full bg-[#F5F5F5]"><span class="block h-full rounded-full <?= $isCompleted ? 'bg-[#16A34A]' : 'bg-[#d71920]' ?>" style="width: <?= $progress ?>%"></span></div>
                     </div>
                     <a class="fd-btn fd-btn-primary fd-btn-md mt-[18px] w-full rounded-full" href="?route=/student/course/detail&id=<?= urlencode($course['public_id']) ?>">
                         <span><?= $isInProgress ? 'Lanjutkan Belajar' : 'Mulai Course' ?></span>
@@ -167,10 +173,11 @@ $courses = array_map(static function (array $course): array {
                 return Number(pageSizeSelect?.value) || 15;
             }
 
+            // Filters and sorts the full catalog array in memory, then renders the active page.
             function renderCourses(resetPage = false) {
                 const resultsContainer = document.getElementById('course-results');
 
-                /** Mengeksekusi penyaringan data dengan operator perbandingan ganda. */
+                // Match query across title, code, description, and filter tags.
                 const query = searchInput.value.trim().toLocaleLowerCase('id');
                 let filtered = coursesData.filter(c => {
                     const matchesSearch = `${c.title || ''} ${c.course_code || c.code || ''} ${c.description || ''} ${(c.filters || []).join(' ')}`.toLocaleLowerCase('id').includes(query);
@@ -180,7 +187,7 @@ $courses = array_map(static function (array $course): array {
                     return activeFilters.some(f => cFilters.includes(f));
                 });
 
-                /** Menerapkan logika pengurutan pada himpunan data. */
+                // Apply selected sort order.
                 const sortVal = sortSelect.value;
                 if (sortVal === 'newest') {
                     filtered.sort((a, b) => new Date(b.last_accessed || 0) - new Date(a.last_accessed || 0));
@@ -218,6 +225,7 @@ $courses = array_map(static function (array $course): array {
                     .replace(/'/g, '&#039;');
             }
 
+            // Renders the current slice of filtered courses and updates pagination controls.
             function displayPage() {
                 const itemsPerPage = getItemsPerPage();
                 const maxPage = Math.ceil(currentFilteredCourses.length / itemsPerPage);
@@ -272,7 +280,7 @@ $courses = array_map(static function (array $course): array {
                         <p class="mt-[6px] line-clamp-2 flex-1 text-[14px] leading-[22px] text-[#525252]">${escFilterHtml(c.description || '')}</p>
                         <div class="mt-[12px] flex flex-wrap gap-[6px]">${tagsHtml}</div>
                         <div class="mt-[12px]">
-                            <div class="h-[6px] w-full overflow-hidden rounded-full bg-[#F5F5F5]"><span class="block h-full rounded-full ${isCompleted ? 'bg-[#16A34A]' : 'bg-[#DC2626]'}" style="width: ${progress}%"></span></div>
+                            <div class="h-[6px] w-full overflow-hidden rounded-full bg-[#F5F5F5]"><span class="block h-full rounded-full ${isCompleted ? 'bg-[#16A34A]' : 'bg-[#d71920]'}" style="width: ${progress}%"></span></div>
                         </div>
                         <a class="fd-btn ${btnClass} fd-btn-md mt-[18px] w-full rounded-full" href="${targetUrl}">
                             <span>${btnLabel}</span>
@@ -282,7 +290,7 @@ $courses = array_map(static function (array $course): array {
                 </article>`;
                 }).join('');
 
-                /** Mengatur komponen visual untuk fitur pembagian halaman. */
+                // Sync pagination container and prev/next button states.
                 const pagContainer = document.getElementById('paginationContainer');
                 if (currentFilteredCourses.length > itemsPerPage) {
                     pagContainer.classList.remove('hidden');
@@ -320,6 +328,7 @@ $courses = array_map(static function (array $course): array {
                 }
             });
 
+            // Syncs active filter counts, reset button visibility, and chip ARIA/class states.
             function updateUI() {
                 const hasQuery = Boolean(searchInput?.value?.trim());
                 const hasSort = Boolean(sortSelect && sortSelect.value !== 'relevance');
@@ -436,10 +445,6 @@ $courses = array_map(static function (array $course): array {
             updateUI();
         });
     </script>
-
-    <!-- SweetAlert2 & DLS Helpers (loaded with defer for optimal performance) -->
-    <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
-    <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
 
 </body>
 

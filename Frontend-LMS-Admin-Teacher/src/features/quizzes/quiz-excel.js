@@ -1,26 +1,13 @@
-const encoder = new TextEncoder();
+// Zero-dependency OOXML (.xlsx) writer/reader and strict validator for quiz question imports.
+import {
+  xmlEscape,
+  columnName,
+  textCell,
+  numberCell,
+  makeZip
+} from '../../utils/xlsx-export.js';
+
 const decoder = new TextDecoder('utf-8');
-
-function xmlEscape(value) {
-  return String(value ?? '')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&apos;');
-}
-
-function columnName(index) {
-  let value = index + 1;
-  let result = '';
-  while (value) {
-    const remainder = (value - 1) % 26;
-    result = String.fromCharCode(65 + remainder) + result;
-    value = Math.floor((value - 1) / 26);
-  }
-  return result;
-}
 
 function colRefToIndex(ref) {
   const letters = String(ref || '').replace(/[0-9]/g, '').toUpperCase();
@@ -31,78 +18,19 @@ function colRefToIndex(ref) {
   return Math.max(0, idx - 1);
 }
 
-function textCell(reference, value, style = 0) {
-  return `<c r="${reference}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
-}
-
-function numberCell(reference, value, style = 0) {
-  if (value == null || value === '' || !Number.isFinite(Number(value))) return textCell(reference, '', style);
-  return `<c r="${reference}" s="${style}"><v>${Number(value)}</v></c>`;
-}
-
-function crc32(bytes) {
-  let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
-function write16(view, offset, value) { view.setUint16(offset, value, true); }
-function write32(view, offset, value) { view.setUint32(offset, value >>> 0, true); }
-
-function makeZip(files) {
-  const localParts = [];
-  const centralParts = [];
-  let offset = 0;
-  for (const [name, contents] of Object.entries(files)) {
-    const filename = encoder.encode(name);
-    const data = encoder.encode(contents);
-    const checksum = crc32(data);
-    const local = new Uint8Array(30 + filename.length);
-    const localView = new DataView(local.buffer);
-    write32(localView, 0, 0x04034b50); write16(localView, 4, 20); write16(localView, 6, 0);
-    write16(localView, 8, 0); write16(localView, 10, 0); write16(localView, 12, 0);
-    write32(localView, 14, checksum); write32(localView, 18, data.length); write32(localView, 22, data.length);
-    write16(localView, 26, filename.length); write16(localView, 28, 0); local.set(filename, 30);
-    localParts.push(local, data);
-
-    const central = new Uint8Array(46 + filename.length);
-    const centralView = new DataView(central.buffer);
-    write32(centralView, 0, 0x02014b50); write16(centralView, 4, 20); write16(centralView, 6, 20);
-    write16(centralView, 8, 0); write16(centralView, 10, 0); write16(centralView, 12, 0); write16(centralView, 14, 0);
-    write32(centralView, 16, checksum); write32(centralView, 20, data.length); write32(centralView, 24, data.length);
-    write16(centralView, 28, filename.length); write16(centralView, 30, 0); write16(centralView, 32, 0);
-    write16(centralView, 34, 0); write16(centralView, 36, 0); write32(centralView, 38, 0); write32(centralView, 42, offset);
-    central.set(filename, 46); centralParts.push(central); offset += local.length + data.length;
-  }
-  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
-  const end = new Uint8Array(22);
-  const endView = new DataView(end.buffer);
-  write32(endView, 0, 0x06054b50); write16(endView, 4, 0); write16(endView, 6, 0);
-  write16(endView, 8, centralParts.length); write16(endView, 10, centralParts.length);
-  write32(endView, 12, centralSize); write32(endView, 16, offset); write16(endView, 20, 0);
-  const parts = [...localParts, ...centralParts, end];
-  const output = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let cursor = 0;
-  for (const part of parts) { output.set(part, cursor); cursor += part.length; }
-  return output;
-}
-
 const HEADERS = [
-  'No',
-  'Tipe Soal',
-  'Pertanyaan / Instruksi',
-  'Skor (0-100)',
-  'Opsi A',
-  'Opsi B',
-  'Opsi C',
-  'Opsi D',
-  'Opsi E',
-  'Opsi F',
-  'Kunci PG (A-F)',
-  'Kunci / Pedoman Essay & File'
+  'NO',
+  'TIPE SOAL',
+  'PERTANYAAN / INSTRUKSI',
+  'SKOR (0-100)',
+  'OPSI A',
+  'OPSI B',
+  'OPSI C',
+  'OPSI D',
+  'OPSI E',
+  'OPSI F',
+  'KUNCI PG (A-F)',
+  'KUNCI / PEDOMAN ESSAY & FILE'
 ];
 
 const WIDTHS = [6, 16, 46, 14, 24, 24, 24, 24, 20, 20, 15, 38];
@@ -139,33 +67,35 @@ const SAMPLE_QUESTIONS = [
   }
 ];
 
+// Generates minimalist monochrome OOXML workbook XML (only column headers are solid black #18181B).
 function buildQuizWorkbookXml({ title, subtitle, questions }) {
   const rows = questions || [];
   const lastDataRow = Math.max(5, rows.length + 4);
   const totalPts = Number(rows.reduce((sum, q) => sum + Number(q.points ?? 10), 0).toFixed(2));
   const rowXml = [];
 
-  // Row 1: Title banner (DENSO Navy)
-  rowXml.push(`<row r="1" ht="32" customHeight="1"><c r="A1" s="1" t="inlineStr"><is><t>${xmlEscape(title)}</t></is></c></row>`);
-  // Row 2: Subtitle / Guidelines
-  rowXml.push(`<row r="2" ht="24" customHeight="1"><c r="A2" s="2" t="inlineStr"><is><t>${xmlEscape(subtitle)}</t></is></c></row>`);
-  // Row 3: Info summary
-  rowXml.push(`<row r="3" ht="22" customHeight="1"><c r="A3" s="7" t="inlineStr"><is><t>${xmlEscape(`Tipe Soal valid: pg | essay | file_upload  •  Total Skor: ${totalPts} / 100 (maksimal 100)  •  Kunci PG: huruf A s.d. F`)}</t></is></c></row>`);
-  // Row 4: Styled Table Header (DENSO Red/Dark)
-  rowXml.push(`<row r="4" ht="30" customHeight="1">${HEADERS.map((h, i) => textCell(`${columnName(i)}4`, h, 3)).join('')}</row>`);
+  // Row 1: Plain Title (no background color)
+  rowXml.push(`<row r="1" ht="30" customHeight="1"><c r="A1" s="1" t="inlineStr"><is><t>${xmlEscape(title)}</t></is></c></row>`);
+  // Row 2: Subtitle / Guidelines (plain white background, subtle bottom divider)
+  rowXml.push(`<row r="2" ht="20" customHeight="1"><c r="A2" s="2" t="inlineStr"><is><t>${xmlEscape(subtitle)}</t></is></c></row>`);
+  // Row 3: Info summary (plain white background, no color fill)
+  rowXml.push(`<row r="3" ht="20" customHeight="1"><c r="A3" s="7" t="inlineStr"><is><t>${xmlEscape(`Tipe Soal valid: pg | essay | file_upload  |  Total Skor: ${totalPts} / 100 (maksimal 100)  |  Kunci PG: huruf A s.d. F`)}</t></is></c></row>`);
+  // Row 4: ONLY colored row — Solid Black (#18181B) Uppercase Table Header
+  rowXml.push(`<row r="4" ht="28" customHeight="1">${HEADERS.map((h, i) => textCell(`${columnName(i)}4`, h, 3)).join('')}</row>`);
 
   rows.forEach((q, idx) => {
     const rNum = idx + 5;
-    const isAlt = idx % 2 === 1;
-    const cellStyle = isAlt ? 5 : 4;
-    const numStyle = isAlt ? 8 : 6;
+    const isLast = idx === rows.length - 1;
+    const cellStyle = isLast ? 8 : 4;
+    const centerStyle = isLast ? 9 : 5;
+    const numStyle = isLast ? 10 : 6;
     const qType = q.questionType || q.question_type || 'pg';
     const opts = Array.isArray(q.options) ? q.options : [];
     const correctIdx = Number(q.correctOption ?? q.correct_option ?? 0);
     const correctLetter = qType === 'pg' ? String.fromCharCode(65 + Math.max(0, Math.min(5, correctIdx))) : '';
     const cells = [
       numberCell(`A${rNum}`, idx + 1, numStyle),
-      textCell(`B${rNum}`, qType, cellStyle),
+      textCell(`B${rNum}`, qType, centerStyle),
       textCell(`C${rNum}`, q.text || '', cellStyle),
       numberCell(`D${rNum}`, Number(q.points ?? 10), numStyle),
       textCell(`E${rNum}`, qType === 'pg' ? (opts[0] || '') : '', cellStyle),
@@ -174,26 +104,24 @@ function buildQuizWorkbookXml({ title, subtitle, questions }) {
       textCell(`H${rNum}`, qType === 'pg' ? (opts[3] || '') : '', cellStyle),
       textCell(`I${rNum}`, qType === 'pg' ? (opts[4] || '') : '', cellStyle),
       textCell(`J${rNum}`, qType === 'pg' ? (opts[5] || '') : '', cellStyle),
-      textCell(`K${rNum}`, correctLetter, cellStyle),
+      textCell(`K${rNum}`, correctLetter, centerStyle),
       textCell(`L${rNum}`, qType !== 'pg' ? (q.answerKey || q.answer_key || '') : '', cellStyle)
     ];
-    rowXml.push(`<row r="${rNum}" ht="26" customHeight="1">${cells.join('')}</row>`);
+    rowXml.push(`<row r="${rNum}" ht="24" customHeight="1">${cells.join('')}</row>`);
   });
 
-  const worksheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="A1:L${lastDataRow}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${WIDTHS.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowXml.join('')}</sheetData><mergeCells count="3"><mergeCell ref="A1:L1"/><mergeCell ref="A2:L2"/><mergeCell ref="A3:L3"/></mergeCells><tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>`;
+  const worksheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:L${lastDataRow}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${WIDTHS.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowXml.join('')}</sheetData><autoFilter ref="A4:L${lastDataRow}"/><mergeCells count="3"><mergeCell ref="A1:L1"/><mergeCell ref="A2:L2"/><mergeCell ref="A3:L3"/></mergeCells><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/></worksheet>`;
 
-  // DENSO LMS themed styles: Navy header (#0F172A), Red accent (#DC2626), subtle slate zebra stripes (#F8FAFC)
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.##"/></numFmts><fonts count="5"><font><sz val="10"/><color rgb="FF0F172A"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF475569"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="9"/><color rgb="FF991B1B"/><name val="Calibri"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F172A"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDC2626"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEF2F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0"><alignment vertical="center" indent="1"/></xf><xf numFmtId="0" fontId="2" fillId="4" borderId="0" xfId="0"><alignment vertical="center" indent="1"/></xf><xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="top"/></xf><xf numFmtId="0" fontId="4" fillId="5" borderId="0" xfId="0"><alignment vertical="center" indent="1"/></xf><xf numFmtId="164" fontId="0" fillId="4" borderId="1" xfId="0"><alignment horizontal="center" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  // Minimalist monochrome styles: NO row fills on data/title/summary; ONLY black header (#18181B) with white text.
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.##"/></numFmts><fonts count="5"><font><sz val="10"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="15"/><color rgb="FF18181B"/><name val="Calibri"/></font><font><sz val="9.5"/><color rgb="FF52525B"/><name val="Calibri"/></font><font><b/><sz val="10.5"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="9.5"/><color rgb="FF18181B"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF18181B"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFE4E4E7"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD4D4D8"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF18181B"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="11"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="3" fillId="2" borderId="3" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="3" xfId="0"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
   const files = {
-    '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/></Types>`,
+    '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
     '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Daftar Soal" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
     'xl/worksheets/sheet1.xml': worksheet,
-    'xl/worksheets/_rels/sheet1.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>`,
-    'xl/styles.xml': styles,
-    'xl/tables/table1.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="DaftarSoal" displayName="DaftarSoal" ref="A4:L${lastDataRow}" totalsRowShown="0"><autoFilter ref="A4:L${lastDataRow}"/><tableColumns count="${HEADERS.length}">${HEADERS.map((h, i) => `<tableColumn id="${i + 1}" name="${xmlEscape(h)}"/>`).join('')}</table>`
+    'xl/styles.xml': styles
   };
   return makeZip(files);
 }
@@ -231,10 +159,9 @@ export function exportQuizQuestionsXlsx(questions, modeLabel = 'Post Test', quiz
   downloadBytesAsXlsx(bytes, `soal-${slug || 'evaluasi'}.xlsx`);
 }
 
-// ============================================================
-// Native Browser XLSX & CSV Reader + Strict Validator
-// ============================================================
+// Native browser XLSX/CSV reader and strict validator (enforces exact 100-point total).
 
+// Decompresses raw DEFLATE ZIP entries via the browser's DecompressionStream API.
 async function inflateRaw(compressedBytes) {
   if (typeof DecompressionStream !== 'function') {
     throw new Error('Browser tidak mendukung DecompressionStream untuk membaca file XLSX terkompresi. Gunakan browser modern atau format CSV.');
@@ -244,6 +171,7 @@ async function inflateRaw(compressedBytes) {
   return new Uint8Array(ab);
 }
 
+// Parses EOCD and central directory records to extract sharedStrings.xml and sheet1.xml.
 async function readZipEntries(arrayBuffer) {
   const bytes = new Uint8Array(arrayBuffer);
   const view = new DataView(arrayBuffer);
@@ -288,6 +216,7 @@ async function readZipEntries(arrayBuffer) {
   return entries;
 }
 
+// Converts XLSX sheet XML and shared strings into a 2D cell-value matrix indexed by column letter.
 function parseXlsxXmlToMatrix(entries) {
   const parser = new DOMParser();
   const sharedStrings = [];
@@ -326,6 +255,7 @@ function parseXlsxXmlToMatrix(entries) {
   return matrix;
 }
 
+// Auto-detects comma vs semicolon delimiter and parses RFC-4180 quoted CSV rows into a matrix.
 function parseCsvToMatrix(text) {
   const clean = String(text || '').replace(/^\uFEFF/, '');
   const firstLine = clean.split(/\r?\n/)[0] || '';
@@ -373,6 +303,7 @@ function normalizeQuestionType(raw) {
   return null;
 }
 
+// Parses an uploaded .xlsx/.csv file, validates question fields/PG answer keys, and enforces total points == 100.
 export async function parseAndValidateQuizImportFile(file) {
   if (!file) throw new Error('Pilih file .xlsx atau .csv terlebih dahulu.');
   const ext = String(file.name || '').split('.').pop().toLowerCase();

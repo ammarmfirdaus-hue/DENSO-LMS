@@ -1,44 +1,34 @@
 <?php
-/**
- * Kelas Pengontrol Rincian Riwayat (History Detail Controller).
- *
- * Berfungsi untuk merender antarmuka evaluasi (sertifikat, rekap nilai kuis)
- * dari sebuah pelatihan yang telah diselesaikan sebelumnya oleh siswa.
- */
+// Renders completion summary, scores, and feedback for a finished course.
 class DX_LMS_T_Student_Riwayat_Detail extends DX_LMS_M_Controller
 {
-    /**
-     * Menampilkan Halaman Rincian Riwayat Pelatihan.
-     *
-     * Memuat kembali seluruh histori pembelajaran pelatihan (course) spesifik
-     * berdasarkan ID. Menyajikan status kelulusan, nilai akhir (skor), dan umpan balik.
-     *
-     * @return void Merender tampilan detail pelatihan yang telah rampung.
-     */
+    // Resolves the course ID from the query string and displays its history detail page.
     public function index()
     {
         startAppSession();
+        require_once APP_ROOT . '/includes/DX_LMS_M_Student_Certificates.php';
 
-        /** Mendapatkan identitas course dari parameter URL. */
+        // Resolve course identity from the URL token.
         $publicCourseId = $_GET['id'] ?? '';
         $courseId = resolveCourseId($publicCourseId);
         if (!is_string($courseId) || $courseId === '') {
-            header('Location: ?route=/student/riwayat');
-            exit();
+            redirectTo('?route=/student/riwayat');
         }
         $course = DX_LMS_M_Student_Data::getCourseById($courseId);
 
-        /** Kembali ke daftar jika course tidak tersedia bagi peserta saat ini. */
+        // Redirect back if the course is unavailable for this student.
         if (!$course) {
-            header('Location: ?route=/student/riwayat');
-            exit();
+            redirectTo('?route=/student/riwayat');
         }
         $course['public_id'] = publicCourseId((string) $course['id']);
+        $courseCode = (string) ($course['course_code'] ?? $course['id'] ?? '');
+        $courseCertificates = studentFetchCertificates($courseCode);
 
         $stats = DX_LMS_M_Student_Data::getStats();
 
         $data = [
             'course' => $course,
+            'courseCertificates' => $courseCertificates,
             'stats' => $stats,
         ];
 

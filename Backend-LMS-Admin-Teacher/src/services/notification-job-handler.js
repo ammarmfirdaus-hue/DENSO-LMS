@@ -1,6 +1,7 @@
 const { sql, pool } = require('../config/database');
 const { publishNotificationEvent } = require('./notification-events');
 
+// Registers the bulk notification broadcast handler; writes DB rows, queues email outbox items, and emits SSE events.
 function registerNotificationJobHandler(register) {
   register('notifications_broadcast', async (item, context) => {
     const title = String(item.title || '').trim();
@@ -16,7 +17,7 @@ function registerNotificationJobHandler(register) {
       throw new Error('Judul dan pesan notifikasi wajib diisi.');
     }
 
-    // Insert notification
+    // Insert the in-app notification record first so the email outbox can reference notification_id.
     const result = await pool.request()
       .input('audience', sql.VarChar(20), targetRole)
       .input('recipientNpk', sql.VarChar(50), recipientNpk)
@@ -35,7 +36,7 @@ function registerNotificationJobHandler(register) {
 
     const notificationId = result.recordset[0]?.notification_id;
 
-    // Queue email outbox if requested
+    // Enqueue email delivery only when both requested and a recipient address is present.
     if (item.sendEmail && recipientEmail && notificationId) {
       await pool.request()
         .input('notifId', sql.BigInt, notificationId)

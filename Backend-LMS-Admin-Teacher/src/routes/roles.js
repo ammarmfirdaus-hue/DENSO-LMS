@@ -35,9 +35,7 @@ const roleUpdateSchema = z.object({
   note: z.string().trim().max(240).optional().default('')
 }).strict();
 
-/**
- * Mengambil profil izin efektif untuk pengguna yang sedang masuk.
- */
+// Returns the effective portal access and permission list for the authenticated user.
 router.get('/me', authenticate, async (req, res, next) => {
   try {
     if (req.user?.scope === 'reviewer_portal') {
@@ -52,9 +50,7 @@ router.get('/me', authenticate, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-/**
- * Mengambil seluruh katalog permission, matriks role, preset, dan audit log perubahan hak akses.
- */
+// Returns the full permission catalog, role matrix, presets, and recent audit logs (Admin only).
 router.get('/', authenticate, requirePermission('roles.manage'), async (_req, res, next) => {
   try {
     const snapshot = await getRoleManagementSnapshot();
@@ -63,9 +59,7 @@ router.get('/', authenticate, requirePermission('roles.manage'), async (_req, re
   } catch (error) { next(error); }
 });
 
-/**
- * Mengambil riwayat audit perubahan hak akses role dengan dukungan paginasi.
- */
+// Lists paginated role-permission audit logs.
 router.get('/audit', authenticate, requirePermission('roles.manage'), async (req, res, next) => {
   try {
     const logs = await getRoleAuditLogs(200);
@@ -74,9 +68,7 @@ router.get('/audit', authenticate, requirePermission('roles.manage'), async (req
   } catch (error) { next(error); }
 });
 
-/**
- * Memperbarui definisi dan daftar izin aktif milik suatu role.
- */
+// Updates a role's metadata, staff portal access, and active permissions transactionally.
 router.put('/:roleKey', authenticate, requirePermission('roles.manage'), trustedStaffOrigin, async (req, res, next) => {
   const roleKey = String(req.params.roleKey || '').toLowerCase();
   if (!ROLE_KEYS.includes(roleKey)) {
@@ -107,9 +99,7 @@ router.put('/:roleKey', authenticate, requirePermission('roles.manage'), trusted
   } catch (error) { next(error); }
 });
 
-/**
- * Menerapkan template preset cepat ke role target dan langsung mencatat ke audit log.
- */
+// Applies a built-in permission preset to the target role and logs the change.
 router.post('/:roleKey/preset', authenticate, requirePermission('roles.manage'), trustedStaffOrigin, async (req, res, next) => {
   const roleKey = String(req.params.roleKey || '').toLowerCase();
   if (!ROLE_KEYS.includes(roleKey)) {

@@ -12,9 +12,18 @@ vendor/
 dist/
 build/
 coverage/
+coverage-vitest/
+coverage-clover.xml
+coverage-lcov.info
 .vite/
 .cache/
 .phpunit.cache/
+.phpunit.result.cache
+.scannerwork/
+
+# Performance audit snapshots & lockfiles
+performs/
+.~lock.*
 
 # Runtime data and logs
 **/uploads/

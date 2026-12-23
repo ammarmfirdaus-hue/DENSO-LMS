@@ -1,10 +1,4 @@
-/**
- * DENSO LMS — Modal Pratinjau Gambar Global (Student Portal)
- *
- * Menangkap klik pada seluruh gambar konten (kartu course, sampul course,
- * materi gambar, artikel, soal/opsi ujian, lampiran notifikasi, forum, dan foto profil),
- * lalu menampilkannya dalam modal pratinjau terpadu dengan zoom, rotasi, galeri, dan unduh.
- */
+// Global image lightbox modal capturing clicks on content images (zoom, rotate, gallery nav, download).
 (function () {
     'use strict';
 
@@ -63,6 +57,7 @@
         ).trim();
     }
 
+    // Collects unique previewable sibling images inside the same modal/main scope for next/prev navigation.
     function collectGallery(clickedImg) {
         var scope =
             clickedImg.closest('[role="dialog"], .dls-rt-card, .dls-ep-modal') ||
@@ -238,6 +233,7 @@
         renderState();
     }
 
+    // Downloads the active image as a blob (with new-tab fallback for cross-origin restrictions).
     function handleDownload() {
         var current = state.items[state.index];
         if (!current || !current.src) return;
@@ -296,6 +292,7 @@
         }
     }
 
+    // Constructs the fullscreen lightbox overlay DOM once per open session and binds keyboard shortcuts.
     function buildModalDOM() {
         ensureStyles();
         if (state.backdrop) return;

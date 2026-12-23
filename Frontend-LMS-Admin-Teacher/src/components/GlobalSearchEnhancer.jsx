@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+// Scrapes up to 40 unique labels from nearby table cells and headings for autocomplete suggestions.
 function extractNearbySuggestions(input) {
   const scope = input.closest('section, main') || document.querySelector('main');
   if (!scope) return [];
@@ -23,6 +24,7 @@ function extractNearbySuggestions(input) {
   return items;
 }
 
+// Writes through the native value setter so React controlled inputs register the selection event.
 function setReactInputValue(input, value) {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
   if (setter) setter.call(input, value);
@@ -30,10 +32,7 @@ function setReactInputValue(input, value) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-/**
- * Automatically equips search inputs across Admin & Teacher pages with a clean,
- * keyboard-navigable suggestion dropdown extracted from the active list/table.
- */
+// Global keyboard-navigable autocomplete overlay attached lazily to eligible search inputs.
 export default function GlobalSearchEnhancer() {
   useEffect(() => {
     let activeDropdown = null;
@@ -81,7 +80,7 @@ export default function GlobalSearchEnhancer() {
         activeDropdown.setAttribute('data-search-dropdown', 'true');
         activeDropdown.setAttribute('role', 'listbox');
         activeDropdown.className =
-          'fixed z-[90] max-h-64 overflow-y-auto rounded-xl border border-red-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900';
+          'fixed z-[90] max-h-64 overflow-y-auto rounded-xl border border-red-200 bg-white p-1.5 shadow-xl dark:border-[#3f3f3f] dark:bg-[#1a1a1a]';
         document.body.appendChild(activeDropdown);
       }
 
@@ -97,10 +96,10 @@ export default function GlobalSearchEnhancer() {
         btn.setAttribute('role', 'option');
         btn.dataset.idx = String(idx);
         btn.className =
-          'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-red-50 hover:text-red-700 dark:text-slate-200 dark:hover:bg-red-950/40 dark:hover:text-red-300';
+          'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-red-50 hover:text-red-700 dark:text-[#dedede] dark:hover:bg-red-950/40 dark:hover:text-red-300';
 
         const dot = document.createElement('span');
-        dot.className = 'h-1.5 w-1.5 shrink-0 rounded-full bg-red-500';
+        dot.className = 'size-1.5 shrink-0 rounded-full bg-red-500';
         const text = document.createElement('span');
         text.className = 'truncate';
         text.textContent = label;

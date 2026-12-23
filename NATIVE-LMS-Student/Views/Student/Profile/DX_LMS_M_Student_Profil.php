@@ -1,342 +1,199 @@
 <?php
 /**
- * Tampilan Profil Siswa DLS (DLS Student Profil View).
- *
- * Halaman antarmuka untuk menampilkan data diri siswa, pengaturan akun,
- * serta opsi untuk berganti peran (role switching) dan keluar aplikasi.
+ * Halaman Profil Siswa — Clean Flat Tailwind Redesign.
+ * Menghapus duplikasi (menu tema ganda & tautan profil duplikat) agar ringkas & mudah dipahami.
+ 
+ * @var mixed $profile
+ * @var mixed $stats
+ * @var mixed $learningStats
  */
-$active_tab = 'profil'; ?>
+$active_tab = 'profil';
+$photoUrl = (string) ($profile['photo_url'] ?? '');
+$profileName = (string) ($profile['name'] ?? 'Siswa DENSO');
+$initials = '';
+foreach (array_slice(explode(' ', trim($profileName)), 0, 2) as $part) {
+    if ($part !== '') {
+        $initials .= strtoupper(mb_substr($part, 0, 1));
+    }
+}
+if ($initials === '') {
+    $initials = 'ST';
+}
+$bp = trim((string) ($profile['birth_place'] ?? ''));
+$bdRaw = trim((string) ($profile['birth_date'] ?? ''));
+$bdFmt = $bdRaw !== '' && strtotime($bdRaw) ? date('d-m-Y', strtotime($bdRaw)) : '';
+$ttl = ($bp !== '' ? $bp : '-') . ($bdFmt !== '' ? ', ' . $bdFmt : '');
+?>
 <!DOCTYPE html>
 <html lang="id">
 
 <head>
     <?php
-    $page_title = 'Profile & Role Switching - Learning Management System';
+    $page_title = 'Profil Saya | DENSO Learning';
     include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php';
     ?>
-    <style>
-        .pb-safe {
-            padding-bottom: env(safe-area-inset-bottom, 20px);
-        }
-
-        .pt-safe {
-            padding-top: env(safe-area-inset-top, 44px);
-        }
-    </style>
 </head>
 
-<body class="dls-app-shell bg-[#fcfcfc] dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col font-body-md antialiased pt-safe transition-colors duration-200">
-    <!-- TopAppBar Shared Component -->
+<body class="dls-app-shell antialiased min-h-screen">
     <?php
     $header_title = 'Profil Saya';
-    $notif_count = isset($stats['unread_notifs']) ? $stats['unread_notifs'] : 0;
+    $notif_count = (int) ($stats['unread_notifs'] ?? 0);
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
-    <!-- Main Content Canvas -->
-    <main class="dls-main flex-1 px-4 lg:px-8 py-6 lg:py-8 flex flex-col pb-32 mt-14 lg:ml-[240px] lg:w-[calc(100%-240px)]">
-        <?php
-        $topbar_title = 'Profil Saya';
-        $topbar_subtitle = 'Kelola data diri, pengaturan akun, dan bantuan pembelajaran Anda.';
-        $topbar_show_search = false;
-        include APP_ROOT . '/includes/components/DX_LMS_M_Workspace_Topbar.php';
-        ?>
 
-        <div class="w-full max-w-none flex flex-col gap-5">
-
-            <!-- Top Profile Card -->
-            <section class="lms-card bg-surface rounded-2xl overflow-hidden">
-                <!-- Top Section with Gradient -->
-                <div class="relative p-6 lg:p-8 flex flex-col sm:flex-row items-center sm:items-start gap-6 border-b border-outline-variant/30">
-                    <!-- Subtle background gradient inside card -->
-                    <div class="absolute right-0 top-0 w-64 h-64 bg-error-container/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
-
-                    <div class="w-24 h-24 rounded-full overflow-hidden shrink-0 border-4 border-surface shadow-sm relative z-10">
-                        <?php
-                        $photoUrl = $profile['photo_url'] ?? '';
-                        $profileName = $profile['name'] ?? 'U';
-                        $initials = '';
-                        $nameParts = explode(' ', trim($profileName));
-                        foreach (array_slice($nameParts, 0, 2) as $part) {
-                            $initials .= strtoupper(substr($part, 0, 1));
-                        }
-                        ?>
-                        <?php if (!empty($photoUrl)): ?>
-                        <img alt="<?= e($profileName) ?>" class="w-full h-full object-cover" 
-                             src="<?= e($photoUrl) ?>"
-                             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                        <div class="w-full h-full bg-gradient-to-br from-primary/80 to-primary flex items-center justify-center" style="display:none;">
-                            <span class="text-white font-bold text-2xl"><?= e($initials) ?></span>
-                        </div>
+    <main class="dls-main">
+        <!-- Top Identity Header Card -->
+        <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 sm:p-6">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-4 min-w-0">
+                    <div class="flex size-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#fecdd3] bg-[#fff1f2] text-xl sm:text-2xl font-bold text-[#d71920]">
+                        <?php if ($photoUrl !== ''): ?>
+                            <img alt="<?= e($profileName) ?>" src="<?= e($photoUrl) ?>" class="h-full w-full object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';">
+                            <span style="display:none;"><?= e($initials) ?></span>
                         <?php else: ?>
-                        <div class="w-full h-full bg-gradient-to-br from-primary/80 to-primary flex items-center justify-center">
-                            <span class="text-white font-bold text-2xl"><?= e($initials) ?></span>
-                        </div>
+                            <span><?= e($initials) ?></span>
                         <?php endif; ?>
                     </div>
-
-                    <div class="flex-1 flex flex-col justify-center relative z-10 text-center sm:text-left mt-2 sm:mt-0">
-                        <h1 class="font-headline-sm text-on-surface font-bold tracking-tight mb-1"><?= e(
-                            $profile['name'] ?? 'Budi Santoso',
-                        ) ?></h1>
-                        <p class="font-body-md text-on-surface-variant mb-4">NPK: <?= e($profile['npk'] ?? '-') ?></p>
-
-                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-                            <div class="inline-flex items-center gap-1.5 bg-primary-container-light px-3 py-1.5 rounded-full">
-                                <span class="font-label-sm text-primary font-bold tracking-wide"><?= e(
-                                    $profile['role'] ?? 'Student',
-                                ) ?></span>
-                            </div>
-                            <?= renderStatusBadge('active', 'Aktif', true) ?>
-                            <button type="button"
-                                    data-dls-action-ignore="true"
-                                    onclick="window.dlsOpenEditProfileModal && window.dlsOpenEditProfileModal('profile')"
-                                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 transition hover:border-primary/40 hover:text-primary cursor-pointer">
-                                <span class="material-symbols-outlined text-[15px]">edit</span>
-                                Edit Profil
-                            </button>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="truncate text-lg sm:text-xl font-bold text-[#25292e] dark:text-white"><?= e($profileName) ?></h2>
+                            <span class="rounded-md bg-[#fff1f2] dark:bg-red-950/40 px-2 py-0.5 text-[11px] font-semibold text-[#d71920]"><?= ($profile['role'] ?? 'Student') === 'Student' ? 'Peserta' : e((string) $profile['role']) ?></span>
                         </div>
+                        <p class="mt-0.5 truncate text-xs sm:text-sm text-[#666d75] dark:text-slate-400">NPK <?= e((string) ($profile['npk'] ?? '-')) ?></p>
+                        <p class="mt-0.5 truncate text-xs text-[#666d75] dark:text-slate-400"><?= e((string) ($profile['department'] ?? '-')) ?> &middot; <?= e((string) ($profile['position'] ?? '-')) ?></p>
                     </div>
                 </div>
 
-                <!-- Bottom Section Data -->
-                <div class="bg-surface-container-lowest/50 p-5 lg:px-8 lg:py-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    <div>
-                        <p class="text-[11px] uppercase font-bold text-on-surface-variant tracking-wider mb-1">DEPARTEMEN</p>
-                        <p class="font-body-md text-on-surface font-semibold"><?= e(
-                            $profile['department'] ?? '-',
-                        ) ?></p>
-                    </div>
-                    <div>
-                        <p class="text-[11px] uppercase font-bold text-on-surface-variant tracking-wider mb-1">JABATAN / POSISI</p>
-                        <p class="font-body-md text-on-surface font-semibold truncate" title="<?= e($profile['position'] ?? '-') ?>">
-                            <?= e($profile['position'] ?? '-') ?>
-                        </p>
-                    </div>
-                    <div>
-                        <p class="text-[11px] uppercase font-bold text-on-surface-variant tracking-wider mb-1">TEMPAT / TANGGAL LAHIR</p>
-                        <p class="font-body-md text-on-surface font-semibold truncate">
-                            <?php
-                            $bp = trim((string) ($profile['birth_place'] ?? ''));
-                            $bdRaw = trim((string) ($profile['birth_date'] ?? ''));
-                            $bdFmt = $bdRaw !== '' && strtotime($bdRaw) ? date('d-m-Y', strtotime($bdRaw)) : '';
-                            echo e(($bp !== '' ? $bp : '-') . ($bdFmt !== '' ? ', ' . $bdFmt : ''));
-                            ?>
-                        </p>
-                    </div>
-                    <div>
-                        <p class="text-[11px] uppercase font-bold text-on-surface-variant tracking-wider mb-1">PENEMPATAN PLANT</p>
-                        <p class="font-body-md text-on-surface font-semibold truncate" title="<?= e($profile['plant'] ?? '-') ?>">
-                            <?= e(!empty($profile['plant']) ? $profile['plant'] : '-') ?>
-                        </p>
-                    </div>
-                </div>
-            </section>
-
-
-            <!-- Ringkasan Pembelajaran (FoodDash Bento Cards) -->
-            <section class="flex flex-col gap-[12px]">
-                <h2 class="fd-h2 text-slate-800 dark:text-slate-100">Ringkasan Pembelajaran</h2>
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-[12px] sm:gap-[18px]">
-                    <div class="fd-card bg-white dark:bg-slate-900 rounded-[12px] p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:shadow-none border border-slate-100 dark:border-slate-800/80 flex items-center gap-[12px] transition-colors">
-                        <span class="w-11 h-11 rounded-[10px] bg-[#FEF2F2] dark:bg-red-950/40 text-[#DC2626] dark:text-red-400 flex items-center justify-center shrink-0">
-                            <span class="material-symbols-outlined text-[22px]">menu_book</span>
-                        </span>
-                        <div class="flex flex-col">
-                            <span class="fd-h2 text-slate-900 dark:text-white"><?= (int)($learningStats['active_courses'] ?? $learningStats['active_count'] ?? 0) ?></span>
-                            <span class="text-[12px] font-medium text-slate-500 dark:text-slate-400">Course Aktif</span>
-                        </div>
-                    </div>
-                    <div class="fd-card bg-white dark:bg-slate-900 rounded-[12px] p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:shadow-none border border-slate-100 dark:border-slate-800/80 flex items-center gap-[12px] transition-colors">
-                        <span class="w-11 h-11 rounded-[10px] bg-[#DCFCE7] dark:bg-emerald-950/40 text-[#16A34A] dark:text-emerald-400 flex items-center justify-center shrink-0">
-                            <span class="material-symbols-outlined text-[22px]">check_circle</span>
-                        </span>
-                        <div class="flex flex-col">
-                            <span class="fd-h2 text-slate-900 dark:text-white"><?= (int)($learningStats['completed_courses'] ?? $learningStats['completed_count'] ?? 0) ?></span>
-                            <span class="text-[12px] font-medium text-slate-500 dark:text-slate-400">Selesai</span>
-                        </div>
-                    </div>
-                    <div class="fd-card bg-white dark:bg-slate-900 rounded-[12px] p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:shadow-none border border-slate-100 dark:border-slate-800/80 flex items-center gap-[12px] transition-colors">
-                        <span class="w-11 h-11 rounded-[10px] bg-[#DBEAFE] dark:bg-blue-950/40 text-[#2563EB] dark:text-blue-400 flex items-center justify-center shrink-0">
-                            <span class="material-symbols-outlined text-[22px]">bar_chart</span>
-                        </span>
-                        <div class="flex flex-col">
-                            <span class="fd-h2 text-slate-900 dark:text-white"><?= round((float)($learningStats['avg_score'] ?? 0)) ?>%</span>
-                            <span class="text-[12px] font-medium text-slate-500 dark:text-slate-400">Skor Rata-rata</span>
-                        </div>
-                    </div>
-                    <div class="fd-card bg-white dark:bg-slate-900 rounded-[12px] p-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:shadow-none border border-slate-100 dark:border-slate-800/80 flex items-center gap-[12px] transition-colors">
-                        <span class="w-11 h-11 rounded-[10px] bg-[#FFF7ED] dark:bg-orange-950/40 text-[#EA580C] dark:text-orange-400 flex items-center justify-center shrink-0">
-                            <span class="material-symbols-outlined text-[22px]">workspace_premium</span>
-                        </span>
-                        <div class="flex flex-col">
-                            <span class="fd-h2 text-slate-900 dark:text-white"><?= (int)($learningStats['certificates'] ?? $learningStats['total_certificates'] ?? 0) ?></span>
-                            <span class="text-[12px] font-medium text-slate-500 dark:text-slate-400">Sertifikat</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Pengaturan & Bantuan (FoodDash 64px List) -->
-            <section class="flex flex-col gap-[12px]">
-                <h2 class="fd-h2 text-slate-800 dark:text-slate-100 mt-[12px]">Pengaturan &amp; Bantuan</h2>
-
-                <div class="fd-list rounded-[12px] bg-white dark:bg-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:shadow-none border border-slate-100 dark:border-slate-800/80 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
-
-                    <!-- Profil Saya -->
-                    <a href="?route=/student/profil/detail" class="fd-list-row justify-between w-full group hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-                        <div class="flex items-center gap-[12px] min-w-0">
-                            <div class="fd-list-thumb bg-[#FEF2F2] dark:bg-red-950/40 text-[#DC2626] dark:text-red-400">
-                                <span class="material-symbols-outlined text-[22px]">person</span>
-                            </div>
-                            <div class="flex flex-col text-left min-w-0">
-                                <span class="fd-h4 text-slate-900 dark:text-slate-100 group-hover:text-[#DC2626] dark:group-hover:text-red-400 transition-colors">Profil Saya</span>
-                                <span class="text-[13px] text-slate-500 dark:text-slate-400 truncate">Informasi pribadi dan pekerjaan</span>
-                            </div>
-                        </div>
-                        <span class="material-symbols-outlined text-slate-400 dark:text-slate-500 group-hover:text-[#DC2626] dark:group-hover:text-red-400 group-hover:translate-x-1 transition-all text-[20px]">chevron_right</span>
-                    </a>
-
-                    <!-- Pengaturan -->
-                    <a href="?route=/student/profil/pengaturan" class="fd-list-row justify-between w-full group hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-                        <div class="flex items-center gap-[12px] min-w-0">
-                            <div class="fd-list-thumb bg-[#DBEAFE] dark:bg-blue-950/40 text-[#2563EB] dark:text-blue-400">
-                                <span class="material-symbols-outlined text-[22px]">settings</span>
-                            </div>
-                            <div class="flex flex-col text-left min-w-0">
-                                <span class="fd-h4 text-slate-900 dark:text-slate-100 group-hover:text-[#DC2626] dark:group-hover:text-red-400 transition-colors">Pengaturan</span>
-                                <span class="text-[13px] text-slate-500 dark:text-slate-400 truncate">Keamanan akun, notifikasi, dan preferensi</span>
-                            </div>
-                        </div>
-                        <span class="material-symbols-outlined text-slate-400 dark:text-slate-500 group-hover:text-[#DC2626] dark:group-hover:text-red-400 group-hover:translate-x-1 transition-all text-[20px]">chevron_right</span>
-                    </a>
-
-                    <!-- Tema Tampilan (Mode Gelap / Normal) -->
-                    <button type="button" id="btn-toggle-tema-profil" class="fd-list-row justify-between w-full group text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-                        <div class="flex items-center gap-[12px] min-w-0">
-                            <div class="fd-list-thumb bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400">
-                                <span class="material-symbols-outlined text-[22px]" id="profilThemeIcon">dark_mode</span>
-                            </div>
-                            <div class="flex flex-col text-left min-w-0">
-                                <span class="fd-h4 text-slate-900 dark:text-slate-100 group-hover:text-[#DC2626] dark:group-hover:text-red-400 transition-colors">Tema Tampilan</span>
-                                <span class="text-[13px] text-slate-500 dark:text-slate-400" id="profilThemeDesc">Beralih antara Mode Gelap dan Normal</span>
-                            </div>
-                        </div>
-                        <span class="text-xs font-bold px-3 py-1 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200" id="profilThemeBadge">Normal</span>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button"
+                            data-dls-action-ignore="true"
+                            onclick="window.dlsOpenEditProfileModal && window.dlsOpenEditProfileModal('profile')"
+                            class="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#d71920] px-4 text-sm font-semibold text-white transition hover:bg-[#b9141b]">
+                        <span class="material-symbols-outlined text-[18px]">edit</span>
+                        <span>Edit Profil</span>
                     </button>
-
-                    <!-- Bantuan -->
-                    <a href="?route=/student/profil/bantuan" class="fd-list-row justify-between w-full group hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-                        <div class="flex items-center gap-[12px] min-w-0">
-                            <div class="fd-list-thumb bg-[#DCFCE7] dark:bg-emerald-950/40 text-[#16A34A] dark:text-emerald-400">
-                                <span class="material-symbols-outlined text-[22px]">help</span>
-                            </div>
-                            <div class="flex flex-col text-left min-w-0">
-                                <span class="fd-h4 text-slate-900 dark:text-slate-100 group-hover:text-[#DC2626] dark:group-hover:text-red-400 transition-colors">Bantuan</span>
-                                <span class="text-[13px] text-slate-500 dark:text-slate-400 truncate">FAQ, panduan penggunaan, dan hubungi Admin</span>
-                            </div>
-                        </div>
-                        <span class="material-symbols-outlined text-slate-400 dark:text-slate-500 group-hover:text-[#DC2626] dark:group-hover:text-red-400 group-hover:translate-x-1 transition-all text-[20px]">chevron_right</span>
-                    </a>
-
-                    <!-- Keluar -->
-                    <button type="button" id="btn-keluar" class="fd-list-row justify-between w-full group text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-                        <div class="flex items-center gap-[12px] min-w-0">
-                            <div class="fd-list-thumb bg-[#FEE2E2] dark:bg-red-950/40 text-[#DC2626] dark:text-red-400">
-                                <span class="material-symbols-outlined text-[22px]">logout</span>
-                            </div>
-                            <div class="flex flex-col text-left min-w-0">
-                                <span class="fd-h4 text-slate-900 dark:text-slate-100 group-hover:text-[#DC2626] dark:group-hover:text-red-400 transition-colors">Keluar</span>
-                                <span class="text-[13px] text-slate-500 dark:text-slate-400 truncate">Akhiri sesi Anda di perangkat ini</span>
-                            </div>
-                        </div>
-                        <span class="material-symbols-outlined text-slate-400 dark:text-slate-500 group-hover:text-[#DC2626] dark:group-hover:text-red-400 group-hover:translate-x-1 transition-all text-[20px]">chevron_right</span>
-                    </button>
-
                 </div>
+            </div>
+        </section>
+
+        <!-- Clean 2-Column Body -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+            <!-- Left: Informasi Pribadi & Pekerjaan (7 cols) -->
+            <section class="lg:col-span-7 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 sm:p-6">
+                <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-[#f3f1ee] dark:border-[#2e2e2e]">
+                    <h2 class="text-[15px] font-bold text-[#25292e] dark:text-white">Data Karyawan</h2>
+                    <a href="?route=/student/profil/detail" class="text-xs font-semibold text-[#d71920] hover:underline">Lengkapi Detail</a>
+                </div>
+
+                <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm m-0">
+                    <div>
+                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-[#666d75] dark:text-slate-400">Nama Lengkap</dt>
+                        <dd class="mt-1 font-semibold text-[#25292e] dark:text-slate-100"><?= e($profileName) ?></dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-[#666d75] dark:text-slate-400">NPK</dt>
+                        <dd class="mt-1 font-semibold tabular-nums text-[#25292e] dark:text-slate-100"><?= e((string) ($profile['npk'] ?? '-')) ?></dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-[#666d75] dark:text-slate-400">Departemen</dt>
+                        <dd class="mt-1 font-semibold text-[#25292e] dark:text-slate-100"><?= e((string) ($profile['department'] ?? '-')) ?></dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-[#666d75] dark:text-slate-400">Jabatan / Posisi</dt>
+                        <dd class="mt-1 font-semibold text-[#25292e] dark:text-slate-100"><?= e((string) ($profile['position'] ?? '-')) ?></dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-[#666d75] dark:text-slate-400">Tempat &amp; Tanggal Lahir</dt>
+                        <dd class="mt-1 font-semibold <?= ($bp === '' && $bdFmt === '') ? 'text-[#52525b] dark:text-[#a1a1aa] font-normal' : 'text-[#25292e] dark:text-slate-100' ?>"><?= ($bp === '' && $bdFmt === '') ? 'Belum diisi' : e($ttl) ?></dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-[#666d75] dark:text-slate-400">Penempatan Plant</dt>
+                        <dd class="mt-1 font-semibold <?= empty($profile['plant']) ? 'text-[#52525b] dark:text-[#a1a1aa] font-normal' : 'text-[#25292e] dark:text-slate-100' ?>"><?= e(!empty($profile['plant']) ? (string) $profile['plant'] : 'Belum diisi') ?></dd>
+                    </div>
+                </dl>
             </section>
 
+            <!-- Right: Ringkasan Belajar + Aksi Akun (5 cols) -->
+            <div class="lg:col-span-5 space-y-5">
+                <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5">
+                    <h2 class="mb-3 text-[15px] font-bold text-[#25292e] dark:text-white">Ringkasan Belajar</h2>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="rounded-lg border border-[#f3f1ee] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] p-3">
+                            <p class="text-[11px] font-medium text-[#666d75] dark:text-slate-400">Course Aktif</p>
+                            <p class="mt-0.5 text-xl font-bold tabular-nums text-[#25292e] dark:text-white"><?= (int) ($learningStats['active_courses'] ?? $learningStats['active_count'] ?? 0) ?></p>
+                        </div>
+                        <div class="rounded-lg border border-[#f3f1ee] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] p-3">
+                            <p class="text-[11px] font-medium text-[#666d75] dark:text-slate-400">Selesai</p>
+                            <?php $profDone = (int) ($learningStats['completed_courses'] ?? $learningStats['completed_count'] ?? 0); ?>
+                            <p class="mt-0.5 text-xl font-bold tabular-nums <?= $profDone > 0 ? 'text-emerald-600' : 'text-[#25292e] dark:text-white' ?>"><?= $profDone ?></p>
+                        </div>
+                        <div class="rounded-lg border border-[#f3f1ee] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] p-3">
+                            <p class="text-[11px] font-medium text-[#666d75] dark:text-slate-400">Rata-Rata Nilai</p>
+                            <?php $profAvg = (float) ($learningStats['avg_score'] ?? 0); ?>
+                            <p class="mt-0.5 text-xl font-bold tabular-nums text-[#25292e] dark:text-white"><?= ($profDone > 0 || $profAvg > 0) ? (round($profAvg) . '%') : '—' ?></p>
+                        </div>
+                        <div class="rounded-lg border border-[#f3f1ee] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] p-3">
+                            <p class="text-[11px] font-medium text-[#666d75] dark:text-slate-400">Sertifikat</p>
+                            <p class="mt-0.5 text-xl font-bold tabular-nums text-[#25292e] dark:text-white"><?= (int) ($learningStats['certificates'] ?? $learningStats['total_certificates'] ?? 0) ?></p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Streamlined Menu (Only 3 essential items, bare monochrome icons) -->
+                <section class="overflow-hidden rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]">
+                    <a href="?route=/student/profil/pengaturan" class="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424]">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="material-symbols-outlined shrink-0 text-[20px] text-[#666d75] dark:text-slate-400" aria-hidden="true">settings</span>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-[#25292e] dark:text-slate-100">Pengaturan Akun</p>
+                                <p class="truncate text-xs text-[#666d75] dark:text-slate-400">Notifikasi &amp; keamanan</p>
+                            </div>
+                        </div>
+                        <span class="material-symbols-outlined text-[18px] text-[#94a3b8]">chevron_right</span>
+                    </a>
+
+                    <a href="?route=/student/profil/bantuan" class="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424]">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="material-symbols-outlined shrink-0 text-[20px] text-[#666d75] dark:text-slate-400" aria-hidden="true">help</span>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-[#25292e] dark:text-slate-100">Pusat Bantuan</p>
+                                <p class="truncate text-xs text-[#666d75] dark:text-slate-400">FAQ &amp; panduan penggunaan</p>
+                            </div>
+                        </div>
+                        <span class="material-symbols-outlined text-[18px] text-[#94a3b8]">chevron_right</span>
+                    </a>
+
+                    <button type="button" id="btn-keluar" class="flex min-h-[56px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#fff1f2] dark:hover:bg-red-950/30">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="material-symbols-outlined shrink-0 text-[20px] text-[#d71920]" aria-hidden="true">logout</span>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-[#d71920]">Keluar</p>
+                                <p class="truncate text-xs text-[#666d75] dark:text-slate-400">Akhiri sesi di perangkat ini</p>
+                            </div>
+                        </div>
+                        <span class="material-symbols-outlined text-[18px] text-[#d71920]">chevron_right</span>
+                    </button>
+                </section>
+            </div>
         </div>
     </main>
-    <!-- BottomNavBar Shared Component -->
+
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Edit_Profile_Modal.php'; ?>
     <form id="logoutForm" class="hidden" method="POST" action="?route=/auth/logout">
         <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
     </form>
 
-    <script src="assets/js/DX_LMS_M_SweetAlert2.min.js"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            /** Menghilangkan penanda titik peringatan notifikasi. */
-            if (localStorage.getItem('hasUnreadNotifications') === 'false') {
-                document.querySelectorAll('.notification-dot').forEach(dot => dot.classList.add('hidden'));
+        document.getElementById('btn-keluar')?.addEventListener('click', function() {
+            if (typeof window.confirmStudentLogout === 'function') {
+                window.confirmStudentLogout();
+                return;
             }
-
-            /** ── Modul Konfirmasi: Pembaruan Otoritas Peran ──────────────────────────────────────────── */
-            // Pengatur tema tampilan (Gelap / Normal)
-            function updateProfilThemeUI(theme) {
-                var current = theme || (window.DLS_Theme ? window.DLS_Theme.get() : (document.documentElement.classList.contains('dark') ? 'dark' : 'light'));
-                var isDark = current === 'dark';
-                var badge = document.getElementById('profilThemeBadge');
-                var icon = document.getElementById('profilThemeIcon');
-                var desc = document.getElementById('profilThemeDesc');
-                if (badge) badge.textContent = isDark ? 'Mode Gelap' : 'Mode Normal';
-                if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
-                if (desc) desc.textContent = isDark ? 'Tema gelap aktif untuk kenyamanan visual malam' : 'Beralih antara Mode Gelap dan Normal';
-            }
-            updateProfilThemeUI();
-
-            document.getElementById('btn-toggle-tema-profil')?.addEventListener('click', function() {
-                if (window.DLS_Theme) {
-                    var next = window.DLS_Theme.toggle();
-                    updateProfilThemeUI(next);
-                    if (window.DLS && window.DLS.toast) {
-                        window.DLS.toast('Mode ' + (next === 'dark' ? 'Gelap' : 'Normal') + ' diaktifkan', 'info');
-                    }
-                }
-            });
-
-            document.getElementById('btn-ubah-peran')?.addEventListener('click', function() {
-                if (window.DLS && window.DLS.info) {
-                    window.DLS.info('Akses dikelola Admin LMS', 'Hubungi Admin LMS jika Anda memerlukan penyesuaian hak akses.');
-                } else {
-                    Swal.fire({ title: 'Akses dikelola Admin LMS', text: 'Hubungi Admin LMS jika Anda memerlukan perubahan hak akses.', icon: 'info', confirmButtonText: 'Mengerti', confirmButtonColor: '#174a70' });
-                }
-            });
-            /** ── Modul Konfirmasi: Mengakhiri Sesi (Logout) ──────────────────────────────────────────── */
-            document.getElementById('btn-keluar')?.addEventListener('click', function() {
-                if (typeof window.confirmStudentLogout === 'function') {
-                    window.confirmStudentLogout();
-                    return;
-                }
-                if (window.DLS && window.DLS.confirm) {
-                    window.DLS.confirm({
-                        title: 'Keluar dari Akun?',
-                        text: 'Sesi Anda di perangkat ini akan diakhiri. Anda perlu login kembali untuk mengakses sistem.',
-                        confirmText: 'Ya, Keluar',
-                        cancelText: 'Batal',
-                        danger: true
-                    }).then(function(confirmed) {
-                        if (confirmed) document.getElementById('logoutForm')?.requestSubmit();
-                    });
-                }
-            });
+            document.getElementById('logoutForm')?.requestSubmit();
         });
-
-        /**
-         * markNotificationsRead (Fungsi JS Inline)
-         * Didokumentasikan sesuai standar
-         */
-        function markNotificationsRead() {
-            localStorage.setItem('hasUnreadNotifications', 'false');
-            document.querySelectorAll('.notification-dot').forEach(dot => dot.classList.add('hidden'));
-        }
     </script>
-
-    <!-- SweetAlert2 & DLS Helpers (loaded with defer for optimal performance) -->
-    <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
-    <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
-
 </body>
 
 </html>

@@ -1,0 +1,85 @@
+/* Tree connector |__> matching Frontend Admin/Teacher SessionSection */
+.dls-tree-body {
+    background: rgba(248, 247, 245, 0.72);
+    padding: 0.75rem 1rem 1rem;
+    border-top: 1px solid #f0ede8;
+}
+html.dark .dls-tree-body {
+    background: rgba(20, 20, 20, 0.55);
+    border-top-color: #2e2e2e;
+}
+.dls-tree-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.dls-tree-item {
+    position: relative;
+    padding-left: 2.25rem;
+}
+@media (min-width: 640px) {
+    .dls-tree-body { padding: 1rem 1.25rem 1.25rem; }
+    .dls-tree-item { padding-left: 2.5rem; }
+}
+.dls-tree-trunk {
+    pointer-events: none;
+    position: absolute;
+    left: 0.85rem;
+    top: 0;
+    bottom: -0.75rem;
+    width: 0;
+    border-left: 2px solid #d5d1ca;
+}
+.dls-tree-branch {
+    pointer-events: none;
+    position: absolute;
+    left: 0.85rem;
+    top: 0;
+    height: 50%;
+    width: 1rem;
+    border-left: 2px solid #d5d1ca;
+    border-bottom: 2px solid #d5d1ca;
+    border-bottom-left-radius: 0.5rem;
+}
+.dls-tree-arrow {
+    pointer-events: none;
+    position: absolute;
+    left: 1.8rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 0;
+    height: 0;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    border-left: 6px solid #c5c0b8;
+}
+@media (min-width: 640px) {
+    .dls-tree-trunk, .dls-tree-branch { left: 1rem; }
+    .dls-tree-branch { width: 1.15rem; }
+    .dls-tree-arrow { left: 2.08rem; }
+}
+html.dark .dls-tree-trunk,
+html.dark .dls-tree-branch {
+    border-color: #404040;
+}
+html.dark .dls-tree-arrow {
+    border-left-color: #525252;
+}
+.dls-tree-card {
+    border-radius: 0.75rem;
+    border: 1px solid #e2dfda;
+    background: #ffffff;
+    overflow: hidden;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.dls-tree-card:hover {
+    border-color: rgba(215, 25, 32, 0.35);
+}
+html.dark .dls-tree-card {
+    border-color: #2e2e2e;
+    background: #1a1a1a;
+}
+html.dark .dls-tree-card:hover {
+    border-color: rgba(127, 29, 29, 0.7);
+}
+

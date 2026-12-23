@@ -10,14 +10,14 @@ const ROLE_ICON_MAP = {
 
 export const STATUS_STYLE_MAP = {
   // Ghost Dashed Slate (Belum dibuat, Belum dimulai, Kosong, Belum ditugaskan)
-  not_created: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-600',
-  belum_dibuat: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-600',
-  belum_ada: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-600',
-  not_started: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-600',
-  belum_mulai: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-600',
-  unassigned: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-600',
-  empty: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-600',
-  none: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-600',
+  not_created: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
+  belum_dibuat: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
+  belum_ada: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
+  not_started: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
+  belum_mulai: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
+  unassigned: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
+  empty: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
+  none: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
 
   // Sky / Indigo (Draft)
   draft: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800/60',
@@ -90,23 +90,23 @@ export const STATUS_STYLE_MAP = {
   certificate: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
 
   // Solid Cool Slate (Inactive/Nonaktif, Closed, Stopped, Hidden, Dropped, Archived, Student)
-  inactive: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  nonaktif: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  non_aktif: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  disabled: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  off: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  closed: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  ditutup: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  stopped: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  dihentikan: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  hidden: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  disembunyikan: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  dropped: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  archived: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  diarsipkan: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600',
-  student: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-  neutral: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-  default: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+  inactive: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  nonaktif: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  non_aktif: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  disabled: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  off: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  closed: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  ditutup: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  stopped: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  dihentikan: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  hidden: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  disembunyikan: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  dropped: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  archived: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  diarsipkan: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
+  student: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#b8b8b8] dark:border-[#3f3f3f]',
+  neutral: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#b8b8b8] dark:border-[#3f3f3f]',
+  default: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#b8b8b8] dark:border-[#3f3f3f]'
 };
 
 export const LABEL_MAP = {
@@ -156,24 +156,10 @@ export const LABEL_MAP = {
   document: 'Dokumen'
 };
 
-const HOLLOW_DOT_KEYS = new Set([
-  'not_created',
-  'belum_dibuat',
-  'belum_ada',
-  'not_started',
-  'belum_mulai',
-  'unassigned',
-  'empty',
-  'none'
-]);
-
-/**
- * StatusBadge Component (consistent soft semantic pill badges across all pages).
- */
+// Maps normalized status/role keys to soft semantic pill styles; roles render as icon badges by default.
 export default function StatusBadge({
   status = 'neutral',
   label,
-  dot = false,
   showRoleLabel = false,
   className = ''
 }) {
@@ -181,13 +167,13 @@ export default function StatusBadge({
   const styleClass = STATUS_STYLE_MAP[key] || STATUS_STYLE_MAP.default;
   const roleMeta = ROLE_ICON_MAP[key];
   const displayLabel = label ?? LABEL_MAP[key] ?? status;
-  const isHollow = HOLLOW_DOT_KEYS.has(key);
 
   if (roleMeta && !showRoleLabel) {
     const { Icon, title } = roleMeta;
     const tooltip = label ? String(label) : title;
     return (
       <span
+        role="img"
         title={tooltip}
         aria-label={tooltip}
         className={`inline-flex size-7 items-center justify-center rounded-lg border ${styleClass} ${className}`}
@@ -199,15 +185,8 @@ export default function StatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold leading-tight whitespace-nowrap ${styleClass} ${className}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold leading-tight whitespace-nowrap ${styleClass} ${className}`}
     >
-      {dot && (
-        <span
-          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-            isHollow ? 'border-[1.5px] border-current bg-transparent' : 'bg-current opacity-85'
-          }`}
-        />
-      )}
       <span>{displayLabel}</span>
     </span>
   );

@@ -1,4 +1,7 @@
 <?php
+/**
+ * @var mixed $stats
+ */
 $page_title = 'Notifikasi - DENSO Learning';
 $header_title = 'Notifikasi';
 $active_tab = 'notifikasi';
@@ -8,7 +11,8 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
 <html lang="id">
 <head>
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
-    <script src="assets/js/DX_LMS_M_Notifications_Client.js?v=20261215" defer></script>
+    <script src="assets/js/notifications/DX_LMS_M_Notifications_View.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/notifications/DX_LMS_M_Notifications_View.js') ?>" defer></script>
+    <script src="assets/js/DX_LMS_M_Notifications_Client.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Notifications_Client.js') ?>" defer></script>
 </head>
 <body class="dls-app-shell min-h-screen bg-surface text-on-surface antialiased">
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Header.php'; ?>
@@ -21,15 +25,17 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
             $topbar_show_search = false;
             include APP_ROOT . '/includes/components/DX_LMS_M_Workspace_Topbar.php';
             ?>
-            <div class="lg:hidden">
-                <?php
-                $page_eyebrow = '';
-                $page_title_heading = 'Notifikasi';
-                $page_description = 'Pengumuman, publikasi nilai, dan pembaruan pembelajaran Anda.';
-                $page_actions_html = '<span class="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#FEF2F2] px-3.5 text-xs font-semibold text-[#DC2626] dark:bg-red-950/50 dark:text-red-300"><span class="fd-mono mr-1 font-bold" data-notification-unread-count>' . $notif_count . '</span> belum dibaca</span>';
-                include APP_ROOT . '/includes/components/DX_LMS_M_Page_Header.php';
-                ?>
-            </div>
+            <!-- Clean Flat Header Row (Hidden H2 on mobile to avoid duplication) -->
+            <section class="hidden lg:flex flex-wrap items-end justify-between gap-2">
+                <div>
+                    <h2 class="text-xl font-bold tracking-tight text-[#25292e] dark:text-slate-100">Notifikasi</h2>
+                    <p class="mt-0.5 text-sm text-[#666d75] dark:text-slate-400">Pengumuman, publikasi nilai, dan pembaruan pembelajaran Anda.</p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-3 py-1.5 text-xs font-semibold text-[#25292e] dark:text-slate-200">
+                    <span class="size-2 rounded-full bg-[#d71920]"></span>
+                    <span class="tabular-nums" data-notification-unread-count><?= $notif_count ?></span> belum dibaca
+                </span>
+            </section>
 
             <!-- Control Bar Card -->
             <section class="w-full max-w-none rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs sm:p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -74,7 +80,7 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
                             type="button"
                             id="notificationClearAll"
                             data-dls-action-ignore="true"
-                            class="inline-flex h-[42px] flex-1 sm:flex-initial shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-red-200 bg-red-50/70 px-3.5 text-xs font-bold text-[#DC2626] transition hover:bg-red-100/80 disabled:cursor-not-allowed disabled:opacity-45 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70">
+                            class="inline-flex h-[42px] flex-1 sm:flex-initial shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-red-200 bg-red-50/70 px-3.5 text-xs font-bold text-[#d71920] transition hover:bg-red-100/80 disabled:cursor-not-allowed disabled:opacity-45 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70">
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
                             <span>Hapus Riwayat</span>
                         </button>
@@ -83,7 +89,7 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
 
                 <!-- Category Filter Pills -->
                 <div class="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-                    <div class="max-w-full overflow-x-auto overscroll-x-contain hide-scrollbar" role="region" aria-label="Kategori notifikasi" tabindex="0">
+                    <div class="max-w-full overflow-x-auto overscroll-x-contain hide-scrollbar" role="region" aria-label="Kategori notifikasi">
                         <div data-dls-action-ignore="true" class="flex w-max min-w-full gap-1.5 rounded-xl bg-slate-100/90 p-1 dark:bg-slate-800/80" role="tablist" aria-label="Filter kategori">
                             <?php foreach ([
                                 'all' => 'Semua', 'unread' => 'Belum Dibaca', 'important' => 'Penting',
@@ -102,9 +108,9 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
             <!-- Summary & Expand/Collapse All Bar -->
             <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
                 <div class="flex flex-wrap items-center gap-2">
-                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400" id="notificationResultCount" aria-live="polite">Memuat notifikasi...</p>
-                    <span class="hidden lg:inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-[#DC2626] dark:bg-red-950/50 dark:text-red-300">
-                        <span class="size-1.5 rounded-full bg-[#DC2626]"></span>
+                    <p class="text-xs font-medium text-slate-600 dark:text-slate-300" id="notificationResultCount" aria-live="polite">Memuat notifikasi...</p>
+                    <span class="hidden lg:inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-[#d71920] dark:bg-red-950/50 dark:text-red-300">
+                        <span class="size-1.5 rounded-full bg-[#d71920]"></span>
                         <span class="fd-mono" data-notification-unread-count><?= $notif_count ?></span> belum dibaca
                     </span>
                 </div>
@@ -147,6 +153,7 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
             var box = document.createElement('div');
             box.className = 'dls-workspace-search-dropdown hidden';
             box.setAttribute('role', 'listbox');
+            box.setAttribute('aria-label', 'Saran pencarian');
             wrap.appendChild(box);
 
             function render() {

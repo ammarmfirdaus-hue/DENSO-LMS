@@ -3,6 +3,7 @@ const env = require('../config/env');
 
 let pool;
 
+// Lazily initializes the shared MySQL pool used for quizzes against the Student database.
 function getQuizStore() {
   // Support passwordless local MySQL development; config/env.js requires a
   // strong Student database password for production deployments.

@@ -1,31 +1,14 @@
 import { useRef, useState } from 'react';
-import {
-  ArrowDown,
-  ArrowUp,
-  Download,
-  Edit3,
-  FileSpreadsheet,
-  FileText,
-  ListChecks,
-  Plus,
-  Trash2,
-  Upload
-} from 'lucide-react';
+import { Download, FileSpreadsheet, Plus, Upload } from 'lucide-react';
 import { API_BASE } from '../../api/client';
-import ProgressiveImage from '../../components/ProgressiveImage';
 import QuestionFormModal from './QuestionFormModal';
+import QuestionListTable from './post-test-editor/QuestionListTable';
 import showAlert from '../../utils/alert';
 import {
   downloadQuizTemplateXlsx,
   exportQuizQuestionsXlsx,
   parseAndValidateQuizImportFile
 } from './quiz-excel';
-
-const TYPE_META = {
-  pg: { label: 'Pilihan Ganda', Icon: ListChecks, badge: 'bg-blue-50 text-blue-700 border-blue-200' },
-  essay: { label: 'Essay / Uraian', Icon: FileText, badge: 'bg-purple-50 text-purple-700 border-purple-200' },
-  file_upload: { label: 'Upload File', Icon: Upload, badge: 'bg-amber-50 text-amber-800 border-amber-200' }
-};
 
 export function emptyPostTestQuestion() {
   return {
@@ -42,13 +25,12 @@ export function emptyPostTestQuestion() {
 export function resolveQuizImageUrl(imagePath) {
   if (!imagePath) return '';
   if (/^https?:\/\//i.test(imagePath)) return imagePath;
-  const base = String(API_BASE || '').replace(/\/+$/, '');
+  let base = String(API_BASE || '');
+  while (base.endsWith('/')) base = base.slice(0, -1);
   return `${base}${imagePath.startsWith('/') ? imagePath : `/${imagePath}`}`;
 }
 
-/**
- * Editor Quiz / Post Test: metadata ringkas + daftar soal + modal "Tambah Soal" multi-tipe (PG, Essay, Upload File).
- */
+// Reusable quiz/pretest/post-test editor supporting PG, essay, and file-upload questions plus Excel import/export.
 export default function PostTestEditor({
   value,
   onChange,
@@ -80,36 +62,49 @@ export default function PostTestEditor({
       .toFixed(2)
   );
 
-  function distributePointsEvenly() {
-    if (!questions.length) return;
-    const base = Math.floor((100 / questions.length) * 100) / 100;
-    const next = questions.map((q, idx) => {
-      if (idx === questions.length - 1) {
-        const used = Number((base * (questions.length - 1)).toFixed(2));
+  // Splits 100 points evenly across questions, putting any rounding remainder on the last item.
+  function distributeListEvenly(list = []) {
+    if (!list.length) return list;
+    const base = Math.floor((100 / list.length) * 100) / 100;
+    return list.map((q, idx) => {
+      if (idx === list.length - 1) {
+        const used = Number((base * (list.length - 1)).toFixed(2));
         return { ...q, points: Number((100 - used).toFixed(2)) };
       }
       return { ...q, points: base };
     });
-    updateField({ questions: next });
+  }
+
+  function isAllPgQuestions(list = []) {
+    return list.length > 0 && list.every((q) => (q?.questionType || q?.question_type || 'pg') === 'pg');
+  }
+
+  function distributePointsEvenly() {
+    if (!questions.length) return;
+    updateField({ questions: distributeListEvenly(questions) });
   }
 
   function updateField(patch) {
     onChange({ ...quiz, ...patch });
   }
 
+  // Re-balances points to 100 automatically when adding/removing in all-PG quizzes.
   function handleSaveQuestion(savedQuestion) {
     const next = [...(quiz.questions || [])];
-    if (editingIndex !== null && editingIndex >= 0 && editingIndex < next.length) {
+    const isAddingNew = !(editingIndex !== null && editingIndex >= 0 && editingIndex < next.length);
+    if (!isAddingNew) {
       next[editingIndex] = savedQuestion;
     } else {
       next.push(savedQuestion);
     }
-    updateField({ questions: next });
+    const finalQuestions = isAddingNew && isAllPgQuestions(next) ? distributeListEvenly(next) : next;
+    updateField({ questions: finalQuestions });
   }
 
   function removeQuestion(index) {
     const next = (quiz.questions || []).filter((_, i) => i !== index);
-    updateField({ questions: next });
+    const finalQuestions = isAllPgQuestions(next) ? distributeListEvenly(next) : next;
+    updateField({ questions: finalQuestions });
   }
 
   function moveQuestion(index, delta) {
@@ -121,6 +116,7 @@ export default function PostTestEditor({
     updateField({ questions: next });
   }
 
+  // Parses/validates XLSX or CSV imports and prompts to replace or append based on the 100-point cap.
   async function handleImportFileChange(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -131,7 +127,7 @@ export default function PostTestEditor({
       if (result.errors && result.errors.length > 0) {
         const previewErrs = result.errors.slice(0, 6).join('\n• ');
         const more = result.errors.length > 6 ? `\n...dan ${result.errors.length - 6} error lainnya.` : '';
-        showAlert.error(
+        void showAlert.error(
           `Validasi Import Gagal (${result.errors.length} Kesalahan)`,
           `Perbaiki baris berikut pada file Excel/CSV Anda:\n• ${previewErrs}${more}`
         );
@@ -139,7 +135,7 @@ export default function PostTestEditor({
       }
       const imported = result.questions || [];
       if (!imported.length) {
-        showAlert.warning('File Kosong', 'Tidak ada soal valid yang ditemukan di dalam file.');
+        void showAlert.warning('File Kosong', 'Tidak ada soal valid yang ditemukan di dalam file.');
         return;
       }
       if (questions.length > 0) {
@@ -155,10 +151,10 @@ export default function PostTestEditor({
           );
           if (replaceAll) {
             updateField({ questions: imported });
-            showAlert.success('Import Berhasil', `${imported.length} soal berhasil dimuat (Total Skor: ${result.totalPoints} / 100).`);
+            void showAlert.success('Import Berhasil', `${imported.length} soal berhasil dimuat (Total Skor: ${result.totalPoints} / 100).`);
           } else {
             updateField({ questions: [...questions, ...imported] });
-            showAlert.success('Soal Ditambahkan', `${imported.length} soal ditambahkan ke daftar (Total Skor: ${combinedTotal} / 100).`);
+            void showAlert.success('Soal Ditambahkan', `${imported.length} soal ditambahkan ke daftar (Total Skor: ${combinedTotal} / 100).`);
           }
         } else {
           const replaceAll = await showAlert.confirm(
@@ -168,15 +164,15 @@ export default function PostTestEditor({
           );
           if (replaceAll) {
             updateField({ questions: imported });
-            showAlert.success('Import Berhasil', `${imported.length} soal berhasil dimuat (Total Skor: ${result.totalPoints} / 100).`);
+            void showAlert.success('Import Berhasil', `${imported.length} soal berhasil dimuat (Total Skor: ${result.totalPoints} / 100).`);
           }
         }
       } else {
         updateField({ questions: imported });
-        showAlert.success('Import Berhasil', `${imported.length} soal berhasil diimpor (Total Skor: ${result.totalPoints} / 100).`);
+        void showAlert.success('Import Berhasil', `${imported.length} soal berhasil diimpor (Total Skor: ${result.totalPoints} / 100).`);
       }
     } catch (err) {
-      showAlert.error('Gagal Membaca File Import', err.message || 'Pastikan file menggunakan template XLSX/CSV yang valid.');
+      void showAlert.error('Gagal Membaca File Import', err.message || 'Pastikan file menggunakan template XLSX/CSV yang valid.');
     } finally {
       setImporting(false);
     }
@@ -195,28 +191,28 @@ export default function PostTestEditor({
             value={quiz.title || ''}
             onChange={(e) => updateField({ title: e.target.value })}
             placeholder={`Contoh: ${modeLabel} Evaluasi`}
-            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-on-surface-variant">
+          <label htmlFor="posttesteditor-f214" className="mb-1 block text-xs font-semibold text-on-surface-variant">
             KKM / Passing Score (0–100)
           </label>
-          <input
+          <input id="posttesteditor-f214"
             type="number"
             min="0"
             max="100"
             disabled={disabled}
             value={quiz.passingScore ?? 75}
             onChange={(e) => updateField({ passingScore: Number(e.target.value) })}
-            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-on-surface-variant">
+          <label htmlFor="posttesteditor-f228" className="mb-1 block text-xs font-semibold text-on-surface-variant">
             Maks. Peringatan Pelanggaran (0–20)
           </label>
-          <input
+          <input id="posttesteditor-f228"
             type="number"
             min="0"
             max="20"
@@ -244,7 +240,7 @@ export default function PostTestEditor({
                 updateField({ maxTabViolations: normalized });
               }
             }}
-            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
           />
           <p className="mt-1 text-[11px] leading-tight text-muted">
             {Number(quiz.maxTabViolations === '' ? 3 : (quiz.maxTabViolations ?? 3)) > 0
@@ -253,14 +249,14 @@ export default function PostTestEditor({
           </p>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-on-surface-variant">
+          <label htmlFor="posttesteditor-f268" className="mb-1 block text-xs font-semibold text-on-surface-variant">
             Status
           </label>
-          <select
+          <select id="posttesteditor-f268"
             disabled={disabled}
             value={quiz.status || 'published'}
             onChange={(e) => updateField({ status: e.target.value })}
-            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
           >
             <option value="published">Siap Dikerjakan (Published)</option>
             <option value="draft">Draft</option>
@@ -278,7 +274,7 @@ export default function PostTestEditor({
           value={quiz.description || ''}
           onChange={(e) => updateField({ description: e.target.value })}
           placeholder={`Petunjuk pengerjaan ${modeLabel.toLowerCase()}...`}
-          className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
         />
       </div>
 
@@ -310,7 +306,7 @@ export default function PostTestEditor({
                 <button
                   type="button"
                   onClick={() => downloadQuizTemplateXlsx(modeLabel)}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-slate-700 dark:bg-slate-900"
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
                   title="Unduh template Excel (.xlsx) siap isi beserta contoh soal PG, Essay, dan Upload File"
                 >
                   <FileSpreadsheet className="size-3.5 text-emerald-600" />
@@ -320,7 +316,7 @@ export default function PostTestEditor({
                   type="button"
                   disabled={importing}
                   onClick={() => importInputRef.current?.click()}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary disabled:opacity-50 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
                   title="Import soal dari file Excel (.xlsx) atau CSV (.csv)"
                 >
                   <Upload className="size-3.5 text-blue-600" />
@@ -339,7 +335,7 @@ export default function PostTestEditor({
               <button
                 type="button"
                 onClick={() => exportQuizQuestionsXlsx(questions, modeLabel, quiz.title)}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-slate-700 dark:bg-slate-900"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
                 title="Export seluruh daftar soal ke Excel (.xlsx)"
               >
                 <Download className="size-3.5 text-primary" />
@@ -350,7 +346,7 @@ export default function PostTestEditor({
               <button
                 type="button"
                 onClick={distributePointsEvenly}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-slate-700 dark:bg-slate-900"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
               >
                 Bagi Rata 100
               </button>
@@ -371,130 +367,15 @@ export default function PostTestEditor({
           </div>
         </div>
 
-        {questions.length ? (
-          <div className="overflow-x-auto rounded-xl border border-outline/70 bg-surface-lowest shadow-2xs dark:border-slate-700 dark:bg-slate-900">
-            <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="bg-slate-900 text-[11px] font-bold uppercase tracking-wider text-white dark:bg-slate-950">
-                  <th className="w-12 px-3.5 py-3 text-center">No</th>
-                  <th className="w-36 px-3.5 py-3">Tipe Soal</th>
-                  <th className="px-3.5 py-3">Pertanyaan &amp; Kunci / Acuan</th>
-                  <th className="w-28 px-3.5 py-3 text-center">Skor</th>
-                  <th className="w-36 px-3.5 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline/40 dark:divide-slate-800">
-                {questions.map((q, qIdx) => {
-                  const qType = q.questionType || q.question_type || 'pg';
-                  const meta = TYPE_META[qType] || TYPE_META.pg;
-                  const Icon = meta.Icon;
-                  const imgUrl = resolveQuizImageUrl(q.imagePath ?? q.image_path);
-                  const correctLetter = String.fromCharCode(65 + Number(q.correctOption ?? q.correct_option ?? 0));
-                  return (
-                    <tr
-                      key={qIdx}
-                      className="align-top transition-colors hover:bg-surface-low/60 dark:hover:bg-slate-800/40"
-                    >
-                      <td className="px-3.5 py-3.5 text-center">
-                        <span className="inline-grid size-7 place-items-center rounded-lg bg-primary/10 font-mono text-xs font-bold text-primary">
-                          {qIdx + 1}
-                        </span>
-                      </td>
-                      <td className="px-3.5 py-3.5">
-                        <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badge}`}>
-                          <Icon className="size-3" />
-                          {meta.label}
-                        </span>
-                      </td>
-                      <td className="px-3.5 py-3.5">
-                        <p className="font-semibold leading-snug text-on-surface">{q.text}</p>
-                        {imgUrl && (
-                          <div className="mt-2 h-20 w-32 overflow-hidden rounded-md border border-outline/50">
-                            <ProgressiveImage
-                              src={imgUrl}
-                              alt={`Gambar soal ${qIdx + 1}`}
-                              className="h-full w-full object-contain"
-                            />
-                          </div>
-                        )}
-                        {qType === 'pg' && (
-                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-                            <span className="rounded bg-surface-low px-2 py-0.5 font-medium dark:bg-slate-800">
-                              {(q.options || []).length} opsi
-                            </span>
-                            <span className="rounded bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                              Kunci: {correctLetter}
-                            </span>
-                          </div>
-                        )}
-                        {qType !== 'pg' && (q.answerKey || q.answer_key) && (
-                          <p className="mt-1.5 line-clamp-2 text-xs text-muted">
-                            <strong className="text-on-surface-variant">Acuan:</strong> {q.answerKey || q.answer_key}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-3.5 py-3.5 text-center">
-                        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                          {Number(q.points ?? 10)} poin
-                        </span>
-                      </td>
-                      <td className="px-3.5 py-3.5">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            disabled={disabled || qIdx === 0}
-                            onClick={() => moveQuestion(qIdx, -1)}
-                            title="Naikkan urutan"
-                            className="rounded-md p-1.5 text-muted hover:bg-surface-low hover:text-on-surface disabled:opacity-30"
-                          >
-                            <ArrowUp className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={disabled || qIdx === questions.length - 1}
-                            onClick={() => moveQuestion(qIdx, 1)}
-                            title="Turunkan urutan"
-                            className="rounded-md p-1.5 text-muted hover:bg-surface-low hover:text-on-surface disabled:opacity-30"
-                          >
-                            <ArrowDown className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => {
-                              setEditingIndex(qIdx);
-                              setModalOpen(true);
-                            }}
-                            title="Edit soal"
-                            className="rounded-md p-1.5 text-blue-600 hover:bg-blue-50 disabled:opacity-30 dark:text-blue-400 dark:hover:bg-blue-950/40"
-                          >
-                            <Edit3 className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => removeQuestion(qIdx)}
-                            title="Hapus soal"
-                            className="rounded-md p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-30 dark:text-red-400 dark:hover:bg-red-950/40"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="rounded-xl border border-dashed border-outline/60 bg-surface-low/30 p-6 text-center dark:border-slate-700">
-            <p className="text-sm font-semibold text-on-surface">Belum ada soal {modeLabel}</p>
-            <p className="mt-1 text-xs text-muted">
-              Klik tombol <strong>Tambah Soal</strong> di atas untuk menambahkan soal Pilihan Ganda, Essay, atau Upload File.
-            </p>
-          </div>
-        )}
+        <QuestionListTable
+          questions={questions}
+          modeLabel={modeLabel}
+          disabled={disabled}
+          resolveQuizImageUrl={resolveQuizImageUrl}
+          onMoveQuestion={moveQuestion}
+          onEditQuestion={(qIdx) => { setEditingIndex(qIdx); setModalOpen(true); }}
+          onRemoveQuestion={removeQuestion}
+        />
       </div>
 
       <QuestionFormModal

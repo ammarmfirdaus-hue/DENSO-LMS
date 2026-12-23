@@ -7,6 +7,7 @@ import {
 } from '../pwa/installPrompt';
 import './PwaInstallPrompt.css';
 
+// Focus-trapped modal prompting PWA installation (native action on Chromium, step-by-step guide on iOS).
 export default function PwaInstallPrompt() {
   const [promptState, setPromptState] = useState(getInstallPromptState);
   const dialogRef = useRef(null);
@@ -54,6 +55,7 @@ export default function PwaInstallPrompt() {
 
   return (
     <div
+      role="presentation"
       className="dls-pwa-backdrop"
       onMouseDown={(event) => { if (event.target === event.currentTarget) closePrompt(); }}
     >

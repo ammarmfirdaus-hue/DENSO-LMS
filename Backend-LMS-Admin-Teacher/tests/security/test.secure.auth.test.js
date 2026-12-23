@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const test = require('node:test');
+const { test, afterAll, beforeAll } = require('@jest/globals');
 const jwt = require('jsonwebtoken');
 const { invokeMiddleware } = require('../helpers/security-test-helpers');
 const env = require('../../src/config/env');
@@ -31,7 +31,7 @@ test('accepts a correctly signed token and attaches its claims', () => {
   assert.equal(res.statusCode, 200);
 });
 
-test('rejects tampered, expired, incorrectly scoped, and weak-algorithm tokens', async t => {
+test('rejects tampered, expired, incorrectly scoped, and weak-algorithm tokens', async () => {
   const valid = signedToken();
   const [header, payload, signature] = valid.split('.');
   const tampered = `${header}.${Buffer.from(JSON.stringify({ sub: 'attacker', role: 'admin' })).toString('base64url')}.${signature}`;
@@ -46,12 +46,12 @@ test('rejects tampered, expired, incorrectly scoped, and weak-algorithm tokens',
   ];
 
   for (const [name, token] of cases) {
-    await t.test(name, () => {
+    await (async () => {
       const { res, nextCalled } = invokeMiddleware(authenticate, bearer(token));
       assert.equal(nextCalled, false);
       assert.equal(res.statusCode, 401);
       assert.equal(res.body.error.code, 'INVALID_TOKEN');
-    });
+    })();
   }
 });
 

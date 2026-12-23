@@ -7,12 +7,14 @@ import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
 import showAlert from '../../utils/alert';
 
+// Falls back to the current hostname on port 3001 when API_BASE is a relative proxy path.
 function editableApiBase() {
   return API_BASE.startsWith('/')
     ? `${window.location.protocol}//${window.location.hostname}:3001/api/v1`
     : API_BASE;
 }
 
+// Admin settings page for shared backend API base URL and manual MySQL student sync triggers.
 export default function ApiSettingsPage() {
   const [apiBaseUrl, setApiBaseUrl] = useState('');
   const [sync, setSync] = useState(null);
@@ -23,6 +25,7 @@ export default function ApiSettingsPage() {
   const [error, setError] = useState('');
 
   async function load() {
+    setLoading(true);
     try {
       const config = await api('/settings/api');
       setApiBaseUrl(config.apiBaseUrl || editableApiBase());
@@ -30,14 +33,15 @@ export default function ApiSettingsPage() {
       setError('');
     } catch (loadError) {
       setError(loadError.message);
-      showAlert.error('Gagal Memuat Pengaturan API', loadError.message);
+      void showAlert.error('Gagal Memuat Pengaturan API', loadError.message);
     } finally {
       setLoading(false);
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void load(); }, []);
 
+  // Probes the backend /health endpoint directly with a 7s timeout before saving.
   async function testApi() {
     setMessage('');
     setError('');
@@ -50,15 +54,16 @@ export default function ApiSettingsPage() {
       if (result.status !== 'ok') throw new Error('Backend merespons tetapi status health tidak valid.');
       const msg = `Backend terhubung dengan baik di ${origin}`;
       setMessage(msg);
-      showAlert.success('Koneksi Berhasil', msg);
+      void showAlert.success('Koneksi Berhasil', msg);
     } catch (testError) {
       const errMsg =
         testError.message || 'Tidak dapat menghubungi backend. Periksa URL dan izin CORS.';
       setError(errMsg);
-      showAlert.error('Koneksi Backend Gagal', errMsg);
+      void showAlert.error('Koneksi Backend Gagal', errMsg);
     }
   }
 
+  // Saves the URL to SQL Server and reloads so all clients pick up the new API_BASE.
   async function save(event) {
     event.preventDefault();
     setSaving(true);
@@ -74,12 +79,13 @@ export default function ApiSettingsPage() {
       window.location.reload();
     } catch (saveError) {
       setError(saveError.message);
-      showAlert.error('Gagal Menyimpan Pengaturan API', saveError.message);
+      void showAlert.error('Gagal Menyimpan Pengaturan API', saveError.message);
     } finally {
       setSaving(false);
     }
   }
 
+  // Triggers an on-demand SQL Server <-> MySQL sync and refreshes worker status.
   async function syncStudent() {
     setSyncing(true);
     setError('');
@@ -88,11 +94,11 @@ export default function ApiSettingsPage() {
       await api('/settings/api/student-sync', { method: 'POST', body: '{}' });
       const syncMsg = 'Sinkronisasi data Student berhasil dijalankan.';
       setMessage(syncMsg);
-      showAlert.success('Sinkronisasi Berhasil', syncMsg);
+      void showAlert.success('Sinkronisasi Berhasil', syncMsg);
       await load();
     } catch (syncError) {
       setError(syncError.message);
-      showAlert.error('Sinkronisasi Gagal', syncError.message);
+      void showAlert.error('Sinkronisasi Gagal', syncError.message);
       await load();
     } finally {
       setSyncing(false);
@@ -103,20 +109,22 @@ export default function ApiSettingsPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="ADMINISTRASI & INTEGRASI"
-        title="Atur API"
+        title="Integrasi API"
         description="Kelola alamat Backend LMS bersama untuk portal Admin & Teacher serta aplikasi Native Student, serta jalankan sinkronisasi database."
+        onRefresh={load}
+        refreshing={loading}
       />
 
       {error && (
         <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
       {message && (
         <div role="status" className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{message}</span>
         </div>
       )}
@@ -127,11 +135,11 @@ export default function ApiSettingsPage() {
           subtitle="URL ini disimpan terpusat di SQL Server agar seluruh klien memakai endpoint yang konsisten."
           action={
             <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
-              <Server className="h-4 w-4" aria-hidden="true" />
+              <Server className="size-4" aria-hidden="true" />
             </span>
           }
         >
-          <form onSubmit={save} data-no-persist="true" className="space-y-4">
+          <form onSubmit={save} data-no-persist="true" className="flex h-full flex-col gap-4">
             <label className="block text-sm font-semibold text-on-surface">
               URL API Backend
               <input
@@ -142,20 +150,20 @@ export default function ApiSettingsPage() {
                 onChange={event => setApiBaseUrl(event.target.value)}
                 placeholder="https://lms.example.com/api/v1"
                 disabled={loading || saving}
-                className="mt-1.5 h-10 w-full rounded-md border border-outline bg-white px-3 font-mono text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="mt-1.5 h-10 w-full rounded-md border border-outline bg-white px-3 font-mono text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
               />
             </label>
 
             <p className="text-xs leading-relaxed text-muted">
-              Contoh lokal: <code className="rounded bg-surface-low px-1.5 py-0.5 font-mono">http://127.0.0.1:3001/api/v1</code>.
+              Contoh lokal: <code className="rounded bg-surface-low px-1.5 py-0.5 font-mono">http://127.0.0.1:3001/api/v1</code>.{' '}
               Pastikan domain tersebut mendukung CORS serta cookie SSO untuk browser pengguna.
             </p>
 
-            <div className="flex flex-wrap gap-2.5 pt-2">
+            <div className="mt-auto flex flex-wrap gap-2.5 border-t border-outline pt-4">
               <Button
                 variant="secondary"
                 disabled={loading || saving || !apiBaseUrl}
-                icon={<Cable className="h-4 w-4" />}
+                icon={<Cable className="size-4" />}
                 onClick={testApi}
               >
                 Uji Koneksi
@@ -164,7 +172,7 @@ export default function ApiSettingsPage() {
                 type="submit"
                 loading={saving}
                 disabled={loading || !apiBaseUrl}
-                icon={<Save className="h-4 w-4" />}
+                icon={<Save className="size-4" />}
               >
                 {saving ? 'Menyimpan...' : 'Simpan API'}
               </Button>
@@ -179,7 +187,6 @@ export default function ApiSettingsPage() {
             <StatusBadge
               status={sync?.running ? 'active' : 'inactive'}
               label={sync?.running ? (sync.inFlight ? 'Sedang Sinkron' : 'Worker Aktif') : 'Nonaktif'}
-              dot
             />
           }
         >
@@ -216,7 +223,7 @@ export default function ApiSettingsPage() {
             <Button
               loading={syncing}
               disabled={loading || !sync?.configured}
-              icon={<RefreshCw className="h-4 w-4" />}
+              icon={<RefreshCw className="size-4" />}
               onClick={syncStudent}
             >
               {syncing ? 'Menyinkronkan...' : 'Sinkronkan Sekarang'}

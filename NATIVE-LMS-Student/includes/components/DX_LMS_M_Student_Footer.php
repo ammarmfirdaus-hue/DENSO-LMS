@@ -1,358 +1,195 @@
 <?php
 /**
- * Komponen Footer Bersama — Portal Siswa (DLS Student Portal).
- *
- * Menampilkan identitas resmi PT DENSO INDONESIA, navigasi modul pembelajaran,
- * kontak layanan helpdesk, serta widget Peta Lokasi Pengguna yang simpel, kompak & profesional.
- * Menggunakan gaya lms-card yang konsisten dengan seluruh kartu di dashboard siswa.
+ * Footer Resmi Student Portal — Menyamai struktur Footer Admin DENSO
+ * (PT DENSO MANUFACTURING INDONESIA + Navigasi + Bantuan + Live Chat + Peta Lokasi).
+ 
+ * @var string $base_path
  */
-
 $footer_base_path = (string) ($base_path ?? '');
 $current_year = date('Y');
 ?>
-<footer id="dlsStudentFooter" class="lms-card dls-student-footer mt-auto mb-2 p-5 sm:p-7 transition-colors" role="contentinfo">
-    <style>
-        .dls-student-footer {
-            width: 100%;
-            box-sizing: border-box;
-            margin-top: auto !important;
-            flex-shrink: 0;
-        }
-        #dlsStudentFooterSpacer {
-            flex: 1 0 28px;
-            min-height: 28px;
-            width: 100%;
-            pointer-events: none;
-        }
-        .dls-footer-grid {
-            display: grid;
-            grid-template-columns: 1.3fr 0.9fr 0.9fr 1.5fr;
-            gap: 24px;
-            align-items: start;
-        }
-        @media (max-width: 1100px) {
-            .dls-footer-grid {
-                grid-template-columns: 1fr 1fr;
-                gap: 24px;
-            }
-        }
-        @media (max-width: 640px) {
-            .dls-footer-grid {
-                grid-template-columns: 1fr;
-                gap: 20px;
-            }
-        }
-        .dls-footer-title {
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #181824;
-            margin-bottom: 12px;
-        }
-        html.dark .dls-footer-title {
-            color: #F1F5F9;
-        }
-        .dls-footer-links {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        .dls-footer-links a {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            font-size: 12.5px;
-            color: #64748B;
-            text-decoration: none;
-            transition: color 0.16s ease, transform 0.16s ease;
-        }
-        .dls-footer-links a:hover {
-            color: #DC2626;
-            transform: translateX(2px);
-        }
-        html.dark .dls-footer-links a {
-            color: #94A3B8;
-        }
-        html.dark .dls-footer-links a:hover {
-            color: #EF4444;
-        }
-        .dls-footer-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 11px;
-            background: #F8FAFC;
-            border: 1px solid rgba(15, 23, 42, 0.08);
-            border-radius: 8px;
-            font-size: 11.5px;
-            font-weight: 500;
-            color: #475569;
-            text-decoration: none;
-        }
-        html.dark .dls-footer-badge {
-            background: rgba(255, 255, 255, 0.04);
-            border-color: rgba(255, 255, 255, 0.08);
-            color: #CBD5E1;
-        }
-    </style>
+<footer id="dlsStudentFooter"
+        class="mt-24 sm:mt-32 lg:mt-40 w-full rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 sm:p-6 transition-colors"
+        style="margin-top: clamp(5rem, 10vw, 9rem);"
+        role="contentinfo">
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.85fr_0.95fr_1.45fr] items-start">
 
-    <div class="dls-footer-grid">
-        <!-- Kolom 1: Profil Perusahaan DENSO -->
-        <div class="dls-footer-col-brand space-y-3">
+        <!-- Kolom 1: Identitas DENSO -->
+        <div class="space-y-3">
             <div class="flex items-center gap-2.5">
-                <img src="<?= htmlspecialchars($footer_base_path . 'assets/img/icon/denso-vector-logo.png', ENT_QUOTES, 'UTF-8') ?>" alt="Logo DENSO" class="w-8 h-8 object-contain shrink-0 dark:hidden">
-                <img src="<?= htmlspecialchars($footer_base_path . 'assets/img/icon/denso-vector-logo-dark.png', ENT_QUOTES, 'UTF-8') ?>" alt="Logo DENSO" class="w-8 h-8 object-contain shrink-0 hidden dark:block">
+                <img src="<?= htmlspecialchars($footer_base_path . 'assets/img/icon/denso-vector-logo.png', ENT_QUOTES, 'UTF-8') ?>"
+                     alt="Logo DENSO" width="32" height="32" class="size-8 shrink-0 object-contain dark:hidden">
+                <img src="<?= htmlspecialchars($footer_base_path . 'assets/img/icon/denso-vector-logo-dark.png', ENT_QUOTES, 'UTF-8') ?>"
+                     alt="Logo DENSO" width="32" height="32" class="hidden size-8 shrink-0 object-contain dark:block">
                 <div>
-                    <span class="block font-bold text-[14.5px] tracking-tight text-[#181824] dark:text-white leading-tight">DENSO Learning Management</span>
-                    <span class="block text-[10.5px] font-semibold text-[#DC2626] uppercase tracking-wider">PT DENSO INDONESIA</span>
+                    <span class="block text-[14px] font-bold leading-tight text-[#25292e] dark:text-white">DENSO Learning Management</span>
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-[#d71920]">PT DENSO MANUFACTURING INDONESIA</span>
                 </div>
             </div>
 
-            <p class="text-[12px] leading-relaxed text-[#64748B] dark:text-[#94A3B8] max-w-sm">
+            <p class="max-w-sm text-[12px] leading-relaxed text-[#666d75] dark:text-slate-400">
                 Platform pembelajaran dan pelatihan digital mandiri karyawan untuk mendukung keunggulan operasional, keselamatan kerja (K3), dan inovasi berkelanjutan.
             </p>
 
-            <div class="pt-1 space-y-2">
-                <div class="dls-footer-badge">
-                    <span class="material-symbols-outlined text-[15px] text-[#DC2626]">support_agent</span>
+            <div class="space-y-2 pt-0.5">
+                <div class="inline-flex items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] px-2.5 py-1 text-[11.5px] font-medium text-[#25292e] dark:text-slate-200">
+                    <span class="material-symbols-outlined text-[15px] text-[#d71920]" aria-hidden="true">support_agent</span>
                     <span>Helpdesk: 07:30 – 16:30 WIB</span>
                 </div>
-                <div class="flex flex-wrap items-center gap-3 text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-[#666d75] dark:text-slate-400">
                     <span class="inline-flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[13px]">call</span>
+                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">call</span>
                         <span>(021) 651-2279</span>
                     </span>
-                    <span class="inline-flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[13px]">mail</span>
+                    <a href="mailto:lms-support@denso.co.id" class="inline-flex items-center gap-1 hover:text-[#d71920]">
+                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">mail</span>
                         <span>lms-support@denso.co.id</span>
-                    </span>
+                    </a>
                 </div>
             </div>
         </div>
 
-        <!-- Kolom 2: Navigasi Pembelajaran -->
+        <!-- Kolom 2: Navigasi -->
         <div>
-            <h4 class="dls-footer-title">Navigasi</h4>
-            <ul class="dls-footer-links">
+            <h2 class="mb-3 text-[11px] font-bold uppercase tracking-[0.06em] text-[#25292e] dark:text-slate-100">Navigasi</h2>
+            <ul class="m-0 flex list-none flex-col gap-2 p-0 text-[12.5px] text-[#666d75] dark:text-slate-400">
                 <li>
-                    <a href="?route=/student">
-                        <span class="material-symbols-outlined text-[15px]">home</span>
-                        <span>Beranda Belajar</span>
+                    <a href="?route=/student" class="inline-flex items-center gap-2 transition hover:text-[#d71920]">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">home</span>
+                        <span>Home</span>
                     </a>
                 </li>
                 <li>
-                    <a href="?route=/student/courses">
-                        <span class="material-symbols-outlined text-[15px]">school</span>
+                    <a href="?route=/student/courses" class="inline-flex items-center gap-2 transition hover:text-[#d71920]">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">menu_book</span>
+                        <span>My Courses</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="?route=/student/catalog" class="inline-flex items-center gap-2 transition hover:text-[#d71920]">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">explore</span>
                         <span>Katalog Course</span>
                     </a>
                 </li>
                 <li>
-                    <a href="?route=/student/nilai">
-                        <span class="material-symbols-outlined text-[15px]">grade</span>
-                        <span>Capaian &amp; Nilai</span>
+                    <a href="?route=/student/nilai" class="inline-flex items-center gap-2 transition hover:text-[#d71920]">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">workspace_premium</span>
+                        <span>Nilai Saya</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Kolom 3: Bantuan -->
+        <div>
+            <h2 class="mb-3 text-[11px] font-bold uppercase tracking-[0.06em] text-[#25292e] dark:text-slate-100">Bantuan</h2>
+            <ul class="m-0 flex list-none flex-col gap-2 p-0 text-[12.5px] text-[#666d75] dark:text-slate-400">
+                <li>
+                    <a href="?route=/student/profil/bantuan" class="inline-flex items-center gap-2 transition hover:text-[#d71920]">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">help</span>
+                        <span>Panduan Pengguna</span>
                     </a>
                 </li>
                 <li>
-                    <a href="?route=/student/riwayat">
-                        <span class="material-symbols-outlined text-[15px]">history</span>
+                    <button type="button"
+                            data-open-support-chat="true"
+                            onclick="if(window.openStudentSupportChat){window.openStudentSupportChat();}else{var b=document.getElementById('dlsSupportToggleBtn');if(b)b.click();}"
+                            class="inline-flex cursor-pointer items-center gap-2 bg-transparent p-0 text-left text-[12.5px] text-[#666d75] dark:text-slate-400 transition hover:text-[#d71920]">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chat</span>
+                        <span>Live Chat Help</span>
+                    </button>
+                </li>
+                <li>
+                    <a href="?route=/student/riwayat" class="inline-flex items-center gap-2 transition hover:text-[#d71920]">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">history</span>
                         <span>Riwayat &amp; Sertifikat</span>
                     </a>
                 </li>
-            </ul>
-        </div>
-
-        <!-- Kolom 3: Dukungan & Akun -->
-        <div>
-            <h4 class="dls-footer-title">Bantuan</h4>
-            <ul class="dls-footer-links">
                 <li>
-                    <a href="?route=/student/profil/bantuan">
-                        <span class="material-symbols-outlined text-[15px]">help</span>
-                        <span>Panduan Siswa</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="?route=/student/notifikasi">
-                        <span class="material-symbols-outlined text-[15px]">notifications</span>
-                        <span>Pusat Notifikasi</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="?route=/student/profil/pengaturan">
-                        <span class="material-symbols-outlined text-[15px]">manage_accounts</span>
-                        <span>Pengaturan Akun</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="javascript:void(0)" onclick="window.dlsOpenSupportChat && window.dlsOpenSupportChat()">
-                        <span class="material-symbols-outlined text-[15px]">chat</span>
-                        <span>Hubungi Admin</span>
+                    <a href="?route=/student/profil" class="inline-flex items-center gap-2 transition hover:text-[#d71920]">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+                        <span>Profil &amp; Akun</span>
                     </a>
                 </li>
             </ul>
         </div>
 
-        <!-- Kolom 4: Peta Lokasi Pengguna (Kompak & Simpel) -->
-        <div class="dls-footer-col-map">
-            <div class="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900/40">
-                <div class="flex items-center justify-between pb-2 text-xs">
-                    <span class="flex items-center gap-1.5 font-semibold text-[#181824] dark:text-slate-200">
-                        <span class="material-symbols-outlined text-[16px] text-[#DC2626]">location_on</span>
-                        <span id="dlsStudentMapLabel">Peta Lokasi</span>
-                    </span>
-                    <div class="flex items-center gap-1.5">
-                        <button
-                            type="button"
-                            onclick="window.dlsDetectStudentLocation && window.dlsDetectStudentLocation()"
-                            class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-[#DC2626] hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
-                            title="Lacak ulang lokasi saya"
-                        >
-                            <span class="material-symbols-outlined text-[13px]">my_location</span>
-                            <span id="dlsStudentMapDetectBtn">Lacak Saya</span>
-                        </button>
-                        <a
-                            id="dlsStudentMapDirect"
-                            href="https://www.google.com/maps"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="dls-map-ctrl-btn inline-flex size-6 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white transition"
-                            title="Buka di Google Maps"
-                        >
-                            <span class="material-symbols-outlined text-[15px]">open_in_new</span>
-                        </a>
-                    </div>
-                </div>
+        <!-- Kolom 4: Lokasi Anda Saat Ini -->
+        <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] p-3">
+            <div class="mb-2 flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#25292e] dark:text-slate-100">
+                    <span class="material-symbols-outlined text-[16px] text-[#d71920]" aria-hidden="true">location_on</span>
+                    <span>Lokasi Anda Saat Ini</span>
+                </span>
+                <button type="button"
+                        id="dlsStudentLocateBtn"
+                        onclick="window.dlsStudentDetectLocation && window.dlsStudentDetectLocation()"
+                        class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-2 py-0.5 text-[10.5px] font-semibold text-[#173e67] dark:text-blue-400 transition hover:border-[#d71920] hover:text-[#d71920]">
+                    <span class="material-symbols-outlined text-[13px]" aria-hidden="true">my_location</span>
+                    <span>Lacak Saya</span>
+                </button>
+            </div>
 
-                <!-- Viewport Peta Kompak (Tinggi 176px) -->
-                <div class="relative h-44 w-full overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800">
-                    <iframe
-                        id="dlsStudentMapIframe"
-                        src="https://maps.google.com/maps?q=-6.2088,106.8456&hl=id&z=14&ie=UTF8&iwloc=&output=embed"
-                        title="Peta Lokasi Pengguna"
-                        class="h-full w-full border-0"
-                        loading="lazy"
-                        referrerpolicy="no-referrer-when-downgrade"
-                    ></iframe>
-                </div>
+            <div class="relative overflow-hidden rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#e8eef5] dark:bg-[#242424]" style="height:176px;">
+                <iframe
+                    id="dlsStudentMapIframe"
+                    title="Peta Lokasi Anda"
+                    loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade"
+                    src="https://maps.google.com/maps?q=-6.2088,106.8456&amp;hl=id&amp;z=14&amp;ie=UTF8&amp;iwloc=&amp;output=embed"
+                    class="h-full w-full border-0"></iframe>
+            </div>
 
-                <div class="mt-2 flex items-center justify-between text-[10.5px] text-[#64748B] dark:text-[#94A3B8]">
-                    <span id="dlsStudentMapStatus" class="truncate mr-2">Memuat lokasi dari browser...</span>
-                    <div class="flex items-center gap-1 shrink-0">
-                        <button
-                            type="button"
-                            onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(1)"
-                            class="dls-map-ctrl-btn size-6 rounded-lg border border-slate-200 dark:border-slate-700 grid place-items-center font-mono text-xs sm:text-[10px] hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-                            title="Perbesar"
-                        >
-                            +
-                        </button>
-                        <button
-                            type="button"
-                            onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(-1)"
-                            class="dls-map-ctrl-btn size-6 rounded-lg border border-slate-200 dark:border-slate-700 grid place-items-center font-mono text-xs sm:text-[10px] hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-                            title="Perkecil"
-                        >
-                            −
-                        </button>
-                    </div>
+            <div class="mt-2 flex items-center justify-between gap-2">
+                <span id="dlsStudentMapStatus" class="truncate text-[10.5px] text-[#666d75] dark:text-slate-400">Lokasi default (Jakarta). Klik Lacak Saya.</span>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(1)" aria-label="Perbesar peta" class="inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] text-[13px] font-bold text-[#25292e] dark:text-slate-200 hover:bg-[#fff1f2] hover:text-[#d71920]">+</button>
+                    <button type="button" onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(-1)" aria-label="Perkecil peta" class="inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] text-[13px] font-bold text-[#25292e] dark:text-slate-200 hover:bg-[#fff1f2] hover:text-[#d71920]">−</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Bar Bagian Bawah: Hak Cipta -->
-    <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[11.5px] text-[#94A3B8]">
-        <p>&copy; <?= $current_year ?> <strong>PT DENSO INDONESIA</strong>. Hak Cipta Dilindungi.</p>
-        <div class="flex items-center gap-3">
-            <a href="?route=/student/profil/bantuan" class="text-[#64748B] hover:text-[#DC2626] transition dark:text-[#94A3B8] dark:hover:text-white">Panduan Penggunaan</a>
-            <span>&middot;</span>
-            <a href="?route=/student/profil/pengaturan" class="text-[#64748B] hover:text-[#DC2626] transition dark:text-[#94A3B8] dark:hover:text-white">Keamanan Akun</a>
+    <!-- Baris Bawah Hak Cipta -->
+    <div class="mt-5 flex flex-col gap-2 border-t border-[#e2dfda] dark:border-[#2e2e2e] pt-4 text-[11.5px] text-[#666d75] dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <p class="m-0">&copy; <?= $current_year ?> <strong class="font-semibold text-[#25292e] dark:text-slate-200">PT DENSO Manufacturing Indonesia</strong>. Hak Cipta Dilindungi.</p>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="?route=/student/profil/bantuan" class="hover:text-[#d71920]">Panduan Penggunaan</a>
+            <span aria-hidden="true">&middot;</span>
+            <button type="button"
+                    data-open-support-chat="true"
+                    onclick="if(window.openStudentSupportChat){window.openStudentSupportChat();}else{var b=document.getElementById('dlsSupportToggleBtn');if(b)b.click();}"
+                    class="cursor-pointer bg-transparent p-0 text-[11.5px] text-[#666d75] dark:text-slate-400 hover:text-[#d71920]">Layanan Bantuan</button>
         </div>
     </div>
 </footer>
 
 <script>
 (function() {
-    var studentMapZoom = 14;
-    var studentMapLat = -6.2088;
-    var studentMapLng = 106.8456;
-
-    function injectStudentFooter() {
-        var footer = document.getElementById('dlsStudentFooter');
-        if (!footer) return;
-        var target = document.querySelector('main.dls-main, main.dls-main-sub, main[data-student-dashboard], main');
-        if (!target) return;
-        var spacer = document.getElementById('dlsStudentFooterSpacer');
-        if (!spacer) {
-            spacer = document.createElement('div');
-            spacer.id = 'dlsStudentFooterSpacer';
-            spacer.setAttribute('aria-hidden', 'true');
-        }
-        if (spacer.parentElement !== target || spacer.nextElementSibling !== footer) {
-            target.appendChild(spacer);
-        }
-        if (footer.parentElement !== target || target.lastElementChild !== footer) {
-            target.appendChild(footer);
-        }
+    var zoom = 14, lat = -6.2088, lng = 106.8456;
+    function updateMap() {
+        var iframe = document.getElementById('dlsStudentMapIframe');
+        if (iframe) iframe.src = 'https://maps.google.com/maps?q=' + lat + ',' + lng + '&hl=id&z=' + zoom + '&ie=UTF8&iwloc=&output=embed';
     }
-    injectStudentFooter();
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', injectStudentFooter);
-    }
-    window.addEventListener('load', injectStudentFooter);
-
     window.dlsStudentZoomMap = function(delta) {
-        studentMapZoom = Math.min(19, Math.max(10, studentMapZoom + delta));
-        var iframe = document.getElementById('dlsStudentMapIframe');
-        if (iframe) {
-            iframe.src = 'https://maps.google.com/maps?q=' + studentMapLat + ',' + studentMapLng + '&hl=id&z=' + studentMapZoom + '&ie=UTF8&iwloc=&output=embed';
-        }
+        zoom = Math.min(19, Math.max(10, zoom + delta));
+        updateMap();
     };
-
-    window.dlsDetectStudentLocation = function() {
-        var iframe = document.getElementById('dlsStudentMapIframe');
-        var label = document.getElementById('dlsStudentMapLabel');
+    window.dlsStudentDetectLocation = function() {
         var status = document.getElementById('dlsStudentMapStatus');
-        var direct = document.getElementById('dlsStudentMapDirect');
-        var btnText = document.getElementById('dlsStudentMapDetectBtn');
-
         if (!navigator.geolocation) {
-            if (status) status.textContent = 'Browser tidak mendukung geolokasi.';
+            if (status) status.textContent = 'Geolokasi tidak didukung browser.';
             return;
         }
-
-        if (btnText) btnText.textContent = 'Melacak...';
-        if (status) status.textContent = 'Mendeteksi titik koordinat...';
-
-        navigator.geolocation.getCurrentPosition(
-            function(pos) {
-                studentMapLat = Number(pos.coords.latitude.toFixed(6));
-                studentMapLng = Number(pos.coords.longitude.toFixed(6));
-                if (iframe) {
-                    iframe.src = 'https://maps.google.com/maps?q=' + studentMapLat + ',' + studentMapLng + '&hl=id&z=' + studentMapZoom + '&ie=UTF8&iwloc=&output=embed';
-                }
-                if (label) label.textContent = 'Lokasi Anda Saat Ini';
-                if (status) status.textContent = 'Koordinat terdeteksi dari browser Anda.';
-                if (direct) direct.href = 'https://www.google.com/maps/search/?api=1&query=' + studentMapLat + ',' + studentMapLng;
-                if (btnText) btnText.textContent = 'Lacak Saya';
-            },
-            function(err) {
-                if (btnText) btnText.textContent = 'Lacak Saya';
-                if (status) status.textContent = 'Klik "Lacak Saya" untuk mengaktifkan titik presisi.';
-            },
-            { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
-        );
+        if (status) status.textContent = 'Mendeteksi lokasi...';
+        navigator.geolocation.getCurrentPosition(function(pos) {
+            lat = Number(pos.coords.latitude.toFixed(6));
+            lng = Number(pos.coords.longitude.toFixed(6));
+            updateMap();
+            if (status) status.textContent = 'Koordinat terdeteksi dari browser Anda.';
+        }, function() {
+            if (status) status.textContent = 'Izin lokasi ditolak. Menampilkan lokasi default.';
+        }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
     };
-
-    // Otomatis deteksi saat footer selesai dimuat
-    setTimeout(function() {
-        if (window.dlsDetectStudentLocation) {
-            window.dlsDetectStudentLocation();
-        }
-    }, 400);
 })();
 </script>

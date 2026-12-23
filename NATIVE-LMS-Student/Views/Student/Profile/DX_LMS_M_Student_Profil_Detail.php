@@ -5,6 +5,15 @@
  * Halaman lengkap yang menampilkan: informasi pribadi, informasi pekerjaan,
  * riwayat karir (timeline), learning summary, dan keamanan akun.
  * Field master (Nama, NPK, Jabatan, dll.) bersifat read-only.
+ 
+ * @var mixed $profile
+ * @var mixed $careerHistory
+ * @var mixed $golonganMap
+ * @var mixed $learningStats
+ * @var mixed $stats
+ * @var ?string $profileError
+ * @var mixed $orgDepartments
+ * @var mixed $orgPositions
  */
 $active_tab = 'profil';
 $p = $profile ?? [];
@@ -122,33 +131,33 @@ if (!function_exists('formatMonthYear')) {
             <!-- ===== SECTION 1: PROFILE HEADER & PHOTO UPLOAD ===== -->
             <section class="relative bg-surface-container-lowest rounded-2xl overflow-hidden shadow-[0_4px_24px_0_rgba(0,0,0,0.06)] border border-outline-variant/40">
                 <div class="absolute inset-0 pointer-events-none">
-                    <div class="absolute -right-20 -top-20 w-56 h-56 bg-primary/5 rounded-full blur-3xl"></div>
-                    <div class="absolute -left-12 -bottom-12 w-40 h-40 bg-secondary/5 rounded-full blur-2xl"></div>
+                    <div class="absolute -right-20 -top-20 size-56 bg-primary/5 rounded-full blur-3xl"></div>
+                    <div class="absolute -left-12 -bottom-12 size-40 bg-secondary/5 rounded-full blur-2xl"></div>
                 </div>
                 <div class="relative z-10 p-6 flex flex-col items-center text-center">
                     <?php $hasPhoto = trim((string) ($p['photo_url'] ?? '')) !== ''; ?>
                     <div class="relative mb-4">
-                        <div class="w-24 h-24 rounded-full overflow-hidden border-[3px] border-surface-container-high shadow-lg bg-primary/10 flex items-center justify-center">
+                        <div class="size-24 rounded-full overflow-hidden border-[3px] border-surface-container-high shadow-lg bg-primary/10 flex items-center justify-center">
                             <?php if ($hasPhoto): ?>
-                            <img alt="<?= e($p['name'] ?? '') ?>" class="w-full h-full object-cover" src="<?= e($p['photo_url']) ?>">
+                            <img alt="<?= e($p['name'] ?? '') ?>" width="96" height="96" class="w-full h-full object-cover" src="<?= e($p['photo_url']) ?>">
                             <?php else: ?>
                             <span class="text-2xl font-bold text-primary"><?= e(strtoupper(substr((string) ($p['name'] ?? 'S'), 0, 1))) ?></span>
                             <?php endif; ?>
                         </div>
-                        <button type="button" onclick="document.getElementById('studentAvatarInput')?.click()" class="absolute bottom-0 right-0 w-8 h-8 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-md hover:bg-primary/90 transition-colors active:scale-95 cursor-pointer" title="Ubah Foto Profil">
+                        <button type="button" onclick="document.getElementById('studentAvatarInput')?.click()" class="absolute bottom-0 right-0 size-8 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-md hover:bg-primary/90 transition-colors active:scale-95 cursor-pointer" title="Ubah Foto Profil">
                             <span class="material-symbols-outlined text-[16px]">photo_camera</span>
                         </button>
                     </div>
-                    <h1 class="font-headline-md text-on-surface font-bold tracking-tight"><?= e(
+                    <h2 class="font-headline-md text-on-surface font-bold tracking-tight"><?= e(
                         $p['name'] ?? '',
-                    ) ?></h1>
+                    ) ?></h2>
                     <p class="font-body-md text-on-surface-variant mt-0.5">NPK: <?= e($p['npk'] ?? '') ?></p>
                     <div class="flex items-center gap-2 mt-3 flex-wrap justify-center">
-                        <span class="inline-flex items-center gap-1 bg-secondary-container/20 text-secondary px-3 py-1 rounded-full font-label-sm font-semibold">
+                        <span class="inline-flex items-center gap-1 bg-secondary-container/20 text-[#0f2e50] dark:text-blue-300 px-3 py-1 rounded-full font-label-sm font-semibold">
                             <span class="material-symbols-outlined text-[14px]" style="font-variation-settings:'FILL' 1;">badge</span>
                             <?= e($p['role'] ?? 'Student') ?>
                         </span>
-                        <span class="inline-flex items-center gap-1 bg-tertiary/10 text-tertiary px-3 py-1 rounded-full font-label-sm font-semibold">
+                        <span class="inline-flex items-center gap-1 bg-tertiary/10 text-[#14532d] dark:text-emerald-300 px-3 py-1 rounded-full font-label-sm font-semibold">
                             <span class="material-symbols-outlined text-[12px]" style="font-variation-settings:'FILL' 1;">verified</span>
                             <?= e($p['status'] ?? 'Aktif') ?>
                         </span>
@@ -169,12 +178,12 @@ if (!function_exists('formatMonthYear')) {
                         <input id="studentAvatarInput" type="file" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp" class="block w-full text-xs text-on-surface file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:font-semibold file:text-primary hover:file:bg-primary/20">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">Nama Lengkap *</label>
-                        <input type="text" name="fullname" required maxlength="150" value="<?= e((string) ($p['fullname'] ?? ($p['name'] ?? ''))) ?>" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                        <label for="studentFullnameInput" class="block text-xs font-semibold text-on-surface-variant mb-1">Nama Lengkap *</label>
+                        <input id="studentFullnameInput" type="text" name="fullname" required maxlength="150" autocomplete="name" value="<?= e((string) ($p['fullname'] ?? ($p['name'] ?? ''))) ?>" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-on-surface-variant mb-1">Email *</label>
-                        <input type="email" name="email" required maxlength="254" value="<?= e((string) ($p['email'] ?? '')) ?>" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
+                        <label for="studentEmailInput" class="block text-xs font-semibold text-on-surface-variant mb-1">Email *</label>
+                        <input id="studentEmailInput" type="email" name="email" required maxlength="254" autocomplete="email" value="<?= e((string) ($p['email'] ?? '')) ?>" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
                     </div>
                     <?php
                     $currentDept = (string) ($p['department'] ?? '');
@@ -278,7 +287,7 @@ if (!function_exists('formatMonthYear')) {
                     ];
                     foreach ($personalFields as $f): ?>
                     <div class="flex items-start gap-3">
-                        <div class="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center shrink-0 mt-0.5">
+                        <div class="size-9 rounded-lg bg-surface-container flex items-center justify-center shrink-0 mt-0.5">
                             <span class="material-symbols-outlined text-[18px] text-on-surface-variant" style="font-variation-settings:'FILL' 0;"><?= $f[
                                 'icon'
                             ] ?></span>
@@ -335,7 +344,7 @@ if (!function_exists('formatMonthYear')) {
                     ];
                     foreach ($jobFields as $f): ?>
                     <div class="flex items-start gap-3">
-                        <div class="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center shrink-0 mt-0.5">
+                        <div class="size-9 rounded-lg bg-surface-container flex items-center justify-center shrink-0 mt-0.5">
                             <span class="material-symbols-outlined text-[18px] text-on-surface-variant" style="font-variation-settings:'FILL' 0;"><?= $f[
                                 'icon'
                             ] ?></span>
@@ -468,10 +477,6 @@ if (!function_exists('formatMonthYear')) {
             else window.addEventListener('DLSReady', function() { show(window.DLS); }, { once: true });
         });
     </script>
-
-    <!-- SweetAlert2 & DLS Helpers (loaded with defer for optimal performance) -->
-    <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
-    <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
 
 </body>
 

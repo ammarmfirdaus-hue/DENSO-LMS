@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 if (!function_exists('dlsPhpLog')) {
+    // Writes a single-line structured log entry to stderr with sensitive values redacted.
     function dlsPhpLog(string $level, string $action, string $resource, string $message): void
     {
         $ts = date('Y-m-d H:i:s');
@@ -20,6 +21,7 @@ if (!function_exists('dlsPhpLog')) {
         }
     }
 
+    // Registers PHP error, uncaught exception, and request-duration shutdown loggers once per process.
     function dlsInstallDevErrorHandlers(): void
     {
         static $installed = false;

@@ -4,8 +4,23 @@
   "private": true,
   "scripts": {
     "build:css": "tailwindcss -i ./assets/css/DX_LMS_W_Tailwind_Input.css -o ./public/assets/css/DX_LMS_M_Tailwind_Output.css --minify",
-    "watch:css": "tailwindcss -i ./assets/css/DX_LMS_W_Tailwind_Input.css -o ./public/assets/css/DX_LMS_M_Tailwind_Output.css --watch"
+    "watch:css": "tailwindcss -i ./assets/css/DX_LMS_W_Tailwind_Input.css -o ./public/assets/css/DX_LMS_M_Tailwind_Output.css --watch",
+    "test": "jest --maxWorkers=4",
+    "test:coverage": "jest --coverage --maxWorkers=4"
   },
-  "devDependencies": {"@tailwindcss/cli": "^4.3.3", "tailwindcss": "^4.3.3"},
-  "overrides": {"@parcel/watcher": "^2.6.0", "micromatch": "^4.0.8", "braces": "^3.0.3"}
+  "devDependencies": {
+    "@babel/core": "^8.1.9",
+    "@babel/preset-env": "^8.1.5",
+    "@jest/globals": "^30.5.2",
+    "@tailwindcss/cli": "^4.3.3",
+    "babel-jest": "^30.5.2",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
+    "tailwindcss": "^4.3.3"
+  },
+  "overrides": {
+    "@parcel/watcher": "^2.6.0",
+    "micromatch": "^4.0.8",
+    "braces": "^3.0.3"
+  }
 }

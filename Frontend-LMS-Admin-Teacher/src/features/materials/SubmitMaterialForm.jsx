@@ -70,12 +70,9 @@ const ACCEPT_MAP = {
 };
 
 const FIELD_CLASS =
-  'mt-1.5 h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+  'mt-1.5 h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]';
 
-/**
- * Komponen form pengajuan materi baru yang dinamis di dalam kartu sesi.
- * TinyMCE digunakan untuk tipe "text".
- */
+// Dynamic per-session material submission form with per-session draft persistence and TinyMCE for text.
 export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
   const [matDraft, setMatDraft, clearMatDraft] = usePersistentDraft(
     `dls_draft_submit_material_v1_${sessionId || 'default'}`,
@@ -102,10 +99,11 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
   const needsUrl = type === 'link' || (type === 'video' && videoSource === 'youtube');
   const isText = type === 'text';
 
+  // Validates material content/URL/file per type and syncs TinyMCE HTML into the hidden input.
   function handleSubmit(e) {
     e.preventDefault();
     if (isText && !htmlContent.trim()) {
-      showAlert.warning(
+      void showAlert.warning(
         'Isi Materi Diperlukan',
         'Silakan ketikkan konten materi pembelajaran pada editor teks TinyMCE.'
       );
@@ -115,7 +113,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
       if (videoSource === 'youtube') {
         let normalizedUrl = urlInput.trim();
         if (!normalizedUrl) {
-          showAlert.warning(
+          void showAlert.warning(
             'Tautan YouTube Diperlukan',
             'Silakan masukkan URL YouTube yang valid (diawali https://).'
           );
@@ -136,14 +134,14 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
             'youtube-nocookie.com'
           ];
           if (!validHosts.includes(parsed.hostname.toLowerCase())) {
-            showAlert.warning(
+            void showAlert.warning(
               'URL YouTube Tidak Valid',
               'Pastikan URL berasal dari YouTube (youtube.com atau youtu.be).'
             );
             return;
           }
         } catch {
-          showAlert.warning(
+          void showAlert.warning(
             'Tautan Tidak Valid',
             'Silakan periksa kembali format URL YouTube Anda.'
           );
@@ -152,7 +150,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
       } else if (videoSource === 'file') {
         const fileInput = formRef.current?.querySelector('input[name="file"]');
         if (!fileInput?.files?.length) {
-          showAlert.warning(
+          void showAlert.warning(
             'File Video Diperlukan',
             'Silakan pilih file video (MP4/WebM) dari perangkat Anda.'
           );
@@ -163,7 +161,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
     if (type === 'link') {
       let normalizedUrl = urlInput.trim();
       if (!normalizedUrl) {
-        showAlert.warning(
+        void showAlert.warning(
           'Tautan URL Diperlukan',
           'Silakan masukkan tautan eksternal yang valid (diawali https://).'
         );
@@ -177,7 +175,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
     if (['pdf', 'image', 'document', 'audio'].includes(type)) {
       const fileInput = formRef.current?.querySelector('input[name="file"]');
       if (!fileInput?.files?.length) {
-        showAlert.warning('File Materi Diperlukan', 'Silakan pilih file materi yang ingin diunggah.');
+        void showAlert.warning('File Materi Diperlukan', 'Silakan pilih file materi yang ingin diunggah.');
         return;
       }
     }
@@ -186,6 +184,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
     onSubmit(e, sessionId);
   }
 
+  // Clear local draft and DOM-persisted inputs once submission finishes (busy: true -> false).
   const prevBusy = useRef(busy);
   useEffect(() => {
     if (prevBusy.current && !busy) {
@@ -199,7 +198,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
   const ActiveIcon = typeInfo.Icon;
 
   return (
-    <div className="border-t border-outline/40 bg-surface-lowest px-5 py-5 dark:border-slate-800 dark:bg-slate-900">
+    <div className="border-t border-outline/40 bg-surface-lowest px-5 py-5 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
       <div className="mb-4 flex items-center gap-3">
         <ActiveIcon className="size-6 shrink-0 text-primary dark:text-red-400" />
         <div>
@@ -263,7 +262,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
                     'flex cursor-pointer select-none items-center gap-2 rounded-lg border p-2.5 text-xs transition-all',
                     selected
                       ? 'border-primary bg-primary/10 font-bold text-primary ring-1 ring-primary/30 dark:bg-red-950/40 dark:text-red-300'
-                      : 'border-outline/50 bg-surface-lowest text-on-surface-variant hover:border-primary/40 hover:bg-surface-low dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300'
+                      : 'border-outline/50 bg-surface-lowest text-on-surface-variant hover:border-primary/40 hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424]/60 dark:text-[#b8b8b8]'
                   ].join(' ')}
                 >
                   <input
@@ -296,7 +295,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
                 className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                   videoSource === 'youtube'
                     ? 'bg-primary text-white shadow-xs'
-                    : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
                 }`}
               >
                 <PlayCircle className="size-4" />
@@ -309,7 +308,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
                 className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                   videoSource === 'file'
                     ? 'bg-primary text-white shadow-xs'
-                    : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
                 }`}
               >
                 <Film className="size-4" />
@@ -372,7 +371,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
               Unggah File {type === 'video' ? 'Video' : typeInfo?.label}{' '}
               <span className="text-primary">*</span>
             </label>
-            <div className="mt-1.5 rounded-xl border border-dashed border-outline bg-surface-low/50 p-4 transition hover:border-primary/50 dark:border-slate-700 dark:bg-slate-800/40">
+            <div className="mt-1.5 rounded-xl border border-dashed border-outline bg-surface-low/50 p-4 transition hover:border-primary/50 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
               <div className="flex items-start gap-3">
                 <UploadCloud className="size-7 shrink-0 text-primary dark:text-red-400" />
                 <div className="flex-1">

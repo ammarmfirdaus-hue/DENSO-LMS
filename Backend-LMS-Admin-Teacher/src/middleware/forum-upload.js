@@ -2,9 +2,7 @@ const multer = require('multer');
 
 const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
-/**
- * Membuat middleware upload gambar berbasis memoryStorage dengan validasi MIME ketat.
- */
+// Builds an in-memory single-image multer middleware enforcing a 5 MB cap and image MIME allowlist.
 function createImageUpload({ errorMessage, fields = 4, parts = 6, fieldSize = 4000 } = {}) {
   return multer({
     storage: multer.memoryStorage(),

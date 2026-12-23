@@ -1,16 +1,8 @@
 <?php
 /**
- * Real-time Course Publication Guard Component.
- *
- * Memantau status publikasi course secara berkala (dan saat tab kembali aktif)
- * ketika student sedang membuka Detail Course, Belajar Materi, atau Mengerjakan Quiz.
- * Jika Admin/Trainer menarik publikasi course untuk diedit, komponen ini langsung
- * menampilkan notifikasi SweetAlert2 real-time dan mengarahkan student dengan aman
- * kembali ke My Course tanpa error/bug.
- *
- * Variabel yang diharapkan:
- *   $course (array) — data course aktif (minimal 'public_id', 'title', 'status', 'is_live')
+ * @var mixed $course
  */
+// Polls live course publication status and redirects if the course is unpublished.
 $guardCoursePublicId = (string) ($course['public_id'] ?? publicCourseId((string) ($course['id'] ?? '')));
 $guardCourseTitle = (string) ($course['title'] ?? 'Course');
 $guardCourseIsLive = !empty($course['is_live']);
@@ -54,7 +46,7 @@ if ($guardCourseIsLive && !$guardCourseCompleted && $guardCoursePublicId !== '')
                     title: 'Course Sedang Diperbarui',
                     text: text,
                     confirmButtonText: 'Kembali ke My Course',
-                    confirmButtonColor: '#DC2626',
+                    confirmButtonColor: '#d71920',
                     allowOutsideClick: false,
                     allowEscapeKey: false
                 }).then(function () {

@@ -30,10 +30,12 @@ const QUESTION_TYPES = [
 function resolveImgUrl(imagePath) {
   if (!imagePath) return '';
   if (/^https?:\/\//i.test(imagePath)) return imagePath;
-  const base = String(API_BASE || '').replace(/\/+$/, '');
+  let base = String(API_BASE || '');
+  while (base.endsWith('/')) base = base.slice(0, -1);
   return `${base}${imagePath.startsWith('/') ? imagePath : `/${imagePath}`}`;
 }
 
+// Modal for adding/editing quiz questions (multiple choice, essay, or file upload) with a 100-point budget.
 export default function QuestionFormModal({
   isOpen,
   initialQuestion = null,
@@ -53,6 +55,7 @@ export default function QuestionFormModal({
 
   const remainingPoints = Math.max(0, Number((100 - Number(usedOtherPoints || 0)).toFixed(2)));
 
+  // Hydrate form state on open; default new questions to fit within the remaining 100-point cap.
   useEffect(() => {
     if (!isOpen) return;
     if (initialQuestion) {
@@ -78,6 +81,7 @@ export default function QuestionFormModal({
     }
   }, [isOpen, initialQuestion, remainingPoints]);
 
+  // Compresses selected question image to WebP before uploading to /quizzes/images.
   async function handleUploadImage(file) {
     if (!file) return;
     setUploading(true);
@@ -92,27 +96,28 @@ export default function QuestionFormModal({
       }
       setImagePath(uploadedPath);
     } catch (err) {
-      showAlert.error('Gagal Unggah Gambar Soal', err.message || 'Pastikan format gambar JPG/PNG/WebP.');
+      void showAlert.error('Gagal Unggah Gambar Soal', err.message || 'Pastikan format gambar JPG/PNG/WebP.');
     } finally {
       setUploading(false);
     }
   }
 
+  // Validates text, remaining 100-point cap (0.001 float slack), and PG options before saving.
   function handleSubmit(e) {
     e.preventDefault();
     e.stopPropagation();
     const cleanText = text.trim();
     if (cleanText.length < 2) {
-      showAlert.warning('Pertanyaan Wajib Diisi', 'Masukkan teks pertanyaan atau instruksi soal minimal 2 karakter.');
+      void showAlert.warning('Pertanyaan Wajib Diisi', 'Masukkan teks pertanyaan atau instruksi soal minimal 2 karakter.');
       return;
     }
     const numericPoints = Number(points);
     if (!Number.isFinite(numericPoints) || numericPoints < 0 || numericPoints > 100) {
-      showAlert.warning('Skor Soal Tidak Valid', 'Masukkan skor soal antara 0 hingga 100.');
+      void showAlert.warning('Skor Soal Tidak Valid', 'Masukkan skor soal antara 0 hingga 100.');
       return;
     }
     if (numericPoints > remainingPoints + 0.001) {
-      showAlert.warning(
+      void showAlert.warning(
         'Total Skor Melebihi 100',
         `Sisa skor yang tersedia adalah ${remainingPoints} poin (total skor seluruh soal maksimal 100).`
       );
@@ -122,7 +127,7 @@ export default function QuestionFormModal({
       const cleanOpts = options.map((o) => o.trim());
       const filled = cleanOpts.filter(Boolean);
       if (filled.length < 2 || !cleanOpts[correctOption]) {
-        showAlert.warning('Opsi Belum Lengkap', 'Isi minimal 2 opsi jawaban dan pastikan jawaban benar tidak kosong.');
+        void showAlert.warning('Opsi Belum Lengkap', 'Isi minimal 2 opsi jawaban dan pastikan jawaban benar tidak kosong.');
         return;
       }
       onSave({
@@ -159,11 +164,11 @@ export default function QuestionFormModal({
       maxWidth="4xl"
     >
       <form onSubmit={handleSubmit} data-persist-form={questionIndex === null ? 'true' : undefined} className="space-y-5">
-        {/* Step 1: Tipe Soal */}
+        {/* Step 1: question type */}
         <div>
-          <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
+          <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
             1. Pilih Tipe Soal *
-          </label>
+          </span>
           <div className="grid gap-3 sm:grid-cols-3">
             {QUESTION_TYPES.map((t) => {
               const active = questionType === t.id;
@@ -176,12 +181,12 @@ export default function QuestionFormModal({
                   className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${
                     active
                       ? 'border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30'
-                      : 'border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-slate-700 dark:bg-slate-900'
+                      : 'border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
                   }`}
                 >
                   <span
                     className={`grid size-9 shrink-0 place-items-center rounded-lg ${
-                      active ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-slate-800'
+                      active ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-[#242424]'
                     }`}
                   >
                     <Icon className="size-4" />
@@ -196,9 +201,9 @@ export default function QuestionFormModal({
           </div>
         </div>
 
-        {/* Step 2: Workspace 2 Kolom (Konten Soal + Media/Preview) */}
+        {/* Step 2: content and media/points workspace */}
         <div className="grid gap-5 lg:grid-cols-[1.25fr_0.85fr]">
-          {/* Kolom Kiri: Pertanyaan & Opsi */}
+          {/* Left column: prompt and answer options */}
           <div className="space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
@@ -214,16 +219,16 @@ export default function QuestionFormModal({
                     ? 'Contoh: Unggah foto/dokumen hasil inspeksi 5S di area kerja dalam format PDF atau JPG.'
                     : 'Tuliskan pertanyaan soal secara jelas di sini...'
                 }
-                className="w-full rounded-xl border border-outline bg-surface-lowest px-3.5 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="w-full rounded-xl border border-outline bg-surface-lowest px-3.5 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
               />
             </div>
 
             {questionType === 'pg' ? (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted">
                     3. Opsi Jawaban &amp; Kunci Benar *
-                  </label>
+                  </span>
                   {options.length < 6 && (
                     <button
                       type="button"
@@ -245,7 +250,7 @@ export default function QuestionFormModal({
                         className={`flex items-center gap-2.5 rounded-xl border p-2 transition ${
                           isCorrect
                             ? 'border-emerald-500/70 bg-emerald-50/60 dark:border-emerald-700 dark:bg-emerald-950/25'
-                            : 'border-outline/70 bg-surface-lowest dark:border-slate-700 dark:bg-slate-900'
+                            : 'border-outline/70 bg-surface-lowest dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
                         }`}
                       >
                         <button
@@ -255,7 +260,7 @@ export default function QuestionFormModal({
                           className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-bold transition ${
                             isCorrect
                               ? 'bg-emerald-600 text-white shadow-2xs'
-                              : 'bg-surface-low text-muted hover:bg-surface-container dark:bg-slate-800'
+                              : 'bg-surface-low text-muted hover:bg-surface-container dark:bg-[#242424]'
                           }`}
                         >
                           {isCorrect && <CheckCircle2 className="size-3.5" />}
@@ -271,7 +276,7 @@ export default function QuestionFormModal({
                             setOptions(nextOpts);
                           }}
                           placeholder={`Ketik jawaban opsi ${letter}...`}
-                          className="h-9 flex-1 bg-transparent px-1 text-sm text-on-surface outline-none placeholder:text-muted/60 dark:text-slate-100"
+                          className="h-9 flex-1 bg-transparent px-1 text-sm text-on-surface outline-none placeholder:text-muted/60 dark:text-[#ededed]"
                         />
 
                         {options.length > 2 && (
@@ -310,19 +315,19 @@ export default function QuestionFormModal({
                       ? 'Tuliskan poin-poin kunci jawaban sebagai acuan penilaian instruktur...'
                       : 'Contoh: Format PDF/JPG/PNG, maksimal 5 MB.'
                   }
-                  className="w-full rounded-xl border border-outline bg-surface-lowest px-3.5 py-2.5 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="w-full rounded-xl border border-outline bg-surface-lowest px-3.5 py-2.5 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
                 />
               </div>
             )}
           </div>
 
-          {/* Kolom Kanan: Skor Soal & Upload Gambar */}
+          {/* Right column: points and optional image */}
           <div className="space-y-4">
-            <div className="rounded-xl border border-outline/70 bg-surface-low/50 p-4 dark:border-slate-700 dark:bg-slate-800/40">
+            <div className="rounded-xl border border-outline/70 bg-surface-low/50 p-4 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted">
                   Skor / Bobot Soal *
-                </label>
+                </span>
                 <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-bold text-primary">
                   Sisa: {remainingPoints} / 100
                 </span>
@@ -336,14 +341,14 @@ export default function QuestionFormModal({
                 value={points}
                 onChange={(e) => setPoints(e.target.value)}
                 placeholder="Contoh: 20"
-                className="mt-2 h-10 w-full rounded-lg border border-outline bg-surface-lowest px-3 font-mono text-sm font-bold text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="mt-2 h-10 w-full rounded-lg border border-outline bg-surface-lowest px-3 font-mono text-sm font-bold text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
               />
               <p className="mt-1.5 text-[11px] leading-snug text-muted">
                 Total skor seluruh soal pada evaluasi ini maksimal <strong>100</strong> poin.
               </p>
             </div>
 
-            <div className="rounded-xl border border-outline/70 bg-surface-low/50 p-4 dark:border-slate-700 dark:bg-slate-800/40">
+            <div className="rounded-xl border border-outline/70 bg-surface-low/50 p-4 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted">
                   Gambar Pendukung (Opsional)
@@ -351,13 +356,13 @@ export default function QuestionFormModal({
               </div>
 
               {resolvedImg ? (
-                <div className="relative mt-3 overflow-hidden rounded-xl border border-outline/60 bg-white dark:border-slate-700 dark:bg-slate-900">
+                <div className="relative mt-3 overflow-hidden rounded-xl border border-outline/60 bg-white dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
                   <img
                     src={resolvedImg}
                     alt="Pratinjau gambar soal"
                     className="max-h-52 w-full object-contain p-2"
                   />
-                  <div className="flex items-center justify-between border-t border-outline/40 bg-surface-low/50 px-3 py-2 dark:border-slate-800">
+                  <div className="flex items-center justify-between border-t border-outline/40 bg-surface-low/50 px-3 py-2 dark:border-[#2e2e2e]">
                     <label className="cursor-pointer text-xs font-semibold text-primary hover:underline">
                       Ganti Gambar
                       <input
@@ -367,7 +372,7 @@ export default function QuestionFormModal({
                         onChange={(e) => {
                           const file = e.target.files?.[0];
                           e.target.value = '';
-                          if (file) handleUploadImage(file);
+                          if (file) void handleUploadImage(file);
                         }}
                         className="sr-only"
                       />
@@ -383,7 +388,7 @@ export default function QuestionFormModal({
                   </div>
                 </div>
               ) : (
-                <label className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline/70 bg-surface-lowest px-4 py-8 text-center transition hover:border-primary/60 hover:bg-primary/[0.03] dark:border-slate-700 dark:bg-slate-900">
+                <label className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline/70 bg-surface-lowest px-4 py-8 text-center transition hover:border-primary/60 hover:bg-primary/[0.03] dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
                   <span className="grid size-11 place-items-center rounded-full bg-primary/10 text-primary">
                     <ImagePlus className="size-5" />
                   </span>
@@ -398,7 +403,7 @@ export default function QuestionFormModal({
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       e.target.value = '';
-                      if (file) handleUploadImage(file);
+                      if (file) void handleUploadImage(file);
                     }}
                     className="sr-only"
                   />
@@ -408,7 +413,7 @@ export default function QuestionFormModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-outline/50 pt-4 dark:border-slate-800">
+        <div className="flex items-center justify-end gap-2.5 border-t border-outline/50 pt-4 dark:border-[#2e2e2e]">
           <Button type="button" variant="ghost" onClick={onClose}>
             Batal
           </Button>

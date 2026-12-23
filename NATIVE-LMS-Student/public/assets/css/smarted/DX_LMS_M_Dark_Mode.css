@@ -1,0 +1,310 @@
+/* ==========================================================================
+   DENSO LMS Student — Minimal Layout Glue: Neutral Charcoal Dark Mode & Courses List
+   ========================================================================== */
+
+html.dark body,
+html.dark body.dls-app-shell {
+    background-color: var(--se-canvas) !important;
+    color: var(--se-ink) !important;
+}
+
+/* Primary elevated surfaces (cards, panels, nav, pagination, notifications) */
+html.dark body.dls-app-shell .bg-white:not(.dls-keep-white),
+html.dark body.dls-app-shell .bg-white\/95:not(.dls-keep-white),
+html.dark body.dls-app-shell .bg-surface,
+html.dark body.dls-app-shell .bg-surface-container-lowest,
+html.dark body.dls-app-shell .bg-background,
+html.dark body.dls-app-shell .dark\:bg-slate-900,
+html.dark body.dls-app-shell .dark\:bg-\[\#171e29\],
+html.dark body.dls-app-shell .dark\:bg-\[\#1a1a1a\] {
+    background-color: var(--se-surface) !important;
+}
+
+/* Subtle nested surfaces (toolbars, inputs, hover fills, chips) */
+html.dark body.dls-app-shell .bg-\[\#FAFAFA\],
+html.dark body.dls-app-shell .bg-\[\#F8FAFC\],
+html.dark body.dls-app-shell .bg-\[\#f8f7f5\],
+html.dark body.dls-app-shell .bg-\[\#F5F5F5\],
+html.dark body.dls-app-shell .bg-\[\#f3f1ee\],
+html.dark body.dls-app-shell .bg-\[\#F1F5F9\],
+html.dark body.dls-app-shell .bg-\[\#f1f3f5\],
+html.dark body.dls-app-shell .bg-\[\#E5E5E5\],
+html.dark body.dls-app-shell .bg-slate-50,
+html.dark body.dls-app-shell .bg-slate-100,
+html.dark body.dls-app-shell .bg-slate-100\/90,
+html.dark body.dls-app-shell .bg-surface-container,
+html.dark body.dls-app-shell .bg-surface-container-low,
+html.dark body.dls-app-shell .bg-surface-container\/20,
+html.dark body.dls-app-shell .bg-surface-container\/30,
+html.dark body.dls-app-shell .dark\:bg-slate-800,
+html.dark body.dls-app-shell .dark\:bg-slate-800\/80,
+html.dark body.dls-app-shell .dark\:bg-\[\#1e2636\],
+html.dark body.dls-app-shell .dark\:bg-\[\#242424\] {
+    background-color: var(--se-surface-subtle) !important;
+}
+
+/* Base canvas overrides inside nested elements */
+html.dark body.dls-app-shell .dark\:bg-\[\#0f141c\],
+html.dark body.dls-app-shell .dark\:bg-\[\#121212\] {
+    background-color: var(--se-canvas) !important;
+}
+
+/* Semantic soft tints */
+html.dark body.dls-app-shell .bg-\[\#fff1f2\],
+html.dark body.dls-app-shell .bg-\[\#fff8f8\],
+html.dark body.dls-app-shell .bg-\[\#FEE2E2\],
+html.dark body.dls-app-shell .bg-red-50,
+html.dark body.dls-app-shell .bg-red-50\/70,
+html.dark body.dls-app-shell .dark\:bg-red-950\/30,
+html.dark body.dls-app-shell .dark\:bg-red-950\/40,
+html.dark body.dls-app-shell .dark\:bg-red-950\/50 {
+    background-color: var(--se-primary-soft) !important;
+}
+html.dark body.dls-app-shell .bg-\[\#DCFCE7\],
+html.dark body.dls-app-shell .bg-emerald-50,
+html.dark body.dls-app-shell .dark\:bg-emerald-950\/40 {
+    background-color: var(--se-green-soft) !important;
+}
+html.dark body.dls-app-shell .bg-\[\#FEF3C7\],
+html.dark body.dls-app-shell .bg-amber-50,
+html.dark body.dls-app-shell .dark\:bg-amber-950\/40 {
+    background-color: var(--se-amber-soft) !important;
+}
+html.dark body.dls-app-shell .bg-\[\#EFF6FF\],
+html.dark body.dls-app-shell .bg-\[\#DBEAFE\],
+html.dark body.dls-app-shell .bg-\[\#e8eef5\],
+html.dark body.dls-app-shell .dark\:bg-blue-950\/40 {
+    background-color: var(--se-navy-soft) !important;
+}
+
+/* Primary dark text -> soft neutral off-white (#ededed) */
+html.dark body.dls-app-shell .text-\[\#171717\],
+html.dark body.dls-app-shell .text-\[\#181824\],
+html.dark body.dls-app-shell .text-\[\#25292e\],
+html.dark body.dls-app-shell .text-\[\#0f172a\],
+html.dark body.dls-app-shell .text-\[\#1e2329\],
+html.dark body.dls-app-shell .text-\[\#1e293b\],
+html.dark body.dls-app-shell .text-slate-900,
+html.dark body.dls-app-shell .text-slate-800,
+html.dark body.dls-app-shell .text-on-surface,
+html.dark body.dls-app-shell .text-on-background {
+    color: var(--se-ink) !important;
+}
+
+/* Secondary dark text -> calm neutral silver (#b8b8b8) */
+html.dark body.dls-app-shell .text-\[\#334155\],
+html.dark body.dls-app-shell .text-\[\#475569\],
+html.dark body.dls-app-shell .text-\[\#525252\],
+html.dark body.dls-app-shell .text-slate-700,
+html.dark body.dls-app-shell .text-slate-600 {
+    color: var(--se-ink-secondary) !important;
+}
+
+/* Muted text -> WCAG-AA neutral gray (#8f8f8f) */
+html.dark body.dls-app-shell .text-\[\#64748b\],
+html.dark body.dls-app-shell .text-\[\#666d75\],
+html.dark body.dls-app-shell .text-\[\#737373\],
+html.dark body.dls-app-shell .text-slate-500,
+html.dark body.dls-app-shell .text-slate-400,
+html.dark body.dls-app-shell .text-on-surface-variant {
+    color: var(--se-muted) !important;
+}
+
+/* High-contrast brand red TEXT & semantic text on dark backgrounds */
+html.dark body.dls-app-shell .text-\[\#d71920\]:not(.bg-\[\#d71920\]):not(.text-white),
+html.dark body.dls-app-shell .text-\[\#b9141b\]:not(.bg-\[\#d71920\]):not(.text-white),
+html.dark body.dls-app-shell .text-\[\#991B1B\],
+html.dark body.dls-app-shell .text-\[\#DC2626\],
+html.dark body.dls-app-shell .text-red-600,
+html.dark body.dls-app-shell .text-red-700,
+html.dark #bottomNavBar .dls-mobile-profile-trigger.is-active {
+    color: var(--se-primary-text) !important;
+}
+html.dark body.dls-app-shell .text-\[\#15803D\],
+html.dark body.dls-app-shell .text-\[\#16A34A\],
+html.dark body.dls-app-shell .text-emerald-700,
+html.dark body.dls-app-shell .text-emerald-600 {
+    color: var(--se-green) !important;
+}
+html.dark body.dls-app-shell .text-\[\#92400E\],
+html.dark body.dls-app-shell .text-\[\#D97706\],
+html.dark body.dls-app-shell .text-amber-600,
+html.dark body.dls-app-shell .text-amber-900 {
+    color: var(--se-amber) !important;
+}
+html.dark body.dls-app-shell .text-\[\#173e67\] {
+    color: var(--se-navy) !important;
+}
+
+/* Solid red buttons always stay crisp white text */
+html.dark body.dls-app-shell .bg-\[\#d71920\],
+html.dark body.dls-app-shell .bg-red-600,
+html.dark #bottomNavBar .dls-nav-item.is-active,
+html.dark .fd-btn-primary,
+html.dark .dls-btn-primary {
+    color: #ffffff !important;
+}
+
+/* Course card category badge stays high contrast */
+html.dark .course-card > div:first-child > span:first-of-type {
+    background-color: rgba(20, 20, 20, 0.88) !important;
+    color: #ededed !important;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Hairline neutral borders */
+html.dark body.dls-app-shell .border-\[\#e2dfda\],
+html.dark body.dls-app-shell .border-\[\#e2e8f0\],
+html.dark body.dls-app-shell .border-\[\#E2E8F0\],
+html.dark body.dls-app-shell .border-\[\#cbd5e1\],
+html.dark body.dls-app-shell .border-\[\#f3f1ee\],
+html.dark body.dls-app-shell .border-\[\#F1F5F9\],
+html.dark body.dls-app-shell .border-\[\#F5F5F5\],
+html.dark body.dls-app-shell .border-slate-100,
+html.dark body.dls-app-shell .border-slate-200,
+html.dark body.dls-app-shell .border-slate-200\/80,
+html.dark body.dls-app-shell .border-slate-300,
+html.dark body.dls-app-shell .border-outline-variant,
+html.dark body.dls-app-shell .border-outline-variant\/30,
+html.dark body.dls-app-shell .border-outline-variant\/25,
+html.dark body.dls-app-shell .border-outline-variant\/20,
+html.dark body.dls-app-shell .border-outline-variant\/15,
+html.dark body.dls-app-shell .dark\:border-slate-800,
+html.dark body.dls-app-shell .dark\:border-slate-700,
+html.dark body.dls-app-shell .dark\:border-\[\#293445\],
+html.dark body.dls-app-shell .dark\:border-\[\#3a475c\] {
+    border-color: var(--se-border) !important;
+}
+html.dark body.dls-app-shell .border-\[\#fecdd3\],
+html.dark body.dls-app-shell .border-\[\#FECACA\],
+html.dark body.dls-app-shell .border-red-200,
+html.dark body.dls-app-shell .dark\:border-red-900\/50,
+html.dark body.dls-app-shell .dark\:border-red-900\/60 {
+    border-color: var(--se-primary-border) !important;
+}
+html.dark body.dls-app-shell .divide-\[\#f3f1ee\] > :not(:first-child),
+html.dark body.dls-app-shell .divide-\[\#F1F5F9\] > :not(:first-child),
+html.dark body.dls-app-shell .dark\:divide-\[\#293445\] > :not(:first-child) {
+    border-color: var(--se-border) !important;
+}
+
+/* Native inputs, selects, textareas, placeholders */
+html.dark body.dls-app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.dls-keep-white),
+html.dark body.dls-app-shell select,
+html.dark body.dls-app-shell textarea {
+    background-color: var(--se-surface-subtle) !important;
+    color: var(--se-ink) !important;
+    border-color: var(--se-border-strong) !important;
+}
+html.dark body.dls-app-shell input::placeholder,
+html.dark body.dls-app-shell textarea::placeholder {
+    color: var(--se-muted) !important;
+}
+
+/* Course Detail & Riwayat Detail inline overrides */
+html.dark body.dls-course-detail-page .dls-course-material-list .fd-list-row.is-selected {
+    background: var(--se-primary-soft) !important;
+    border-color: var(--se-primary-border) !important;
+}
+html.dark body.dls-course-detail-page .dls-course-material-list .fd-list-row[aria-disabled="true"] {
+    background: #161616 !important;
+    opacity: 0.6;
+}
+html.dark body.dls-course-detail-page .dls-course-hero {
+    border-color: var(--se-border) !important;
+}
+
+/* Grades page (.sn-*) badges, table, modal, progress tracks */
+html.dark .sn-badge-wajib,
+html.dark .sn-badge-danger {
+    background: var(--se-primary-soft) !important;
+    color: var(--se-primary-text) !important;
+    border-color: var(--se-primary-border) !important;
+}
+html.dark .sn-badge-pilihan {
+    background: var(--se-navy-soft) !important;
+    color: var(--se-navy) !important;
+    border-color: rgba(147, 197, 253, 0.32) !important;
+}
+html.dark #headerThemeToggleBtn .material-symbols-outlined,
+html.dark .faq-chevron {
+    color: #d4d4d4 !important;
+}
+html.dark .sn-badge-success { background: var(--se-green-soft) !important; color: var(--se-green) !important; }
+html.dark .sn-badge-warn { background: var(--se-amber-soft) !important; color: var(--se-amber) !important; }
+html.dark .sn-badge-muted { background: var(--se-surface-subtle) !important; color: var(--se-muted) !important; }
+html.dark .sn-prog-track { background: #2e2e2e !important; }
+html.dark .sn-eval-name { color: var(--se-muted) !important; }
+html.dark .sn-eval-val { color: var(--se-ink) !important; }
+html.dark .sn-table-wrap,
+html.dark .sn-toolbar,
+html.dark .sn-kpi-card { background: var(--se-surface) !important; border-color: var(--se-border) !important; }
+
+/* SweetAlert2 neutral dark harmony */
+html.dark .swal2-popup {
+    background: var(--se-surface-elevated) !important;
+    color: var(--se-ink) !important;
+    border: 1px solid var(--se-border) !important;
+}
+html.dark .swal2-title { color: var(--se-ink) !important; }
+html.dark .swal2-html-container { color: var(--se-ink-secondary) !important; }
+
+@media (min-width: 1024px) {
+    html.dark #bottomNavBar .dls-nav-item:not(.is-active):hover {
+        background: var(--se-surface-subtle);
+        color: var(--se-ink);
+    }
+}
+
+html.dark #dlsEditProfileModal .dls-ep-card,
+html.dark #dlsEditProfileModal .dls-ep-dialog {
+    background: var(--se-surface-elevated) !important;
+    border-color: var(--se-border) !important;
+    color: var(--se-ink) !important;
+}
+
+html.dark .dls-mobile-menu-backdrop { background: rgba(0, 0, 0, 0.62); }
+html.dark #dlsStudentMapIframe { filter: invert(0.92) hue-rotate(180deg) brightness(0.92) contrast(0.92); }
+
+/* Comprehensive Quiz / ExamBro Dark Mode Consistency (body.eb-body) */
+html.dark body.eb-body .eb-alert-warn { background: var(--se-amber-soft) !important; border-color: rgba(251, 191, 36, 0.35) !important; color: var(--se-amber) !important; }
+html.dark body.eb-body .eb-alert-danger { background: var(--se-primary-soft) !important; border-color: var(--se-primary-border) !important; color: var(--se-primary-text) !important; }
+html.dark body.eb-body .eb-q-type-pg { background: var(--se-primary-soft) !important; color: var(--se-primary-text) !important; border-color: var(--se-primary-border) !important; }
+html.dark body.eb-body .eb-q-type-essay { background: rgba(168, 85, 247, 0.14) !important; color: #d8b4fe !important; border-color: rgba(192, 132, 252, 0.32) !important; }
+html.dark body.eb-body .eb-q-type-file { background: var(--se-amber-soft) !important; color: var(--se-amber) !important; border-color: rgba(251, 191, 36, 0.32) !important; }
+html.dark body.eb-body .eb-opt-letter { background: #2e2e2e !important; color: var(--se-ink) !important; }
+html.dark body.eb-body .eb-opt-item:has(input:checked) .eb-opt-letter { background: var(--se-primary) !important; color: #ffffff !important; }
+html.dark body.eb-body .eb-progress-track { background: #2e2e2e !important; }
+html.dark body.eb-body .eb-nav-btn { background: var(--se-surface-subtle) !important; border-color: var(--se-border-strong) !important; color: var(--se-ink-secondary) !important; }
+html.dark body.eb-body .eb-nav-btn.is-answered { background: #16a34a !important; border-color: #16a34a !important; color: #ffffff !important; }
+html.dark body.eb-body .eb-nav-btn.is-current { border-color: var(--se-primary-text) !important; color: var(--se-ink) !important; }
+html.dark body.eb-body .eb-modal,
+html.dark body.eb-body .eb-modal-card,
+html.dark body.eb-body .eb-summary-card,
+html.dark body.eb-body .eb-result-card { background: var(--se-surface-elevated) !important; border-color: var(--se-border) !important; color: var(--se-ink) !important; }
+html.dark body.eb-body .bg-white:not(.dls-keep-white) { background: var(--se-surface) !important; border-color: var(--se-border) !important; }
+html.dark body.eb-body .text-slate-900,
+html.dark body.eb-body .text-slate-800,
+html.dark body.eb-body .text-\[\#0f172a\],
+html.dark body.eb-body .text-\[\#171717\],
+html.dark body.eb-body .text-\[\#25292e\] { color: var(--se-ink) !important; }
+html.dark body.eb-body .text-slate-600,
+html.dark body.eb-body .text-slate-500,
+html.dark body.eb-body .text-\[\#475569\],
+html.dark body.eb-body .text-\[\#64748b\],
+html.dark body.eb-body .text-\[\#666d75\] { color: var(--se-muted) !important; }
+
+/* Interactive List View Mode for My Courses & Catalog */
+#course-results.dls-courses-list-mode { grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; }
+@media (min-width: 768px) {
+    #course-results.dls-courses-list-mode { gap: 12px !important; }
+    #course-results.dls-courses-list-mode .course-card { flex-direction: row !important; align-items: stretch; }
+    #course-results.dls-courses-list-mode .course-card > div:first-child { width: 210px !important; min-width: 210px !important; aspect-ratio: 16 / 9; }
+    #course-results.dls-courses-list-mode .course-card > div:last-child { flex-direction: row !important; align-items: center !important; justify-content: space-between; gap: 20px; }
+    #course-results.dls-courses-list-mode .course-card > div:last-child > div:first-child { flex: 1 1 auto; min-width: 0; }
+    #course-results.dls-courses-list-mode .course-card > div:last-child > div:last-child { margin-top: 0 !important; padding-top: 0 !important; width: 210px; flex-shrink: 0; }
+}
+body.dls-course-detail-page .dls-course-material-search { position: relative !important; top: auto !important; z-index: 1 !important; background: transparent !important; }
+body.dls-learning-focus #topAppBar.se-topbar { left: 0 !important; right: 0 !important; width: 100% !important; }
+body.dls-learning-focus main.dls-main { margin-left: 0 !important; width: 100% !important; padding-top: calc(var(--se-topbar-h) + 12px) !important; padding-bottom: 36px !important; }
+

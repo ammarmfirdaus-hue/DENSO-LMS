@@ -1,10 +1,4 @@
-/**
- * DENSO LMS — Persistensi Input & Form Global (Student Portal)
- *
- * Otomatis menyimpan setiap perubahan input, textarea, select, checkbox, dan radio pengguna
- * ke localStorage (aman: mengabaikan password/file/CSRF/ujian strict), lalu memulihkannya
- * saat halaman di-refresh atau pengguna berpindah halaman & kembali lagi.
- */
+// Opt-in localStorage draft persistence for create/forum/chat forms (excludes passwords, files, CSRF, exams, and edit dialogs).
 (function () {
     'use strict';
 
@@ -85,7 +79,7 @@
         ) {
             return true;
         }
-        // Simpan input hanya pada form buat/tambah/forum/chat yang ditandai opt-in.
+        // Persist only opt-in create/forum/chat forms.
         if (!el.closest('[data-persist-form="true"], [data-persist-scope], [data-forum-new-form], [data-forum-reply-form]')) {
             return true;
         }
@@ -319,7 +313,7 @@
         true
     );
 
-    // Bersihkan draft form non-AJAX yang lolos submit native (tidak di-preventDefault).
+    // Clear drafts on native non-AJAX form submissions that pass validity.
     document.addEventListener(
         'submit',
         function (e) {
@@ -351,6 +345,7 @@
         input.dispatchEvent(new Event('search', { bubbles: true }));
     }
 
+    // Injects an inline clear (×) button and Escape shortcut on search inputs.
     function enhanceSearchInput(input) {
         if (!isSearchControl(input) || input.dataset.dlsSearchClearBound === '1') return;
         input.dataset.dlsSearchClearBound = '1';
@@ -374,7 +369,7 @@
         }
 
         if (!host.querySelector('[data-dls-search-clear="true"]')) {
-            var pr = parseFloat(window.getComputedStyle(input).paddingRight || '0');
+            var pr = Number.parseFloat(window.getComputedStyle(input).paddingRight || '0');
             if (pr < 40) {
                 input.style.paddingRight = '42px';
             }

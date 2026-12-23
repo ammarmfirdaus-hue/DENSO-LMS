@@ -6,6 +6,8 @@ error_reporting(E_ALL);
 require_once __DIR__ . '/includes/Config.php';
 require_once __DIR__ . '/includes/DevLogger.php';
 require_once __DIR__ . '/includes/Security.php';
+require_once __DIR__ . '/includes/Lang.php';
+Lang::boot();
 require_once __DIR__ . '/Core/DX_LMS_M_Request_Middleware.php';
 require_once __DIR__ . '/Core/DX_LMS_M_Route_Catalog.php';
 require_once __DIR__ . '/includes/DX_LMS_M_Functions.php';
@@ -35,8 +37,7 @@ if (str_contains($apiOrigin, '://127.0.0.1')) {
     $apiOriginsList[] = str_replace('://localhost', '://127.0.0.1', $apiOrigin);
 }
 $apiOriginsCsp = implode(' ', array_unique($apiOriginsList));
-$devLiveHighlightConnect = APP_ENV === 'development' ? ' http://127.0.0.1:47821' : '';
-header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com https://player.vimeo.com{$devLiveHighlightConnect}; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' {$apiOriginsCsp}{$devLiveHighlightConnect}; img-src 'self' data: blob: {$apiOriginsCsp} https://*.google.com https://*.googleapis.com; media-src 'self' data: blob: {$apiOriginsCsp}; frame-src 'self' blob: {$apiOriginsCsp} https://maps.google.com https://www.google.com https://youtube.com https://www.youtube.com https://youtube-nocookie.com https://www.youtube-nocookie.com https://youtu.be https://www.youtu.be https://vimeo.com https://www.vimeo.com https://player.vimeo.com");
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' {$apiOriginsCsp}; img-src 'self' data: blob: {$apiOriginsCsp} https://*.google.com https://*.googleapis.com; media-src 'self' data: blob: {$apiOriginsCsp}; frame-src 'self' blob: {$apiOriginsCsp} https://maps.google.com https://www.google.com https://youtube.com https://www.youtube.com https://youtube-nocookie.com https://www.youtube-nocookie.com https://youtu.be https://www.youtu.be https://vimeo.com https://www.vimeo.com https://player.vimeo.com");
 if (APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')) {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }
@@ -50,10 +51,28 @@ $router->add('/login', 'DX_LMS_M_Auth@login');
 $router->add('/auth/process', 'DX_LMS_M_Auth@processLogin');
 $router->add('/auth/logout', 'DX_LMS_M_Auth@logout');
 $router->add('/auth/teacher-mode', 'DX_LMS_M_Auth@teacherMode');
+$router->add('/lang/switch', 'DX_LMS_M_Auth@login'); // handled below before auth guard
+$router->add('/auth/2fa', 'DX_LMS_M_TwoFactor@verifyPage');
+$router->add('/auth/2fa/cancel', 'DX_LMS_M_TwoFactor@cancel');
+$router->add('/api/auth/2fa/assert-options', 'DX_LMS_M_TwoFactor@assertOptions');
+$router->add('/api/auth/2fa/verify-assertion', 'DX_LMS_M_TwoFactor@verifyAssertion');
+$router->add('/api/auth/2fa/email/resend', 'DX_LMS_M_TwoFactor@emailResend');
+$router->add('/api/auth/2fa/email/verify', 'DX_LMS_M_TwoFactor@emailVerify');
+$router->add('/api/student/2fa/status', 'DX_LMS_M_TwoFactor@status');
+$router->add('/api/student/2fa/set-method', 'DX_LMS_M_TwoFactor@setMethod');
+$router->add('/api/student/2fa/email/confirm-enable', 'DX_LMS_M_TwoFactor@emailConfirmEnable');
+$router->add('/api/student/2fa/register-options', 'DX_LMS_M_TwoFactor@registerOptions');
+$router->add('/api/student/2fa/register-verify', 'DX_LMS_M_TwoFactor@registerVerify');
+$router->add('/api/student/2fa/toggle', 'DX_LMS_M_TwoFactor@toggle');
+$router->add('/api/student/2fa/delete', 'DX_LMS_M_TwoFactor@deleteDevice');
 $routes = studentRouteCatalog();
 foreach ($routes as $path => $action) $router->add($path, $action);
 
 $route = $_GET['route'] ?? '/';
+if ($route === '/lang/switch') {
+    startAppSession();
+    Lang::handleSwitchRequest();
+}
 if (!is_string($route) || $route === '' || strlen($route) > 160 || !preg_match('/^\/[a-zA-Z0-9_\-\/]*$/', $route)) {
     renderStudentErrorPage(404);
 }

@@ -2,11 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Mengambil nilai konfigurasi dari environment file (.env).
- *
- * @param string $key Kunci konfigurasi yang dicari.
- * @param string|null $default Nilai bawaan jika kunci tidak ditemukan.
- * @return string|null
+ * Loads an environment variable from .env (once per process) with optional default.
  */
 function envValue(string $key, ?string $default = null): ?string
 {
@@ -115,6 +111,7 @@ define('SSO_COOKIE_NAME', (string) envValue('SSO_COOKIE_NAME', 'dls_sso'));
 define('SSO_COOKIE_DOMAIN', (string) envValue('SSO_COOKIE_DOMAIN', ''));
 define('SSO_FRONTEND_URL', rtrim((string) envValue('SSO_FRONTEND_URL', 'http://127.0.0.1:5173'), '/'));
 
+// Fail fast in production if secrets, DB password, HTTPS URLs, or cookie domain are unsafe.
 if (APP_ENV === 'production') {
     if (strlen(DB_PASSWORD) < 20) {
         error_log('Production configuration rejected: DB_PASSWORD must contain at least 20 characters.');

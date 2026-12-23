@@ -9,6 +9,7 @@ function extractButtonText(node) {
   return '';
 }
 
+// Infers calm/destructive styling for generic labels when no explicit semantic variant is passed.
 function resolveSemanticVariant(variant, labelText) {
   const explicitSemantic = new Set(['info', 'indigo', 'warning', 'danger', 'success', 'teal', 'purple', 'neutral']);
   if (explicitSemantic.has(variant)) return variant;
@@ -16,35 +17,20 @@ function resolveSemanticVariant(variant, labelText) {
   const label = String(labelText || '').replace(/\s+/g, ' ').trim();
   if (!label) return variant;
 
-  // Keep cancel/close/back/filter controls neutral slate
+  // Keep cancel/close/back/filter controls calm neutral
   if (/^(batal|tutup|kembali|cancel|close|reset filter|muat ulang|refresh|cetak)\b/i.test(label)) {
     return variant === 'primary' ? 'secondary' : variant;
   }
 
-  // Generic/outline/secondary buttons adopt consistent semantic colors across all pages
-  if (variant === 'outline' || variant === 'secondary' || variant === 'ghost') {
-    if (/\b(edit|ubah|perbarui)\b/i.test(label)) return 'info';
-    if (/\b(detail|lihat|pratinjau|preview|email)\b/i.test(label)) return 'indigo';
-    if (/\b(simpan|setujui|terima|aktifkan|publish|publikasikan|selesai)\b/i.test(label)) return 'success';
-    if (/\b(export|ekspor|download|unduh|alihkan|transfer)\b/i.test(label)) return 'teal';
-    if (/\b(kirim|ajukan|reset|review)\b/i.test(label)) return 'warning';
-    if (/\b(hapus|tolak|nonaktif|delete|remove)\b/i.test(label)) return 'danger';
-  }
-
-  // Even if caller left default variant="primary", keep Edit/Simpan/Export/Detail consistent
-  if (variant === 'primary') {
-    if (/^(edit|ubah)\b/i.test(label)) return 'info';
-    if (/^(simpan|setujui|terima|aktifkan|publish|publikasikan)\b/i.test(label)) return 'success';
-    if (/^(export|ekspor|download|unduh)\b/i.test(label)) return 'teal';
-    if (/^(lihat|detail)\b/i.test(label)) return 'indigo';
+  // Only keep explicit destructive actions red; leave outline/secondary/ghost buttons calm & flat
+  if ((variant === 'outline' || variant === 'secondary' || variant === 'ghost') && /\b(hapus|delete|remove)\b/i.test(label)) {
+    return 'danger';
   }
 
   return variant;
 }
 
-/**
- * Button Component (design.md 8px radius, compact operational heights, DENSO red primary CTA).
- */
+// Shared button with semantic variant normalization and click-lock / async double-submit guard.
 export default function Button({
   variant = 'primary',
   size = 'md',
@@ -70,8 +56,7 @@ export default function Button({
     if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
   }, []);
 
-  // Semua Button memiliki guard ringan. Aksi async dikunci sampai selesai;
-  // aksi sinkron diberi jeda singkat agar double-click tidak mengulang aksi.
+  // Locks async clicks until settled (30s failsafe) and throttles sync clicks for 300ms to prevent double submits.
   function handleClick(event) {
     if (lockRef.current || disabled || loading) {
       event.preventDefault();
@@ -106,18 +91,18 @@ export default function Button({
   }
 
   const variants = {
-    primary: 'bg-[#DC2626] text-white hover:bg-[#B91C1C] shadow-xs border border-[#B91C1C]',
-    secondary: 'border border-slate-300 bg-slate-200 text-slate-800 hover:bg-slate-300 hover:text-slate-900 shadow-2xs dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600 dark:hover:bg-slate-600',
-    outline: 'border border-slate-300 bg-slate-200 text-slate-800 font-semibold hover:bg-slate-300 shadow-2xs dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600 dark:hover:bg-slate-600',
-    ghost: 'border border-slate-300 bg-slate-200 text-slate-800 hover:bg-slate-300 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700',
-    info: 'bg-blue-600 text-white hover:bg-blue-700 shadow-xs border border-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500',
-    indigo: 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs border border-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500',
-    warning: 'bg-amber-600 text-white hover:bg-amber-700 shadow-xs border border-amber-700 dark:bg-amber-600 dark:hover:bg-amber-500',
-    danger: 'bg-red-600 text-white hover:bg-red-700 shadow-xs border border-red-700 dark:bg-red-600 dark:hover:bg-red-500',
-    success: 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs border border-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500',
-    teal: 'bg-teal-600 text-white hover:bg-teal-700 shadow-xs border border-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500',
-    purple: 'bg-purple-600 text-white hover:bg-purple-700 shadow-xs border border-purple-700 dark:bg-purple-600 dark:hover:bg-purple-500',
-    neutral: 'bg-slate-600 text-white hover:bg-slate-700 shadow-xs border border-slate-700 dark:bg-slate-600 dark:hover:bg-slate-500'
+    primary: 'bg-[#d71920] text-white hover:bg-[#b9141b] border border-[#d71920]',
+    secondary: 'border border-[#e2dfda] bg-white text-[#25292e] hover:bg-[#f3f1ee] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
+    outline: 'border border-[#e2dfda] bg-white text-[#25292e] font-semibold hover:bg-[#f3f1ee] dark:bg-[#1a1a1a] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#242424]',
+    ghost: 'border border-transparent bg-transparent text-[#475569] hover:bg-[#f3f1ee] hover:text-[#25292e] dark:text-[#b8b8b8] dark:hover:bg-[#242424] dark:hover:text-[#ededed]',
+    info: 'border border-[#cfd8e3] bg-[#e8eef5] text-[#173e67] hover:bg-[#dce5f0] dark:bg-[#2c5282]/20 dark:text-[#93c5fd] dark:border-[#2c5282]/40 dark:hover:bg-[#2c5282]/30',
+    indigo: 'border border-[#e2dfda] bg-[#f8f7f5] text-[#25292e] hover:bg-[#eceae6] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
+    warning: 'border border-[#fde68a] bg-[#fef3c7] text-[#92400e] hover:bg-[#fde68a]/70 dark:bg-[#b45309]/20 dark:text-[#fbbf24] dark:border-[#b45309]/40 dark:hover:bg-[#b45309]/30',
+    danger: 'border border-[#fecdd3] bg-[#fff1f2] text-[#b9141b] hover:bg-[#d71920] hover:text-white disabled:opacity-65 dark:bg-[#d71920]/15 dark:text-[#fca5a5] dark:border-[#d71920]/45 dark:hover:bg-[#d71920] dark:hover:text-white',
+    success: 'border border-[#bbf7d0] bg-[#dcfce7] text-[#15803d] hover:bg-[#bbf7d0]/70 dark:bg-[#15803d]/20 dark:text-[#4ade80] dark:border-[#15803d]/40 dark:hover:bg-[#15803d]/30',
+    teal: 'border border-[#e2dfda] bg-white text-[#25292e] hover:bg-[#f3f1ee] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
+    purple: 'border border-[#e2dfda] bg-white text-[#25292e] hover:bg-[#f3f1ee] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
+    neutral: 'border border-[#e2dfda] bg-[#f3f1ee] text-[#25292e] hover:bg-[#e5e2dc] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]'
   };
 
   const sizes = {
@@ -139,7 +124,7 @@ export default function Button({
       onClick={handleClick}
     >
       {effectiveLoading ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
+        <Loader2 className="size-4 animate-spin" />
       ) : icon ? (
         typeof icon === 'string' ? (
           <span className="material-symbol text-[18px] leading-none">{icon}</span>

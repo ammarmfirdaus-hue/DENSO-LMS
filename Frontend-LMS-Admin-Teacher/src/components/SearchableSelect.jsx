@@ -5,10 +5,7 @@ import Modal from './Modal';
 import SearchInput from './SearchInput';
 import useDebouncedValue from '../hooks/useDebouncedValue';
 
-/**
- * Modal-based select for long data lists. The form value remains a native
- * hidden input, while the visible field stays compact and responsive.
- */
+// Modal-backed searchable select that keeps its form value in a hidden native input.
 export default function SearchableSelect({
   options = [],
   value = '',
@@ -62,7 +59,7 @@ export default function SearchableSelect({
         }}
         className={`${className} flex items-center justify-between gap-2 text-left`}
       >
-        <span className={`min-w-0 truncate ${selected ? 'text-on-surface dark:text-slate-100' : 'text-muted'}`}>
+        <span className={`min-w-0 truncate ${selected ? 'text-on-surface dark:text-[#ededed]' : 'text-muted'}`}>
           {selected?.label || placeholder}
         </span>
         <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden="true" />
@@ -89,7 +86,7 @@ export default function SearchableSelect({
               onClear={() => setQuery('')}
               placeholder={`Cari ${title.toLowerCase()}...`}
               aria-label={`Cari ${title.toLowerCase()}`}
-              className="h-10 w-full rounded-lg border border-outline bg-surface-lowest pl-9 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="h-10 w-full rounded-lg border border-outline bg-surface-lowest pl-9 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
             />
           </div>
 
@@ -98,13 +95,13 @@ export default function SearchableSelect({
               type="button"
               data-dls-action-ignore="true"
               onClick={() => choose('')}
-              className="w-full rounded-lg border border-dashed border-outline px-3 py-2 text-left text-xs font-semibold text-muted transition hover:border-primary hover:text-primary dark:border-slate-700"
+              className="w-full rounded-lg border border-dashed border-outline px-3 py-2 text-left text-xs font-semibold text-muted transition hover:border-primary hover:text-primary dark:border-[#3f3f3f]"
             >
               Kosongkan pilihan
             </button>
           )}
 
-          <div className="max-h-[min(50vh,22rem)] overflow-y-auto rounded-lg border border-outline/60 dark:border-slate-700">
+          <div className="max-h-[min(50vh,22rem)] overflow-y-auto rounded-lg border border-outline/60 dark:border-[#3f3f3f]">
             {filteredOptions.length ? filteredOptions.map((option) => {
               const isSelected = String(option.value) === String(currentValue);
               return (
@@ -113,9 +110,9 @@ export default function SearchableSelect({
                   data-dls-action-ignore="true"
                   key={String(option.value)}
                   onClick={() => choose(option.value)}
-                  className="flex w-full items-center justify-between gap-3 border-b border-outline/40 px-3 py-2.5 text-left text-sm transition last:border-b-0 hover:bg-primary/5 dark:border-slate-800 dark:hover:bg-slate-800"
+                  className="flex w-full items-center justify-between gap-3 border-b border-outline/40 px-3 py-2.5 text-left text-sm transition last:border-b-0 hover:bg-primary/5 dark:border-[#2e2e2e] dark:hover:bg-[#242424]"
                 >
-                  <span className="min-w-0 truncate text-on-surface dark:text-slate-100">{option.label}</span>
+                  <span className="min-w-0 truncate text-on-surface dark:text-[#ededed]">{option.label}</span>
                   {isSelected && <Check className="size-4 shrink-0 text-primary" />}
                 </button>
               );

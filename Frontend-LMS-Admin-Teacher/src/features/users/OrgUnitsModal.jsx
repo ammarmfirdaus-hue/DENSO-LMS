@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Building2, Briefcase, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Building2, Briefcase, MapPin, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import Modal from '../../components/Modal';
 import Button from '../../components/Button';
+import PlantUnitsTab from './PlantUnitsTab';
 import { api } from '../../api/client';
 import showAlert from '../../utils/alert';
 import { useOrgUnits } from '../../utils/org-units';
 
+// Master-data modal for creating, renaming, toggling, and deleting departments, positions, and plant placements.
 export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
-  const { departments, positions, loading, refresh } = useOrgUnits(true);
+  const { departments, positions, plants, loading, refresh } = useOrgUnits(true);
   const [tab, setTab] = useState('departments');
   const [newDeptName, setNewDeptName] = useState('');
   const [newPosName, setNewPosName] = useState('');
@@ -37,7 +39,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
       setNewDeptName('');
       await notifyUpdated();
     } catch (error) {
-      showAlert.error('Gagal Menambah Departemen', error.message);
+      void showAlert.error('Gagal Menambah Departemen', error.message);
     } finally {
       setBusy(false);
     }
@@ -54,7 +56,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
       setEditingDept(null);
       await notifyUpdated();
     } catch (error) {
-      showAlert.error('Gagal Memperbarui Departemen', error.message);
+      void showAlert.error('Gagal Memperbarui Departemen', error.message);
     } finally {
       setBusy(false);
     }
@@ -69,7 +71,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
       });
       await notifyUpdated();
     } catch (error) {
-      showAlert.error('Gagal Mengubah Status', error.message);
+      void showAlert.error('Gagal Mengubah Status', error.message);
     } finally {
       setBusy(false);
     }
@@ -89,7 +91,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
       await api(`/org-units/departments/${dept.department_id}`, { method: 'DELETE' });
       await notifyUpdated();
     } catch (error) {
-      showAlert.error('Gagal Menghapus Departemen', error.message);
+      void showAlert.error('Gagal Menghapus Departemen', error.message);
     } finally {
       setBusy(false);
     }
@@ -110,7 +112,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
       setNewPosName('');
       await notifyUpdated();
     } catch (error) {
-      showAlert.error('Gagal Menambah Jabatan', error.message);
+      void showAlert.error('Gagal Menambah Jabatan', error.message);
     } finally {
       setBusy(false);
     }
@@ -130,7 +132,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
       setEditingPos(null);
       await notifyUpdated();
     } catch (error) {
-      showAlert.error('Gagal Memperbarui Jabatan', error.message);
+      void showAlert.error('Gagal Memperbarui Jabatan', error.message);
     } finally {
       setBusy(false);
     }
@@ -145,7 +147,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
       });
       await notifyUpdated();
     } catch (error) {
-      showAlert.error('Gagal Mengubah Status', error.message);
+      void showAlert.error('Gagal Mengubah Status', error.message);
     } finally {
       setBusy(false);
     }
@@ -165,7 +167,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
       await api(`/org-units/positions/${pos.position_id}`, { method: 'DELETE' });
       await notifyUpdated();
     } catch (error) {
-      showAlert.error('Gagal Menghapus Jabatan', error.message);
+      void showAlert.error('Gagal Menghapus Jabatan', error.message);
     } finally {
       setBusy(false);
     }
@@ -175,12 +177,12 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Kelola Departemen & Jabatan"
-      subtitle="Master data pilihan dropdown Departemen dan Jabatan / Posisi untuk semua role."
+      title="Kelola Departemen, Jabatan & Plant"
+      subtitle="Master data pilihan dropdown Departemen, Jabatan / Posisi, dan Penempatan Plant untuk semua role."
       maxWidth="3xl"
     >
       <div className="space-y-4">
-        <div className="flex gap-2 border-b border-outline/40 pb-3 dark:border-slate-800">
+        <div className="flex flex-wrap gap-2 border-b border-outline/40 pb-3 dark:border-[#2e2e2e]">
           <button
             type="button"
             data-dls-action-ignore="true"
@@ -188,7 +190,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
             className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
               tab === 'departments'
                 ? 'bg-primary text-white shadow-sm'
-                : 'border border-outline/50 bg-transparent text-on-surface dark:border-slate-700'
+                : 'border border-outline/50 bg-transparent text-on-surface dark:border-[#3f3f3f]'
             }`}
           >
             <Building2 className="size-4" />
@@ -201,15 +203,30 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
             className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
               tab === 'positions'
                 ? 'bg-primary text-white shadow-sm'
-                : 'border border-outline/50 bg-transparent text-on-surface dark:border-slate-700'
+                : 'border border-outline/50 bg-transparent text-on-surface dark:border-[#3f3f3f]'
             }`}
           >
             <Briefcase className="size-4" />
             <span>Jabatan / Posisi ({positions.length})</span>
           </button>
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={() => setTab('plants')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              tab === 'plants'
+                ? 'bg-primary text-white shadow-sm'
+                : 'border border-outline/50 bg-transparent text-on-surface dark:border-[#3f3f3f]'
+            }`}
+          >
+            <MapPin className="size-4" />
+            <span>Penempatan Plant ({plants.length})</span>
+          </button>
         </div>
 
-        {tab === 'departments' ? (
+        {tab === 'plants' ? (
+          <PlantUnitsTab plants={plants} loading={loading} onChanged={notifyUpdated} />
+        ) : tab === 'departments' ? (
           <div className="space-y-4">
             <form onSubmit={handleAddDepartment} data-persist-form="true" className="flex flex-col gap-2 sm:flex-row">
               <input
@@ -219,14 +236,14 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                 value={newDeptName}
                 onChange={(e) => setNewDeptName(e.target.value)}
                 placeholder="Nama departemen baru (misal: Produksi, Engineering)..."
-                className="h-10 flex-1 rounded-lg border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
+                className="h-10 flex-1 rounded-lg border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
               />
               <Button type="submit" variant="primary" size="sm" disabled={busy} icon={<Plus className="size-4" />}>
                 Tambah Departemen
               </Button>
             </form>
 
-            <div className="max-h-80 divide-y divide-outline/30 overflow-y-auto rounded-xl border border-outline/40 dark:divide-slate-800 dark:border-slate-800">
+            <div className="max-h-80 divide-y divide-outline/30 overflow-y-auto rounded-xl border border-outline/40 dark:divide-[#2e2e2e] dark:border-[#2e2e2e]">
               {loading ? (
                 <p className="p-4 text-center text-xs text-muted">Memuat daftar departemen...</p>
               ) : departments.length === 0 ? (
@@ -242,7 +259,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                           data-no-persist="true"
                           value={editingDept.name}
                           onChange={(e) => setEditingDept({ ...editingDept, name: e.target.value })}
-                          className="h-8 flex-1 rounded-md border border-primary bg-white px-2.5 text-sm dark:bg-slate-900"
+                          className="h-8 flex-1 rounded-md border border-primary bg-white px-2.5 text-sm dark:bg-[#1a1a1a]"
                         />
                       ) : (
                         <div className="flex items-center gap-2 min-w-0">
@@ -250,7 +267,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                             {dept.name}
                           </span>
                           {!dept.is_active && (
-                            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-[#242424] dark:text-[#8f8f8f]">
                               Nonaktif
                             </span>
                           )}
@@ -286,7 +303,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                               data-dls-action-ignore="true"
                               disabled={busy}
                               onClick={() => handleToggleDepartment(dept)}
-                              className="rounded-lg border border-outline/60 px-2 py-1 text-[11px] font-semibold text-on-surface hover:bg-surface-low cursor-pointer dark:border-slate-700"
+                              className="rounded-lg border border-outline/60 px-2 py-1 text-[11px] font-semibold text-on-surface hover:bg-surface-low cursor-pointer dark:border-[#3f3f3f]"
                             >
                               {dept.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                             </button>
@@ -294,7 +311,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                               type="button"
                               data-dls-action-ignore="true"
                               onClick={() => setEditingDept({ ...dept })}
-                              className="inline-flex size-8 items-center justify-center rounded-lg border border-outline/60 text-on-surface hover:bg-surface-low cursor-pointer dark:border-slate-700"
+                              className="inline-flex size-8 items-center justify-center rounded-lg border border-outline/60 text-on-surface hover:bg-surface-low cursor-pointer dark:border-[#3f3f3f]"
                               title="Edit"
                             >
                               <Pencil className="size-3.5" />
@@ -328,12 +345,12 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                 value={newPosName}
                 onChange={(e) => setNewPosName(e.target.value)}
                 placeholder="Nama jabatan / posisi baru (misal: Operator, Leader)..."
-                className="h-10 rounded-lg border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
+                className="h-10 rounded-lg border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
               />
               <select
                 value={newPosDeptId}
                 onChange={(e) => setNewPosDeptId(e.target.value)}
-                className="h-10 rounded-lg border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900"
+                className="h-10 rounded-lg border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
               >
                 <option value="">Umum (Semua Departemen)</option>
                 {departments.map((d) => (
@@ -347,7 +364,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
               </Button>
             </form>
 
-            <div className="max-h-80 divide-y divide-outline/30 overflow-y-auto rounded-xl border border-outline/40 dark:divide-slate-800 dark:border-slate-800">
+            <div className="max-h-80 divide-y divide-outline/30 overflow-y-auto rounded-xl border border-outline/40 dark:divide-[#2e2e2e] dark:border-[#2e2e2e]">
               {loading ? (
                 <p className="p-4 text-center text-xs text-muted">Memuat daftar jabatan...</p>
               ) : positions.length === 0 ? (
@@ -363,12 +380,12 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                             type="text"
                             value={editingPos.name}
                             onChange={(e) => setEditingPos({ ...editingPos, name: e.target.value })}
-                            className="h-8 flex-1 min-w-[160px] rounded-md border border-primary bg-white px-2.5 text-sm dark:bg-slate-900"
+                            className="h-8 flex-1 min-w-[160px] rounded-md border border-primary bg-white px-2.5 text-sm dark:bg-[#1a1a1a]"
                           />
                           <select
                             value={editingPos.department_id || ''}
                             onChange={(e) => setEditingPos({ ...editingPos, department_id: e.target.value || null })}
-                            className="h-8 rounded-md border border-outline bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            className="h-8 rounded-md border border-outline bg-white px-2 text-xs dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
                           >
                             <option value="">Umum (Semua)</option>
                             {departments.map((d) => (
@@ -385,7 +402,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                               {pos.name}
                             </span>
                             {!pos.is_active && (
-                              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-[#242424] dark:text-[#8f8f8f]">
                                 Nonaktif
                               </span>
                             )}
@@ -425,7 +442,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                               data-dls-action-ignore="true"
                               disabled={busy}
                               onClick={() => handleTogglePosition(pos)}
-                              className="rounded-lg border border-outline/60 px-2 py-1 text-[11px] font-semibold text-on-surface hover:bg-surface-low cursor-pointer dark:border-slate-700"
+                              className="rounded-lg border border-outline/60 px-2 py-1 text-[11px] font-semibold text-on-surface hover:bg-surface-low cursor-pointer dark:border-[#3f3f3f]"
                             >
                               {pos.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                             </button>
@@ -433,7 +450,7 @@ export default function OrgUnitsModal({ isOpen, onClose, onChanged }) {
                               type="button"
                               data-dls-action-ignore="true"
                               onClick={() => setEditingPos({ ...pos })}
-                              className="inline-flex size-8 items-center justify-center rounded-lg border border-outline/60 text-on-surface hover:bg-surface-low cursor-pointer dark:border-slate-700"
+                              className="inline-flex size-8 items-center justify-center rounded-lg border border-outline/60 text-on-surface hover:bg-surface-low cursor-pointer dark:border-[#3f3f3f]"
                               title="Edit"
                             >
                               <Pencil className="size-3.5" />

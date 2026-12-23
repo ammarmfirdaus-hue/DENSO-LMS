@@ -12,12 +12,14 @@ const { courseCoverUpload } = require('../middleware/forum-upload');
 const { uploadLimiter } = require('../middleware/rate-limit');
 const { parseImageBuffer } = require('../services/forum-image');
 const { convertImageBufferToWebP } = require('../services/image-converter');
+const { sendImmutableMediaFile } = require('../services/static-media');
 
 const router = express.Router();
 const quizImageDir = path.resolve(__dirname, '../../uploads/quizzes');
 const QUIZ_IMAGE_PREFIX = '/quizzes/images/';
 const QUIZ_IMAGE_FILENAME_REGEX = /^[0-9a-f-]{36}\.(jpg|png|gif|webp)$/i;
 
+// Validates a quiz image public path and confines it strictly inside quizImageDir.
 function resolveQuizImagePath(publicPath) {
   if (typeof publicPath !== 'string' || !publicPath.startsWith(QUIZ_IMAGE_PREFIX)) return null;
   const filename = publicPath.slice(QUIZ_IMAGE_PREFIX.length);
@@ -30,22 +32,35 @@ function resolveQuizImagePath(publicPath) {
 router.get('/images/:filename', async (req, res, next) => {
   const filename = z.string().regex(QUIZ_IMAGE_FILENAME_REGEX).safeParse(req.params.filename);
   if (!filename.success) return res.sendStatus(404);
-  try {
-    const filePath = resolveQuizImagePath(`${QUIZ_IMAGE_PREFIX}${filename.data}`);
-    if (!filePath) return res.sendStatus(404);
-    await fs.access(filePath);
-    res.set({
-      'Cross-Origin-Resource-Policy': 'cross-origin',
-      'Cache-Control': 'public, max-age=31536000, immutable',
-      'X-Content-Type-Options': 'nosniff'
-    });
-    res.type(path.extname(filePath));
-    res.sendFile(filePath, error => { if (error && !res.headersSent) next(error); });
-  } catch (error) {
-    if (error.code === 'ENOENT') return res.sendStatus(404);
-    next(error);
-  }
+  return sendImmutableMediaFile(res, next, resolveQuizImagePath(`${QUIZ_IMAGE_PREFIX}${filename.data}`));
 });
+
+// Rejects quiz mutations when the parent course is published or locked under review.
+function guardEditableQuizCourse(course, res, verb = 'mengubah') {
+  if (!course) {
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
+    return false;
+  }
+  if ((course.review_status || 'draft') === 'published') {
+    res.status(409).json({
+      error: {
+        code: 'COURSE_PUBLISHED_LOCKED',
+        message: `Course sedang dipublikasikan dan aktif di portal Student. Tarik course dari publikasi terlebih dahulu sebelum ${verb} Quiz.`
+      }
+    });
+    return false;
+  }
+  if (['pending_review', 'pending_admin'].includes(course.review_status || 'draft')) {
+    res.status(409).json({
+      error: {
+        code: 'COURSE_IN_REVIEW_LOCKED',
+        message: `Course sedang menunggu pemeriksaan Reviewer. Aksi ${verb} Quiz dikunci sementara sampai Reviewer selesai memberikan keputusan.`
+      }
+    });
+    return false;
+  }
+  return true;
+}
 
 router.use(authenticate);
 
@@ -95,12 +110,9 @@ const quizSchema = z.object({
   }
 });
 
-const { isAllowedOrigin } = require('../middleware/trusted-origin');
+const { createTrustedOriginGuard } = require('../middleware/trusted-origin');
 
-function trustedWriteOrigin(req, res, next) {
-  if (!isAllowedOrigin(req, [env.FRONTEND_ORIGIN])) return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan pengelolaan quiz ditolak.' } });
-  next();
-}
+const trustedWriteOrigin = createTrustedOriginGuard('Permintaan pengelolaan quiz ditolak.', [env.FRONTEND_ORIGIN]);
 
 async function accessibleCourse(courseCode, user) {
   const result = await pool.request()
@@ -191,7 +203,10 @@ router.get('/:courseCode', requirePermission('quizzes.view'), async (req, res, n
       ...question,
       question_type: question.question_type || 'pg',
       image_path: question.image_path || null,
-      options: typeof question.options === 'string' ? JSON.parse(question.options) : (question.options || []),
+      options: (() => {
+        if (typeof question.options !== 'string') return question.options || [];
+        try { return JSON.parse(question.options); } catch { return []; }
+      })(),
       correct_option: Number(question.correct_option ?? 0),
       answer_key: question.answer_key || null,
       points: Number(question.points ?? 10)
@@ -199,6 +214,8 @@ router.get('/:courseCode', requirePermission('quizzes.view'), async (req, res, n
   } catch (error) { next(error); }
 });
 
+// Creates or replaces a Post Test or module quiz in MySQL; locks edits while course is in review or published,
+// and resets a teacher-edited approved course back to draft so changes go through review again.
 async function saveQuiz(req, res, next) {
   const parsedCode = courseCodeSchema.safeParse(req.params.courseCode);
   const parsedQuiz = quizSchema.safeParse(req.body);
@@ -211,23 +228,7 @@ async function saveQuiz(req, res, next) {
   const quizType = sessionId > 0 ? 'module_quiz' : 'post_test';
   try {
     const course = await accessibleCourse(parsedCode.data, req.user);
-    if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
-    if ((course.review_status || 'draft') === 'published') {
-      return res.status(409).json({
-        error: {
-          code: 'COURSE_PUBLISHED_LOCKED',
-          message: 'Course sedang dipublikasikan dan aktif di portal Student. Tarik course dari publikasi terlebih dahulu sebelum mengubah Post Test / Quiz.'
-        }
-      });
-    }
-    if (['pending_review', 'pending_admin'].includes(course.review_status || 'draft')) {
-      return res.status(409).json({
-        error: {
-          code: 'COURSE_IN_REVIEW_LOCKED',
-          message: 'Course sedang menunggu pemeriksaan Reviewer. Penyuntingan Post Test / Quiz dikunci sementara sampai Reviewer selesai memberikan keputusan.'
-        }
-      });
-    }
+    if (!guardEditableQuizCourse(course, res, 'mengubah')) return;
     const store = getQuizStore();
     let [courseRows] = await store.execute('SELECT course_id FROM courses WHERE course_code=? LIMIT 1', [course.course_code]);
     if (!courseRows.length) {
@@ -311,23 +312,7 @@ router.delete('/:courseCode', requirePermission('quizzes.manage'), trustedWriteO
   if (!parsedCode.success) return res.status(400).json({ error: { code: 'INVALID_COURSE', message: 'Kode course tidak valid.' } });
   try {
     const course = await accessibleCourse(parsedCode.data, req.user);
-    if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
-    if ((course.review_status || 'draft') === 'published') {
-      return res.status(409).json({
-        error: {
-          code: 'COURSE_PUBLISHED_LOCKED',
-          message: 'Course sedang dipublikasikan dan aktif di portal Student. Tarik course dari publikasi terlebih dahulu sebelum menghapus Quiz.'
-        }
-      });
-    }
-    if (['pending_review', 'pending_admin'].includes(course.review_status || 'draft')) {
-      return res.status(409).json({
-        error: {
-          code: 'COURSE_IN_REVIEW_LOCKED',
-          message: 'Course sedang menunggu pemeriksaan Reviewer. Penghapusan Quiz dikunci sementara sampai Reviewer selesai memberikan keputusan.'
-        }
-      });
-    }
+    if (!guardEditableQuizCourse(course, res, 'menghapus')) return;
     const store = getQuizStore();
     const [rows] = await store.execute(`SELECT q.quiz_id,COUNT(a.attempt_id) AS attempt_count
       FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id

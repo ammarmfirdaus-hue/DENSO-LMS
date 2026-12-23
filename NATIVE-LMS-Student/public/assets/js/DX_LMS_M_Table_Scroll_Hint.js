@@ -1,10 +1,4 @@
-/**
- * DENSO LMS — Mobile Table Scroll Affordance (Student Portal)
- *
- * Pada layar mobile (<1024px), setiap tabel berisi data yang dapat digeser ke kanan
- * mendapat animasi geser halus 1 kali (0 -> +56px -> 0, tidak berulang) dan bayangan
- * tepi kanan agar pengguna tahu tabel bisa digeser horizontal.
- */
+// Adds a one-time horizontal scroll nudge, edge shadow, and floating hint pill for overflowing mobile tables.
 (function () {
     'use strict';
 
@@ -42,7 +36,7 @@
             }
             node = node.parentElement;
         }
-        // Fallback aman untuk tabel artikel pembelajaran tanpa wrapper overflow-x
+        // Fallback for learning article tables without an explicit overflow-x wrapper.
         var articleHost = table.closest('.dls-article-content, .prose, article');
         if (articleHost && table.parentElement && table.parentElement.tagName !== 'BODY') {
             table.parentElement.style.overflowX = 'auto';
@@ -107,6 +101,7 @@
         return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     }
 
+    // Animates a single cancellable 0 -> +58px -> 0 horizontal scroll nudge.
     function runOneTimeNudge(wrap) {
         var maxScroll = wrap.scrollWidth - wrap.clientWidth;
         if (maxScroll <= 12 || wrap.scrollLeft > 4) return;
@@ -178,6 +173,7 @@
         rafId = requestAnimationFrame(step);
     }
 
+    // Tracks scroll state on a table wrapper and triggers the nudge once per session when visible on mobile.
     function evaluateTable(table) {
         var wrap = findScrollContainer(table);
         if (!wrap) return;

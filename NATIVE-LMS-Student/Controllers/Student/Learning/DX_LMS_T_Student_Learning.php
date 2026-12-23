@@ -1,23 +1,8 @@
 <?php
-/**
- * Kelas Pengontrol Pembelajaran Interaktif (Student Learning Controller).
- *
- * Merupakan mesin utama (core engine) saat siswa sedang berada dalam mode "Belajar"
- * (menonton video materi atau membaca modul). Kelas ini secara cerdas mengatur
- * rute (routing) ke materi berikutnya (next) atau materi sebelumnya (prev),
- * serta memastikan navigasi antar materi tetap berurutan.
- */
+// Interactive material viewer managing sequential locking, reading-time tracking, and prev/next navigation.
 class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
 {
-    /**
-     * Menampilkan Antarmuka Mode Belajar (Learning Mode).
-     *
-     * Mengambil parameter dari URL (ID Pelatihan, ID Sesi, Indeks Materi),
-     * memvalidasi ketersediaannya, dan secara dinamis menghitung rute (URL)
-     * untuk tombol "Sebelumnya" dan "Selanjutnya".
-     *
-     * @return void Merender antarmuka mode fokus belajar (Learning Viewer).
-     */
+    // Renders a single material, enforces sequential locks, handles completion POSTs, and computes prev/next links.
     public function index()
     {
         startAppSession();
@@ -29,32 +14,12 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
         $materialIndexRaw = $_GET['material_index'] ?? '0';
         if (!is_string($id) || $id === '' || !is_string($sessionId) || $sessionId === ''
             || !is_string($materialIndexRaw) || !ctype_digit($materialIndexRaw)) {
-            header('Location: ?route=/student/courses');
-            exit();
+            redirectTo('?route=/student/courses');
         }
         $materialIndex = (int) $materialIndexRaw;
+        $course = $this->loadAccessibleCourseOrRedirect((string) $id);
 
-        $course = DX_LMS_M_Student_Data::getCourseById($id, true);
-
-        if (!$course) {
-            require_once APP_ROOT . '/includes/StudentApi.php';
-            $pubStatus = apiGetCoursePublishStatus((string) $id);
-            if ($pubStatus['found'] && !$pubStatus['published']) {
-                $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
-                header('Location: ?route=/student/courses&course_unpublished=1' . $titleParam, true, 303);
-                exit();
-            }
-            header('Location: ?route=/student/courses');
-            exit();
-        }
-        $course['public_id'] = publicCourseId((string) $course['id']);
-
-        if (empty($course['has_access'])) {
-            header('Location: ?route=/student/course/detail&id=' . rawurlencode((string) $course['public_id']), true, 303);
-            exit();
-        }
-
-        /** Melakukan pencarian data sesi pembelajaran. */
+        // Locate the requested session within the course.
         $currentSession = null;
         $sessionIndex = -1;
         foreach ($course['sessions'] as $index => $session) {
@@ -67,17 +32,14 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
 
         if (!$currentSession || !isset($currentSession['materials'][$materialIndex])) {
             if ($course['status'] === 'selesai') {
-                header('Location: ?route=/student/riwayat/detail&id=' . rawurlencode((string) $course['public_id']));
-            } else {
-                header('Location: ?route=/student/course/detail&id=' . rawurlencode((string) $course['public_id']));
+                redirectTo('?route=/student/riwayat/detail&id=' . rawurlencode((string) $course['public_id']));
             }
-            exit();
+            redirectTo('?route=/student/course/detail&id=' . rawurlencode((string) $course['public_id']));
         }
 
         $currentMaterial = $currentSession['materials'][$materialIndex];
         if (($currentMaterial['status'] ?? '') === 'terkunci') {
-            header('Location: ?route=/student/course/detail&id=' . rawurlencode((string) $course['public_id']) . '&tab=materi', true, 303);
-            exit();
+            redirectTo('?route=/student/course/detail&id=' . rawurlencode((string) $course['public_id']) . '&tab=materi', 303);
         }
         $isCompleted = $course['status'] === 'selesai';
         $encodedCourseId = rawurlencode((string) $course['public_id']);
@@ -95,14 +57,14 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
             $pubStatus = apiGetCoursePublishStatus((string) $id);
             if ($pubStatus['found'] && !$pubStatus['published']) {
                 $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
-                header('Location: ?route=/student/courses&course_unpublished=1' . $titleParam, true, 303);
-                exit();
+                redirectTo('?route=/student/courses&course_unpublished=1' . $titleParam, 303);
             }
             try {
                 $saved = apiCompleteStudentMaterial($id, (int) ($currentMaterial['material_id'] ?? 0), (int) ($_SESSION['student_id'] ?? 0));
                 if (!$saved) throw new RuntimeException('Materi ini tidak dapat ditandai selesai. Muat ulang course lalu coba lagi.');
-                header('Location: ?route=/student/learning&id=' . $encodedCourseId . '&session_id=' . $encodedSessionId . '&material_index=' . $materialIndex . '&completed=1', true, 303);
-                exit();
+                redirectTo('?route=/student/learning&id=' . $encodedCourseId . '&session_id=' . $encodedSessionId . '&material_index=' . $materialIndex . '&completed=1', 303);
+            } catch (DlsTestJsonExitException $testExit) {
+                throw $testExit;
             } catch (InvalidArgumentException $validationError) {
                 $completionError = $validationError->getMessage();
             } catch (Throwable $error) {
@@ -132,14 +94,14 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
             }
         }
 
-        /** Menentukan tautan (URL) halaman sebelumnya. */
+        // Compute the previous material URL.
         $prevUrl = '';
         if ($materialIndex > 0) {
             $prevUrl =
                 "?route=/student/learning&id={$encodedCourseId}&session_id={$encodedSessionId}&material_index=" . ($materialIndex - 1);
         } else {
             if ($isCompleted) {
-                /** Logika ketika kursus selesai: arahkan kembali ke halaman detail riwayat. */
+                // Completed courses return to the history detail view.
                 $prevUrl = "?route=/student/riwayat/detail&id={$encodedCourseId}&tab=materi";
             } else {
                 $prevUrl = '?route=/student/course/detail&id=' . $encodedCourseId;
@@ -172,7 +134,7 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
             }
         }
 
-        /** Menentukan tautan (URL) halaman berikutnya. */
+        // Compute the next material URL (crossing session boundaries for live courses).
         $nextUrl = '';
         $isNextDifferentModule = false;
         if ($isLiveCourse && $courseMaterialIndex >= 0 && isset($courseSequence[$courseMaterialIndex + 1])) {
@@ -188,7 +150,7 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
                 "?route=/student/learning&id={$encodedCourseId}&session_id={$encodedSessionId}&material_index=" . ($materialIndex + 1);
         } else {
             if ($isCompleted) {
-                /** Logika ketika kursus selesai: arahkan kembali ke halaman detail riwayat. */
+                // Completed courses return to the history detail view.
                 $nextUrl = "?route=/student/riwayat/detail&id={$encodedCourseId}&tab=materi";
             } else {
                 $nextUrl = '?route=/student/course/detail&id=' . $encodedCourseId;
@@ -218,9 +180,7 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
         $this->view('DX_LMS_T_Student_Learning', $data);
     }
 
-    /**
-     * Endpoint AJAX/sendBeacon untuk sinkronisasi waktu baca aktif & jeda saat keluar halaman.
-     */
+    // AJAX/sendBeacon endpoint persisting active reading time and pausing on page exit.
     public function heartbeat()
     {
         startAppSession();
@@ -251,10 +211,10 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
                 ]);
             }
             $state = apiTouchMaterialReading($id, $materialId, $studentId, $creditElapsed, $pause);
-            jsonResponse(['ok' => true] + $state);
         } catch (Throwable $error) {
             error_log('Material heartbeat failed: ' . $error->getMessage());
             jsonResponse(['ok' => false, 'error' => 'Gagal mencatat waktu baca.'], 500);
         }
+        jsonResponse(['ok' => true] + $state);
     }
 }

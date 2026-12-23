@@ -1,0 +1,137 @@
+/* Dark mode palette, form, and login surface overrides. */
+/* Dark mode: neutral charcoal surface and border overrides (matched with Student portal) */
+:root.dark, html.dark {
+  --color-surface: #121212;
+  --color-surface-low: #1a1a1a;
+  --color-surface-container: #242424;
+  --color-surface-elevated: #1a1a1a;
+  --color-surface-lowest: #1a1a1a;
+  --color-on-surface: #ededed;
+  --color-on-surface-variant: #b8b8b8;
+  --color-secondary: #b8b8b8;
+  --color-secondary-container: #242424;
+  --color-muted: #8f8f8f;
+  --color-outline: #2e2e2e;
+  --color-outline-strong: #3f3f3f;
+  --color-shell-bg: rgba(22, 22, 22, 0.96);
+  --color-shell-bg-strong: rgba(18, 18, 18, 0.98);
+  --color-shell-border: #2e2e2e;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+}
+
+html.dark .bg-white:not(.dls-keep-white) {
+  background-color: var(--color-surface-elevated) !important;
+  color: var(--color-on-surface);
+}
+
+html.dark .bg-surface-lowest,
+html.dark .bg-surface-low,
+html.dark .bg-surface-low\/50,
+html.dark .bg-surface-low\/70,
+html.dark .bg-surface-low\/40,
+html.dark .bg-surface-low\/30,
+html.dark .dark\:bg-slate-900,
+html.dark .dark\:bg-slate-900\/80,
+html.dark .dark\:bg-slate-900\/90 {
+  background-color: var(--color-surface-elevated) !important;
+}
+
+html.dark .dark\:bg-slate-950,
+html.dark .dark\:bg-slate-950\/60 {
+  background-color: var(--color-surface) !important;
+}
+
+html.dark .dark\:bg-slate-800,
+html.dark .dark\:bg-slate-800\/75,
+html.dark .dark\:bg-slate-800\/80,
+html.dark .dark\:bg-slate-800\/60,
+html.dark .dark\:bg-slate-800\/50 {
+  background-color: var(--color-surface-container) !important;
+}
+
+html.dark .border-outline,
+html.dark .border-outline\/30,
+html.dark .border-outline\/40,
+html.dark .border-outline\/50,
+html.dark .border-outline\/60,
+html.dark .border-outline\/70,
+html.dark .dark\:border-slate-800,
+html.dark .dark\:border-slate-700,
+html.dark .dark\:border-slate-800\/80 {
+  border-color: var(--color-outline) !important;
+}
+
+html.dark .text-secondary,
+html.dark .text-on-surface,
+html.dark .dark\:text-slate-100,
+html.dark .dark\:text-slate-200 {
+  color: var(--color-on-surface) !important;
+}
+
+html.dark .bg-secondary {
+  background-color: #242424 !important;
+  color: #ededed !important;
+  border-color: #3f3f3f !important;
+}
+
+html.dark .text-on-surface-variant,
+html.dark .text-muted,
+html.dark .dark\:text-slate-400,
+html.dark .dark\:text-slate-500 {
+  color: var(--color-muted) !important;
+}
+
+html.dark input:not(.dls-shell-input):not(.dls-keep-white),
+html.dark select:not(.dls-shell-input),
+html.dark textarea:not(.dls-shell-input) {
+  background-color: #141414 !important;
+  color: #ededed !important;
+  border-color: #3f3f3f !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #707070 !important;
+}
+
+html.dark .dls-shell-input::placeholder {
+  color: rgba(255, 255, 255, 0.50) !important;
+}
+
+/* Keep Admin/Teacher login dark-mode surface & inputs identical to Student login */
+@media (max-width: 1023px) {
+  .dls-login-right-panel {
+    background-color: #0b0e14 !important;
+  }
+  .dls-login-card {
+    background-color: rgba(255, 255, 255, 0.80) !important;
+  }
+  html.dark .dls-login-card {
+    background-color: rgba(18, 18, 18, 0.85) !important;
+    color: #ededed !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  html.dark .dls-login-shell.bg-white,
+  html.dark .dls-login-right-panel {
+    background-color: #121212 !important;
+    color: #ededed !important;
+  }
+  .dls-login-card {
+    background-color: transparent !important;
+  }
+}
+
+html.dark .dls-login-right-panel form input[type="text"],
+html.dark .dls-login-right-panel form input[type="password"] {
+  background-color: #1a1a1a !important;
+  border-color: #3f3f3f !important;
+  color: #ededed !important;
+}
+

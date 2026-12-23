@@ -1,4 +1,4 @@
-const test = require('node:test');
+const { test, afterAll, beforeAll } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 const { encodePublicId, decodePublicId } = require('../../src/services/public-route-id');

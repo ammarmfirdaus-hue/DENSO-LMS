@@ -1,3 +1,4 @@
+// Registers the service worker and manages the custom PWA install prompt (Android/desktop and iOS instructions).
 (function () {
     'use strict';
 
@@ -31,6 +32,7 @@
         writeStorage(storageKey, String(Date.now() + days * 24 * 60 * 60 * 1000));
     }
 
+    // Registers ./sw.js without HTTP caching so updates activate promptly.
     function registerServiceWorker() {
         if (!('serviceWorker' in navigator)) return;
         navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(function (error) {
@@ -48,6 +50,7 @@
         if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
     }
 
+    // Lazily builds the accessible install modal with focus trapping and Escape handling.
     function createModal() {
         if (modal) return modal;
 
@@ -105,6 +108,7 @@
         window.setTimeout(function () { element.querySelector('[role="dialog"]').focus(); }, 30);
     }
 
+    // Triggers the deferred browser install prompt and persists dismissal/install state.
     function installApp() {
         if (!deferredInstallPrompt) return;
         var promptEvent = deferredInstallPrompt;

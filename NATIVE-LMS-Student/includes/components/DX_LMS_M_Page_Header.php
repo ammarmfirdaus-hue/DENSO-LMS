@@ -1,17 +1,8 @@
 <?php
 /**
- * Komponen Header Halaman Bersama — Student Portal DENSO LMS.
- *
- * Menyediakan layout judul halaman standar dengan hierarki visual yang konsisten:
- * eyebrow (kicker uppercase), judul utama (H1), deskripsi, dan slot aksi/badge responsif.
- *
- * Variabel yang didukung:
- *   $page_eyebrow       - string|null : Label kategori uppercase (contoh: "PEMBELAJARAN").
- *   $page_title_heading - string      : Teks judul utama halaman.
- *   $page_description   - string|null : Keterangan atau subjudul halaman.
- *   $page_actions_html  - string|null : HTML elemen aksi atau counter di sebelah kanan.
- *   $page_badge_html    - string|null : HTML badge status di samping judul.
+ * @var string $page_title
  */
+// Shared page header banner for Student portal views.
 
 $page_eyebrow       = $page_eyebrow ?? null;
 $page_title_heading = $page_title_heading ?? ($page_title ?? 'DENSO Learning');
@@ -22,7 +13,7 @@ $page_badge_html    = $page_badge_html ?? null;
 <header class="dls-page-banner lms-card mb-[18px] flex min-w-0 flex-col gap-[12px] p-[18px] sm:flex-row sm:items-end sm:justify-between sm:p-[24px]">
     <div class="min-w-0 flex-1">
         <?php if ($page_eyebrow): ?>
-            <p class="inline-flex items-center gap-1.5 rounded-full bg-[#FEF2F2] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#DC2626]">
+            <p class="inline-flex items-center gap-1.5 rounded-full bg-[#fff1f2] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#d71920]">
                 <?= htmlspecialchars((string) $page_eyebrow, ENT_QUOTES, 'UTF-8') ?>
             </p>
         <?php endif; ?>

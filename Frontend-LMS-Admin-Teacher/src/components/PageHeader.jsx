@@ -1,18 +1,36 @@
 import React from 'react';
+import RefreshButton from './RefreshButton';
 
-/**
- * PageHeader Component (design.md compact operational headline: 1.5rem bold + 0.75rem tracked eyebrow).
- */
+// Standard page header displaying eyebrow label, title, optional badge, description, actions, and consistent RefreshButton.
 export default function PageHeader({
   eyebrow,
   title,
   description,
   actions,
+  actionsAlign = 'end',
   badge,
+  onRefresh,
+  refreshing = false,
+  refreshDisabled = false,
+  refreshLabel = 'Muat Ulang',
+  showRefresh = true,
   className = ''
 }) {
+  const alignClass = actionsAlign === 'center' ? 'sm:items-center' : 'sm:items-end';
+  const actionsAlignClass = actionsAlign === 'center' ? 'sm:self-center' : 'sm:self-end';
+
+  const handleRefresh = () => {
+    if (typeof onRefresh === 'function') {
+      return onRefresh();
+    }
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
+    return undefined;
+  };
+
   return (
-    <header className={`mb-4 sm:mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between ${className}`}>
+    <header className={`mb-4 sm:mb-5 flex flex-col gap-3 sm:flex-row ${alignClass} sm:justify-between ${className}`}>
       <div className="min-w-0 flex-1">
         {eyebrow && (
           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary dark:text-red-400">
@@ -32,9 +50,17 @@ export default function PageHeader({
         )}
       </div>
 
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:self-end">
+      {(actions || showRefresh) && (
+        <div className={`flex flex-wrap items-center gap-2 sm:shrink-0 ${actionsAlignClass}`}>
           {actions}
+          {showRefresh && (
+            <RefreshButton
+              onClick={handleRefresh}
+              loading={refreshing}
+              disabled={refreshDisabled}
+              label={refreshLabel}
+            />
+          )}
         </div>
       )}
     </header>

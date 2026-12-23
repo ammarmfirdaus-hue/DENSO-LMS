@@ -3,6 +3,14 @@
  * Topbar Workspace Desktop di dalam kanvas tengah (#F4F6FA).
  * Menampilkan sapaan/judul halaman di kiri, serta kolom search interaktif (dengan dropdown suggestion)
  * dan tombol notifikasi merah tetap di pojok kanan atas tanpa background kontainer.
+ 
+ * @var string $topbar_title
+ * @var string $topbar_subtitle
+ * @var bool $topbar_show_search
+ * @var string $topbar_search_id
+ * @var string $topbar_search_placeholder
+ * @var int $notif_count
+ * @var mixed $stats
  */
 $wtUser = $_SESSION['user'] ?? [];
 $wtFirstName = trim((string) explode(' ', trim((string) ($wtUser['name'] ?? 'Siswa')))[0]);
@@ -23,11 +31,11 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
         <p class="mt-0.5 text-[13px] text-[#64748B]"><?= htmlspecialchars((string) $wtSubtitle, ENT_QUOTES, 'UTF-8') ?></p>
     </div>
 
-    <div id="dlsWorkspaceFloatingTools" class="dls-workspace-floating-tools hidden lg:flex items-center gap-2.5 shrink-0">
+    <div id="dlsWorkspaceFloatingTools" class="dls-workspace-floating-tools hidden items-center gap-2.5 shrink-0" style="display:none !important;" aria-hidden="true">
         <?php if ($wtCanReturnTeacher): ?>
-        <form method="POST" action="?route=/auth/switch-to-teacher" class="inline-flex">
+        <form method="POST" action="?route=/auth/teacher-mode" class="inline-flex">
             <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
-            <button type="submit" class="inline-flex h-[42px] items-center gap-1.5 rounded-[14px] border border-red-200 bg-white px-3.5 text-[12px] font-bold text-[#DC2626] shadow-sm transition hover:bg-[#FEF2F2] cursor-pointer">
+            <button type="submit" class="inline-flex h-[42px] items-center gap-1.5 rounded-[14px] border border-red-200 bg-white px-3.5 text-[12px] font-bold text-[#d71920] shadow-sm transition hover:bg-[#fff1f2] cursor-pointer">
                 <span class="material-symbols-outlined text-[17px]">swap_horiz</span>
                 <span>Mode Teacher</span>
             </button>
@@ -36,7 +44,7 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
 
         <?php if ($wtShowSearch): ?>
         <div class="dls-workspace-search" id="dlsTopbarSearchWrap">
-            <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[19px] text-[#DC2626]" aria-hidden="true">search</span>
+            <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[19px] text-[#d71920]" aria-hidden="true">search</span>
             <input type="search"
                    id="<?= htmlspecialchars($wtSearchId, ENT_QUOTES, 'UTF-8') ?>"
                    placeholder="<?= htmlspecialchars($wtSearchPlaceholder, ENT_QUOTES, 'UTF-8') ?>"
@@ -44,10 +52,10 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
                    aria-autocomplete="list"
                    aria-controls="dlsTopbarSuggestions"
                    autocomplete="off">
-            <span id="dlsTopbarSearchKbd" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-red-200 bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-bold text-[#DC2626]">/</span>
+            <span id="dlsTopbarSearchKbd" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-red-200 bg-[#fff1f2] px-1.5 py-0.5 text-[10px] font-bold text-[#d71920]">/</span>
             <button type="button"
                     id="dlsTopbarSearchClear"
-                    class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-lg text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                    class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex size-6 items-center justify-center rounded-lg text-[#d71920] hover:bg-[#fff1f2] cursor-pointer"
                     aria-label="Hapus pencarian">
                 <span class="material-symbols-outlined text-[16px]">close</span>
             </button>
@@ -68,10 +76,9 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
 </div>
 <script>
 (function() {
+    // Keep inline inside workspace only — never float over the sticky topbar
     var tools = document.getElementById('dlsWorkspaceFloatingTools');
-    if (tools && tools.parentElement !== document.body) {
-        document.body.appendChild(tools);
-    }
+    if (tools) tools.style.display = 'none';
 
     var searchWrap = document.getElementById('dlsTopbarSearchWrap');
     var input = searchWrap ? searchWrap.querySelector('input[type="search"]') : null;
@@ -93,6 +100,7 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
     var cachedCourses = null;
     var activeIndex = -1;
 
+    // Scrapes visible course cards and grade rows on the current page for instant search suggestions.
     function getDomSuggestions() {
         var items = [];
         document.querySelectorAll('#course-results .course-card').forEach(function(card) {
@@ -121,6 +129,7 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
         return items;
     }
 
+    // Lazily fetches and caches course suggestions from api/index.php when no DOM cards exist.
     async function ensureApiCourses() {
         if (cachedCourses !== null) return cachedCourses;
         cachedCourses = [];
@@ -150,6 +159,7 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
         if (kbdHint) kbdHint.classList.toggle('hidden', hasVal);
     }
 
+    // Renders up to 7 autocomplete items into the topbar dropdown.
     function renderSuggestions(items) {
         dropdown.innerHTML = '';
         activeIndex = -1;
@@ -165,7 +175,7 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
             btn.dataset.index = String(idx);
 
             var iconWrap = document.createElement('span');
-            iconWrap.className = 'flex shrink-0 items-center justify-center text-[#DC2626]';
+            iconWrap.className = 'flex shrink-0 items-center justify-center text-[#d71920]';
             var icon = document.createElement('span');
             icon.className = 'material-symbols-outlined text-[20px]';
             icon.textContent = item.icon || 'search';
@@ -201,6 +211,7 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
         dropdown.classList.remove('hidden');
     }
 
+    // Filters deduplicated DOM or API course suggestions as the user types.
     async function updateSuggestions() {
         syncIndicators();
         var q = input.value.trim().toLowerCase();

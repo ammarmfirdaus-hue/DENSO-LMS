@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import showAlert from '../../utils/alert';
+import { LangSwitcher } from '../../utils/i18n';
 
+// Portal login screen with remembered NPK persistence and password visibility toggle.
 export default function LoginPage({ onLogin }) {
   const [npk, setNpk] = useState(() => {
     try { return localStorage.getItem('dls_admin_remember_npk') || ''; } catch { return ''; }
@@ -18,6 +20,7 @@ export default function LoginPage({ onLogin }) {
     document.title = 'Login - Learning Management System';
   }, []);
 
+  // Persists NPK in localStorage when "remember me" is checked before delegating auth to parent.
   async function submit(event) {
     event.preventDefault();
     setError('');
@@ -34,7 +37,7 @@ export default function LoginPage({ onLogin }) {
     } catch (loginError) {
       const msg = loginError.message || 'NPK/email atau kata sandi salah. Silakan periksa kembali kredensial Anda.';
       setError(msg);
-      showAlert.error('Gagal Masuk', msg);
+      void showAlert.error('Gagal Masuk', msg);
     } finally {
       setBusy(false);
     }
@@ -42,23 +45,32 @@ export default function LoginPage({ onLogin }) {
 
   function handleContactAdmin(e) {
     e.preventDefault();
-    showAlert.info(
+    void showAlert.info(
       'Bantuan Akses LMS',
       'Pembuatan akun dan hak akses dikelola terpusat oleh Admin LMS DENSO. Hubungi tim LMS untuk bantuan aktivasi.'
     );
   }
 
   return (
-    <div className="dls-login-shell min-h-[100dvh] flex flex-col lg:flex-row bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased w-full">
-      {/* Left Image Panel / Branding Area (Identical to Native LMS Student) */}
+    <main className="dls-login-shell min-h-[100dvh] flex flex-col lg:flex-row bg-white dark:bg-[#121212] text-slate-800 dark:text-[#ededed] font-sans antialiased w-full relative">
+      <div className="fixed top-4 right-4 z-50">
+        <LangSwitcher />
+      </div>
+      {/* Left desktop branding panel */}
       <div className="hidden lg:flex flex-col w-full lg:flex-1 bg-[#0b0e14] relative overflow-hidden min-h-[600px] lg:min-h-[100dvh]">
-        {/* Background Image */}
-        <div
-          className="absolute inset-0 bg-cover bg-left bg-no-repeat z-0 opacity-100"
-          style={{ backgroundImage: `url('${import.meta.env.BASE_URL}assets/img/login/DX_LMS_M_Login.png')` }}
+        {/* Background Image (Desktop only; WebP + lazy on mobile so mobile saves 86KB) */}
+        <img
+          src={`${import.meta.env.BASE_URL}assets/img/login/DX_LMS_M_Login.webp`}
+          alt=""
+          aria-hidden="true"
+          width="1280"
+          height="960"
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-left z-0 opacity-100"
         />
         {/* Premium Dark Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0b0e14]/95 from-[20%] via-[#0b0e14]/70 to-[#0b0e14]/10 z-10" />
+        <div className="absolute inset-0 bg-linear-to-t from-[#0b0e14]/95 from-[20%] via-[#0b0e14]/70 to-[#0b0e14]/10 z-10" />
 
         {/* Content */}
         <div className="relative z-20 flex flex-col justify-end h-full p-8 md:p-12 lg:p-16 lg:px-20 w-full max-w-2xl mx-auto lg:mx-0 lg:ml-auto xl:ml-0 pb-10 lg:pb-12">
@@ -69,6 +81,8 @@ export default function LoginPage({ onLogin }) {
               <img
                 src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
                 alt="Logo DENSO"
+                width="64"
+                height="64"
                 className="size-16 shrink-0 object-contain"
               />
               {/* Title */}
@@ -85,7 +99,7 @@ export default function LoginPage({ onLogin }) {
             {/* Highlights Grid with Dividers */}
             <div className="flex flex-row items-stretch max-w-[460px] gap-0 divide-x divide-white/20">
               <div className="flex-1 flex flex-col items-center lg:items-start text-center lg:text-left pr-4">
-                <span className="material-symbol text-[#DC2626] text-[28px] mb-2 drop-shadow-md">
+                <span className="material-symbol text-[#DC2626] text-[28px] mb-2 drop-shadow-md" aria-hidden="true">
                   menu_book
                 </span>
                 <span className="text-[11px] lg:text-[12px] font-semibold text-white/90">
@@ -93,7 +107,7 @@ export default function LoginPage({ onLogin }) {
                 </span>
               </div>
               <div className="flex-1 flex flex-col items-center lg:items-start text-center lg:text-left px-4">
-                <span className="material-symbol text-[#DC2626] text-[28px] mb-2 drop-shadow-md">
+                <span className="material-symbol text-[#DC2626] text-[28px] mb-2 drop-shadow-md" aria-hidden="true">
                   assignment_turned_in
                 </span>
                 <span className="text-[11px] lg:text-[12px] font-semibold text-white/90">
@@ -101,7 +115,7 @@ export default function LoginPage({ onLogin }) {
                 </span>
               </div>
               <div className="flex-1 flex flex-col items-center lg:items-start text-center lg:text-left px-4">
-                <span className="material-symbol text-[#DC2626] text-[28px] mb-2 drop-shadow-md">
+                <span className="material-symbol text-[#DC2626] text-[28px] mb-2 drop-shadow-md" aria-hidden="true">
                   insights
                 </span>
                 <span className="text-[11px] lg:text-[12px] font-semibold text-white/90">
@@ -109,7 +123,7 @@ export default function LoginPage({ onLogin }) {
                 </span>
               </div>
               <div className="flex-1 flex flex-col items-center lg:items-start text-center lg:text-left pl-4">
-                <span className="material-symbol text-[#DC2626] text-[28px] mb-2 drop-shadow-md">
+                <span className="material-symbol text-[#DC2626] text-[28px] mb-2 drop-shadow-md" aria-hidden="true">
                   workspace_premium
                 </span>
                 <span className="text-[11px] lg:text-[12px] font-semibold text-white/90">
@@ -127,30 +141,40 @@ export default function LoginPage({ onLogin }) {
         </div>
       </div>
 
-      {/* Right Login Form (FoodDash Layout & Typography matching Native) */}
-      <div className="dls-login-right-panel relative overflow-hidden flex-1 w-full flex flex-col justify-center items-center px-4 py-10 sm:px-8 lg:p-8 bg-[#0b0e14] lg:bg-white lg:dark:bg-slate-950 transition-colors">
-        {/* Mobile Background Image + Dark Overlay */}
-        <div
-          className="lg:hidden absolute inset-0 bg-cover bg-center bg-no-repeat z-0"
-          style={{ backgroundImage: `url('${import.meta.env.BASE_URL}assets/img/login/DX_LMS_M_Login.png')` }}
+      {/* Right login form panel */}
+      <div className="dls-login-right-panel relative overflow-hidden flex-1 w-full flex flex-col justify-center items-center px-4 py-10 sm:px-8 lg:p-8 bg-[#0b0e14] lg:bg-white lg:dark:bg-[#121212] transition-colors">
+        {/* Mobile Background Image (22KB WebP) + Dark Overlay */}
+        <img
+          src={`${import.meta.env.BASE_URL}assets/img/login/DX_LMS_M_Login_Mobile.webp`}
+          alt=""
+          aria-hidden="true"
+          width="540"
+          height="405"
+          fetchPriority="high"
+          decoding="async"
+          className="lg:hidden absolute inset-0 h-full w-full object-cover object-center z-0"
         />
-        <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-[#0b0e14]/75 via-[#0b0e14]/80 to-[#0b0e14]/90 z-10" />
+        <div className="lg:hidden absolute inset-0 bg-linear-to-b from-[#0b0e14]/75 via-[#0b0e14]/80 to-[#0b0e14]/90 z-10" />
 
-        {/* Login Card (Elevated on Mobile, Flat on Desktop) */}
-        <div className="dls-login-card relative z-20 w-full max-w-md flex flex-col items-center rounded-2xl bg-white/80 dark:bg-slate-950/78 backdrop-blur-md shadow-2xl border border-white/40 dark:border-slate-700/60 px-6 py-8 sm:px-8 sm:py-9 lg:max-w-none lg:rounded-none lg:bg-transparent lg:dark:bg-transparent lg:backdrop-blur-none lg:shadow-none lg:border-0 lg:p-0">
+        {/* Login card (elevated glass card on mobile, flat on desktop) */}
+        <div className="dls-login-card relative z-20 w-full max-w-md flex flex-col items-center rounded-2xl bg-white/80 dark:bg-[#121212]/78 backdrop-blur-md shadow-2xl border border-white/40 dark:border-[#3f3f3f]/60 px-6 py-8 sm:px-8 sm:py-9 lg:max-w-none lg:rounded-none lg:bg-transparent lg:dark:bg-transparent lg:backdrop-blur-none lg:shadow-none lg:border-0 lg:p-0">
           {/* Logo */}
         <div className="text-center mb-8">
           <img
             src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
             alt="Logo DENSO"
+            width="80"
+            height="80"
             className="mx-auto mb-3 size-20 object-contain dark:hidden"
           />
           <img
             src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
             alt="Logo DENSO"
+            width="80"
+            height="80"
             className="mx-auto mb-3 hidden size-20 object-contain dark:block"
           />
-          <div className="font-sans text-[11px] font-medium text-slate-500 dark:text-slate-400 tracking-[0.15em] mt-1">
+          <div className="font-sans text-[11px] font-medium text-slate-500 dark:text-[#8f8f8f] tracking-[0.15em] mt-1">
             LEARNING MANAGEMENT SYSTEM
           </div>
         </div>
@@ -160,7 +184,7 @@ export default function LoginPage({ onLogin }) {
           <h1 className="font-sans text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
             Selamat datang!
           </h1>
-          <p className="text-[14px] text-slate-600 dark:text-slate-400 mt-1">
+          <p className="text-[14px] text-slate-600 dark:text-[#8f8f8f] mt-1">
             Gunakan NPK atau email dan kata sandi akun DENSO Anda
           </p>
         </div>
@@ -176,7 +200,7 @@ export default function LoginPage({ onLogin }) {
 
           {/* NPK / Email Input */}
           <div className="w-full">
-            <label htmlFor="login-npk" className="block text-[13px] font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="login-npk" className="block text-[13px] font-semibold text-slate-700 dark:text-[#b8b8b8] mb-1.5">
               NPK atau Email
             </label>
             <div className="relative w-full">
@@ -191,14 +215,14 @@ export default function LoginPage({ onLogin }) {
                 value={npk}
                 onChange={event => setNpk(event.target.value)}
                 placeholder="Contoh: 123456 atau nama@denso.co.id"
-                className="w-full h-[46px] pl-11 pr-4 rounded-[12px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[14px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-[0_1px_3px_rgba(0,0,0,0.08)] outline-none focus:border-[#DC2626] focus:ring-2 focus:ring-[#DC2626]/20 transition"
+                className="w-full h-[46px] pl-11 pr-4 rounded-[12px] border border-slate-300 dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] text-[14px] text-slate-900 dark:text-[#ededed] placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-[0_1px_3px_rgba(0,0,0,0.08)] outline-none focus:border-[#DC2626] focus:ring-2 focus:ring-[#DC2626]/20 transition"
               />
             </div>
           </div>
 
           {/* Password Input */}
           <div className="w-full">
-            <label htmlFor="login-password" className="block text-[13px] font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="login-password" className="block text-[13px] font-semibold text-slate-700 dark:text-[#b8b8b8] mb-1.5">
               Kata Sandi
             </label>
             <div className="relative w-full">
@@ -213,13 +237,13 @@ export default function LoginPage({ onLogin }) {
                 value={password}
                 onChange={event => setPassword(event.target.value)}
                 placeholder="Masukkan kata sandi"
-                className="w-full h-[46px] pl-11 pr-12 rounded-[12px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[14px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-[0_1px_3px_rgba(0,0,0,0.08)] outline-none focus:border-[#DC2626] focus:ring-2 focus:ring-[#DC2626]/20 transition"
+                className="w-full h-[46px] pl-11 pr-12 rounded-[12px] border border-slate-300 dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] text-[14px] text-slate-900 dark:text-[#ededed] placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-[0_1px_3px_rgba(0,0,0,0.08)] outline-none focus:border-[#DC2626] focus:ring-2 focus:ring-[#DC2626]/20 transition"
               />
               <button
                 type="button"
                 data-dls-action-ignore="true"
                 onClick={() => setShowPassword(val => !val)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex size-8 items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex size-8 items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#242424] rounded-full transition-colors cursor-pointer"
                 aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                 aria-pressed={showPassword}
               >
@@ -234,7 +258,7 @@ export default function LoginPage({ onLogin }) {
           <div className="flex items-center">
             <label
               htmlFor="login-remember"
-              className="inline-flex items-center gap-2 cursor-pointer select-none text-[13px] font-medium text-slate-700 dark:text-slate-300"
+              className="inline-flex items-center gap-2 cursor-pointer select-none text-[13px] font-medium text-slate-700 dark:text-[#b8b8b8]"
             >
               <input
                 id="login-remember"
@@ -256,7 +280,7 @@ export default function LoginPage({ onLogin }) {
           >
             {busy ? (
               <>
-                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                <Loader2 className="size-5 animate-spin" aria-hidden="true" />
                 <span>Memproses...</span>
               </>
             ) : (
@@ -271,14 +295,14 @@ export default function LoginPage({ onLogin }) {
               type="button"
               data-dls-action-ignore="true"
               onClick={handleContactAdmin}
-              className="text-[13px] leading-[18px] text-slate-600 dark:text-slate-400 hover:text-[#DC2626] dark:hover:text-red-400 transition cursor-pointer"
+              className="text-[13px] leading-[18px] text-slate-600 dark:text-[#8f8f8f] hover:text-[#DC2626] dark:hover:text-red-400 transition cursor-pointer"
             >
               Belum punya akun? Hubungi Admin LMS untuk pembuatan akses.
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

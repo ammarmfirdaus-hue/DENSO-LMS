@@ -1,3 +1,4 @@
+// Shared course review workflow labels and badge mappings used across course tables and detail views.
 export const COURSE_REVIEW_LABELS = {
   draft: 'Draft',
   pending_admin: 'Menunggu Admin',
@@ -17,6 +18,7 @@ export function getCourseReviewLabel(courseOrStatus) {
   return COURSE_REVIEW_LABELS[status] || 'Draft';
 }
 
+// Maps review workflow states to StatusBadge tokens (in-flight states collapse to pending_review).
 export function getCourseReviewBadgeStatus(courseOrStatus) {
   const status = getCourseReviewStatus(courseOrStatus);
   if (status === 'published') return 'published';

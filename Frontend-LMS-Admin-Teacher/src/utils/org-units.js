@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 
+// Loads departments, positions, and plants from /org-units and exposes a deduplicated lookup by department name.
 export function useOrgUnits(includeInactive = false) {
   const [departments, setDepartments] = useState([]);
   const [positions, setPositions] = useState([]);
+  const [plants, setPlants] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -13,9 +15,11 @@ export function useOrgUnits(includeInactive = false) {
       const data = await api(`/org-units${qs}`);
       setDepartments(Array.isArray(data?.departments) ? data.departments : []);
       setPositions(Array.isArray(data?.positions) ? data.positions : []);
+      setPlants(Array.isArray(data?.plants) ? data.plants : []);
     } catch {
       setDepartments([]);
       setPositions([]);
+      setPlants([]);
     } finally {
       setLoading(false);
     }
@@ -25,6 +29,7 @@ export function useOrgUnits(includeInactive = false) {
     refresh();
   }, [refresh]);
 
+  // Returns global positions (department_id === null) plus those scoped to the given department, deduplicated by name.
   const getPositionsForDepartment = useCallback(
     (departmentName) => {
       const dept = departments.find((d) => d.name === departmentName);
@@ -40,6 +45,6 @@ export function useOrgUnits(includeInactive = false) {
     [departments, positions]
   );
 
-  return { departments, positions, loading, refresh, getPositionsForDepartment };
+  return { departments, positions, plants, loading, refresh, getPositionsForDepartment };
 }
 

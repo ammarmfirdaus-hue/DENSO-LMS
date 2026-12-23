@@ -47,4 +47,7 @@ foreach ($results as [$passed, $suite, $name, $message]) {
     fwrite(STDERR, "[FAIL][$suite] $name\n       $message\n");
 }
 echo sprintf("%d checks (%s), %d failed.\n", count($results), implode(', ', $suites), $failed);
-exit($failed === 0 ? 0 : 1);
+$GLOBALS['__DLS_TEST_FAILED_COUNT'] = $failed;
+if (!defined('DLS_TEST_EMBEDDED')) {
+    exit($failed === 0 ? 0 : 1);
+}

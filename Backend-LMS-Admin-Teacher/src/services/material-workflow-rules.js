@@ -1,3 +1,4 @@
+// Determines whether the current actor may edit a material submission based on role, ownership, and workflow status.
 function getSubmissionEditDecision({ userRole, isSubmitter, status }) {
   if (userRole === 'teacher') {
     if (!isSubmitter) return { allowed: false, code: 'FORBIDDEN' };

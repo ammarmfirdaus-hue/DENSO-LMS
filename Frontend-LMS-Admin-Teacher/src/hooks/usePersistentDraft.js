@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+// Safe localStorage JSON read/write/remove helpers (swallow quota and private-mode errors).
 function readStoredDraft(storageKey) {
   if (!storageKey || typeof window === 'undefined') return null;
   try {
@@ -30,9 +31,7 @@ function removeStoredDraft(storageKey) {
   }
 }
 
-/**
- * Menyimpan dan memulihkan state form secara otomatis di localStorage agar tidak hilang saat halaman di-refresh.
- */
+// Persists and restores form draft state in localStorage across page refreshes.
 export default function usePersistentDraft(storageKey, getInitialValue) {
   const initialFactoryRef = useRef(getInitialValue);
   initialFactoryRef.current = getInitialValue;

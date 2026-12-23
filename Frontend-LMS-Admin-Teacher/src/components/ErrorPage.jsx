@@ -32,6 +32,7 @@ const ERROR_CATALOG = {
   }
 };
 
+// Branded HTTP status error screen with history-back fallback to homeHref.
 export function ErrorPage({ status = 404, title, message, homeHref = '/', homeLabel = 'Ke Dashboard' }) {
   const code = Number(status) || 404;
   const meta = ERROR_CATALOG[code] || ERROR_CATALOG[500];
@@ -40,7 +41,7 @@ export function ErrorPage({ status = 404, title, message, homeHref = '/', homeLa
 
   return (
     <main className="min-h-[75dvh] flex items-center justify-center p-6">
-      <section className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-10 shadow-sm text-center">
+      <section className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-8 sm:p-10 shadow-sm text-center">
         <div className="mb-6 flex justify-center">
           <img
             src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
@@ -62,7 +63,7 @@ export function ErrorPage({ status = 404, title, message, homeHref = '/', homeLa
           {displayTitle}
         </h1>
 
-        <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+        <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-[#8f8f8f]">
           {displayMessage}
         </p>
 
@@ -74,21 +75,21 @@ export function ErrorPage({ status = 404, title, message, homeHref = '/', homeLa
               if (window.history.length > 1) window.history.back();
               else window.location.assign(homeHref);
             }}
-            className="w-full sm:w-auto inline-flex h-10 items-center justify-center gap-2 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-5 text-sm font-semibold text-slate-700 dark:text-slate-200 transition hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+            className="w-full sm:w-auto inline-flex h-10 items-center justify-center gap-2 rounded-full border border-slate-300 dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-5 text-sm font-semibold text-slate-700 dark:text-[#dedede] transition hover:bg-slate-50 dark:hover:bg-[#2e2e2e] cursor-pointer"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="size-4" />
             <span>Kembali</span>
           </button>
           <a
             href={homeHref}
             className="w-full sm:w-auto inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] px-6 text-sm font-semibold text-white transition"
           >
-            <Home className="h-4 w-4" />
+            <Home className="size-4" />
             <span>{homeLabel}</span>
           </a>
         </div>
 
-        <p className="mt-8 border-t border-slate-100 dark:border-slate-800 pt-4 text-xs text-slate-400">
+        <p className="mt-8 border-t border-slate-100 dark:border-[#2e2e2e] pt-4 text-xs text-slate-400">
           DENSO Learning Management System · Kode Status HTTP {code}
         </p>
       </section>
@@ -96,6 +97,7 @@ export function ErrorPage({ status = 404, title, message, homeHref = '/', homeLa
   );
 }
 
+// Top-level React error boundary rendering the branded 500 error screen on uncaught render failures.
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -109,7 +111,7 @@ export class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-dvh bg-[#F8FAFC] dark:bg-slate-950 flex items-center justify-center">
+        <div className="min-h-dvh bg-[#F8FAFC] dark:bg-[#121212] flex items-center justify-center">
           <ErrorPage status={500} />
         </div>
       );

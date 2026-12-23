@@ -1,29 +1,20 @@
 <?php
-/**
- * Kelas Pengontrol Riwayat Pembelajaran (Student History Controller).
- *
- * Menangani rekapitulasi data pelatihan yang telah diselesaikan (lulus) oleh siswa
- * beserta representasi statistik performa belajarnya.
- */
+// Summarizes completed courses and identifies the best next course for quick resume.
 class DX_LMS_T_Student_Riwayat extends DX_LMS_M_Controller
 {
-    /**
-     * Menampilkan Halaman Riwayat Belajar.
-     *
-     * Mengambil daftar pelatihan dengan status penyelesaian 100% (selesai)
-     * dari basis data siswa, dan menampilkan antarmuka riwayat lengkap.
-     *
-     * @return void
-     */
+    // Syncs 100% completion state, lists completed courses, and picks a quick-resume target.
     public function index()
     {
         startAppSession();
+        require_once APP_ROOT . '/includes/DX_LMS_M_Student_Certificates.php';
 
-        /** Mengambil seluruh kursus terlebih dahulu agar status penyelesaian 100% tersinkron sebelum menghitung statistik & riwayat. */
+        // Load all courses first so opportunistic 100% completion sync runs before stats.
         $allCourses = DX_LMS_M_Student_Data::getCourses();
         $completedCourses = DX_LMS_M_Student_Data::getCompletedCourses();
+        $certificates = studentFetchCertificates();
         $stats = DX_LMS_M_Student_Data::getStats();
         $stats['completed_count'] = count($completedCourses);
+        $stats['certificates_count'] = count($certificates);
 
         $progressCourses = array_values(
             array_filter($allCourses, function ($c) {
@@ -53,6 +44,7 @@ class DX_LMS_T_Student_Riwayat extends DX_LMS_M_Controller
         $data = [
             'active_tab' => 'riwayat',
             'completedCourses' => $completedCourses,
+            'certificates' => $certificates,
             'stats' => $stats,
             'quickResumeCourse' => $quickResumeCourse,
             'quickResumeCoursePublicId' => $quickResumeCoursePublicId,

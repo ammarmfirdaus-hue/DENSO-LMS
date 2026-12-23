@@ -6,10 +6,7 @@ const KpiSparklineChart = lazy(() =>
   import('./charts/DashboardCharts').then((m) => ({ default: m.KpiSparklineChart }))
 );
 
-/**
- * StatCard Component (design.md operational metric card + optional Chart.js sparkline).
- * Backward compatible with legacy callers while supporting delta badges and real-data sparklines.
- */
+// Operational KPI metric card with optional delta pill and lazy-loaded Chart.js sparkline.
 export default function StatCard({
   label,
   value,
@@ -36,32 +33,32 @@ export default function StatCard({
       fill: 'rgba(215, 25, 32, 0.14)'
     },
     secondary: {
-      iconColor: 'text-secondary dark:text-slate-300',
-      badge: 'text-secondary dark:text-slate-300',
-      stroke: '#173e67',
-      fill: 'rgba(23, 62, 103, 0.14)'
+      iconColor: 'text-[#2c5282] dark:text-[#5b8fd9]',
+      badge: 'text-[#2c5282] dark:text-[#5b8fd9]',
+      stroke: '#2c5282',
+      fill: 'rgba(44, 82, 130, 0.12)'
     },
     tertiary: {
-      iconColor: 'text-emerald-600 dark:text-emerald-400',
-      badge: 'text-emerald-600 dark:text-emerald-400',
-      stroke: '#26734d',
-      fill: 'rgba(38, 115, 77, 0.14)'
+      iconColor: 'text-[#15803d] dark:text-[#22c55e]',
+      badge: 'text-[#15803d] dark:text-[#22c55e]',
+      stroke: '#15803d',
+      fill: 'rgba(21, 128, 61, 0.12)'
     },
     info: {
-      iconColor: 'text-blue-600 dark:text-blue-400',
-      badge: 'text-blue-600 dark:text-blue-400',
-      stroke: '#2563eb',
-      fill: 'rgba(37, 99, 235, 0.14)'
+      iconColor: 'text-[#2c5282] dark:text-[#5b8fd9]',
+      badge: 'text-[#2c5282] dark:text-[#5b8fd9]',
+      stroke: '#2c5282',
+      fill: 'rgba(44, 82, 130, 0.12)'
     },
     warning: {
-      iconColor: 'text-amber-600 dark:text-amber-400',
-      badge: 'text-amber-600 dark:text-amber-400',
-      stroke: '#d97706',
-      fill: 'rgba(217, 119, 6, 0.16)'
+      iconColor: 'text-[#b45309] dark:text-[#d97706]',
+      badge: 'text-[#b45309] dark:text-[#d97706]',
+      stroke: '#b45309',
+      fill: 'rgba(180, 83, 9, 0.14)'
     },
     neutral: {
-      iconColor: 'text-slate-500 dark:text-slate-400',
-      badge: 'text-slate-500 dark:text-slate-400',
+      iconColor: 'text-slate-500 dark:text-[#8f8f8f]',
+      badge: 'text-slate-500 dark:text-[#8f8f8f]',
       stroke: '#666d75',
       fill: 'rgba(102, 109, 117, 0.14)'
     }
@@ -70,7 +67,7 @@ export default function StatCard({
   const deltaPillStyles = {
     positive: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
     negative: 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300',
-    neutral: 'bg-surface-low text-muted dark:bg-slate-800 dark:text-slate-300'
+    neutral: 'bg-surface-low text-muted dark:bg-[#242424] dark:text-[#b8b8b8]'
   };
 
   const activeTone = toneStyles[tone] || toneStyles.primary;
@@ -92,10 +89,16 @@ export default function StatCard({
             {label}
           </p>
           {loading ? (
-            <div className="mt-2 h-7 w-20 rounded-md bg-slate-200/80 dark:bg-slate-800/80 sm:mt-2.5 sm:h-8 sm:w-24" />
+            <div className="mt-2 h-7 w-20 rounded-md bg-slate-200/80 dark:bg-[#242424]/80 sm:mt-2.5 sm:h-8 sm:w-24" />
           ) : (
             <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5 sm:mt-2 sm:gap-2.5">
-              <p className="font-mono text-xl font-bold tracking-tight text-on-surface sm:text-[1.75rem]">
+              <p
+                className={
+                  typeof value === 'string' && value.length >= 9
+                    ? 'break-words text-lg font-bold leading-tight tracking-tight text-on-surface sm:text-xl'
+                    : 'font-mono text-xl font-bold tracking-tight text-on-surface sm:text-[1.75rem]'
+                }
+              >
                 {value}
               </p>
               {delta !== undefined && delta !== null && (
@@ -105,11 +108,11 @@ export default function StatCard({
                   }`}
                 >
                   {deltaTone === 'positive' ? (
-                    <TrendingUp className="h-3 w-3" />
+                    <TrendingUp className="size-3" />
                   ) : deltaTone === 'negative' ? (
-                    <TrendingDown className="h-3 w-3" />
+                    <TrendingDown className="size-3" />
                   ) : (
-                    <Minus className="h-3 w-3" />
+                    <Minus className="size-3" />
                   )}
                   <span>{delta}</span>
                 </span>
@@ -132,9 +135,9 @@ export default function StatCard({
       {hasSparkline && (
         <div className="mt-3 -mx-1 h-10">
           {loading ? (
-            <div className="h-full w-full rounded bg-slate-200/70 dark:bg-slate-800/70" />
+            <div className="h-full w-full rounded bg-slate-200/70 dark:bg-[#242424]/70" />
           ) : (
-            <Suspense fallback={<div className="h-full w-full rounded bg-slate-200/50 dark:bg-slate-800/50" />}>
+            <Suspense fallback={<div className="h-full w-full rounded bg-slate-200/50 dark:bg-[#242424]/50" />}>
               <KpiSparklineChart
                 values={sparkline}
                 labels={sparklineLabels}
@@ -156,7 +159,7 @@ export default function StatCard({
       {(subtext || deltaLabel) && (
         loading ? (
           <div className="mt-2.5 border-t border-outline/60 pt-2.5">
-            <div className="h-4 w-2/3 rounded bg-slate-200/70 dark:bg-slate-800/70" />
+            <div className="h-4 w-2/3 rounded bg-slate-200/70 dark:bg-[#242424]/70" />
           </div>
         ) : (
           <div className="mt-2.5 flex flex-col items-start gap-1 border-t border-outline/60 pt-2.5 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:text-xs">

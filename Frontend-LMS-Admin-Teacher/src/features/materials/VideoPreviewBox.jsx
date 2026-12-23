@@ -9,9 +9,7 @@ function formatVideoDuration(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-/**
- * Pratinjau video interaktif untuk file video lokal yang dipilih maupun tautan video (YouTube/Vimeo/MP4).
- */
+// Inline video preview for local File selections (blob URL), existing uploads, or YouTube/Vimeo/MP4 links.
 export default function VideoPreviewBox({
   file = null,
   url = '',
@@ -23,6 +21,7 @@ export default function VideoPreviewBox({
   const [meta, setMeta] = useState(null);
   const [playbackError, setPlaybackError] = useState(false);
 
+  // Manage blob URL lifecycle for newly selected local files to avoid memory leaks.
   useEffect(() => {
     setMeta(null);
     setPlaybackError(false);
@@ -50,7 +49,7 @@ export default function VideoPreviewBox({
   const subParts = [sizeLabel, durationLabel, resolutionLabel].filter(Boolean);
 
   return (
-    <div className="mt-3 overflow-hidden rounded-xl border border-outline/60 bg-slate-950 shadow-xs dark:border-slate-700">
+    <div className="mt-3 overflow-hidden rounded-xl border border-outline/60 bg-slate-950 shadow-xs dark:border-[#3f3f3f]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/95 px-3.5 py-2 text-xs text-slate-200">
         <div className="flex min-w-0 items-center gap-2">
           {embed ? (

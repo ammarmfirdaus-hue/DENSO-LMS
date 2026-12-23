@@ -3,18 +3,13 @@ const SMALL_FILE_LIMIT = 360 * 1024;
 const MAX_SOURCE_SIZE = 25 * 1024 * 1024;
 const QUALITY_STEPS = [0.88, 0.84, 0.8];
 
-/** Compress static forum images before upload; keep animated formats untouched. */
+// Compresses static forum images before upload while leaving animated formats untouched.
 export async function compressForumImage(file) {
   return compressImageToWebP(file, { forceWebp: false });
 }
 
-/**
- * Mengompresi dan mengonversi file gambar ke format WebP di sisi browser.
- * 
- * @param {File} file File gambar yang dipilih
- * @param {object} options Opsi (forceWebp: boolean, maxEdge: number)
- * @returns {Promise<File>} File yang sudah terkonversi ke WebP
- */
+// Resizes and re-encodes static JPEG/PNG/WebP images to WebP in the browser, stepping down quality if >2 MB.
+// Skips files over 25 MB, animated WebPs, or small images when forceWebp is false.
 export async function compressImageToWebP(file, { forceWebp = true, maxEdge = MAX_EDGE } = {}) {
   if (!(file instanceof File) || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > MAX_SOURCE_SIZE) return file;
   if (file.type === 'image/gif' || (file.type === 'image/webp' && await isAnimatedWebP(file))) return file;
@@ -66,6 +61,7 @@ function canvasBlob(canvas, quality) {
   return new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
 }
 
+// Inspects the first 64 KB of a WebP container for ANIM/ANMF chunks to avoid flattening animations.
 async function isAnimatedWebP(file) {
   try {
     const bytes = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer());

@@ -1,13 +1,60 @@
 <?php
 /**
- * Tampilan Pengaturan Akun - Employee Account Center
- *
- * Halaman pengaturan yang berisi: keamanan akun (ubah password, riwayat login),
- * preferensi notifikasi, tampilan, dan privasi.
+ * Tampilan Pengaturan Akun - DENSO Learning Student Portal.
+ * Preferensi notifikasi tersimpan ke database MySQL dan langsung menyaring
+ * notifikasi inbox, badge belum dibaca, dan popup real-time.
+ 
+ * @var mixed $profile
+ * @var mixed $loginHistory
+ * @var mixed $notificationPrefs
+ * @var mixed $stats
+ * @var string $base_path
  */
 $active_tab = 'profil';
 $p = $profile ?? [];
 $lh = $loginHistory ?? [];
+$prefs = array_merge(
+    [
+        'notif_course' => true,
+        'notif_remind' => true,
+        'notif_quiz'   => true,
+        'notif_system' => true,
+        'notif_forum'  => false,
+    ],
+    is_array($notificationPrefs ?? null) ? $notificationPrefs : []
+);
+$notifPrefs = [
+    [
+        'id'    => 'notif_course',
+        'icon'  => 'school',
+        'label' => 'Notifikasi Course Baru',
+        'desc'  => 'Diberitahu saat ditugaskan course baru',
+    ],
+    [
+        'id'    => 'notif_remind',
+        'icon'  => 'alarm',
+        'label' => 'Pengingat Belajar',
+        'desc'  => 'Reminder untuk melanjutkan course yang tertunda',
+    ],
+    [
+        'id'    => 'notif_quiz',
+        'icon'  => 'assignment_turned_in',
+        'label' => 'Hasil Quiz & Assessment',
+        'desc'  => 'Pemberitahuan saat hasil quiz/assessment keluar',
+    ],
+    [
+        'id'    => 'notif_system',
+        'icon'  => 'campaign',
+        'label' => 'Pengumuman Sistem',
+        'desc'  => 'Pemeliharaan server, update, dan info penting',
+    ],
+    [
+        'id'    => 'notif_forum',
+        'icon'  => 'forum',
+        'label' => 'Forum Diskusi',
+        'desc'  => 'Balasan dan mention di forum diskusi',
+    ],
+];
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -18,52 +65,46 @@ $lh = $loginHistory ?? [];
     include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php';
     ?>
     <style>
-        .pb-safe {
-            padding-bottom: env(safe-area-inset-bottom, 20px);
-        }
-
-        .pt-safe {
-            padding-top: env(safe-area-inset-top, 44px);
-        }
-
-        /* Custom toggle */
         .toggle-track {
             width: 44px;
             height: 24px;
             border-radius: 9999px;
             position: relative;
             cursor: pointer;
-            transition: background-color 0.2s;
+            border: none;
+            padding: 0;
+            transition: background-color 0.2s ease, opacity 0.15s ease;
+            background-color: #d4d4d4;
+            flex-shrink: 0;
         }
-
+        html.dark .toggle-track:not(.active) {
+            background-color: #3f3f3f;
+        }
         .toggle-track.active {
-            background-color: #DC2626;
+            background-color: #d71920;
         }
-
-        .toggle-track:not(.active) {
-            background-color: #D4D4D4;
+        .toggle-track:disabled {
+            opacity: 0.6;
+            cursor: wait;
         }
-
         .toggle-thumb {
             width: 20px;
             height: 20px;
             border-radius: 50%;
-            background: white;
+            background: #ffffff;
             position: absolute;
             top: 2px;
             left: 2px;
-            transition: transform 0.2s;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
         }
-
         .toggle-track.active .toggle-thumb {
             transform: translateX(20px);
         }
     </style>
 </head>
 
-<body class="dls-app-shell bg-background text-on-background min-h-screen flex flex-col font-body-md antialiased pt-safe">
-    <!-- TopAppBar -->
+<body class="dls-app-shell antialiased min-h-screen">
     <?php
     $header_title = 'Pengaturan';
     $show_back = true;
@@ -72,201 +113,173 @@ $lh = $loginHistory ?? [];
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
 
-    <!-- Main Content -->
-    <main class="dls-main flex-1 px-container-margin py-5 flex flex-col gap-5 pb-32 mt-14 lg:ml-[240px] lg:w-[calc(100%-240px)]">
-        <div class="w-full max-w-none flex flex-col gap-5">
+    <main class="dls-main">
+    <div class="w-full max-w-none grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-            <!-- ===== SECTION 1: KEAMANAN AKUN ===== -->
-            <section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
-                <div class="p-4 border-b border-outline-variant/20 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-primary text-[14px]" style="font-variation-settings:'FILL' 1;">shield</span>
-                    <h2 class="font-headline-sm text-on-surface font-bold text-[14px]">Keamanan Akun</h2>
-                </div>
-                <div class="p-4 flex flex-col gap-4">
-                    <!-- Change Password Form -->
-                    <div class="bg-surface-container/30 rounded-xl p-4">
-                        <h3 class="text-[14px] font-semibold text-on-surface mb-3 flex items-center gap-2">
-                            <span class="material-symbols-outlined text-[14px] text-secondary">key</span>
-                            Ubah Password
-                        </h3>
-                        <p class="dls-feature-note" role="status">Password dikelola oleh akun DENSO terpusat. Hubungi Admin LMS untuk mengubahnya.</p>
-                        
+            <!-- ===== SECTION 1: PREFERENSI NOTIFIKASI ===== -->
+            <section class="lg:col-span-7 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] overflow-hidden">
+                <div class="px-5 py-4 border-b border-[#e2dfda] dark:border-[#2e2e2e] flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-[#8f8f8f]" aria-hidden="true">notifications</span>
+                        <h2 class="text-[15px] font-bold text-[#25292e] dark:text-[#ededed]">Preferensi Notifikasi</h2>
                     </div>
-
-                    <!-- Logout All Devices -->
-                    <div class="flex items-center justify-between p-3.5 bg-surface-container/30 rounded-xl">
-                        <div class="flex items-center gap-3">
-                            <span class="material-symbols-outlined text-[14px] text-error" style="font-variation-settings:'FILL' 0;">devices</span>
-                            <div>
-                                <p class="text-[14px] text-on-surface font-semibold">Logout Semua Perangkat</p>
-                                <p class="text-[14px] text-on-surface-variant">Keluar dari semua perangkat yang terhubung</p>
+                    <span id="notifPrefStatus" role="status" aria-live="polite" class="text-xs font-medium text-[#666d75] dark:text-[#8f8f8f]">Tersimpan otomatis</span>
+                </div>
+                <div class="divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]" id="notifPrefsList" data-csrf="<?= e(csrfToken()) ?>">
+                    <?php foreach ($notifPrefs as $np):
+                        $isOn = !empty($prefs[$np['id']]);
+                    ?>
+                    <div class="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424]">
+                        <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                            <span class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-[#8f8f8f] shrink-0 mt-0.5" aria-hidden="true"><?= e($np['icon']) ?></span>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]"><?= e($np['label']) ?></p>
+                                <p class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]"><?= e($np['desc']) ?></p>
                             </div>
                         </div>
-                        <button type="button" disabled class="text-error font-label-sm font-bold bg-error/8 px-3 py-1.5 rounded-lg">
-                            Belum tersedia
+                        <button type="button"
+                                data-dls-action-ignore="true"
+                                class="toggle-track <?= $isOn ? 'active' : '' ?>"
+                                data-pref-key="<?= e($np['id']) ?>"
+                                data-pref-label="<?= e($np['label']) ?>"
+                                role="switch"
+                                aria-checked="<?= $isOn ? 'true' : 'false' ?>"
+                                aria-label="<?= e($np['label']) ?>">
+                            <span class="toggle-thumb"></span>
                         </button>
                     </div>
-
-                    <!-- Login History -->
-                    <div>
-                        <h3 class="text-[14px] font-semibold text-on-surface mb-3 flex items-center gap-2">
-                            <span class="material-symbols-outlined text-[14px] text-on-surface-variant">history</span>
-                            Riwayat Login (5 Terakhir)
-                        </h3>
-                        <div class="flex flex-col gap-2">
-                            <?php if (empty($lh)): ?><p class="dls-feature-note">Riwayat perangkat belum tersedia pada portal ini.</p><?php endif; ?>
-                            <?php foreach ($lh as $login): ?>
-                            <div class="flex items-start gap-3 p-3 bg-surface-container/20 rounded-xl border border-outline-variant/15 <?= $login[
-                                'current'
-                            ]
-                                ? 'border-primary/20 bg-primary/[0.02]'
-                                : '' ?>">
-                                <span class="material-symbols-outlined text-[14px] mt-0.5 shrink-0 <?= $login['current']
-                                    ? 'text-primary'
-                                    : 'text-on-surface-variant' ?>" style="font-variation-settings:'FILL' 0;">
-                                    <?= str_contains($login['device'], 'iPhone') ||
-                                    str_contains($login['device'], 'Android')
-                                        ? 'smartphone'
-                                        : 'computer' ?>
-                                </span>
-                                <div class="flex-1 min-w-0">
-                                    <div class="flex items-center gap-2">
-                                        <p class="text-[14px] text-on-surface font-semibold truncate"><?= e(
-                                            $login['device'],
-                                        ) ?></p>
-                                        <?php if ($login['current']): ?>
-                                        <span class="text-[9px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded-full shrink-0">SAAT INI</span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <p class="text-[14px] text-on-surface-variant mt-0.5"><?= e(
-                                        $login['time'],
-                                    ) ?> · <?= e($login['location']) ?></p>
-                                    <p class="text-[14px] text-on-surface-variant/60">IP: <?= e($login['ip']) ?></p>
-                                </div>
-                            </div>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
+                    <?php endforeach; ?>
                 </div>
             </section>
 
-            <!-- ===== SECTION 2: PREFERENSI NOTIFIKASI ===== -->
-            <section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
-                <div class="p-4 border-b border-outline-variant/20 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-primary text-[14px]" style="font-variation-settings:'FILL' 1;">notifications</span>
-                    <h2 class="font-headline-sm text-on-surface font-bold text-[14px]">Preferensi Notifikasi</h2>
+            <!-- Right Column: Keamanan & Tampilan -->
+            <div class="lg:col-span-5 flex flex-col gap-5">
+            <!-- ===== SECTION 2: KEAMANAN AKUN ===== -->
+            <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] overflow-hidden">
+                <div class="px-5 py-4 border-b border-[#e2dfda] dark:border-[#2e2e2e] flex items-center gap-2.5">
+                    <span class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-[#8f8f8f]" aria-hidden="true">shield</span>
+                    <h2 class="text-[15px] font-bold text-[#25292e] dark:text-[#ededed]">Keamanan Akun</h2>
                 </div>
-                <div class="p-4 flex flex-col gap-1">
-                    <?php
-                    $notifPrefs = [
-                        [
-                            'id' => 'notif_course',
-                            'icon' => 'school',
-                            'label' => 'Notifikasi Course Baru',
-                            'desc' => 'Diberitahu saat ditugaskan course baru',
-                            'default' => true,
-                        ],
-                        [
-                            'id' => 'notif_remind',
-                            'icon' => 'alarm',
-                            'label' => 'Pengingat Belajar',
-                            'desc' => 'Reminder untuk melanjutkan course yang tertunda',
-                            'default' => true,
-                        ],
-                        [
-                            'id' => 'notif_quiz',
-                            'icon' => 'assignment_turned_in',
-                            'label' => 'Hasil Quiz & Assessment',
-                            'desc' => 'Pemberitahuan saat hasil quiz/assessment keluar',
-                            'default' => true,
-                        ],
-                        [
-                            'id' => 'notif_system',
-                            'icon' => 'campaign',
-                            'label' => 'Pengumuman Sistem',
-                            'desc' => 'Pemeliharaan server, update, dan info penting',
-                            'default' => true,
-                        ],
-                        [
-                            'id' => 'notif_forum',
-                            'icon' => 'forum',
-                            'label' => 'Forum Diskusi',
-                            'desc' => 'Balasan dan mention di forum diskusi',
-                            'default' => false,
-                        ],
-                    ];
-                    foreach ($notifPrefs as $np): ?>
-                    <div class="flex items-center justify-between p-3 rounded-xl hover:bg-surface-container/20 transition-colors">
-                        <div class="flex items-center gap-3 flex-1 min-w-0">
-                            <span class="material-symbols-outlined text-[14px] text-on-surface-variant shrink-0" style="font-variation-settings:'FILL' 0;"><?= $np[
-                                'icon'
-                            ] ?></span>
+                <div class="p-5 space-y-4">
+                    <div class="rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] p-4">
+                        <h3 class="text-sm font-semibold text-[#25292e] dark:text-[#ededed] flex items-center gap-2">
+                            <span class="material-symbols-outlined text-[18px] text-[#666d75] dark:text-[#8f8f8f]" aria-hidden="true">key</span>
+                            <span>Ubah Password</span>
+                        </h3>
+                        <p class="mt-1.5 text-xs leading-relaxed text-[#666d75] dark:text-[#8f8f8f]" role="status">
+                            Password dikelola oleh akun DENSO terpusat. Hubungi Admin LMS untuk mengubahnya.
+                        </p>
+                    </div>
+
+                    <!-- Mutually Exclusive 2FA Card (Sidik Jari WebAuthn OR OTP Email) -->
+                    <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-4 space-y-3" id="twoFactorCard" data-csrf="<?= e(csrfToken()) ?>">
+                        <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="text-[14px] text-on-surface font-semibold"><?= $np['label'] ?></p>
-                                <p class="text-[14px] text-on-surface-variant truncate"><?= $np['desc'] ?></p>
+                                <h3 class="text-sm font-semibold text-[#25292e] dark:text-[#ededed] flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-[18px] text-[#d71920]" aria-hidden="true">security</span>
+                                    <span>Verifikasi 2FA (Pilih Salah Satu)</span>
+                                </h3>
+                                <p class="mt-1 text-xs leading-relaxed text-[#666d75] dark:text-[#8f8f8f]">
+                                    Aktifkan salah satu metode setelah login. 3× gagal berturut-turut mengunci akses sementara (5m, 10m, 20m, dst).
+                                </p>
+                            </div>
+                            <span id="twoFactorActiveBadge" class="shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-[#f3f1ee] text-[#666d75] dark:bg-[#242424] dark:text-[#8f8f8f]">Nonaktif</span>
+                        </div>
+
+                        <!-- 3-Way Method Selector -->
+                        <div class="grid grid-cols-3 gap-1.5 rounded-lg bg-[#f3f1ee] dark:bg-[#121212] p-1">
+                            <button type="button" data-dls-action-ignore="true" data-2fa-method="none" class="twofa-tab rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer">Nonaktif</button>
+                            <button type="button" data-dls-action-ignore="true" data-2fa-method="webauthn" class="twofa-tab rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer">Sidik Jari</button>
+                            <button type="button" data-dls-action-ignore="true" data-2fa-method="email_otp" class="twofa-tab rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer">OTP Email</button>
+                        </div>
+
+                        <div id="twoFactorStatusMsg" class="hidden rounded-lg border px-3 py-2 text-xs font-medium" role="status"></div>
+
+                        <!-- Panel: Sidik Jari (WebAuthn) -->
+                        <div id="twoFactorWebauthnPanel" class="hidden space-y-2.5 pt-1">
+                            <div id="twoFactorDevicesList" class="space-y-2"></div>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <label for="twoFactorDeviceLabel" class="sr-only">Nama perangkat</label>
+                                <input type="text" id="twoFactorDeviceLabel" aria-label="Nama perangkat" maxlength="60" placeholder="Nama perangkat (mis. Laptop Chrome)"
+                                       class="h-9 flex-1 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-[#f8f7f5] dark:bg-[#121212] px-3 text-xs text-[#25292e] dark:text-[#ededed] outline-none focus:border-[#d71920]">
+                                <button type="button" id="btnRegisterFingerprint" data-dls-action-ignore="true"
+                                        class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#d71920] px-3.5 text-xs font-semibold text-white transition hover:bg-[#b8141a] disabled:opacity-50 cursor-pointer">
+                                    <span class="material-symbols-outlined text-[16px]">fingerprint</span>
+                                    <span>Daftar Sidik Jari</span>
+                                </button>
                             </div>
                         </div>
-                        <div class="toggle-track <?= $np['default']
-                            ? 'active'
-                            : '' ?> shrink-0 ml-3" data-notif-pref="<?= e($np['label']) ?>" onclick="this.classList.toggle('active'); if (window.DLS && window.DLS.toast) { window.DLS.toast(this.dataset.notifPref + (this.classList.contains('active') ? ' diaktifkan' : ' dinonaktifkan'), 'info'); }" role="switch" aria-label="<?= $np[
-     'label'
- ] ?>">
-                            <div class="toggle-thumb"></div>
+
+                        <!-- Panel: OTP Email -->
+                        <div id="twoFactorEmailPanel" class="hidden space-y-2.5 pt-1">
+                            <div class="rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] px-3 py-2.5 text-xs">
+                                <p class="text-[#666d75] dark:text-[#8f8f8f]">Kode OTP 6 digit akan dikirim ke email akun:</p>
+                                <p id="twoFactorMaskedEmail" class="mt-0.5 font-semibold text-[#25292e] dark:text-[#ededed]">—</p>
+                            </div>
+                            <div id="twoFactorEmailConfirmBox" class="hidden space-y-2">
+                                <div class="flex gap-2">
+                                    <label for="twoFactorSetupOtpInput" class="sr-only">Kode OTP 6 digit</label>
+                                    <input type="text" id="twoFactorSetupOtpInput" aria-label="Kode OTP 6 digit" inputmode="numeric" maxlength="6" placeholder="6 digit OTP"
+                                           class="h-9 flex-1 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-[#f8f7f5] dark:bg-[#121212] px-3 text-center text-sm font-bold tracking-[0.25em] tabular-nums text-[#25292e] dark:text-[#ededed] outline-none focus:border-[#d71920]">
+                                    <button type="button" id="btnConfirmEmailOtp" data-dls-action-ignore="true"
+                                            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer">
+                                        Verifikasi &amp; Aktifkan
+                                    </button>
+                                </div>
+                            </div>
+                            <button type="button" id="btnEnableEmailOtp" data-dls-action-ignore="true"
+                                    class="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-[#d71920] px-3.5 text-xs font-semibold text-white transition hover:bg-[#b8141a] disabled:opacity-50 cursor-pointer">
+                                <span class="material-symbols-outlined text-[16px]">mail</span>
+                                <span id="btnEnableEmailOtpText">Kirim OTP Verifikasi ke Email</span>
+                            </button>
                         </div>
                     </div>
-                    <?php endforeach;
-                    ?>
                 </div>
             </section>
 
             <!-- ===== SECTION 3: TAMPILAN ===== -->
-            <section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
-                <div class="p-4 border-b border-outline-variant/20 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-primary text-[14px]" style="font-variation-settings:'FILL' 1;">palette</span>
-                    <h2 class="font-headline-sm text-on-surface font-bold text-[14px]">Tampilan</h2>
+            <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] overflow-hidden">
+                <div class="px-5 py-4 border-b border-[#e2dfda] dark:border-[#2e2e2e] flex items-center gap-2.5">
+                    <span class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-[#8f8f8f]" aria-hidden="true">palette</span>
+                    <h2 class="text-[15px] font-bold text-[#25292e] dark:text-[#ededed]">Tampilan</h2>
                 </div>
-                <div class="p-4 flex flex-col gap-1">
-                    <!-- Dark Mode Toggle -->
-                    <div class="flex items-center justify-between p-3 rounded-xl hover:bg-surface-container/20 transition-colors cursor-pointer" id="darkModeRow" onclick="window.toggleStudentTheme && window.toggleStudentTheme()">
-                        <div class="flex items-center gap-3">
-                            <span class="material-symbols-outlined text-[14px] text-on-surface-variant" id="settingThemeIcon" style="font-variation-settings:'FILL' 0;">dark_mode</span>
-                            <div>
-                                <p class="text-[14px] text-on-surface font-semibold">Mode Tampilan</p>
-                                <p class="text-[14px] text-on-surface-variant" id="settingThemeDesc">Aktifkan tema gelap untuk kenyamanan mata</p>
-                            </div>
-                        </div>
-                        <div class="toggle-track shrink-0 ml-3" id="settingDarkToggle" role="switch" aria-label="Mode Gelap">
-                            <div class="toggle-thumb"></div>
+                <div class="px-5 py-4 flex items-center justify-between gap-4 cursor-pointer hover:bg-[#f8f7f5] dark:hover:bg-[#242424] transition"
+                     id="darkModeRow"
+                     role="button"
+                     tabindex="0"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.toggleStudentTheme && window.toggleStudentTheme();}"
+                     onclick="window.toggleStudentTheme && window.toggleStudentTheme()">
+                    <div class="flex items-start gap-3.5 min-w-0">
+                        <span class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-[#8f8f8f] shrink-0 mt-0.5" id="settingThemeIcon" aria-hidden="true">dark_mode</span>
+                        <div>
+                            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Mode Tampilan</p>
+                            <p class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]" id="settingThemeDesc">Aktifkan tema gelap untuk kenyamanan mata</p>
                         </div>
                     </div>
+                    <div class="toggle-track" id="settingDarkToggle" role="switch" aria-checked="false" aria-label="Mode Gelap">
+                        <span class="toggle-thumb"></span>
+                    </div>
+                </div>
+                <div class="border-t border-[#f3f1ee] dark:border-[#2e2e2e] px-5 py-4 flex items-center justify-between gap-4">
+                    <div class="flex items-start gap-3.5 min-w-0">
+                        <span class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-[#8f8f8f] shrink-0 mt-0.5" aria-hidden="true">translate</span>
+                        <div>
+                            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]"><?= class_exists('Lang') ? _e('Bahasa Antarmuka') : 'Bahasa Antarmuka' ?></p>
+                            <p class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]"><?= class_exists('Lang') ? _e('Pilih bahasa tampilan Portal Student') : 'Pilih bahasa tampilan Portal Student' ?></p>
+                        </div>
+                    </div>
+                    <?= class_exists('Lang') ? Lang::switcherHtml() : '' ?>
                 </div>
             </section>
-            <script>
-            (function() {
-                function syncSettingThemeUI() {
-                    var isDark = document.documentElement.classList.contains('dark');
-                    var toggle = document.getElementById('settingDarkToggle');
-                    var icon = document.getElementById('settingThemeIcon');
-                    var desc = document.getElementById('settingThemeDesc');
-                    if (toggle) { toggle.classList.toggle('active', isDark); }
-                    if (icon) { icon.textContent = isDark ? 'light_mode' : 'dark_mode'; }
-                    if (desc) { desc.textContent = isDark ? 'Tema gelap aktif' : 'Aktifkan tema gelap untuk kenyamanan mata'; }
-                }
-                document.addEventListener('DOMContentLoaded', syncSettingThemeUI);
-                window.addEventListener('dls_theme_change', syncSettingThemeUI);
-            })();
-            </script>
+            </div>
 
-        </div><!-- /max-w-3xl -->
+        </div>
     </main>
 
-    <!-- Bottom Nav -->
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
 
-    <!-- SweetAlert2 & DLS Helpers (loaded with defer for optimal performance) -->
-    <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
-    <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
-
+    <script src="assets/js/dls-webauthn.js"></script>
+    <script src="<?= htmlspecialchars(($base_path ?? '') . 'assets/js/pages/DX_LMS_M_Student_Settings.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/DX_LMS_M_Student_Settings.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
 </body>
 
 </html>

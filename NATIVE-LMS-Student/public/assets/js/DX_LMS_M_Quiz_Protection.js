@@ -1,3 +1,4 @@
+// Client-side exam deterrents on .dls-quiz-protected pages; emits 'dls:quiz-violation' events for server logging.
 (function () {
   'use strict';
   var root = document.documentElement;
@@ -76,11 +77,9 @@
 
     if (key === 'printscreen') {
       block(event);
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText('').catch(function () {});
-        }
-      } catch (_) {}
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText('').catch(function () {});
+      }
       emitViolation('screenshot_key', 'menekan tombol tangkapan layar (PrintScreen)');
     }
   }, true);
@@ -88,11 +87,9 @@
   document.addEventListener('keyup', function (event) {
     var key = String(event.key || '').toLowerCase();
     if (key === 'printscreen') {
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText('').catch(function () {});
-        }
-      } catch (_) {}
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText('').catch(function () {});
+      }
       emitViolation('screenshot_key', 'menekan tombol tangkapan layar (PrintScreen)');
     }
   }, true);
@@ -103,8 +100,7 @@
     if (!away) window.setTimeout(function () { root.classList.remove('dls-quiz-away'); }, 250);
   });
 
-  // Tidak menjamin anti-screen-capture, tetapi mencegah hasil quiz terbaca saat
-  // pengguna berpindah tab/aplikasi dan mencatat percobaan cetak halaman.
+  // Blurs content when switching tabs/apps and logs print attempts.
   window.addEventListener('beforeprint', function () {
     root.classList.add('dls-quiz-away');
     emitViolation('print_attempt', 'mencoba mencetak halaman evaluasi');

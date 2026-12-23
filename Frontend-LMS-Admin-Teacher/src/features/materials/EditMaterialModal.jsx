@@ -14,13 +14,11 @@ const MATERIAL_TYPES = [
 ];
 
 const FIELD_CLASS =
-  'mt-1.5 h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+  'mt-1.5 h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]';
 
-/**
- * Modal untuk mengedit pengajuan materi yang ditolak atau dalam antrean Admin.
- * Mendukung TinyMCE untuk tipe "text".
- */
+// Modal for editing rejected or pending-admin submissions and direct published course materials.
 export default function EditMaterialModal({ submission, onClose, onSuccess }) {
+  // Normalizes PDF/document types to a single dropdown value and infers initial video source.
   const initialType = submission?.material_type === 'pdf' ? 'document' : (submission?.material_type || 'text');
   const defaultType = ['text', 'video', 'document'].includes(initialType) ? initialType : 'document';
   const isInitialUrl = Boolean(
@@ -44,10 +42,11 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
     ['pdf', 'document', 'image', 'audio'].includes(type) ||
     (type === 'video' && videoSource === 'file');
 
+  // Normalizes URL/HTML content and maps uploaded PDF files back to type "pdf" before PUT.
   async function handleSubmit(e) {
     e.preventDefault();
     if (isText && !htmlContent.trim()) {
-      showAlert.warning(
+      void showAlert.warning(
         'Isi Materi Diperlukan',
         'Silakan ketikkan konten materi pembelajaran pada editor teks TinyMCE.'
       );
@@ -59,7 +58,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
     if (type === 'video' && videoSource === 'youtube') {
       let normalized = urlInput.trim();
       if (!normalized) {
-        showAlert.warning(
+        void showAlert.warning(
           'Tautan YouTube Diperlukan',
           'Silakan masukkan URL YouTube yang valid (diawali https://).'
         );
@@ -72,14 +71,14 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
       try {
         new URL(normalized);
       } catch {
-        showAlert.warning('URL Tidak Valid', 'Format URL video tidak valid.');
+        void showAlert.warning('URL Tidak Valid', 'Format URL video tidak valid.');
         return;
       }
       finalContent = normalized;
     } else if (type === 'link') {
       let normalized = urlInput.trim();
       if (!normalized) {
-        showAlert.warning('Tautan Diperlukan', 'Silakan masukkan tautan eksternal yang valid.');
+        void showAlert.warning('Tautan Diperlukan', 'Silakan masukkan tautan eksternal yang valid.');
         return;
       }
       if (!/^https?:\/\//i.test(normalized)) {
@@ -105,6 +104,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
       }
     }
 
+    // Published course materials edit directly; workflow items update the submission record.
     try {
       const endpoint = submission.directCourseMaterial && submission.material_id
         ? `/courses/materials/${submission.material_id}`
@@ -113,11 +113,11 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
         method: 'PUT',
         body: formData
       });
-      showAlert.success('Perubahan Materi Disimpan', result.message || 'Materi berhasil diperbarui.');
+      void showAlert.success('Perubahan Materi Disimpan', result.message || 'Materi berhasil diperbarui.');
       onSuccess(result.message);
     } catch (err) {
       setError(err.message);
-      showAlert.error('Gagal Menyimpan Perubahan', err.message);
+      void showAlert.error('Gagal Menyimpan Perubahan', err.message);
     } finally {
       setBusy(false);
     }
@@ -125,7 +125,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
 
   return (
     <div
-      className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10"
       role="dialog"
       aria-modal="true"
       data-no-persist="true"
@@ -133,16 +133,16 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="dls-modal-panel flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden">
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EBECEF] px-6 py-4 sm:px-7 sm:py-5 dark:border-slate-800">
+      <div className="dls-modal-panel flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden sm:max-h-[85dvh]">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EBECEF] px-6 py-4 sm:px-7 sm:py-5 dark:border-[#2e2e2e]">
           <div className="min-w-0">
             <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-primary dark:text-red-400">
               Materi Pembelajaran
             </p>
-            <h3 className="text-[18px] font-semibold tracking-[-0.015em] text-[#1E2329] sm:text-[19px] dark:text-slate-100">
+            <h3 className="text-[18px] font-semibold tracking-[-0.015em] text-[#1E2329] sm:text-[19px] dark:text-[#ededed]">
               Edit Materi Pembelajaran
             </h3>
-            <p className="mt-1 text-[12.5px] text-[#6B7280] dark:text-slate-400">
+            <p className="mt-1 text-[12.5px] text-[#6B7280] dark:text-[#8f8f8f]">
               {submission.status === 'rejected'
                 ? 'Perbaiki materi yang ditolak dan ajukan kembali untuk persetujuan Admin.'
                 : 'Perbarui materi sebelum diteruskan ke reviewer.'}
@@ -153,7 +153,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
             data-dls-action-ignore="true"
             onClick={onClose}
             aria-label="Tutup modal"
-            className="-mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="-mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white"
           >
             <X className="size-[18px]" strokeWidth={1.75} />
           </button>
@@ -184,10 +184,10 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
               <div>
-                <label className="block text-xs font-bold text-on-surface-variant">
+                <label htmlFor="editmaterialmodal-f187" className="block text-xs font-bold text-on-surface-variant">
                   Judul Materi *
                 </label>
-                <input
+                <input id="editmaterialmodal-f187"
                   name="title"
                   required
                   maxLength="200"
@@ -197,10 +197,10 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-on-surface-variant">
+                <label htmlFor="editmaterialmodal-f200" className="block text-xs font-bold text-on-surface-variant">
                   Waktu Baca (Menit)
                 </label>
-                <input
+                <input id="editmaterialmodal-f200"
                   name="minReadMinutes"
                   type="number"
                   min="0"
@@ -213,10 +213,10 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-on-surface-variant">
+              <label htmlFor="editmaterialmodal-f216" className="block text-xs font-bold text-on-surface-variant">
                 Tipe Materi *
               </label>
-              <select
+              <select id="editmaterialmodal-f216"
                 name="type"
                 value={type}
                 onChange={(e) => setType(e.target.value)}
@@ -243,7 +243,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
                     className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                       videoSource === 'youtube'
                         ? 'bg-primary text-white shadow-xs'
-                        : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                        : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
                     }`}
                   >
                     <PlayCircle className="size-4" />
@@ -256,7 +256,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
                     className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                       videoSource === 'file'
                         ? 'bg-primary text-white shadow-xs'
-                        : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                        : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
                     }`}
                   >
                     <Film className="size-4" />
@@ -330,7 +330,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
                       : '.pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp,.mp3,.wav,.ogg,.m4a'
                   }
                   onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                  className="mt-1.5 block w-full rounded-md border border-outline/60 bg-surface-lowest p-2 text-xs text-on-surface dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  className="mt-1.5 block w-full rounded-md border border-outline/60 bg-surface-lowest p-2 text-xs text-on-surface dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#dedede]"
                 />
                 {type === 'video' && (
                   <VideoPreviewBox
@@ -346,7 +346,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
               </div>
             )}
 
-            <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-slate-800">
+            <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-[#2e2e2e]">
               <Button type="button" variant="outline" size="sm" onClick={onClose}>
                 Batal
               </Button>

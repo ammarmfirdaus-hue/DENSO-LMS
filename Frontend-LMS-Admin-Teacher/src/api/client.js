@@ -1,60 +1,76 @@
-const runtimeWindowApiBase = (typeof window !== 'undefined' && typeof window.__DLS_API_BASE_URL__ === 'string'
-  ? window.__DLS_API_BASE_URL__
-  : '').replace(/\/$/, '');
-const configuredApiBase = runtimeWindowApiBase || (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
+function stripTrailingSlashes(value) {
+  let s = String(value || '');
+  while (s.endsWith('/')) s = s.slice(0, -1);
+  return s;
+}
+
+// Resolve API base URL: prefer runtime window override, then Vite env, then same-origin /api/v1.
+// Stored browser overrides are ignored on remote hosts if they point to localhost.
+const runtimeWindowApiBase = stripTrailingSlashes(
+  typeof window !== 'undefined' && typeof window.__DLS_API_BASE_URL__ === 'string'
+    ? window.__DLS_API_BASE_URL__
+    : ''
+);
+const configuredApiBase = runtimeWindowApiBase || stripTrailingSlashes(import.meta.env?.VITE_API_BASE_URL || '');
 const localApiBase = /^http:\/\/(?:127\.0\.0\.1|localhost):3001\/api\/v1$/i;
 const API_BASE_KEY = 'dls_admin_api_base_url';
 const defaultApiBase = import.meta.env?.DEV && (!configuredApiBase || localApiBase.test(configuredApiBase))
   ? '/api/v1'
   : (configuredApiBase || '/api/v1');
-let API_BASE = defaultApiBase;
+let activeApiBase = defaultApiBase;
 try {
   const stored = localStorage.getItem(API_BASE_KEY);
   const isRemoteHost = typeof window !== 'undefined' && !/^(127\.0\.0\.1|localhost)$/i.test(window.location.hostname);
   if (runtimeWindowApiBase) {
-    API_BASE = runtimeWindowApiBase;
+    activeApiBase = runtimeWindowApiBase;
   } else if (stored && !(isRemoteHost && localApiBase.test(stored))) {
-    API_BASE = stored;
+    activeApiBase = stored;
   }
 } catch { /* Browser storage may be disabled. */ }
 
-// Route local UI traffic through Vite so browser requests stay same-origin and
-// do not depend on CORS or whether the page was opened via localhost/127.0.0.1.
-export { API_BASE };
+// Immutable initial export (avoids S6861 mutable export); use getApiBase() for dynamic updates.
+export const API_BASE = activeApiBase;
+export function getApiBase() { return activeApiBase; }
 
-/**
- * Mengubah path sampul course relatif (/courses/thumbnails/...) menjadi URL lengkap siap pakai untuk tag <img>.
- */
-export function resolveCourseThumbnailUrl(thumbnailPath, apiBase = API_BASE) {
+// Converts a relative course thumbnail path into a full URL for <img> tags.
+export function resolveCourseThumbnailUrl(thumbnailPath, apiBase = activeApiBase) {
   const value = String(thumbnailPath || '').trim();
   if (!value) return null;
   if (/^https?:\/\//i.test(value)) return value;
-  const base = String(apiBase || '').replace(/\/+$/, '');
+  const base = stripTrailingSlashes(apiBase);
   return `${base}${value.startsWith('/') ? value : `/${value}`}`;
 }
 
-export function resolveNotificationImageUrl(imagePath, apiBase = API_BASE) {
+// Converts a relative notification image path into a full URL for <img> tags.
+export function resolveNotificationImageUrl(imagePath, apiBase = activeApiBase) {
   const value = String(imagePath || '').trim();
   if (!value) return null;
   if (/^https?:\/\//i.test(value)) return value;
-  const base = String(apiBase || '').replace(/\/+$/, '');
+  const base = stripTrailingSlashes(apiBase);
   return `${base}${value.startsWith('/') ? value : `/${value}`}`;
 }
 
+// Updates the active API base URL in memory and persists it in localStorage when available.
 export function storeApiBaseUrl(value) {
-  const normalized = String(value || '').replace(/\/+$/, '');
-  API_BASE = normalized;
+  const normalized = stripTrailingSlashes(value);
+  activeApiBase = normalized;
   try { localStorage.setItem(API_BASE_KEY, normalized); } catch { /* The backend keeps the canonical value. */ }
 }
 
+// Fetches backend runtime config once per session (deduplicated against StrictMode double-invoke).
+let initApiPromise = null;
 export async function initializeApiBase() {
-  try {
-    const response = await fetch(`${API_BASE}/settings/runtime-config`, { credentials: 'include', signal: AbortSignal.timeout(3500) });
-    if (!response.ok) return API_BASE;
-    const config = await response.json();
-    if (typeof config.apiBaseUrl === 'string' && config.apiBaseUrl) storeApiBaseUrl(config.apiBaseUrl);
-  } catch { /* Keep Vite/env or the last saved browser fallback when API is offline. */ }
-  return API_BASE;
+  if (initApiPromise) return initApiPromise;
+  initApiPromise = (async () => {
+    try {
+      const response = await fetch(`${activeApiBase}/settings/runtime-config`, { credentials: 'include', signal: AbortSignal.timeout(3500) });
+      if (!response.ok) return activeApiBase;
+      const config = await response.json();
+      if (typeof config.apiBaseUrl === 'string' && config.apiBaseUrl) storeApiBaseUrl(config.apiBaseUrl);
+    } catch { /* Keep Vite/env or the last saved browser fallback when API is offline. */ }
+    return activeApiBase;
+  })();
+  return initApiPromise;
 }
 
 const TOKEN_KEY = 'dls_admin_teacher_access_token';
@@ -119,9 +135,7 @@ export async function fetchApi(path, options = {}) {
   throw new Error('Tidak dapat terhubung ke server LMS. Pastikan Backend LMS aktif lalu muat ulang halaman.', { cause: lastError });
 }
 
-/**
- * Pengelola token otorisasi di memori browser untuk sesi pengguna aktif.
- */
+// Legacy in-memory token holder; sessions rely on HttpOnly SSO cookies so set() is a no-op.
 export const authToken = {
   get: () => token,
   set: () => { token = null; },
@@ -135,15 +149,7 @@ export const authToken = {
   }
 };
 
-/**
- * Client HTTP universal untuk memanggil REST API Backend LMS.
- * Menangani otomatis penyertaan kredensial cookie SSO HttpOnly,
- * otorisasi Bearer token, header JSON/FormData, dan parsing error terpusat.
- *
- * @param {string} path Jalur endpoint API (contoh: '/courses', '/reviewers').
- * @param {RequestInit & { token?: string|null, timeoutMs?: number, retries?: number }} [options]
- * @returns {Promise<any>} Data objek JSON respons dari backend.
- */
+// Shared REST API client with HttpOnly SSO cookie, Bearer auth, and error handling.
 export async function api(path, options = {}) {
   const { token: requestToken, ...fetchOptions } = options;
   const headers = new Headers(options.headers || {});
@@ -155,7 +161,19 @@ export async function api(path, options = {}) {
   if (response.status === 204) return {};
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401 && requestToken === undefined) authToken.clear();
+    const isAuthEndpoint = path.startsWith('/auth/login') || path.startsWith('/auth/logout') || path.startsWith('/auth/me');
+    if (response.status === 401 && requestToken === undefined) {
+      authToken.clear();
+      if (!isAuthEndpoint && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('dls_session_expired', {
+          detail: {
+            status: 401,
+            path,
+            message: body?.error?.message || 'Sesi Anda telah berakhir atau tidak valid.'
+          }
+        }));
+      }
+    }
     throw new Error(body?.error?.message || `Layanan LMS bermasalah (HTTP ${response.status}). Coba kembali.`);
   }
   const createdJobId = Number(body?.jobId || body?.job_id || body?.job?.job_id || 0);

@@ -12,14 +12,14 @@ const multer = require('multer');
 
 const router = express.Router();
 
-// Hanya tabel berikut yang boleh diekspor. Nama tabel tidak pernah diterima
-// langsung dari client sehingga tidak dapat dipakai untuk SQL injection.
-const backupUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } });
+// Only allowlisted tables may be exported; table names are never accepted directly from clients.
+const backupUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8_000_000, files: 1 } });
 
 function getBackupCryptoKey() {
   return crypto.createHash('sha256').update(String(env.JWT_SECRET || '')).digest();
 }
 
+// Encrypts sensitive backup fields (password/token hashes) with AES-256-GCM using a key derived from JWT_SECRET.
 function encryptBackupField(value) {
   if (value === null || value === undefined || value === '') return value;
   const iv = crypto.randomBytes(12);
@@ -29,16 +29,18 @@ function encryptBackupField(value) {
   return `enc:v1:${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
 }
 
+// Computes an HMAC-SHA256 integrity signature over the serialized datasets object.
 function signBackupDatasets(datasets) {
   return crypto.createHmac('sha256', getBackupCryptoKey()).update(JSON.stringify(datasets)).digest('hex');
 }
 
-function sanitizeBackupRows(key, rows) {
+// Replaces password_hash and token_hash values with encrypted envelopes prior to export.
+function sanitizeBackupRows(table, rows) {
   if (!Array.isArray(rows)) return [];
-  if (key === 'employee_accounts') {
+  if (table === 'employee_accounts') {
     return rows.map(row => ({ ...row, password_hash: encryptBackupField(row.password_hash) }));
   }
-  if (key === 'material_review_links') {
+  if (table === 'material_review_links') {
     return rows.map(row => ({ ...row, token_hash: encryptBackupField(row.token_hash) }));
   }
   return rows;
@@ -107,7 +109,7 @@ router.post('/backup', async (req, res, next) => {
       // exclusively from the server-side allowlist and is quoted/validated by
       // the shared helper before being included in the statement.
       const result = await pool.request().query(`SELECT * FROM dbo.${quoteBackupIdentifier(table)}`);
-      const safeRows = sanitizeBackupRows(key, result.recordset);
+      const safeRows = sanitizeBackupRows(table, result.recordset);
       datasets[key] = { table, count: safeRows.length, rows: safeRows };
     }
     const payload = JSON.stringify({
@@ -123,6 +125,7 @@ router.post('/backup', async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+// Accepts a signed backup JSON file, verifies its HMAC signature in constant time, and queues 50-row restore batches.
 router.post('/backup/restore', backupUpload.single('backup'), async (req, res, next) => {
   if (!req.file) return res.status(400).json({ error: { code: 'BACKUP_FILE_REQUIRED', message: 'Pilih file backup JSON.' } });
   let parsed;

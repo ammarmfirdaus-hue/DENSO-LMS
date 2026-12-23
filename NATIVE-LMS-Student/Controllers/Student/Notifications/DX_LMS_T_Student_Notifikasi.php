@@ -1,20 +1,8 @@
 <?php
-/**
- * Kelas Pengontrol Notifikasi Siswa (Student Notification Controller).
- *
- * Bertanggung jawab dalam mengambil dan menampilkan daftar pemberitahuan
- * terbaru untuk siswa, seperti kursus baru, hasil kuis, atau pembaruan materi.
- */
+// Renders the notification inbox shell; records are fetched client-side via DX_LMS_M_Notifications_Client.js.
 class DX_LMS_T_Student_Notifikasi extends DX_LMS_M_Controller
 {
-    /**
-     * Menampilkan Halaman Pusat Pemberitahuan (Notification Center).
-     *
-     * Mengambil daftar seluruh notifikasi yang berkaitan dengan siswa dari basis data,
-     * kemudian merendernya pada antarmuka daftar notifikasi.
-     *
-     * @return void
-     */
+    // Renders the notification center shell with current sidebar stats.
     public function index()
     {
         startAppSession();

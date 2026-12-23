@@ -1,8 +1,6 @@
 import React from 'react';
 
-/**
- * Card Component (design.md quiet analytical surface: 12px radius, hairline outline, 24px padding).
- */
+// Standard bordered surface card with optional header, action slot, and footer bar.
 export default function Card({
   id,
   title,
@@ -22,7 +20,7 @@ export default function Card({
       {...rest}
     >
       {(title || subtitle || action) && (
-        <div className="flex flex-col gap-2.5 border-b border-outline px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:px-6 sm:py-4">
+        <div className="flex flex-col gap-2.5 border-b border-outline px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-4">
           <div className="min-w-0 flex-1">
             {title && (
               <h2 className="text-[15px] font-bold leading-snug text-on-surface sm:text-[1.0625rem]">

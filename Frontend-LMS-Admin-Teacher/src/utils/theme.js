@@ -1,11 +1,8 @@
-/**
- * Modul Pengelolaan Tema (Dark / Light Mode) untuk DENSO LMS Admin & Teacher.
- * Menyimpan preferensi di localStorage dan mensinkronisasikan class 'dark' pada document.documentElement.
- */
-
+// Theme manager syncing light/dark preference in localStorage and the root `dark` class.
 const THEME_STORAGE_KEY = 'dls_theme';
 const THEME_EXPLICIT_KEY = 'dls_theme_explicit';
 
+// Defaults to light unless the user explicitly toggled and persisted a theme choice.
 export function getInitialTheme() {
   if (typeof window === 'undefined') return 'light';
   const isExplicit = localStorage.getItem(THEME_EXPLICIT_KEY) === '1';
@@ -14,6 +11,7 @@ export function getInitialTheme() {
   return 'light';
 }
 
+// Applies the theme to <html>, optionally persists it, and notifies listeners via dls_theme_change.
 export function applyTheme(theme, persist = false) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -38,7 +36,7 @@ export function toggleTheme() {
   return next;
 }
 
-// Inisialisasi tema saat modul diimpor pertama kali
+// Apply theme immediately on module load to avoid a flash of the wrong palette.
 if (typeof window !== 'undefined') {
   applyTheme(getInitialTheme(), false);
 }

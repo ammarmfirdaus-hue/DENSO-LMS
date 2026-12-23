@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { RotateCcw, Search, X } from 'lucide-react';
 import SearchableSelect from './SearchableSelect';
 
-/**
- * Reusable search & dropdown filter bar with interactive suggestion dropdown.
- */
+// Reusable search, filter dropdown, and reset bar with keyboard-navigable table/list suggestions.
 export default function ListFilterBar({
   search = '',
   onSearch,
@@ -17,6 +15,9 @@ export default function ListFilterBar({
   hasActiveFilters,
   onReset
 }) {
+  const uid = useId();
+  const searchInputId = `${uid}-search`;
+  const filterSelectId = `${uid}-filter`;
   const wrapRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [autoItems, setAutoItems] = useState([]);
@@ -104,15 +105,15 @@ export default function ListFilterBar({
       }`}
     >
       <div className="relative block" ref={wrapRef}>
-        <label htmlFor="list-search-input" className="sr-only">
+        <label htmlFor={searchInputId} className="sr-only">
           {placeholder}
         </label>
         <Search
           aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-red-600"
+          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
         />
         <input
-          id="list-search-input"
+          id={searchInputId}
           type="search"
           data-has-suggestions="true"
           autoComplete="off"
@@ -131,7 +132,7 @@ export default function ListFilterBar({
           }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="h-10 w-full rounded-xl border border-red-200 bg-white pl-9 pr-11 sm:pr-9 text-sm text-on-surface outline-none transition placeholder:text-muted focus:border-red-600 focus:ring-2 focus:ring-red-500/20 dark:border-slate-700 dark:bg-slate-900"
+          className="h-10 w-full rounded-xl border border-outline bg-white pl-9 pr-11 sm:pr-9 text-sm text-on-surface outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
         />
         {Boolean(search) && (
           <button
@@ -143,16 +144,16 @@ export default function ListFilterBar({
             }}
             aria-label="Hapus kata kunci pencarian"
             title="Bersihkan"
-            className="absolute right-1 top-1/2 grid size-9 sm:right-2 sm:size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-red-600 transition hover:bg-red-50"
+            className="absolute right-1 top-1/2 grid size-9 sm:right-2 sm:size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-muted transition hover:bg-surface-low hover:text-on-surface dark:hover:bg-[#242424]"
           >
-            <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+            <X className="size-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </button>
         )}
 
         {open && filteredSuggestions.length > 0 && (
           <div
             role="listbox"
-            className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-60 overflow-y-auto rounded-xl border border-red-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+            className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-60 overflow-y-auto rounded-xl border border-outline bg-white p-1.5 shadow-xl dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
           >
             {filteredSuggestions.map((item, idx) => (
               <button
@@ -168,10 +169,10 @@ export default function ListFilterBar({
                 className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
                   idx === activeIdx
                     ? 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300'
-                    : 'text-slate-700 hover:bg-red-50 hover:text-red-700 dark:text-slate-200 dark:hover:bg-red-950/40'
+                    : 'text-slate-700 hover:bg-red-50 hover:text-red-700 dark:text-[#dedede] dark:hover:bg-red-950/40'
                 }`}
               >
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />
+                <span className="size-1.5 shrink-0 rounded-full bg-red-500" />
                 <span className="truncate">{item}</span>
               </button>
             ))}
@@ -181,11 +182,11 @@ export default function ListFilterBar({
 
       {options.length > 0 && (
         <div>
-          <label htmlFor="list-filter-select" className="sr-only">
+          <label htmlFor={filterSelectId} className="sr-only">
             {label}
           </label>
           <SearchableSelect
-            id="list-filter-select"
+            id={filterSelectId}
             value={filter}
             onChange={event => onFilter?.(event.target.value)}
             options={options}
@@ -193,7 +194,7 @@ export default function ListFilterBar({
             placeholder={label}
             clearable={false}
             aria-label={label}
-            className="h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-sm font-medium text-on-surface outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-500/15 dark:border-slate-700 dark:bg-slate-900"
+            className="h-10 w-full cursor-pointer rounded-xl border border-outline bg-white px-3 text-sm font-medium text-on-surface outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-500/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
           />
         </div>
       )}
@@ -203,10 +204,10 @@ export default function ListFilterBar({
           type="button"
           data-dls-action-ignore="true"
           onClick={onReset}
-          className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-outline bg-white px-3.5 text-xs font-semibold text-on-surface-variant transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-red-800 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+          className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-outline bg-white px-3.5 text-xs font-semibold text-on-surface-variant transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#b8b8b8] dark:hover:border-red-800 dark:hover:bg-red-950/30 dark:hover:text-red-400"
           title="Reset pencarian dan filter"
         >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          <RotateCcw className="size-3.5" aria-hidden="true" />
           <span>Reset</span>
         </button>
       )}

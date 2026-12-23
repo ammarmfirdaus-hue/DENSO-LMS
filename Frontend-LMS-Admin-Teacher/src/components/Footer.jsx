@@ -23,12 +23,14 @@ const DEFAULT_COORDS = {
   label: 'Indonesia'
 };
 
+// Portal footer with quick links and an embedded Google Map centered on geolocation (or Indonesia default).
 export default function Footer() {
   const [userCoords, setUserCoords] = useState(DEFAULT_COORDS);
   const [isDetected, setIsDetected] = useState(false);
   const [locating, setLocating] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(14);
 
+  // Requests browser geolocation to center the embedded map; silently retains the default coords on denial.
   function detectLocation() {
     if (!navigator.geolocation) return;
     setLocating(true);
@@ -50,9 +52,7 @@ export default function Footer() {
     );
   }
 
-  useEffect(() => {
-    detectLocation();
-  }, []);
+  // Geolocation is only requested on explicit "Lacak Saya" click to avoid console errors and permission prompts on load.
 
   const embedUrl = useMemo(() => {
     return `https://maps.google.com/maps?q=${userCoords.lat},${userCoords.lng}&hl=id&z=${zoomLevel}&ie=UTF8&iwloc=&output=embed`;
@@ -67,22 +67,26 @@ export default function Footer() {
   return (
     <footer
       id="dlsAdminTeacherFooter"
-      className="w-full dls-card-surface rounded-2xl p-5 sm:p-7 shadow-xs border border-outline/70 dark:border-slate-800 transition-colors mt-auto mb-2"
+      className="w-full dls-card-surface rounded-2xl p-5 sm:p-7 shadow-xs border border-outline/70 dark:border-[#2e2e2e] transition-colors mt-auto mb-2"
       role="contentinfo"
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.9fr_0.9fr_1.5fr] gap-6 items-start">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1.3fr_0.9fr_0.9fr_1.5fr] gap-6 items-start">
         {/* Kolom 1: Profil Perusahaan DENSO */}
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">
             <img
               src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo.png`}
               alt="Logo DENSO"
-              className="w-8 h-8 object-contain shrink-0 dark:hidden"
+              width="32"
+              height="32"
+              className="size-8 object-contain shrink-0 dark:hidden"
             />
             <img
               src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
               alt="Logo DENSO"
-              className="w-8 h-8 object-contain shrink-0 hidden dark:block"
+              width="32"
+              height="32"
+              className="size-8 object-contain shrink-0 hidden dark:block"
             />
             <div>
               <span className="block font-bold text-[14.5px] tracking-tight text-[#181824] dark:text-white leading-tight">
@@ -99,7 +103,7 @@ export default function Footer() {
           </p>
 
           <div className="pt-1 space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-[11.5px] font-medium text-slate-600 dark:text-slate-300">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-[11.5px] font-medium text-slate-600 dark:text-[#b8b8b8]">
               <Headphones className="size-3.5 text-[#DC2626]" />
               <span>Helpdesk: 07:30 – 16:30 WIB</span>
             </div>
@@ -118,9 +122,9 @@ export default function Footer() {
 
         {/* Kolom 2: Navigasi Pembelajaran */}
         <div>
-          <h4 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#181824] dark:text-[#F1F5F9] mb-3">
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#181824] dark:text-[#F1F5F9] mb-3">
             Navigasi
-          </h4>
+          </h2>
           <ul className="flex flex-col gap-2 p-0 m-0 list-none">
             <li>
               <Link
@@ -154,9 +158,9 @@ export default function Footer() {
 
         {/* Kolom 3: Dukungan & Akun */}
         <div>
-          <h4 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#181824] dark:text-[#F1F5F9] mb-3">
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#181824] dark:text-[#F1F5F9] mb-3">
             Bantuan
-          </h4>
+          </h2>
           <ul className="flex flex-col gap-2 p-0 m-0 list-none">
             <li>
               <Link
@@ -190,9 +194,9 @@ export default function Footer() {
 
         {/* Kolom 4: Peta Lokasi Pengguna (Kompak & Simpel) */}
         <div>
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900/40">
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 shadow-xs dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/40">
             <div className="flex items-center justify-between pb-2 text-xs">
-              <span className="flex items-center gap-1.5 font-semibold text-[#181824] dark:text-slate-200">
+              <span className="flex items-center gap-1.5 font-semibold text-[#181824] dark:text-[#dedede]">
                 <MapPin className="size-4 text-[#DC2626]" />
                 <span>{isDetected ? 'Lokasi Anda Saat Ini' : 'Peta Lokasi'}</span>
               </span>
@@ -220,7 +224,7 @@ export default function Footer() {
             </div>
 
             {/* Viewport Peta Kompak (Tinggi 176px / h-44) */}
-            <div className="relative h-44 w-full overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800">
+            <div className="relative h-44 w-full overflow-hidden rounded-lg bg-slate-100 dark:bg-[#121212] border border-slate-200/60 dark:border-[#2e2e2e]">
               <iframe
                 key={`${userCoords.lat}-${userCoords.lng}-${zoomLevel}`}
                 src={embedUrl}
@@ -243,7 +247,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => setZoomLevel((z) => Math.min(z + 1, 19))}
-                  className="size-5 rounded border border-slate-200 dark:border-slate-700 grid place-items-center font-mono text-[10px] hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer text-[#181824] dark:text-slate-200"
+                  className="size-5 rounded border border-slate-200 dark:border-[#3f3f3f] grid place-items-center font-mono text-[10px] hover:bg-slate-200 dark:hover:bg-[#242424] cursor-pointer text-[#181824] dark:text-[#dedede]"
                   title="Perbesar"
                 >
                   +
@@ -251,7 +255,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => setZoomLevel((z) => Math.max(z - 1, 10))}
-                  className="size-5 rounded border border-slate-200 dark:border-slate-700 grid place-items-center font-mono text-[10px] hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer text-[#181824] dark:text-slate-200"
+                  className="size-5 rounded border border-slate-200 dark:border-[#3f3f3f] grid place-items-center font-mono text-[10px] hover:bg-slate-200 dark:hover:bg-[#242424] cursor-pointer text-[#181824] dark:text-[#dedede]"
                   title="Perkecil"
                 >
                   −
@@ -263,9 +267,9 @@ export default function Footer() {
       </div>
 
       {/* Bar Bagian Bawah: Hak Cipta */}
-      <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[11.5px] text-[#94A3B8]">
+      <div className="mt-6 pt-4 border-t border-slate-100 dark:border-[#2e2e2e]/80 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[11.5px] text-[#475569] dark:text-[#94A3B8]">
         <p>
-          &copy; {currentYear} <strong>PT DENSO Manufacturing Indonesia</strong>. Hak Cipta Dilindungi.
+          &copy; {currentYear} <strong className="font-semibold text-[#181824] dark:text-slate-200">PT DENSO Manufacturing Indonesia</strong>. Hak Cipta Dilindungi.
         </p>
         <div className="flex items-center gap-3">
           <Link

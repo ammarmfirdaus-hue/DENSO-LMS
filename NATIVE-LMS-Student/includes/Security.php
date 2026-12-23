@@ -3,9 +3,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/Config.php';
 
 /**
- * Membuat referensi publik opaque untuk parameter URL. Nilai asli (misalnya
- * course_code) tidak pernah ditampilkan di URL baru; token ini hanya dapat
- * dibuka oleh server yang memiliki SSO_JWT_SECRET dan dilindungi AES-GCM.
+ * Encrypts an internal route identifier (e.g. course_code) into an opaque
+ * AES-256-GCM URL token so raw IDs are never exposed in new URLs.
  */
 function publicRouteId(string $type, string $value): string
 {
@@ -18,7 +17,7 @@ function publicRouteId(string $type, string $value): string
         . rtrim(strtr(base64_encode($tag), '+/', '-_'), '=');
 }
 
-/** Mengurai token URL publik dan menolak token rusak/tampered tanpa fallback SQL. */
+// Decrypts and validates an AES-256-GCM route token matching the expected type prefix.
 function resolvePublicRouteId(string $type, mixed $token): ?string
 {
     if (!is_string($token) || strlen($token) < 20 || strlen($token) > 240
@@ -42,6 +41,7 @@ function publicCourseId(mixed $courseId): string
     return publicRouteId('course', (string) $courseId);
 }
 
+// Resolves either an opaque course token or legacy alphanumeric course code.
 function resolveCourseId(mixed $token): ?string
 {
     $resolved = resolvePublicRouteId('course', $token);
@@ -55,6 +55,7 @@ function publicSessionId(mixed $sessionId): string
     return publicRouteId('session', (string) $sessionId);
 }
 
+// Resolves either an opaque session token or legacy alphanumeric session ID.
 function resolveSessionId(mixed $token): ?string
 {
     $resolved = resolvePublicRouteId('session', $token);
@@ -68,6 +69,7 @@ function publicThreadId(mixed $threadId): string
     return publicRouteId('thread', (string) $threadId);
 }
 
+// Resolves either an opaque thread token or legacy positive integer thread ID.
 function resolveThreadId(mixed $token): ?string
 {
     $resolved = resolvePublicRouteId('thread', $token);
@@ -76,9 +78,7 @@ function resolveThreadId(mixed $token): ?string
     return null;
 }
 
-/**
- * Memulai sesi PHP aplikasi dengan konfigurasi pengerasan keamanan (strict ID, HttpOnly, SameSite Lax).
- */
+// Starts the hardened PHP session (strict ID mode, HttpOnly, SameSite=Lax, no caching).
 function startAppSession(): void
 {
     if (session_status() !== PHP_SESSION_NONE) return;
@@ -89,7 +89,7 @@ function startAppSession(): void
     ini_set('session.cookie_samesite', 'Lax');
     ini_set('session.gc_maxlifetime', '259200');
     session_name(SESSION_NAME);
-    session_set_cookie_params([
+    session_set_cookie_params([ // NOSONAR: local HTTP dev fallback; production enforces HTTPS in Config.php.
         'httponly' => true,
         'secure' => APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
         'samesite' => 'Lax',
@@ -100,24 +100,14 @@ function startAppSession(): void
     header('Pragma: no-cache');
 }
 
-/**
- * Mendekode string format Base64Url menjadi string byte biner.
- *
- * @param string $value String format base64url.
- * @return string|null Hasil dekode atau null jika format tidak valid.
- */
+// Decodes a Base64Url-encoded string strictly, returning null on invalid input.
 function decodeBase64Url(string $value): ?string
 {
     $decoded = base64_decode(strtr($value, '-_', '+/') . str_repeat('=', (4 - strlen($value) % 4) % 4), true);
     return $decoded === false ? null : $decoded;
 }
 
-/**
- * Memverifikasi integritas, klaim, dan masa berlaku token SSO JWT (HS256) dari Backend.
- *
- * @param string $token Token JWT yang dikirimkan via cookie bersama.
- * @return array|null Klaim payload terverifikasi atau null jika token ditolak/kedaluwarsa.
- */
+// Verifies HS256 signature, issuer, audience, expiry, and role claims of a backend SSO JWT.
 function verifySsoToken(string $token): ?array
 {
     if (SSO_JWT_SECRET === '' || strlen(SSO_JWT_SECRET) < 32) return null;
@@ -131,13 +121,18 @@ function verifySsoToken(string $token): ?array
     $header = json_decode($headerJson, true);
     $claims = json_decode($payloadJson, true);
     if (!is_array($header) || ($header['alg'] ?? null) !== 'HS256' || !is_array($claims)) return null;
+    if (isset($header['typ']) && strtoupper((string) $header['typ']) !== 'JWT') return null;
     $expected = hash_hmac('sha256', $encodedHeader . '.' . $encodedPayload, SSO_JWT_SECRET, true);
     if (!hash_equals($expected, $signature)) return null;
+    $now = time();
+    $exp = (int) ($claims['exp'] ?? 0);
+    $iat = (int) ($claims['iat'] ?? 0);
     $audience = $claims['aud'] ?? null;
     $audienceValid = is_string($audience) ? hash_equals(SSO_JWT_AUDIENCE, $audience)
         : (is_array($audience) && in_array(SSO_JWT_AUDIENCE, $audience, true));
     if (!$audienceValid || !isset($claims['iss']) || !hash_equals(SSO_JWT_ISSUER, (string) $claims['iss'])
-        || (int) ($claims['exp'] ?? 0) <= time() || (int) ($claims['iat'] ?? 0) > time() + 60
+        || $exp <= $now || ($iat > 0 && $iat > $now + 60) || ($iat > 0 && $exp <= $iat)
+        || (isset($claims['nbf']) && (int) $claims['nbf'] > $now + 60)
         || empty($claims['sub']) || !in_array(($claims['role'] ?? ''), ['admin', 'teacher', 'reviewer', 'student'], true)
         || (($claims['role'] ?? '') === 'student' && (int) ($claims['student_id'] ?? 0) < 1)) return null;
     if (isset($claims['mode']) || isset($claims['source_role'])) {
@@ -147,7 +142,7 @@ function verifySsoToken(string $token): ?array
     return $claims;
 }
 
-/** Pastikan role pada cookie masih sesuai dengan tipe/status identitas Student di MySQL. */
+// Confirms the JWT role/mode still matches an active student_accounts row in MySQL.
 function ssoStudentAccountState(array $claims): ?array
 {
     if (($claims['role'] ?? '') !== 'student' || (int) ($claims['student_id'] ?? 0) < 1 || empty($claims['sub'])) return null;
@@ -176,6 +171,7 @@ function studentSsoCookieName(): string
     return SSO_COOKIE_NAME . '_student';
 }
 
+// Reads the dedicated student SSO cookie, falling back to the shared cookie if its role is student.
 function readStudentSsoToken(): string
 {
     $studentCookie = (string) ($_COOKIE[studentSsoCookieName()] ?? '');
@@ -192,11 +188,7 @@ function readStudentSsoToken(): string
     return '';
 }
 
-/**
- * Menerbitkan cookie browser untuk sesi SSO Student (terpisah dari sesi Admin/Teacher).
- *
- * @param string $token Token JWT yang disematkan ke cookie HttpOnly.
- */
+// Sets the student-scoped HttpOnly SSO cookie (30m for teacher preview, 30d remember-me, else 8h).
 function setSsoBrowserCookie(string $token, bool $rememberMe = false): void
 {
     $cookieName = studentSsoCookieName();
@@ -215,36 +207,63 @@ function setSsoBrowserCookie(string $token, bool $rememberMe = false): void
     setcookie($cookieName, $token, $options);
 }
 
-/**
- * Menghapus cookie browser SSO Student saat pengguna logout.
- */
+// Expires the student SSO cookie unconditionally and clears the shared cookie only if it belongs to a student.
 function clearSsoBrowserCookie(): void
 {
+    $secure = APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
     $options = [
         'expires' => time() - 3600,
         'path' => '/',
-        'secure' => APP_ENV === 'production',
+        'secure' => $secure,
         'httponly' => true,
         'samesite' => 'Lax'
     ];
     if (SSO_COOKIE_DOMAIN !== '') $options['domain'] = SSO_COOKIE_DOMAIN;
-    setcookie(studentSsoCookieName(), '', $options);
+
+    $studentCookie = studentSsoCookieName();
+    setcookie($studentCookie, '', $options);
+    // Also expire host-only variant in case SSO_COOKIE_DOMAIN changed between requests.
+    if (SSO_COOKIE_DOMAIN !== '') {
+        $hostOnly = $options;
+        unset($hostOnly['domain']);
+        setcookie($studentCookie, '', $hostOnly);
+    }
+    unset($_COOKIE[$studentCookie]);
 
     $sharedCookie = (string) ($_COOKIE[SSO_COOKIE_NAME] ?? '');
     if ($sharedCookie !== '') {
         $claims = verifySsoToken($sharedCookie);
         if (!$claims || ($claims['role'] ?? '') === 'student') {
             setcookie(SSO_COOKIE_NAME, '', $options);
+            unset($_COOKIE[SSO_COOKIE_NAME]);
         }
     }
 }
 
-/**
- * Menginisialisasi variabel sesi $_SESSION untuk student yang berhasil masuk.
- *
- * @param array $claims Klaim payload terverifikasi dari token JWT.
- * @param bool $rememberMe Apakah opsi Ingat Saya aktif (memperpanjang sesi hingga 3 hari).
- */
+// Fully destroys the PHP session, expires the session cookie, and clears student SSO cookies.
+function destroyStudentSessionAndCookies(): void
+{
+    $_SESSION = [];
+    clearSsoBrowserCookie();
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        $secure = APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        setcookie(session_name(), '', [
+            'expires' => time() - 42000,
+            'path' => $params['path'] ?: '/',
+            'domain' => $params['domain'] ?: '',
+            'secure' => (bool) ($params['secure'] || $secure),
+            'httponly' => true,
+            'samesite' => $params['samesite'] ?: 'Lax',
+        ]);
+        unset($_COOKIE[session_name()]);
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_destroy();
+    }
+}
+
+// Regenerates the session ID and populates $_SESSION from verified SSO claims.
 function createStudentSession(array $claims, bool $rememberMe = false): void
 {
     startAppSession();
@@ -261,10 +280,8 @@ function createStudentSession(array $claims, bool $rememberMe = false): void
     $_SESSION['_session_created'] = time();
 }
 
-/**
- * Guard otorisasi halaman student: memastikan sesi aktif dan token SSO cookie valid.
- * Jika tidak valid, mengalihkan pengguna ke form login.
- */
+// Auth guard enforcing an active student session matching the SSO cookie and DB account state.
+// Restores PHP session from a valid cookie, handles inactivity timeout, and detects teacher promotion.
 function requireStudent(): void
 {
     startAppSession();
@@ -275,15 +292,17 @@ function requireStudent(): void
     $claims = verifySsoToken($rawSsoToken);
     $identity = $claims && ($claims['role'] ?? '') === 'student' ? ssoStudentAccountState($claims) : null;
 
-    // Jika sesi PHP kosong namun token SSO masih berlaku, pulihkan sesi sambil menghormati status remember_me dari klaim.
+    // Hydrate an empty PHP session when a valid student SSO cookie is present.
     if (empty($_SESSION['student_id']) && $claims && ($claims['role'] ?? '') === 'student' && $identity) {
         $claimRemember = !empty($claims['remember_me']);
         createStudentSession($claims, $claimRemember);
     }
 
     $isRememberMe = !empty($_SESSION['remember_me']);
-    $inactivityLimit = 1800; // 30 menit untuk sesi reguler; nonaktif saat Ingat Saya dicentang
-    $isTimedOut = !$isRememberMe && isset($_SESSION['_last_activity']) && ($now - (int) $_SESSION['_last_activity']) > $inactivityLimit;
+    $inactivityLimit = 1800; // 30 min idle timeout unless Remember Me is active.
+    $absoluteLimit = $isRememberMe ? (30 * 86400) : 28800; // 8h normal max, 30d remember-me max.
+    $isTimedOut = (!$isRememberMe && isset($_SESSION['_last_activity']) && ($now - (int) $_SESSION['_last_activity']) > $inactivityLimit)
+        || (isset($_SESSION['_session_created']) && ($now - (int) $_SESSION['_session_created']) > $absoluteLimit);
     $promotedToTeacher = $identity === null && $claims && ($claims['role'] ?? '') === 'student'
         && ($claims['mode'] ?? '') !== 'teacher_student'
         && (int) ($claims['student_id'] ?? 0) > 0;
@@ -300,40 +319,33 @@ function requireStudent(): void
         || (int) $claims['student_id'] !== (int) $_SESSION['student_id']
         || (string) ($claims['mode'] ?? '') !== (string) ($_SESSION['sso_mode'] ?? '')
         || !$identity || $isTimedOut) {
-        $_SESSION = [];
-        if (session_status() === PHP_SESSION_ACTIVE) session_destroy();
-        if (!$claims || ($claims['role'] ?? '') === 'student') {
-            clearSsoBrowserCookie();
-        }
+        destroyStudentSessionAndCookies();
         $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
         if (str_starts_with($requestUri, '/api/') || (defined('APP_BASE_PATH') && APP_BASE_PATH !== '' && str_starts_with($requestUri, APP_BASE_PATH . '/api/'))) {
             jsonResponse(['error' => ['code' => 'UNAUTHENTICATED', 'message' => 'Silakan masuk kembali.']], 401);
         }
         if ($promotedToTeacher) {
-            header('Location: ' . SSO_FRONTEND_URL, true, 303);
-            exit;
+            redirectTo(SSO_FRONTEND_URL, 303);
         }
         if ($isTimedOut) {
-            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=timeout', true, 303);
-            exit;
+            redirectTo(APP_BASE_PATH . '/?route=/login&error=timeout', 303);
         }
         if ($hadPriorSession) {
-            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=unauthorized', true, 303);
-            exit;
+            redirectTo(APP_BASE_PATH . '/?route=/login&error=unauthorized', 303);
         }
-        header('Location: ' . APP_BASE_PATH . '/?route=/login', true, 303);
-        exit;
+        redirectTo(APP_BASE_PATH . '/?route=/login', 303);
+    }
+    // Periodically rotate session ID every 15 minutes to limit session-fixation window.
+    if (!isset($_SESSION['_last_rotated']) || ($now - (int) $_SESSION['_last_rotated']) > 900) {
+        session_regenerate_id(true);
+        $_SESSION['_last_rotated'] = $now;
     }
     $_SESSION['_last_activity'] = $now;
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
 }
 
-/**
- * Menghasilkan atau mengambil token proteksi CSRF untuk form state-changing.
- *
- * @return string Token CSRF heksadesimal 32 byte.
- */
+// Returns (or lazily generates) the 32-byte hex CSRF token stored in the active session.
 function csrfToken(): string
 {
     startAppSession();
@@ -341,11 +353,7 @@ function csrfToken(): string
     return $_SESSION['csrf_token'];
 }
 
-/**
- * Memvalidasi token CSRF yang dikirim via header X-CSRF-Token atau post field _csrf.
- *
- * @return bool True jika token cocok dengan token sesi aktif.
- */
+// Verifies the CSRF token from X-CSRF-Token header or _csrf POST field in constant time.
 function verifyCsrf(): bool
 {
     startAppSession();
@@ -353,13 +361,33 @@ function verifyCsrf(): bool
     return is_string($candidate) && isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $candidate);
 }
 
-/**
- * Mengirimkan respons HTTP JSON standar dengan header keamanan dan mengakhiri script.
- *
- * @param array $payload Data respons yang di-encode ke JSON.
- * @param int $status Kode status HTTP (default: 200).
- * @return never
- */
+// Thrown only in embedded test harnesses to intercept jsonResponse() without exiting the PHP process.
+final class DlsTestJsonExitException extends RuntimeException
+{
+    public function __construct(public readonly int $status, public readonly array $payload)
+    {
+        parent::__construct('JSON response ' . $status);
+    }
+}
+
+// Sends a Location redirect header cleanly and exits (or traps cleanly inside PHPUnit harnesses).
+function redirectTo(string $target, int $status = 302): never
+{
+    header('Location: ' . $target, true, $status);
+    if (defined('DLS_TEST_THROW_JSON_RESPONSE') && DLS_TEST_THROW_JSON_RESPONSE === true) {
+        throw new DlsTestJsonExitException($status, ['redirect' => $target]);
+    }
+    exit;
+}
+
+// Redirects to an internal query-string route (prefixing ?route= automatically when omitted).
+function redirectRoute(string $routeAndQuery, int $status = 303): never
+{
+    $prefix = str_starts_with($routeAndQuery, '?route=') ? '' : '?route=';
+    redirectTo($prefix . $routeAndQuery, $status);
+}
+
+// Emits a no-store JSON response with defensive headers and terminates execution.
 function jsonResponse(array $payload, int $status = 200): never
 {
     http_response_code($status);
@@ -368,12 +396,13 @@ function jsonResponse(array $payload, int $status = 200): never
     header('Referrer-Policy: same-origin');
     header('Cache-Control: no-store');
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    if (defined('DLS_TEST_THROW_JSON_RESPONSE') && DLS_TEST_THROW_JSON_RESPONSE === true) {
+        throw new DlsTestJsonExitException($status, $payload);
+    }
     exit;
 }
 
-/**
- * Membersihkan HTML rich-text agar aman dari Stored XSS (DOM-based tag & attribute allowlist).
- */
+// Sanitizes rich-text HTML via a DOMDocument tag/attribute allowlist to prevent stored XSS.
 function sanitizeRichHtml(string $html): string
 {
     $html = trim($html);

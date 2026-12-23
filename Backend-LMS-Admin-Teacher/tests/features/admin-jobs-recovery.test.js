@@ -1,7 +1,5 @@
 const assert = require('node:assert/strict');
-const Module = require('node:module');
-const path = require('node:path');
-const test = require('node:test');
+const { test } = require('@jest/globals');
 
 let recovery;
 const fakePool = {
@@ -25,18 +23,9 @@ const fakePool = {
   }
 };
 
-const originalLoad = Module._load;
-Module._load = function loadWithWorkerMocks(request, parent, isMain) {
-  if (request === '../config/database' && parent?.filename.endsWith(`${path.sep}services${path.sep}admin-jobs.js`)) {
-    return { sql: {}, pool: fakePool };
-  }
-  if (request === '../config/env' && parent?.filename.endsWith(`${path.sep}services${path.sep}admin-jobs.js`)) {
-    return { JWT_SECRET: 'test-only-secret-for-admin-jobs-recovery' };
-  }
-  return originalLoad.call(this, request, parent, isMain);
-};
+jest.mock('../../src/config/database', () => ({ sql: {}, pool: fakePool }));
+jest.mock('../../src/config/env', () => ({ JWT_SECRET: 'test-only-secret-for-admin-jobs-recovery' }));
 const { startAdminJobWorker } = require('../../src/services/admin-jobs');
-Module._load = originalLoad;
 
 function waitFor(predicate, timeoutMs = 2000) {
   const deadline = Date.now() + timeoutMs;

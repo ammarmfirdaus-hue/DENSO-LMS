@@ -14,6 +14,7 @@ const RESERVED_INVALID_DOMAINS = new Set([
   'local'
 ]);
 
+// Races a promise against a timer and clears the timer on settle to avoid dangling handles.
 function withTimeout(promise, ms, timeoutMessage) {
   let timer;
   const timeout = new Promise((_, reject) => {
@@ -38,12 +39,8 @@ function isSmtpConfigured() {
   return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASSWORD);
 }
 
-/**
- * Validasi mendalam kelayakan pengiriman email reviewer:
- * 1. Validasi format & domain (tolak domain placeholder/reserved).
- * 2. Cek DNS MX Record live untuk memastikan domain benar-benar memiliki mail server aktif.
- * 3. Opsional: cek koneksi & autentikasi SMTP (transporter.verify()).
- */
+// Checks email syntax, rejects reserved/placeholder domains, verifies live DNS MX records,
+// and optionally performs an SMTP handshake check.
 async function validateEmailDeliverability(rawEmail, { verifySmtp = false } = {}) {
   const recipient = String(rawEmail || '').trim().toLowerCase();
   const checkedAt = new Date().toISOString();
@@ -159,12 +156,8 @@ async function validateEmailDeliverability(rawEmail, { verifySmtp = false } = {}
   };
 }
 
-/**
- * Mengirim undangan review course/materi dengan validasi penuh:
- * - Pre-check format + DNS MX record + SMTP handshake.
- * - Inspeksi hasil SMTP (info.accepted, info.rejected, info.messageId, info.response).
- * Mengembalikan laporan pengiriman lengkap; jika throwOnFailure=true akan melempar error saat gagal.
- */
+// Sends a one-time reviewer portal invitation after deliverability prechecks and returns a delivery report.
+// Throws with err.deliveryReport attached on failure when throwOnFailure is true.
 async function sendReviewInvitation({
   to,
   reviewerName,

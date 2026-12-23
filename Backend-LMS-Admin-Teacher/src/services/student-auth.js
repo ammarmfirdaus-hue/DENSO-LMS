@@ -7,6 +7,7 @@ let pool;
 let managementPool;
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync('DLS-invalid-account-password', 12);
 
+// Separate MySQL pool for student login/auth checks; disabled when STUDENT_AUTH_ENABLED !== 'true'.
 function getStudentPool() {
   if (env.STUDENT_AUTH_ENABLED !== 'true') return null;
   pool ||= mysql.createPool({
@@ -46,6 +47,7 @@ function getStudentManagementPool() {
   return managementPool;
 }
 
+// Verifies student credentials against MySQL with constant-time dummy hash check for unknown accounts.
 async function authenticateStudent(npk, password) {
   const studentPool = getStudentPool();
   if (!studentPool) return null;
@@ -68,6 +70,7 @@ async function authenticateStudent(npk, password) {
   };
 }
 
+// Confirms the student (or teacher_shadow study-mode) account is still active in MySQL.
 async function isStudentSessionActive({ studentId, npk, mode = '', sourceRole = '' }) {
   const safeStudentId = Number(studentId);
   if (!Number.isSafeInteger(safeStudentId) || safeStudentId < 1 || !String(npk || '').trim()) return false;
@@ -188,6 +191,7 @@ async function listStudentAccounts() {
   return rows;
 }
 
+// Updates a student account; throws 409 NPK_EXISTS on NPK collision and preserves omitted optional profile fields.
 async function updateStudentAccount(npk, { newNpk, fullname, email, status, passwordHash, department, position, phoneNumber, birthDate, birthPlace, plant }) {
   const pool = getStudentManagementPool();
   const [existing] = await pool.execute(
@@ -244,6 +248,7 @@ async function deactivateStudentAccount(npk) {
   return result.affectedRows > 0;
 }
 
+// Hard-deletes a student account; translates FK constraint errors into USER_HAS_HISTORY so callers can soft-deactivate.
 async function deleteStudentAccount(npk) {
   try {
     const [result] = await getStudentManagementPool().execute(
@@ -269,6 +274,7 @@ async function getStudentAccountForPromotion(npk) {
   return rows[0] || null;
 }
 
+// Converts a student account to teacher_shadow inside a transaction (FOR UPDATE) when promoting to Teacher.
 async function promoteStudentAccountToTeacherShadow(npk, { fullname, email, passwordHash, status }) {
   const connection = await getStudentManagementPool().getConnection();
   try {
@@ -294,6 +300,8 @@ async function promoteStudentAccountToTeacherShadow(npk, { fullname, email, pass
   } finally { connection.release(); }
 }
 
+// Provisions or refreshes the teacher_shadow account used when a teacher previews the Student portal.
+// Rejects unpromoted student accounts sharing the same NPK with 409 STUDENT_PROMOTION_REQUIRED.
 async function ensureTeacherShadowAccount({ npk, fullname }) {
   const connection = await getStudentManagementPool().getConnection();
   try {

@@ -1,153 +1,83 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
-import {
-  ChevronDown,
-  ChevronUp,
-  Heart,
-  ImagePlus,
-  Lock,
-  LockOpen,
-  MessageSquare,
-  MessagesSquare,
-  Plus,
-  Send,
-  X
-} from 'lucide-react';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { api, API_BASE } from '../../api/client';
 import { compressForumImage } from '../../utils/compress-forum-image';
 import { hasPermission } from '../../utils/access-control';
 import PageHeader from '../../components/PageHeader';
-import Card from '../../components/Card';
-import Button from '../../components/Button';
-import SearchableSelect from '../../components/SearchableSelect';
-import SearchInput from '../../components/SearchInput';
-import StatusBadge from '../../components/StatusBadge';
-import Pagination, { usePagination } from '../../components/Pagination';
-import ListSkeleton from '../../components/ListSkeleton';
-import ProgressiveImage from '../../components/ProgressiveImage';
-import usePersistentDraft from '../../hooks/usePersistentDraft';
 import showAlert from '../../utils/alert';
+import ForumCourseHub from './ForumCourseHub';
+import ForumCourseDetail from './ForumCourseDetail';
+import ForumThreadModal from './ForumThreadModal';
+import {
+  THREAD_STATUS_META,
+  groupSessionsByCourse,
+  sessionKey
+} from './forum-utils';
 
-const FIELD_CLASS =
-  'h-10 w-full rounded-lg border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
-const TEXTAREA_CLASS =
-  'w-full resize-y rounded-lg border border-outline bg-surface-lowest p-3 text-sm leading-6 text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
-
-const THREAD_STATUS_META = {
-  visible: { badge: 'open', label: 'Terbuka' },
-  locked: { badge: 'locked', label: 'Ditutup' },
-  hidden: { badge: 'hidden', label: 'Disembunyikan' }
-};
-
-/**
- * Halaman Forum Diskusi untuk manajemen sesi forum dan interaksi realtime bersama peserta.
- */
+// Discussion forum page orchestrating the course card hub, URL-synced course room, and live SSE updates.
 export default function ForumPage() {
   const user = useOutletContext();
+  const [searchParams, setSearchParams] = useSearchParams();
   const canParticipate = hasPermission(user, 'forum.participate');
   const canModerate = hasPermission(user, 'forum.moderate');
-  const [forumDraft, setForumDraft] = usePersistentDraft('dls_draft_admin_forum_ui_v1', () => ({
-    selectedKey: '',
-    statusFilter: 'all',
-    composerOpen: false,
-    expanded: null
-  }));
+
   const [sessions, setSessions] = useState([]);
-  const selectedKey = forumDraft.selectedKey || '';
-  const setSelectedKey = useCallback(
-    (updater) =>
-      setForumDraft((prev) => ({
-        ...prev,
-        selectedKey: typeof updater === 'function' ? updater(prev.selectedKey || '') : updater
-      })),
-    [setForumDraft]
-  );
   const [threads, setThreads] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const statusFilter = forumDraft.statusFilter || 'all';
-  const setStatusFilter = useCallback(
-    (val) => setForumDraft((prev) => ({ ...prev, statusFilter: typeof val === 'function' ? val(prev.statusFilter) : val })),
-    [setForumDraft]
-  );
-  const composerOpen = Boolean(forumDraft.composerOpen);
-  const setComposerOpen = useCallback(
-    (val) => setForumDraft((prev) => ({ ...prev, composerOpen: typeof val === 'function' ? val(prev.composerOpen) : val })),
-    [setForumDraft]
-  );
-  const [composerPreview, setComposerPreview] = useState('');
   const [details, setDetails] = useState({});
-  const expanded = forumDraft.expanded ?? null;
-  const setExpanded = useCallback(
-    (val) => setForumDraft((prev) => ({ ...prev, expanded: typeof val === 'function' ? val(prev.expanded) : val })),
-    [setForumDraft]
-  );
+  const [expanded, setExpanded] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [newThreadOpen, setNewThreadOpen] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loadingSessions, setLoadingSessions] = useState(true);
+  const [loadingThreads, setLoadingThreads] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const selectedSession = sessions.find((item) => sessionKey(item) === selectedKey);
+  const selectedCourseCode = searchParams.get('course') || '';
+  const selectedSessionParam = searchParams.get('session') || '';
+
+  const courses = useMemo(() => groupSessionsByCourse(sessions), [sessions]);
+  const selectedCourse = useMemo(
+    () => courses.find((c) => c.course_code === selectedCourseCode) || null,
+    [courses, selectedCourseCode]
+  );
+  const selectedSession = useMemo(() => {
+    if (!selectedCourse) return null;
+    if (selectedSessionParam) {
+      const exact = selectedCourse.sessions.find(
+        (s) => String(s.session_code) === String(selectedSessionParam)
+      );
+      if (exact) return exact;
+    }
+    return selectedCourse.sessions[0] || null;
+  }, [selectedCourse, selectedSessionParam]);
+
   const expandedRef = useRef(expanded);
   useEffect(() => {
     expandedRef.current = expanded;
   }, [expanded]);
 
-  useEffect(() => {
-    return () => {
-      if (composerPreview) URL.revokeObjectURL(composerPreview);
-    };
-  }, [composerPreview]);
-
-  const filteredThreads = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return threads.filter((t) => {
-      if (statusFilter === 'unanswered' && (Number(t.replies_count || 0) > 0 || t.status !== 'visible')) {
-        return false;
-      }
-      if (statusFilter !== 'all' && statusFilter !== 'unanswered' && t.status !== statusFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        String(t.title || '').toLowerCase().includes(q) ||
-        String(t.body || '').toLowerCase().includes(q) ||
-        String(t.author_name || '').toLowerCase().includes(q)
-      );
-    });
-  }, [threads, searchQuery, statusFilter]);
-
-  const threadPage = usePagination(filteredThreads, 10);
-
-  const summary = useMemo(() => {
-    const total = threads.length;
-    const unanswered = threads.filter((t) => t.status === 'visible' && Number(t.replies_count || 0) === 0).length;
-    const locked = threads.filter((t) => t.status === 'locked').length;
-    return { total, unanswered, locked };
-  }, [threads]);
-
-  async function loadSessions() {
+  const loadSessions = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoadingSessions(true);
     try {
       const result = await api('/forum/management/courses');
-      const next = result.sessions || [];
-      setSessions(next);
-      setSelectedKey((current) =>
-        next.some((item) => sessionKey(item) === current) ? current : sessionKey(next[0]) || ''
-      );
-      if (!next.length) setLoading(false);
+      setSessions(result.sessions || []);
       setError('');
     } catch (e) {
-      setLoading(false);
       setError(e.message);
-      showAlert.error('Gagal Memuat Sesi Forum', e.message);
+      void showAlert.error('Gagal Memuat Forum Kursus', e.message);
+    } finally {
+      setLoadingSessions(false);
     }
-  }
+  }, []);
 
-  async function loadThreads() {
+  const loadThreads = useCallback(async () => {
     if (!selectedSession) {
       setThreads([]);
-      setLoading(false);
+      setLoadingThreads(false);
       return;
     }
+    setLoadingThreads(true);
     try {
       const query = new URLSearchParams({
         courseCode: selectedSession.course_code,
@@ -158,42 +88,48 @@ export default function ForumPage() {
       setError('');
     } catch (e) {
       setError(e.message);
-      showAlert.error('Gagal Memuat Diskusi Forum', e.message);
+      void showAlert.error('Gagal Memuat Diskusi Forum', e.message);
     } finally {
-      setLoading(false);
+      setLoadingThreads(false);
     }
-  }
+  }, [selectedSession?.course_code, selectedSession?.session_code]);
 
-  async function loadDetails(threadId) {
+  const loadDetails = useCallback(async (threadId) => {
     try {
       const result = await api(`/forum/threads/${threadId}`);
       setDetails((current) => ({ ...current, [threadId]: result }));
     } catch (e) {
       setError(e.message);
-      showAlert.error('Gagal Memuat Detail Diskusi', e.message);
+      void showAlert.error('Gagal Memuat Detail Diskusi', e.message);
     }
-  }
-
-  useEffect(() => {
-    loadSessions();
   }, []);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [selectedCourseCode]);
+
+  useEffect(() => {
+    loadSessions();
+  }, [loadSessions]);
+
+  useEffect(() => {
+    setExpanded(null);
+    setStatusFilter('all');
     loadThreads();
-  }, [selectedKey, sessions.length]);
+  }, [loadThreads]);
 
   useEffect(() => {
     if (expanded && selectedSession && !details[expanded]) {
       loadDetails(expanded);
     }
-  }, [expanded, selectedSession?.course_code, selectedSession?.session_code]);
+  }, [expanded, selectedSession?.course_code, selectedSession?.session_code, details, loadDetails]);
 
+  // Subscribes to /forum/events SSE stream for the active course session to sync threads and replies live.
   useEffect(() => {
     if (!selectedSession) return undefined;
-    const activeSession = selectedSession;
     const query = new URLSearchParams({
-      courseCode: activeSession.course_code,
-      sessionCode: String(activeSession.session_code)
+      courseCode: selectedSession.course_code,
+      sessionCode: String(selectedSession.session_code)
     });
     const events = new EventSource(`${API_BASE}/forum/events?${query}`, {
       withCredentials: true
@@ -201,52 +137,75 @@ export default function ForumPage() {
     events.addEventListener('forum', (event) => {
       loadThreads();
       if (expandedRef.current) loadDetails(expandedRef.current);
-      if (JSON.parse(event.data || '{}').type === 'session_status') loadSessions();
+      try {
+        const payload = JSON.parse(event.data || '{}');
+        if (payload.type === 'session_status' || payload.type === 'thread_created' || payload.type === 'reply_created') {
+          loadSessions({ silent: true });
+        }
+      } catch {
+        /* ignore malformed event payload */
+      }
     });
     events.addEventListener('ready', () => {
       loadThreads();
       if (expandedRef.current) loadDetails(expandedRef.current);
     });
     events.onerror = () => {
-      /* EventSource otomatis mencoba koneksi ulang selama sesi aktif. */
+      /* EventSource automatically reconnects while the session view stays open. */
     };
     return () => events.close();
-  }, [selectedSession?.course_code, selectedSession?.session_code]);
+  }, [selectedSession?.course_code, selectedSession?.session_code, loadThreads, loadDetails, loadSessions]);
 
-  async function toggleSession() {
+  const handleEnterCourse = (course) => {
+    const firstSession = course.sessions[0];
+    setSearchParams({
+      course: course.course_code,
+      ...(firstSession ? { session: String(firstSession.session_code) } : {})
+    });
+  };
+
+  const handleBackToHub = () => {
+    setNewThreadOpen(false);
+    setExpanded(null);
+    setSearchParams({});
+  };
+
+  const handleSelectSession = (session) => {
+    setSearchParams({
+      course: session.course_code,
+      session: String(session.session_code)
+    });
+  };
+
+  const toggleSession = async () => {
     if (!selectedSession) return;
     setBusy(true);
     try {
       const next = !Boolean(selectedSession.is_open);
+      const activeKey = sessionKey(selectedSession);
       await api(
         `/forum/management/sessions/${encodeURIComponent(selectedSession.course_code)}/${encodeURIComponent(selectedSession.session_code)}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ isOpen: next })
-        }
+        { method: 'PATCH', body: JSON.stringify({ isOpen: next }) }
       );
       setSessions((current) =>
-        current.map((item) =>
-          sessionKey(item) === selectedKey ? { ...item, is_open: next } : item
-        )
+        current.map((item) => (sessionKey(item) === activeKey ? { ...item, is_open: next } : item))
       );
       const msg = next
         ? 'Forum sesi dibuka.'
         : 'Forum sesi ditutup. Student tetap dapat membaca diskusi yang sudah ada.';
       setNotice(msg);
-      showAlert.success(next ? 'Forum Sesi Dibuka' : 'Forum Sesi Ditutup', msg);
+      void showAlert.success(next ? 'Forum Sesi Dibuka' : 'Forum Sesi Ditutup', msg);
       window.setTimeout(() => setNotice(''), 3500);
     } catch (e) {
       setError(e.message);
-      showAlert.error('Gagal Mengubah Status Forum', e.message);
+      void showAlert.error('Gagal Mengubah Status Forum', e.message);
     } finally {
       setBusy(false);
     }
-  }
+  };
 
-  async function createThread(event) {
-    event.preventDefault();
-    if (!selectedSession) return;
+  const createThread = async (event) => {
+    if (!selectedSession) return false;
     const form = event.currentTarget;
     setBusy(true);
     try {
@@ -271,23 +230,21 @@ export default function ForumPage() {
       await api('/forum/management/threads', { method: 'POST', body });
       window.DLS_REACT_PERSIST?.clearContainer(form);
       form.reset();
-      if (composerPreview) {
-        URL.revokeObjectURL(composerPreview);
-        setComposerPreview('');
-      }
-      setComposerOpen(false);
-      setNotice('Diskusi berhasil dikirim.');
-      showAlert.success('Diskusi Terkirim', 'Topik diskusi baru berhasil dipublikasikan.');
-      await loadThreads();
+      setNotice('Diskusi baru berhasil dipublikasikan.');
+      void showAlert.success('Diskusi Terkirim', 'Topik diskusi baru berhasil dipublikasikan.');
+      window.setTimeout(() => setNotice(''), 3500);
+      await Promise.all([loadThreads(), loadSessions()]);
+      return true;
     } catch (e) {
       setError(e.message);
-      showAlert.error('Gagal Mengirim Diskusi', e.message);
+      void showAlert.error('Gagal Mengirim Diskusi', e.message);
+      return false;
     } finally {
       setBusy(false);
     }
-  }
+  };
 
-  async function replyToThread(event, threadId) {
+  const replyToThread = async (event, threadId) => {
     event.preventDefault();
     const form = event.currentTarget;
     setBusy(true);
@@ -304,17 +261,19 @@ export default function ForumPage() {
       await api(`/forum/threads/${threadId}/replies`, { method: 'POST', body });
       window.DLS_REACT_PERSIST?.clearContainer(form);
       form.reset();
-      showAlert.success('Balasan Terkirim', 'Balasan Anda berhasil ditambahkan ke diskusi.');
-      await Promise.all([loadDetails(threadId), loadThreads()]);
+      void showAlert.success('Balasan Terkirim', 'Balasan Anda berhasil ditambahkan ke diskusi.');
+      await Promise.all([loadDetails(threadId), loadThreads(), loadSessions()]);
+      return true;
     } catch (e) {
       setError(e.message);
-      showAlert.error('Gagal Mengirim Balasan', e.message);
+      void showAlert.error('Gagal Mengirim Balasan', e.message);
+      return false;
     } finally {
       setBusy(false);
     }
-  }
+  };
 
-  async function toggleLike(targetType, targetId, parentId) {
+  const toggleLike = async (targetType, targetId, parentId) => {
     try {
       const result = await api('/forum/likes', {
         method: 'POST',
@@ -347,52 +306,51 @@ export default function ForumPage() {
       }
     } catch (e) {
       setError(e.message);
-      showAlert.error('Gagal Memproses Apresiasi', e.message);
+      void showAlert.error('Gagal Memproses Apresiasi', e.message);
     }
-  }
+  };
 
-  async function updateThreadStatus(thread, status) {
+  const updateThreadStatus = async (thread, status) => {
     try {
       await api(`/forum/${thread.thread_id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status })
       });
-      showAlert.success(
+      void showAlert.success(
         'Status Diskusi Diperbarui',
         `Diskusi berhasil diubah ke status "${THREAD_STATUS_META[status]?.label || status}".`
       );
-      await loadThreads();
+      await Promise.all([loadThreads(), loadSessions()]);
     } catch (e) {
       setError(e.message);
-      showAlert.error('Gagal Mengubah Status Diskusi', e.message);
+      void showAlert.error('Gagal Mengubah Status Diskusi', e.message);
     }
-  }
+  };
 
-  const grouped = useMemo(() => {
-    const courses = new Map();
-    sessions.forEach((item) => {
-      const current = courses.get(item.course_code) || { title: item.course_title, sessions: [] };
-      current.sessions.push(item);
-      courses.set(item.course_code, current);
-    });
-    return [...courses.entries()].map(([code, value]) => ({ code, ...value }));
-  }, [sessions]);
+  const handleToggleExpand = (threadId) => {
+    const next = expanded === threadId ? null : threadId;
+    setExpanded(next);
+    if (next && !details[next]) loadDetails(next);
+  };
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       <PageHeader
         eyebrow="Ruang Diskusi"
         title="Forum Diskusi"
-        description="Pantau diskusi sesi dan jawab pertanyaan peserta."
-        actions={
-          selectedSession && (
-            <StatusBadge
-              status={selectedSession.is_open ? 'active' : 'inactive'}
-              label={selectedSession.is_open ? 'Forum Sesi Dibuka' : 'Forum Sesi Ditutup'}
-              dot
-            />
-          )
+        description={
+          selectedCourse
+            ? `Kelola diskusi peserta untuk ${selectedCourse.course_code} — ${selectedCourse.course_title}.`
+            : 'Pilih kartu kursus untuk masuk ke forum diskusi dan mengelola topik tiap sesi.'
         }
+        onRefresh={() =>
+          Promise.all([
+            loadSessions(),
+            selectedSession ? loadThreads() : Promise.resolve(),
+            expandedRef.current ? loadDetails(expandedRef.current) : Promise.resolve()
+          ])
+        }
+        refreshing={loadingSessions || loadingThreads}
       />
 
       {error && (
@@ -413,543 +371,45 @@ export default function ForumPage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:items-start">
-        {/* Sidebar Konteks Course & Sesi */}
-        <aside className="space-y-4 lg:sticky lg:top-20">
-          <Card title="Pilih Ruang Sesi" subtitle="Tentukan course dan sesi yang ingin dipantau">
-            <div className="space-y-3.5">
-              <label className="block text-xs font-semibold text-on-surface-variant">
-                Course
-                <SearchableSelect
-                  title="Pilih Course Forum"
-                  className={`${FIELD_CLASS} mt-1.5`}
-                  value={selectedSession?.course_code || ''}
-                  onChange={(event) => {
-                    const next = sessions.find((item) => item.course_code === event.target.value);
-                    setSelectedKey(next ? sessionKey(next) : '');
-                    setExpanded(null);
-                  }}
-                  options={grouped.map((course) => ({ value: course.code, label: course.title }))}
-                  placeholder="Cari course..."
-                />
-              </label>
+      {!selectedCourse ? (
+        <ForumCourseHub
+          courses={courses}
+          loading={loadingSessions}
+          onEnterCourse={handleEnterCourse}
+        />
+      ) : (
+        <>
+          <ForumCourseDetail
+            course={selectedCourse}
+            selectedSession={selectedSession}
+            threads={threads}
+            details={details}
+            expanded={expanded}
+            loading={loadingThreads}
+            busy={busy}
+            canParticipate={canParticipate}
+            canModerate={canModerate}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            onBack={handleBackToHub}
+            onSelectSession={handleSelectSession}
+            onToggleSession={toggleSession}
+            onOpenNewThread={() => setNewThreadOpen(true)}
+            onToggleExpand={handleToggleExpand}
+            onReply={replyToThread}
+            onLike={toggleLike}
+            onUpdateThreadStatus={updateThreadStatus}
+          />
 
-              <label className="block text-xs font-semibold text-on-surface-variant">
-                Sesi Pembelajaran
-                <SearchableSelect
-                  title="Pilih Sesi Forum"
-                  className={`${FIELD_CLASS} mt-1.5`}
-                  value={selectedKey}
-                  onChange={(event) => {
-                    setSelectedKey(event.target.value);
-                    setExpanded(null);
-                  }}
-                  options={sessions
-                    .filter((item) => item.course_code === selectedSession?.course_code)
-                    .map((item) => ({ value: sessionKey(item), label: item.session_title }))}
-                  placeholder="Cari sesi..."
-                />
-              </label>
-
-              {selectedSession && (
-                <div className="rounded-lg border border-outline/60 bg-surface-low/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div>
-                      <span className="block text-[11px] text-muted">Topik</span>
-                      <strong className="font-mono text-base font-bold text-on-surface">
-                        {summary.total}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] text-muted">Belum Dibalas</span>
-                      <strong className="font-mono text-base font-bold text-amber-600 dark:text-amber-400">
-                        {summary.unanswered}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] text-muted">Ditutup</span>
-                      <strong className="font-mono text-base font-bold text-on-surface-variant">
-                        {summary.locked}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {canModerate && selectedSession && (
-                <Button
-                  type="button"
-                  variant={selectedSession.is_open ? 'outline' : 'primary'}
-                  disabled={busy}
-                  onClick={toggleSession}
-                  className="w-full"
-                  icon={
-                    selectedSession.is_open ? (
-                      <Lock className="size-4" />
-                    ) : (
-                      <LockOpen className="size-4" />
-                    )
-                  }
-                >
-                  {selectedSession.is_open ? 'Tutup Forum Sesi' : 'Buka Forum Sesi'}
-                </Button>
-              )}
-            </div>
-          </Card>
-        </aside>
-
-        {/* Area Feed Utama */}
-        <section className="min-w-0 space-y-4">
-          {!selectedSession ? (
-            <Card className="border-dashed py-14 text-center">
-              <MessagesSquare className="mx-auto mb-3 size-10 text-muted opacity-50" />
-              <p className="text-sm font-semibold text-on-surface">Belum ada ruang sesi tersedia</p>
-              <p className="mt-1 text-xs text-muted">
-                Course dan sesi yang dapat Anda kelola akan tampil di sini.
-              </p>
-            </Card>
-          ) : (
-            <>
-              {/* Header Sesi + Cari Topik + Tombol Mulai Diskusi */}
-              <div className="dls-card-surface rounded-xl p-4 sm:p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
-                      {selectedSession.course_code}
-                    </p>
-                    <h2 className="mt-0.5 truncate text-base font-bold text-on-surface sm:text-lg">
-                      {selectedSession.course_title}
-                    </h2>
-                    <p className="truncate text-xs text-muted">{selectedSession.session_title}</p>
-                  </div>
-
-                  {canParticipate && (
-                    <Button
-                      type="button"
-                      variant={composerOpen ? 'outline' : 'primary'}
-                      onClick={() => setComposerOpen((v) => !v)}
-                      icon={composerOpen ? <X className="size-4" /> : <Plus className="size-4" />}
-                    >
-                      {composerOpen ? 'Tutup Form' : 'Mulai Diskusi Baru'}
-                    </Button>
-                  )}
-                </div>
-
-                <SearchInput
-                  wrapperClassName="mt-4"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onClear={() => setSearchQuery('')}
-                  placeholder="Cari judul, isi diskusi, atau nama pengirim..."
-                  className={`${FIELD_CLASS} pl-9`}
-                />
-              </div>
-
-              {/* Composer Diskusi Baru (Collapsible agar feed tetap lega) */}
-              {canParticipate && composerOpen && (
-                <div id="new-thread">
-                  <Card
-                    title="Tulis Topik Diskusi Baru"
-                    subtitle="Bagikan pengumuman, panduan belajar, atau buka sesi tanya jawab."
-                  >
-                    <form onSubmit={createThread} data-persist-form="true" className="space-y-3">
-                      <input
-                        name="title"
-                        data-persist-key={`forum-new-title-${selectedKey}`}
-                        required
-                        minLength="3"
-                        maxLength="200"
-                        placeholder="Judul topik yang jelas dan mudah dipahami..."
-                        className={FIELD_CLASS}
-                      />
-                      <textarea
-                        name="body"
-                        data-persist-key={`forum-new-body-${selectedKey}`}
-                        required
-                        maxLength="2000"
-                        rows="3"
-                        placeholder="Tulis isi pesan atau arahan untuk peserta pada sesi ini..."
-                        className={TEXTAREA_CLASS}
-                      />
-
-                      {composerPreview && (
-                        <div className="relative inline-block">
-                          <img
-                            src={composerPreview}
-                            alt="Pratinjau lampiran"
-                            className="max-h-44 rounded-lg border border-outline/60 object-contain"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              URL.revokeObjectURL(composerPreview);
-                              setComposerPreview('');
-                            }}
-                            className="absolute -right-2 -top-2 grid size-6 place-items-center rounded-full bg-slate-900 text-white shadow"
-                            aria-label="Hapus pratinjau"
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="flex flex-col gap-3 border-t border-outline/40 pt-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-                        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-on-surface-variant hover:text-primary">
-                          <ImagePlus className="size-4 text-primary" />
-                          <span>Lampirkan gambar (maks. 5 MB)</span>
-                          <input
-                            name="image"
-                            type="file"
-                            accept="image/jpeg,image/png,image/gif,image/webp"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (composerPreview) URL.revokeObjectURL(composerPreview);
-                              setComposerPreview(file ? URL.createObjectURL(file) : '');
-                            }}
-                            className="sr-only"
-                          />
-                        </label>
-
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setComposerOpen(false)}
-                          >
-                            Batal
-                          </Button>
-                          <Button
-                            type="submit"
-                            variant="primary"
-                            disabled={busy}
-                            loading={busy}
-                            icon={<Send className="size-4" />}
-                          >
-                            Publikasikan Topik
-                          </Button>
-                        </div>
-                      </div>
-                    </form>
-                  </Card>
-                </div>
-              )}
-
-              {/* Daftar Thread */}
-              <div id="forum-threads" className="space-y-3.5">
-                {loading || threadPage.listLoading ? (
-                  <ListSkeleton variant="rows" count={4} />
-                ) : filteredThreads.length ? (
-                  threadPage.pagedItems.map((thread) => {
-                    const isExpanded = expanded === thread.thread_id;
-                    const statusMeta = THREAD_STATUS_META[thread.status] || THREAD_STATUS_META.visible;
-                    const needsReply =
-                      thread.status === 'visible' && Number(thread.replies_count || 0) === 0;
-
-                    return (
-                      <article
-                        key={thread.thread_id}
-                        className="dls-card-surface dls-card-interactive min-w-0 rounded-xl p-5"
-                      >
-                        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-                          <div className="flex min-w-0 items-start gap-3">
-                            <AuthorAvatar name={thread.author_name} role={thread.author_role} />
-                            <div className="min-w-0">
-                              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                <h3 className="min-w-0 break-words text-[15px] font-bold text-on-surface">
-                                  {thread.title}
-                                </h3>
-                                <StatusBadge
-                                  status={statusMeta.badge}
-                                  label={statusMeta.label}
-                                  dot
-                                />
-                                {needsReply && (
-                                  <StatusBadge status="pending" label="Belum dijawab" />
-                                )}
-                              </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-                                <span className="font-semibold text-on-surface-variant">
-                                  {thread.author_name}
-                                </span>
-                                <RoleBadge role={thread.author_role} />
-                                <span>·</span>
-                                <time title={formatDate(thread.created_at)}>
-                                  {formatRelativeDate(thread.created_at)}
-                                </time>
-                              </div>
-                            </div>
-                          </div>
-
-                          {canModerate && (
-                            <select
-                              aria-label={`Status ${thread.title}`}
-                              value={thread.status}
-                              onChange={(event) => updateThreadStatus(thread, event.target.value)}
-                              className="h-9 w-full rounded-lg border border-outline bg-surface-lowest px-2.5 text-xs font-medium text-on-surface outline-none focus:border-primary sm:w-auto dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                            >
-                              <option value="visible">Terlihat · Terbuka</option>
-                              <option value="locked">Terlihat · Ditutup</option>
-                              <option value="hidden">Disembunyikan</option>
-                            </select>
-                          )}
-                        </div>
-
-                        <p className="mt-3.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-on-surface-variant">
-                          {thread.body}
-                        </p>
-
-                        {thread.attachment_path && (
-                          <div className="mt-3 max-h-80 w-full max-w-xl overflow-hidden rounded-lg border border-outline/40 dark:border-slate-700">
-                            <ProgressiveImage
-                              crossOrigin="use-credentials"
-                              src={`${API_BASE}${thread.attachment_path}`}
-                              alt="Lampiran diskusi"
-                              className="max-h-80 w-full object-contain"
-                            />
-                          </div>
-                        )}
-
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-outline/40 pt-3 text-xs dark:border-slate-800">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              data-dls-action-ignore="true"
-                              disabled={!canParticipate}
-                              onClick={() => canParticipate && toggleLike('thread', thread.thread_id)}
-                              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
-                                !canParticipate
-                                  ? 'cursor-not-allowed text-muted/60'
-                                  : thread.liked_by_me
-                                    ? 'bg-primary/10 text-primary'
-                                    : 'text-muted hover:bg-surface-low hover:text-primary dark:hover:bg-slate-800'
-                              }`}
-                            >
-                              <Heart
-                                className={`size-3.5 ${thread.liked_by_me ? 'fill-current' : ''}`}
-                              />
-                              <span>{thread.likes_count || 0} Suka</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              data-dls-action-ignore="true"
-                              onClick={() => {
-                                const next = isExpanded ? null : thread.thread_id;
-                                setExpanded(next);
-                                if (next && !details[next]) loadDetails(next);
-                              }}
-                              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
-                                isExpanded
-                                  ? 'bg-secondary/10 text-secondary dark:bg-slate-800 dark:text-slate-100'
-                                  : 'text-muted hover:bg-surface-low hover:text-on-surface dark:hover:bg-slate-800'
-                              }`}
-                            >
-                              <MessageSquare className="size-3.5" />
-                              <span>{thread.replies_count || 0} Balasan</span>
-                              {isExpanded ? (
-                                <ChevronUp className="size-3.5" />
-                              ) : (
-                                <ChevronDown className="size-3.5" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        {isExpanded && (
-                          <div className="mt-4 space-y-3 border-t border-outline/40 pt-4 dark:border-slate-800">
-                            <div className="space-y-3 border-l-2 border-outline/60 pl-4 dark:border-slate-700">
-                              {details[thread.thread_id]?.replies?.length ? (
-                                details[thread.thread_id].replies.map((reply) => (
-                                  <div
-                                    key={reply.reply_id}
-                                    className="rounded-lg border border-outline/40 bg-surface-low/50 p-3.5 dark:border-slate-800 dark:bg-slate-800/40"
-                                  >
-                                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                        <strong className="break-words text-xs font-bold text-on-surface">
-                                          {reply.author_name}
-                                        </strong>
-                                        <RoleBadge role={reply.author_role} />
-                                      </div>
-                                      <time
-                                        className="text-[11px] text-muted"
-                                        title={formatDate(reply.created_at)}
-                                      >
-                                        {formatRelativeDate(reply.created_at)}
-                                      </time>
-                                    </div>
-                                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-on-surface-variant">
-                                      {reply.body}
-                                    </p>
-                                    {reply.attachment_path && (
-                                      <div className="mt-2 max-h-72 w-full max-w-lg overflow-hidden rounded-lg border border-outline/40 dark:border-slate-700">
-                                        <ProgressiveImage
-                                          crossOrigin="use-credentials"
-                                          src={`${API_BASE}${reply.attachment_path}`}
-                                          alt="Lampiran balasan"
-                                          className="max-h-72 w-full object-contain"
-                                        />
-                                      </div>
-                                    )}
-                                    <button
-                                      type="button"
-                                      data-dls-action-ignore="true"
-                                      disabled={!canParticipate}
-                                      onClick={() =>
-                                        canParticipate &&
-                                        toggleLike('reply', reply.reply_id, thread.thread_id)
-                                      }
-                                      className={`mt-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition ${
-                                        !canParticipate
-                                          ? 'cursor-not-allowed text-muted/60'
-                                          : reply.liked_by_me
-                                            ? 'bg-primary/10 text-primary'
-                                            : 'text-muted hover:bg-surface-low hover:text-primary dark:hover:bg-slate-700'
-                                      }`}
-                                    >
-                                      <Heart
-                                        className={`size-3 ${reply.liked_by_me ? 'fill-current' : ''}`}
-                                      />
-                                      <span>{reply.likes_count || 0} Suka</span>
-                                    </button>
-                                  </div>
-                                ))
-                              ) : (
-                                <p className="text-xs italic text-muted">
-                                  Belum ada balasan. Jadilah yang pertama menanggapi topik ini.
-                                </p>
-                              )}
-                            </div>
-
-                            {canParticipate && selectedSession.is_open && thread.status === 'visible' ? (
-                              <form
-                                data-persist-form="true"
-                                onSubmit={(event) => replyToThread(event, thread.thread_id)}
-                                className="rounded-lg border border-outline/50 bg-surface-lowest p-3 dark:border-slate-800 dark:bg-slate-900/50"
-                              >
-                                <textarea
-                                  name="body"
-                                  data-persist-key={`forum-reply-body-${thread.thread_id}`}
-                                  required
-                                  maxLength="2000"
-                                  rows="2"
-                                  placeholder="Tulis balasan yang jelas dan membantu peserta..."
-                                  className={TEXTAREA_CLASS}
-                                />
-                                <div className="mt-2.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                  <label className="min-w-0 text-xs text-muted">
-                                    Lampiran gambar (maks. 5 MB)
-                                    <input
-                                      name="image"
-                                      type="file"
-                                      accept="image/jpeg,image/png,image/gif,image/webp"
-                                      className="mt-1 block max-w-full text-xs text-on-surface-variant file:mr-2.5 file:rounded-md file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-primary"
-                                    />
-                                  </label>
-                                  <Button
-                                    type="submit"
-                                    size="sm"
-                                    variant="primary"
-                                    disabled={busy}
-                                    icon={<Send className="size-3.5" />}
-                                  >
-                                    Kirim Balasan
-                                  </Button>
-                                </div>
-                              </form>
-                            ) : (
-                              <p className="pt-1 text-xs text-muted">
-                                Balasan dinonaktifkan karena forum atau diskusi sedang ditutup.
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })
-                ) : (
-                  <Card className="border-dashed py-12 text-center">
-                    <MessagesSquare className="mx-auto mb-2.5 size-9 text-muted opacity-50" />
-                    <p className="text-sm font-semibold text-on-surface">
-                      {threads.length ? 'Tidak ada topik yang cocok dengan filter' : 'Belum ada diskusi untuk sesi ini'}
-                    </p>
-                    <p className="mt-1 text-xs text-muted">
-                      {threads.length
-                        ? 'Coba ubah kata kunci pencarian atau pilih filter status lainnya.'
-                        : 'Klik "Mulai Diskusi Baru" untuk menyapa peserta pada sesi ini.'}
-                    </p>
-                  </Card>
-                )}
-              </div>
-
-              {Boolean(filteredThreads.length) && (
-                <Card noPadding className="overflow-hidden">
-                  <Pagination
-                    {...threadPage}
-                    onPageChange={threadPage.setPage}
-                    onPageSizeChange={threadPage.setPageSize}
-                    pageSizes={[10, 20, 50]}
-                  />
-                </Card>
-              )}
-            </>
-          )}
-        </section>
-      </div>
+          <ForumThreadModal
+            isOpen={newThreadOpen}
+            onClose={() => setNewThreadOpen(false)}
+            session={selectedSession}
+            busy={busy}
+            onSubmit={createThread}
+          />
+        </>
+      )}
     </div>
   );
-}
-
-function sessionKey(item) {
-  return item ? `${item.course_code}:${item.session_code}` : '';
-}
-
-function formatDate(value) {
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? '' : date.toLocaleString('id-ID');
-}
-
-function formatRelativeDate(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return '';
-  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (diffSec < 60) return 'Baru saja';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} menit lalu`;
-  const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} jam lalu`;
-  const diffDay = Math.floor(diffHour / 24);
-  if (diffDay < 7) return `${diffDay} hari lalu`;
-  return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
-}
-
-function AuthorAvatar({ name, role }) {
-  const tone =
-    role === 'admin'
-      ? 'bg-red-50 text-primary border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/60'
-      : role === 'teacher'
-        ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-900/60'
-        : role === 'reviewer'
-          ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-900/60'
-          : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700';
-  return (
-    <span
-      className={`grid size-10 shrink-0 place-items-center rounded-full border text-sm font-bold ${tone}`}
-      aria-hidden="true"
-    >
-      {String(name || '?').trim().slice(0, 1).toLocaleUpperCase('id')}
-    </span>
-  );
-}
-
-function RoleBadge({ role }) {
-  const label =
-    role === 'admin'
-      ? 'Admin'
-      : role === 'teacher'
-        ? 'Teacher'
-        : role === 'reviewer'
-          ? 'Reviewer'
-          : 'Student';
-  return <StatusBadge status={role || 'student'} label={label} />;
 }

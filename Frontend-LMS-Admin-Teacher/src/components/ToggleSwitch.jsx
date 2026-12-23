@@ -1,7 +1,4 @@
-/**
- * Switch sederhana untuk pilihan aktif/nonaktif.
- * Menjaga ukuran, warna, dan akses keyboard tetap konsisten di seluruh portal.
- */
+// Accessible active/inactive switch with optional inline status text.
 export default function ToggleSwitch({
   checked = false,
   disabled = false,

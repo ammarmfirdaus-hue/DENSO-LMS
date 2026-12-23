@@ -1,10 +1,7 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-/**
- * Menyelaraskan state filter halaman dengan parameter query URL
- * agar navigasi sub-menu sidebar dan kontrol filter halaman selalu sinkron.
- */
+// Syncs a page filter state with a URL query param (replacing history and omitting the default value).
 export function useQueryParamState(key, defaultValue = 'all') {
   const [searchParams, setSearchParams] = useSearchParams();
   const value = searchParams.get(key) || defaultValue;

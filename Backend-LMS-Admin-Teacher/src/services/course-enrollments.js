@@ -21,6 +21,7 @@ async function listActiveStudents(search = '', limit = 50) {
   return rows;
 }
 
+// Creates a teacher enrollment recommendation inside a MySQL transaction; relies on pending_key uniqueness to prevent duplicates.
 async function createTeacherRecommendation({ studentNpk, courseCode, teacherNpk, note }) {
   const connection = await getStudentManagementPool().getConnection();
   try {
@@ -61,6 +62,7 @@ async function createTeacherRecommendation({ studentNpk, courseCode, teacherNpk,
   } finally { connection.release(); }
 }
 
+// Lists enrollment requests, sorting pending items first; teachers only see their own recommendations.
 async function listEnrollmentRequests({ isAdmin, teacherNpk, status = 'all', limit = 500 }) {
   const safeLimit = Math.max(1, Math.min(500, Number(limit) || 500));
   const clauses = [];
@@ -90,6 +92,7 @@ async function listEnrollmentRequests({ isAdmin, teacherNpk, status = 'all', lim
   return rows;
 }
 
+// Approves or rejects a pending request transactionally, reactivating dropped enrollments when approved.
 async function decideEnrollmentRequest({ requestId, action, adminNpk, note }) {
   const connection = await getStudentManagementPool().getConnection();
   try {
@@ -152,6 +155,8 @@ async function decideEnrollmentRequest({ requestId, action, adminNpk, note }) {
   } finally { connection.release(); }
 }
 
+// Auto-enrolls active students into a mandatory 'all'-scope course or a batched list of specific NPKs.
+// Optional ('Pilihan'/'Opsional') courses are skipped for 'all' scope so students self-enroll from the catalog.
 async function enrollCourseAudience({ courseCode, scope = 'all', studentNpks = [] }) {
   const pool = getStudentManagementPool();
   if (!pool) return { enrolled: 0 };
@@ -206,6 +211,7 @@ async function enrollCourseAudience({ courseCode, scope = 'all', studentNpks = [
   return { enrolled: total };
 }
 
+// Enrolls a single active student into all published mandatory courses configured with enrollment_scope='all'.
 async function enrollStudentInAllScopeCourses(studentNpk) {
   const pool = getStudentManagementPool();
   if (!pool || !studentNpk) return { enrolled: 0 };

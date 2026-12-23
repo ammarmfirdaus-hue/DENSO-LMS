@@ -3,6 +3,7 @@ const env = require('../config/env');
 const { sql, pool } = require('../config/database');
 const { BACKUP_DATASETS, quoteBackupIdentifier } = require('./backup-datasets');
 
+// Decrypts an AES-256-GCM "enc:v1:<iv>:<tag>:<ciphertext>" backup field using a key derived from JWT_SECRET.
 function decryptBackupField(value) {
   if (typeof value !== 'string' || !value.startsWith('enc:v1:')) return value;
   const parts = value.slice(7).split(':');
@@ -13,6 +14,7 @@ function decryptBackupField(value) {
   return Buffer.concat([decipher.update(Buffer.from(parts[2], 'hex')), decipher.final()]).toString('utf8');
 }
 
+// Returns the table's IDENTITY column name so restoreBatch can toggle IDENTITY_INSERT when needed.
 async function getIdentityColumn(transaction, rawTableName) {
   const result = await new sql.Request(transaction)
     .input('fullTable', sql.NVarChar(256), `dbo.${rawTableName}`)
@@ -20,6 +22,7 @@ async function getIdentityColumn(transaction, rawTableName) {
   return result.recordset[0]?.name || null;
 }
 
+// Upserts a backup dataset batch via SQL Server MERGE inside a transaction, handling IDENTITY_INSERT and encrypted hash fields.
 async function restoreBatch(item) {
   const dataset = BACKUP_DATASETS[item.dataset];
   if (!dataset || !Array.isArray(item.rows) || !item.rows.length) return 'Tidak ada baris untuk dipulihkan.';

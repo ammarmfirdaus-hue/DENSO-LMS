@@ -22,12 +22,14 @@ const notificationInputSchema = z.object({
   imageUrl: z.string().trim().max(500).optional().nullable()
 }).strict();
 
+// Enforces audience permissions: admins may target any role; teachers may only target students.
 function canSendToRoles(senderRole, targetRoles) {
   if (!Array.isArray(targetRoles) || targetRoles.length === 0) return false;
   if (senderRole === 'admin') return targetRoles.every(role => permittedRoles.includes(role));
   return senderRole === 'teacher' && targetRoles.every(role => role === 'student');
 }
 
+// Same role scope as canSendToRoles, applied to explicit recipient member lists.
 function canSendToMembers(senderRole, targetMembers) {
   if (!Array.isArray(targetMembers) || targetMembers.length === 0) return false;
   if (senderRole === 'admin') return true;
@@ -38,12 +40,13 @@ function audienceLabel(role) {
   return role === 'student' ? 'Student' : role === 'teacher' ? 'Teacher' : 'Admin';
 }
 
+// Deduplicates and validates recipient emails (case-insensitive) up to max entries.
 function emailBatches(recipients, max = 5000) {
   const seen = new Set();
   const unique = [];
   for (const recipient of recipients) {
     const email = String(recipient.email || '').trim().toLowerCase();
-    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || seen.has(email)) continue;
+    if (!email || email.length > 254 || !/^[^\s@]{1,64}@[^\s@]{1,253}\.[A-Za-z]{2,24}$/.test(email) || seen.has(email)) continue;
     seen.add(email);
     unique.push({ ...recipient, email });
     if (unique.length > max) break;

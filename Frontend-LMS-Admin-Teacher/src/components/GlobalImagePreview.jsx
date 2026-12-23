@@ -20,9 +20,7 @@ function isLogoAlt(alt) {
   return /^logo\b/i.test(clean) || /^denso(\s+lms|\s+learning)?$/i.test(clean);
 }
 
-/**
- * Menentukan apakah elemen <img> layak dibuka di modal pratinjau global.
- */
+// Filters out logos, broken/tiny images, header/aside icons, and opted-out elements.
 export function isPreviewableImageElement(img) {
   if (!img || img.tagName !== 'IMG') return false;
   if (!img.complete || img.naturalWidth === 0) return false;
@@ -33,7 +31,7 @@ export function isPreviewableImageElement(img) {
   ) {
     return false;
   }
-  // Hindari logo pada header / sidebar, namun izinkan foto/gambar di dalam modal dialog.
+  // Exclude header/sidebar logos while still allowing images rendered inside dialog modals.
   if (img.closest('header, aside') && !img.closest('[role="dialog"]')) return false;
 
   const rawSrc = img.currentSrc || img.getAttribute('src') || '';
@@ -84,10 +82,7 @@ function collectGalleryItems(clickedImg) {
   return { items, activeIndex: Math.max(0, activeIndex) };
 }
 
-/**
- * Modal Pratinjau Gambar Global — aktif di seluruh halaman data list, detail,
- * forum, notifikasi, evaluasi, avatar profil, dan lampiran jawaban.
- */
+// Global lightbox modal supporting gallery navigation, zoom/rotate, download, and custom open events.
 export default function GlobalImagePreview() {
   const [viewer, setViewer] = useState(null);
   const [zoom, setZoom] = useState(1);
@@ -121,7 +116,7 @@ export default function GlobalImagePreview() {
     setRotation(0);
   }, []);
 
-  // Tangani klik global pada elemen <img> serta event pratinjau kustom (mis. canvas jawaban).
+  // Intercepts capture-phase clicks on previewable <img> tags and listens for dls:open-image-preview events.
   useEffect(() => {
     const handleCaptureClick = (event) => {
       if (event.defaultPrevented || event.button !== 0) return;
@@ -155,7 +150,7 @@ export default function GlobalImagePreview() {
     };
   }, [openDirectPreview]);
 
-  // Kunci scroll & pintasan keyboard saat modal terbuka.
+  // Locks body scroll and binds keyboard shortcuts (Esc, Arrows, +/-, 0, R) while the viewer is open.
   useEffect(() => {
     if (!viewer) return undefined;
     const prevOverflow = document.body.style.overflow;
@@ -326,6 +321,7 @@ export default function GlobalImagePreview() {
 
       {/* Center Stage */}
       <div
+        role="presentation"
         className="relative flex min-h-0 flex-1 overflow-auto p-3 sm:p-8"
         onClick={(e) => {
           if (e.target === e.currentTarget) closeViewer();

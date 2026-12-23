@@ -1,20 +1,7 @@
 <?php
-/**
- * Kumpulan Fungsi Bantuan Global (Global Helper Functions).
- *
- * Berisi pustaka fungsi-fungsi yang dapat dipanggil dari mana saja
- * (Views, Controllers, atau Models) untuk mempermudah pemformatan data,
- * pengaturan waktu, antarmuka pengguna, dan penanganan logika umum.
- */
+// Shared helper functions for formatting, escaping, badges, and error pages.
 
-/**
- * Mendapatkan Sapaan Waktu.
- *
- * Menghasilkan kalimat sapaan ("Selamat pagi", "Selamat siang", dsb.)
- * berdasarkan jam pada peladen saat ini.
- *
- * @return string Teks sapaan.
- */
+// Returns a time-of-day greeting in Indonesian.
 function getGreeting(): string
 {
     $hour = (int) date('H');
@@ -29,15 +16,7 @@ function getGreeting(): string
     }
 }
 
-/**
- * Memformat Waktu Relatif (Time Ago Format).
- *
- * Menerjemahkan rekam waktu absolut (timestamp) menjadi format waktu relatif
- * yang lebih ramah bagi pengguna ("Baru saja", "2 jam yang lalu", dsb.).
- *
- * @param string $datetime String waktu aktual yang valid (misalnya: 'YYYY-MM-DD HH:MM:SS').
- * @return string Teks representasi waktu relatif dalam bahasa Indonesia.
- */
+// Formats a datetime string as a relative Indonesian time label.
 function timeAgo(string $datetime): string
 {
     $now = new DateTime();
@@ -65,15 +44,7 @@ function timeAgo(string $datetime): string
     return 'Baru saja';
 }
 
-/**
- * Memformat Tanggal Berbahasa Indonesia.
- *
- * Mengubah format tanggal dasar menjadi penulisan bahasa Indonesia baku
- * lengkap dengan nama bulan tekstual (contoh: "17 Agustus 1945").
- *
- * @param string $date String tanggal aktual.
- * @return string Tanggal yang telah terformat dalam tata bahasa Indonesia.
- */
+// Formats a date string using Indonesian month names.
 function formatDateID(string $date): string
 {
     $months = [
@@ -99,30 +70,13 @@ function formatDateID(string $date): string
     return "$day $month $year";
 }
 
-/**
- * Menyaring Data Masukan Pengguna (Sanitize HTML Output).
- *
- * Melindungi dari serangan Cross-Site Scripting (XSS) dengan mengubah karakter-karakter
- * khusus ke dalam entitas HTML yang aman untuk dicetak di tampilan web.
- *
- * @param string $str String atau teks mentah yang akan diproses.
- * @return string Teks yang telah dibersihkan.
- */
+// Escapes text for safe HTML output.
 function e(string $str): string
 {
     return htmlspecialchars($str, ENT_QUOTES, 'UTF-8');
 }
 
-/**
- * Menghitung Persentase Perkembangan (Calculate Progress Percentage).
- *
- * Menerima jumlah bagian yang telah rampung dan total keseluruhannya,
- * lalu mengkalkulasikan nilai bulat persentase progres (0 - 100).
- *
- * @param int $completed Angka kuantitatif target yang diselesaikan.
- * @param int $total Total nilai dari seluruh target.
- * @return int Nilai numerik bulat maksimal hingga 100%.
- */
+// Returns the rounded completion percentage capped at 100.
 function calcProgress(int $completed, int $total): int
 {
     if ($total <= 0) {
@@ -131,15 +85,7 @@ function calcProgress(int $completed, int $total): int
     return min(100, (int) round(($completed / $total) * 100));
 }
 
-/**
- * Mengambil Kelas Warna Lencana (Badge Color Class).
- *
- * Memetakan string status menjadi format CSS/kelas HTML untuk memberikan label visual
- * berwarna pada komponen lencana (badge) di antarmuka.
- *
- * @param string $status Teks yang menggambarkan status aktivitas/sistem.
- * @return string String kelas nama CSS yang sesuai standar komponen LMS.
- */
+// Maps a status string to its badge CSS class.
 function getStatusBadgeClass(string $status): string
 {
     return match (strtolower($status)) {
@@ -151,15 +97,7 @@ function getStatusBadgeClass(string $status): string
     };
 }
 
-/**
- * Mendapatkan Properti Ikon Notifikasi (Notification Icon Properties).
- *
- * Mencocokkan tipe pemberitahuan untuk menetapkan ikon Material Symbols
- * beserta gaya pewarnaan (kelas CSS) khusus bagi notifikasi terkait.
- *
- * @param string $type Jenis data/tipe dari notifikasi (misalnya: 'materi', 'quiz').
- * @return array Larik konfigurasi yang berisi: [nama_ikon, kelas_latar, kelas_teks].
- */
+// Returns [icon, bgClass, textClass] for a notification type.
 function getNotifIcon(string $type): array
 {
     return match ($type) {
@@ -171,9 +109,7 @@ function getNotifIcon(string $type): array
     };
 }
 
-/**
- * Merender pill status badge yang konsisten di seluruh portal Student.
- */
+// Renders a consistent status badge pill across the Student portal.
 function renderStatusBadge(string $status, ?string $label = null, bool $dot = false, string $extraClass = ''): string
 {
     $key = strtolower(preg_replace('/[\s-]+/', '_', trim($status)) ?? 'neutral');
@@ -210,9 +146,7 @@ function renderStatusBadge(string $status, ?string $label = null, bool $dot = fa
     return '<span class="' . e($classes) . '">' . $dotHtml . '<span>' . e($text) . '</span></span>';
 }
 
-/**
- * Merender halaman error standar (401, 403, 404, 419, 429, 500, 503).
- */
+// Renders the standard error page (401, 403, 404, 419, 429, 500, 503).
 function renderStudentErrorPage(int $statusCode = 404, string $title = '', string $message = ''): void
 {
     http_response_code($statusCode);

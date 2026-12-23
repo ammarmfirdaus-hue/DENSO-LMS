@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const test = require('node:test');
+const { test, afterAll, beforeAll } = require('@jest/globals');
 
 // Ensure isolated test environment variables before importing auth/db modules.
 require('../helpers/security-test-helpers');

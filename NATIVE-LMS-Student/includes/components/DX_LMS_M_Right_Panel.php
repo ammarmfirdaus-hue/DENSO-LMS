@@ -2,6 +2,11 @@
 /**
  * Panel Kanan Modern LMS (Profil, Mini Kalender, Jadwal Belajar, Pengingat).
  * Ditampilkan otomatis pada desktop lebar (xl+) di semua halaman menu utama.
+ 
+ * @var string $student_name
+ * @var string $student_npk
+ * @var mixed $profile
+ * @var mixed $courses
  */
 $rpUser = $_SESSION['user'] ?? [];
 $rpName = trim((string) ($rpUser['name'] ?? ($student_name ?? 'Siswa DENSO')));
@@ -39,7 +44,7 @@ foreach ($rpSourceCourses as $item) {
         <button type="button"
                 data-dls-action-ignore="true"
                 onclick="window.dlsOpenEditProfileModal && window.dlsOpenEditProfileModal('profile')"
-                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 transition hover:border-red-200 hover:text-red-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                class="inline-flex size-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 transition hover:border-red-200 hover:text-red-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                 title="Edit Profil"
                 aria-label="Edit Profil">
             <span class="material-symbols-outlined text-[17px]">edit</span>
@@ -52,17 +57,17 @@ foreach ($rpSourceCourses as $item) {
             <?php if ($rpPhoto !== ''): ?>
             <img src="<?= htmlspecialchars($rpPhoto, ENT_QUOTES, 'UTF-8') ?>"
                  alt="<?= htmlspecialchars($rpName, ENT_QUOTES, 'UTF-8') ?>"
-                 class="h-20 w-20 rounded-full object-cover ring-4 ring-[#FEF2F2] transition group-hover:ring-red-200"
+                 class="size-20 rounded-full object-cover ring-4 ring-[#fff1f2] transition group-hover:ring-red-200"
                  onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-            <div class="hidden h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#EF4444] to-[#B91C1C] text-xl font-bold text-white ring-4 ring-[#FEF2F2]">
+            <div class="hidden size-20 items-center justify-center rounded-full bg-linear-to-br from-[#EF4444] to-[#b9141b] text-xl font-bold text-white ring-4 ring-[#fff1f2]">
                 <?= htmlspecialchars($rpInitials, ENT_QUOTES, 'UTF-8') ?>
             </div>
             <?php else: ?>
-            <div class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#EF4444] to-[#B91C1C] text-xl font-bold text-white ring-4 ring-[#FEF2F2] shadow-sm transition group-hover:scale-[1.02]">
+            <div class="flex size-20 items-center justify-center rounded-full bg-linear-to-br from-[#EF4444] to-[#b9141b] text-xl font-bold text-white ring-4 ring-[#fff1f2] shadow-sm transition group-hover:scale-[1.02]">
                 <?= htmlspecialchars($rpInitials, ENT_QUOTES, 'UTF-8') ?>
             </div>
             <?php endif; ?>
-            <span class="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500" title="Aktif"></span>
+            <span class="absolute bottom-0.5 right-0.5 size-3.5 rounded-full border-2 border-white bg-emerald-500" title="Aktif"></span>
         </a>
         <p class="text-[15px] font-bold text-[#181824] dark:text-white leading-snug"><?= htmlspecialchars($rpName, ENT_QUOTES, 'UTF-8') ?></p>
         <p class="mt-0.5 text-[12px] text-[#64748B]">NPK <?= htmlspecialchars($rpNpk, ENT_QUOTES, 'UTF-8') ?></p>
@@ -71,11 +76,11 @@ foreach ($rpSourceCourses as $item) {
     <!-- Mini Calendar Card -->
     <div class="rounded-2xl border border-slate-100 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-slate-800/60" id="dlsMiniCalendar">
         <div class="mb-2.5 flex items-center justify-between">
-            <button type="button" id="dlsCalPrev" class="inline-flex h-6 w-6 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-red-600 cursor-pointer" aria-label="Minggu sebelumnya">
+            <button type="button" id="dlsCalPrev" class="inline-flex size-6 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-red-600 cursor-pointer" aria-label="Minggu sebelumnya">
                 <span class="material-symbols-outlined text-[16px]">chevron_left</span>
             </button>
             <span id="dlsCalTitle" class="text-[12.5px] font-bold text-[#181824] dark:text-white"></span>
-            <button type="button" id="dlsCalNext" class="inline-flex h-6 w-6 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-red-600 cursor-pointer" aria-label="Minggu berikutnya">
+            <button type="button" id="dlsCalNext" class="inline-flex size-6 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-red-600 cursor-pointer" aria-label="Minggu berikutnya">
                 <span class="material-symbols-outlined text-[16px]">chevron_right</span>
             </button>
         </div>
@@ -86,7 +91,7 @@ foreach ($rpSourceCourses as $item) {
     <div class="space-y-2.5">
         <div class="flex items-center justify-between">
             <h3 class="text-[14.5px] font-bold text-[#181824] dark:text-white">Jadwal Belajar</h3>
-            <a href="?route=/student/courses" class="text-[11.5px] font-semibold text-[#64748B] hover:text-[#DC2626]">Lihat semua</a>
+            <a href="?route=/student/courses" class="text-[11.5px] font-semibold text-[#64748B] hover:text-[#d71920]">Lihat semua</a>
         </div>
         <?php if (!empty($rpCourses)): ?>
             <?php foreach ($rpCourses as $idx => $rc): ?>
@@ -107,7 +112,7 @@ foreach ($rpSourceCourses as $item) {
         <?php else: ?>
             <a href="?route=/student/courses" class="dls-schedule-card">
                 <div class="shrink-0 text-center min-w-[44px]">
-                    <span class="material-symbols-outlined text-[20px] text-[#DC2626]">menu_book</span>
+                    <span class="material-symbols-outlined text-[20px] text-[#d71920]">menu_book</span>
                 </div>
                 <div class="h-8 w-[1.5px] shrink-0 rounded-full bg-red-200"></div>
                 <div class="min-w-0 flex-1">

@@ -1,4 +1,10 @@
 <?php
+/**
+ * @var mixed $course
+ * @var mixed $stats
+ * @var ?string $request_error
+ * @var string $csrf_token
+ */
 $accessStatus = (string) ($course['access_status'] ?? 'not_requested');
 $isPending = $accessStatus === 'pending';
 $isRejected = $accessStatus === 'rejected';
@@ -48,7 +54,7 @@ $isRejected = $accessStatus === 'rejected';
             <!-- 3-Step Access Workflow -->
             <div class="grid grid-cols-1 gap-[12px] border-b border-[#F5F5F5] bg-[#FAFAFA] px-[18px] py-[14px] sm:grid-cols-3 sm:px-[24px]">
                 <div class="flex items-center gap-[10px]">
-                    <span class="fd-mono inline-flex size-7 shrink-0 items-center justify-center rounded-full <?= $isPending ? 'bg-[#16A34A] text-white' : 'bg-[#DC2626] text-white' ?> text-[12px] font-bold">1</span>
+                    <span class="fd-mono inline-flex size-7 shrink-0 items-center justify-center rounded-full <?= $isPending ? 'bg-[#16A34A] text-white' : 'bg-[#d71920] text-white' ?> text-[12px] font-bold">1</span>
                     <div class="min-w-0">
                         <p class="text-[12px] font-semibold text-[#171717]">Ajukan Akses</p>
                         <p class="text-[11px] text-[#737373] truncate"><?= $isPending ? 'Sudah dikirim' : 'Kirim permintaan Anda' ?></p>
@@ -77,7 +83,7 @@ $isRejected = $accessStatus === 'rejected';
                         <?php if (!empty($course['request_note'])): ?><p class="mt-[12px] border-t border-[#FDE68A] pt-[12px]"><strong>Catatan:</strong> <?= e((string) $course['request_note']) ?></p><?php endif; ?>
                     </div>
                 <?php elseif ($isRejected): ?>
-                    <div class="dls-access-status-note dls-access-status-rejected rounded-[12px] bg-[#FEE2E2] p-[18px] text-[14px] leading-[22px] text-[#B91C1C]">
+                    <div class="dls-access-status-note dls-access-status-rejected rounded-[12px] bg-[#FEE2E2] p-[18px] text-[14px] leading-[22px] text-[#b9141b]">
                         <p>Permintaan akses sebelumnya ditolak Admin. Anda dapat mengirim permintaan baru setelah membaca alasannya.</p>
                         <?php if (!empty($course['decision_note'])): ?><p class="mt-[12px] border-t border-[#FECACA] pt-[12px]"><strong>Alasan:</strong> <?= e((string) $course['decision_note']) ?></p><?php endif; ?>
                     </div>

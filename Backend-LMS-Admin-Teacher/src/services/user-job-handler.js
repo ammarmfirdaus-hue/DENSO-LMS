@@ -3,10 +3,12 @@ const { sql, pool } = require('../config/database');
 const { createStudentAccount, updateStudentAccount, getStudentAccountState, deactivateStudentAccount, deleteStudentAccount } = require('./student-auth');
 const { sendAccountCredentials } = require('./account-mail');
 
+// Lazy require breaks circular dependency with review-transfer.js.
 function getTransferReviewerTasks() {
   return require('./review-transfer').transferReviewerTasks;
 }
 
+// Soft-deactivates an employee inside a transaction while preventing deactivation of the last active admin.
 async function deactivateEmployeeWithHistory(npk) {
   const tx = new sql.Transaction(pool);
   await tx.begin(sql.ISOLATION_LEVEL.READ_COMMITTED);
@@ -29,6 +31,8 @@ async function deactivateEmployeeWithHistory(npk) {
   }
 }
 
+// Registers the bulk user job handler supporting email (password reset + send), deactivate, delete, and upsert.
+// Protects the acting admin's own account, the last active admin, and reviewers with pending tasks (unless reassigned).
 function registerUserJobHandler(register) {
   register('users', async (item, context) => {
     const npk = String(item.npk || '').trim();
@@ -62,43 +66,14 @@ function registerUserJobHandler(register) {
       await sendAccountCredentials({ to: account.email, fullname: account.fullname, npk, password: item.password, role: account.role });
       return 'Kata sandi diperbarui; NPK dan kata sandi baru terkirim ke email.';
     }
-    if (item.action === 'deactivate') {
+    if (item.action === 'deactivate' || item.action === 'delete') {
+      const isDelete = item.action === 'delete';
       if (npk === context.ownerNpk) throw new Error('Akun yang sedang digunakan tidak dapat dihapus.');
       if (item.role === 'student') {
-        if (await deactivateStudentAccount(npk)) return 'Akun Student dinonaktifkan.';
-        throw new Error('Akun Student tidak ditemukan.');
-      }
-      const tx = new sql.Transaction(pool);
-      await tx.begin(sql.ISOLATION_LEVEL.READ_COMMITTED);
-      try {
-        const target = await new sql.Request(tx).input('npk', sql.VarChar(50), npk)
-          .query(`SELECT role,status FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE employee_npk=@npk`);
-        if (!target.recordset.length) { await tx.rollback(); throw new Error('Pengguna tidak ditemukan atau sudah tidak aktif.'); }
-        if (target.recordset[0].role === 'admin' && target.recordset[0].status === 'active') {
-          const admins = await new sql.Request(tx).query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE role='admin' AND status='active'`);
-          if (admins.recordset[0].total <= 1) { await tx.rollback(); throw new Error('Admin aktif terakhir tidak dapat dinonaktifkan.'); }
+        if (!isDelete) {
+          if (await deactivateStudentAccount(npk)) return 'Akun Student dinonaktifkan.';
+          throw new Error('Akun Student tidak ditemukan.');
         }
-        if (target.recordset[0].role === 'reviewer') {
-          const pending = await new sql.Request(tx).input('npk', sql.VarChar(50), npk)
-            .query(`SELECT TOP 1 1 AS has_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`);
-          if (pending.recordset.length) {
-            if (!item.targetReviewerNpk) {
-              await tx.rollback();
-              throw new Error('Reviewer memiliki materi yang masih menunggu review. Alihkan tugasnya terlebih dahulu.');
-            }
-            const transferReviewerTasks = getTransferReviewerTasks();
-            await transferReviewerTasks({ sourceNpk: npk, targetReviewerNpk: item.targetReviewerNpk, tx });
-          }
-        }
-        await new sql.Request(tx).input('npk', sql.VarChar(50), npk)
-          .query(`UPDATE dbo.employee_accounts SET status='inactive',updated_at=SYSUTCDATETIME() WHERE employee_npk=@npk`);
-        await tx.commit();
-        return 'Akun dinonaktifkan; riwayat tetap disimpan.';
-      } catch (error) { await tx.rollback().catch(() => {}); throw error; }
-    }
-    if (item.action === 'delete') {
-      if (npk === context.ownerNpk) throw new Error('Akun yang sedang digunakan tidak dapat dihapus.');
-      if (item.role === 'student') {
         try {
           if (await deleteStudentAccount(npk)) return 'Akun Student dihapus permanen.';
           throw new Error('Akun Student tidak ditemukan.');
@@ -113,11 +88,17 @@ function registerUserJobHandler(register) {
       try {
         const target = await new sql.Request(tx).input('npk', sql.VarChar(50), npk)
           .query(`SELECT role,status FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE employee_npk=@npk`);
-        if (!target.recordset.length) { await tx.rollback(); throw new Error('Pengguna tidak ditemukan.'); }
+        if (!target.recordset.length) {
+          await tx.rollback();
+          throw new Error(isDelete ? 'Pengguna tidak ditemukan.' : 'Pengguna tidak ditemukan atau sudah tidak aktif.');
+        }
         const { role, status } = target.recordset[0];
         if (role === 'admin' && status === 'active') {
           const admins = await new sql.Request(tx).query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE role='admin' AND status='active'`);
-          if (admins.recordset[0].total <= 1) { await tx.rollback(); throw new Error('Admin aktif terakhir tidak dapat dihapus.'); }
+          if (admins.recordset[0].total <= 1) {
+            await tx.rollback();
+            throw new Error(isDelete ? 'Admin aktif terakhir tidak dapat dihapus.' : 'Admin aktif terakhir tidak dapat dinonaktifkan.');
+          }
         }
         if (role === 'reviewer') {
           const pending = await new sql.Request(tx).input('npk', sql.VarChar(50), npk)
@@ -125,19 +106,24 @@ function registerUserJobHandler(register) {
           if (pending.recordset.length) {
             if (!item.targetReviewerNpk) {
               await tx.rollback();
-              throw new Error('Reviewer memiliki materi yang masih menunggu review. Selesaikan atau alihkan tugasnya terlebih dahulu.');
+              throw new Error(isDelete
+                ? 'Reviewer memiliki materi yang masih menunggu review. Selesaikan atau alihkan tugasnya terlebih dahulu.'
+                : 'Reviewer memiliki materi yang masih menunggu review. Alihkan tugasnya terlebih dahulu.');
             }
             const transferReviewerTasks = getTransferReviewerTasks();
             await transferReviewerTasks({ sourceNpk: npk, targetReviewerNpk: item.targetReviewerNpk, tx });
           }
         }
-        await new sql.Request(tx).input('npk', sql.VarChar(50), npk)
-          .query(`DELETE FROM dbo.employee_accounts WHERE employee_npk=@npk`);
+        await new sql.Request(tx).input('npk', sql.VarChar(50), npk).query(
+          isDelete
+            ? `DELETE FROM dbo.employee_accounts WHERE employee_npk=@npk`
+            : `UPDATE dbo.employee_accounts SET status='inactive',updated_at=SYSUTCDATETIME() WHERE employee_npk=@npk`
+        );
         await tx.commit();
-        return 'Akun dihapus permanen.';
+        return isDelete ? 'Akun dihapus permanen.' : 'Akun dinonaktifkan; riwayat tetap disimpan.';
       } catch (error) {
         await tx.rollback().catch(() => {});
-        if (error.number === 547) {
+        if (isDelete && error.number === 547) {
           await deactivateEmployeeWithHistory(npk);
           return 'Penghapusan permanen dilewati karena akun memiliki riwayat; akun dinonaktifkan dan riwayat tetap tersimpan.';
         }

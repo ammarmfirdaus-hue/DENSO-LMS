@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-/**
- * Menampilkan status loading singkat pada area list/tab ketika user berpindah tab,
- * submenu sidebar, atau filter tanpa memengaruhi header/navigasi atau memicu animasi berat.
- */
+// Briefly toggles a loading flag when a tab/filter signature changes to smooth list swaps.
 export function useListTransition(signature, delayMs = 110) {
   const [transitioning, setTransitioning] = useState(false);
   const prevSigRef = useRef(signature);

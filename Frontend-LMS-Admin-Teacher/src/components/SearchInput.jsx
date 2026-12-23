@@ -1,8 +1,6 @@
 import { Search, X } from 'lucide-react';
 
-/**
- * Input pencarian standar dengan tombol reset (X) dan dukungan tombol Escape.
- */
+// Reusable search input with inline clear button and Escape-to-clear behavior.
 export default function SearchInput({
   value = '',
   onChange,
@@ -58,7 +56,7 @@ export default function SearchInput({
           onClick={handleClear}
           aria-label={clearLabel}
           title={clearLabel}
-          className={`absolute right-1 sm:${clearClassName} top-1/2 grid size-9 sm:size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-lg sm:rounded-md text-muted transition hover:bg-surface-low hover:text-primary dark:hover:bg-slate-800`}
+          className={`absolute right-1 sm:${clearClassName} top-1/2 grid size-9 sm:size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-lg sm:rounded-md text-muted transition hover:bg-surface-low hover:text-primary dark:hover:bg-[#242424]`}
         >
           <X className="size-4 sm:size-3.5" aria-hidden="true" />
         </button>

@@ -1,0 +1,87 @@
+/* Unify root scale, typography, and colors with Admin/Teacher Login Page */
+html.dls-login-page {
+    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    font-size: 16px !important;
+    font-family: var(--font-sans) !important;
+    line-height: 1.5 !important;
+    background-color: #ffffff !important;
+    color: #1e293b !important;
+}
+html.dls-login-page.dark {
+    background-color: #020617 !important;
+    color: #f1f5f9 !important;
+}
+html.dls-login-page body {
+    font-family: var(--font-sans) !important;
+    font-size: 16px !important;
+    line-height: 1.5 !important;
+    background-color: #ffffff !important;
+    color: #1e293b !important;
+    margin: 0;
+}
+html.dls-login-page.dark body {
+    background-color: #020617 !important;
+    color: #f1f5f9 !important;
+}
+html.dls-login-page body > div:has(#loginForm) {
+    background-color: #ffffff !important;
+    color: #1e293b !important;
+}
+html.dls-login-page.dark body > div:has(#loginForm) {
+    background-color: #020617 !important;
+    color: #f1f5f9 !important;
+}
+@media (max-width: 1023px) {
+    html.dls-login-page .dls-login-right-panel { background-color: #0b0e14 !important; }
+    html.dls-login-page .dls-login-card { background-color: rgba(255, 255, 255, 0.80) !important; color: #1e293b !important; }
+    html.dls-login-page.dark .dls-login-card { background-color: rgba(2, 6, 23, 0.78) !important; color: #f1f5f9 !important; }
+}
+@media (min-width: 1024px) {
+    html.dls-login-page .dls-login-right-panel { background-color: #ffffff !important; color: #1e293b !important; }
+    html.dls-login-page.dark .dls-login-right-panel { background-color: #020617 !important; color: #f1f5f9 !important; }
+    html.dls-login-page .dls-login-card { background-color: transparent !important; }
+}
+html.dls-login-page.dark #loginForm label { color: #cbd5e1 !important; }
+html.dls-login-page.dark #loginForm .dls-login-input-icon,
+html.dls-login-page.dark #loginForm #togglePassword,
+html.dls-login-page.dark #loginForm #togglePassword .material-symbols-outlined { color: #64748b !important; }
+html.dls-login-page h1,
+html.dls-login-page h2 { font-family: var(--font-sans) !important; letter-spacing: -0.025em !important; }
+html.dls-login-page #loginForm input[type="text"],
+html.dls-login-page #loginForm input[type="password"] {
+    height: 46px !important; min-height: 46px !important; background-color: #ffffff !important;
+    border: 1px solid oklch(0.869 0.022 252.894) !important; border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important; font-family: var(--font-sans) !important;
+    font-size: 14px !important; color: #0f172a !important;
+}
+html.dls-login-page.dark #loginForm input[type="text"],
+html.dls-login-page.dark #loginForm input[type="password"] {
+    background-color: #0f172a !important; border-color: #334155 !important; color: #f1f5f9 !important;
+}
+html.dls-login-page #loginForm input[type="text"]:focus,
+html.dls-login-page #loginForm input[type="password"]:focus {
+    border-color: #d71920 !important; box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2) !important; outline: none !important;
+}
+html.dls-login-page #loginForm input[type="checkbox"] {
+    width: 16px !important; height: 16px !important; min-width: 16px !important; min-height: 16px !important;
+    padding: 0 !important; margin: 0 !important; border-radius: 4px !important; box-shadow: none !important; accent-color: #d71920 !important;
+}
+html.dls-login-page #loginForm button[type="submit"] {
+    height: 50px !important; min-height: 50px !important; background: #d71920 !important; background-color: #d71920 !important;
+    border-radius: 9999px !important; font-family: var(--font-sans) !important; font-size: 16px !important;
+    font-weight: 600 !important; color: #ffffff !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+}
+html.dls-login-page #loginForm button[type="submit"]:hover:not(:disabled) {
+    background: #b9141b !important; background-color: #b9141b !important;
+}
+html.dls-login-page .material-symbols-outlined {
+    display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+input::-ms-reveal,
+input::-ms-clear,
+input::-webkit-credentials-auto-fill-button,
+input::-webkit-contacts-auto-fill-button {
+    display: none !important; visibility: hidden; pointer-events: none;
+}
+

@@ -7,6 +7,7 @@ let running = false;
 let inFlight = false;
 let lastQueueErrorAt = 0;
 
+// AES-256-GCM encryption/decryption for queued job payloads, derived from JWT_SECRET.
 function key() { return crypto.createHash('sha256').update(env.JWT_SECRET).digest(); }
 function encrypt(value) {
   const iv = crypto.randomBytes(12);
@@ -20,6 +21,7 @@ function decrypt(ciphertext, iv, tag) {
   return JSON.parse(Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8'));
 }
 
+// Appends a truncated progress event row for the admin job monitor and activity feed.
 async function appendEvent(jobId, itemNo, label, status, message = '') {
   await pool.request().input('job', sql.BigInt, jobId).input('no', sql.Int, itemNo)
     .input('label', sql.NVarChar(300), String(label).slice(0, 300))
@@ -28,6 +30,7 @@ async function appendEvent(jobId, itemNo, label, status, message = '') {
       VALUES(@job,@no,@label,@status,NULLIF(@message,''))`);
 }
 
+// Enqueues a registered job type (1..5,000 items) with an encrypted payload and wakes the worker loop.
 async function createJob({ ownerNpk, ownerRole, type, items }) {
   if (!Array.isArray(items) || !items.length || items.length > 5000) throw Object.assign(new Error('Jumlah data job harus antara 1 sampai 5.000.'), { status: 400 });
   if (!handlers.has(type)) throw Object.assign(new Error('Jenis job tidak didukung.'), { status: 400 });
@@ -47,6 +50,7 @@ async function createJob({ ownerNpk, ownerRole, type, items }) {
 function registerJobHandler(type, handler) { handlers.set(type, handler); }
 
 let lastRecoveryAt = 0;
+// Re-queues jobs stuck in 'running' for >= 3 minutes (throttled to every 30s) to recover from crashes.
 async function recoverInterruptedJobs() {
   if (Date.now() - lastRecoveryAt < 30000) return;
   lastRecoveryAt = Date.now();
@@ -57,6 +61,7 @@ async function recoverInterruptedJobs() {
   `).catch(() => {});
 }
 
+// Atomically claims the oldest queued job using UPDLOCK/READPAST to prevent double processing.
 async function claimJob() {
   await recoverInterruptedJobs();
 
@@ -76,6 +81,7 @@ async function isStopping(jobId) {
   return !result.recordset.length || result.recordset[0].status === 'stopping';
 }
 
+// Persists the remaining encrypted items and counters after one item finishes, then logs its event.
 async function updateJobAfterItem(job, items, label, status, message, successes, failures) {
   const protectedPayload = items.length ? encrypt(items) : null;
   const processed = Number(job.processed_items) + 1;
@@ -93,6 +99,7 @@ async function updateJobAfterItem(job, items, label, status, message, successes,
   await appendEvent(job.job_id, processed, label, status, message);
 }
 
+// Processes queued items sequentially, checking for graceful shutdown or user stop requests between items.
 async function processJob(job) {
   const items = decrypt(job.payload_ciphertext, job.payload_iv, job.payload_tag);
   const handler = handlers.get(job.job_type);
@@ -136,6 +143,7 @@ async function processJob(job) {
       current_item=NULL,finished_at=SYSUTCDATETIME(),updated_at=SYSUTCDATETIME() WHERE job_id=@id`);
 }
 
+// Single-flight worker loop draining queued jobs until none remain or shutdown begins.
 async function drainQueue() {
   if (!running || inFlight) return;
   inFlight = true;
@@ -173,7 +181,7 @@ async function startAdminJobWorker() {
   running = true;
   const timer = setInterval(drainQueue, 750);
   timer.unref?.();
-  drainQueue();
+  void drainQueue();
   return async () => {
     running = false;
     clearInterval(timer);
@@ -181,6 +189,7 @@ async function startAdminJobWorker() {
   };
 }
 
+// Marks a queued job as stopped immediately or flags a running job as stopping (checked between items).
 async function stopJob(jobId, ownerNpk, isAdmin) {
   const result = await pool.request().input('id', sql.BigInt, jobId).input('owner', sql.VarChar(50), ownerNpk)
     .input('isAdmin', sql.Bit, isAdmin)
@@ -193,6 +202,7 @@ async function stopJob(jobId, ownerNpk, isAdmin) {
   return true;
 }
 
+// Re-queues a stopped or failed job that still retains its encrypted remaining items.
 async function resumeJob(jobId, ownerNpk, isAdmin) {
   const result = await pool.request().input('id', sql.BigInt, jobId).input('owner', sql.VarChar(50), ownerNpk)
     .input('isAdmin', sql.Bit, isAdmin)
@@ -200,7 +210,7 @@ async function resumeJob(jobId, ownerNpk, isAdmin) {
       OUTPUT INSERTED.job_id WHERE job_id=@id AND (@isAdmin=1 OR created_by=@owner) AND status IN ('stopped','failed') AND payload_ciphertext IS NOT NULL`);
   if (!result.recordset.length) return false;
   await appendEvent(jobId, 0, 'Antrean dilanjutkan', 'processing', 'Worker akan meneruskan item yang tersisa.');
-  drainQueue();
+  void drainQueue();
   return true;
 }
 

@@ -2,108 +2,20 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle, Send, Trash2, UserCheck } from 'lucide-react';
 import { API_BASE, api } from '../../api/client';
 import Button from '../../components/Button';
+import RefreshButton from '../../components/RefreshButton';
 import StatusBadge from '../../components/StatusBadge';
 import showAlert from '../../utils/alert';
+import {
+  clearStudentCacheEntry,
+  filterMessagesAfterCutoff,
+  formatClock,
+  getStudentCacheEntry,
+  readChatDrafts,
+  saveStudentCacheEntry,
+  writeChatDrafts,
+} from './supportChatCache';
 
-const CHAT_CACHE_KEY = 'dls_admin_support_chat_cache_v1';
-const CHAT_DRAFT_STORAGE_KEY = 'dls_draft_admin_support_chat_v1';
-const CHAT_CACHE_TTL_MS = 15 * 60 * 1000; // 15 menit tanpa interaksi -> bersihkan cache pesan
-
-function readChatDrafts() {
-  try {
-    const raw = localStorage.getItem(CHAT_DRAFT_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeChatDrafts(state) {
-  try {
-    localStorage.setItem(CHAT_DRAFT_STORAGE_KEY, JSON.stringify(state));
-  } catch {}
-}
-
-function readChatCacheMap() {
-  try {
-    const raw = localStorage.getItem(CHAT_CACHE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeChatCacheMap(map) {
-  try {
-    localStorage.setItem(CHAT_CACHE_KEY, JSON.stringify(map));
-  } catch {}
-}
-
-function getStudentCacheEntry(studentId) {
-  if (!studentId) return { lastActivityAt: 0, cutoffAt: 0, messages: [] };
-  const map = readChatCacheMap();
-  const key = String(studentId);
-  const entry = map[key];
-  if (!entry || typeof entry !== 'object') {
-    return { lastActivityAt: 0, cutoffAt: 0, messages: [] };
-  }
-  const now = Date.now();
-  const lastActivityAt = Number(entry.lastActivityAt || 0);
-  const cutoffAt = Number(entry.cutoffAt || 0);
-  if (lastActivityAt > 0 && now - lastActivityAt >= CHAT_CACHE_TTL_MS) {
-    const expired = { lastActivityAt: 0, cutoffAt: now, messages: [] };
-    map[key] = expired;
-    writeChatCacheMap(map);
-    return expired;
-  }
-  return {
-    lastActivityAt,
-    cutoffAt,
-    messages: Array.isArray(entry.messages) ? entry.messages : [],
-  };
-}
-
-function saveStudentCacheEntry(studentId, messages, { touchActivity = true, cutoffAt = null } = {}) {
-  if (!studentId) return;
-  const map = readChatCacheMap();
-  const key = String(studentId);
-  const prev = map[key] && typeof map[key] === 'object' ? map[key] : {};
-  const nextCutoff = cutoffAt !== null ? cutoffAt : Number(prev.cutoffAt || 0);
-  const nextActivity = touchActivity ? Date.now() : Number(prev.lastActivityAt || 0);
-  map[key] = {
-    lastActivityAt: nextActivity,
-    cutoffAt: nextCutoff,
-    messages: Array.isArray(messages) ? messages.slice(-100) : [],
-  };
-  writeChatCacheMap(map);
-}
-
-function clearStudentCacheEntry(studentId) {
-  if (!studentId) return;
-  const map = readChatCacheMap();
-  delete map[String(studentId)];
-  writeChatCacheMap(map);
-}
-
-function filterMessagesAfterCutoff(items, cutoffAt) {
-  if (!Array.isArray(items)) return [];
-  if (!cutoffAt) return items;
-  return items.filter(m => {
-    const t = m?.created_at ? new Date(m.created_at).getTime() : 0;
-    return !t || t >= cutoffAt;
-  });
-}
-
-function formatClock(iso) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-}
-
+// Admin live support chat workspace with SSE streaming, 8s background polling, draft persistence, and 15-min message cache TTL.
 export default function DX_LMS_M_Support_Chat() {
   const [conversations, setConversations] = useState([]);
   const [selectedStudentId, setSelectedStudentId] = useState(() => readChatDrafts().selectedStudentId || null);
@@ -131,15 +43,18 @@ export default function DX_LMS_M_Support_Chat() {
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loadingConvos, setLoadingConvos] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [presence, setPresence] = useState({ online: true, online_count: 1 });
-  const endRef = useRef(null);
+  const messagesContainerRef = useRef(null);
+  const lastScrolledKeyRef = useRef('');
   const selectedRef = useRef(null);
 
   useEffect(() => {
     selectedRef.current = selectedStudentId;
   }, [selectedStudentId]);
 
-  const loadConversations = useCallback(async () => {
+  const loadConversations = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoadingConvos(true);
     try {
       const res = await api('/support-chat/conversations');
       const rows = Array.isArray(res?.data) ? res.data : [];
@@ -147,6 +62,8 @@ export default function DX_LMS_M_Support_Chat() {
       if (!selectedRef.current && rows.length > 0) {
         setSelectedStudentId(rows[0].student_id);
       }
+    } catch {
+      /* Ignore transient conversation polling errors */
     } finally {
       setLoadingConvos(false);
     }
@@ -161,16 +78,20 @@ export default function DX_LMS_M_Support_Chat() {
       setMessages([]);
     }
 
-    const res = await api(`/support-chat/messages?student_id=${encodeURIComponent(studentId)}&mark_read=1`);
-    const fresh = filterMessagesAfterCutoff(Array.isArray(res?.data) ? res.data : [], cached.cutoffAt);
-    setMessages(fresh);
-    if (fresh.length > 0 || touchActivity) {
-      saveStudentCacheEntry(studentId, fresh, { touchActivity: touchActivity || fresh.length > 0 });
+    try {
+      const res = await api(`/support-chat/messages?student_id=${encodeURIComponent(studentId)}&mark_read=1`);
+      const fresh = filterMessagesAfterCutoff(Array.isArray(res?.data) ? res.data : [], cached.cutoffAt);
+      setMessages(fresh);
+      if (fresh.length > 0 || touchActivity) {
+        saveStudentCacheEntry(studentId, fresh, { touchActivity: touchActivity || fresh.length > 0 });
+      }
+      if (res?.presence) setPresence(res.presence);
+      setConversations(prev =>
+        prev.map(c => (Number(c.student_id) === Number(studentId) ? { ...c, unread_count: 0 } : c))
+      );
+    } catch {
+      /* Keep cached view if message fetch fails transiently */
     }
-    if (res?.presence) setPresence(res.presence);
-    setConversations(prev =>
-      prev.map(c => (Number(c.student_id) === Number(studentId) ? { ...c, unread_count: 0 } : c))
-    );
   }, []);
 
   useEffect(() => {
@@ -186,7 +107,7 @@ export default function DX_LMS_M_Support_Chat() {
   useEffect(() => {
     const poll = setInterval(() => {
       if (document.visibilityState === 'hidden') return;
-      loadConversations();
+      loadConversations({ silent: true });
       if (selectedRef.current) {
         loadMessages(selectedRef.current);
       }
@@ -205,10 +126,25 @@ export default function DX_LMS_M_Support_Chat() {
     return () => clearInterval(timer);
   }, []);
 
+  // Scrolls only the inner chat container when switching threads or receiving a new message (never scrolls the window).
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    const container = messagesContainerRef.current;
+    if (!container || !selectedStudentId) return;
+    const lastMsg = messages[messages.length - 1];
+    const scrollKey = `${selectedStudentId}:${lastMsg?.message_id ?? 'empty'}`;
+    if (scrollKey === lastScrolledKeyRef.current) return;
 
+    const prevStudent = lastScrolledKeyRef.current.split(':')[0];
+    const isThreadSwitch = prevStudent !== String(selectedStudentId);
+    const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 120;
+    lastScrolledKeyRef.current = scrollKey;
+
+    if (isThreadSwitch || lastMsg?.sender_role === 'admin' || isNearBottom) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [messages, selectedStudentId]);
+
+  // Subscribes to /support-chat/stream SSE events for presence updates, live messages, and cleared histories.
   useEffect(() => {
     const sse = new EventSource(`${API_BASE}/support-chat/stream`, { withCredentials: true });
     sse.addEventListener('ready', event => {
@@ -308,9 +244,9 @@ export default function DX_LMS_M_Support_Chat() {
         }
         return next;
       });
-      showAlert.success('Riwayat Dihapus', `Riwayat chat ${conversation.student_name} berhasil dihapus.`);
+      void showAlert.success('Riwayat Dihapus', `Riwayat chat ${conversation.student_name} berhasil dihapus.`);
     } catch (err) {
-      showAlert.error('Gagal Menghapus', err.message || 'Tidak dapat menghapus riwayat percakapan.');
+      void showAlert.error('Gagal Menghapus', err.message || 'Tidak dapat menghapus riwayat percakapan.');
     } finally {
       setDeleting(false);
     }
@@ -320,27 +256,42 @@ export default function DX_LMS_M_Support_Chat() {
     <section className="space-y-4">
       <div className="dls-card-surface flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
         <div className="flex items-center gap-3">
-          <MessageCircle className="h-7 w-7 shrink-0 text-red-600 dark:text-red-400" />
+          <MessageCircle className="size-7 shrink-0 text-red-600 dark:text-red-400" />
           <div>
             <h1 className="text-lg font-bold text-slate-900 dark:text-white">Pusat Bantuan</h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Balas pesan siswa secara real-time (riwayat cache otomatis dibersihkan setelah 15 menit tanpa interaksi).</p>
+            <p className="text-xs text-slate-500 dark:text-[#8f8f8f]">Balas pesan siswa secara real-time (riwayat cache otomatis dibersihkan setelah 15 menit tanpa interaksi).</p>
           </div>
         </div>
-        <StatusBadge
-          status={presence.online ? 'active' : 'pending'}
-          label={presence.online ? `Admin Online (${presence.online_count})` : 'Menghubungkan...'}
-          dot
-          className="px-3 py-1.5"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge
+            status={presence.online ? 'active' : 'pending'}
+            label={presence.online ? `Admin Online (${presence.online_count})` : 'Menghubungkan...'}
+            className="px-3 py-1.5"
+          />
+          <RefreshButton
+            loading={loadingConvos || refreshing}
+            onClick={async () => {
+              setRefreshing(true);
+              try {
+                await Promise.all([
+                  loadConversations({ silent: true }),
+                  selectedRef.current ? loadMessages(selectedRef.current) : Promise.resolve()
+                ]);
+              } finally {
+                setRefreshing(false);
+              }
+            }}
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Conversation List */}
         <aside className="dls-card-surface flex h-[540px] flex-col overflow-hidden rounded-xl">
-          <div className="border-b border-slate-100 px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800">
+          <div className="border-b border-slate-100 px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-[#2e2e2e]">
             Percakapan Siswa ({conversations.length})
           </div>
-          <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+          <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-[#2e2e2e]">
             {loadingConvos && <p className="p-4 text-xs text-slate-500">Memuat percakapan...</p>}
             {!loadingConvos && conversations.length === 0 && (
               <p className="p-6 text-center text-xs text-slate-500">Belum ada pesan masuk dari siswa.</p>
@@ -351,20 +302,21 @@ export default function DX_LMS_M_Support_Chat() {
                 <button
                   key={c.student_id}
                   type="button"
+                  data-dls-action-ignore="true"
                   onClick={() => setSelectedStudentId(c.student_id)}
                   className={`flex w-full items-start justify-between gap-2 px-4 py-3 text-left transition ${
                     isSelected
                       ? 'bg-red-50/80 dark:bg-red-950/30'
-                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                      : 'hover:bg-slate-50 dark:hover:bg-[#242424]/60'
                   }`}
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{c.student_name}</p>
-                    <p className="text-[11px] font-mono text-slate-400">NPK {c.student_npk}</p>
-                    <p className="mt-1 truncate text-xs text-slate-600 dark:text-slate-300">{c.last_message}</p>
+                    <p className="text-[11px] font-mono text-slate-600 dark:text-slate-400">NPK {c.student_npk}</p>
+                    <p className="mt-1 truncate text-xs text-slate-600 dark:text-[#b8b8b8]">{c.last_message}</p>
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
-                    <span className="text-[10px] text-slate-400">{formatClock(c.last_message_at)}</span>
+                    <span className="text-[10px] text-slate-600 dark:text-slate-400">{formatClock(c.last_message_at)}</span>
                     {Number(c.unread_count) > 0 && (
                       <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                         {c.unread_count}
@@ -381,10 +333,10 @@ export default function DX_LMS_M_Support_Chat() {
         <div className="dls-card-surface flex h-[540px] flex-col overflow-hidden rounded-xl">
           {activeConversation ? (
             <>
-              <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+              <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-[#2e2e2e]">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-400">
-                    <UserCheck className="h-4 w-4" />
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-400">
+                    <UserCheck className="size-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{activeConversation.student_name}</p>
@@ -395,7 +347,7 @@ export default function DX_LMS_M_Support_Chat() {
                   type="button"
                   variant="danger"
                   size="sm"
-                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  icon={<Trash2 className="size-3.5" />}
                   loading={deleting}
                   onClick={() => handleDeleteHistory(activeConversation)}
                 >
@@ -403,7 +355,10 @@ export default function DX_LMS_M_Support_Chat() {
                 </Button>
               </header>
 
-              <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 dark:bg-slate-950/50">
+              <div
+                ref={messagesContainerRef}
+                className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 dark:bg-[#121212]/50"
+              >
                 {messages.map(m => {
                   const isMe = m.sender_role === 'admin';
                   return (
@@ -412,35 +367,37 @@ export default function DX_LMS_M_Support_Chat() {
                         className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed break-words shadow-xs ${
                           isMe
                             ? 'rounded-br-sm bg-red-600 text-white'
-                            : 'rounded-bl-sm border border-slate-200 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+                            : 'rounded-bl-sm border border-slate-200 bg-white text-slate-900 dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#ededed]'
                         }`}
                       >
                         {m.message_text}
                       </div>
-                      <span className="mt-1 px-1 text-[10px] text-slate-400">
+                      <span className="mt-1 px-1 text-[10px] text-slate-600 dark:text-slate-400">
                         {m.sender_name} · {formatClock(m.created_at)}
                       </span>
                     </div>
                   );
                 })}
-                <div ref={endRef} />
               </div>
 
-              <form onSubmit={handleSend} className="flex items-center gap-2 border-t border-slate-100 p-3 dark:border-slate-800">
+              <form onSubmit={handleSend} className="flex items-center gap-2 border-t border-slate-100 p-3 dark:border-[#2e2e2e]">
                 <input
                   type="text"
                   value={draft}
                   onChange={e => setDraft(e.target.value)}
                   maxLength={1000}
+                  id="support-chat-reply-input"
+                  name="support_chat_reply"
+                  aria-label="Tulis balasan untuk siswa"
                   placeholder="Tulis balasan untuk siswa..."
-                  className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs text-slate-900 outline-none focus:border-red-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs text-slate-900 outline-none focus:border-red-500 dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-white"
                 />
                 <button
                   type="submit"
                   disabled={sending || !draft.trim()}
                   className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-red-600 px-4 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
                 >
-                  <Send className="h-4 w-4" />
+                  <Send className="size-4" />
                   <span>Kirim</span>
                 </button>
               </form>

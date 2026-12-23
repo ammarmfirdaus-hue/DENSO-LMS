@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const test = require('node:test');
+const { test, afterAll, beforeAll } = require('@jest/globals');
 const { mockResponse } = require('../helpers/security-test-helpers');
 const { errorHandler } = require('../../src/middleware/errors');
 

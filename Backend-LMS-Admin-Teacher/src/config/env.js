@@ -38,12 +38,14 @@ const schema = z.object({
   STUDENT_SYNC_INTERVAL_MS: z.coerce.number().int().min(15000).default(60000)
 });
 
+// Validate environment variables at startup and fail fast before the server binds.
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {
   console.error('Invalid environment configuration:', parsed.error.issues.map(({ path }) => path.join('.')).join(', '));
   process.exit(1);
 }
 
+// Enforce stricter transport, TLS, and credential minimums in production.
 if (parsed.data.NODE_ENV === 'production') {
   const productionErrors = [];
   if (!parsed.data.DB_PASSWORD || parsed.data.DB_PASSWORD.length < 20) productionErrors.push('DB_PASSWORD (minimal 20 karakter)');

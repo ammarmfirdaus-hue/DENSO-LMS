@@ -4,6 +4,8 @@
  *
  * Halaman bantuan yang berisi: pencarian FAQ, kategori bantuan,
  * FAQ accordion, panduan penggunaan, dan kontak admin.
+ 
+ * @var mixed $stats
  */
 $active_tab = 'profil'; ?>
 <!DOCTYPE html>
@@ -58,67 +60,41 @@ $active_tab = 'profil'; ?>
         <div class="w-full max-w-none flex flex-col gap-5">
 
             <!-- ===== HEADER ===== -->
-            <section class="relative bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm border border-outline-variant/30">
-                <div class="absolute inset-0 pointer-events-none">
-                    <div class="absolute -right-16 -top-16 w-48 h-48 bg-secondary/5 rounded-full blur-3xl"></div>
+            <section class="bg-white dark:bg-[#1a1a1a] rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] p-5 sm:p-6">
+                <div class="flex items-center gap-3 mb-3">
+                    <span class="material-symbols-outlined text-[26px] text-[#666d75] dark:text-slate-400 shrink-0" aria-hidden="true">support_agent</span>
+                    <div>
+                        <h1 class="text-lg font-bold text-[#25292e] dark:text-white tracking-tight">Pusat Bantuan</h1>
+                        <p class="text-sm text-[#666d75] dark:text-slate-400">Temukan jawaban dan panduan penggunaan LMS</p>
+                    </div>
                 </div>
-                <div class="relative z-10 p-5 sm:p-6">
-                    <div class="flex items-center gap-3 mb-3">
-                        <div class="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center text-primary shrink-0">
-                            <span class="material-symbols-outlined text-[28px]" style="font-variation-settings:'FILL' 1;">support_agent</span>
-                        </div>
-                        <div>
-                            <h1 class="font-headline-md text-on-surface font-bold tracking-tight">Pusat Bantuan</h1>
-                            <p class="font-body-md text-on-surface-variant text-[14px]">Temukan jawaban dan panduan penggunaan LMS</p>
-                        </div>
-                    </div>
-                    <!-- Search -->
-                    <div class="relative mt-3">
-                        <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/60 text-[14px]">search</span>
-                        <input type="text" id="faqSearch" placeholder="Cari bantuan atau FAQ..." class="w-full bg-surface-container border border-outline-variant/40 pl-10 pr-4 py-3 rounded-2xl text-[14px] text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors placeholder:text-on-surface-variant/50">
-                    </div>
+                <!-- Search -->
+                <div class="relative mt-3">
+                    <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[#666d75] text-[18px]">search</span>
+                    <label for="faqSearch" class="sr-only">Cari bantuan atau FAQ</label>
+                    <input type="text" id="faqSearch" aria-label="Cari bantuan atau FAQ" placeholder="Cari bantuan atau FAQ..." class="w-full bg-[#f8f7f5] dark:bg-[#121212] border border-[#e2dfda] dark:border-[#2e2e2e] pl-10 pr-4 py-2.5 rounded-lg text-sm text-[#25292e] dark:text-white outline-none focus:border-[#d71920] transition-colors">
                 </div>
             </section>
 
             <!-- ===== SECTION 2: KATEGORI BANTUAN (QUICK LINKS) ===== -->
             <section>
-                <h2 class="font-label-md text-on-surface-variant font-semibold uppercase tracking-wider text-[14px] mb-3 px-1">Kategori Bantuan</h2>
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-[#666d75] dark:text-slate-400 mb-3 px-1">Kategori Bantuan</h2>
                 <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
                     <?php
                     $categories = [
-                        ['icon' => 'school', 'label' => 'Memulai Course', 'color' => 'text-primary bg-primary/8'],
-                        [
-                            'icon' => 'assignment',
-                            'label' => 'Quiz & Assessment',
-                            'color' => 'text-secondary bg-secondary/8',
-                        ],
-                        [
-                            'icon' => 'workspace_premium',
-                            'label' => 'Sertifikat',
-                            'color' => 'text-tertiary bg-tertiary/8',
-                        ],
-                        ['icon' => 'key', 'label' => 'Akun & Keamanan', 'color' => 'text-error bg-error/8'],
-                        [
-                            'icon' => 'forum',
-                            'label' => 'Forum Diskusi',
-                            'color' => 'text-on-surface-variant bg-surface-container',
-                        ],
-                        ['icon' => 'settings', 'label' => 'Pengaturan', 'color' => 'text-secondary bg-secondary/8'],
+                        ['icon' => 'school', 'label' => 'Memulai Course'],
+                        ['icon' => 'assignment', 'label' => 'Quiz & Assessment'],
+                        ['icon' => 'workspace_premium', 'label' => 'Sertifikat'],
+                        ['icon' => 'key', 'label' => 'Akun & Keamanan'],
+                        ['icon' => 'forum', 'label' => 'Forum Diskusi'],
+                        ['icon' => 'settings', 'label' => 'Pengaturan'],
                     ];
                     foreach ($categories as $cat): ?>
-                    <button class="faq-category flex flex-col items-center gap-2 p-3 bg-surface-container-lowest rounded-xl border border-outline-variant/25 hover:border-primary/30 hover:shadow-sm transition-all active:scale-95 group" data-category="<?= strtolower(
+                    <button type="button" class="faq-category flex flex-col items-center gap-1.5 p-3 bg-white dark:bg-[#1a1a1a] rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] hover:border-[#d71920] transition-colors cursor-pointer" data-category="<?= strtolower(
                         str_replace(' ', '_', $cat['label']),
                     ) ?>">
-                        <div class="w-10 h-10 rounded-lg <?= $cat[
-                            'color'
-                        ] ?> flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <span class="material-symbols-outlined text-[14px]" style="font-variation-settings:'FILL' 1;"><?= $cat[
-                                'icon'
-                            ] ?></span>
-                        </div>
-                        <span class="text-[14px] text-on-surface font-medium text-center leading-tight"><?= $cat[
-                            'label'
-                        ] ?></span>
+                        <span class="material-symbols-outlined text-[22px] text-[#666d75] dark:text-slate-400" aria-hidden="true"><?= $cat['icon'] ?></span>
+                        <span class="text-xs text-[#25292e] dark:text-slate-200 font-medium text-center leading-tight"><?= $cat['label'] ?></span>
                     </button>
                     <?php endforeach;
                     ?>
@@ -133,81 +109,27 @@ $active_tab = 'profil'; ?>
                 </div>
                 <div class="faq-list">
                     <?php
-                    $faqs = [
-                        [
-                            'q' => 'Bagaimana cara memulai course baru?',
-                            'a' =>
-                                'Buka menu <strong>Course</strong>, pilih course yang tersedia, lalu buka sesi dan materi yang ingin dipelajari. Kemajuan course ditampilkan pada halaman Course.',
-                            'cat' => 'memulai_course',
-                        ],
-                        [
-                            'q' => 'Bagaimana cara mengubah password?',
-                            'a' =>
-                                'Akun peserta memakai login terpusat DENSO. Perubahan password dilakukan melalui portal identitas perusahaan atau dengan bantuan Admin LMS.',
-                            'cat' => 'akun_&_keamanan',
-                        ],
-                        [
-                            'q' => 'Bagaimana cara mengerjakan quiz?',
-                            'a' =>
-                                'Selesaikan seluruh materi course untuk membuka Quiz Course. Jawab setiap pertanyaan dengan saksama. Quiz hanya dapat dikirim satu kali dan hasilnya tersedia di halaman Nilai.',
-                            'cat' => 'quiz_&_assessment',
-                        ],
-                        [
-                            'q' => 'Apa itu Final Assessment?',
-                            'a' =>
-                                'Final Assessment adalah evaluasi akhir dari sebuah course. Berbeda dengan quiz sesi, assessment ini mencakup seluruh materi dari semua sesi. Anda harus menyelesaikan seluruh sesi terlebih dahulu sebelum dapat mengerjakan Final Assessment.',
-                            'cat' => 'quiz_&_assessment',
-                        ],
-                        [
-                            'q' => 'Bagaimana cara melihat sertifikat?',
-                            'a' =>
-                                'Setelah menyelesaikan course dan lulus Final Assessment, sertifikat akan tersedia di halaman <strong>Riwayat</strong>. Tekan tombol <strong>"Lihat Sertifikat"</strong> pada detail course yang telah selesai. Fitur sertifikat akan aktif sepenuhnya pada versi mendatang.',
-                            'cat' => 'sertifikat',
-                        ],
-                        [
-                            'q' => 'Bagaimana cara membuka forum diskusi?',
-                            'a' =>
-                                'Buka tab <strong>Forum</strong> pada detail course untuk melihat diskusi yang tersedia. Pengiriman topik dan balasan belum aktif pada portal peserta.',
-                            'cat' => 'forum_diskusi',
-                        ],
-                        [
-                            'q' => 'Bagaimana cara menghubungi Admin?',
-                            'a' =>
-                                'Hubungi Admin LMS melalui kanal komunikasi internal resmi perusahaan. Detail kontak dikelola oleh perusahaan.',
-                            'cat' => 'akun_&_keamanan',
-                        ],
-                        [
-                            'q' => 'Bagaimana cara melaporkan masalah teknis?',
-                            'a' =>
-                                'Catat halaman, waktu, dan langkah yang memicu masalah, lalu kirimkan informasinya melalui kanal bantuan internal perusahaan.',
-                            'cat' => 'pengaturan',
-                        ],
-                        [
-                            'q' => 'Apakah data Nama dan NPK bisa diubah sendiri?',
-                            'a' =>
-                                'Tidak. Data <strong>Nama</strong> dan <strong>NPK</strong> adalah data master yang dikelola oleh Admin HR. Jika terdapat kesalahan, silakan ajukan perubahan melalui menu Bantuan atau hubungi Admin secara langsung.',
-                            'cat' => 'akun_&_keamanan',
-                        ],
-                        [
-                            'q' => 'Bagaimana cara melihat riwayat belajar?',
-                            'a' =>
-                                'Tekan menu <strong>Riwayat</strong> di navigasi bawah. Di sana Anda dapat melihat semua course yang sudah selesai, termasuk skor, tanggal selesai, dan detail sesi yang telah dipelajari.',
-                            'cat' => 'memulai_course',
-                        ],
+                    $faqRows = [
+                        ['Bagaimana cara memulai course baru?', 'Buka menu <strong>Course</strong>, pilih course yang tersedia, lalu buka sesi dan materi yang ingin dipelajari. Kemajuan course ditampilkan pada halaman Course.', 'memulai_course'],
+                        ['Bagaimana cara mengubah password?', 'Akun peserta memakai login terpusat DENSO. Perubahan password dilakukan melalui portal identitas perusahaan atau dengan bantuan Admin LMS.', 'akun_&_keamanan'],
+                        ['Bagaimana cara mengerjakan quiz?', 'Selesaikan seluruh materi course untuk membuka Quiz Course. Jawab setiap pertanyaan dengan saksama. Quiz hanya dapat dikirim satu kali dan hasilnya tersedia di halaman Nilai.', 'quiz_&_assessment'],
+                        ['Apa itu Final Assessment?', 'Final Assessment adalah evaluasi akhir dari sebuah course. Berbeda dengan quiz sesi, assessment ini mencakup seluruh materi dari semua sesi. Anda harus menyelesaikan seluruh sesi terlebih dahulu sebelum dapat mengerjakan Final Assessment.', 'quiz_&_assessment'],
+                        ['Bagaimana cara melihat sertifikat?', 'Setelah menyelesaikan course dan lulus Final Assessment, sertifikat akan tersedia di halaman <strong>Riwayat</strong>. Tekan tombol <strong>"Lihat Sertifikat"</strong> pada detail course yang telah selesai. Fitur sertifikat akan aktif sepenuhnya pada versi mendatang.', 'sertifikat'],
+                        ['Bagaimana cara membuka forum diskusi?', 'Buka tab <strong>Forum</strong> pada detail course untuk melihat diskusi yang tersedia. Pengiriman topik dan balasan belum aktif pada portal peserta.', 'forum_diskusi'],
+                        ['Bagaimana cara menghubungi Admin?', 'Hubungi Admin LMS melalui kanal komunikasi internal resmi perusahaan. Detail kontak dikelola oleh perusahaan.', 'akun_&_keamanan'],
+                        ['Bagaimana cara melaporkan masalah teknis?', 'Catat halaman, waktu, dan langkah yang memicu masalah, lalu kirimkan informasinya melalui kanal bantuan internal perusahaan.', 'pengaturan'],
+                        ['Apakah data Nama dan NPK bisa diubah sendiri?', 'Tidak. Data <strong>Nama</strong> dan <strong>NPK</strong> adalah data master yang dikelola oleh Admin HR. Jika terdapat kesalahan, silakan ajukan perubahan melalui menu Bantuan atau hubungi Admin secara langsung.', 'akun_&_keamanan'],
+                        ['Bagaimana cara melihat riwayat belajar?', 'Tekan menu <strong>Riwayat</strong> di navigasi bawah. Di sana Anda dapat melihat semua course yang sudah selesai, termasuk skor, tanggal selesai, dan detail sesi yang telah dipelajari.', 'memulai_course'],
                     ];
-                    foreach ($faqs as $idx => $faq): ?>
-                    <div class="faq-item border-b border-outline-variant/15 last:border-b-0" data-category="<?= $faq[
-                        'cat'
-                    ] ?>">
-                        <button class="faq-toggle w-full flex items-center justify-between p-4 text-left hover:bg-surface-container/20 transition-colors group" onclick="toggleFaq(this)">
-                            <span class="text-[14px] text-on-surface font-semibold pr-4 group-hover:text-primary transition-colors"><?= $faq[
-                                'q'
-                            ] ?></span>
+                    foreach ($faqRows as [$faqQuestion, $faqAnswer, $faqCategory]): ?>
+                    <div class="faq-item border-b border-outline-variant/15 last:border-b-0" data-category="<?= $faqCategory ?>">
+                        <button type="button" class="faq-toggle w-full flex items-center justify-between p-4 text-left hover:bg-surface-container/20 transition-colors group" onclick="toggleFaq(this)">
+                            <span class="text-[14px] text-on-surface font-semibold pr-4 group-hover:text-primary transition-colors"><?= $faqQuestion ?></span>
                             <span class="material-symbols-outlined text-on-surface-variant/60 faq-chevron shrink-0 text-[14px]">expand_more</span>
                         </button>
                         <div class="faq-answer">
                             <div class="px-4 pb-4 text-[14px] text-on-surface-variant leading-relaxed">
-                                <?= $faq['a'] ?>
+                                <?= $faqAnswer ?>
                             </div>
                         </div>
                     </div>
@@ -248,19 +170,13 @@ $active_tab = 'profil'; ?>
                         ],
                     ];
                     foreach ($guides as $g): ?>
-                    <div role="button" tabindex="0" data-guide-title="<?= e($g['title']) ?>" data-guide-desc="<?= e($g['desc']) ?>" class="guide-card-item flex items-start gap-3 p-3.5 bg-surface-container/20 rounded-xl border border-outline-variant/15 hover:border-primary/20 hover:bg-primary/[0.02] transition-all cursor-pointer group">
-                        <div class="w-10 h-10 rounded-lg bg-primary/8 flex items-center justify-center text-primary shrink-0 group-hover:scale-110 transition-transform">
-                            <span class="material-symbols-outlined text-[14px]" style="font-variation-settings:'FILL' 1;"><?= $g[
-                                'icon'
-                            ] ?></span>
-                        </div>
+                    <div role="button" tabindex="0" data-guide-title="<?= e($g['title']) ?>" data-guide-desc="<?= e($g['desc']) ?>" class="guide-card-item flex items-start gap-3 p-3.5 bg-[#f8f7f5] dark:bg-[#121212] rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] hover:border-[#d71920] transition-colors cursor-pointer group">
+                        <span class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-slate-400 group-hover:text-[#d71920] shrink-0 mt-0.5" aria-hidden="true"><?= $g['icon'] ?></span>
                         <div class="flex-1 min-w-0">
-                            <p class="text-[14px] text-on-surface font-semibold group-hover:text-primary transition-colors"><?= $g[
-                                'title'
-                            ] ?></p>
-                            <p class="text-[14px] text-on-surface-variant mt-0.5 leading-relaxed"><?= $g['desc'] ?></p>
+                            <p class="text-sm text-[#25292e] dark:text-slate-100 font-semibold group-hover:text-[#d71920] transition-colors"><?= $g['title'] ?></p>
+                            <p class="text-xs text-[#666d75] dark:text-slate-400 mt-0.5 leading-relaxed"><?= $g['desc'] ?></p>
                         </div>
-                        <span class="material-symbols-outlined text-on-surface-variant/40 group-hover:text-primary transition-colors shrink-0 mt-1">chevron_right</span>
+                        <span class="material-symbols-outlined text-[#94a3b8] group-hover:text-[#d71920] transition-colors shrink-0 mt-0.5">chevron_right</span>
                     </div>
                     <?php endforeach;
                     ?>
@@ -268,21 +184,19 @@ $active_tab = 'profil'; ?>
             </section>
 
             <!-- ===== SECTION 5: LIVE CHAT ADMIN ===== -->
-            <section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/30 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <section class="bg-white dark:bg-[#1a1a1a] rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div class="flex items-start gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-[20px]">chat</span>
-                    </div>
+                    <span class="material-symbols-outlined text-[24px] text-[#d71920] shrink-0 mt-0.5" aria-hidden="true">chat</span>
                     <div>
-                        <h2 class="font-headline-sm text-on-surface font-bold text-[15px]">Butuh Bantuan Langsung?</h2>
-                        <p class="text-[13px] text-on-surface-variant mt-0.5">Hubungi Admin LMS secara realtime melalui jendela Live Chat.</p>
+                        <h2 class="text-[15px] font-bold text-[#25292e] dark:text-white">Butuh Bantuan Langsung?</h2>
+                        <p class="text-[13px] text-[#666d75] dark:text-slate-400 mt-0.5">Hubungi Admin LMS secara realtime melalui jendela Live Chat.</p>
                     </div>
                 </div>
                 <button
                     type="button"
                     data-open-support-chat="1"
                     onclick="if (typeof window.openStudentSupportChat === 'function') window.openStudentSupportChat();"
-                    class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[13px] font-bold transition-colors shrink-0 cursor-pointer"
+                    class="px-4 py-2.5 rounded-lg bg-[#d71920] hover:bg-[#b9141b] text-white text-[13px] font-semibold transition-colors shrink-0 cursor-pointer"
                 >
                     Mulai Live Chat Admin
                 </button>
@@ -355,10 +269,6 @@ $active_tab = 'profil'; ?>
             });
         });
     </script>
-
-    <!-- SweetAlert2 & DLS Helpers (loaded with defer for optimal performance) -->
-    <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
-    <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
 
 </body>
 

@@ -1,4 +1,11 @@
 <?php
+/**
+ * @var mixed $course
+ * @var string|int $sessionId
+ * @var string|int $courseId
+ * @var bool $isRiwayat
+ * @var string|int $threadId
+ */
 $sessionTitle = 'Diskusi Sesi';
 foreach (($course['sessions'] ?? []) as $sessItem) {
     if ((string) ($sessItem['id'] ?? '') === (string) $sessionId) {
@@ -16,7 +23,10 @@ $backUrl = '?route=/student/forum/category&course_id=' . rawurlencode(publicCour
 <head>
     <?php $page_title = $pageTitle; include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
     <script>window.DLS_FORUM_API_BASE = <?= json_encode(SSO_API_URL, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
-    <script src="assets/js/DX_LMS_M_Forum_Client.js?v=20261215" defer></script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Utils.js?v=20261223" defer></script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Category_View.js?v=20261223" defer></script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Thread_View.js?v=20261223" defer></script>
+    <script src="assets/js/DX_LMS_M_Forum_Client.js?v=20261223" defer></script>
 </head>
 <body class="dls-app-shell min-h-screen bg-surface text-on-surface antialiased flex flex-col pt-safe">
     <?php $header_title = 'Diskusi'; $show_back = true; $back_url = $backUrl; include APP_ROOT . '/includes/components/DX_LMS_M_Header.php'; ?>
@@ -31,7 +41,7 @@ $backUrl = '?route=/student/forum/category&course_id=' . rawurlencode(publicCour
                         <span>Daftar Topik</span>
                     </a>
                     <span class="text-slate-300 dark:text-slate-700" aria-hidden="true">/</span>
-                    <span class="inline-flex items-center rounded-md bg-red-50 px-2 py-0.5 font-mono text-[11px] font-bold text-[#DC2626] dark:bg-red-950/50 dark:text-red-300">
+                    <span class="inline-flex items-center rounded-md bg-red-50 px-2 py-0.5 font-mono text-[11px] font-bold text-[#d71920] dark:bg-red-950/50 dark:text-red-300">
                         <?= e((string) $courseId) ?>
                     </span>
                     <span class="truncate font-semibold text-slate-700 dark:text-slate-200">

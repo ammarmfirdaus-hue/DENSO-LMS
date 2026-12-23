@@ -1,0 +1,169 @@
+/* ==========================================================================
+   Driver.js Responsive Flat DENSO Theme & Unified Icon Action Hover States
+   ========================================================================== */
+.driver-popover {
+    width: min(360px, calc(100vw - 24px)) !important;
+    min-width: 240px !important;
+    max-width: calc(100vw - 24px) !important;
+    border-radius: 12px !important;
+    padding: 16px 18px 14px !important;
+    background-color: var(--se-surface) !important;
+    color: var(--se-ink) !important;
+    border: 1px solid var(--se-border) !important;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22) !important;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+}
+html.dark .driver-popover {
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55) !important;
+}
+.driver-popover-title {
+    margin: 0 0 6px !important;
+    padding-right: 28px !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    line-height: 1.35 !important;
+    letter-spacing: -0.01em !important;
+    color: var(--se-ink) !important;
+}
+.driver-popover-description {
+    margin: 0 !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+    color: var(--se-muted) !important;
+}
+.driver-popover-close-btn {
+    position: absolute !important;
+    top: 10px !important;
+    right: 10px !important;
+    width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: var(--se-muted) !important;
+    font-size: 18px !important;
+    line-height: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+}
+.driver-popover-close-btn:hover {
+    background: var(--se-surface-subtle) !important;
+    color: var(--se-ink) !important;
+}
+.driver-popover-footer {
+    margin-top: 14px !important;
+    padding-top: 12px !important;
+    border-top: 1px solid var(--se-border) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    flex-wrap: nowrap !important;
+}
+.driver-popover-progress-text {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    font-variant-numeric: tabular-nums !important;
+    color: var(--se-muted) !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+}
+.driver-popover-navigation-btns {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+}
+.driver-popover-prev-btn,
+.driver-popover-next-btn {
+    padding: 7px 12px !important;
+    border-radius: 8px !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    text-shadow: none !important;
+    cursor: pointer !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease !important;
+}
+.driver-popover-prev-btn {
+    background: var(--se-surface) !important;
+    color: var(--se-ink) !important;
+    border: 1px solid var(--se-border-strong) !important;
+}
+.driver-popover-prev-btn:hover {
+    background: var(--se-surface-subtle) !important;
+}
+.driver-popover-next-btn {
+    background: var(--se-primary) !important;
+    color: #ffffff !important;
+    border: 1px solid var(--se-primary) !important;
+}
+.driver-popover-next-btn:hover {
+    background: var(--se-primary-dark) !important;
+    border-color: var(--se-primary-dark) !important;
+}
+.driver-popover-arrow-side-left.driver-popover-arrow { border-left-color: var(--se-surface) !important; }
+.driver-popover-arrow-side-right.driver-popover-arrow { border-right-color: var(--se-surface) !important; }
+.driver-popover-arrow-side-top.driver-popover-arrow { border-top-color: var(--se-surface) !important; }
+.driver-popover-arrow-side-bottom.driver-popover-arrow { border-bottom-color: var(--se-surface) !important; }
+
+@media (max-width: 420px) {
+    .driver-popover { padding: 14px 14px 12px !important; }
+    .driver-popover-footer { gap: 8px !important; }
+    .driver-popover-prev-btn,
+    .driver-popover-next-btn { padding: 7px 10px !important; font-size: 12px !important; }
+}
+
+.dls-action-icon-only {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    border-radius: 8px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+.dls-action-icon-only .dls-action-icon,
+.dls-action-icon-only svg {
+    margin: 0 !important;
+    font-size: 18px;
+}
+.dls-action-icon-group {
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end;
+    gap: 6px !important;
+}
+html.dark .dls-action-solid-neutral,
+html.dark .fd-btn-secondary,
+html.dark .dls-btn-secondary {
+    background-color: #242424 !important;
+    border-color: #3f3f3f !important;
+    color: #ededed !important;
+}
+html.dark .dls-action-solid-neutral:hover:not(:disabled),
+html.dark .fd-btn-secondary:hover:not(:disabled),
+html.dark .dls-btn-secondary:hover:not(:disabled) {
+    background-color: #303030 !important;
+    border-color: #525252 !important;
+    color: #ffffff !important;
+}
+html.dark .dls-action-solid-primary:hover:not(:disabled),
+html.dark .fd-btn-primary:hover:not(:disabled),
+html.dark .dls-btn-primary:hover:not(:disabled) {
+    background-color: #e5484d !important;
+    border-color: #e5484d !important;
+}
+html.dark button.border:not(:disabled):not(.bg-\[\#d71920\]):hover,
+html.dark a.border:not([aria-disabled="true"]):not(.bg-\[\#d71920\]):hover {
+    border-color: #525252;
+}
+

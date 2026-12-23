@@ -1,10 +1,10 @@
 <?php
 /**
- * Komponen Kartu Course Bersama (Konsisten di Beranda, Course, dan Riwayat).
- *
- * Variabel input:
- *   $c            - array  : Data course
- *   $card_context - string : 'dashboard' | 'course' | 'riwayat' (default: 'course')
+ * Kartu Course Bersama — Pure Flat Tailwind (Zero AI Slop).
+ * Konsisten di My Courses, Catalog, dan Riwayat.
+ 
+ * @var string $card_context
+ * @var mixed $c
  */
 $cardContext = $card_context ?? 'course';
 $publicCourseId = (string) ($c['public_id'] ?? publicCourseId((string) ($c['id'] ?? '')));
@@ -12,114 +12,91 @@ $cStatus = (string) ($c['status'] ?? ($cardContext === 'riwayat' ? 'selesai' : '
 $hasAccess = $cardContext === 'dashboard'
     ? !array_key_exists('has_access', $c) || !empty($c['has_access'])
     : !empty($c['has_access']);
-$accessStatus = (string) ($c['access_status'] ?? '');
 $cProgress = $cardContext === 'riwayat' ? 100 : (int) ($c['progress'] ?? 0);
 $cIcon = (string) ($c['thumbnail_icon'] ?? 'school');
 $cTitle = (string) ($c['title'] ?? 'Course');
 $cDesc = (string) ($c['description'] ?? '');
-$cModulesCount = (string) ($c['modules_count'] ?? 0);
-$cCategory = (string) ($c['category'] ?? 'Course');
+$cModulesCount = (int) ($c['modules_count'] ?? 0);
+$cDoneModules = isset($c['completed_modules']) ? (int) $c['completed_modules'] : ($cStatus === 'selesai' ? $cModulesCount : 0);
+$cCategory = (string) ($c['category'] ?? 'Wajib');
 $cFilters = is_array($c['filters'] ?? null) ? $c['filters'] : [];
 $cThumb = (string) ($c['thumbnail'] ?? '');
-$hasOpened = !empty($c['opened_at']);
-$isNewlyEnrolled = $hasAccess
-    && $cStatus === 'belum_dimulai'
-    && !$hasOpened
-    && (!empty($c['is_live']) || !empty($c['is_new']));
+$isNewCourse = ($cardContext !== 'riwayat') && $hasAccess && ($cStatus === 'belum_dimulai') && empty($c['opened_at']);
 ?>
-<article class="course-card dls-react-course-card flex flex-col h-full overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-[#334155] dark:bg-[#171E29]"
+<article class="course-card flex h-full flex-col overflow-hidden rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] transition hover:border-[#cfd5dc] hover:shadow-sm"
          data-course-status="<?= e($cStatus) ?>"
          data-filters="<?= htmlspecialchars(json_encode($cFilters, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>">
-    <div class="course-card-cover <?= $cThumb !== '' ? 'dls-lazy-host ' : '' ?>aspect-video bg-[#0F2744] relative overflow-hidden">
+
+    <div class="relative aspect-video bg-[#173e67] overflow-hidden">
         <?php if ($cThumb !== ''): ?>
-        <img alt="<?= e($cTitle) ?>" class="dls-lazy-img w-full h-full object-cover" decoding="async" data-fallback-next="1" data-fallback-display="flex" data-src="<?= e($cThumb) ?>">
+            <img src="<?= e($cThumb) ?>" alt="<?= e($cTitle) ?>" width="640" height="360" loading="lazy" decoding="async"
+                 class="h-full w-full object-cover"
+                 onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';">
         <?php endif; ?>
-        <?php $showFallback = $cThumb === '' ? 'flex' : 'none'; ?>
-        <div class="fd-cover-fallback<?= $cThumb !== '' ? ' hidden' : '' ?>" style="display:<?= $showFallback ?>">
-            <span class="fd-cover-icon-badge">
-                <span class="material-symbols-outlined" style="font-size: 32px; font-variation-settings: 'FILL' 1;"><?= e($cIcon) ?></span>
-            </span>
+        <div class="h-full w-full items-center justify-center bg-[#173e67] text-white/90" style="display:<?= $cThumb === '' ? 'flex' : 'none' ?>;">
+            <span class="material-symbols-outlined text-[36px]"><?= e($cIcon) ?></span>
         </div>
-        <?php if ($cardContext === 'catalog' && !$hasAccess): ?>
-        <div class="fd-chip fd-chip-info absolute top-[12px] left-[12px] shadow-sm">Opsional · Terbuka</div>
-        <?php elseif ($cardContext !== 'riwayat' && !$hasAccess): ?>
-        <?php $accessLabel = $accessStatus === 'pending' ? 'Menunggu Admin' : ($accessStatus === 'rejected' ? 'Ditolak · Ajukan ulang' : 'Perlu persetujuan'); ?>
-        <div class="fd-chip <?= $accessStatus === 'rejected' ? 'fd-chip-error' : ($accessStatus === 'pending' ? 'fd-chip-warning' : 'fd-chip-info') ?> absolute top-[12px] left-[12px] shadow-sm"><?= e($accessLabel) ?></div>
-        <?php elseif ($cStatus !== 'selesai'): ?>
-        <div class="fd-chip fd-chip-promo absolute top-[12px] left-[12px] text-[11px] shadow-sm"><?= e($cardContext === 'dashboard' ? 'Wajib' : $cCategory) ?></div>
-        <?php endif; ?>
+
+        <span class="absolute left-3 top-3 rounded-md bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold <?= $cCategory === 'Pilihan' ? 'text-[#173e67]' : 'text-[#d71920]' ?>">
+            <?= class_exists('Lang') ? _e($cCategory) : e($cCategory) ?>
+        </span>
         <?php if ($cStatus === 'selesai'): ?>
-        <div class="fd-chip fd-chip-success absolute top-[12px] right-[12px] shadow-sm">
-            <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>Selesai
-        </div>
-        <?php elseif ($isNewlyEnrolled): ?>
-        <div class="fd-chip fd-chip-success absolute top-[12px] right-[12px] shadow-sm">
-            <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">new_releases</span>Baru
-        </div>
+            <span class="absolute right-3 top-3 rounded-md bg-emerald-700 px-2.5 py-0.5 text-[11px] font-semibold text-white"><?= class_exists('Lang') ? _e('Selesai') : 'Selesai' ?></span>
+        <?php elseif ($isNewCourse): ?>
+            <span class="absolute right-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#d71920] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm" title="<?= class_exists('Lang') ? _e('Course baru, belum pernah dibuka') : 'Course baru, belum pernah dibuka' ?>">
+                <span class="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">fiber_new</span>
+                <span><?= class_exists('Lang') ? _e('Baru') : 'Baru' ?></span>
+            </span>
         <?php endif; ?>
-        <div class="fd-chip absolute bottom-[12px] right-[12px] bg-white/95 text-[#181824] shadow-sm">
-            <span class="material-symbols-outlined text-[#DC2626]" style="font-size:15px;">menu_book</span>
-            <span class="font-medium"><?= e($cModulesCount) ?> Modul</span>
-        </div>
     </div>
 
-    <div class="p-5 space-y-3 flex flex-col flex-1">
-        <div>
-            <h3 class="text-[16px] font-bold leading-snug text-[#0F172A] dark:text-[#F1F5F9] course-title line-clamp-2" title="<?= e($cTitle) ?>" style="min-height: 2.75rem;"><?= e($cTitle) ?></h3>
-        </div>
-        <p class="text-[13.5px] leading-relaxed text-[#475569] dark:text-[#94A3B8] line-clamp-2"><?= e($cDesc) ?></p>
-
-        <div class="flex gap-1.5 flex-wrap pt-1 mt-auto h-[40px] overflow-hidden items-start">
-            <?php foreach ($cFilters as $f): ?>
-            <span class="border border-[#E2E8F0] bg-[#F1F5F9] text-[#334155] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1] text-[11px] px-2.5 py-0.5 rounded-md font-semibold whitespace-nowrap"><?= e((string) $f) ?></span>
-            <?php endforeach; ?>
+    <div class="flex flex-1 flex-col gap-3 p-4">
+        <div class="space-y-1">
+            <h3 data-no-i18n="true" class="course-title line-clamp-2 text-[15px] font-bold leading-snug text-[#25292e] dark:text-slate-100" title="<?= e($cTitle) ?>"><?= e($cTitle) ?></h3>
+            <p data-no-i18n="true" class="line-clamp-2 text-[12.5px] leading-relaxed text-[#666d75] dark:text-slate-400"><?= e($cDesc) ?></p>
         </div>
 
-        <?php if (!($cardContext === 'catalog' && !$hasAccess)): ?>
-        <div class="pt-1.5 space-y-1.5">
-            <div class="flex justify-between items-center text-[13px]">
-                <?php if ($cardContext !== 'riwayat' && !$hasAccess): ?>
-                <span class="text-[#475569] dark:text-[#94A3B8] font-medium">Status</span>
-                <span class="fd-chip fd-chip-info">Tersedia</span>
-                <?php elseif ($cStatus === 'sedang_dipelajari'): ?>
-                <span class="fd-chip fd-chip-info">Sedang Dipelajari</span>
-                <span class="fd-mono font-semibold text-[#0F172A] dark:text-white"><?= e((string) $cProgress) ?>%</span>
-                <?php elseif ($cStatus === 'selesai'): ?>
-                <span class="fd-chip fd-chip-success">Tuntas</span>
-                <span class="fd-mono font-semibold text-[#16A34A]">100%</span>
-                <?php else: ?>
-                <span class="fd-chip fd-chip-neutral">Belum dimulai</span>
-                <span class="fd-mono font-semibold text-[#64748B] dark:text-[#94A3B8]">0%</span>
-                <?php endif; ?>
+        <div class="mt-auto space-y-3 pt-2">
+            <?php if (!($cardContext === 'catalog' && !$hasAccess)): ?>
+            <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs text-[#666d75] dark:text-slate-400">
+                    <span class="tabular-nums"><?= $cDoneModules ?>/<?= $cModulesCount ?> modul</span>
+                    <span class="font-semibold tabular-nums <?= $cStatus === 'selesai' ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#25292e] dark:text-slate-200' ?>"><?= $cProgress ?>%</span>
+                </div>
+                <div class="h-1.5 w-full overflow-hidden rounded-full bg-[#f3f1ee] dark:bg-[#2e2e2e]">
+                    <div class="h-full rounded-full <?= $cStatus === 'selesai' ? 'bg-emerald-600' : 'bg-[#d71920]' ?>" style="width:<?= $cProgress ?>%"></div>
+                </div>
             </div>
-            <div class="w-full bg-[#E2E8F0] dark:bg-[#334155] rounded-full h-[6px] overflow-hidden">
-                <div class="<?= $cStatus === 'selesai' ? 'bg-[#16A34A]' : 'bg-[#0F2744] dark:bg-[#DC2626]' ?> h-[6px] rounded-full" style="width: <?= $cProgress ?>%"></div>
-            </div>
-        </div>
-        <?php endif; ?>
+            <?php else: ?>
+            <p class="text-xs font-medium text-[#666d75] dark:text-slate-400"><?= $cModulesCount ?> modul tersedia</p>
+            <?php endif; ?>
 
-        <?php if ($cardContext === 'catalog' && !$hasAccess): ?>
-        <form method="POST" action="?route=/student/course/enroll" class="mt-1.5">
-            <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
-            <input type="hidden" name="course_code" value="<?= e((string) ($c['id'] ?? '')) ?>">
-            <input type="hidden" name="public_id" value="<?= e($publicCourseId) ?>">
-            <button type="submit" data-dls-action-ignore="true" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#DC2626] px-4 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#B91C1C] cursor-pointer">
-                <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">add_circle</span>Daftar Sekarang
-            </button>
-        </form>
-        <?php elseif ($cStatus === 'sedang_dipelajari'): ?>
-        <button onclick="window.location.href='?route=/student/course/detail&id=<?= e($publicCourseId) ?>'" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#DC2626] px-4 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#B91C1C] mt-1.5 cursor-pointer">
-            Lanjutkan Belajar
-        </button>
-        <?php elseif ($cStatus === 'belum_dimulai'): ?>
-        <button onclick="window.location.href='?route=/student/course/detail&id=<?= e($publicCourseId) ?>'" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#DC2626] mt-1.5 cursor-pointer">
-            Mulai Course
-        </button>
-        <?php else: ?>
-        <button onclick="window.location.href='?route=/student/riwayat/detail&id=<?= e($publicCourseId) ?>'" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#DC2626] mt-1.5 cursor-pointer">
-            <?= $cardContext === 'riwayat' ? 'Lihat Riwayat' : 'Lihat Detail' ?>
-        </button>
-        <?php endif; ?>
+            <?php if ($cardContext === 'catalog' && !$hasAccess): ?>
+            <form method="POST" action="?route=/student/course/enroll" class="m-0">
+                <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
+                <input type="hidden" name="course_code" value="<?= e((string) ($c['id'] ?? '')) ?>">
+                <input type="hidden" name="public_id" value="<?= e($publicCourseId) ?>">
+                <button type="submit" data-dls-action-ignore="true"
+                        class="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-lg bg-[#d71920] px-4 text-sm font-semibold text-white transition hover:bg-[#b9141b]">
+                    <?= class_exists('Lang') ? _e('Daftar Course') : 'Daftar Course' ?>
+                </button>
+            </form>
+            <?php elseif ($cStatus === 'sedang_dipelajari'): ?>
+            <a href="?route=/student/course/detail&amp;id=<?= urlencode($publicCourseId) ?>"
+               class="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#d71920] px-4 text-sm font-semibold text-white transition hover:bg-[#b9141b]">
+                <?= class_exists('Lang') ? _e('Lanjutkan Belajar') : 'Lanjutkan Belajar' ?>
+            </a>
+            <?php elseif ($cStatus === 'belum_dimulai'): ?>
+            <a href="?route=/student/course/detail&amp;id=<?= urlencode($publicCourseId) ?>"
+               class="inline-flex h-10 w-full items-center justify-center rounded-lg border border-[#fecdd3] bg-[#fff1f2] dark:bg-red-950/30 dark:border-red-900/50 px-4 text-sm font-semibold text-[#d71920] transition hover:bg-[#d71920] hover:text-white">
+                <?= class_exists('Lang') ? _e('Mulai Course') : 'Mulai Course' ?>
+            </a>
+            <?php else: ?>
+            <a href="?route=/student/riwayat/detail&amp;id=<?= urlencode($publicCourseId) ?>"
+               class="inline-flex h-10 w-full items-center justify-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-4 text-sm font-semibold text-[#25292e] dark:text-slate-200 transition hover:bg-[#f8f7f5]">
+                <?= $cardContext === 'riwayat' ? (class_exists('Lang') ? _e('Lihat Riwayat') : 'Lihat Riwayat') : (class_exists('Lang') ? _e('Lihat Detail') : 'Lihat Detail') ?>
+            </a>
+            <?php endif; ?>
+        </div>
     </div>
 </article>
-

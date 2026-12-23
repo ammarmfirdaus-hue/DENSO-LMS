@@ -1,7 +1,5 @@
 const assert = require('node:assert/strict');
-const Module = require('node:module');
-const path = require('node:path');
-const test = require('node:test');
+const { test } = require('@jest/globals');
 
 let scenario;
 let createdJob = null;
@@ -38,28 +36,22 @@ const fakePool = {
   }
 };
 
-const originalLoad = Module._load;
-Module._load = function loadWithJobMocks(request, parent, isMain) {
-  if (request === '../config/database' && parent?.filename.endsWith(`${path.sep}routes${path.sep}jobs.js`)) {
-    return { sql: fakeSql, pool: fakePool };
-  }
-  if (request === '../middleware/auth' && parent?.filename.endsWith(`${path.sep}routes${path.sep}jobs.js`)) {
-    return {
-      authenticate: (_req, _res, next) => next(),
-      allowRoles: () => (_req, _res, next) => next(),
-      requirePermission: () => (_req, _res, next) => next()
-    };
-  }
-  if (request === '../services/admin-jobs' && parent?.filename.endsWith(`${path.sep}routes${path.sep}jobs.js`)) {
-    return { createJob: async job => { createdJob = job; return 700; }, stopJob() {}, resumeJob() {} };
-  }
-  if (request === '../services/student-auth' && parent?.filename.endsWith(`${path.sep}routes${path.sep}jobs.js`)) {
-    return { listStudentAccounts: async () => [] };
-  }
-  return originalLoad.call(this, request, parent, isMain);
-};
-const router = require('../../src/routes/jobs');
-Module._load = originalLoad;
+jest.mock('../../src/config/database', () => ({ sql: fakeSql, pool: fakePool }));
+jest.mock('../../src/middleware/auth', () => ({
+  authenticate: (_req, _res, next) => next(),
+  allowRoles: () => (_req, _res, next) => next(),
+  requirePermission: () => (_req, _res, next) => next()
+}));
+jest.mock('../../src/services/admin-jobs', () => ({
+  createJob: async (job) => { createdJob = job; return 700; },
+  stopJob() {},
+  resumeJob() {},
+  deleteJob() {},
+  clearCompletedJobs() {}
+}));
+jest.mock('../../src/services/student-auth', () => ({ listStudentAccounts: async () => [] }));
+const jobsRouter = require('../../src/routes/jobs');
+const router = jobsRouter;
 
 const streamHandler = router.stack.find(layer => layer.route?.path === '/:id/stream').route.stack.at(-1).handle;
 const createUsersHandler = router.stack.find(layer => layer.route?.path === '/users').route.stack.at(-1).handle;

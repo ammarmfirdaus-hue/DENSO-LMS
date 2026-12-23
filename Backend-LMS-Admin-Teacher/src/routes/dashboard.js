@@ -5,11 +5,13 @@ const { paginateCollection } = require('../middleware/pagination');
 const { getActivityFeed } = require('../services/activity-feed');
 const { getDashboardAnalytics } = require('../services/dashboard-analytics');
 const { encodePublicId } = require('../services/public-route-id');
-const { getStudentManagementPool } = require('../services/student-auth');
+const { attachSseHeartbeatAndExpiry } = require('../services/static-media');
+const { DEFAULT_LEARNER_STATS, loadCourseLearnerStatsMap } = require('../services/learner-stats');
 
 const router = express.Router();
 router.use(authenticate);
 
+// Returns per-menu unread/pending counters; each source fails independently so partial outages still return badges.
 router.get('/menu-badges', async (req, res, next) => {
   try {
     const role = req.user.role;
@@ -19,7 +21,7 @@ router.get('/menu-badges', async (req, res, next) => {
 
     const badges = {};
 
-    // 1. Notifikasi belum dibaca
+    // 1. Unread notifications
     try {
       const notifRes = await pool.request()
         .input('role', sql.VarChar(20), role)
@@ -38,7 +40,7 @@ router.get('/menu-badges', async (req, res, next) => {
       if (notifCount > 0) badges['notifications'] = notifCount > 99 ? '99+' : notifCount;
     } catch {}
 
-    // 2. Course menunggu persetujuan / review (Admin: pending_admin, Reviewer: pending_review)
+    // 2. Courses awaiting approval/review (Admin: pending_admin, Reviewer: pending_review)
     try {
       if (isAdmin) {
         const crsRes = await pool.request()
@@ -54,7 +56,7 @@ router.get('/menu-badges', async (req, res, next) => {
       }
     } catch {}
 
-    // 3. Persetujuan Course / Enrollment menunggu keputusan
+    // 3. Pending course enrollment requests
     try {
       const studentPool = getStudentManagementPool();
       if (studentPool) {
@@ -66,7 +68,7 @@ router.get('/menu-badges', async (req, res, next) => {
       }
     } catch {}
 
-    // 4. Pusat Bantuan (Chat belum terbaca dari student, khusus Admin)
+    // 4. Unread student support chat messages (Admin only)
     try {
       if (isAdmin) {
         const chatRes = await pool.request()
@@ -106,6 +108,7 @@ router.get('/summary', requirePermission('dashboard.view'), async (req, res, nex
   } catch (error) { next(error); }
 });
 
+// Lists accessible courses enriched with live enrollment progress counts from Student MySQL.
 router.get('/courses', requirePermission('courses.view'), async (_req, res, next) => {
   try {
     const isWideReader = _req.user.role !== 'teacher';
@@ -128,66 +131,13 @@ router.get('/courses', requirePermission('courses.view'), async (_req, res, next
         c.review_status, c.reviewer_npk, rev.fullname, c.reviewer_comment, c.admin_comment,
         c.reviewed_at, c.published_at, c.thumbnail_path, c.assigned_trainer_npk, trainer.fullname, c.status, c.created_at, c.updated_at
       ORDER BY c.created_at DESC, c.course_id DESC`);
-    let learnerStatsByCode = new Map();
-    try {
-      const courseCodes = result.recordset.map(c => c.course_code).filter(Boolean);
-      if (courseCodes.length > 0) {
-        const studentPool = getStudentManagementPool();
-        if (studentPool) {
-          const placeholders = courseCodes.map(() => '?').join(',');
-          const [statRows] = await studentPool.execute(
-            `SELECT c.course_code,
-                    COUNT(*) AS enrolled_students,
-                    SUM(CASE WHEN e.enrollment_status = 'completed' THEN 1 ELSE 0 END) AS completed_students,
-                    SUM(CASE
-                      WHEN e.enrollment_status = 'active' AND (
-                        COALESCE(e.progress, 0) > 0
-                        OR e.opened_at IS NOT NULL
-                        OR EXISTS (
-                          SELECT 1 FROM material_progress mp
-                          JOIN course_materials m ON m.material_id = mp.material_id AND m.is_active = 1
-                          JOIN course_sessions cs ON cs.session_id = m.session_id AND cs.status = 'active'
-                          WHERE cs.course_id = c.course_id AND mp.student_id = e.student_id
-                            AND mp.progress_status IN ('in_progress', 'completed')
-                        )
-                        OR EXISTS (
-                          SELECT 1 FROM course_quiz_attempts qa
-                          JOIN course_quizzes q ON q.quiz_id = qa.quiz_id
-                          WHERE q.course_id = c.course_id AND qa.student_id = e.student_id
-                        )
-                      ) THEN 1 ELSE 0 END) AS in_progress_students
-             FROM course_enrollments e
-             JOIN courses c ON c.course_id = e.course_id
-             JOIN student_accounts s ON s.student_id = e.student_id AND s.status = 'active'
-             WHERE e.enrollment_status IN ('active', 'completed')
-               AND c.course_code IN (${placeholders})
-             GROUP BY c.course_code`,
-            courseCodes
-          );
-          for (const r of statRows) {
-            const enrolled = Number(r.enrolled_students || 0);
-            const completed = Number(r.completed_students || 0);
-            const inProgress = Number(r.in_progress_students || 0);
-            learnerStatsByCode.set(String(r.course_code), {
-              enrolled_students: enrolled,
-              in_progress_students: inProgress,
-              completed_students: completed,
-              not_started_students: Math.max(0, enrolled - completed - inProgress)
-            });
-          }
-        }
-      }
-    } catch (statErr) {
-      console.error('Failed to load learner stats for dashboard/courses:', statErr.message);
-    }
+    const learnerStatsByCode = await loadCourseLearnerStatsMap(
+      result.recordset.map(c => c.course_code),
+      'dashboard/courses'
+    );
 
     const page = paginateCollection(_req, result.recordset.map(course => {
-      const st = learnerStatsByCode.get(String(course.course_code)) || {
-        enrolled_students: 0,
-        in_progress_students: 0,
-        completed_students: 0,
-        not_started_students: 0
-      };
+      const st = learnerStatsByCode.get(String(course.course_code)) || DEFAULT_LEARNER_STATS;
       return {
         ...course,
         ...st,
@@ -201,6 +151,7 @@ router.get('/courses', requirePermission('courses.view'), async (_req, res, next
 });
 
 const activeActivityStreams = new Map();
+// SSE feed polling getActivityFeed every 4s (max 5 concurrent streams per user, expires with JWT).
 router.get('/activity/events', requirePermission('activity.view'), async (req, res, next) => {
   const streamKey = `${req.user.role}:${req.user.sub}`;
   const current = activeActivityStreams.get(streamKey) || 0;
@@ -233,23 +184,10 @@ router.get('/activity/events', requirePermission('activity.view'), async (req, r
       } finally { checking = false; }
     };
     const pollTimer = setInterval(poll, 4000);
-    const heartbeat = setInterval(() => {
-      if (req.user?.exp && Date.now() >= Number(req.user.exp) * 1000) {
-        res.end();
-        return;
-      }
-      res.write(': keep-alive\n\n');
-    }, 25000);
-    const rawRemainingMs = ((Number(req.user.exp) || Math.floor(Date.now() / 1000) + 8 * 60 * 60) * 1000) - Date.now();
-    const remainingSessionMs = Math.min(2_147_483_647, Math.max(1000, rawRemainingMs));
-    const expiry = setTimeout(() => res.end(), remainingSessionMs);
-    res.on('close', () => {
-      clearInterval(pollTimer);
-      clearInterval(heartbeat);
-      clearTimeout(expiry);
-      const nextCount = Math.max(0, (activeActivityStreams.get(streamKey) || 1) - 1);
-      if (nextCount) activeActivityStreams.set(streamKey, nextCount);
-      else activeActivityStreams.delete(streamKey);
+    attachSseHeartbeatAndExpiry(req, res, {
+      streamKey,
+      activeStreams: activeActivityStreams,
+      onClose: () => clearInterval(pollTimer)
     });
   } catch (error) { next(error); }
 });

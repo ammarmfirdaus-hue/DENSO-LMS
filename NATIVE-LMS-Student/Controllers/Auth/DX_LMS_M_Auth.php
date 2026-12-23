@@ -2,20 +2,30 @@
 require_once __DIR__ . '/../../includes/Database.php';
 require_once __DIR__ . '/../../includes/Security.php';
 
+// Handles student login, SSO cookie hydration, teacher-mode return, and CSRF-protected logout.
 class DX_LMS_M_Auth extends DX_LMS_M_Controller
 {
+    // Renders the student login page, redirecting active student sessions straight to the dashboard.
     public function login(): void
     {
         startAppSession();
+        // After an explicit logout redirect, never auto-rehydrate from any lingering cookie.
+        if (($_GET['logged_out'] ?? '') === '1') {
+            destroyStudentSessionAndCookies();
+            $this->view('DX_LMS_M_Auth_Login', ['csrf_token' => csrfToken()]);
+            return;
+        }
         if (!empty($_SESSION['student_id'])) {
-            header('Location: ' . APP_BASE_PATH . '/?route=/student', true, 303);
-            exit;
+            $claims = verifySsoToken(readStudentSsoToken());
+            if ($claims && ($claims['role'] ?? '') === 'student' && isSsoStudentIdentityActive($claims)) {
+                redirectTo(APP_BASE_PATH . '/?route=/student', 303);
+            }
+            destroyStudentSessionAndCookies();
         }
         $claims = verifySsoToken(readStudentSsoToken());
         if ($claims && ($claims['role'] ?? '') === 'student' && isSsoStudentIdentityActive($claims)) {
-            createStudentSession($claims, true);
-            header('Location: ' . APP_BASE_PATH . '/?route=/student', true, 303);
-            exit;
+            createStudentSession($claims, !empty($claims['remember_me']));
+            redirectTo(APP_BASE_PATH . '/?route=/student', 303);
         }
         // Admin/Teacher sessions on port 5173 share the 127.0.0.1 host cookie in dev;
         // never redirect /?route=/login away from the Student login page for those roles.
@@ -23,6 +33,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         $this->view('DX_LMS_M_Auth_Login', ['csrf_token' => csrfToken()]);
     }
 
+    // Authenticates credentials against the backend SSO API with per-IP+account DB rate limiting.
     public function processLogin(): void
     {
         startAppSession();
@@ -33,8 +44,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         $npkInput = $_POST['npk'] ?? '';
         $passwordInput = $_POST['password'] ?? '';
         if (!is_string($npkInput) || !is_string($passwordInput)) {
-            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=invalid', true, 303);
-            exit;
+            redirectTo(APP_BASE_PATH . '/?route=/login&error=invalid', 303);
         }
         $npk = trim($npkInput);
         $password = $passwordInput;
@@ -42,8 +52,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         // Bcrypt rejects NUL bytes; reject them before either password_hash() or
         // password_verify() can receive attacker-controlled input.
         if ($npk === '' || strlen($npk) > 254 || $password === '' || strlen($password) > 200 || str_contains($password, "\0")) {
-            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=invalid', true, 303);
-            exit;
+            redirectTo(APP_BASE_PATH . '/?route=/login&error=invalid', 303);
         }
         $pdo = db();
         $ipAndAccount = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown') . "\0" . strtolower($npk);
@@ -55,8 +64,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         $rateState = $rate->fetch();
         if ($rateState && $rateState['locked_until'] && strtotime($rateState['locked_until'] . ' UTC') > time()) {
             $pdo->commit();
-            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=rate', true, 303);
-            exit;
+            redirectTo(APP_BASE_PATH . '/?route=/login&error=rate', 303);
         }
         $pdo->commit();
         $requestBody = json_encode(['npk' => $npk, 'password' => $password, 'rememberMe' => $rememberMe], JSON_THROW_ON_ERROR);
@@ -82,8 +90,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         // An unavailable API is a service error, not a bad password. Do not
         // consume the student's login attempts while the backend is offline.
         if (!is_string($responseBody) || !is_array($response) || ($upstreamStatus ?? 0) === 0 || ($upstreamStatus ?? 0) >= 500) {
-            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=sso', true, 303);
-            exit;
+            redirectTo(APP_BASE_PATH . '/?route=/login&error=sso', 303);
         }
         $claims = $ssoToken !== '' ? verifySsoToken($ssoToken) : null;
         if (!$claims || ($claims['role'] ?? '') !== 'student' || (int) ($claims['student_id'] ?? 0) < 1
@@ -91,13 +98,60 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             if (($response['error']['code'] ?? '') === 'INVALID_CREDENTIALS') {
                 $pdo->prepare("UPDATE login_rate_limits SET attempts=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,1,attempts+1),window_started_at=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,UTC_TIMESTAMP(),window_started_at),locked_until=IF(attempts+1>=8,UTC_TIMESTAMP() + INTERVAL 15 MINUTE,NULL) WHERE ip_hash=:ip")
                     ->execute(['ip' => $ipHash]);
-                header('Location: ' . APP_BASE_PATH . '/?route=/login&error=1', true, 303);
-                exit;
+                redirectTo(APP_BASE_PATH . '/?route=/login&error=1', 303);
             }
-            header('Location: ' . APP_BASE_PATH . '/?route=/login&error=sso', true, 303);
-            exit;
+            redirectTo(APP_BASE_PATH . '/?route=/login&error=sso', 303);
         }
         $pdo->prepare('UPDATE login_rate_limits SET attempts=0,locked_until=NULL,window_started_at=UTC_TIMESTAMP() WHERE ip_hash=:ip')->execute(['ip' => $ipHash]);
+
+        // Enforce active 2FA gate ('webauthn' fingerprint OR 'email_otp') mutually exclusively.
+        $twoFaMethod = 'none';
+        $otpError = '';
+        try {
+            $tfStmt = $pdo->prepare(
+                'SELECT sa.student_id, sa.npk, sa.fullname, sa.email, sa.two_factor_enabled, sa.two_factor_method,
+                        sa.two_factor_failed_attempts, sa.two_factor_lockout_level, sa.two_factor_locked_until,
+                        (SELECT COUNT(*) FROM student_webauthn_credentials c WHERE c.student_id = sa.student_id) AS cred_count
+                 FROM student_accounts sa WHERE sa.student_id = :id LIMIT 1'
+            );
+            $tfStmt->execute(['id' => (int) $claims['student_id']]);
+            $tfRow = $tfStmt->fetch();
+            if ($tfRow && !empty($tfRow['two_factor_enabled'])) {
+                $configured = (string) ($tfRow['two_factor_method'] ?? 'none');
+                if ($configured === 'email_otp' && filter_var((string) ($tfRow['email'] ?? ''), FILTER_VALIDATE_EMAIL)) {
+                    $twoFaMethod = 'email_otp';
+                    require_once __DIR__ . '/../../includes/EmailOtp2FA.php';
+                    require_once __DIR__ . '/../../includes/WebAuthn.php';
+                    $lock = DlsWebAuthn::getLockoutState($tfRow);
+                    if (!$lock['locked'] && DlsEmailOtp2FA::resendRemainingSeconds($pdo, (int) $tfRow['student_id'], 'login') === 0) {
+                        try {
+                            DlsEmailOtp2FA::issueAndSend($pdo, $tfRow, 'login');
+                        } catch (Throwable $mailErr) {
+                            $otpError = $mailErr->getMessage();
+                        }
+                    }
+                } elseif ($configured === 'webauthn' && (int) ($tfRow['cred_count'] ?? 0) > 0) {
+                    $twoFaMethod = 'webauthn';
+                }
+            }
+        } catch (Throwable $e) {
+            $twoFaMethod = 'none';
+        }
+
+        if ($twoFaMethod !== 'none') {
+            session_regenerate_id(true);
+            $_SESSION['pending_2fa'] = [
+                'claims' => $claims,
+                'sso_token' => $ssoToken,
+                'remember_me' => $rememberMe,
+                'method' => $twoFaMethod,
+                'otp_error' => $otpError,
+                'created_at' => time(),
+            ];
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            redirectTo(APP_BASE_PATH . '/?route=/auth/2fa', 303);
+        }
+
         setSsoBrowserCookie($ssoToken, $rememberMe);
         createStudentSession($claims, $rememberMe);
         if ($rememberMe && session_id() !== '') {
@@ -109,10 +163,10 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
                 'samesite' => 'Lax',
             ]);
         }
-        header('Location: ' . APP_BASE_PATH . '/?route=/student', true, 303);
-        exit;
+        redirectTo(APP_BASE_PATH . '/?route=/student', 303);
     }
 
+    // Exchanges a teacher-preview student cookie back for a teacher SSO cookie and redirects to the Teacher portal.
     public function teacherMode(): void
     {
         startAppSession();
@@ -174,16 +228,21 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
         }
         session_destroy();
-        header('Location: ' . SSO_FRONTEND_URL, true, 303);
-        exit;
+        redirectTo(SSO_FRONTEND_URL, 303);
     }
 
+    // Shows a confirmation form on GET and clears the student session + cookie on verified POST.
     public function logout(): void
     {
         startAppSession();
         if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-            // Opening the logout URL directly should offer a CSRF-protected
-            // confirmation form; a GET request must never end the session.
+            // If already logged out, send straight to login instead of showing a stale confirm screen.
+            if (empty($_SESSION['student_id']) && readStudentSsoToken() === '') {
+                destroyStudentSessionAndCookies();
+                redirectTo(APP_BASE_PATH . '/?route=/login&logged_out=1', 303);
+            }
+            // Opening the logout URL directly offers a CSRF-protected confirmation form;
+            // a GET request must never end an active session.
             $this->view('DX_LMS_M_Auth_Logout_Confirm', ['csrf_token' => csrfToken()]);
             return;
         }
@@ -192,21 +251,14 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             http_response_code(405);
             exit('Metode permintaan tidak didukung.');
         }
-        if (!verifyCsrf()) {
+        // Idempotent logout: if the PHP session has already expired, clean cookies and return to login
+        // instead of stranding the user on a 403 CSRF error page.
+        if (!empty($_SESSION['student_id']) && !verifyCsrf()) {
             http_response_code(403);
             exit('Sesi formulir tidak valid atau kedaluwarsa. Muat ulang halaman lalu coba kembali.');
         }
-        $_SESSION = [];
-        $ssoClaims = verifySsoToken((string) ($_COOKIE[SSO_COOKIE_NAME] ?? ''));
-        if (!$ssoClaims || ($ssoClaims['role'] ?? '') === 'student') {
-            clearSsoBrowserCookie();
-        }
-        if (ini_get('session.use_cookies')) {
-            $params = session_get_cookie_params();
-            setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
-        }
-        session_destroy();
-        header('Location: ' . APP_BASE_PATH . '/?route=/login&logged_out=1', true, 303);
-        exit;
+        // Always revoke the student-scoped SSO cookie (even when Admin/Teacher shares 127.0.0.1).
+        destroyStudentSessionAndCookies();
+        redirectTo(APP_BASE_PATH . '/?route=/login&logged_out=1', 303);
     }
 }

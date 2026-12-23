@@ -5,6 +5,7 @@ const extensionsByMime = new Map([
   ['image/webp', '.webp']
 ]);
 
+// Validates MIME type and magic bytes for forum/avatar image uploads (JPG, PNG, GIF, WebP).
 function parseForumImageBuffer(mimeType, buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) return null;
   const mime = String(mimeType || '').toLowerCase();

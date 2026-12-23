@@ -19,6 +19,7 @@ const allowedExtensions = new Set([
 
 const officeExtensions = new Set(['.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.odt', '.ods', '.odp']);
 
+// Verifies the file's leading magic bytes match its declared extension to block spoofed uploads.
 async function hasExpectedFileSignature(filePath, extension) {
   const handle = await fs.promises.open(filePath, 'r');
   try {
@@ -47,6 +48,7 @@ async function hasExpectedFileSignature(filePath, extension) {
   }
 }
 
+// Stores uploaded files under UUID filenames to prevent path traversal and name collisions.
 const storage = multer.diskStorage({
   destination: (_req, _file, callback) => callback(null, uploadDirectory),
   filename: (_req, file, callback) => {

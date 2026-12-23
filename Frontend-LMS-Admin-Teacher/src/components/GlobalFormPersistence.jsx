@@ -21,6 +21,7 @@ function isEditDialogElement(dialog) {
   return false;
 }
 
+// One-time cleanup of legacy persistence prefixes that used broader scoping rules.
 try {
   if (typeof window !== 'undefined' && window.localStorage) {
     const keysToDelete = [];
@@ -41,6 +42,8 @@ try {
   }
 } catch {}
 
+// Opt-in filter: only persists inputs inside [data-persist-form="true"] or [data-persist-scope],
+// excluding edit dialogs, search boxes, passwords, files, and TinyMCE internals.
 function isExcludedElement(el) {
   if (!el || !el.tagName) return true;
   if (typeof window !== 'undefined' && window.location.pathname === '/login') return true;
@@ -54,7 +57,7 @@ function isExcludedElement(el) {
   ) {
     return true;
   }
-  // Simpan input secara selektif hanya pada form tambah/compose/forum/penilaian yang ditandai opt-in.
+  // Persist inputs only inside explicitly opted-in create/compose/forum/grading forms.
   if (!el.closest('[data-persist-form="true"], [data-persist-scope]')) {
     return true;
   }
@@ -74,6 +77,7 @@ function isExcludedElement(el) {
   return false;
 }
 
+// Builds a storage scope from data-persist-scope or route + entity query params (+ modal title).
 function getScopeKey(el, location) {
   const customScope = el.closest('[data-persist-scope]')?.getAttribute('data-persist-scope');
   if (customScope) return `custom:${customScope}`;
@@ -146,6 +150,7 @@ function removeStoredEntry(storageKey) {
   }
 }
 
+// Restores saved values through native prototype setters so React state stays in sync.
 function setNativeControlValue(el, nextValue, isCheck, nextChecked) {
   const tag = el.tagName.toUpperCase();
   if (isCheck) {
@@ -206,6 +211,7 @@ function restoreElement(el, location) {
   }
 }
 
+// Clears persisted draft entries for every field inside the given form/container element.
 export function clearFormPersistence(container) {
   if (!container || typeof container.querySelectorAll !== 'function') return;
   const loc = window.location;
@@ -216,11 +222,7 @@ export function clearFormPersistence(container) {
   });
 }
 
-/**
- * Komponen global di Portal Admin/Teacher yang menyimpan perubahan input, filter,
- * textarea, dan select pengguna ke localStorage secara otomatis serta memulihkannya
- * saat halaman di-refresh atau berpindah halaman.
- */
+// Global listener that persists and restores opted-in form drafts in localStorage (7-day TTL).
 export default function GlobalFormPersistence() {
   const location = useLocation();
 

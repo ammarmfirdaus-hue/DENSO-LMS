@@ -1,11 +1,13 @@
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = rateLimit;
 
+// Normalizes the client IP (including IPv6 subnets) for rate-limit bucketing.
 function clientIpKey(req) {
   const rawIp = req.ip || req.socket?.remoteAddress || '127.0.0.1';
   return typeof ipKeyGenerator === 'function' ? ipKeyGenerator(rawIp) : rawIp;
 }
 
+// Creates an express-rate-limit middleware with draft-8 headers and a uniform JSON error payload.
 function buildLimiter({ windowMs, limit, message, keyGenerator, skip }) {
   return rateLimit({
     windowMs,

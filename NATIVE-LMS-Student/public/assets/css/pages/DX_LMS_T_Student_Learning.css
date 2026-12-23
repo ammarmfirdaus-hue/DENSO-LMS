@@ -1,0 +1,383 @@
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+
+@media (min-width: 1024px) {
+    .content-scroll::-webkit-scrollbar { width: 7px; }
+    .content-scroll::-webkit-scrollbar-track { background: transparent; }
+    .content-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+    .content-scroll::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.7); }
+}
+
+.fade-in { animation: fadeIn 0.35s ease-out forwards; }
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.tinymce-content { font-size: 15.5px; line-height: 1.78; color: #334155; }
+.dark .tinymce-content { color: #cbd5e1; }
+.tinymce-content h1, .tinymce-content h2, .tinymce-content h3 { font-weight: 700; color: #0f172a; margin: 1.25em 0 0.5em; line-height: 1.3; }
+.dark .tinymce-content h1, .dark .tinymce-content h2, .dark .tinymce-content h3 { color: #f8fafc; }
+.tinymce-content h1 { font-size: 1.65rem; }
+.tinymce-content h2 { font-size: 1.35rem; }
+.tinymce-content h3 { font-size: 1.125rem; }
+.tinymce-content p { margin: 0.75em 0; }
+.tinymce-content ul, .tinymce-content ol { padding-left: 1.5rem; margin: 0.75em 0; }
+.tinymce-content ul { list-style-type: disc; }
+.tinymce-content ol { list-style-type: decimal; }
+.tinymce-content li { margin: 0.3em 0; }
+.tinymce-content a { color: #d71920; text-decoration: underline; }
+.tinymce-content strong, .tinymce-content b { font-weight: 700; }
+.tinymce-content blockquote { border-left: 4px solid #d71920; padding: 0.5rem 1rem; background: #fff1f2; border-radius: 0 0.5rem 0.5rem 0; color: #475569; font-style: italic; margin: 1em 0; }
+.dark .tinymce-content blockquote { background: rgba(127, 29, 29, 0.25); color: #e2e8f0; }
+.tinymce-content table { display: block; border-collapse: collapse; width: max-content; min-width: 100%; max-width: 100%; overflow-x: auto; margin: 1em 0; font-size: 0.9em; }
+.tinymce-content td, .tinymce-content th { border: 1px solid #e2e8f0; padding: 8px 12px; }
+.dark .tinymce-content td, .dark .tinymce-content th { border-color: #2e2e2e; }
+.tinymce-content th { background: #f8fafc; font-weight: 600; }
+.dark .tinymce-content th { background: #242424; }
+.tinymce-content img { max-width: 100%; border-radius: 0.75rem; margin: 0.75rem auto; }
+.tinymce-content pre, .tinymce-content code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 0.88em; }
+.dark .tinymce-content pre, .dark .tinymce-content code { background: #242424; color: #ededed; }
+
+/* Override overflow-x:hidden with clip + disable fade transform so sticky/fixed stay locked */
+html, body {
+    overflow-x: clip !important;
+}
+/* Learning view is a focused workspace: keep navigation from covering material. */
+body.dls-learning-focus #bottomNavBar,
+body.dls-learning-focus #dlsSidebarEdgeZone,
+body.dls-learning-focus #dlsSidebarShowBtn {
+    display: none !important;
+}
+.dls-main > .learning-shell-inner {
+    animation: none !important;
+    transform: none !important;
+}
+#learningProgressBar.dls-learning-progress-track {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    z-index: 9999 !important;
+    pointer-events: none;
+}
+body.dls-learning-focus #topAppBar {
+    display: block !important;
+    position: fixed !important;
+    inset: 0 0 auto 0 !important;
+    width: 100% !important;
+    z-index: 10020 !important;
+}
+body.dls-learning-focus #topAppBar .dls-app-header-inner {
+    width: 100% !important;
+    max-width: none !important;
+}
+#classroomHeaderWrap {
+    position: relative !important;
+    z-index: 100 !important;
+    align-self: stretch;
+}
+#classroomHeaderWrap.dls-learning-header-fixed {
+    position: fixed !important;
+    z-index: 100 !important;
+    margin: 0 !important;
+}
+.dls-learning-header-spacer { display: block; width: 100%; pointer-events: none; }
+#curriculumBackdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10030;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+}
+#curriculumBackdrop[data-open="true"] { display: block; }
+@media (min-width: 1024px) {
+    body.dls-learning-focus #learningScrollMain { padding-top: 84px !important; }
+    body.dls-learning-focus #topAppBar .dls-app-header-inner { padding-inline: 28px !important; }
+    #classroomHeaderWrap {
+        position: relative !important;
+        top: auto !important;
+    }
+    #toggleCurriculumBtn,
+    #closeCurriculumBtn {
+        display: none !important;
+    }
+    /* This focused page hides the sidebar, so its desktop rail offset must also go. */
+    body.dls-learning-focus #learningScrollMain.dls-main {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding-left: 24px !important;
+        padding-right: 24px !important;
+    }
+    body.dls-learning-focus #learningShellInner {
+        max-width: 1440px;
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    #curriculumBackdrop[data-open="true"] { display: none !important; }
+}
+
+a.dls-solid-red-btn,
+a.dls-solid-red-btn span,
+a.dls-solid-red-btn:hover {
+    color: #ffffff !important;
+}
+
+/* Curriculum Drawer: bottom-sheet on mobile, anchored dropdown on desktop */
+#curriculumDropdown {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom, 12px));
+    top: auto;
+    width: auto;
+    max-width: none;
+    max-height: 78dvh;
+    z-index: 10040;
+    display: none;
+    flex-direction: column;
+    border-radius: 16px;
+    border: 1px solid var(--se-border, #e2dfda);
+    background: var(--se-surface, #ffffff);
+    color: var(--se-ink, #25292e);
+    box-shadow: 0 24px 56px -12px rgba(15, 23, 42, 0.28);
+    overflow: hidden;
+}
+@media (min-width: 1024px) {
+    #curriculumDropdown {
+        display: flex !important;
+        position: relative !important;
+        top: auto !important;
+        right: auto !important;
+        left: auto !important;
+        bottom: auto !important;
+        width: 100% !important;
+        max-width: none !important;
+        max-height: calc(100vh - 110px) !important;
+        border-radius: 14px !important;
+        box-shadow: none !important;
+        z-index: 10 !important;
+        animation: none !important;
+    }
+}
+#curriculumDropdown[data-open="true"] {
+    display: flex;
+    animation: dls-curr-drop 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+html.dark #curriculumDropdown {
+    border-color: var(--se-border, #2e2e2e);
+    background: var(--se-surface, #1a1a1a);
+    color: var(--se-ink, #ededed);
+    box-shadow: 0 28px 60px -12px rgba(0, 0, 0, 0.65);
+}
+#curriculumDropdown .curriculum-scroll-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+#curriculumDropdown .curriculum-search-wrap {
+    position: relative;
+}
+#curriculumDropdown .curriculum-search-wrap input:focus {
+    border-color: #d71920;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(215, 25, 32, 0.14);
+}
+#curriculumDropdown details > summary::-webkit-details-marker {
+    display: none;
+}
+#curriculumDropdown .curriculum-item-active {
+    background: #fff1f2;
+    border-left: 3px solid #d71920;
+    color: #d71920;
+}
+html.dark #curriculumDropdown .curriculum-item-active {
+    background: rgba(215, 25, 32, 0.16);
+    border-left-color: #ff5f63;
+    color: #ff5f63;
+}
+#toggleCurriculumBtn[aria-expanded="true"] {
+    border-color: rgba(215, 25, 32, 0.45);
+    color: #d71920;
+    background: #fff5f5;
+}
+html.dark #toggleCurriculumBtn[aria-expanded="true"] {
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fca5a5;
+    background: rgba(127, 29, 29, 0.3);
+}
+#toggleCurriculumBtn[aria-expanded="true"] #toggleCurriculumChevron {
+    transform: rotate(180deg);
+}
+@keyframes dls-curr-drop {
+    from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #curriculumDropdown[data-open="true"] { animation: none; }
+}
+.dls-video-modal-open {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 10050 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    aspect-ratio: auto !important;
+    border-radius: 0 !important;
+    background: #020617 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) !important;
+}
+.dls-video-modal-open .dls-video-stage {
+    width: 100% !important;
+    max-width: 100vw !important;
+    height: auto !important;
+    max-height: 100dvh !important;
+    aspect-ratio: 16 / 9 !important;
+}
+.dls-learning-focus [data-dls-video-fs],
+.dls-learning-focus [data-dls-video-restart] {
+    display: inline-flex !important;
+    position: absolute !important;
+    bottom: auto !important;
+    z-index: 100 !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    align-items: center;
+    justify-content: center;
+    width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    min-width: 34px !important;
+    padding: 0;
+    border: 1px solid rgba(255,255,255,.95);
+    border-radius: 9px;
+    background: rgba(255,255,255,.96);
+    color: #d71920;
+    box-shadow: 0 2px 7px rgba(15,23,42,.28);
+    backdrop-filter: blur(6px);
+}
+.dls-learning-focus [data-dls-video-fs] { top: 12px !important; right: 12px !important; left: auto !important; }
+.dls-learning-focus [data-dls-video-restart] { top: 12px !important; right: 54px !important; left: auto !important; }
+.dls-learning-focus [data-dls-video-fs-label] {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+.dls-learning-focus [data-dls-video-fs-icon] { font-size: 18px !important; }
+.dls-learning-back {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+    background: #fff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color .16s ease, background .16s ease, border-color .16s ease, transform .16s ease;
+}
+.dls-learning-back:hover {
+    border-color: #FECACA;
+    background: #fff5f5;
+    color: #d71920;
+    transform: translateX(-1px);
+}
+.dls-learning-back .material-symbols-outlined { font-size: 19px; }
+.dls-learning-back-label { display: none; }
+html.dark .dls-learning-back { border-color: #2e2e2e; background: #1a1a1a; color: #ededed; }
+html.dark .dls-learning-back:hover { border-color: #7f1d1d; background: #1f1720; color: #fca5a5; }
+@media (min-width: 1024px) {
+    .dls-learning-back { min-height: 40px; padding: 0 13px; }
+    .dls-learning-back-label { display: inline; }
+}
+.dls-learning-focus [data-dls-video-fs]:hover,
+.dls-learning-focus [data-dls-video-fs]:focus-visible {
+    background: #fff;
+    color: #b9141b;
+    box-shadow: 0 4px 14px rgba(15,23,42,.4);
+    outline: 2px solid rgba(220,38,38,.65);
+    outline-offset: 2px;
+}
+.dls-learning-focus [data-dls-embed-icon-wrap],
+.dls-learning-focus [data-dls-video-center-play] > span {
+    display: inline-flex !important;
+    width: 58px !important;
+    height: 58px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 2px solid rgba(255,255,255,.95) !important;
+    border-radius: 50% !important;
+    background: #d71920 !important;
+    color: #fff !important;
+    box-shadow: 0 5px 18px rgba(0,0,0,.35) !important;
+    transition: transform .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.dls-learning-focus [data-dls-embed-toggle]:hover [data-dls-embed-icon-wrap],
+.dls-learning-focus [data-dls-video-center-play]:hover > span {
+    transform: scale(1.06);
+    background: #b9141b !important;
+    box-shadow: 0 7px 22px rgba(0,0,0,.42) !important;
+}
+.dls-learning-focus [data-dls-embed-icon],
+.dls-learning-focus [data-dls-video-center-play] .material-symbols-outlined {
+    color: #fff !important;
+}
+.dls-learning-focus [data-dls-embed-toggle] {
+    background: transparent !important;
+}
+.dls-learning-focus [data-dls-video-toggle] {
+    min-height: 36px;
+    padding: 6px 11px !important;
+    border: 1px solid rgba(255,255,255,.9) !important;
+    border-radius: 10px !important;
+    background: #d71920 !important;
+    color: #fff !important;
+    box-shadow: 0 3px 10px rgba(0,0,0,.28) !important;
+    font-weight: 700 !important;
+}
+.dls-learning-focus [data-dls-video-toggle]:hover,
+.dls-learning-focus [data-dls-video-toggle]:focus-visible {
+    background: #b9141b !important;
+    outline: 2px solid rgba(255,255,255,.85);
+    outline-offset: 2px;
+}
+.dls-learning-focus [data-dls-video-toggle] .material-symbols-outlined { color: #fff !important; }
+.dls-learning-focus [data-dls-video-restart] { cursor: pointer; }
+.dls-learning-focus [data-dls-video-restart]:hover,
+.dls-learning-focus [data-dls-video-restart]:focus-visible {
+    background: #fff !important;
+    color: #b9141b !important;
+    outline: 2px solid rgba(220,38,38,.65);
+    outline-offset: 2px;
+}
+.dls-learning-focus [data-dls-video-restart] .material-symbols-outlined { font-size: 18px !important; }
+@media (max-width: 640px) {
+    .dls-learning-focus #learningScrollMain { padding-bottom: max(20px, env(safe-area-inset-bottom)) !important; }
+    .dls-learning-focus #learningShellInner { padding-left: 12px; padding-right: 12px; gap: 14px; }
+    .dls-learning-focus #classroomStickyHeader { align-items: stretch; padding: 12px; }
+    .dls-learning-focus #classroomStickyHeader > div { width: 100%; justify-content: space-between; }
+    .dls-learning-focus [data-dls-video-fs],
+    .dls-learning-focus [data-dls-video-restart] { width: 34px !important; height: 34px !important; min-height: 34px !important; min-width: 34px !important; }
+    .dls-learning-focus [data-dls-video-fs-icon] { font-size: 17px !important; }
+}
+

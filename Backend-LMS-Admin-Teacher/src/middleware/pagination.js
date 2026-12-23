@@ -2,6 +2,7 @@ const MAX_PAGE_SIZE = 100;
 const MAX_LIMIT = 500;
 const MAX_PAGE = 1_000_000;
 
+// Strictly parses a base-10 positive integer query value within [1, max].
 function parsePositiveInteger(value, name, max) {
   if (typeof value !== 'string' || !/^\d+$/.test(value)) return { error: `${name} harus berupa bilangan bulat positif.` };
   const number = Number(value);
@@ -9,6 +10,7 @@ function parsePositiveInteger(value, name, max) {
   return { value: number };
 }
 
+// Opt-in pagination parser; leaves req.pagination.enabled=false when neither page nor limit is provided.
 function paginationMiddleware(req, res, next) {
   const hasPage = Object.hasOwn(req.query, 'page');
   const hasLimit = Object.hasOwn(req.query, 'limit');
@@ -25,6 +27,7 @@ function paginationMiddleware(req, res, next) {
   return next();
 }
 
+// Slices an in-memory array for the active page, clamping out-of-range page numbers to the last page.
 function paginateCollection(req, rows) {
   const safeRows = Array.isArray(rows) ? rows : [];
   if (!req?.pagination?.enabled) return { data: safeRows, pagination: null };

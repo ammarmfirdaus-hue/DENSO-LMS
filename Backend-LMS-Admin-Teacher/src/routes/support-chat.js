@@ -1,7 +1,6 @@
 const express = require('express');
 const { z } = require('zod');
 const { sql, pool } = require('../config/database');
-const env = require('../config/env');
 const { authenticate } = require('../middleware/auth');
 const { getStudentIdentity } = require('../services/student-auth');
 const { supportChatEvents, publishSupportChatEvent } = require('../services/support-chat-events');
@@ -31,15 +30,11 @@ function isStudent(req) {
   return roleOf(req) === 'student' && Number(req.user?.student_id) > 0;
 }
 
-const { isAllowedOrigin } = require('../middleware/trusted-origin');
+const { createTrustedOriginGuard } = require('../middleware/trusted-origin');
 
-function trustedWriteOrigin(req, res, next) {
-  if (!isAllowedOrigin(req, [env.FRONTEND_ORIGIN, env.STUDENT_APP_URL])) {
-    return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan chat ditolak.' } });
-  }
-  return next();
-}
+const trustedWriteOrigin = createTrustedOriginGuard('Permintaan chat ditolak.');
 
+// Strips ASCII control characters from chat text and trims to 1,000 chars.
 function sanitizeMessageText(raw) {
   return String(raw || '')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
@@ -47,6 +42,7 @@ function sanitizeMessageText(raw) {
     .slice(0, 1000);
 }
 
+// Returns admins seen within PRESENCE_TTL_SECONDS, cached for 5s to keep polling/ready events cheap.
 async function getAdminPresence(forceFresh = false) {
   const now = Date.now();
   if (!forceFresh && presenceCache.expiresAt > now) {
@@ -83,6 +79,7 @@ router.get('/presence', async (_req, res, next) => {
   }
 });
 
+// Updates the acting admin's heartbeat timestamp and broadcasts presence changes when online state flips.
 router.post('/heartbeat', trustedWriteOrigin, async (req, res, next) => {
   try {
     if (!isAdmin(req)) {
@@ -115,6 +112,7 @@ router.post('/heartbeat', trustedWriteOrigin, async (req, res, next) => {
   }
 });
 
+// Lists one summary row per student conversation with unread count, ordered by unread then recency.
 router.get('/conversations', async (req, res, next) => {
   try {
     if (!isAdmin(req)) {
@@ -305,6 +303,7 @@ router.delete('/conversations/:studentId', trustedWriteOrigin, async (req, res, 
   }
 });
 
+// Streams live presence, message, and cleared events over SSE (max 3 concurrent streams per user).
 router.get('/stream', async (req, res) => {
   if (!isStudent(req) && !isAdmin(req)) {
     return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Akses stream ditolak.' } });

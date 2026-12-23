@@ -3,7 +3,6 @@ const path = require('node:path');
 const express = require('express');
 const { z } = require('zod');
 const { sql, pool } = require('../config/database');
-const env = require('../config/env');
 const { authenticate, allowRoles } = require('../middleware/auth');
 const { paginateCollection } = require('../middleware/pagination');
 const { materialUpload, uploadDirectory, hasExpectedFileSignature } = require('../middleware/material-upload');
@@ -11,6 +10,7 @@ const { uploadLimiter } = require('../middleware/rate-limit');
 const { publishNotificationEvent } = require('../services/notification-events');
 const { getStudentManagementPool } = require('../services/student-auth');
 const { convertDiskImageToWebP } = require('../services/image-converter');
+const { checkStudentCompletionEligibility, buildEligibleStudentsList } = require('./certificates-eligibility');
 
 const router = express.Router();
 router.use(authenticate);
@@ -34,29 +34,48 @@ function cleanFile(file) {
   if (file?.path) fs.promises.unlink(file.path).catch(() => {});
 }
 
+// Resolves a stored basename inside uploadDirectory, rejecting any path traversal attempts.
 function fileOnDisk(filePath) {
   if (!filePath || path.basename(filePath) !== filePath) return null;
   const resolved = path.resolve(uploadDirectory, filePath);
   return resolved.startsWith(`${uploadDirectory}${path.sep}`) ? resolved : null;
 }
 
-const { isAllowedOrigin } = require('../middleware/trusted-origin');
+const { createTrustedOriginGuard } = require('../middleware/trusted-origin');
 
-function trustedWriteOrigin(req, res, next) {
-  if (!isAllowedOrigin(req, [env.FRONTEND_ORIGIN, env.STUDENT_APP_URL])) {
-    return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Asal permintaan tidak dipercaya.' } });
-  }
-  return next();
-}
+const trustedWriteOrigin = createTrustedOriginGuard('Asal permintaan tidak dipercaya.');
 
+// Strips characters unsafe for Content-Disposition filenames and caps length at 180 chars.
 function sanitizeFilename(name) {
   return String(name || 'dokumen')
     .replace(/[^\w.\-() ]+/g, '_')
     .slice(0, 180) || 'dokumen';
 }
 
-router.get('/students', allowRoles('admin', 'teacher'), async (_req, res, next) => {
+router.get('/eligible-students', allowRoles('admin', 'teacher'), async (req, res, next) => {
   try {
+    const items = await buildEligibleStudentsList({
+      role: req.user?.role,
+      actorNpk: req.user?.sub,
+      search: req.query.search,
+      statusFilter: String(req.query.status || 'all')
+    });
+    return res.json({ items, data: items });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/students', allowRoles('admin', 'teacher'), async (req, res, next) => {
+  try {
+    if (String(req.query.completed_only || '') === '1') {
+      const items = await buildEligibleStudentsList({
+        role: req.user?.role,
+        actorNpk: req.user?.sub,
+        search: req.query.search
+      });
+      return res.json({ items, data: items });
+    }
     const studentPool = getStudentManagementPool();
     const [rows] = await studentPool.query(`
       SELECT student_id, npk AS employee_npk, fullname, email, status
@@ -82,42 +101,49 @@ router.get('/', allowRoles('admin', 'teacher', 'student'), async (req, res, next
         return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Identitas student tidak valid.' } });
       }
       request.input('student_id', sql.BigInt, studentId);
-      clauses.push('student_id = @student_id');
+      clauses.push('sc.student_id = @student_id');
     } else {
       if (role === 'teacher') {
         request.input('teacher_npk', sql.VarChar(50), String(req.user?.sub || ''));
-        clauses.push('(issued_by_npk = @teacher_npk OR course_id IN (SELECT course_id FROM dbo.courses WHERE created_by = @teacher_npk OR assigned_trainer_npk = @teacher_npk))');
+        clauses.push('(sc.issued_by_npk = @teacher_npk OR c.created_by = @teacher_npk OR c.assigned_trainer_npk = @teacher_npk)');
       }
       if (req.query.student_id) {
         const filterStudentId = Number(req.query.student_id);
         if (Number.isInteger(filterStudentId) && filterStudentId > 0) {
           request.input('student_id', sql.BigInt, filterStudentId);
-          clauses.push('student_id = @student_id');
+          clauses.push('sc.student_id = @student_id');
         }
       }
     }
 
     if (req.query.award_type && allowedTypes.has(String(req.query.award_type))) {
       request.input('award_type', sql.VarChar(40), String(req.query.award_type));
-      clauses.push('award_type = @award_type');
+      clauses.push('sc.award_type = @award_type');
+    }
+
+    if (req.query.course_code) {
+      request.input('course_code', sql.VarChar(80), String(req.query.course_code).trim());
+      clauses.push('UPPER(c.course_code) = UPPER(@course_code)');
     }
 
     const search = String(req.query.search || '').trim();
     if (search) {
       request.input('search', sql.NVarChar(120), `%${search}%`);
-      clauses.push('(title LIKE @search OR student_name LIKE @search OR student_npk LIKE @search OR certificate_no LIKE @search)');
+      clauses.push('(sc.title LIKE @search OR sc.student_name LIKE @search OR sc.student_npk LIKE @search OR sc.certificate_no LIKE @search OR sc.course_title LIKE @search)');
     }
 
     const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const result = await request.query(`
       SELECT
-        certificate_id, student_id, student_npk, student_name,
-        course_id, course_title, title, award_type, certificate_no,
-        description, original_filename, mime_type, file_size,
-        issued_by_npk, issued_by_name, issued_at
-      FROM dbo.student_certificates
+        sc.certificate_id, sc.student_id, sc.student_npk, sc.student_name,
+        sc.course_id, sc.course_title, c.course_code,
+        sc.title, sc.award_type, sc.certificate_no,
+        sc.description, sc.original_filename, sc.mime_type, sc.file_size,
+        sc.issued_by_npk, sc.issued_by_name, sc.issued_at
+      FROM dbo.student_certificates sc
+      LEFT JOIN dbo.courses c ON c.course_id = sc.course_id
       ${whereSql}
-      ORDER BY issued_at DESC, certificate_id DESC
+      ORDER BY sc.issued_at DESC, sc.certificate_id DESC
     `);
 
     const page = paginateCollection(req, result.recordset);
@@ -127,6 +153,8 @@ router.get('/', allowRoles('admin', 'teacher', 'student'), async (req, res, next
   }
 });
 
+// Issues a certificate/award/document: verifies magic bytes, converts images to WebP, saves DB record,
+// and dispatches a best-effort popup notification to the recipient student.
 router.post('/', trustedWriteOrigin, allowRoles('admin', 'teacher'), uploadLimiter, materialUpload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) {
@@ -176,21 +204,39 @@ router.post('/', trustedWriteOrigin, allowRoles('admin', 'teacher'), uploadLimit
     }
 
     let courseTitle = null;
+    let courseCode = null;
     if (course_id) {
       const courseRes = await pool.request()
         .input('course_id', sql.BigInt, course_id)
-        .query('SELECT course_id, title, created_by, assigned_trainer_npk FROM dbo.courses WHERE course_id = @course_id');
+        .query('SELECT course_id, course_code, title, created_by, assigned_trainer_npk FROM dbo.courses WHERE course_id = @course_id');
       const courseRow = courseRes.recordset[0];
+      if (!courseRow) {
+        cleanFile(req.file);
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      }
       if (String(req.user?.role || '').toLowerCase() === 'teacher') {
         const actor = String(req.user?.sub || '');
-        if (!courseRow || (String(courseRow.created_by || '') !== actor && String(courseRow.assigned_trainer_npk || '') !== actor)) {
+        if (String(courseRow.created_by || '') !== actor && String(courseRow.assigned_trainer_npk || '') !== actor) {
           cleanFile(req.file);
           return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak menerbitkan sertifikat untuk course ini.' } });
         }
       }
-      if (courseRow) {
-        courseTitle = courseRow.title;
-      }
+      courseTitle = courseRow.title;
+      courseCode = courseRow.course_code;
+    }
+
+    // Enforce 100% course completion eligibility before issuing any certificate/award/document.
+    const eligible = await checkStudentCompletionEligibility(student.student_id, courseCode);
+    if (!eligible) {
+      cleanFile(req.file);
+      return res.status(400).json({
+        error: {
+          code: 'ELIGIBILITY_REQUIRED',
+          message: courseTitle
+            ? `Student belum menyelesaikan course "${courseTitle}" 100%, sehingga belum dapat diberikan sertifikat/penghargaan.`
+            : 'Hanya student yang telah menyelesaikan minimal 1 course 100% yang dapat diberikan sertifikat/penghargaan.'
+        }
+      });
     }
 
     const issuerNpk = String(req.user?.sub || '').trim() || 'STAFF';
@@ -270,6 +316,7 @@ router.post('/', trustedWriteOrigin, allowRoles('admin', 'teacher'), uploadLimit
   }
 });
 
+// Serves a certificate file after ownership/course-scope checks; non-previewable types are forced to attachment.
 router.get('/:id/file', allowRoles('admin', 'teacher', 'student'), async (req, res, next) => {
   const certId = z.coerce.number().int().positive().safeParse(req.params.id);
   if (!certId.success) {
@@ -303,8 +350,19 @@ router.get('/:id/file', allowRoles('admin', 'teacher', 'student'), async (req, r
       return res.status(404).json({ error: { code: 'FILE_MISSING', message: 'File dokumen tidak tersedia di server.' } });
     }
     const disposition = String(req.query.download || '') === '1' ? 'attachment' : 'inline';
-    res.setHeader('Content-Type', row.mime_type || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `${disposition}; filename="${sanitizeFilename(row.original_filename)}"`);
+    const ext = path.extname(String(row.file_path || '')).toLowerCase();
+    const safeMimeMap = {
+      '.pdf': 'application/pdf',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif'
+    };
+    const safeMime = safeMimeMap[ext] || 'application/octet-stream';
+    const finalDisposition = safeMimeMap[ext] ? disposition : 'attachment';
+    res.setHeader('Content-Type', safeMime);
+    res.setHeader('Content-Disposition', `${finalDisposition}; filename="${sanitizeFilename(row.original_filename)}"`);
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Cache-Control', 'private, max-age=86400');
     res.setHeader('X-Content-Type-Options', 'nosniff');

@@ -1,3 +1,4 @@
+// Regex-to-Material-Symbol lookup used to auto-inject icons on unlabeled action buttons.
 const actionIcons = [
   [/hapus|delete|remove|nonaktifkan|keluar|logout/i, 'delete'],
   [/edit|ubah|perbarui|update/i, 'edit'],
@@ -15,6 +16,9 @@ const actionIcons = [
   [/forum|diskusi|balas|reply/i, 'forum'],
   [/course|kursus|materi|pelajaran/i, 'menu_book'],
   [/nilai|grade|skor/i, 'grade'],
+  [/salin|copy/i, 'content_copy'],
+  [/pulihkan|restore|reset/i, 'restart_alt'],
+  [/arsip|archive/i, 'archive'],
   [/lebih|selengkapnya|tampilkan semua|sembunyikan/i, 'expand_more'],
   [/quiz|ujian|asesmen|assessment/i, 'quiz'],
   [/tandai.*dibaca|selesai|setuju|approved|lulus/i, 'check_circle'],
@@ -24,12 +28,55 @@ const actionIcons = [
   [/profil|pengguna|akun|user/i, 'person'],
 ];
 
+const iconOnlyActionPattern = /^(detail|lihat|buka|pratinjau|preview|edit|ubah|perbarui|hapus|delete|remove|unduh|download|salin|copy|setujui|tolak|kirim|reset|nonaktifkan|aktifkan|pulihkan|restore|arsip|email|koreksi|nilai|review|lihat detail|lihat jawaban|buka detail|buka lagi|detail nilai)$/i;
 const actionSelector = 'button, a[role="button"], input[type="submit"], input[type="button"]';
 
 function iconFor(label) {
   return actionIcons.find(([pattern]) => pattern.test(label))?.[1] || '';
 }
 
+// Collapses table/row action buttons without counts into clean icon-only squares with tooltips.
+function maybeCollapseToIconOnly(control, visibleText) {
+  if (control.tagName === 'INPUT') return false;
+  if (control.dataset.dlsKeepLabel === 'true') return false;
+  const inCompactRow = Boolean(control.closest('td, .dls-action-row, [data-dls-icon-actions="true"]'));
+  if (!inCompactRow) return false;
+  const hasIcon = Boolean(control.querySelector('svg, img, .material-symbol, .material-symbols-outlined, .material-icons'));
+  if (!hasIcon) return false;
+
+  // Already icon-only button (no visible text): normalize to uniform square dimensions.
+  if (!visibleText) {
+    const fallbackLabel = control.getAttribute('aria-label') || control.getAttribute('title') || '';
+    if (fallbackLabel) {
+      if (!control.getAttribute('title')) control.setAttribute('title', fallbackLabel);
+      if (!control.getAttribute('aria-label')) control.setAttribute('aria-label', fallbackLabel);
+    }
+    control.classList.add('dls-action-icon-only');
+    return true;
+  }
+
+  if (/\d/.test(visibleText)) return false;
+  if (!iconOnlyActionPattern.test(visibleText)) return false;
+
+  if (!control.getAttribute('title')) control.setAttribute('title', visibleText);
+  if (!control.getAttribute('aria-label')) control.setAttribute('aria-label', visibleText);
+
+  Array.from(control.childNodes).forEach(node => {
+    if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+      node.textContent = '';
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const isIconEl = node.matches('svg, img, .material-symbol, .material-symbols-outlined, .material-icons')
+        || node.querySelector('svg, img, .material-symbol, .material-symbols-outlined, .material-icons');
+      if (!isIconEl && node.textContent.trim()) {
+        node.classList.add('sr-only');
+      }
+    }
+  });
+  control.classList.add('dls-action-icon-only');
+  return true;
+}
+
+// Decorates plain action controls with inferred icons, neutral/semantic styles, and icon-only row collapse.
 function decorateAction(control) {
   if (control.dataset.dlsActionIgnore === 'true') return;
   if (control.closest('[data-dls-action-ignore="true"], .driver-popover, .swal2-container')) return;
@@ -39,7 +86,8 @@ function decorateAction(control) {
   control.dataset.dlsActionDecorated = 'true';
   control.classList.add('dls-action-control');
 
-  const label = [control.getAttribute('aria-label'), control.getAttribute('title'), control.innerText, control.value]
+  const visibleText = (control.innerText || control.value || '').replace(/\s+/g, ' ').trim();
+  const label = [control.getAttribute('aria-label'), control.getAttribute('title'), visibleText]
     .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const hasIcon = control.querySelector('svg, img, .material-symbol, .material-symbols-outlined, .material-icons');
   if (!hasIcon && label && control.tagName !== 'INPUT') {
@@ -53,14 +101,16 @@ function decorateAction(control) {
     }
   }
 
-  // Jangan timpa warna tombol yang sudah dikelola komponen Button (.dls-btn)
+  maybeCollapseToIconOnly(control, visibleText);
+
+  // Leave styling intact for buttons already managed by the Button component (.dls-btn).
   if (control.classList.contains('dls-btn')) return;
 
   const background = getComputedStyle(control).backgroundColor.match(/rgba?\(([^)]+)\)/)?.[1].split(',').map(Number);
   const alpha = background?.length === 4 ? background[3] : 1;
   const isPureWhiteBg = background && background.length >= 3 && background[0] >= 248 && background[1] >= 248 && background[2] >= 248;
   if (!background || alpha < 0.85 || isPureWhiteBg) {
-    if (/^(edit|ubah|perbarui)\b|\bedit\b/i.test(label)) {
+    if (/(?:^(?:edit|ubah|perbarui)\b)|\bedit\b/i.test(label)) {
       control.classList.add('dls-action-solid-edit');
     } else if (/^(lihat|detail|buka|pratinjau|preview|email)\b/i.test(label)) {
       control.classList.add('dls-action-solid-view');
@@ -89,6 +139,7 @@ function isActionVisible(control) {
   return true;
 }
 
+// Keeps icon-only groups in a clean inline row; uses 2x2 grid only for 4 labeled buttons.
 function updateActionGroup(group) {
   if (!(group instanceof Element)) return;
   if (group.dataset.dlsActionLayoutIgnore === 'true') {
@@ -100,10 +151,18 @@ function updateActionGroup(group) {
   const containsOnlyActions = controls.length > 0 && controls.every(control =>
     control.matches(actionSelector) && control.dataset.dlsActionIgnore !== 'true'
   );
+  const hasIconOnly = controls.some(control =>
+    control.classList.contains('dls-action-icon-only') ||
+    control.classList.contains('dls-action-icon-btn')
+  );
   const visibleCount = containsOnlyActions ? controls.filter(isActionVisible).length : 0;
-  group.classList.toggle('dls-action-grid-2x2', visibleCount === 4);
+  group.classList.toggle('dls-action-grid-2x2', visibleCount === 4 && !hasIconOnly);
+  if (containsOnlyActions && hasIconOnly) {
+    group.classList.add('dls-action-icon-group');
+  }
 }
 
+// Scans an added DOM subtree and keeps dynamically mounted controls decorated via MutationObserver.
 function scan(root = document) {
   const controls = Array.from(root.querySelectorAll?.(actionSelector) || []);
   if (root.matches?.(actionSelector)) controls.unshift(root);

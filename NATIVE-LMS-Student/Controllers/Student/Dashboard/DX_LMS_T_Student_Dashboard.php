@@ -1,27 +1,13 @@
 <?php
-/**
- * Kelas Pengontrol Dasbor Siswa (Student Dashboard Controller).
- *
- * Berperan sebagai pusat informasi utama (Beranda) setelah siswa berhasil masuk (login).
- * Menyajikan statistik belajar ringkas serta daftar pelatihan yang sedang aktif dipelajari.
- */
+// Renders the student home dashboard; enforces profile completion before first access.
 class DX_LMS_T_Student_Dashboard extends DX_LMS_M_Controller
 {
-    /**
-     * Menampilkan Halaman Beranda (Dashboard).
-     *
-     * Mengambil matriks statistik pembelajaran siswa dan daftar pelatihan
-     * berstatus aktif (sedang dipelajari) dari basis data utama, lalu merendernya
-     * ke antarmuka beranda siswa. Memvalidasi bahwa pengguna yang mengakses memiliki peran 'student'.
-     *
-     * @return void Merender tampilan dasbor siswa atau mengalihkan ke login jika sesi tidak valid.
-     */
+    // Loads accessible courses and summary stats, redirecting incomplete profiles to the detail form.
     public function index()
     {
         startAppSession();
         if (!isset($_SESSION['user']) || ($_SESSION['user']['role'] ?? '') !== 'student') {
-            header('Location: ?route=/login');
-            exit();
+            redirectTo('?route=/login');
         }
 
         if (!empty($_SESSION['student_id'])) {
@@ -32,12 +18,22 @@ class DX_LMS_T_Student_Dashboard extends DX_LMS_M_Controller
                 trim((string) ($profile['department'] ?? '')) === '' ||
                 trim((string) ($profile['position'] ?? '')) === ''
             ) {
-                header('Location: ?route=/student/profil/detail&complete_profile=1', true, 303);
-                exit();
+                redirectTo('?route=/student/profil/detail&complete_profile=1', 303);
             }
         }
 
-        header('Location: ?route=/student/courses', true, 302);
-        exit();
+        $allCourses = DX_LMS_M_Student_Data::getCourses();
+        $courses = array_values(array_filter($allCourses, static fn(array $c): bool => !empty($c['has_access'])));
+        $stats = DX_LMS_M_Student_Data::getStats();
+        $userName = (string) ($_SESSION['student_name'] ?? ($_SESSION['user']['name'] ?? 'Siswa DENSO'));
+
+        $this->view('DX_LMS_T_Student_Dashboard', [
+            'active_tab' => 'beranda',
+            'base_path' => '',
+            'userName' => $userName,
+            'courses' => $courses,
+            'all_courses' => $allCourses,
+            'stats' => $stats,
+        ]);
     }
 }

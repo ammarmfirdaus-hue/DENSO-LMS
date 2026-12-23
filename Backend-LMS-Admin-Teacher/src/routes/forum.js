@@ -4,11 +4,10 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { sql, pool } = require('../config/database');
-const env = require('../config/env');
 const { authenticate, requirePermission } = require('../middleware/auth');
 const { forumImageUpload } = require('../middleware/forum-upload');
 const { forumUploadLimiter } = require('../middleware/rate-limit');
-const { studentHasCourseAccess, studentHasSessionAccess, getStudentIdentity } = require('../services/student-auth');
+const studentAuth = require('../services/student-auth');
 const { forumEvents, publishForumEvent } = require('../services/forum-events');
 const { parseForumImageBuffer } = require('../services/forum-image');
 const { convertImageBufferToWebP } = require('../services/image-converter');
@@ -26,13 +25,11 @@ const studentAccountType = req => req.user?.mode === 'teacher_student' && req.us
   ? 'teacher_shadow'
   : 'student';
 
-const { isAllowedOrigin } = require('../middleware/trusted-origin');
+const { createTrustedOriginGuard } = require('../middleware/trusted-origin');
 
-function trustedWriteOrigin(req, res, next) {
-  if (!isAllowedOrigin(req, [env.FRONTEND_ORIGIN, env.STUDENT_APP_URL])) return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan forum ditolak.' } });
-  next();
-}
+const trustedWriteOrigin = createTrustedOriginGuard('Permintaan forum ditolak.');
 
+// Verifies the caller may access the course: staff by ownership (admin/reviewer wide), students via MySQL enrollment.
 async function canAccessCourse(req, courseCode) {
   if (isEmployee(req)) {
     const result = await pool.request()
@@ -45,12 +42,13 @@ async function canAccessCourse(req, courseCode) {
         AND EXISTS(SELECT 1 FROM dbo.employee_accounts ea WHERE ea.employee_npk=@npk AND ea.role=@role AND ea.status='active')`);
     return result.recordset.length > 0;
   }
-  if (roleOf(req) === 'student') return studentHasCourseAccess(Number(req.user.student_id), courseCode, studentAccountType(req));
+  if (roleOf(req) === 'student') return studentAuth.studentHasCourseAccess(Number(req.user.student_id), courseCode, studentAccountType(req));
   return false;
 }
 
+// Verifies access to a specific active session within the course.
 async function canAccessSession(req, courseCode, sessionCode) {
-  if (roleOf(req) === 'student') return studentHasSessionAccess(Number(req.user.student_id), courseCode, sessionCode, studentAccountType(req));
+  if (roleOf(req) === 'student') return studentAuth.studentHasSessionAccess(Number(req.user.student_id), courseCode, sessionCode, studentAccountType(req));
   if (!isEmployee(req)) return false;
   const result = await pool.request().input('course', sql.VarChar(30), courseCode)
     .input('session', sql.VarChar(50), sessionCode)
@@ -65,7 +63,7 @@ async function canAccessSession(req, courseCode, sessionCode) {
 
 async function getIdentity(req) {
   if (roleOf(req) === 'student') {
-    const student = await getStudentIdentity(Number(req.user.student_id));
+    const student = await studentAuth.getStudentIdentity(Number(req.user.student_id));
     if (!student) return null;
     return { npk: student.npk, name: student.fullname, role: 'student' };
   }
@@ -84,6 +82,7 @@ function parseImage(file) {
   return parsed ? { ...parsed, name: `${crypto.randomUUID()}${parsed.extension}` } : null;
 }
 
+// Validates image magic bytes, converts uploads to WebP, and stores under a random UUID filename.
 async function storeImage(file) {
   if (!file) return null;
   const parsed = parseImage(file);
@@ -111,6 +110,7 @@ function sessionInput(req, res, next) {
   next();
 }
 
+// Loads thread context and enforces course/session access before moderation, replies, or likes.
 async function getThreadContext(req, threadId) {
   const result = await pool.request().input('id', sql.BigInt, threadId)
     .query(`SELECT thread_id,course_code,session_code,status FROM dbo.forum_threads WHERE thread_id=@id`);
@@ -128,6 +128,7 @@ const threadSummarySql = `SELECT t.thread_id,t.course_code,t.session_code,t.titl
   CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.forum_likes l WHERE l.target_type='thread' AND l.target_id=t.thread_id AND l.author_npk=@viewer) THEN 1 ELSE 0 END AS BIT) AS liked_by_me
   FROM dbo.forum_threads t`;
 
+// Streams real-time forum updates over SSE (max 3 concurrent streams per user, expires with JWT).
 router.get('/events', requirePermission('forum.view'), async (req, res) => {
   const parsed = z.object({ courseCode: courseCodeSchema, sessionCode: sessionCodeSchema }).safeParse(req.query);
   if (!parsed.success || !(await canAccessSession(req, parsed.data.courseCode, parsed.data.sessionCode))) {
@@ -172,9 +173,30 @@ router.get('/management/courses', requirePermission('forum.view'), async (req, r
     const result = await pool.request().input('npk', sql.VarChar(50), req.user.sub)
       .input('role', sql.VarChar(20), roleOf(req))
       .input('isAdmin', sql.Bit, hasWideForumVisibility(req))
-      .query(`SELECT c.course_code,c.title AS course_title,s.session_id AS session_code,s.title AS session_title,
-        CAST(COALESCE(fs.is_open,1) AS BIT) AS is_open
+      .query(`SELECT c.course_code,c.title AS course_title,c.description AS course_description,
+        c.category,c.thumbnail_path,c.assigned_trainer_npk,tr.fullname AS assigned_trainer_name,
+        s.session_id AS session_code,s.title AS session_title,s.sort_order,
+        CAST(COALESCE(fs.is_open,1) AS BIT) AS is_open,
+        (SELECT COUNT_BIG(*) FROM dbo.forum_threads t
+          WHERE t.course_code=c.course_code AND t.session_code=CONVERT(VARCHAR(50),s.session_id)) AS threads_count,
+        (SELECT COUNT_BIG(*) FROM dbo.forum_threads t
+          WHERE t.course_code=c.course_code AND t.session_code=CONVERT(VARCHAR(50),s.session_id)
+            AND t.status='visible'
+            AND NOT EXISTS (SELECT 1 FROM dbo.forum_replies r WHERE r.thread_id=t.thread_id AND r.status='active')) AS unanswered_count,
+        (SELECT COUNT_BIG(*) FROM dbo.forum_threads t
+          WHERE t.course_code=c.course_code AND t.session_code=CONVERT(VARCHAR(50),s.session_id)
+            AND t.status='locked') AS locked_count,
+        (SELECT MAX(v.ts) FROM (
+            SELECT t.created_at AS ts FROM dbo.forum_threads t
+              WHERE t.course_code=c.course_code AND t.session_code=CONVERT(VARCHAR(50),s.session_id)
+            UNION ALL
+            SELECT r.created_at AS ts FROM dbo.forum_replies r
+              JOIN dbo.forum_threads t ON t.thread_id=r.thread_id
+              WHERE t.course_code=c.course_code AND t.session_code=CONVERT(VARCHAR(50),s.session_id)
+                AND r.status='active'
+          ) v) AS last_activity_at
         FROM dbo.courses c JOIN dbo.course_sessions s ON s.course_id=c.course_id
+        LEFT JOIN dbo.employee_accounts tr ON tr.employee_npk=c.assigned_trainer_npk
         LEFT JOIN dbo.forum_session_settings fs ON fs.course_code=c.course_code AND fs.session_code=CONVERT(VARCHAR(50),s.session_id)
         WHERE c.status='active' AND s.status='active' AND (@isAdmin=1 OR c.created_by=@npk OR c.assigned_trainer_npk=@npk)
         AND EXISTS(SELECT 1 FROM dbo.employee_accounts ea WHERE ea.employee_npk=@npk AND ea.role=@role AND ea.status='active')
@@ -337,6 +359,7 @@ router.post('/threads/:id/replies', trustedWriteOrigin, requirePermission('forum
   } catch (error) { if (imagePath) await fs.unlink(path.join(uploadDirectory, path.basename(imagePath))).catch(() => {}); next(error); }
 });
 
+// Toggles a like on a thread or reply atomically (UPDLOCK/HOLDLOCK) and returns the updated state/count.
 router.post('/likes', trustedWriteOrigin, requirePermission('forum.participate'), async (req, res, next) => {
   const input = z.object({ targetType: z.enum(['thread', 'reply']), targetId: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER) }).safeParse(req.body);
   if (!input.success || !['student', 'admin', 'teacher', 'reviewer'].includes(roleOf(req))) return inputError(res, 'Data like tidak valid.');
@@ -368,6 +391,7 @@ router.post('/likes', trustedWriteOrigin, requirePermission('forum.participate')
   } catch (error) { next(error); }
 });
 
+// Serves forum attachment images after verifying the caller has access to the owning thread/session.
 router.get('/uploads/:filename', requirePermission('forum.view'), async (req, res, next) => {
   const filename = z.string().regex(/^[0-9a-f-]{36}\.(jpg|png|gif|webp)$/i).safeParse(req.params.filename);
   if (!filename.success) return res.sendStatus(404);

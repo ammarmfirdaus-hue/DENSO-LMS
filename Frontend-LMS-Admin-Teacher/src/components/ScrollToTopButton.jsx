@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 
-/**
- * Tombol floating overlay "Kembali ke Atas" (Scroll-to-Top) di pojok kanan bawah.
- * Muncul otomatis saat halaman di-scroll > 200px dan responsif di desktop maupun mobile.
- */
+// Floating scroll-to-top button that fades in after scrolling past 200px.
 export default function ScrollToTopButton() {
   const [visible, setVisible] = useState(false);
 

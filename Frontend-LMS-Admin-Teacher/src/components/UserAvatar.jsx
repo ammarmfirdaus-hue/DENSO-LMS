@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react';
 import { API_BASE } from '../api/client';
 import ProgressiveImage from './ProgressiveImage';
 
+// Resolves avatar paths against API_BASE while leaving absolute and /uploads/ URLs intact.
 export function resolveAvatarUrl(avatarPath) {
   const value = String(avatarPath || '').trim();
   if (!value) return '';
   if (/^https?:\/\//i.test(value) || value.startsWith('/uploads/')) return value;
-  const base = String(API_BASE || '').replace(/\/+$/, '');
+  let base = String(API_BASE || '');
+  while (base.endsWith('/')) base = base.slice(0, -1);
   return `${base}${value.startsWith('/') ? value : `/${value}`}`;
 }
 
-/**
- * Komponen Avatar Pengguna (menampilkan foto profil WebP jika ada, atau fallback inisial berwarna).
- */
+// Renders a user avatar image with graceful fallback to a single uppercase initial.
 export default function UserAvatar({
   name = '',
   avatarPath = null,
@@ -32,10 +32,12 @@ export default function UserAvatar({
 
   if (src) {
     return (
-      <span className={`${sizeClass} shrink-0 overflow-hidden ${roundedClass} border border-outline/40 dark:border-slate-700`}>
+      <span className={`${sizeClass} shrink-0 overflow-hidden ${roundedClass} border border-outline/40 dark:border-[#3f3f3f]`}>
         <ProgressiveImage
           src={src}
           alt={name || 'Foto profil'}
+          width={64}
+          height={64}
           onError={() => setFailed(true)}
           className="h-full w-full object-cover"
         />

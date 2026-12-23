@@ -1,430 +1,22 @@
 const { sql, pool } = require('../config/database');
+const {
+  PERMISSION_CATALOG,
+  PERMISSION_KEYS,
+  PERMISSION_KEY_SET,
+  ROLE_KEYS,
+  DEFAULT_ROLE_DEFINITIONS,
+  DEFAULT_ROLE_PERMISSIONS,
+  ROLE_PRESETS
+} = require('./role-permission-catalog');
 
 const CACHE_TTL_MS = 30 * 1000;
-
-/**
- * Katalog seluruh izin (permission) modular yang dapat dikelola oleh Admin pada sistem DENSO LMS.
- */
-const PERMISSION_CATALOG = [
-  {
-    key: 'dashboard.view',
-    category: 'dashboard',
-    categoryLabel: 'Dashboard & Analitik',
-    label: 'Lihat Dashboard & Statistik',
-    description: 'Membaca ringkasan KPI pelatihan, grafik analitik, dan jumlah course aktif.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'activity.view',
-    category: 'dashboard',
-    categoryLabel: 'Dashboard & Analitik',
-    label: 'Lihat Log Aktivitas & Antrean Job',
-    description: 'Memantau aktivitas harian pengguna dan progres antrean latar belakang.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'courses.view',
-    category: 'courses',
-    categoryLabel: 'Course & Sesi',
-    label: 'Lihat Katalog & Detail Course',
-    description: 'Membuka daftar course, detail struktur sesi, dan pratinjau sampul.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'courses.create',
-    category: 'courses',
-    categoryLabel: 'Course & Sesi',
-    label: 'Buat Course Baru',
-    description: 'Menambahkan entri course baru ke katalog pembelajaran LMS.',
-    riskLevel: 'medium'
-  },
-  {
-    key: 'courses.manage_cover',
-    category: 'courses',
-    categoryLabel: 'Course & Sesi',
-    label: 'Kelola Foto Sampul Course',
-    description: 'Mengunggah, mengganti, atau menghapus gambar sampul course.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'courses.assign_trainer',
-    category: 'courses',
-    categoryLabel: 'Course & Sesi',
-    label: 'Tugaskan Trainer Course',
-    description: 'Menunjuk atau mengganti pengajar penanggung jawab course.',
-    riskLevel: 'high'
-  },
-  {
-    key: 'courses.manage_sessions',
-    category: 'courses',
-    categoryLabel: 'Course & Sesi',
-    label: 'Kelola Sesi Pertemuan',
-    description: 'Menambah dan mengatur urutan sesi pertemuan pada detail course.',
-    riskLevel: 'medium'
-  },
-  {
-    key: 'materials.view',
-    category: 'materials',
-    categoryLabel: 'Materi & Alur Review',
-    label: 'Lihat Pengajuan & Materi Terbit',
-    description: 'Melihat daftar pengajuan materi dan katalog materi final yang sudah terbit.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'materials.submit',
-    category: 'materials',
-    categoryLabel: 'Materi & Alur Review',
-    label: 'Ajukan & Edit Materi',
-    description: 'Mengirim materi baru serta memperbarui pengajuan yang masih dapat diedit.',
-    riskLevel: 'medium'
-  },
-  {
-    key: 'materials.send_to_reviewer',
-    category: 'materials',
-    categoryLabel: 'Materi & Alur Review',
-    label: 'Kirim ke Reviewer / Tolak Pra-Review',
-    description: 'Meneruskan pengajuan ke Reviewer atau mengembalikan materi pada tahap admin.',
-    riskLevel: 'high'
-  },
-  {
-    key: 'materials.review',
-    category: 'materials',
-    categoryLabel: 'Materi & Alur Review',
-    label: 'Review & Putuskan Materi',
-    description: 'Meninjau berkas pengajuan materi dan memberikan keputusan Disetujui / Perlu Revisi.',
-    riskLevel: 'high'
-  },
-  {
-    key: 'materials.publish',
-    category: 'materials',
-    categoryLabel: 'Materi & Alur Review',
-    label: 'Terbitkan Materi ke Student',
-    description: 'Mempublikasikan materi yang disetujui ke portal pembelajaran Student.',
-    riskLevel: 'high'
-  },
-  {
-    key: 'materials.delete',
-    category: 'materials',
-    categoryLabel: 'Materi & Alur Review',
-    label: 'Hapus Pengajuan / Materi Terbit',
-    description: 'Menarik dan menghapus pengajuan atau materi terbit dari sistem.',
-    riskLevel: 'high'
-  },
-  {
-    key: 'quizzes.view',
-    category: 'quizzes_grades',
-    categoryLabel: 'Quiz & Penilaian',
-    label: 'Lihat Daftar Quiz & Soal',
-    description: 'Membaca daftar quiz dan konfigurasi soal per course.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'quizzes.manage',
-    category: 'quizzes_grades',
-    categoryLabel: 'Quiz & Penilaian',
-    label: 'Buat, Edit & Terbitkan Quiz',
-    description: 'Mengelola soal pilihan ganda, skor kelulusan, dan status publikasi quiz.',
-    riskLevel: 'medium'
-  },
-  {
-    key: 'grades.view',
-    category: 'quizzes_grades',
-    categoryLabel: 'Quiz & Penilaian',
-    label: 'Lihat Rekap Nilai Peserta',
-    description: 'Mengakses daftar capaian nilai course dan nilai quiz peserta.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'grades.edit',
-    category: 'quizzes_grades',
-    categoryLabel: 'Quiz & Penilaian',
-    label: 'Input & Ubah Nilai Peserta',
-    description: 'Memasukkan atau memperbarui nilai course serta umpan balik untuk Student.',
-    riskLevel: 'high'
-  },
-  {
-    key: 'users.view',
-    category: 'users_enrollments',
-    categoryLabel: 'Pengguna & Enrollment',
-    label: 'Lihat Daftar Pengguna',
-    description: 'Membaca direktori akun pengguna Student maupun staf LMS.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'users.manage',
-    category: 'users_enrollments',
-    categoryLabel: 'Pengguna & Enrollment',
-    label: 'Kelola Akun Pengguna',
-    description: 'Membuat akun baru, mengubah status/role, mengirim kredensial, atau menghapus pengguna.',
-    riskLevel: 'critical'
-  },
-  {
-    key: 'enrollments.view',
-    category: 'users_enrollments',
-    categoryLabel: 'Pengguna & Enrollment',
-    label: 'Lihat Permintaan Akses Course',
-    description: 'Melihat antrean pengajuan akses course Student dan riwayat keputusannya.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'enrollments.recommend',
-    category: 'users_enrollments',
-    categoryLabel: 'Pengguna & Enrollment',
-    label: 'Rekomendasikan Akses Student',
-    description: 'Mengirimkan rekomendasi agar Student tertentu mendapat akses ke suatu course.',
-    riskLevel: 'medium'
-  },
-  {
-    key: 'enrollments.decide',
-    category: 'users_enrollments',
-    categoryLabel: 'Pengguna & Enrollment',
-    label: 'Setujui / Tolak Akses Course',
-    description: 'Memutuskan persetujuan enrollment Student ke course secara individual maupun massal.',
-    riskLevel: 'high'
-  },
-  {
-    key: 'reviewers.view',
-    category: 'reviewers',
-    categoryLabel: 'Manajemen Reviewer',
-    label: 'Lihat Daftar Reviewer',
-    description: 'Melihat daftar reviewer beserta beban review aktifnya.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'reviewers.manage',
-    category: 'reviewers',
-    categoryLabel: 'Manajemen Reviewer',
-    label: 'Kelola Akun Reviewer',
-    description: 'Mendaftarkan reviewer baru, memperbarui profil, atau menonaktifkan reviewer.',
-    riskLevel: 'high'
-  },
-  {
-    key: 'forum.view',
-    category: 'communication',
-    categoryLabel: 'Forum & Notifikasi',
-    label: 'Lihat Diskusi Forum',
-    description: 'Membaca thread diskusi dan komentar pada forum sesi course.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'forum.participate',
-    category: 'communication',
-    categoryLabel: 'Forum & Notifikasi',
-    label: 'Buat Thread, Balas & Suka di Forum',
-    description: 'Berpartisipasi aktif membuat thread baru, mengirim balasan, dan menyukai komentar.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'forum.moderate',
-    category: 'communication',
-    categoryLabel: 'Forum & Notifikasi',
-    label: 'Moderasi Sesi & Thread Forum',
-    description: 'Mengunci, menyembunyikan, menyematkan, atau membuka kunci sesi diskusi forum.',
-    riskLevel: 'high'
-  },
-  {
-    key: 'notifications.view',
-    category: 'communication',
-    categoryLabel: 'Forum & Notifikasi',
-    label: 'Lihat & Tandai Notifikasi Dibaca',
-    description: 'Melihat pusat notifikasi, notifikasi belum dibaca, serta statistik baca.',
-    riskLevel: 'low'
-  },
-  {
-    key: 'notifications.send',
-    category: 'communication',
-    categoryLabel: 'Forum & Notifikasi',
-    label: 'Kirim Notifikasi & Broadcast',
-    description: 'Mengirim pengumuman penting, popup, dan notifikasi email kepada peran target.',
-    riskLevel: 'medium'
-  },
-  {
-    key: 'settings.api',
-    category: 'system',
-    categoryLabel: 'Sistem & Hak Akses',
-    label: 'Konfigurasi Endpoint API Terpusat',
-    description: 'Mengubah URL Backend API yang dibaca oleh Portal React dan Portal Native Student.',
-    riskLevel: 'critical'
-  },
-  {
-    key: 'roles.manage',
-    category: 'system',
-    categoryLabel: 'Sistem & Hak Akses',
-    label: 'Kelola Matriks Role & Hak Akses',
-    description: 'Mengatur izin granular setiap role serta melihat riwayat audit keamanannya.',
-    riskLevel: 'critical',
-    systemProtectedForAdmin: true
-  }
-];
-
-const PERMISSION_KEYS = PERMISSION_CATALOG.map(item => item.key);
-const PERMISSION_KEY_SET = new Set(PERMISSION_KEYS);
-
-const ROLE_KEYS = ['admin', 'teacher', 'reviewer', 'student'];
-
-/**
- * Definisi metadata default setiap role sistem.
- */
-const DEFAULT_ROLE_DEFINITIONS = {
-  admin: {
-    role_key: 'admin',
-    display_name: 'Administrator',
-    description: 'Pengendali penuh platform LMS, persetujuan materi, manajemen akun, pengaturan API, dan hak akses role.',
-    portal_target: 'staff',
-    can_access_staff_portal: true
-  },
-  teacher: {
-    role_key: 'teacher',
-    display_name: 'Teacher / Pengajar',
-    description: 'Mengelola course yang ditugaskan, menyusun sesi, mengajukan materi, membuat quiz, menilai peserta, dan moderasi forum.',
-    portal_target: 'staff',
-    can_access_staff_portal: true
-  },
-  reviewer: {
-    role_key: 'reviewer',
-    display_name: 'Reviewer Materi',
-    description: 'Peninjau independen yang memeriksa kelayakan materi pembelajaran. Admin dapat membuka akses Portal Staff tambahan sesuai kebutuhan.',
-    portal_target: 'reviewer',
-    can_access_staff_portal: false
-  },
-  student: {
-    role_key: 'student',
-    display_name: 'Student / Peserta',
-    description: 'Peserta pelatihan yang mengakses portal belajar native Student, mengerjakan materi/quiz, dan berdiskusi di forum.',
-    portal_target: 'student',
-    can_access_staff_portal: false
-  }
-};
-
-/**
- * Daftar izin bawaan untuk tiap role sebelum dikustomisasi oleh Admin.
- */
-const DEFAULT_ROLE_PERMISSIONS = {
-  admin: [...PERMISSION_KEYS],
-  teacher: [
-    'dashboard.view',
-    'activity.view',
-    'courses.view',
-    'courses.create',
-    'courses.manage_cover',
-    'courses.manage_sessions',
-    'materials.view',
-    'materials.submit',
-    'materials.delete',
-    'quizzes.view',
-    'quizzes.manage',
-    'grades.view',
-    'grades.edit',
-    'users.view',
-    'users.manage',
-    'enrollments.view',
-    'enrollments.recommend',
-    'forum.view',
-    'forum.participate',
-    'forum.moderate',
-    'notifications.view',
-    'notifications.send'
-  ],
-  reviewer: [
-    'materials.review'
-  ],
-  student: [
-    'forum.view',
-    'forum.participate',
-    'notifications.view'
-  ]
-};
-
-/**
- * Template preset cepat agar Admin dapat menerapkan profil hak akses siap pakai dengan satu klik.
- */
-const ROLE_PRESETS = {
-  default: {
-    key: 'default',
-    label: 'Standar Bawaan Sistem',
-    description: 'Mengembalikan konfigurasi role ke setelan standar bawaan DENSO LMS.',
-    applicableRoles: ['admin', 'teacher', 'reviewer', 'student'],
-    resolve: roleKey => ({
-      canAccessStaffPortal: Boolean(DEFAULT_ROLE_DEFINITIONS[roleKey]?.can_access_staff_portal),
-      permissions: [...(DEFAULT_ROLE_PERMISSIONS[roleKey] || [])]
-    })
-  },
-  reviewer_executive: {
-    key: 'reviewer_executive',
-    label: 'Reviewer Portal Penuh (Baca + Review)',
-    description: 'Reviewer dapat masuk Portal Staff, memantau Dashboard/Course/Materi/Nilai, berdiskusi di Forum, dan langsung menyetujui atau merevisi materi.',
-    applicableRoles: ['reviewer'],
-    resolve: () => ({
-      canAccessStaffPortal: true,
-      permissions: [
-        'dashboard.view',
-        'courses.view',
-        'materials.view',
-        'materials.review',
-        'quizzes.view',
-        'grades.view',
-        'forum.view',
-        'forum.participate',
-        'notifications.view'
-      ]
-    })
-  },
-  reviewer_strict: {
-    key: 'reviewer_strict',
-    label: 'Reviewer Link Email Ketat',
-    description: 'Reviewer hanya meninjau materi melalui tautan aman sekali pakai di Portal Review tanpa masuk ke Portal Staff.',
-    applicableRoles: ['reviewer'],
-    resolve: () => ({
-      canAccessStaffPortal: false,
-      permissions: ['materials.review']
-    })
-  },
-  teacher_coordinator: {
-    key: 'teacher_coordinator',
-    label: 'Teacher Koordinator Kurikulum',
-    description: 'Teacher memperoleh kewenangan tambahan untuk meneruskan materi ke reviewer, menerbitkan materi, dan memutuskan enrollment course.',
-    applicableRoles: ['teacher'],
-    resolve: () => ({
-      canAccessStaffPortal: true,
-      permissions: [
-        ...DEFAULT_ROLE_PERMISSIONS.teacher,
-        'courses.assign_trainer',
-        'materials.send_to_reviewer',
-        'materials.publish',
-        'enrollments.decide',
-        'reviewers.view'
-      ]
-    })
-  },
-  read_only_auditor: {
-    key: 'read_only_auditor',
-    label: 'Mode Auditor (Baca Saja)',
-    description: 'Membatasi peran agar hanya dapat membaca data analitik, course, materi, nilai, dan notifikasi tanpa hak ubah/hapus.',
-    applicableRoles: ['teacher', 'reviewer'],
-    resolve: () => ({
-      canAccessStaffPortal: true,
-      permissions: [
-        'dashboard.view',
-        'activity.view',
-        'courses.view',
-        'materials.view',
-        'quizzes.view',
-        'grades.view',
-        'users.view',
-        'enrollments.view',
-        'reviewers.view',
-        'forum.view',
-        'notifications.view'
-      ]
-    })
-  }
-};
 
 let cache = {
   loadedAt: 0,
   roles: null
 };
 
+// Builds a fresh in-memory matrix from the static built-in role defaults.
 function buildDefaultMatrix() {
   const result = {};
   for (const roleKey of ROLE_KEYS) {
@@ -436,9 +28,7 @@ function buildDefaultMatrix() {
   return result;
 }
 
-/**
- * Mengaplikasikan aturan anti-lockout sehingga Admin tidak pernah kehilangan akses kelola hak akses.
- */
+// Anti-lockout guard: ensures the admin role always retains roles.manage and staff portal access.
 function enforceSystemSafeguards(roleKey, definition) {
   if (roleKey !== 'admin') return definition;
   const perms = new Set(definition.permissions);
@@ -450,9 +40,7 @@ function enforceSystemSafeguards(roleKey, definition) {
   };
 }
 
-/**
- * Menyemaikan (seed) definisi role & izin default ke database jika tabel belum terisi.
- */
+// Seeds default role definitions and permission rows if the tables are missing entries.
 async function ensureSeeded() {
   const existing = await pool.request().query(`SELECT COUNT(*) AS total FROM dbo.lms_role_definitions`);
   if (Number(existing.recordset[0]?.total || 0) >= ROLE_KEYS.length) return;
@@ -482,9 +70,7 @@ async function ensureSeeded() {
   }
 }
 
-/**
- * Memuat matriks definisi role dan permission aktif dari SQL Server dengan cache memori singkat.
- */
+// Loads the active role-permission matrix from SQL Server with a 30s in-memory cache (falls back to defaults on error).
 async function loadRoleMatrix({ forceRefresh = false } = {}) {
   const now = Date.now();
   if (!forceRefresh && cache.roles && (now - cache.loadedAt) < CACHE_TTL_MS) {
@@ -526,7 +112,7 @@ async function loadRoleMatrix({ forceRefresh = false } = {}) {
       }
     }
 
-    // Jika ada permission baru di katalog yang belum masuk DB, warisi default-nya.
+    // Inherit default value for newly added catalog permissions not yet persisted in DB.
     for (const roleKey of ROLE_KEYS) {
       const seen = seenByRole.get(roleKey);
       const defaults = new Set(DEFAULT_ROLE_PERMISSIONS[roleKey] || []);
@@ -552,9 +138,7 @@ function invalidateRoleCache() {
   cache = { loadedAt: 0, roles: null };
 }
 
-/**
- * Mengambil profil akses efektif (izin + akses portal) untuk satu role.
- */
+// Returns the effective portal access flag and permission list for a single role.
 async function getRoleAccessProfile(roleKey) {
   if (!ROLE_KEYS.includes(roleKey)) {
     return { role_key: roleKey, canAccessStaffPortal: false, permissions: [] };
@@ -572,9 +156,7 @@ async function getRoleAccessProfile(roleKey) {
   };
 }
 
-/**
- * Mengecek apakah role memiliki minimal satu dari daftar izin yang diminta.
- */
+// Returns true if the role holds at least one of the required permissions.
 async function hasRolePermission(roleKey, requiredPermissions = []) {
   if (!ROLE_KEYS.includes(roleKey)) return false;
   const list = Array.isArray(requiredPermissions) ? requiredPermissions : [requiredPermissions];
@@ -585,9 +167,7 @@ async function hasRolePermission(roleKey, requiredPermissions = []) {
   return list.some(perm => entry.permissions.has(perm));
 }
 
-/**
- * Menyusun selisih perubahan izin antara state sebelum dan sesudah penyuntingan.
- */
+// Computes added and removed permission keys between two states for audit logging.
 function computePermissionDiff(previousPerms, nextPerms) {
   const prevSet = previousPerms instanceof Set ? previousPerms : new Set(previousPerms);
   const nextSet = nextPerms instanceof Set ? nextPerms : new Set(nextPerms);
@@ -600,10 +180,7 @@ function computePermissionDiff(previousPerms, nextPerms) {
   return { added, removed };
 }
 
-/**
- * Menyimpan perubahan metadata dan matriks izin suatu role secara transaksional ke SQL Server
- * serta mencatatnya pada tabel audit log khusus maupun activity_logs.
- */
+// Updates role metadata and permissions transactionally, writes audit/activity logs, and invalidates the cache.
 async function updateRolePermissions({
   roleKey,
   displayName,
@@ -694,9 +271,7 @@ async function updateRolePermissions({
   }
 }
 
-/**
- * Mengambil riwayat audit perubahan hak akses role terbaru.
- */
+// Fetches the most recent role-permission audit entries.
 async function getRoleAuditLogs(limit = 50) {
   if (!pool.connected) return [];
   const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50));
@@ -723,9 +298,7 @@ async function getRoleAuditLogs(limit = 50) {
   });
 }
 
-/**
- * Mengembalikan seluruh snapshot katalog, role, preset, dan audit log untuk antarmuka Admin.
- */
+// Returns the full role management payload (catalog, categories, roles, presets, audit logs) for the Admin UI.
 async function getRoleManagementSnapshot() {
   const matrix = await loadRoleMatrix({ forceRefresh: true });
   const roles = ROLE_KEYS.map(key => ({

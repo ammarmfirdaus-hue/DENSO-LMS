@@ -1,27 +1,13 @@
 <?php
-/**
- * Kelas Pengontrol Penyaring Pelatihan (Student Filters Controller).
- *
- * Bertanggung jawab dalam menyajikan antarmuka pencarian dan penyaringan (filter)
- * pelatihan tingkat lanjut, memungkinkan pengguna memfilter kursus berdasarkan kategori spesifik.
- */
+// Displays the course category filter view for active (incomplete) courses.
 class DX_LMS_M_Student_Filters extends DX_LMS_M_Controller
 {
-    /**
-     * Menampilkan Halaman Filter Pelatihan.
-     *
-     * Menyediakan antarmuka dengan semua kategori (tag) pelatihan yang tersedia di sistem.
-     * Metode ini akan memuat seluruh pelatihan aktif yang belum diselesaikan oleh siswa,
-     * kemudian menyajikannya ke tampilan beserta daftar kategori penyaring.
-     *
-     * @return void Merender antarmuka pemilihan kategori penyaring kursus.
-     */
+    // Collects unique filter tags across incomplete courses and renders the filter page.
     public function index()
     {
         startAppSession();
         if (!isset($_SESSION['user']) || ($_SESSION['user']['role'] ?? '') !== 'student') {
-            header('Location: ?route=/login');
-            exit();
+            redirectTo('?route=/login');
         }
 
         $allCourses = DX_LMS_M_Student_Data::getCourses();

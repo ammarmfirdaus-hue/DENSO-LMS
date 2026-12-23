@@ -19,7 +19,7 @@ import PageHeader from '../../components/PageHeader';
 import showAlert from '../../utils/alert';
 
 const FIELD_CLASS =
-  'h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+  'h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]';
 
 const ROLE_OPTIONS = [
   {
@@ -71,6 +71,7 @@ function createInitialUserDraft() {
   };
 }
 
+// Admin-only page for creating a single user account with persistent draft support.
 export default function CreateUserPage() {
   const user = useOutletContext();
   const navigate = useNavigate();
@@ -87,6 +88,7 @@ export default function CreateUserPage() {
     return <Navigate to="/users" replace />;
   }
 
+  // Routes creation through /jobs/users when emailing initial credentials so SMTP runs in the background.
   async function createUser(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -111,22 +113,22 @@ export default function CreateUserPage() {
             ]
           })
         });
-        showAlert.success(
+        void showAlert.success(
           'Pembuatan Akun Masuk Antrean',
           `Akun ${values.npk} akan dibuat dan kredensial dikirim ke ${values.email}.`
         );
       } else {
         await api('/users', { method: 'POST', body: JSON.stringify(values) });
-        showAlert.success(
+        void showAlert.success(
           'Pengguna Berhasil Ditambahkan',
           `Akun untuk ${values.fullname} berhasil dibuat.`
         );
       }
       clearDraft();
-      navigate('/users#users-list');
+      void navigate('/users#users-list');
     } catch (e) {
       setError(e.message || 'Terjadi kesalahan saat membuat pengguna.');
-      showAlert.error('Gagal Menambahkan Pengguna', e.message || 'Silakan coba lagi.');
+      void showAlert.error('Gagal Menambahkan Pengguna', e.message || 'Silakan coba lagi.');
     } finally {
       setBusy(false);
     }
@@ -145,7 +147,7 @@ export default function CreateUserPage() {
                 type="button"
                 data-dls-action-ignore="true"
                 onClick={clearDraft}
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-muted transition hover:border-red-400 hover:text-red-600 dark:border-slate-700 dark:bg-slate-900"
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-muted transition hover:border-red-400 hover:text-red-600 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
               >
                 <RotateCcw className="size-3.5" />
                 Reset Draft
@@ -247,7 +249,7 @@ export default function CreateUserPage() {
                     className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
                       selected
                         ? `${ROLE_COLOR[color]} ring-2 ring-primary/15`
-                        : 'border-outline bg-surface-lowest hover:border-primary/40 dark:border-slate-700 dark:bg-slate-900'
+                        : 'border-outline bg-surface-lowest hover:border-primary/40 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
                     }`}
                   >
                     <input
@@ -269,15 +271,16 @@ export default function CreateUserPage() {
             </div>
           </fieldset>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-outline bg-surface-low p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
+          <div className="flex items-start gap-3 rounded-xl border border-outline bg-surface-low p-3.5 dark:border-[#3f3f3f] dark:bg-[#242424]/50">
             <input
+              id="create-user-send-email"
               type="checkbox"
               name="sendEmail"
               checked={sendEmail}
               onChange={(event) => setDraft({ sendEmail: event.target.checked })}
-              className="mt-0.5 size-4 rounded accent-primary"
+              className="mt-0.5 size-4 cursor-pointer rounded accent-primary"
             />
-            <span>
+            <label htmlFor="create-user-send-email" className="cursor-pointer">
               <span className="flex items-center gap-1.5 text-sm font-semibold text-on-surface">
                 <Mail className="size-4 text-primary" />
                 Kirim NPK dan kata sandi awal melalui email
@@ -285,10 +288,10 @@ export default function CreateUserPage() {
               <span className="mt-1 block text-xs leading-relaxed text-muted">
                 Pembuatan akun dan pengiriman email diproses melalui antrean. Pastikan SMTP sudah siap.
               </span>
-            </span>
-          </label>
+            </label>
+          </div>
 
-          <div className="flex flex-col-reverse gap-2 border-t border-outline/40 pt-5 sm:flex-row sm:justify-end dark:border-slate-800">
+          <div className="flex flex-col-reverse gap-2 border-t border-outline/40 pt-5 sm:flex-row sm:justify-end dark:border-[#2e2e2e]">
             <Link
               to="/users"
               className="inline-flex h-10 items-center justify-center rounded-lg border border-outline px-4 text-sm font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary"

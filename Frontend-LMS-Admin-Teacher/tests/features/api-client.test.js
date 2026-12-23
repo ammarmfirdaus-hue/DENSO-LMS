@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from '@jest/globals';
 import { API_BASE, fetchApi } from '../../src/api/client.js';
 
 const response = (status = 200) => new Response('{}', { status, headers: { 'Content-Type': 'application/json' } });

@@ -1,7 +1,9 @@
+// Hydrates dashboard/course counters from api/index.php; renders fallback cards only when server markup is empty.
 (function () {
   'use strict';
   const endpoint = 'api/index.php?resource=';
 
+  // Performs a same-origin GET against api/index.php?resource=... and unwraps payload.data.
   async function get(resource) {
     const response = await window.dlsFetch(endpoint + encodeURIComponent(resource), {
       method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store'
@@ -20,6 +22,7 @@
     if (node) node.textContent = String(value ?? 0);
   }
 
+  // Builds fallback course cards via safe DOM APIs when the server did not render any.
   function renderCourses(target, courses) {
     if (!target) return;
     target.replaceChildren();
@@ -82,7 +85,7 @@
     if (!dashboard && !coursePage) return;
     try {
       const [stats, courses] = await Promise.all([get('dashboard'), get('courses')]);
-      text('[data-api-active-courses]', `${stats.active_courses} Course Aktif`);
+      text('[data-api-active-courses]', stats.active_courses);
       text('[data-api-completed-courses]', stats.completed_courses);
       text('[data-api-total-courses]', stats.total_courses);
       const courseList = document.querySelector('[data-api-course-list]');

@@ -2,6 +2,7 @@ const { sql, pool } = require('../config/database');
 const { decideEnrollmentRequest } = require('./course-enrollments');
 const { publishNotificationEvent } = require('./notification-events');
 
+// Registers the admin-only bulk enrollment approval/rejection job handler and emits student notifications on decision.
 function registerEnrollmentJobHandler(register) {
   register('enrollments_decision', async (item, context) => {
     if (context.ownerRole !== 'admin') {

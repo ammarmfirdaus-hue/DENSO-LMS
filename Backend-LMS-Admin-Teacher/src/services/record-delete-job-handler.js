@@ -5,12 +5,14 @@ const { getQuizStore } = require('./quiz-store');
 const { syncStudentGradeNow, deleteStudentMaterial } = require('./student-sync');
 const { uploadDirectory } = require('../middleware/material-upload');
 
+// Safely removes a material file from uploadDirectory; ignores paths containing directory separators.
 function removeUploadedFile(name) {
   if (!name || path.basename(name) !== name) return;
   const resolved = path.resolve(uploadDirectory, name);
   if (resolved.startsWith(`${uploadDirectory}${path.sep}`)) fs.promises.unlink(resolved).catch(() => {});
 }
 
+// Deletes a published material or submission and its review links in a transaction, then cleans disk and Student DB.
 async function deleteMaterial(item, ownerNpk) {
   const id = Number(item.id);
   const published = item.kind === 'published_material';
@@ -58,6 +60,7 @@ async function deleteMaterial(item, ownerNpk) {
   return 'Materi dihapus dan perubahan student disinkronkan.';
 }
 
+// Registers the admin-only bulk delete handler for grades, quizzes (soft-deactivates if attempted), and materials.
 function registerRecordDeleteJobHandler(register) {
   register('records_delete', async (item, context) => {
     if (context.ownerRole !== 'admin') throw new Error('Bulk delete data hanya dapat dijalankan oleh Admin.');

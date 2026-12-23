@@ -64,20 +64,19 @@ try {
         throw 'Password demo harus memiliki panjang 12-72 byte UTF-8.'
     }
 
-    $env:SEED_DEMO = 'true'
     $env:SEED_DEMO_PASSWORD = $demoPassword
-    Push-Location $backend
+    Push-Location $student
     try {
-        npm run db:seed:demo
-        if ($LASTEXITCODE -ne 0) { throw 'Seeder Admin/Teacher gagal. Periksa koneksi SQL Server dan konfigurasi .env backend.' }
+        php database/migrate.php seed
+        if ($LASTEXITCODE -ne 0) { throw 'Seeder Student gagal. Periksa koneksi MySQL dan konfigurasi .env student.' }
     }
     finally { Pop-Location }
 
-    $env:STUDENT_PASSWORD = $demoPassword
-    Push-Location $student
+    $env:SEED_DEMO_PASSWORD = $demoPassword
+    Push-Location $backend
     try {
-        php scripts/seed-demo.php
-        if ($LASTEXITCODE -ne 0) { throw 'Seeder Student gagal. Periksa koneksi MySQL dan konfigurasi .env student.' }
+        npm run db:seed
+        if ($LASTEXITCODE -ne 0) { throw 'Seeder Admin/Teacher/Reviewer gagal. Periksa koneksi SQL Server dan konfigurasi .env backend.' }
     }
     finally { Pop-Location }
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from '@jest/globals';
 import { canAccessAdminManagement } from '../../src/utils/access-control.js';
 
 test('admin-only management pages remain hidden from other roles', () => {

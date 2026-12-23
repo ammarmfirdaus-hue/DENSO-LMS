@@ -1,8 +1,4 @@
-/**
- * Direktori Resmi Fasilitas Pabrik, Kantor Pusat, & Training Hub PT DENSO di Seluruh Indonesia.
- * Dilengkapi koordinat GPS akurat, alamat lengkap, kontak telepon, dan parameter tampilan 3D/Satelit.
- */
-
+// Static directory of PT DENSO Indonesia plants, offices, and regional training hubs with GPS coords.
 export const DENSO_LOCATIONS = [
   {
     id: 'sunter-plant',
@@ -180,6 +176,7 @@ export const MAP_VIEW_MODES = [
   { id: 'roadmap', label: 'Peta Standar (Vektor)', modeParam: 'm', hint: 'Peta grafis jalan bersih dengan navigasi rute yang jelas' }
 ];
 
+// Builds a Google Maps iframe embed URL centered on the location's coordinates and view mode.
 export function buildGoogleMapsEmbedUrl(location, viewMode = 'satellite', zoom = 17) {
   const mode = MAP_VIEW_MODES.find(m => m.id === viewMode)?.modeParam || 'k';
   const lat = location?.coordinates?.lat || -6.1362;
@@ -187,6 +184,7 @@ export function buildGoogleMapsEmbedUrl(location, viewMode = 'satellite', zoom =
   return `https://maps.google.com/maps?q=${lat},${lng}&hl=id&t=${mode}&z=${zoom}&ie=UTF8&iwloc=&output=embed`;
 }
 
+// Builds a direct Google Maps search link for opening the facility in a new tab.
 export function buildGoogleMapsDirectUrl(location) {
   const query = encodeURIComponent(location.googleQuery || `${location.name} ${location.address}`);
   return `https://www.google.com/maps/search/?api=1&query=${query}`;

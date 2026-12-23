@@ -7,6 +7,7 @@ const {
   parseMaterialTypes
 } = require('./dashboard-analytics-helpers');
 
+// Queries Student MySQL for active student, enrollment request, and quiz stats with a 1.2s timeout fallback.
 async function fetchMysqlTelemetry({ isAdmin, courseCodes, days }) {
   const timeoutMs = 1200;
   let timer;
@@ -90,6 +91,7 @@ async function fetchMysqlTelemetry({ isAdmin, courseCodes, days }) {
   }
 }
 
+// Best-effort upsert of today's KPI snapshot into dbo.dashboard_daily_snapshots for historical trend lines.
 async function upsertTodaySnapshot({ scopeKey, summary, dailyActivities }) {
   try {
     const todayIso = toIsoDateUtc(new Date());
@@ -136,6 +138,7 @@ async function upsertTodaySnapshot({ scopeKey, summary, dailyActivities }) {
   }
 }
 
+// Aggregates dashboard KPIs, sparklines, pipeline/material breakdowns, and progress buckets scoped to admin or teacher.
 async function getDashboardAnalytics({ user, days = 7 }) {
   const normalizedDays = normalizeDaysWindow(days);
   const isAdmin = user.role === 'admin' ? 1 : 0;
@@ -433,7 +436,7 @@ async function getDashboardAnalytics({ user, days = 7 }) {
   };
 
   const todayActivities = trends[trends.length - 1]?.activities || 0;
-  upsertTodaySnapshot({ scopeKey, summary: summaryPayload, dailyActivities: todayActivities });
+  void upsertTodaySnapshot({ scopeKey, summary: summaryPayload, dailyActivities: todayActivities });
 
   return {
     days: normalizedDays,

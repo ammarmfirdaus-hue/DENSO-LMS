@@ -1,5 +1,5 @@
 <?php
-/** Halaman rekap nilai course pribadi Student. */
+// Displays the authenticated student's personal course and evaluation grades.
 class DX_LMS_T_Student_Nilai extends DX_LMS_M_Controller
 {
     public function index(): void

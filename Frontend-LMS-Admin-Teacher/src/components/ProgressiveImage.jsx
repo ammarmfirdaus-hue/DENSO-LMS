@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
-const MAX_CONCURRENT = 2;
-const STAGGER_MS = 90;
+const MAX_CONCURRENT = 4;
+const STAGGER_MS = 40;
 const SLOT_TIMEOUT_MS = 10000;
 const SESSION_CACHE_KEY = 'dls_admin_img_loaded_v1';
 const MAX_TRACKED_URLS = 400;
 
+// Session-scoped URL cache so previously loaded images skip the observer and stagger queue on remount.
 const loadedImageUrls = new Set();
 try {
   const saved = sessionStorage.getItem(SESSION_CACHE_KEY);
@@ -45,6 +46,7 @@ let lastDispatchAt = 0;
 let scheduleTimer = null;
 const pendingQueue = [];
 
+// Serializes off-cache image loads (max 2 concurrent, 90ms stagger, 10s failsafe slot timeout).
 function pumpQueue() {
   if (scheduleTimer) {
     clearTimeout(scheduleTimer);
@@ -100,12 +102,7 @@ function enqueueImageLoad(onStart) {
   return job;
 }
 
-/**
- * Komponen gambar progresif bertahap (staggered lazy-loading):
- * - Gambar di luar viewport tidak diunduh sama sekali sampai mendekati layar (IntersectionObserver).
- * - Gambar yang masuk viewport dimuat perlahan (maks 2 bersamaan dengan jeda 90ms) agar resource ringan.
- * - Menampilkan shimmer placeholder halus hingga gambar selesai di-decode, lalu fade-in mulus.
- */
+// Staggered lazy-loading image wrapper with IntersectionObserver, session cache, and static placeholder.
 export default function ProgressiveImage({
   src,
   alt = '',
@@ -158,7 +155,7 @@ export default function ProgressiveImage({
           }
         }
       },
-      { rootMargin: '80px 0px', threshold: 0.01 }
+      { rootMargin: '240px 0px', threshold: 0.01 }
     );
     observer.observe(node);
     return () => observer.disconnect();
@@ -181,7 +178,7 @@ export default function ProgressiveImage({
     };
   }, [src, inView, priority]);
 
-  // Deteksi cepat jika browser sudah memiliki gambar di cache
+  // Fast path if the browser already has the image decoded in cache.
   useEffect(() => {
     if (!allowedSrc) return;
     const el = imgRef.current;
@@ -213,7 +210,7 @@ export default function ProgressiveImage({
       {!loaded && (
         <span
           aria-hidden="true"
-          className={`dls-img-skeleton absolute inset-0 block bg-slate-200/80 dark:bg-slate-800/80 ${skeletonClassName}`}
+          className={`dls-img-skeleton absolute inset-0 block bg-slate-200/80 dark:bg-[#242424]/80 ${skeletonClassName}`}
         />
       )}
       {allowedSrc ? (

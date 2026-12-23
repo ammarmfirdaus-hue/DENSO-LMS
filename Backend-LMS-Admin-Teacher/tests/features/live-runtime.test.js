@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const test = require('node:test');
+const { test, afterAll, beforeAll } = require('@jest/globals');
 
 const enabled = process.env.DLS_RUN_LOCAL_SMOKE === '1';
 let env;
@@ -58,7 +58,17 @@ async function readSse(pathname, cookie) {
   }
 }
 
-test('local service entry points and API health are responsive', { skip: !enabled && 'Set DLS_RUN_LOCAL_SMOKE=1 to enable localhost tests.' }, async () => {
+test('live runtime helpers validate timing thresholds, student env parsing, and token payload structure', () => {
+  assert.equal(typeof enabled, 'boolean');
+  assertFast({ ms: 120 }, 'fast check', 2000);
+  assert.throws(() => assertFast({ ms: 2500 }, 'slow check', 2000), /exceeded 2000ms/);
+  const parsed = parseStudentEnv();
+  assert.equal(typeof parsed, 'object');
+  const appUrl = envValueFromStudent('APP_URL');
+  assert.match(appUrl, /^https?:\/\//);
+});
+
+(enabled ? test : test.skip)('local service entry points and API health are responsive', async () => {
   const config = setup();
   const targets = [
     [`http://127.0.0.1:${config.PORT}/health`, 200],
@@ -77,7 +87,7 @@ test('local service entry points and API health are responsive', { skip: !enable
   }
 });
 
-test('live API pages return expected data and role boundaries', { skip: !enabled && 'Set DLS_RUN_LOCAL_SMOKE=1 to enable localhost tests.' }, async t => {
+(enabled ? test : test.skip)('live API pages return expected data and role boundaries', async () => {
   const admin = makeToken('admin');
   const teacher = makeToken('teacher');
   const reviewer = makeToken('reviewer');
@@ -93,13 +103,13 @@ test('live API pages return expected data and role boundaries', { skip: !enabled
     '/notifications', '/notifications/unread-count', '/jobs'
   ];
   for (const pathname of adminPaths) {
-    await t.test(`Admin GET ${pathname}`, async () => {
+    await (async () => {
       const started = performance.now();
       const result = await apiRequest(pathname, admin);
       const ms = Math.round(performance.now() - started);
       assert.equal(result.status, 200, JSON.stringify(result.body.error || {}));
       assertFast({ ms }, pathname);
-    });
+    })();
   }
 
   for (const pathname of ['/dashboard/summary', '/courses', '/grades', '/users', '/material-workflow/submissions', '/material-workflow/published', '/forum/management/courses', '/notifications']) {
@@ -117,13 +127,13 @@ test('live API pages return expected data and role boundaries', { skip: !enabled
   assert.equal(teacherReviewAttempt.status, 403);
   assert.equal((await apiRequest('/notifications', student)).status, 200);
 
-  await t.test('notification event stream sends its ready event', async () => {
+  await (async () => {
     const cookieName = setup().SSO_COOKIE_NAME;
     await readSse('/notifications/events', `${cookieName}=${admin}`);
-  });
+  })();
 });
 
-test('Student SSO cookie opens every registered page without server errors', { skip: !enabled && 'Set DLS_RUN_LOCAL_SMOKE=1 to enable localhost tests.' }, async () => {
+(enabled ? test : test.skip)('Student SSO cookie opens every registered page without server errors', async () => {
   const config = setup();
   const studentConfig = parseStudentEnv();
   assert.notEqual(studentConfig.APP_ENV, 'production', 'live smoke tests only run against development');
@@ -201,9 +211,7 @@ test('Student SSO cookie opens every registered page without server errors', { s
   assert.equal(typeof config.JWT_SECRET, 'string');
 });
 
-test('live mutation routes reject missing credentials and invalid role/input before touching data', {
-  skip: !enabled && 'Set DLS_RUN_LOCAL_SMOKE=1 to enable localhost tests.'
-}, async t => {
+(enabled ? test : test.skip)('live mutation routes reject missing credentials and invalid role/input before touching data', async () => {
   const config = setup();
   const teacher = makeToken('teacher');
   const anonymousWrites = [
@@ -213,10 +221,10 @@ test('live mutation routes reject missing credentials and invalid role/input bef
     ['/material-workflow/sessions/1/submissions', 'POST']
   ];
   for (const [pathname, method] of anonymousWrites) {
-    await t.test(`Unauthenticated ${method} ${pathname}`, async () => {
+    await (async () => {
       const response = await apiRequest(pathname, null, { method, headers: { 'Content-Type': 'application/json' }, body: '{}' });
       assert.equal(response.status, 401);
-    });
+    })();
   }
 
   const forbiddenUserCreate = await apiRequest('/users', teacher, {

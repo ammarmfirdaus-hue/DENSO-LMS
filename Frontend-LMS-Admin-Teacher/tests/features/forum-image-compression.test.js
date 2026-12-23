@@ -1,5 +1,6 @@
+/** @jest-environment node */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test, afterAll } from '@jest/globals';
 import { File } from 'node:buffer';
 import { compressForumImage } from '../../src/utils/compress-forum-image.js';
 
@@ -35,7 +36,7 @@ function installCanvas({ width = 4000, height = 2000, outputSize = 500_000, fail
   return draw;
 }
 
-test.after(() => {
+afterAll(() => {
   if (previousFile === undefined) delete globalThis.File; else globalThis.File = previousFile;
   if (previousDocument === undefined) delete globalThis.document; else globalThis.document = previousDocument;
   if (previousBitmap === undefined) delete globalThis.createImageBitmap; else globalThis.createImageBitmap = previousBitmap;

@@ -1,10 +1,5 @@
 <?php
-/**
- * Kelas Pengontrol Modul Pembelajaran (Student Course Controller).
- *
- * Memisahkan tampilan My Course (course Mandatory + Opsional yang sudah diikuti)
- * dan Catalog (course Opsional yang belum diikuti dengan pendaftaran instan).
- */
+// Separates My Course (enrolled active courses) from Catalog (optional open courses with 1-click enroll).
 class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
 {
     public function index()
@@ -17,15 +12,12 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
         $this->renderCourseList('catalog');
     }
 
-    /**
-     * Pendaftaran instan 1-klik untuk course Opsional (Catalog) tanpa persetujuan admin.
-     */
+    // Handles CSRF-protected 1-click enrollment into optional open-scope catalog courses.
     public function enroll()
     {
         startAppSession();
         if (!isset($_SESSION['user']) || ($_SESSION['user']['role'] ?? '') !== 'student') {
-            header('Location: ?route=/login');
-            exit();
+            redirectTo('?route=/login');
         }
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf()) {
             renderStudentErrorPage(419, 'Sesi Halaman Kedaluwarsa', 'Permintaan tidak valid atau token keamanan telah kedaluwarsa. Muat ulang halaman lalu coba kembali.');
@@ -33,28 +25,25 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
         $courseCode = trim((string) ($_POST['course_code'] ?? ''));
         $publicId = trim((string) ($_POST['public_id'] ?? ''));
         if ($courseCode === '') {
-            header('Location: ?route=/student/catalog', true, 303);
-            exit();
+            redirectTo('?route=/student/catalog', 303);
         }
         try {
             require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
             apiInstantEnrollOptionalCourse($courseCode, (int) ($_SESSION['student_id'] ?? 0));
-            header('Location: ?route=/student/courses&enrolled=1', true, 303);
-            exit();
+            redirectTo('?route=/student/courses&enrolled=1', 303);
         } catch (Throwable $error) {
             error_log('Instant optional enroll failed: ' . $error->getMessage());
             $reason = rawurlencode($error->getMessage());
-            header('Location: ?route=/student/catalog&enroll_error=1&reason=' . $reason, true, 303);
-            exit();
+            redirectTo('?route=/student/catalog&enroll_error=1&reason=' . $reason, 303);
         }
     }
 
+    // Filters, sorts (division-mandatory and newly assigned first), and builds quick-filter chips for My Course or Catalog.
     private function renderCourseList(string $mode): void
     {
         startAppSession();
         if (!isset($_SESSION['user']) || ($_SESSION['user']['role'] ?? '') !== 'student') {
-            header('Location: ?route=/login');
-            exit();
+            redirectTo('?route=/login');
         }
 
         $allCourses = DX_LMS_M_Student_Data::getCourses();
@@ -74,6 +63,11 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
         );
 
         usort($courses, static function ($a, $b) use ($isCatalog) {
+            $divMandA = !empty($a['is_division_mandatory']) ? 1 : 0;
+            $divMandB = !empty($b['is_division_mandatory']) ? 1 : 0;
+            if ($divMandA !== $divMandB) {
+                return $divMandB <=> $divMandA;
+            }
             $timeA = strtotime((string) ($a['enrolled_at'] ?? ($a['created_at'] ?? ($a['updated_at'] ?? ''))) . ' UTC') ?: 0;
             $timeB = strtotime((string) ($b['enrolled_at'] ?? ($b['created_at'] ?? ($b['updated_at'] ?? ''))) . ' UTC') ?: 0;
             if ($isCatalog) {

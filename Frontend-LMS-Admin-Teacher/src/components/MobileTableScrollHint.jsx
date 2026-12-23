@@ -11,6 +11,7 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+// Skips empty, colspan placeholder, or skeleton-only tables when deciding whether to nudge.
 function hasRealTableRows(table) {
   if (!table || table.closest('[aria-hidden="true"]')) return false;
   const rows = table.querySelectorAll('tbody tr');
@@ -88,6 +89,7 @@ function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
+// Runs a single gentle horizontal scroll peek + floating pill hint; cancels immediately on user input.
 function runOneTimeNudge(wrap) {
   const maxScroll = wrap.scrollWidth - wrap.clientWidth;
   if (maxScroll <= 12 || wrap.scrollLeft > 4) return;
@@ -159,10 +161,7 @@ function runOneTimeNudge(wrap) {
   rafId = requestAnimationFrame(step);
 }
 
-/**
- * Memberikan indikator geser kanan + animasi nudge halus 1 kali (tidak berulang)
- * pada tabel ber-data yang overflow secara horizontal di layar mobile.
- */
+// Adds a right-edge scroll shadow and one-time nudge hint on horizontally overflowing mobile tables.
 export default function MobileTableScrollHint() {
   const location = useLocation();
 

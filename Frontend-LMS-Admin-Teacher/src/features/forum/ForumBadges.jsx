@@ -1,0 +1,36 @@
+import StatusBadge from '../../components/StatusBadge';
+
+export function AuthorAvatar({ name, role, size = 'md' }) {
+  const tone =
+    role === 'admin'
+      ? 'bg-red-50 text-primary border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/60'
+      : role === 'teacher'
+        ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-900/60'
+        : role === 'reviewer'
+          ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-900/60'
+          : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#dedede] dark:border-[#3f3f3f]';
+
+  const sizeClass = size === 'sm' ? 'size-7 text-xs' : 'size-9 text-sm';
+
+  return (
+    <span
+      className={`grid shrink-0 place-items-center rounded-full border font-bold ${sizeClass} ${tone}`}
+      aria-hidden="true"
+    >
+      {String(name || '?').trim().slice(0, 1).toLocaleUpperCase('id')}
+    </span>
+  );
+}
+
+export function RoleBadge({ role }) {
+  const label =
+    role === 'admin'
+      ? 'Admin'
+      : role === 'teacher'
+        ? 'Teacher'
+        : role === 'reviewer'
+          ? 'Reviewer'
+          : 'Student';
+  return <StatusBadge status={role || 'student'} label={label} showRoleLabel />;
+}
+

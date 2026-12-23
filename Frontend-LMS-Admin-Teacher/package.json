@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "test": "node --test",
-    "test:security": "node --test tests/security/*.test.js",
-    "test:features": "node --test tests/features/*.test.js",
+    "test": "jest --maxWorkers=4",
+    "test:coverage": "jest --coverage --maxWorkers=4",
+    "test:security": "jest tests/security --maxWorkers=2",
+    "test:features": "jest tests/features tests/jest --maxWorkers=4",
     "test:browser": "node --test tests/features/browser-pages.test.js",
     "preview": "vite preview --host 127.0.0.1"
   },
@@ -27,7 +28,17 @@
     "vite": "^7.1.10"
   },
   "devDependencies": {
+    "@babel/core": "^8.1.9",
+    "@babel/preset-env": "^8.1.5",
+    "@babel/preset-react": "^8.1.5",
+    "@jest/globals": "^30.5.2",
     "@tailwindcss/vite": "^4.1.16",
+    "@testing-library/react": "^16.3.3",
+    "babel-jest": "^30.5.2",
+    "identity-obj-proxy": "^3.0.0",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
+    "jsdom": "^31.3.0",
     "tailwindcss": "^4.1.16"
   }
 }

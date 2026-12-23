@@ -9,30 +9,35 @@ let inFlight = false;
 let lastSyncAt = null;
 let lastSyncError = null;
 
+// Resolves a relative thumbnail path against the configured public API base URL for the Student portal.
 function resolveStudentThumbnailUrl(thumbnailPath, publicApiUrl) {
   const value = String(thumbnailPath || '').trim();
   if (!value) return null;
   if (/^https?:\/\//i.test(value)) return value;
-  const base = String(publicApiUrl || '').replace(/\/+$/, '');
+  const base = (() => { let x = String(publicApiUrl || ''); while (x.endsWith('/')) x = x.slice(0, -1); return x; })();
   return `${base}${value.startsWith('/') ? value : `/${value}`}`;
 }
 
+// Runs one bidirectional sync cycle: pushes courses, auto-enrollments, sessions, and materials to MySQL,
+// pulls student progress snapshots into SQL Server, then pushes admin-edited grades back to MySQL.
 async function syncOnce() {
   if (!studentPool) return;
-  const publicApiUrl = (getApiBaseUrl() || env.STUDENT_PUBLIC_API_URL).replace(/\/+$/, '');
-  const mssqlCourses = await pool.request().query(`SELECT course_id,course_code,title,description,category,enrollment_scope,thumbnail_path,status,review_status,updated_at FROM dbo.courses`);
+  const publicApiUrl = (() => { let x = String(getApiBaseUrl() || env.STUDENT_PUBLIC_API_URL || ''); while (x.endsWith('/')) x = x.slice(0, -1); return x; })();
+  const mssqlCourses = await pool.request().query(`SELECT course_id,course_code,title,description,category,target_division,enrollment_scope,thumbnail_path,status,review_status,updated_at FROM dbo.courses`);
   const mysqlConn = await studentPool.getConnection();
   try {
     await mysqlConn.beginTransaction();
-    const upsertCourse = `INSERT INTO courses(course_code,title,description,category,enrollment_scope,thumbnail_path,status,updated_at)
-      VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),description=VALUES(description),
-      category=VALUES(category),enrollment_scope=VALUES(enrollment_scope),thumbnail_path=VALUES(thumbnail_path),status=VALUES(status),updated_at=VALUES(updated_at)`;
+    const upsertCourse = `INSERT INTO courses(course_code,title,description,category,target_division,enrollment_scope,thumbnail_path,status,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),description=VALUES(description),
+      category=VALUES(category),target_division=VALUES(target_division),enrollment_scope=VALUES(enrollment_scope),thumbnail_path=VALUES(thumbnail_path),status=VALUES(status),updated_at=VALUES(updated_at)`;
     for (const course of mssqlCourses.recordset) {
       const thumbnailUrl = resolveStudentThumbnailUrl(course.thumbnail_path, publicApiUrl);
       const isPublished = course.status === 'active' && (course.review_status || 'draft') === 'published';
       const scope = course.enrollment_scope === 'specific' ? 'specific' : 'all';
+      const resolvedCategory = ['Wajib', 'Pilihan'].includes(course.category) ? course.category : 'Wajib';
+      const resolvedDivision = resolvedCategory === 'Wajib' && course.target_division ? String(course.target_division).trim() : null;
       await mysqlConn.execute(upsertCourse, [course.course_code, course.title, course.description || '',
-        ['Wajib', 'Pilihan'].includes(course.category) ? course.category : 'Wajib', scope, thumbnailUrl, isPublished ? 'active' : 'inactive', course.updated_at]);
+        resolvedCategory, resolvedDivision, scope, thumbnailUrl, isPublished ? 'active' : 'inactive', course.updated_at]);
     }
     const [courseRows] = await mysqlConn.query('SELECT course_id,course_code,status,enrollment_scope,category FROM courses');
     const courseIds = new Map(courseRows.map(course => [course.course_code, course.course_id]));
@@ -81,6 +86,20 @@ async function syncOnce() {
       const courseId = courseIds.get(session.course_code);
       if (!courseId) continue;
       const category = ['pretest', 'modul', 'posttest'].includes(session.session_category) ? session.session_category : 'modul';
+      const [existingBySource] = await mysqlConn.execute(
+        'SELECT session_id FROM course_sessions WHERE source_session_id=? LIMIT 1',
+        [session.source_session_id]
+      );
+      if (existingBySource.length === 0) {
+        // Adopt seeded orphan session (source_session_id IS NULL) to prevent duplicates while keeping quiz links intact.
+        await mysqlConn.execute(
+          `UPDATE course_sessions
+           SET source_session_id=?, session_category=?, sort_order=?, status=?
+           WHERE course_id=? AND title=? AND source_session_id IS NULL
+           ORDER BY session_id ASC LIMIT 1`,
+          [session.source_session_id, category, session.sort_order, session.status === 'active' ? 'active' : 'inactive', courseId, session.title]
+        );
+      }
       await mysqlConn.execute(`INSERT INTO course_sessions(source_session_id,course_id,title,session_category,sort_order,status)
         VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE course_id=VALUES(course_id),title=VALUES(title),session_category=VALUES(session_category),sort_order=VALUES(sort_order),status=VALUES(status)`,
       [session.source_session_id, courseId, session.title, category, session.sort_order, session.status === 'active' ? 'active' : 'inactive']);
@@ -108,8 +127,22 @@ async function syncOnce() {
     for (const row of currentMaterials) {
       const courseId = courseIds.get(row.course_code);
       const studentSessionId = sessionIds.get(String(row.source_session_id));
-      const publicApiUrl = (getApiBaseUrl() || env.STUDENT_PUBLIC_API_URL).replace(/\/+$/, '');
+      const publicApiUrl = (() => { let x = String(getApiBaseUrl() || env.STUDENT_PUBLIC_API_URL || ''); while (x.endsWith('/')) x = x.slice(0, -1); return x; })();
       const fileUrl = row.file_path ? `${publicApiUrl}/material-workflow/published/${row.source_material_id}/file` : null;
+      const [existingMatBySource] = await mysqlConn.execute(
+        'SELECT material_id FROM course_materials WHERE source_material_id=? LIMIT 1',
+        [row.source_material_id]
+      );
+      if (existingMatBySource.length === 0) {
+        // Adopt seeded orphan material (source_material_id IS NULL) to prevent duplicates on sync.
+        await mysqlConn.execute(
+          `UPDATE course_materials
+           SET source_material_id=?, material_type=?, min_read_minutes=?, content=?, file_path=?, sort_order=?, is_active=1
+           WHERE session_id=? AND title=? AND source_material_id IS NULL
+           ORDER BY material_id ASC LIMIT 1`,
+          [row.source_material_id, row.material_type, Number(row.min_read_minutes ?? 1), row.content, fileUrl, row.material_sort, studentSessionId, row.material_title]
+        );
+      }
       await mysqlConn.execute(`INSERT INTO course_materials(source_material_id,session_id,title,material_type,min_read_minutes,content,file_path,sort_order,is_active)
         VALUES(?,?,?,?,?,?,?,?,1) ON DUPLICATE KEY UPDATE session_id=VALUES(session_id),title=VALUES(title),material_type=VALUES(material_type),
         min_read_minutes=VALUES(min_read_minutes),content=VALUES(content),file_path=VALUES(file_path),sort_order=VALUES(sort_order),is_active=1`,
@@ -145,12 +178,7 @@ async function syncOnce() {
   }
 }
 
-/**
- * Memulai timer sinkronisasi berkala antara SQL Server (Admin/Teacher) dan MySQL (Student).
- * Mengirim course/sesi/materi ke MySQL dan mengambil snapshot progres ke SQL Server.
- *
- * @returns {Promise<() => Promise<void>>} Fungsi shutdown untuk menghentikan timer dan menutup pool.
- */
+// Starts the periodic SQL Server <-> MySQL sync loop and returns an async shutdown callback.
 async function startStudentSync() {
   // In local development, MySQL installations sometimes use a dedicated
   // passwordless account. Production rejects this in config/env.js.
@@ -185,11 +213,7 @@ async function startStudentSync() {
   };
 }
 
-/**
- * Memicu sinkronisasi instan (on-demand), misalnya segera setelah materi baru dipublikasikan.
- *
- * @returns {Promise<boolean>} True jika sinkronisasi berhasil dijalankan, false jika dinonaktifkan/sedang berjalan.
- */
+// Triggers an immediate single-flight sync (e.g. right after publishing a material).
 async function syncStudentNow() {
   if (!studentPool || inFlight) return false;
   inFlight = true;
@@ -236,11 +260,7 @@ async function syncStudentGradeNow(studentNpk, courseCode) {
   }
 }
 
-/**
- * Menghapus materi dari database MySQL student secara langsung saat materi dihapus dari LMS.
- * @param {number|string} sourceMaterialId ID material dari SQL Server
- * @returns {Promise<boolean>}
- */
+// Soft-deactivates a published material in Student MySQL when removed from the Admin/Teacher LMS.
 async function deleteStudentMaterial(sourceMaterialId) {
   if (!studentPool || env.STUDENT_SYNC_ENABLED !== 'true') return false;
   try {
@@ -252,30 +272,45 @@ async function deleteStudentMaterial(sourceMaterialId) {
   }
 }
 
+// Mirrors departments, positions, and plants from SQL Server to Student MySQL inside a transaction.
 async function syncOrgUnitsToStudent() {
   if (!studentPool || env.STUDENT_SYNC_ENABLED !== 'true') return false;
-  const [deptsRes, posRes] = await Promise.all([
+  const [deptsRes, posRes, plantsRes] = await Promise.all([
     pool.request().query('SELECT department_id, name, is_active FROM dbo.departments ORDER BY department_id ASC'),
     pool.request().query(`SELECT p.position_id, p.name, p.is_active, d.name AS dept_name
       FROM dbo.positions p LEFT JOIN dbo.departments d ON d.department_id = p.department_id
-      ORDER BY p.position_id ASC`)
+      ORDER BY p.position_id ASC`),
+    pool.request().query(`IF OBJECT_ID(N'dbo.plants', N'U') IS NOT NULL
+      SELECT plant_id, name, is_active FROM dbo.plants ORDER BY name ASC
+    ELSE
+      SELECT TOP 0 CAST(0 AS INT) AS plant_id, CAST('' AS NVARCHAR(80)) AS name, CAST(1 AS BIT) AS is_active`)
   ]);
   const conn = await studentPool.getConnection();
   try {
     await conn.beginTransaction();
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
-    await conn.query('DELETE FROM positions');
-    await conn.query('DELETE FROM departments');
-    const deptIdMap = new Map();
-    for (const d of deptsRes.recordset) {
-      const [res] = await conn.execute('INSERT INTO departments (name, is_active) VALUES (?, ?)', [d.name, d.is_active ? 1 : 0]);
-      deptIdMap.set(d.name, res.insertId);
+    try {
+      await conn.query('DELETE FROM positions');
+      await conn.query('DELETE FROM departments');
+      const deptIdMap = new Map();
+      for (const d of deptsRes.recordset) {
+        const [res] = await conn.execute('INSERT INTO departments (name, is_active) VALUES (?, ?)', [d.name, d.is_active ? 1 : 0]);
+        deptIdMap.set(d.name, res.insertId);
+      }
+      for (const p of posRes.recordset) {
+        const mysqlDeptId = p.dept_name ? (deptIdMap.get(p.dept_name) || null) : null;
+        await conn.execute('INSERT INTO positions (department_id, name, is_active) VALUES (?, ?, ?)', [mysqlDeptId, p.name, p.is_active ? 1 : 0]);
+      }
+      const [plantTable] = await conn.query("SHOW TABLES LIKE 'plants'");
+      if (plantTable.length) {
+        await conn.query('DELETE FROM plants');
+        for (const pl of plantsRes.recordset) {
+          await conn.execute('INSERT INTO plants (name, is_active) VALUES (?, ?)', [pl.name, pl.is_active ? 1 : 0]);
+        }
+      }
+    } finally {
+      await conn.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
     }
-    for (const p of posRes.recordset) {
-      const mysqlDeptId = p.dept_name ? (deptIdMap.get(p.dept_name) || null) : null;
-      await conn.execute('INSERT INTO positions (department_id, name, is_active) VALUES (?, ?, ?)', [mysqlDeptId, p.name, p.is_active ? 1 : 0]);
-    }
-    await conn.query('SET FOREIGN_KEY_CHECKS = 1');
     await conn.commit();
     return true;
   } catch (err) {

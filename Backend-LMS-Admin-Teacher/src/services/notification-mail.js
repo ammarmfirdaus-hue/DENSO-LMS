@@ -11,6 +11,7 @@ function isMailConfigured() {
   return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASSWORD);
 }
 
+// Lazily creates a pooled SMTP transporter; throws when required SMTP env vars are missing.
 function getTransporter() {
   if (!isMailConfigured()) throw new Error('SMTP belum dikonfigurasi. Isi SMTP_HOST, SMTP_USER, dan SMTP_PASSWORD.');
   transporter ||= nodemailer.createTransport({
@@ -28,6 +29,7 @@ function getTransporter() {
   return transporter;
 }
 
+// Escapes HTML entities before embedding notification fields in email markup.
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -49,6 +51,7 @@ async function sendNotificationEmail(job) {
   });
 }
 
+// Atomically claims up to 12 due or stale-locked outbox rows using UPDLOCK/READPAST for safe concurrent polling.
 async function claimEmailBatch() {
   const result = await pool.request().query(`
     DECLARE @claimed TABLE (
@@ -77,6 +80,7 @@ async function claimEmailBatch() {
   return result.recordset;
 }
 
+// Updates delivery state; retries use exponential backoff capped at 60 minutes.
 async function updateJob(jobId, status, errorMessage = null, attempts = 0) {
   const retryMinutes = Math.min(60, 2 ** Math.min(attempts, 6));
   await pool.request().input('id', sql.BigInt, jobId).input('status', sql.VarChar(20), status)
@@ -88,6 +92,7 @@ async function updateJob(jobId, status, errorMessage = null, attempts = 0) {
       WHERE email_id=@id`);
 }
 
+// Drains one claimed batch sequentially; stops retrying after 5 failed attempts and throttles queue error logs.
 async function drainEmailQueue() {
   if (!running || inFlight || !isMailConfigured()) return;
   inFlight = true;
@@ -113,12 +118,13 @@ async function drainEmailQueue() {
   } finally { inFlight = false; }
 }
 
+// Starts the background outbox poller (5s interval) and returns an async shutdown function that drains in-flight sends.
 function startNotificationMailWorker() {
   if (!isMailConfigured()) return () => {};
   running = true;
   const timer = setInterval(drainEmailQueue, 5000);
   timer.unref?.();
-  drainEmailQueue();
+  void drainEmailQueue();
   return async () => {
     running = false;
     clearInterval(timer);
