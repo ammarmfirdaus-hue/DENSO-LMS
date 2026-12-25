@@ -57,7 +57,7 @@ export function exportUsersExcel(filteredUsers) {
     sheetName: 'Daftar Pengguna',
     tableName: 'DaftarPengguna',
     title: 'DAFTAR PENGGUNA — DENSO LMS',
-    subtitle: `Diekspor pada ${exportTime}  |  Total ${filteredUsers.length} pengguna  |  Aktif: ${activeCount}`,
+    subtitle: `Diekspor pada ${exportTime}`,
     summary: `RINGKASAN:  TOTAL: ${filteredUsers.length}   |   AKTIF: ${activeCount}   |   NONAKTIF: ${inactiveCount}${roleSummary ? `   |   ${roleSummary}` : ''}`,
     columns: [
       { header: 'NO', width: 7, type: 'int', align: 'center' },

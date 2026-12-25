@@ -80,7 +80,7 @@ export function exportActivityExcel(filtered) {
     sheetName: 'Log Aktivitas',
     tableName: 'LogAktivitas',
     title: 'LOG AKTIVITAS & ANTREAN — DENSO LMS',
-    subtitle: `Diekspor pada ${exportTime}  |  Total ${filtered.length} log`,
+    subtitle: `Diekspor pada ${exportTime}`,
     summary: `RINGKASAN:  TOTAL LOG: ${filtered.length}   |   SELESAI: ${completedCount}   |   GAGAL / KENDALA: ${failedCount}`,
     columns: [
       { header: 'NO', width: 7, type: 'int', align: 'center' },

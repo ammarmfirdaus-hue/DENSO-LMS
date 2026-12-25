@@ -80,7 +80,7 @@ export default function ForumThreadModal({ isOpen, onClose, session, busy, onSub
             htmlFor={`${formId}-title`}
             className="mb-1.5 block text-xs font-semibold text-on-surface-variant"
           >
-            Judul Topik <span className="text-primary">*</span>
+            Judul Topik <span className="text-red-600">*</span>
           </label>
           <input
             id={`${formId}-title`}
@@ -99,7 +99,7 @@ export default function ForumThreadModal({ isOpen, onClose, session, busy, onSub
             htmlFor={`${formId}-body`}
             className="mb-1.5 block text-xs font-semibold text-on-surface-variant"
           >
-            Isi Diskusi <span className="text-primary">*</span>
+            Isi Diskusi <span className="text-red-600">*</span>
           </label>
           <textarea
             id={`${formId}-body`}

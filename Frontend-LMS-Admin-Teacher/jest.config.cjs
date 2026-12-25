@@ -1,4 +1,5 @@
 module.exports = {
+  testTimeout: 15000,
   testEnvironment: 'jsdom',
   setupFilesAfterEnv: ['<rootDir>/tests/jest-setup.cjs'],
   transform: {

@@ -67,7 +67,7 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 sm:px-7 sm:py-6">
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="text-xs font-bold text-on-surface-variant">
-              Judul Quiz *
+              Judul Quiz <span className="text-red-600">*</span>
               <input
                 required
                 minLength="2"
@@ -80,7 +80,7 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
             </label>
 
             <label className="text-xs font-bold text-on-surface-variant">
-              Nilai Kelulusan (0–100) *
+              Nilai Kelulusan (0–100) <span className="text-red-600">*</span>
               <input
                 required
                 type="number"
@@ -171,7 +171,7 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
                 </div>
 
                 <label className="mt-3 block text-xs font-semibold text-on-surface-variant">
-                  Teks Pertanyaan *
+                  Teks Pertanyaan <span className="text-red-600">*</span>
                   <textarea
                     required
                     minLength="2"

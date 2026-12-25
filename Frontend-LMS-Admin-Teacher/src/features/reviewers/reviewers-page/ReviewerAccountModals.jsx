@@ -10,22 +10,22 @@ export function CreateReviewerModal({ isOpen, busy, onClose, onSubmit }) {
       <form onSubmit={onSubmit} data-persist-form="true" className="space-y-4">
         <div className="grid gap-3.5 sm:grid-cols-2">
           <label className="block">
-            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">NPK *</span>
+            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">NPK <span className="text-red-600">*</span></span>
             <input name="npk" required maxLength="50" placeholder="Contoh: DLS-REV-01" className={FIELD_CLASS} />
           </label>
           <label className="block">
-            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Nama Lengkap *</span>
+            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Nama Lengkap <span className="text-red-600">*</span></span>
             <input name="fullname" required maxLength="150" placeholder="Contoh: Budi Hartono, S.Psi" className={FIELD_CLASS} />
           </label>
         </div>
 
         <div className="grid gap-3.5 sm:grid-cols-2">
           <label className="block">
-            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Email Kerja *</span>
+            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Email Kerja <span className="text-red-600">*</span></span>
             <input type="email" name="email" required maxLength="254" placeholder="reviewer@denso.co.id" className={FIELD_CLASS} />
           </label>
           <label className="block">
-            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Kata Sandi Awal *</span>
+            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Kata Sandi Awal <span className="text-red-600">*</span></span>
             <input type="password" name="password" required minLength="12" maxLength="200" placeholder="Minimal 12 karakter" className={FIELD_CLASS} />
           </label>
         </div>
@@ -77,14 +77,14 @@ export function EditReviewerModal({ editTarget, editStatus, setEditStatus, revie
               <input disabled value={editTarget.employee_npk} className={DISABLED_FIELD_CLASS} />
             </label>
             <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Nama Lengkap *</span>
+              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Nama Lengkap <span className="text-red-600">*</span></span>
               <input name="fullname" required defaultValue={editTarget.fullname} maxLength="150" className={FIELD_CLASS} />
             </label>
           </div>
 
           <div className="grid gap-3.5 sm:grid-cols-2">
             <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Email Kerja *</span>
+              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Email Kerja <span className="text-red-600">*</span></span>
               <input type="email" name="email" required defaultValue={editTarget.email} maxLength="254" className={FIELD_CLASS} />
             </label>
             <label className="block">
@@ -100,7 +100,7 @@ export function EditReviewerModal({ editTarget, editStatus, setEditStatus, revie
             <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3.5 dark:border-amber-800 dark:bg-amber-950/35">
               <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
                 Perhatian: Reviewer ini memiliki {editTarget.active_reviews} tugas review aktif.
-                Pilih reviewer pengganti untuk mentransfer seluruh tugas aktif sebelum dinonaktifkan: *
+                Pilih reviewer pengganti untuk mentransfer seluruh tugas aktif sebelum dinonaktifkan: <span className="text-red-600">*</span>
               </p>
               <SearchableSelect
                 name="targetReviewerNpk"
@@ -172,7 +172,7 @@ export function EmailReviewerModal({ emailTarget, busy, onClose, onSubmit }) {
             Email dikirim ke <strong className="text-on-surface">{emailTarget.email}</strong> beserta NPK dan kata sandi yang dapat langsung digunakan. Kata sandi lama tersimpan sebagai hash, jadi kata sandi baru di bawah ini akan menggantikannya.
           </p>
           <label className="block">
-            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Kata sandi baru *</span>
+            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Kata sandi baru <span className="text-red-600">*</span></span>
             <input required type="password" name="password" minLength="12" maxLength="200" autoComplete="new-password" placeholder="Minimal 12 karakter" className={FIELD_CLASS} />
           </label>
           <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-[#3f3f3f]/70">

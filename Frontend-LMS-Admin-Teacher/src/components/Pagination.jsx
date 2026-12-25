@@ -123,10 +123,10 @@ export default function Pagination({
   return (
     <nav
       aria-label="Navigasi halaman data"
-      className="flex flex-col gap-3 border-t border-outline/60 bg-surface-lowest/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/50"
+      className="flex flex-col items-center gap-3 border-t border-outline/60 bg-surface-lowest/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/50"
     >
       {/* Sisi Kiri: Informasi Data & Baris Per Halaman */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-xs text-muted sm:justify-start sm:text-left">
         <span aria-live="polite" className="select-none">
           Menampilkan <strong className="font-semibold text-on-surface">{start}–{end}</strong> dari{' '}
           <strong className="font-semibold text-on-surface">{total}</strong> data
@@ -150,7 +150,7 @@ export default function Pagination({
       </div>
 
       {/* Sisi Kanan: Lompat Halaman & Tombol Navigasi Angka */}
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-end">
         {/* Form Cari/Lompat Nomor Halaman yang Terapit Rapi */}
         {pageCount > 1 && (
           <form onSubmit={handleJumpSubmit} className="flex items-center gap-1.5 text-xs text-muted">

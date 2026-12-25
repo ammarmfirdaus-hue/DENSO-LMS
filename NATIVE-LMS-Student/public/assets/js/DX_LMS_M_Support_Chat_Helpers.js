@@ -1,6 +1,6 @@
 (function () {
   var CACHE_KEY = 'dls_student_support_chat_cache_v1';
-  var CACHE_TTL_MS = 15 * 60 * 1000; // Expire cached messages after 15 min idle.
+  var CACHE_TTL_MS = 6 * 60 * 60 * 1000; // Expire cached messages after six hours idle.
   var CHAT_POS_KEY = 'dls_student_chat_bubble_pos_v2';
 
   // Restores recent chat messages from localStorage, clearing them if past CACHE_TTL_MS.

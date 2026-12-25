@@ -102,7 +102,7 @@ export default function UserEditModal({
             <h4 className="text-xs font-semibold uppercase tracking-[0.05em] text-muted">Identitas &amp; Hak Akses</h4>
             <div className="grid gap-3.5 sm:grid-cols-2">
               <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">{isAdmin ? 'NPK *' : 'NPK (Tetap)'}</span>
+                <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">{isAdmin ? <>NPK <span className="text-red-600">*</span></> : 'NPK (Tetap)'}</span>
                 {isAdmin ? (
                   <>
                     <input
@@ -123,11 +123,11 @@ export default function UserEditModal({
                 )}
               </label>
               <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Nama Lengkap *</span>
+                <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Nama Lengkap <span className="text-red-600">*</span></span>
                 <input name="fullname" required defaultValue={editTarget.fullname} maxLength="150" className={MODAL_FIELD_CLASS} />
               </label>
               <label className="block">
-                <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Alamat Email *</span>
+                <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Alamat Email <span className="text-red-600">*</span></span>
                 <input type="email" name="email" required defaultValue={editTarget.email} maxLength="254" className={MODAL_FIELD_CLASS} />
               </label>
               <label className="block">
@@ -173,7 +173,7 @@ export default function UserEditModal({
             <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3.5 dark:border-amber-800 dark:bg-amber-950/35">
               <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
                 Perhatian: Reviewer ini memiliki {editTarget.active_reviews} tugas review aktif.
-                Pilih reviewer pengganti untuk mentransfer seluruh tugas aktif sebelum dinonaktifkan: *
+                Pilih reviewer pengganti untuk mentransfer seluruh tugas aktif sebelum dinonaktifkan: <span className="text-red-600">*</span>
               </p>
               <SearchableSelect
                 name="targetReviewerNpk"

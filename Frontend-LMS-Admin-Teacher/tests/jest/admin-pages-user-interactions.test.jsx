@@ -202,7 +202,7 @@ function clickButtonsMatching(pattern) {
   }
 }
 
-describe('Interactive coverage across feature pages and modals', () => {
+describe('feature pages and modals', () => {
   beforeEach(() => {
     mock_apiMock.mockClear();
     globalThis.Element.prototype.scrollTo = jest.fn();

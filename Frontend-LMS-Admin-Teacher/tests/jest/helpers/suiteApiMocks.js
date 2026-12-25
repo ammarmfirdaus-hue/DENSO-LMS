@@ -71,7 +71,7 @@ const CERT_ITEM = {
   issued_at: '2026-12-22T10:00:00Z'
 };
 
-export function createPrecisionApi(state) {
+export function createMockApi(state) {
   return jest.fn(async (url, opts = {}) => {
     const method = String(opts?.method || 'GET').toUpperCase();
     if (state.failMethods.has(method)) throw new Error(`Error ${method} ${url}`);
@@ -307,7 +307,7 @@ export function createCatchesApi(state) {
   });
 }
 
-export function createVictoryApi(state) {
+export function createFullMockApi(state) {
   return jest.fn(async (url, opts = {}) => {
     const method = String(opts?.method || 'GET').toUpperCase();
     for (const f of state.failUrls) {

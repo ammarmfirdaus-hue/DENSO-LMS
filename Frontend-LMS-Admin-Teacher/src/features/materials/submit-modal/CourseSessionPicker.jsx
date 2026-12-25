@@ -45,7 +45,7 @@ export default function CourseSessionPicker({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
           <span className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-            Pilih Course Pembelajaran <span className="text-primary">*</span>
+            Pilih Course Pembelajaran <span className="text-red-600">*</span>
           </span>
           <SearchableSelect
             title="Pilih Course Pembelajaran"
@@ -61,7 +61,7 @@ export default function CourseSessionPicker({
         <div>
           <div className="mb-1.5 flex items-center justify-between">
             <span className="block text-xs font-bold text-on-surface-variant">
-              Pilih Sesi Pembelajaran <span className="text-primary">*</span>
+              Pilih Sesi Pembelajaran <span className="text-red-600">*</span>
             </span>
             {selectedCourseId && !showNewSessionInput && (
               <button type="button" data-dls-action-ignore="true" onClick={() => setShowNewSessionInput(true)} className="text-[11px] font-bold text-primary hover:underline">

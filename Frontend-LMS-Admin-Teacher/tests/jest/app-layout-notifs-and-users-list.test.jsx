@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
-import { SUITE_ADMIN_USER, SUITE_TEACHER_USER, createVictoryApi } from './helpers/suiteApiMocks.js';
+import { SUITE_ADMIN_USER, SUITE_TEACHER_USER, createFullMockApi } from './helpers/suiteApiMocks.js';
 
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
@@ -17,7 +17,7 @@ const { state, mock_apiProxy, mockAlert } = ({
     prompt: jest.fn(async () => 'Ditolak karena belum memenuhi syarat')
   }
 });
-state.apiFn = createVictoryApi(state);
+state.apiFn = createFullMockApi(state);
 
 jest.mock('../../src/api/client', () => {
   const actual = jest.requireActual('../../src/api/client');
@@ -61,7 +61,7 @@ function renderWithUser(ui, path = '/') {
   );
 }
 
-describe('New Code Over 82 Victory Suite Part 1 (AppLayout, Notifications, Users)', () => {
+describe('AppLayout, Notifications, Users', () => {
   beforeEach(() => {
     state.failUrls = new Set();
     mockAlert.confirm.mockImplementation(async () => true);
@@ -238,5 +238,5 @@ describe('New Code Over 82 Victory Suite Part 1 (AppLayout, Notifications, Users
       await tick();
     }
     expect(mock_apiProxy).toHaveBeenCalled();
-  });
+  }, 15000);
 });

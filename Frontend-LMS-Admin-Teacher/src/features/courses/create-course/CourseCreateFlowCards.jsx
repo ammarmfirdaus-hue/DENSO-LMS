@@ -99,11 +99,11 @@ export function CourseInfoCard({
   onClearCover
 }) {
   return (
-    <Card title="Informasi & Target Enrollment Course" subtitle="Field bertanda * wajib diisi untuk mengidentifikasi course dan menentukan peserta.">
+    <Card title="Informasi & Target Enrollment Course" subtitle={<>Field bertanda <span className="text-red-600">*</span> wajib diisi untuk mengidentifikasi course dan menentukan peserta.</>}>
       <div className="space-y-6">
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block text-xs font-semibold text-on-surface-variant">
-            Kode Course *
+            Kode Course <span className="text-red-600">*</span>
             <div className="mt-1 flex items-center gap-2">
               <input
                 name="courseCode"
@@ -130,7 +130,7 @@ export function CourseInfoCard({
             </div>
           </label>
           <label className="block text-xs font-semibold text-on-surface-variant">
-            Judul Course *
+            Judul Course <span className="text-red-600">*</span>
             <input
               name="title"
               required
@@ -149,7 +149,7 @@ export function CourseInfoCard({
               onChange={(e) =>
                 setDraft({
                   category: e.target.value,
-                  targetDivision: e.target.value === 'Wajib' ? targetDivision : ''
+                  targetDivision
                 })
               }
               className={`${FIELD_CLASS} mt-1`}
@@ -158,29 +158,29 @@ export function CourseInfoCard({
               <option value="Pilihan">Opsional (Catalog Student)</option>
             </select>
           </label>
-          {category === 'Wajib' && (
-            <label className="block text-xs font-semibold text-on-surface-variant">
-              Divisi Target (Highlight Mandatory)
-              <select
-                name="targetDivision"
-                value={targetDivision || ''}
-                onChange={(e) => setDraft({ targetDivision: e.target.value })}
-                className={`${FIELD_CLASS} mt-1`}
-              >
-                <option value="">Semua Divisi (Umum)</option>
-                {departments.map((dept) => (
-                  <option key={dept.department_id || dept.name} value={dept.name}>
-                    {dept.name}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block text-[11px] font-normal text-muted">
-                Course ini akan di-highlight untuk Student di divisi terpilih; divisi lain tetap dapat melihatnya.
-              </span>
-            </label>
-          )}
+          <label className="block text-xs font-semibold text-on-surface-variant">
+            Divisi Target
+            <select
+              name="targetDivision"
+              value={targetDivision || ''}
+              onChange={(e) => setDraft({ targetDivision: e.target.value })}
+              className={`${FIELD_CLASS} mt-1`}
+            >
+              <option value="">{departments.length ? 'Semua Divisi (Umum)' : 'Tidak ada data divisi'}</option>
+              {departments.map((dept) => (
+                <option key={dept.department_id || dept.name} value={dept.name}>
+                  {dept.name}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-[11px] font-normal text-muted">
+              {category === 'Wajib'
+                ? 'Course wajib akan di-highlight untuk Student di divisi terpilih; divisi lain tetap dapat melihatnya.'
+                : 'Pengaturan divisi diterapkan saat kategori course diubah menjadi Wajib.'}
+            </span>
+          </label>
           <label className={`block text-xs font-semibold text-on-surface-variant ${category === 'Wajib' ? 'md:col-span-2' : ''}`}>
-            Teacher Penanggung Jawab {effectivePublishMode !== 'draft' && canAssignTrainer ? '*' : ''}
+            Teacher Penanggung Jawab {effectivePublishMode !== 'draft' && canAssignTrainer && <span className="text-red-600">*</span>}
             <SearchableSelect
               name="trainerNpk"
               title="Pilih Teacher Penanggung Jawab"
@@ -337,7 +337,7 @@ export function CoursePublishOptionsCard({
         {effectivePublishMode === 'submit_review' && (
           <div className="grid gap-3 rounded-xl border border-outline/60 bg-surface-low/50 p-4 md:grid-cols-2 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
             <label className="block text-xs font-semibold text-on-surface-variant">
-              Pilih Reviewer Tujuan *
+              Pilih Reviewer Tujuan <span className="text-red-600">*</span>
               <SearchableSelect
                 title="Pilih Reviewer Course"
                 value={reviewerEmail}

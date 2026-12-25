@@ -13,7 +13,7 @@ export function exportCoursesExcel(filteredCourses) {
     sheetName: 'Daftar Course',
     tableName: 'DaftarCourse',
     title: 'DAFTAR COURSE — DENSO LMS',
-    subtitle: `Diekspor pada ${exportTime}  |  Total ${filteredCourses.length} course  |  Dipublikasikan: ${publishedCount}`,
+    subtitle: `Diekspor pada ${exportTime}`,
     summary: `RINGKASAN:  TOTAL: ${filteredCourses.length}   |   DIPUBLIKASIKAN: ${publishedCount}   |   MENUNGGU REVIEW: ${pendingCount}   |   DRAFT: ${draftCount}`,
     columns: [
       { header: 'NO', width: 7, type: 'int', align: 'center' },

@@ -59,7 +59,7 @@ export default function CourseModals({
         <form onSubmit={addSession} data-persist-form="true" className="space-y-5">
           <div>
             <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
-              1. Kategori Sesi *
+              1. Kategori Sesi <span className="text-red-600">*</span>
             </span>
             <div className="grid gap-3 sm:grid-cols-3">
               {[
@@ -130,7 +130,7 @@ export default function CourseModals({
 
           <div>
             <label htmlFor="new-session-title" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
-              2. Judul Sesi *
+              2. Judul Sesi <span className="text-red-600">*</span>
             </label>
             <input
               id="new-session-title"
@@ -150,7 +150,7 @@ export default function CourseModals({
 
           <div>
             <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
-              3. Status Sesi *
+              3. Status Sesi <span className="text-red-600">*</span>
             </span>
             <div className="grid gap-3 sm:grid-cols-2">
               {[
@@ -301,7 +301,7 @@ export default function CourseModals({
         <form onSubmit={handleAdminReject} data-persist-form="true" className="space-y-4">
           <div>
             <label htmlFor="review-reject-reason" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-              Alasan Penolakan / Catatan Perbaikan *
+              Alasan Penolakan / Catatan Perbaikan <span className="text-red-600">*</span>
             </label>
             <textarea
               required

@@ -183,7 +183,7 @@ export default function PostTestEditor({
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div className="xl:col-span-1">
           <label className="mb-1 block text-xs font-semibold text-on-surface-variant">
-            Judul {modeLabel} *
+            Judul {modeLabel} <span className="text-red-600">*</span>
           </label>
           <input
             type="text"

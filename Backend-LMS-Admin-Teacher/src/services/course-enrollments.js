@@ -8,15 +8,17 @@ function domainError(status, code, message) {
 }
 
 async function listActiveStudents(search = '', limit = 50) {
-  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
-  const term = String(search).trim().slice(0, 80);
-  const query = term
+  const safeLimit = Math.max(1, Math.min(500, Number(limit) || 50));
+  const terms = [...new Set((Array.isArray(search) ? search : [search])
+    .map((value) => String(value || '').trim().slice(0, 80))
+    .filter(Boolean))].slice(0, 50);
+  const query = terms.length
     ? `SELECT npk,fullname FROM student_accounts
-       WHERE account_type='student' AND status='active' AND (npk LIKE ? OR fullname LIKE ?)
+       WHERE account_type='student' AND status='active' AND (${terms.map(() => '(npk LIKE ? OR fullname LIKE ?)').join(' OR ')})
        ORDER BY fullname LIMIT ${safeLimit}`
     : `SELECT npk,fullname FROM student_accounts
        WHERE account_type='student' AND status='active' ORDER BY fullname LIMIT ${safeLimit}`;
-  const values = term ? [`%${term}%`, `%${term}%`] : [];
+  const values = terms.flatMap((term) => [`%${term}%`, `%${term}%`]);
   const [rows] = await getStudentManagementPool().execute(query, values);
   return rows;
 }

@@ -59,7 +59,7 @@ function DynamicI18nProbe() {
   );
 }
 
-describe('Remaining New Code branches in i18n and course-detail hooks', () => {
+describe('i18n and course-detail hooks', () => {
   beforeEach(() => {
     mock_state.failNext = false;
     mock_state.emailSent = false;

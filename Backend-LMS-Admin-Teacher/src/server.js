@@ -36,6 +36,7 @@ const { registerNotificationJobHandler } = require('./services/notification-job-
 const { registerBackupJobHandler } = require('./services/backup-job-handler');
 const { loadSystemSettings } = require('./services/system-settings');
 const { closeQuizStore } = require('./services/quiz-store');
+const { startSupportChatCleanup } = require('./services/support-chat-cleanup');
 const { logAppEvent, requestLoggerMiddleware, installProcessErrorHandlers } = require('./services/app-logger');
 
 installProcessErrorHandlers();
@@ -153,6 +154,7 @@ async function start() {
   let stopSync = async () => {};
   let stopNotificationMail = async () => {};
   let stopAdminJobs = async () => {};
+  let stopSupportChatCleanup = () => {};
 
   try {
     await pool.connect();
@@ -171,6 +173,7 @@ async function start() {
   }
 
   stopNotificationMail = startNotificationMailWorker();
+  stopSupportChatCleanup = startSupportChatCleanup();
   registerUserJobHandler(registerJobHandler);
   registerRecordDeleteJobHandler(registerJobHandler);
   registerEnrollmentJobHandler(registerJobHandler);
@@ -212,6 +215,7 @@ async function start() {
     await stopSync();
     await stopAdminJobs();
     await stopNotificationMail();
+    stopSupportChatCleanup();
     await closeStudentAuthPool();
     await closeQuizStore();
     await pool.close();

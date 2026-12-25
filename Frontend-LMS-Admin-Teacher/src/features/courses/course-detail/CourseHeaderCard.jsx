@@ -195,6 +195,11 @@ export default function CourseHeaderCard({
               </p>
             </div>
           </div>
+          {canUnpublishCourse && (
+            <Button type="button" size="sm" variant="warning" disabled={busy} icon={<Lock className="size-3.5" />} onClick={unpublishCourseForEdit} className="shrink-0">
+              Tarik dari Reviewer untuk Edit
+            </Button>
+          )}
         </div>
       )}
 

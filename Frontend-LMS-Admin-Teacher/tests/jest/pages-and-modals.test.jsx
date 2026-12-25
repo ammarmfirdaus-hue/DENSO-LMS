@@ -105,7 +105,7 @@ function renderWithOutlet(element) {
   );
 }
 
-describe('Feature pages and modals smoke + interaction coverage', () => {
+describe('Feature pages and modals smoke + interaction', () => {
   afterEach(() => {
     cleanup();
   });

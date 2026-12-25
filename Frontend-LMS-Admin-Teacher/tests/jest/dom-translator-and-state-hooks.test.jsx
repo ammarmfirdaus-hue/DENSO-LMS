@@ -41,7 +41,7 @@ const { useOverallGradingState } = require('../../src/features/grades/overall-gr
 const { useCreateCourseState } = require('../../src/features/courses/create-course/useCreateCourseState');
 const QuizEditorModal = require('../../src/features/quizzes/quizzes-page/QuizEditorModal').default;
 
-describe('Frontend New Code i18n rules, hooks, and QuizEditorModal', () => {
+describe('i18n rules, hooks, and QuizEditorModal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     window.localStorage.clear();

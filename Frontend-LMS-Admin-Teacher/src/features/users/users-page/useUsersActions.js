@@ -78,6 +78,30 @@ export function useUsersActions({
     });
   }
 
+  async function handleImportUsers(rows) {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const queued = rows.filter((row) => row.sendEmail);
+      const direct = rows.filter((row) => !row.sendEmail);
+      for (const row of direct) {
+        const { sendEmail, ...values } = row;
+        await api('/users', { method: 'POST', body: JSON.stringify(values) });
+      }
+      if (queued.length) {
+        await api('/jobs/users', {
+          method: 'POST',
+          body: JSON.stringify({ items: queued.map((row) => ({ ...row, action: 'upsert', status: 'active', label: `${row.fullname} (${row.npk})` })) })
+        });
+      }
+      setShowCreateUserModal(false);
+      await load();
+      void showAlert.success('Impor Pengguna Selesai', `${rows.length} akun berhasil diproses${queued.length ? `, ${queued.length} masuk antrean email` : ''}.`);
+    } catch (e) {
+      setError(e.message || 'Impor pengguna gagal diproses.');
+      void showAlert.error('Impor Pengguna Gagal', e.message || 'Periksa data dan coba lagi.');
+    } finally { setBusy(false); }
+  }
+
   async function handleUploadTargetAvatar(file) {
     if (!editTarget || !file) return;
     setUploadingTargetAvatar(true);
@@ -349,6 +373,7 @@ export function useUsersActions({
     busy,
     uploadingTargetAvatar,
     handleCreateUser,
+    handleImportUsers,
     handleCreateReviewer,
     handleUploadTargetAvatar,
     handleRemoveTargetAvatar,

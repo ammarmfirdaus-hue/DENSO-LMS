@@ -42,7 +42,7 @@ export default function GradesReleaseModal({ state }) {
       <form onSubmit={submitReleaseGrades} data-persist-form="true" className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">1. Cakupan Course *</span>
+            <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">1. Cakupan Course <span className="text-red-600">*</span></span>
             <div className="grid grid-cols-2 gap-2.5">
               {[
                 { id: 'selected_courses', label: 'Beberapa Course', sub: 'Pilih course tertentu', Icon: BookOpen },
@@ -76,7 +76,7 @@ export default function GradesReleaseModal({ state }) {
           </div>
 
           <div>
-            <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">2. Target Student *</span>
+            <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">2. Target Student <span className="text-red-600">*</span></span>
             <div className="grid grid-cols-2 gap-2.5">
               {[
                 { id: 'all', label: 'Semua Student', sub: 'Seluruh student siap', Icon: Users },

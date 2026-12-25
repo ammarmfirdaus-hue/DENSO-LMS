@@ -274,15 +274,20 @@ export function useCourseWorkflowActions({
     }
   }
 
-  // Returns a published course to draft so staff can edit content; notifies active enrolled students.
+  // Returns a published or reviewer-queued course to draft so staff can edit content.
   async function unpublishCourseForEdit() {
+    const isInReviewerQueue = ['pending_review', 'pending_admin'].includes(course?.review_status || 'draft');
+    const withdrawalTitle = isInReviewerQueue ? 'Tarik Course dari Reviewer?' : 'Tarik Course dari Publikasi?';
+    const withdrawalDescription = isInReviewerQueue
+      ? `Course "${course.title}" akan ditarik dari antrean Reviewer dan dikembalikan ke Draft agar dapat diedit. Setelah selesai, ajukan kembali untuk review.`
+      : `Course "${course.title}" akan dikembalikan ke status Draft agar dapat diedit (sampul, sesi, materi, target peserta, dan Post Test/Quiz).`;
     const activeWarning = activeLearnersCount > 0
       ? ` Saat ini ada ${activeLearnersCount} student aktif yang sedang mengikuti course ini. Student akan menerima notifikasi dan progres belajar mereka tetap tersimpan aman.`
       : '';
     const confirmed = await showAlert.confirm({
-      title: 'Tarik Course dari Publikasi?',
-      text: `Course "${course.title}" akan dikembalikan ke status Draft agar dapat diedit (sampul, sesi, materi, target peserta, dan Post Test/Quiz).${activeWarning} Setelah selesai mengedit, Anda perlu mengajukan persetujuan Reviewer sebelum mempublikasikan ulang.`,
-      confirmText: 'Ya, Tarik dari Publikasi',
+      title: withdrawalTitle,
+      text: `${withdrawalDescription}${isInReviewerQueue ? '' : activeWarning} Setelah selesai mengedit, Anda perlu mengajukan persetujuan Reviewer sebelum mempublikasikan ulang.`,
+      confirmText: isInReviewerQueue ? 'Ya, Tarik dari Reviewer' : 'Ya, Tarik dari Publikasi',
       cancelText: 'Batal',
       danger: true
     });
@@ -298,13 +303,17 @@ export function useCourseWorkflowActions({
       });
       const affected = Number(res.active_students_affected || 0);
       setNotice(
-        affected > 0
+        isInReviewerQueue
+          ? 'Course berhasil ditarik dari antrean Reviewer ke status Draft. Anda sekarang dapat mengedit course ini.'
+          : affected > 0
           ? `Course berhasil ditarik dari publikasi (${affected} student aktif telah dinotifikasi). Anda sekarang dapat mengedit course ini.`
           : 'Course berhasil ditarik dari publikasi ke status Draft. Anda sekarang dapat mengedit course ini.'
       );
       void showAlert.success(
-        'Publikasi Ditarik',
-        affected > 0
+        isInReviewerQueue ? 'Course Ditarik dari Reviewer' : 'Publikasi Ditarik',
+        isInReviewerQueue
+          ? 'Course kini dalam mode Draft dan siap diedit. Setelah selesai, ajukan kembali untuk review.'
+          : affected > 0
           ? `Course kini dalam mode Draft dan siap diedit. ${affected} student aktif menerima notifikasi pembaruan.`
           : 'Course kini dalam mode Draft dan semua menu penyuntingan sudah terbuka.'
       );

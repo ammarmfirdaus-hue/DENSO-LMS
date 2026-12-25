@@ -293,7 +293,7 @@ export default function SubmitMaterialModal({
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
             <div>
               <label htmlFor="submitmaterialmodal-f528" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-                Judul Materi Pembelajaran <span className="text-primary">*</span>
+                Judul Materi Pembelajaran <span className="text-red-600">*</span>
               </label>
               <input
                 id="submitmaterialmodal-f528"

@@ -57,7 +57,7 @@ export function buildGradesXlsx(rows, exportedAt = new Date()) {
     sheetName: 'Rekap Nilai',
     tableName: 'RekapNilai',
     title: 'REKAP NILAI STUDENT — DENSO LMS',
-    subtitle: `Diekspor pada ${exportTime}  |  Total ${safeRows.length} data  |  Selesai: ${completedCount}`,
+    subtitle: `Diekspor pada ${exportTime}`,
     summary: `RINGKASAN:  TOTAL DATA: ${safeRows.length}   |   SELESAI: ${completedCount}   |   RATA-RATA PROGRES: ${avgProgress}%   |   RATA-RATA NILAI QUIZ: ${avgQuiz}   |   RATA-RATA NILAI POST TEST: ${avgPost}`,
     columns,
     rows: dataRows,

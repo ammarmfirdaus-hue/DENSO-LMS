@@ -214,7 +214,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
               htmlFor={`title-${sessionId}`}
               className="block text-xs font-semibold text-on-surface-variant"
             >
-              Judul Materi <span className="text-primary">*</span>
+              Judul Materi <span className="text-red-600">*</span>
             </label>
             <input
               id={`title-${sessionId}`}
@@ -249,7 +249,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
 
         <div>
           <p className="mb-2 text-xs font-semibold text-on-surface-variant">
-            Tipe Materi <span className="text-primary">*</span>
+            Tipe Materi <span className="text-red-600">*</span>
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {MATERIAL_TYPES.map((t) => {
@@ -285,7 +285,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
         {type === 'video' && (
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 dark:border-primary/30 dark:bg-primary/10">
             <p className="mb-2 text-xs font-bold text-on-surface-variant">
-              Pilih Sumber Video <span className="text-primary">*</span>
+              Pilih Sumber Video <span className="text-red-600">*</span>
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -321,7 +321,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
         {isText && (
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-              Isi Materi <span className="text-primary">*</span>{' '}
+              Isi Materi <span className="text-red-600">*</span>{' '}
               <span className="font-normal text-muted">(Bold, Heading, Tabel, dsb.)</span>
             </label>
             <input type="hidden" name="content" defaultValue="" />
@@ -340,7 +340,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
               htmlFor={`url-${sessionId}`}
               className="block text-xs font-semibold text-on-surface-variant"
             >
-              {type === 'link' ? 'URL Tautan HTTPS *' : 'Link Video YouTube HTTPS *'}
+              {type === 'link' ? <>URL Tautan HTTPS <span className="text-red-600">*</span></> : <>Link Video YouTube HTTPS <span className="text-red-600">*</span></>}
             </label>
             <input
               id={`url-${sessionId}`}
@@ -369,7 +369,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
           <div>
             <label className="block text-xs font-semibold text-on-surface-variant">
               Unggah File {type === 'video' ? 'Video' : typeInfo?.label}{' '}
-              <span className="text-primary">*</span>
+              <span className="text-red-600">*</span>
             </label>
             <div className="mt-1.5 rounded-xl border border-dashed border-outline bg-surface-low/50 p-4 transition hover:border-primary/50 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
               <div className="flex items-start gap-3">

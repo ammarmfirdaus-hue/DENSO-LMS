@@ -253,7 +253,7 @@ export default function EnrollmentsPage() {
         <Card title="Target Enrollment Course (All vs Specific Student)" subtitle="Atur peserta course secara langsung: seluruh student aktif atau hanya student tertentu yang dipilih.">
           <form onSubmit={handleBulkEnroll} data-persist-form="true" className="space-y-4">
             <div>
-              <label htmlFor="bulk-course-select" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">Pilih Course *</label>
+              <label htmlFor="bulk-course-select" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">Pilih Course <span className="text-red-600">*</span></label>
               <select
                 id="bulk-course-select"
                 value={bulkCourseCode}

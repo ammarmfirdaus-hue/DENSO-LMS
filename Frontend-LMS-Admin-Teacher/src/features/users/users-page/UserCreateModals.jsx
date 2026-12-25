@@ -1,11 +1,12 @@
-import { GraduationCap, Presentation, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { Download, GraduationCap, Presentation, ShieldCheck, Upload } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
 import UserOrgContactFields from '../UserOrgContactFields';
 import { FIELD_CLASS } from '../../../utils/form-classes';
+import { downloadUserImportTemplate, parseUserImportFile } from '../user-import-template';
 
 const MODAL_FIELD_CLASS = `mt-1 ${FIELD_CLASS}`;
-
 // Modals for creating standard users (Student/Teacher/Admin) and HRD/Management reviewers.
 export function UserCreateModals({
   showCreateUserModal,
@@ -21,10 +22,29 @@ export function UserCreateModals({
   departments,
   getPositionsForDepartment,
   plants,
+  positions: positionOptions,
   busy,
   onCreateUser,
+  onImportUsers,
   onCreateReviewer
 }) {
+  const [importRows, setImportRows] = useState([]);
+  const [importFileName, setImportFileName] = useState('');
+  const [importError, setImportError] = useState('');
+
+  async function loadImportFile(file) {
+    setImportFileName(file?.name || ''); setImportRows([]); setImportError('');
+    if (!file) return;
+    try {
+      const parsed = await parseUserImportFile(file, {
+        departments,
+        positions: positionOptions,
+        plants,
+        allowedRoles: ['student', 'teacher', 'admin'],
+      });
+      setImportRows(parsed);
+    } catch (error) { setImportError(error.message || 'File CSV tidak dapat dibaca.'); }
+  }
   return (
     <>
       <Modal
@@ -34,9 +54,22 @@ export function UserCreateModals({
         subtitle="Daftarkan akun pengguna baru untuk Student, Teacher, atau Admin."
         maxWidth="lg"
       >
+        <section className="mb-4 rounded-xl border border-outline/60 bg-surface-low p-3.5 dark:border-[#3f3f3f] dark:bg-[#242424]/50" aria-label="Impor banyak pengguna">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h3 className="text-sm font-semibold text-on-surface">Impor banyak pengguna</h3><p className="mt-0.5 text-xs text-muted">Template Excel berisi dropdown dari data master saat ini.</p></div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => downloadUserImportTemplate({ departments: departments.map((item) => item.name), positions: positionOptions.map((item) => item.name), plants: plants.map((item) => item.name) })} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface"><Download className="size-4" />Unduh template Excel</button>
+              <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white"><Upload className="size-4" />Pilih file<input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" onChange={(event) => loadImportFile(event.target.files?.[0])} /></label>
+            </div>
+          </div>
+          {importFileName && <p className="mt-2 text-xs text-muted">{importFileName} · {importRows.length} baris</p>}
+          {importError && <p role="alert" className="mt-2 text-xs font-medium text-red-600">{importError}</p>}
+          {importRows.length > 0 && <div className="mt-3 max-h-40 overflow-auto rounded-lg border border-outline"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-surface-low"><tr><th className="p-2">Baris</th><th className="p-2">NPK</th><th className="p-2">Nama</th><th className="p-2">Status</th></tr></thead><tbody>{importRows.map((row) => <tr key={row.line} className="border-t border-outline/50"><td className="p-2">{row.line}</td><td className="p-2">{row.npk}</td><td className="p-2">{row.fullname}</td><td className={`p-2 ${row.issue ? 'text-red-600' : 'text-emerald-600'}`}>{row.issue || 'Siap diimpor'}</td></tr>)}</tbody></table></div>}
+          {importRows.some((row) => !row.issue) && <div className="mt-3 flex justify-end"><Button type="button" disabled={busy} loading={busy} onClick={() => onImportUsers(importRows.filter((row) => !row.issue).map(({ line, issue, ...values }) => values))}><Upload className="mr-1.5 size-4" />Impor {importRows.filter((row) => !row.issue).length} Pengguna</Button></div>}
+        </section>
         <form onSubmit={onCreateUser} data-persist-form="true" className="space-y-4">
           <div>
-            <span className="mb-2 block text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Pilih Peran Pengguna *</span>
+            <span className="mb-2 block text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Pilih Peran Pengguna <span className="text-red-600">*</span></span>
             <div className="grid grid-cols-3 gap-2">
               {[
                 { id: 'student', label: 'Student', desc: 'Peserta Belajar', Icon: GraduationCap },
@@ -46,20 +79,27 @@ export function UserCreateModals({
                 const active = createUserRole === r.id;
                 const Icon = r.Icon;
                 return (
-                  <button
+                  <label
                     key={r.id}
-                    type="button"
-                    onClick={() => setCreateUserRole(r.id)}
-                    className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-center transition ${
+                    className={`relative flex min-h-24 w-full cursor-pointer touch-manipulation flex-col items-center justify-center gap-1.5 rounded-xl border p-3 text-center transition ${
                       active
                         ? 'border-primary bg-primary/10 text-primary dark:border-red-500 dark:bg-red-950/40 dark:text-red-300'
                         : 'border-outline/50 bg-surface-lowest text-secondary hover:border-outline dark:border-[#2e2e2e] dark:bg-[#1a1a1a] dark:text-[#b8b8b8]'
                     }`}
                   >
-                    <Icon className="size-5" />
-                    <span className="text-xs font-bold">{r.label}</span>
-                    <span className="text-[10px] text-muted">{r.desc}</span>
-                  </button>
+                    <input
+                      type="radio"
+                      name="create-user-role"
+                      value={r.id}
+                      checked={active}
+                      onChange={() => setCreateUserRole(r.id)}
+                      className="absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0"
+                      aria-label={`${r.label} — ${r.desc}`}
+                    />
+                    <Icon className="pointer-events-none size-5" />
+                    <span className="pointer-events-none text-xs font-bold">{r.label}</span>
+                    <span className="pointer-events-none text-[10px] text-muted">{r.desc}</span>
+                  </label>
                 );
               })}
             </div>
@@ -67,22 +107,22 @@ export function UserCreateModals({
 
           <div className="grid gap-3.5 sm:grid-cols-2">
             <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">NPK *</span>
+              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">NPK <span className="text-red-600">*</span></span>
               <input name="npk" required maxLength="50" placeholder={createUserRole === 'student' ? 'Contoh: 2024001' : 'Contoh: T-202401'} className={MODAL_FIELD_CLASS} />
             </label>
             <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Nama Lengkap *</span>
+              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Nama Lengkap <span className="text-red-600">*</span></span>
               <input name="fullname" required maxLength="150" placeholder="Contoh: Dimas Pratama" className={MODAL_FIELD_CLASS} />
             </label>
           </div>
 
           <div className="grid gap-3.5 sm:grid-cols-2">
             <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Alamat Email *</span>
+              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Alamat Email <span className="text-red-600">*</span></span>
               <input type="email" name="email" required maxLength="254" placeholder="user@denso.co.id" className={MODAL_FIELD_CLASS} />
             </label>
             <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Kata Sandi Awal *</span>
+              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Kata Sandi Awal <span className="text-red-600">*</span></span>
               <input type="password" name="password" required minLength="12" maxLength="200" placeholder="Minimal 12 karakter" className={MODAL_FIELD_CLASS} />
             </label>
           </div>
@@ -122,22 +162,22 @@ export function UserCreateModals({
 
           <div className="grid gap-3.5 sm:grid-cols-2">
             <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">NPK Reviewer *</span>
+              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">NPK Reviewer <span className="text-red-600">*</span></span>
               <input name="npk" required maxLength="50" placeholder="Contoh: DLS-REV-01" className={MODAL_FIELD_CLASS} />
             </label>
             <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Nama Lengkap *</span>
+              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Nama Lengkap <span className="text-red-600">*</span></span>
               <input name="fullname" required maxLength="150" placeholder="Contoh: Budi Hartono, S.Psi" className={MODAL_FIELD_CLASS} />
             </label>
           </div>
 
           <div className="grid gap-3.5 sm:grid-cols-2">
             <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Email Kerja (Perusahaan) *</span>
+              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Email Kerja (Perusahaan) <span className="text-red-600">*</span></span>
               <input type="email" name="email" required maxLength="254" placeholder="reviewer@denso.co.id" className={MODAL_FIELD_CLASS} />
             </label>
             <label className="block">
-              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Kata Sandi Awal *</span>
+              <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Kata Sandi Awal <span className="text-red-600">*</span></span>
               <input type="password" name="password" required minLength="12" maxLength="200" placeholder="Minimal 12 karakter" className={MODAL_FIELD_CLASS} />
             </label>
           </div>

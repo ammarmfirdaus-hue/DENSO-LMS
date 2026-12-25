@@ -67,7 +67,7 @@ $backUrl = $categoryUrl;
                     <form data-forum-new-form data-persist-form="true" class="space-y-4">
                         <div>
                             <div class="mb-1.5 flex items-center justify-between">
-                                <label class="text-xs font-bold text-slate-700 dark:text-slate-200" for="forum-title">Judul Diskusi *</label>
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-200" for="forum-title">Judul Diskusi <span class="text-red-600">*</span></label>
                                 <span data-title-counter class="font-mono text-[11px] text-slate-400">0 / 200</span>
                             </div>
                             <input id="forum-title"
@@ -82,7 +82,7 @@ $backUrl = $categoryUrl;
 
                         <div>
                             <div class="mb-1.5 flex items-center justify-between">
-                                <label class="text-xs font-bold text-slate-700 dark:text-slate-200" for="forum-body">Isi Diskusi *</label>
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-200" for="forum-body">Isi Diskusi <span class="text-red-600">*</span></label>
                                 <span data-body-counter class="font-mono text-[11px] text-slate-400">0 / 2000</span>
                             </div>
                             <textarea id="forum-body"

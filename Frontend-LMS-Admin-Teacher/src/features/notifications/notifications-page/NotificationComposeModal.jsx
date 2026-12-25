@@ -66,7 +66,7 @@ export default function NotificationComposeModal({
         <form id="send-notification-form" onSubmit={onSubmit} className="space-y-4">
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <label className="min-w-0 text-xs font-semibold text-on-surface-variant sm:col-span-2">
-              Judul *
+              Judul <span className="text-red-600">*</span>
               <input
                 name="title"
                 required
@@ -78,7 +78,7 @@ export default function NotificationComposeModal({
             </label>
 
             <label className="min-w-0 text-xs font-semibold text-on-surface-variant sm:col-span-2">
-              Isi Pesan *
+              Isi Pesan <span className="text-red-600">*</span>
               <textarea
                 name="message"
                 required
@@ -116,7 +116,7 @@ export default function NotificationComposeModal({
           </div>
 
           <div className="space-y-2">
-            <span className="text-xs font-semibold text-on-surface-variant">Penerima Notifikasi *</span>
+            <span className="text-xs font-semibold text-on-surface-variant">Penerima Notifikasi <span className="text-red-600">*</span></span>
             <div className="flex gap-2">
               <button
                 type="button"

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Plus, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Download, FileSpreadsheet, Plus, RotateCcw, Upload, X } from 'lucide-react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
@@ -19,6 +19,8 @@ import { CourseCreateStepper, CourseInfoCard, CoursePublishOptionsCard } from '.
 import { CourseQuizEditorModal, MaterialFormModal, SessionFormModal } from './create-course/CourseCreateModals';
 import { executeCreateCourseSequence, prepareCourseSessionsForSubmit } from './create-course/submitCreateCourse';
 import { useCreateCourseState } from './create-course/useCreateCourseState';
+import { downloadCourseTemplateXlsx, parseCourseWorkbook } from './create-course/course-excel';
+import { readXlsxWorkbookMatrices } from '../quizzes/quiz-excel';
 
 // Full course builder wizard: persists draft state, validates exact-100 scoring, creates sessions/materials/quizzes sequentially, then triggers review or publish.
 export default function CreateCoursePage() {
@@ -36,6 +38,9 @@ export default function CreateCoursePage() {
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState('');
   const [generatingCode, setGeneratingCode] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importResult, setImportResult] = useState(null);
+  const courseImportRef = useRef(null);
   const coverInputRef = useRef(null);
   const [draft, setDraft, clearDraft, hasSavedDraft] = usePersistentDraft(CREATE_COURSE_DRAFT_KEY, createInitialCourseDraft);
 
@@ -100,6 +105,37 @@ export default function CreateCoursePage() {
     setCoverFile(null);
     setCoverPreview('');
     if (coverInputRef.current) coverInputRef.current.value = '';
+  }
+
+  async function handleImportCourse(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setImportBusy(true);
+    setImportResult(null);
+    try {
+      if (!/\.xlsx$/i.test(file.name)) throw new Error('Gunakan file template Excel .xlsx untuk impor course.');
+      const matrices = await readXlsxWorkbookMatrices(file);
+      if (matrices.length < 4) throw new Error('Workbook tidak lengkap. Gunakan template course DENSO LMS dengan sheet Course, Sesi, Materi, dan Soal.');
+      const parsed = parseCourseWorkbook(matrices);
+      if (parsed.errors.length) {
+        setImportResult({ errors: parsed.errors });
+        return;
+      }
+      setImportResult({ draft: parsed.draft, summary: `${parsed.draft.sessions.length} sesi · ${parsed.draft.sessions.reduce((n, s) => n + s.materials.length, 0)} materi · ${parsed.draft.sessions.reduce((n, s) => n + s.quiz.questions.length, 0)} soal` });
+    } catch (e) {
+      setImportResult({ errors: [e.message || 'File Excel tidak dapat dibaca.'] });
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
+  function applyImportedCourse() {
+    if (!importResult?.draft) return;
+    setDraft((current) => ({ ...current, ...importResult.draft }));
+    builder.setMaterialFiles({});
+    clearSelectedCover();
+    setImportResult(null);
   }
 
   async function createCourse(event) {
@@ -194,6 +230,13 @@ export default function CreateCoursePage() {
         actionsAlign="end"
         actions={
           <>
+            <Button type="button" size="sm" variant="outline" icon={<Download className="size-3.5" />} onClick={() => downloadCourseTemplateXlsx({ departments: departments.map((item) => item.name), trainers: trainers.map((item) => item.employee_npk) })}>
+              Unduh Template Excel
+            </Button>
+            <Button type="button" size="sm" variant="outline" disabled={importBusy} icon={<Upload className="size-3.5" />} onClick={() => courseImportRef.current?.click()}>
+              {importBusy ? 'Memproses…' : 'Import Excel'}
+            </Button>
+            <input ref={courseImportRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={handleImportCourse} className="sr-only" />
             {hasSavedDraft && (
               <Button
                 type="button"
@@ -224,6 +267,14 @@ export default function CreateCoursePage() {
       />
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
+
+      {importResult && <section className={`rounded-xl border px-4 py-3 ${importResult.errors ? 'border-red-200 bg-red-50 dark:border-red-900/60 dark:bg-red-950/40' : 'border-emerald-200 bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/30'}`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2.5"><FileSpreadsheet className={`mt-0.5 size-4 shrink-0 ${importResult.errors ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'}`} /><div className="min-w-0 text-sm">
+            {importResult.errors ? <><p className="font-bold text-red-800 dark:text-red-200">Periksa template Excel</p><ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-red-800 dark:text-red-200">{importResult.errors.slice(0, 12).map((item, i) => <li key={`${i}-${item}`}>{item}</li>)}</ul>{importResult.errors.length > 12 && <p className="mt-1 text-xs">dan {importResult.errors.length - 12} kesalahan lainnya.</p>}</> : <><p className="font-bold text-emerald-800 dark:text-emerald-200">Data siap dimuat: {importResult.summary}</p><p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-200">Memuat data akan mengganti isi draft course yang sedang terbuka.</p><Button type="button" size="sm" className="mt-2" onClick={applyImportedCourse}>Muat ke Form</Button></>}
+          </div></div><button type="button" onClick={() => setImportResult(null)} aria-label="Tutup ringkasan impor" className="rounded p-1 text-muted hover:bg-black/5"><X className="size-4" /></button>
+        </div>
+      </section>}
 
       <CourseCreateStepper
         courseCode={courseCode}

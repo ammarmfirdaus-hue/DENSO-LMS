@@ -82,7 +82,7 @@ export function useCourseDetailDerived({
   const editLockTitle = isCoursePendingReview
     ? 'Course sedang menunggu pemeriksaan Reviewer — penyuntingan dikunci sementara'
     : 'Tarik course dari publikasi terlebih dahulu untuk mengedit';
-  const canUnpublishCourse = canPublishMaterial || hasPermission(user, 'courses.create');
+  const canUnpublishCourse = canPublishMaterial || canSendToReviewer || hasPermission(user, 'courses.create');
   const canDeleteAny = Boolean(
     course &&
       canDeleteMaterial &&

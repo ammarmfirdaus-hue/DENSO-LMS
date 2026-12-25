@@ -31,7 +31,7 @@ export function SessionFormModal({
     >
       <form onSubmit={onSubmit} data-persist-form={editingSessionKey ? undefined : 'true'} className="space-y-4">
         <div>
-          <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">1. Kategori Sesi *</span>
+          <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">1. Kategori Sesi <span className="text-red-600">*</span></span>
           <div className="grid gap-3 sm:grid-cols-3">
             {SESSION_CATEGORIES.map((cat) => {
               const isLimitReached =
@@ -79,7 +79,7 @@ export function SessionFormModal({
         </div>
 
         <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-          2. Judul Sesi *
+          2. Judul Sesi <span className="text-red-600">*</span>
           <input
             type="text"
             required
@@ -98,7 +98,7 @@ export function SessionFormModal({
         </label>
 
         <div>
-          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">3. Status Sesi *</span>
+          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">3. Status Sesi <span className="text-red-600">*</span></span>
           <div className="grid grid-cols-2 gap-2.5">
             {[
               { id: 'active', label: 'Aktif (Siap Review)', desc: 'Muncul di Reviewer & Student saat dipublikasi.' },
@@ -160,7 +160,7 @@ export function MaterialFormModal({ materialModalState, setMaterialModalState, o
         <form onSubmit={onSave} data-persist-form={materialModalState?.matKey ? undefined : 'true'} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
             <label className="block text-xs font-bold text-on-surface-variant">
-              Judul Materi <span className="text-primary">*</span>
+              Judul Materi <span className="text-red-600">*</span>
               <input
                 type="text"
                 required
@@ -191,7 +191,7 @@ export function MaterialFormModal({ materialModalState, setMaterialModalState, o
 
           <div>
             <span className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-              Pilih Tipe Konten <span className="text-primary">*</span>
+              Pilih Tipe Konten <span className="text-red-600">*</span>
             </span>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {contentCards.map((t) => {
@@ -225,7 +225,7 @@ export function MaterialFormModal({ materialModalState, setMaterialModalState, o
           {mForm.type === 'text' ? (
             <div>
               <span className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-                Isi Materi Teks Pembelajaran <span className="text-primary">*</span>
+                Isi Materi Teks Pembelajaran <span className="text-red-600">*</span>
                 <span className="ml-1 font-normal text-muted">(Mendukung heading, tabel, format teks, dan gambar)</span>
               </span>
               <div className="min-h-[280px]">
@@ -237,7 +237,7 @@ export function MaterialFormModal({ materialModalState, setMaterialModalState, o
             </div>
           ) : mForm.type === 'link' ? (
             <label className="block text-xs font-bold text-on-surface-variant">
-              URL Tautan HTTPS <span className="text-primary">*</span>
+              URL Tautan HTTPS <span className="text-red-600">*</span>
               <input
                 type="url"
                 value={mForm.content}
@@ -251,7 +251,7 @@ export function MaterialFormModal({ materialModalState, setMaterialModalState, o
               {supportsOptionalFile && (
                 <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 dark:border-primary/30 dark:bg-primary/10">
                   <p className="mb-2 text-xs font-bold text-on-surface-variant">
-                    Pilih Sumber Video <span className="text-primary">*</span>
+                    Pilih Sumber Video <span className="text-red-600">*</span>
                   </p>
                   <div className="grid max-w-lg grid-cols-2 gap-2.5">
                     <button
@@ -285,7 +285,7 @@ export function MaterialFormModal({ materialModalState, setMaterialModalState, o
               )}
               {supportsOptionalFile && videoSource === 'url' && (
                 <label className="block text-xs font-bold text-on-surface-variant">
-                  URL Video (YouTube / Link) <span className="text-primary">*</span>
+                  URL Video (YouTube / Link) <span className="text-red-600">*</span>
                   <input
                     type="url"
                     value={mForm.content}
@@ -303,8 +303,8 @@ export function MaterialFormModal({ materialModalState, setMaterialModalState, o
                       {attachedFile
                         ? attachedFile.name
                         : needsFile
-                          ? `Pilih File ${mForm.type.toUpperCase()} *`
-                          : 'Unggah File Video (MP4 / WebM / MOV) *'}
+                          ? <>Pilih File {mForm.type.toUpperCase()} <span className="text-red-600">*</span></>
+                          : <>Unggah File Video (MP4 / WebM / MOV) <span className="text-red-600">*</span></>}
                     </span>
                     <input
                       type="file"

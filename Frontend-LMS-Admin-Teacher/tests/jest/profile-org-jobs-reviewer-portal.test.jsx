@@ -67,7 +67,7 @@ function wrapOutlet(el) {
   return render(<MemoryRouter initialEntries={['/']}><Routes><Route path="/" element={<Outlet context={adminUser} />}><Route index element={el} /></Route></Routes></MemoryRouter>);
 }
 
-describe('Deep interactive flows across modals and pages', () => {
+describe('modals and pages', () => {
   const esInstances = [];
 
   beforeEach(() => {

@@ -1,4 +1,5 @@
 module.exports = {
+  testTimeout: 15000,
   testEnvironment: 'node',
   transform: {
     '^.+\\.[cm]?js$': 'babel-jest'

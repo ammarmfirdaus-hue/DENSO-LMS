@@ -28,7 +28,12 @@ router.get('/options', requirePermission('enrollments.recommend', 'enrollments.d
       .query(`SELECT course_code,title FROM dbo.courses
         WHERE status='active' AND (@isAdmin=1 OR created_by=@npk OR assigned_trainer_npk=@npk)
         ORDER BY created_at DESC, course_id DESC`);
-    const students = await listActiveStudents(req.query.studentSearch || '', 50);
+    const rawStudentSearch = req.query.studentSearch || '';
+    const studentSearch = Array.isArray(rawStudentSearch)
+      ? rawStudentSearch.map((term) => String(term).trim()).filter(Boolean)
+      : String(rawStudentSearch).trim();
+    const hasStudentSearch = Array.isArray(studentSearch) ? studentSearch.length > 0 : Boolean(studentSearch);
+    const students = await listActiveStudents(studentSearch, hasStudentSearch ? 500 : 50);
     res.json({ courses: courses.recordset, students });
   } catch (error) { next(error); }
 });

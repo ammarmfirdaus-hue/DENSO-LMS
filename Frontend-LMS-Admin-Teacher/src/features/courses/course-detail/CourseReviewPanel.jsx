@@ -17,6 +17,7 @@ export default function CourseReviewPanel({
   courseReviewStatus,
   courseReviewLabel,
   isCoursePublished,
+  isCoursePendingReview,
   canUnpublishCourse,
   unpublishCourseForEdit,
   activeLearnersCount,
@@ -115,10 +116,12 @@ export default function CourseReviewPanel({
           </div>
         )}
 
-        {isCoursePublished && canUnpublishCourse && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
+        {(isCoursePublished || isCoursePendingReview) && canUnpublishCourse && (
+          <div className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs ${isCoursePendingReview ? 'border-blue-200 bg-blue-50/70 text-blue-950 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-100' : 'border-amber-200 bg-amber-50/70 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100'}`}>
             <span>
-              Course ini sedang aktif di portal Student ({activeLearnersCount} student aktif). Tarik dari publikasi jika ingin melakukan revisi konten/soal.
+              {isCoursePendingReview
+                ? 'Course sedang berada di antrean Reviewer. Tarik kembali ke Draft jika perlu mengubah konten atau soal.'
+                : `Course ini sedang aktif di portal Student (${activeLearnersCount} student aktif). Tarik dari publikasi jika ingin melakukan revisi konten/soal.`}
             </span>
             <Button
               type="button"
@@ -128,7 +131,7 @@ export default function CourseReviewPanel({
               icon={<Lock className="size-3.5" />}
               onClick={unpublishCourseForEdit}
             >
-              Tarik dari Publikasi untuk Edit
+              {isCoursePendingReview ? 'Tarik dari Reviewer untuk Edit' : 'Tarik dari Publikasi untuk Edit'}
             </Button>
           </div>
         )}

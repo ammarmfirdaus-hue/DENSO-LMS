@@ -1,6 +1,6 @@
 const CHAT_CACHE_KEY = 'dls_admin_support_chat_cache_v1';
 const CHAT_DRAFT_STORAGE_KEY = 'dls_draft_admin_support_chat_v1';
-const CHAT_CACHE_TTL_MS = 15 * 60 * 1000; // Clear cached messages after 15 minutes of inactivity.
+const CHAT_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // Clear cached messages after six hours of inactivity.
 
 export function readChatDrafts() {
   try {
@@ -35,7 +35,7 @@ function writeChatCacheMap(map) {
   } catch {}
 }
 
-// Returns cached messages for a student, advancing cutoffAt and clearing messages if the 15-min TTL expired.
+// Returns cached messages for a student, advancing cutoffAt and clearing messages if the six-hour TTL expired.
 export function getStudentCacheEntry(studentId) {
   if (!studentId) return { lastActivityAt: 0, cutoffAt: 0, messages: [] };
   const map = readChatCacheMap();

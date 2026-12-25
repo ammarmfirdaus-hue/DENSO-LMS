@@ -67,54 +67,41 @@ const SAMPLE_QUESTIONS = [
   }
 ];
 
-// Generates minimalist monochrome OOXML workbook XML (only column headers are solid black #18181B).
-function buildQuizWorkbookXml({ title, subtitle, questions }) {
+// Generates structured OOXML workbook with red column headers, readable row spacing, and wrapped text.
+function buildQuizWorkbookXml({ questions }) {
   const rows = questions || [];
-  const lastDataRow = Math.max(5, rows.length + 4);
   const totalPts = Number(rows.reduce((sum, q) => sum + Number(q.points ?? 10), 0).toFixed(2));
-  const rowXml = [];
-
-  // Row 1: Plain Title (no background color)
-  rowXml.push(`<row r="1" ht="30" customHeight="1"><c r="A1" s="1" t="inlineStr"><is><t>${xmlEscape(title)}</t></is></c></row>`);
-  // Row 2: Subtitle / Guidelines (plain white background, subtle bottom divider)
-  rowXml.push(`<row r="2" ht="20" customHeight="1"><c r="A2" s="2" t="inlineStr"><is><t>${xmlEscape(subtitle)}</t></is></c></row>`);
-  // Row 3: Info summary (plain white background, no color fill)
-  rowXml.push(`<row r="3" ht="20" customHeight="1"><c r="A3" s="7" t="inlineStr"><is><t>${xmlEscape(`Tipe Soal valid: pg | essay | file_upload  |  Total Skor: ${totalPts} / 100 (maksimal 100)  |  Kunci PG: huruf A s.d. F`)}</t></is></c></row>`);
-  // Row 4: ONLY colored row — Solid Black (#18181B) Uppercase Table Header
-  rowXml.push(`<row r="4" ht="28" customHeight="1">${HEADERS.map((h, i) => textCell(`${columnName(i)}4`, h, 3)).join('')}</row>`);
+  const lastDataRow = Math.max(1, rows.length + 1);
+  const totalRow = lastDataRow + 1;
+  const headerCells = HEADERS.map((header, i) => textCell(`${columnName(i)}1`, header, 1)).join('');
+  const rowXml = [`<row r="1" ht="36" customHeight="1">${headerCells}</row>`];
 
   rows.forEach((q, idx) => {
-    const rNum = idx + 5;
-    const isLast = idx === rows.length - 1;
-    const cellStyle = isLast ? 8 : 4;
-    const centerStyle = isLast ? 9 : 5;
-    const numStyle = isLast ? 10 : 6;
+    const rNum = idx + 2;
     const qType = q.questionType || q.question_type || 'pg';
     const opts = Array.isArray(q.options) ? q.options : [];
     const correctIdx = Number(q.correctOption ?? q.correct_option ?? 0);
     const correctLetter = qType === 'pg' ? String.fromCharCode(65 + Math.max(0, Math.min(5, correctIdx))) : '';
     const cells = [
-      numberCell(`A${rNum}`, idx + 1, numStyle),
-      textCell(`B${rNum}`, qType, centerStyle),
-      textCell(`C${rNum}`, q.text || '', cellStyle),
-      numberCell(`D${rNum}`, Number(q.points ?? 10), numStyle),
-      textCell(`E${rNum}`, qType === 'pg' ? (opts[0] || '') : '', cellStyle),
-      textCell(`F${rNum}`, qType === 'pg' ? (opts[1] || '') : '', cellStyle),
-      textCell(`G${rNum}`, qType === 'pg' ? (opts[2] || '') : '', cellStyle),
-      textCell(`H${rNum}`, qType === 'pg' ? (opts[3] || '') : '', cellStyle),
-      textCell(`I${rNum}`, qType === 'pg' ? (opts[4] || '') : '', cellStyle),
-      textCell(`J${rNum}`, qType === 'pg' ? (opts[5] || '') : '', cellStyle),
-      textCell(`K${rNum}`, correctLetter, centerStyle),
-      textCell(`L${rNum}`, qType !== 'pg' ? (q.answerKey || q.answer_key || '') : '', cellStyle)
+      numberCell(`A${rNum}`, idx + 1, 4),
+      textCell(`B${rNum}`, qType, 3),
+      textCell(`C${rNum}`, q.text || '', 2),
+      numberCell(`D${rNum}`, Number(q.points ?? 10), 4),
+      textCell(`E${rNum}`, qType === 'pg' ? (opts[0] || '') : '', 2),
+      textCell(`F${rNum}`, qType === 'pg' ? (opts[1] || '') : '', 2),
+      textCell(`G${rNum}`, qType === 'pg' ? (opts[2] || '') : '', 2),
+      textCell(`H${rNum}`, qType === 'pg' ? (opts[3] || '') : '', 2),
+      textCell(`I${rNum}`, qType === 'pg' ? (opts[4] || '') : '', 2),
+      textCell(`J${rNum}`, qType === 'pg' ? (opts[5] || '') : '', 2),
+      textCell(`K${rNum}`, correctLetter, 3),
+      textCell(`L${rNum}`, qType !== 'pg' ? (q.answerKey || q.answer_key || '') : '', 2)
     ];
-    rowXml.push(`<row r="${rNum}" ht="24" customHeight="1">${cells.join('')}</row>`);
+    rowXml.push(`<row r="${rNum}" ht="36" customHeight="1">${cells.join('')}</row>`);
   });
 
-  const worksheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:L${lastDataRow}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${WIDTHS.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowXml.join('')}</sheetData><autoFilter ref="A4:L${lastDataRow}"/><mergeCells count="3"><mergeCell ref="A1:L1"/><mergeCell ref="A2:L2"/><mergeCell ref="A3:L3"/></mergeCells><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/></worksheet>`;
-
-  // Minimalist monochrome styles: NO row fills on data/title/summary; ONLY black header (#18181B) with white text.
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.##"/></numFmts><fonts count="5"><font><sz val="10"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="15"/><color rgb="FF18181B"/><name val="Calibri"/></font><font><sz val="9.5"/><color rgb="FF52525B"/><name val="Calibri"/></font><font><b/><sz val="10.5"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="9.5"/><color rgb="FF18181B"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF18181B"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFE4E4E7"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD4D4D8"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF18181B"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="11"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="3" fillId="2" borderId="3" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="3" xfId="0"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-
+  rowXml.push(`<row r="${totalRow}" ht="28" customHeight="1">${textCell(`A${totalRow}`, 'TOTAL SKOR', 5)}<c r="D${totalRow}" s="6"><f>SUM(D2:D${lastDataRow})</f><v>${totalPts}</v></c>${textCell(`E${totalRow}`, 'Target: 100 poin', 5)}</row>`);
+  const worksheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:L${totalRow}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${WIDTHS.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowXml.join('')}</sheetData><autoFilter ref="A1:L${lastDataRow}"/><mergeCells count="2"><mergeCell ref="A${totalRow}:C${totalRow}"/><mergeCell ref="E${totalRow}:L${totalRow}"/></mergeCells><dataValidations count="3"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="B2:B501"><formula1>"pg,essay,file_upload"</formula1></dataValidation><dataValidation type="decimal" operator="between" allowBlank="1" showErrorMessage="1" sqref="D2:D501"><formula1>0</formula1><formula2>100</formula2></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="K2:K501"><formula1>"A,B,C,D,E,F"</formula1></dataValidation></dataValidations><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/></worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.##"/></numFmts><fonts count="3"><font><sz val="11"/><color rgb="FF18181B"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF18181B"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDC2626"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFE4E4E7"/></bottom></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF18181B"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment vertical="top" wrapText="1" indent="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0"><alignment vertical="center"/></xf><xf numFmtId="164" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const files = {
     '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
     '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
@@ -140,8 +127,6 @@ export function downloadBytesAsXlsx(bytes, filename) {
 
 export function downloadQuizTemplateXlsx(modeLabel = 'Post Test') {
   const bytes = buildQuizWorkbookXml({
-    title: `TEMPLATE IMPORT SOAL ${String(modeLabel).toUpperCase()} — DENSO LMS`,
-    subtitle: 'Isi daftar soal mulai baris ke-5. Hapus/ubah 3 baris contoh di bawah sesuai kebutuhan lalu unggah kembali melalui tombol Import.',
     questions: SAMPLE_QUESTIONS
   });
   const slug = String(modeLabel).toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -149,10 +134,7 @@ export function downloadQuizTemplateXlsx(modeLabel = 'Post Test') {
 }
 
 export function exportQuizQuestionsXlsx(questions, modeLabel = 'Post Test', quizTitle = '') {
-  const dateStr = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' }).format(new Date());
   const bytes = buildQuizWorkbookXml({
-    title: `DAFTAR SOAL ${String(modeLabel).toUpperCase()}${quizTitle ? ` — ${quizTitle}` : ''}`,
-    subtitle: `Diekspor pada ${dateStr}  •  Total ${questions.length} soal`,
     questions
   });
   const slug = String(quizTitle || modeLabel).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40);
@@ -200,7 +182,7 @@ async function readZipEntries(arrayBuffer) {
     const name = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
     cdOffset += 46 + nameLen + extraLen + commentLen;
 
-    if (name === 'xl/sharedStrings.xml' || name === 'xl/worksheets/sheet1.xml') {
+    if (name === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(name)) {
       const lNameLen = view.getUint16(localHeaderOffset + 26, true);
       const lExtraLen = view.getUint16(localHeaderOffset + 28, true);
       const dataStart = localHeaderOffset + 30 + lNameLen + lExtraLen;
@@ -217,18 +199,9 @@ async function readZipEntries(arrayBuffer) {
 }
 
 // Converts XLSX sheet XML and shared strings into a 2D cell-value matrix indexed by column letter.
-function parseXlsxXmlToMatrix(entries) {
+function parseXlsxSheetXmlToMatrix(sheetXml, sharedStrings) {
   const parser = new DOMParser();
-  const sharedStrings = [];
-  if (entries['xl/sharedStrings.xml']) {
-    const ssDoc = parser.parseFromString(entries['xl/sharedStrings.xml'], 'application/xml');
-    ssDoc.querySelectorAll('si').forEach((si) => {
-      const parts = Array.from(si.querySelectorAll('t')).map((t) => t.textContent || '');
-      sharedStrings.push(parts.join(''));
-    });
-  }
-  const sheetXml = entries['xl/worksheets/sheet1.xml'];
-  if (!sheetXml) throw new Error('Sheet pertama (Daftar Soal) tidak ditemukan di dalam file XLSX.');
+  if (!sheetXml) return [];
   const doc = parser.parseFromString(sheetXml, 'application/xml');
   const matrix = [];
   doc.querySelectorAll('sheetData > row').forEach((rowEl) => {
@@ -255,8 +228,39 @@ function parseXlsxXmlToMatrix(entries) {
   return matrix;
 }
 
+function parseXlsxXmlToMatrix(entries) {
+  const parser = new DOMParser();
+  const sharedStrings = [];
+  if (entries['xl/sharedStrings.xml']) {
+    const ssDoc = parser.parseFromString(entries['xl/sharedStrings.xml'], 'application/xml');
+    ssDoc.querySelectorAll('si').forEach((si) => sharedStrings.push(Array.from(si.querySelectorAll('t')).map((t) => t.textContent || '').join('')));
+  }
+  const sheet = entries['xl/worksheets/sheet1.xml'];
+  if (!sheet) throw new Error('Sheet pertama tidak ditemukan di dalam file XLSX.');
+  return parseXlsxSheetXmlToMatrix(sheet, sharedStrings);
+}
+
+// Reads each worksheet in workbook order (sheet1, sheet2, ...) for structured imports.
+export async function readXlsxWorkbookMatrices(file) {
+  const entries = await readZipEntries(await file.arrayBuffer());
+  const parser = new DOMParser();
+  const sharedStrings = [];
+  if (entries['xl/sharedStrings.xml']) {
+    const ssDoc = parser.parseFromString(entries['xl/sharedStrings.xml'], 'application/xml');
+    ssDoc.querySelectorAll('si').forEach((si) => sharedStrings.push(Array.from(si.querySelectorAll('t')).map((t) => t.textContent || '').join('')));
+  }
+  const names = Object.keys(entries).filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name)).sort((a, b) => Number(a.match(/sheet(\d+)/)[1]) - Number(b.match(/sheet(\d+)/)[1]));
+  return names.map((name) => parseXlsxSheetXmlToMatrix(entries[name], sharedStrings));
+}
+
+// Reads the first worksheet of an XLSX file as a header/data matrix.
+export async function readXlsxFileMatrix(file) {
+  const entries = await readZipEntries(await file.arrayBuffer());
+  return parseXlsxXmlToMatrix(entries);
+}
+
 // Auto-detects comma vs semicolon delimiter and parses RFC-4180 quoted CSV rows into a matrix.
-function parseCsvToMatrix(text) {
+export function parseCsvToMatrix(text) {
   const clean = String(text || '').replace(/^\uFEFF/, '');
   const firstLine = clean.split(/\r?\n/)[0] || '';
   const sep = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
@@ -344,8 +348,9 @@ export async function parseAndValidateQuizImportFile(file) {
     const rawCorrect = String(row[10] ?? '').trim().toUpperCase();
     const rawKey = String(row[11] ?? '').trim();
 
-    // Skip fully blank rows
+    // Skip fully blank rows and exported TOTAL SKOR footer rows
     if (!rawType && !rawText && !rawOpts.some(Boolean)) return;
+    if (/^total\s*skor$/i.test(String(row[0] ?? '').trim()) && !rawType && !rawText) return;
 
     const qType = normalizeQuestionType(rawType);
     if (!qType) {

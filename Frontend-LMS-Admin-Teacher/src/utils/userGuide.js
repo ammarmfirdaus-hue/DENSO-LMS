@@ -1,6 +1,6 @@
 import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
-import { buildPageConfig, getRoleLabel } from './user-guide/tourConfigs';
+import { buildPageConfig } from './user-guide/tourConfigs';
 
 function isElementVisible(el) {
   if (!el) return false;
@@ -64,7 +64,6 @@ export function getPageGuideInfo(pathname, role) {
 
   return {
     pageName: config.pageName,
-    roleLabel: getRoleLabel(role),
     roleSummary: config.roleSummary,
     sections: visibleSteps.map((s, idx) => ({ index: idx, label: s.label || s.popover?.title || `Bagian ${idx + 1}` })),
     steps: visibleSteps,

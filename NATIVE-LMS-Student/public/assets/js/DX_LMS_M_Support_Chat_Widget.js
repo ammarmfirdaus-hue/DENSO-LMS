@@ -434,7 +434,7 @@
       });
     });
 
-    // Restore cached messages (or clear if inactive >= 15 minutes)
+    // Restore cached messages (or clear if inactive >= six hours)
     cache = helpers.readCache();
     for (var cIdx = 0; cIdx < cache.messages.length; cIdx += 1) {
       appendMessage(cache.messages[cIdx], true);

@@ -29,7 +29,7 @@ export default function UsersPage() {
   const location = useLocation();
   const isAdmin = currentUser?.role === 'admin';
   const canManageUsers = hasPermission(currentUser, 'users.manage');
-  const { departments, plants, getPositionsForDepartment, refresh: refreshOrgUnits } = useOrgUnits();
+  const { departments, positions, plants, getPositionsForDepartment, refresh: refreshOrgUnits } = useOrgUnits();
   const [orgUnitsOpen, setOrgUnitsOpen] = useState(false);
   const [createUserDept, setCreateUserDept] = useState('');
   const [createReviewerDept, setCreateReviewerDept] = useState('');
@@ -294,7 +294,8 @@ export default function UsersPage() {
         showCreateReviewerModal={showCreateReviewerModal} setShowCreateReviewerModal={setShowCreateReviewerModal}
         createReviewerDept={createReviewerDept} setCreateReviewerDept={setCreateReviewerDept}
         departments={departments} getPositionsForDepartment={getPositionsForDepartment} plants={plants}
-        busy={actions.busy} onCreateUser={actions.handleCreateUser} onCreateReviewer={actions.handleCreateReviewer}
+        positions={[...new Map(positions.map((item) => [item.position_id || item.name, item])).values()]}
+        busy={actions.busy} onCreateUser={actions.handleCreateUser} onImportUsers={actions.handleImportUsers} onCreateReviewer={actions.handleCreateReviewer}
       />
 
       <UserEditModal

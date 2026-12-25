@@ -274,8 +274,6 @@
         function openMenu() {
             var activeTab = getActiveTab();
             var meta = PAGE_META[activeTab] || { title: 'Portal Siswa', summary: 'Panduan bagian halaman aktif.' };
-            var isTeacherMode = Boolean(document.querySelector('[action*="teacher-mode"], [href*="switch-to-teacher"]'));
-            var roleText = isTeacherMode ? 'Mode Simulasi Teacher' : 'Peserta (Student)';
             var steps = getAvailableSteps(activeTab);
 
             var rect = bubble.getBoundingClientRect();
@@ -306,10 +304,7 @@
 
             menu.innerHTML =
                 '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">' +
-                    '<div>' +
-                        '<span style="display:inline-block;background:#fee2e2;color:#b91c1c;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;">' + roleText + '</span>' +
-                        '<h3 style="margin:6px 0 0;font-size:14px;font-weight:700;">' + meta.title + '</h3>' +
-                    '</div>' +
+                    '<div><h3 style="margin:0;font-size:14px;font-weight:700;">' + meta.title + '</h3></div>' +
                     '<button type="button" id="dls-guide-close" data-dls-action-ignore="true" aria-label="Tutup" style="border:none;background:transparent;font-size:14px;cursor:pointer;color:#64748b;padding:2px 6px;">&#10005;</button>' +
                 '</div>' +
                 '<p style="margin:6px 0 10px;font-size:12px;line-height:1.45;color:#475569;">' + meta.summary + '</p>' +

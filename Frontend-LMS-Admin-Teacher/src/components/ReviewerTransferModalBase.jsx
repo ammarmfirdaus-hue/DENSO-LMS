@@ -36,7 +36,7 @@ export default function ReviewerTransferModalBase({
               : hintText}
           </p>
           <label className="block">
-            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Reviewer Tujuan / Pengganti *</span>
+            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Reviewer Tujuan / Pengganti <span className="text-red-600">*</span></span>
             <SearchableSelect
               name="targetReviewerNpk"
               title="Pilih Reviewer Tujuan"

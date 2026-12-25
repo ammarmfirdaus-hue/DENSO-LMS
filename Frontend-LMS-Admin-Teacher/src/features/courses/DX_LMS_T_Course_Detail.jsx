@@ -194,6 +194,7 @@ export default function CourseDetailPage() {
     navigate,
     isAdmin,
     course: detail?.course,
+    courseReviewStatus,
     activeLearnersCount,
     contentCompleteness,
     selectedReviewerEmail,
@@ -330,6 +331,7 @@ export default function CourseDetailPage() {
               courseReviewStatus={courseReviewStatus}
               courseReviewLabel={courseReviewLabel}
               isCoursePublished={isCoursePublished}
+              isCoursePendingReview={isCoursePendingReview}
               canUnpublishCourse={canUnpublishCourse}
               unpublishCourseForEdit={unpublishCourseForEdit}
               activeLearnersCount={activeLearnersCount}

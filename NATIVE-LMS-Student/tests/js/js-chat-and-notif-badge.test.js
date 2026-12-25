@@ -48,7 +48,7 @@ test('SupportChatHelpers, NotificationsBadge SSE/Toast, and ForumClient thread v
 
   // Seed stale cache so expired branch runs cleanly
   win.localStorage.setItem('dls_student_support_chat_cache_v1', JSON.stringify({
-    lastActivityAt: Date.now() - 20 * 60 * 1000,
+    lastActivityAt: Date.now() - 7 * 60 * 60 * 1000,
     cutoffAt: 0,
     messages: [{ message_id: 1, message: 'Lama' }],
   }));

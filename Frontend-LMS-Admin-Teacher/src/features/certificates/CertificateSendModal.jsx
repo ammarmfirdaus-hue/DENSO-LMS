@@ -109,7 +109,7 @@ export default function CertificateSendModal({
 
         <div>
           <span className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-            Student Penerima (Selesai 100%) <span className="text-primary">*</span>
+            Student Penerima (Selesai 100%) <span className="text-red-600">*</span>
           </span>
           <SearchableSelect
             options={studentOptions}
@@ -132,7 +132,7 @@ export default function CertificateSendModal({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="certificatesendmodal-f134" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-              Jenis Kiriman <span className="text-primary">*</span>
+              Jenis Kiriman <span className="text-red-600">*</span>
             </label>
             <select id="certificatesendmodal-f134"
               value={awardType}
@@ -166,7 +166,7 @@ export default function CertificateSendModal({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="certificatesendmodal-f168" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-              Judul Sertifikat / Penghargaan <span className="text-primary">*</span>
+              Judul Sertifikat / Penghargaan <span className="text-red-600">*</span>
             </label>
             <input id="certificatesendmodal-f168"
               type="text"
@@ -210,7 +210,7 @@ export default function CertificateSendModal({
 
         <div>
           <span className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-            File Lampiran (PDF, Foto/Gambar, atau Dokumen Office) <span className="text-primary">*</span>
+            File Lampiran (PDF, Foto/Gambar, atau Dokumen Office) <span className="text-red-600">*</span>
           </span>
           {file ? (
             <div className="rounded-xl border border-outline bg-surface-low/60 p-3 dark:border-[#3f3f3f] dark:bg-[#242424]/50">

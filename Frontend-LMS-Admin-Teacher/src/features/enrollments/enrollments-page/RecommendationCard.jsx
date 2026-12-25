@@ -27,7 +27,7 @@ export default function RecommendationCard({
         <form onSubmit={onSubmit} data-persist-form="true" className="grid gap-4 lg:grid-cols-2">
           <div className="relative">
             <label htmlFor="student-search" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-              Cari Student Aktif *
+              Cari Student Aktif <span className="text-red-600">*</span>
             </label>
             {selectedStudent ? (
               <div className="flex min-h-10 items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 text-sm dark:bg-red-950/30">
@@ -68,7 +68,7 @@ export default function RecommendationCard({
 
           <div>
             <label htmlFor="course-select" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
-              Course dalam Tanggung Jawab Anda *
+              Course dalam Tanggung Jawab Anda <span className="text-red-600">*</span>
             </label>
             <SearchableSelect
               id="course-select"

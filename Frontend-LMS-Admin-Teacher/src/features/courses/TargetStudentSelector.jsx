@@ -1,25 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileText, Sparkles, Trash2, Users, X } from 'lucide-react';
 import { api } from '../../api/client';
-
-// Splits bulk input by newline, comma, or semicolon while keeping 1-based line numbers for errors.
-function parseEntries(text) {
-  const rawLines = String(text || '').split(/\r?\n/);
-  const entries = [];
-  rawLines.forEach((rawLine, lineIdx) => {
-    const parts = rawLine.split(/[,;]+/);
-    parts.forEach((part) => {
-      const value = part.trim();
-      if (value) {
-        entries.push({
-          lineNumber: lineIdx + 1,
-          value
-        });
-      }
-    });
-  });
-  return entries;
-}
+import { parseTargetStudentEntries, resolveTargetStudentMatches } from './targetStudentHelpers';
 
 // Course target selector: all active students or bulk-entered NPK/name list with live validation.
 export default function TargetStudentSelector({
@@ -34,6 +16,9 @@ export default function TargetStudentSelector({
 }) {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [remoteSearching, setRemoteSearching] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+  const searchedTermsRef = useRef(new Set());
   const [internalBulkText, setInternalBulkText] = useState(() => {
     if (!storageKey || typeof window === 'undefined') return '';
     try {
@@ -94,46 +79,57 @@ export default function TargetStudentSelector({
     return { byNpk, byName };
   }, [students]);
 
-  const analysis = useMemo(() => {
-    const entries = parseEntries(bulkText);
-    const seenNpks = new Set();
-    const validStudents = [];
-    const invalidEntries = [];
-    const duplicateEntries = [];
+  // Search beyond the first page of active students for every pasted name/NPK.
+  useEffect(() => {
+    if (scope !== 'specific') return undefined;
+    const queries = [...new Set(parseTargetStudentEntries(bulkText)
+      .map((entry) => entry.value.trim())
+      .filter((term) => term && !searchedTermsRef.current.has(term.toLowerCase())))].slice(0, 50);
+    if (!queries.length) return undefined;
 
-    entries.forEach((entry) => {
-      const key = entry.value.toLowerCase();
-      const matched = studentLookup.byNpk.get(key) || studentLookup.byName.get(key) || null;
-      if (!matched) {
-        invalidEntries.push(entry);
-        return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setRemoteSearching(true);
+      setLookupError('');
+      const params = new URLSearchParams();
+      queries.forEach((term) => params.append('studentSearch', term));
+      try {
+        const result = await api(`/enrollments/options?${params.toString()}`);
+        if (cancelled) return;
+        queries.forEach((term) => searchedTermsRef.current.add(term.toLowerCase()));
+        const matches = Array.isArray(result.students) ? result.students : [];
+        setStudents((current) => {
+          const byNpk = new Map(current.map((student) => [String(student.npk), student]));
+          matches.forEach((student) => byNpk.set(String(student.npk), student));
+          return [...byNpk.values()];
+        });
+      } catch (error) {
+        if (!cancelled) setLookupError(error.message || 'Pencarian student gagal. Coba lagi.');
+      } finally {
+        if (!cancelled) setRemoteSearching(false);
       }
-      if (seenNpks.has(matched.npk)) {
-        duplicateEntries.push({ ...entry, student: matched });
-        return;
-      }
-      seenNpks.add(matched.npk);
-      validStudents.push({ ...entry, student: matched });
-    });
+    }, 300);
 
-    return {
-      totalEntries: entries.length,
-      validStudents,
-      validNpks: validStudents.map((v) => v.student.npk),
-      invalidEntries,
-      duplicateEntries
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [bulkText, studentLookup]);
+  }, [scope, bulkText]);
+
+  const analysis = useMemo(
+    () => resolveTargetStudentMatches(bulkText, students, studentLookup),
+    [bulkText, students, studentLookup]
+  );
 
   // Reconcile dirty bulk text with parent selection once student options finish loading.
   useEffect(() => {
-    if (scope !== 'specific' || loading || students.length === 0 || !dirtyRef.current) return;
+    if (scope !== 'specific' || loading || remoteSearching || students.length === 0 || !dirtyRef.current) return;
     const sameLength = analysis.validNpks.length === selectedNpks.length;
     const sameOrder = sameLength && analysis.validNpks.every((npk, idx) => npk === selectedNpks[idx]);
     if (!sameOrder) {
       onSelectedNpksChange?.(analysis.validNpks);
     }
-  }, [scope, loading, students.length, analysis.validNpks, selectedNpks, onSelectedNpksChange]);
+  }, [scope, loading, remoteSearching, students.length, analysis.validNpks, selectedNpks, onSelectedNpksChange]);
 
   // Suggest matches only for a single partial token on the cursor line.
   const activeLineQuery = useMemo(() => {
@@ -165,18 +161,8 @@ export default function TargetStudentSelector({
     setBulkText(nextText);
     if (students.length === 0) return;
 
-    const entries = parseEntries(nextText);
-    const seen = new Set();
-    const nextNpks = [];
-    entries.forEach((entry) => {
-      const key = entry.value.toLowerCase();
-      const matched = studentLookup.byNpk.get(key) || studentLookup.byName.get(key);
-      if (matched && !seen.has(matched.npk)) {
-        seen.add(matched.npk);
-        nextNpks.push(matched.npk);
-      }
-    });
-    onSelectedNpksChange?.(nextNpks);
+    const { validNpks } = resolveTargetStudentMatches(nextText, students, studentLookup);
+    onSelectedNpksChange?.(validNpks);
   }
 
   function updateCursorLine(target) {
@@ -279,7 +265,7 @@ export default function TargetStudentSelector({
       <p className="text-xs text-muted dark:text-[#8f8f8f]">
         {scope === 'all'
           ? 'Seluruh akun student aktif (termasuk student baru) otomatis terdaftar pada course ini setelah dipublikasikan.'
-          : `Ketik atau tempel NPK / nama lengkap student per baris seperti dokumen (${selectedNpks.length} student terdeteksi).`}
+          : `Masukkan NPK atau nama student per baris. Nama lengkap atau potongan nama akan mencari semua student yang cocok (${selectedNpks.length} student terdeteksi).`}
       </p>
 
       {scope === 'specific' && (
@@ -287,10 +273,10 @@ export default function TargetStudentSelector({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant dark:text-[#b8b8b8]">
               <FileText className="size-3.5 text-primary" />
-              Daftar NPK / Nama Lengkap (1 student per baris)
+              Daftar NPK / Nama Student (NPK, nama lengkap, atau potongan nama per baris)
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {(analysis.invalidEntries.length > 0 || analysis.duplicateEntries.length > 0) && (
+              {!remoteSearching && (analysis.invalidEntries.length > 0 || analysis.duplicateEntries.length > 0) && (
                 <button
                   type="button"
                   data-dls-action-ignore="true"
@@ -328,7 +314,7 @@ export default function TargetStudentSelector({
             }}
             onClick={(e) => updateCursorLine(e.target)}
             onKeyUp={(e) => updateCursorLine(e.target)}
-            placeholder={'Contoh ketik per baris:\n400001\n400002\nDina Rahmawati'}
+            placeholder={'Contoh, satu data per baris:\n400001\nDina Rahmawati\nRahmawati'}
             className={`w-full rounded-lg border bg-surface-lowest px-3 py-2.5 font-mono text-xs leading-relaxed text-on-surface outline-none transition dark:bg-[#1a1a1a] dark:text-[#ededed] ${
               analysis.invalidEntries.length > 0
                 ? 'border-amber-500/80 focus:border-amber-600'
@@ -362,13 +348,15 @@ export default function TargetStudentSelector({
             <p className="text-xs text-muted">Memuat daftar student aktif untuk validasi otomatis...</p>
           ) : (
             <div className="space-y-2">
+              {remoteSearching && <p role="status" className="text-xs text-muted">Mencari NPK atau nama di seluruh student aktif...</p>}
+              {lookupError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{lookupError}</p>}
               {analysis.totalEntries > 0 && (
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-300">
                     <CheckCircle2 className="size-3" />
                     {analysis.validStudents.length} Valid
                   </span>
-                  {analysis.invalidEntries.length > 0 && (
+                  {!remoteSearching && analysis.invalidEntries.length > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2.5 py-0.5 text-red-700 dark:text-red-300">
                       <AlertCircle className="size-3" />
                       {analysis.invalidEntries.length} Tidak Ditemukan
@@ -383,7 +371,7 @@ export default function TargetStudentSelector({
                 </div>
               )}
 
-              {analysis.invalidEntries.length > 0 && (
+              {!remoteSearching && analysis.invalidEntries.length > 0 && (
                 <div
                   role="alert"
                   className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300"
@@ -440,7 +428,7 @@ export default function TargetStudentSelector({
                     </span>
                   ))}
                 </div>
-              ) : (
+              ) : remoteSearching ? null : (
                 <p className="text-[11px] text-amber-700 dark:text-amber-400">
                   Belum ada student valid terdeteksi. Ketik minimal 1 NPK atau nama lengkap student yang aktif.
                 </p>

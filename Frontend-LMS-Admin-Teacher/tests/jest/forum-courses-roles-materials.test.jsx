@@ -67,7 +67,7 @@ function wrapOutlet(el) {
   return render(<MemoryRouter initialEntries={['/']}><Routes><Route path="/" element={<Outlet context={adminUser} />}><Route index element={el} /></Route></Routes></MemoryRouter>);
 }
 
-describe('Deep interactive flows across modals and pages Part 2', () => {
+describe('modals and pages Part 2', () => {
   beforeEach(() => {
     mock_apiMock.mockClear();
     globalThis.URL.createObjectURL = jest.fn(() => 'blob:mock');

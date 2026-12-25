@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
+  Download,
   FileCheck2,
   GraduationCap,
   Mail,
   Presentation,
   RotateCcw,
   ShieldCheck,
+  Upload,
   UserPlus
 } from 'lucide-react';
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router-dom';
 import { api } from '../../api/client';
 import { hasPermission } from '../../utils/access-control';
+import { useOrgUnits } from '../../utils/org-units';
+import { downloadUserImportTemplate, parseUserImportFile } from './user-import-template';
 import usePersistentDraft from '../../hooks/usePersistentDraft';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
@@ -75,6 +79,7 @@ function createInitialUserDraft() {
 export default function CreateUserPage() {
   const user = useOutletContext();
   const navigate = useNavigate();
+  const { departments, positions, plants } = useOrgUnits();
   const canManageUsers = hasPermission(user, 'users.manage');
   const [draft, setDraft, clearDraft, hasSavedDraft] = usePersistentDraft(
     CREATE_USER_DRAFT_KEY,
@@ -83,6 +88,8 @@ export default function CreateUserPage() {
   const { npk, fullname, email, selectedRole, sendEmail } = draft;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [importRows, setImportRows] = useState([]);
+  const [importName, setImportName] = useState('');
 
   if (!canManageUsers || user?.role !== 'admin') {
     return <Navigate to="/users" replace />;
@@ -134,6 +141,38 @@ export default function CreateUserPage() {
     }
   }
 
+  async function readImportFile(file) {
+    setError(''); setImportRows([]); setImportName(file?.name || '');
+    if (!file) return;
+    try {
+      const rows = await parseUserImportFile(file, {
+        departments,
+        positions,
+        plants,
+        allowedRoles: ['student', 'teacher', 'admin', 'reviewer'],
+      });
+      setImportRows(rows);
+    } catch (e) { setError(e.message || 'File CSV tidak dapat dibaca.'); }
+  }
+
+  async function importUsers() {
+    const validRows = importRows.filter((row) => !row.issue);
+    if (!validRows.length) return;
+    setBusy(true); setError('');
+    try {
+      const emailed = validRows.filter((row) => row.sendEmail);
+      const direct = validRows.filter((row) => !row.sendEmail);
+      for (const row of direct) {
+        const { line, issue, sendEmail: ignored, ...values } = row;
+        await api(row.role === 'reviewer' ? '/reviewers' : '/users', { method: 'POST', body: JSON.stringify(values) });
+      }
+      if (emailed.length) await api('/jobs/users', { method: 'POST', body: JSON.stringify({ items: emailed.map(({ line, issue, ...values }) => ({ ...values, action: 'upsert', status: 'active', label: `${values.fullname} (${values.npk})` })) }) });
+      void showAlert.success('Impor Selesai', `${direct.length + emailed.length} akun diproses${importRows.length > validRows.length ? `; ${importRows.length - validRows.length} baris dilewati karena tidak valid` : ''}.`);
+      setImportRows([]); setImportName(''); void navigate('/users#users-list');
+    } catch (e) { setError(e.message || 'Impor pengguna gagal diproses.'); void showAlert.error('Impor Gagal', e.message || 'Silakan periksa data dan coba lagi.'); }
+    finally { setBusy(false); }
+  }
+
   return (
     <div className="w-full max-w-none space-y-6">
       <PageHeader
@@ -177,10 +216,22 @@ export default function CreateUserPage() {
         title="Data Akun"
         subtitle="Akun Student tersimpan ke database Student secara otomatis. Email diperlukan bila kredensial akan dikirim."
       >
+        <section className="mb-5 rounded-xl border border-outline bg-surface-low p-4 dark:border-[#3f3f3f] dark:bg-[#242424]/50" aria-label="Impor pengguna">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="text-sm font-semibold text-on-surface">Impor banyak pengguna</h2><p className="mt-1 text-xs text-muted">Template Excel memakai dropdown dari data master saat ini.</p></div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => downloadUserImportTemplate({ departments: departments.map((item) => item.name), positions: positions.map((item) => item.name), plants: plants.map((item) => item.name) })} className="inline-flex h-9 items-center gap-2 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface"><Download className="size-4" />Unduh template Excel</button>
+              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-white"><Upload className="size-4" />Pilih file<input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" onChange={(event) => readImportFile(event.target.files?.[0])} /></label>
+            </div>
+          </div>
+          {importName && <p className="mt-3 text-xs text-muted">File: {importName} · {importRows.length} baris · {importRows.filter((row) => !row.issue).length} valid</p>}
+          {importRows.length > 0 && <div className="mt-3 max-h-48 overflow-auto rounded-lg border border-outline"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-surface-low"><tr><th className="p-2">Baris</th><th className="p-2">NPK</th><th className="p-2">Nama</th><th className="p-2">Status</th></tr></thead><tbody>{importRows.map((row) => <tr key={row.line} className="border-t border-outline/50"><td className="p-2">{row.line}</td><td className="p-2">{row.npk}</td><td className="p-2">{row.fullname}</td><td className={`p-2 ${row.issue ? 'text-red-600' : 'text-emerald-600'}`}>{row.issue || 'Siap diimpor'}</td></tr>)}</tbody></table></div>}
+          {importRows.some((row) => !row.issue) && <div className="mt-3 flex justify-end"><Button type="button" onClick={importUsers} disabled={busy} loading={busy} icon={<Upload className="size-4" />}>Impor {importRows.filter((row) => !row.issue).length} Pengguna</Button></div>}
+        </section>
         <form onSubmit={createUser} className="space-y-6">
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block text-xs font-semibold text-on-surface-variant">
-              NPK *
+              NPK <span className="text-red-600">*</span>
               <input
                 required
                 name="npk"
@@ -194,7 +245,7 @@ export default function CreateUserPage() {
               />
             </label>
             <label className="block text-xs font-semibold text-on-surface-variant">
-              Nama lengkap *
+              Nama lengkap <span className="text-red-600">*</span>
               <input
                 required
                 name="fullname"
@@ -207,7 +258,7 @@ export default function CreateUserPage() {
               />
             </label>
             <label className="block text-xs font-semibold text-on-surface-variant">
-              Email pengguna *
+              Email pengguna <span className="text-red-600">*</span>
               <input
                 required
                 type="email"
@@ -224,7 +275,7 @@ export default function CreateUserPage() {
               </span>
             </label>
             <label className="block text-xs font-semibold text-on-surface-variant">
-              Kata sandi awal *
+              Kata sandi awal <span className="text-red-600">*</span>
               <input
                 required
                 type="password"
@@ -239,7 +290,7 @@ export default function CreateUserPage() {
           </div>
 
           <fieldset>
-            <legend className="text-xs font-semibold text-on-surface-variant">Pilih peran *</legend>
+            <legend className="text-xs font-semibold text-on-surface-variant">Pilih peran <span className="text-red-600">*</span></legend>
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
               {ROLE_OPTIONS.map(({ value, label, description, Icon, color }) => {
                 const selected = selectedRole === value;

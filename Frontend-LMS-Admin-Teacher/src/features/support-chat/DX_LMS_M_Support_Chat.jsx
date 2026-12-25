@@ -259,7 +259,7 @@ export default function DX_LMS_M_Support_Chat() {
           <MessageCircle className="size-7 shrink-0 text-red-600 dark:text-red-400" />
           <div>
             <h1 className="text-lg font-bold text-slate-900 dark:text-white">Pusat Bantuan</h1>
-            <p className="text-xs text-slate-500 dark:text-[#8f8f8f]">Balas pesan siswa secara real-time (riwayat cache otomatis dibersihkan setelah 15 menit tanpa interaksi).</p>
+            <p className="text-xs text-slate-500 dark:text-[#8f8f8f]">Balas pesan siswa secara real-time. Percakapan otomatis dihapus setelah 6 jam tanpa pesan baru.</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -289,7 +289,7 @@ export default function DX_LMS_M_Support_Chat() {
         {/* Conversation List */}
         <aside className="dls-card-surface flex h-[540px] flex-col overflow-hidden rounded-xl">
           <div className="border-b border-slate-100 px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-[#2e2e2e]">
-            Percakapan Siswa ({conversations.length})
+            Percakapan ({conversations.length})
           </div>
           <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-[#2e2e2e]">
             {loadingConvos && <p className="p-4 text-xs text-slate-500">Memuat percakapan...</p>}

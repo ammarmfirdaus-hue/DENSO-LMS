@@ -28,7 +28,7 @@ function makeForm(entries) {
   return form;
 }
 
-describe('useUsersActions full handler coverage', () => {
+describe('useUsersActions handlers', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('covers create, reviewer create, avatar upload/remove, update, promote, transfer, deactivate, delete, reactivate, email, and bulk delete', async () => {

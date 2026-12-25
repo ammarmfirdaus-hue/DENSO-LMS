@@ -546,5 +546,15 @@
   "Terjadi gangguan pada server saat memproses permintaan Anda. Tim kami sedang menanganinya.": "A server error occurred while processing your request. Our team is handling it.",
   "Layanan Sedang Tidak Tersedia": "Service Unavailable",
   "Server sedang dalam pemeliharaan atau kelebihan beban. Silakan coba beberapa saat lagi.": "The server is under maintenance or overloaded. Please try again shortly.",
-  "Permintaan Anda tidak dapat diproses saat ini.": "Your request cannot be processed at this time."
+  "Permintaan Anda tidak dapat diproses saat ini.": "Your request cannot be processed at this time.",
+  "Sorot Bagian Halaman (Interaktif)": "Explore page sections",
+  "Mulai Tur Lengkap Halaman Ini": "Start the full page tour",
+  "Lihat →": "Show me →",
+  "Cari pelatihan yang sesuai, bandingkan kategori Wajib dan Pilihan, lalu buka detail course untuk melihat materi atau mengajukan akses.": "Find a suitable course, compare required and optional categories, then open its details to review materials or request access.",
+  "Cari pelatihan yang Anda butuhkan": "Find the course you need",
+  "Ketik judul course atau pilih kategori Semua, Wajib, dan Pilihan untuk mempersempit daftar.": "Enter a course title or choose All, Required, or Optional to narrow the list.",
+  "Saring daftar dengan cepat": "Quickly filter the list",
+  "Pilih salah satu chip kategori untuk memperbarui daftar course. Anda bisa mengganti pilihan kapan saja.": "Choose a category chip to update the course list. You can change the selection at any time.",
+  "Periksa course sebelum mendaftar": "Review a course before enrolling",
+  "Kartu menampilkan ringkasan course dan status akses Anda. Buka course untuk mempelajari detailnya; jika akses belum tersedia, kirim permintaan kepada Admin.": "Each card shows a course summary and your access status. Open a course to learn more; if access is unavailable, send a request to an administrator."
 }

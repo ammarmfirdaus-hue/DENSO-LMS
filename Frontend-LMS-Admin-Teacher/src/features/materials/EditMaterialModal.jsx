@@ -185,7 +185,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
               <div>
                 <label htmlFor="editmaterialmodal-f187" className="block text-xs font-bold text-on-surface-variant">
-                  Judul Materi *
+                  Judul Materi <span className="text-red-600">*</span>
                 </label>
                 <input id="editmaterialmodal-f187"
                   name="title"
@@ -214,7 +214,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
 
             <div>
               <label htmlFor="editmaterialmodal-f216" className="block text-xs font-bold text-on-surface-variant">
-                Tipe Materi *
+                Tipe Materi <span className="text-red-600">*</span>
               </label>
               <select id="editmaterialmodal-f216"
                 name="type"
@@ -233,7 +233,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
             {type === 'video' && (
               <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 dark:border-primary/30 dark:bg-primary/10">
                 <p className="mb-2 text-xs font-bold text-on-surface-variant">
-                  Pilih Sumber Video *
+                  Pilih Sumber Video <span className="text-red-600">*</span>
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -269,7 +269,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
             {isText && (
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-                  Isi Materi *{' '}
+                  Isi Materi <span className="text-red-600">*</span>{' '}
                   <span className="font-normal text-muted">(Bold, Heading, Tabel, dll.)</span>
                 </label>
                 <input type="hidden" name="content" value={htmlContent} readOnly />
@@ -285,7 +285,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
             {showUrlInput && (
               <div>
                 <label className="block text-xs font-bold text-on-surface-variant">
-                  {type === 'link' ? 'Tautan HTTPS *' : 'Link YouTube HTTPS *'}
+                  {type === 'link' ? <>Tautan HTTPS <span className="text-red-600">*</span></> : <>Link YouTube HTTPS <span className="text-red-600">*</span></>}
                 </label>
                 <input
                   name="content"
@@ -308,7 +308,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
             {showFileInput && (
               <div>
                 <label className="block text-xs font-bold text-on-surface-variant">
-                  {type === 'video' ? 'Unggah File Video (MP4, WebM)' : 'Unggah File *'}
+                  {type === 'video' ? 'Unggah File Video (MP4, WebM)' : <>Unggah File <span className="text-red-600">*</span></>}
                 </label>
                 {submission.original_file_name && (
                   <p className="mt-1 text-xs text-muted">

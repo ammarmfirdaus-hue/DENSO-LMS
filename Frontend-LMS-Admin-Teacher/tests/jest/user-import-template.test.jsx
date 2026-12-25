@@ -1,0 +1,95 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { buildUserImportTemplateXlsx, downloadUserImportTemplate } from '../../src/features/users/user-import-template';
+import { UserCreateModals } from '../../src/features/users/users-page/UserCreateModals';
+import { readXlsxWorkbookMatrices } from '../../src/features/quizzes/quiz-excel';
+
+describe('user-import-template and UserCreateModals bulk import', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  test('builds valid XLSX bytes with 3 sheets and triggers browser download', async () => {
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = jest.fn(() => 'blob:mock-xlsx');
+    URL.revokeObjectURL = jest.fn();
+    const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    try {
+      const bytes = buildUserImportTemplateXlsx({
+        departments: ['IT', 'HRD'],
+        positions: ['Engineer'],
+        plants: ['Bekasi'],
+      });
+      expect(bytes).toBeInstanceOf(Uint8Array);
+      expect(bytes.length).toBeGreaterThan(200);
+
+      const matrices = await readXlsxWorkbookMatrices({ arrayBuffer: async () => bytes.buffer });
+      expect(matrices).toHaveLength(3);
+      expect(matrices[0][0]).toContain('NPK');
+
+      downloadUserImportTemplate({ departments: ['IT'], positions: ['Staff'], plants: ['Bekasi'] });
+      expect(clickSpy).toHaveBeenCalled();
+    } finally {
+      clickSpy.mockRestore();
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    }
+  });
+
+  test('validates CSV user rows and triggers onImportUsers callback', async () => {
+    const onImportUsers = jest.fn(async () => {});
+
+    render(
+      <UserCreateModals
+        showCreateUserModal
+        setShowCreateUserModal={jest.fn()}
+        createUserRole="student"
+        setCreateUserRole={jest.fn()}
+        createUserDept=""
+        setCreateUserDept={jest.fn()}
+        showCreateReviewerModal={false}
+        setShowCreateReviewerModal={jest.fn()}
+        createReviewerDept=""
+        setCreateReviewerDept={jest.fn()}
+        departments={[{ department_id: 1, name: 'IT' }]}
+        getPositionsForDepartment={() => ['Staff']}
+        positions={[{ position_id: 1, name: 'Staff' }]}
+        plants={[{ plant_id: 1, name: 'Bekasi' }]}
+        busy={false}
+        onCreateUser={jest.fn()}
+        onImportUsers={onImportUsers}
+        onCreateReviewer={jest.fn()}
+      />
+    );
+
+    const csvText = [
+      'npk,fullname,email,password,role,department,position,phoneNumber,birthPlace,birthDate,plant,sendEmail',
+      'STU99,Budi Santoso,budi@denso.test,Password12345!,student,IT,Staff,08123,Jakarta,36526,Bekasi,Ya',
+    ].join('\n');
+    const csvFile = {
+      name: 'users.csv',
+      text: async () => csvText,
+    };
+
+    const fileInput = document.querySelector('input[accept*=".csv"]');
+    expect(fileInput).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.change(fileInput, { target: { files: [csvFile] } });
+    });
+
+    const submitImportBtn = await screen.findByRole('button', { name: /Impor 1 Pengguna/i });
+    await act(async () => {
+      fireEvent.click(submitImportBtn);
+    });
+
+    await waitFor(() => expect(onImportUsers).toHaveBeenCalledTimes(1));
+    expect(onImportUsers.mock.calls[0][0][0]).toMatchObject({
+      npk: 'STU99',
+      role: 'student',
+      birthDate: '2000-01-01',
+      sendEmail: true,
+    });
+  });
+});

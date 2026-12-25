@@ -173,7 +173,7 @@ function renderWithUser(ui) {
   );
 }
 
-describe('New Code 85 Lock Suite', () => {
+describe('users-org-grades-workflows', () => {
   beforeEach(() => {
     failRules = new Set();
     mock_blobOk = true;

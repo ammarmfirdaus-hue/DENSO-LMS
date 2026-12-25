@@ -259,7 +259,7 @@ function registerReviewRoutes(router) {
     } catch (error) { next(error); }
   });
 
-  router.post('/:id/unpublish', requirePermission('materials.publish', 'courses.create'), async (req, res, next) => {
+  router.post('/:id/unpublish', requirePermission('materials.publish', 'materials.send_to_reviewer', 'courses.create'), async (req, res, next) => {
     const id = parseCourseRouteId(req.params.id);
     const input = z.object({ reason: z.string().trim().max(500).optional().default('') }).safeParse(req.body || {});
     if (!id.success || !input.success) {
@@ -273,7 +273,9 @@ function registerReviewRoutes(router) {
         .query(`SELECT course_id, course_code, title, review_status FROM dbo.courses WHERE course_id=@id AND status='active'`);
       const course = cRes.recordset[0];
       if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
-      if ((course.review_status || 'draft') !== 'published') {
+      const reviewStatus = course.review_status || 'draft';
+      const isInReviewerQueue = ['pending_review', 'pending_admin'].includes(reviewStatus);
+      if (reviewStatus !== 'published' && !isInReviewerQueue) {
         return res.json({
           unpublished: true,
           alreadyDraft: true,
@@ -286,11 +288,14 @@ function registerReviewRoutes(router) {
 
       const activeLearners = await getActiveLearnersForCourse(course.course_code);
       const reasonText = input.data.reason ? ` (${input.data.reason})` : '';
+      const withdrawalDescription = isInReviewerQueue
+        ? `Menarik course ${course.course_code} dari antrean Reviewer untuk penyuntingan${reasonText}`
+        : `Menarik publikasi course ${course.course_code} untuk penyuntingan${reasonText}`;
 
       await pool.request()
         .input('id', sql.BigInt, id.data)
         .input('by', sql.VarChar(50), req.user.sub)
-        .input('desc', sql.NVarChar(500), `Menarik publikasi course ${course.course_code} untuk penyuntingan${reasonText}`.slice(0, 500))
+        .input('desc', sql.NVarChar(500), withdrawalDescription.slice(0, 500))
         .query(`UPDATE dbo.courses
                 SET review_status='draft', updated_by=@by, updated_at=SYSUTCDATETIME()
                 WHERE course_id=@id;

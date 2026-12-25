@@ -1,6 +1,6 @@
-// Shared zero-dependency OOXML (.xlsx) exporter following minimalist monochrome corporate report standards:
+// Shared zero-dependency OOXML (.xlsx) exporter following the DENSO LMS spreadsheet style:
 // - Gridlines OFF, pure white canvas, ZERO background fills on title/metadata/summary/data rows.
-// - ONLY the table column header row uses solid black (#18181B) fill with bold white UPPERCASE text.
+// - ONLY the table column header row uses DENSO red (#DC2626) fill with bold white UPPERCASE text.
 // - Horizontal hairline borders only (#E4E4E7), no vertical box borders, clean closing border on final row.
 // - Native <autoFilter> (no TableStyleMedium2, preventing Excel from injecting blue zebra stripes).
 // - Landscape print setup fit-to-1-page-wide.
@@ -95,7 +95,7 @@ export function formatNpkAndName(npk, name) {
 
 /**
  * Generates a minimalist monochrome corporate OOXML (.xlsx) binary.
- * Only the column header row is solid black (#18181B) with white bold UPPERCASE text.
+ * Only the column header row is DENSO red (#DC2626) with white bold UPPERCASE text.
  */
 export function buildStyledXlsx({
   sheetName = 'Laporan',
@@ -109,9 +109,10 @@ export function buildStyledXlsx({
   const safeRows = Array.isArray(rows) ? rows : [];
   const headers = columns.map((c) => String(c.header || '').toUpperCase());
   const widths = columns.map((c) => Number(c.width || 18));
-  const headerRow = 6;
+  const headerRow = 4;
   const firstDataRow = headerRow + 1;
-  const lastDataRow = Math.max(firstDataRow, safeRows.length + headerRow);
+  const lastDataRow = headerRow + safeRows.length;
+  const summaryRow = lastDataRow + 2;
   const lastCol = columnName(Math.max(0, headers.length - 1));
   const safeSheetName = String(sheetName || 'Laporan').replace(/[\\/?*[\]:]/g, ' ').slice(0, 31).trim() || 'Laporan';
   const exportTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' }).format(exportedAt);
@@ -123,11 +124,7 @@ export function buildStyledXlsx({
   rowXml.push(`<row r="2" ht="20" customHeight="1">${textCell('A2', subtitle || `Diekspor pada ${exportTime}  |  Total ${safeRows.length} data`, 2)}</row>`);
   // Row 3: Clean breathing spacer
   rowXml.push('<row r="3" ht="8" customHeight="1"/>');
-  // Row 4: Summary KPI line (plain white background, no fill)
-  rowXml.push(`<row r="4" ht="20" customHeight="1">${textCell('A4', summary || `RINGKASAN:  TOTAL DATA: ${safeRows.length}`, 8)}</row>`);
-  // Row 5: Clean breathing spacer
-  rowXml.push('<row r="5" ht="8" customHeight="1"/>');
-  // Row 6: ONLY colored element — Solid Black (#18181B) Table Column Header
+  // Row 4: ONLY colored element — DENSO red (#DC2626) Table Column Header
   rowXml.push(
     `<row r="${headerRow}" ht="28" customHeight="1">` +
       headers.map((header, index) => textCell(`${columnName(index)}${headerRow}`, header, 3)).join('') +
@@ -135,7 +132,7 @@ export function buildStyledXlsx({
   );
 
   // Style IDs:
-  // 0=default, 1=title, 2=subtitle, 3=black header, 8=summary
+  // 0=default, 1=title, 2=subtitle, 3=red header, 8=summary
   // Data rows (regular hairline bottom): 4=left, 5=center, 6=number right, 7=percent center, 9=int center
   // Last row (dark closing bottom):     10=left, 11=center, 12=number right, 13=percent center, 14=int center
   safeRows.forEach((cells, rowIdx) => {
@@ -162,19 +159,21 @@ export function buildStyledXlsx({
       const style = align === 'center' ? (isLast ? 11 : 5) : (align === 'right' ? (isLast ? 12 : 6) : (isLast ? 10 : 4));
       return textCell(ref, cell.value ?? '', style);
     });
-    rowXml.push(`<row r="${rowNumber}" ht="22" customHeight="1">${rendered.join('')}</row>`);
+    rowXml.push(`<row r="${rowNumber}" ht="26" customHeight="1">${rendered.join('')}</row>`);
   });
+  rowXml.push(`<row r="${lastDataRow + 1}" ht="8" customHeight="1"/>`);
+  rowXml.push(`<row r="${summaryRow}" ht="24" customHeight="1">${textCell(`A${summaryRow}`, summary || `RINGKASAN: TOTAL DATA: ${safeRows.length}`, 8)}</row>`);
 
   const worksheet =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
     `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>` +
-    `<dimension ref="A1:${lastCol}${lastDataRow}"/>` +
+    `<dimension ref="A1:${lastCol}${summaryRow}"/>` +
     `<sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="${headerRow}" topLeftCell="A${firstDataRow}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
     `<cols>${widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join('')}</cols>` +
     `<sheetData>${rowXml.join('')}</sheetData>` +
     `<autoFilter ref="A${headerRow}:${lastCol}${lastDataRow}"/>` +
-    `<mergeCells count="3"><mergeCell ref="A1:${lastCol}1"/><mergeCell ref="A2:${lastCol}2"/><mergeCell ref="A4:${lastCol}4"/></mergeCells>` +
+    `<mergeCells count="3"><mergeCell ref="A1:${lastCol}1"/><mergeCell ref="A2:${lastCol}2"/><mergeCell ref="A${summaryRow}:${lastCol}${summaryRow}"/></mergeCells>` +
     `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/>` +
     `<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/>` +
     `</worksheet>`;
@@ -188,16 +187,16 @@ export function buildStyledXlsx({
       `<numFmt numFmtId="166" formatCode="#,##0"/>` +
     `</numFmts>` +
     `<fonts count="5">` +
-      `<font><sz val="10"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font>` +
+      `<font><sz val="11"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font>` +
       `<font><b/><sz val="15"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font>` +
-      `<font><sz val="9.5"/><color rgb="FF52525B"/><name val="Calibri"/><family val="2"/></font>` +
-      `<font><b/><sz val="10.5"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>` +
-      `<font><b/><sz val="9.5"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font>` +
+      `<font><sz val="10.5"/><color rgb="FF52525B"/><name val="Calibri"/><family val="2"/></font>` +
+      `<font><b/><sz val="11.5"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>` +
+      `<font><b/><sz val="10.5"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font>` +
     `</fonts>` +
     `<fills count="3">` +
       `<fill><patternFill patternType="none"/></fill>` +
       `<fill><patternFill patternType="gray125"/></fill>` +
-      `<fill><patternFill patternType="solid"><fgColor rgb="FF18181B"/><bgColor indexed="64"/></patternFill></fill>` +
+      `<fill><patternFill patternType="solid"><fgColor rgb="FFDC2626"/><bgColor indexed="64"/></patternFill></fill>` +
     `</fills>` +
     `<borders count="4">` +
       `<border><left/><right/><top/><bottom/><diagonal/></border>` +

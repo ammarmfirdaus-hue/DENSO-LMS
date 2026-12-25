@@ -249,9 +249,6 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <span className="inline-block rounded bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                {guideInfo.roleLabel}
-              </span>
               <h3 className="mt-1 text-sm font-bold">{guideInfo.pageName}</h3>
             </div>
             <button

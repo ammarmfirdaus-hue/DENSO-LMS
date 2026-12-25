@@ -178,11 +178,11 @@ if (!function_exists('formatMonthYear')) {
                         <input id="studentAvatarInput" type="file" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp" class="block w-full text-xs text-on-surface file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:font-semibold file:text-primary hover:file:bg-primary/20">
                     </div>
                     <div>
-                        <label for="studentFullnameInput" class="block text-xs font-semibold text-on-surface-variant mb-1">Nama Lengkap *</label>
+                        <label for="studentFullnameInput" class="block text-xs font-semibold text-on-surface-variant mb-1">Nama Lengkap <span class="text-red-600">*</span></label>
                         <input id="studentFullnameInput" type="text" name="fullname" required maxlength="150" autocomplete="name" value="<?= e((string) ($p['fullname'] ?? ($p['name'] ?? ''))) ?>" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
                     </div>
                     <div>
-                        <label for="studentEmailInput" class="block text-xs font-semibold text-on-surface-variant mb-1">Email *</label>
+                        <label for="studentEmailInput" class="block text-xs font-semibold text-on-surface-variant mb-1">Email <span class="text-red-600">*</span></label>
                         <input id="studentEmailInput" type="email" name="email" required maxlength="254" autocomplete="email" value="<?= e((string) ($p['email'] ?? '')) ?>" class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
                     </div>
                     <?php
@@ -192,7 +192,7 @@ if (!function_exists('formatMonthYear')) {
                     $posItems = $orgPositions ?? [];
                     ?>
                     <div>
-                        <label for="studentDepartmentSelect" class="block text-xs font-semibold text-on-surface-variant mb-1">Departemen *</label>
+                        <label for="studentDepartmentSelect" class="block text-xs font-semibold text-on-surface-variant mb-1">Departemen <span class="text-red-600">*</span></label>
                         <select id="studentDepartmentSelect" name="department" required class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
                             <option value="">— Pilih Departemen —</option>
                             <?php if ($currentDept !== '' && !in_array($currentDept, $deptNames, true)): ?>
@@ -206,7 +206,7 @@ if (!function_exists('formatMonthYear')) {
                         </select>
                     </div>
                     <div>
-                        <label for="studentPositionSelect" class="block text-xs font-semibold text-on-surface-variant mb-1">Jabatan / Posisi *</label>
+                        <label for="studentPositionSelect" class="block text-xs font-semibold text-on-surface-variant mb-1">Jabatan / Posisi <span class="text-red-600">*</span></label>
                         <select id="studentPositionSelect" name="position" required class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
                             <option value="">— Pilih Jabatan / Posisi —</option>
                             <?php

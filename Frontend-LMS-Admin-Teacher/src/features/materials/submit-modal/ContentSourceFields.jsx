@@ -36,7 +36,7 @@ export default function ContentSourceFields({
     <>
       <div>
         <span className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-          Pilih Tipe Konten <span className="text-primary">*</span>
+          Pilih Tipe Konten <span className="text-red-600">*</span>
         </span>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {MATERIAL_TYPES.map((t) => {
@@ -74,7 +74,7 @@ export default function ContentSourceFields({
       {type === 'video' && (
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 dark:border-primary/30 dark:bg-primary/10">
           <p className="mb-2 text-xs font-bold text-on-surface-variant">
-            Pilih Sumber Video <span className="text-primary">*</span>
+            Pilih Sumber Video <span className="text-red-600">*</span>
           </p>
           <div className="grid max-w-lg grid-cols-2 gap-2.5">
             <button
@@ -106,7 +106,7 @@ export default function ContentSourceFields({
       {isText && (
         <div>
           <span className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-            Isi Materi Teks Pembelajaran <span className="text-primary">*</span>
+            Isi Materi Teks Pembelajaran <span className="text-red-600">*</span>
             <span className="ml-1 font-normal text-muted">(Mendukung heading, tabel, format teks, dan gambar)</span>
           </span>
           <div className="min-h-[300px]">
@@ -118,7 +118,7 @@ export default function ContentSourceFields({
       {needsUrl && (
         <div>
           <label htmlFor="submitmaterialmodal-f660" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-            URL Video (YouTube / Vimeo / Tautan Video) *
+            URL Video (YouTube / Vimeo / Tautan Video) <span className="text-red-600">*</span>
           </label>
           <input
             id="submitmaterialmodal-f660"
@@ -138,7 +138,7 @@ export default function ContentSourceFields({
       {needsFile && (
         <div>
           <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-            Unggah File {type === 'video' ? 'Video (MP4 / WebM / MOV)' : 'Dokumen (PDF / Word / PPT / Excel)'} <span className="text-primary">*</span>
+            Unggah File {type === 'video' ? 'Video (MP4 / WebM / MOV)' : 'Dokumen (PDF / Word / PPT / Excel)'} <span className="text-red-600">*</span>
           </label>
           <div
             role="button"

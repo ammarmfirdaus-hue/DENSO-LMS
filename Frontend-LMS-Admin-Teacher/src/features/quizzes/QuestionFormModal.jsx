@@ -167,7 +167,7 @@ export default function QuestionFormModal({
         {/* Step 1: question type */}
         <div>
           <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
-            1. Pilih Tipe Soal *
+            1. Pilih Tipe Soal <span className="text-red-600">*</span>
           </span>
           <div className="grid gap-3 sm:grid-cols-3">
             {QUESTION_TYPES.map((t) => {
@@ -207,7 +207,7 @@ export default function QuestionFormModal({
           <div className="space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
-                2. {questionType === 'file_upload' ? 'Instruksi Tugas Upload File *' : 'Pertanyaan Soal *'}
+                2. {questionType === 'file_upload' ? 'Instruksi Tugas Upload File' : 'Pertanyaan Soal'} <span className="text-red-600">*</span>
               </label>
               <textarea
                 rows={4}
@@ -227,7 +227,7 @@ export default function QuestionFormModal({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-muted">
-                    3. Opsi Jawaban &amp; Kunci Benar *
+                    3. Opsi Jawaban &amp; Kunci Benar <span className="text-red-600">*</span>
                   </span>
                   {options.length < 6 && (
                     <button
@@ -326,7 +326,7 @@ export default function QuestionFormModal({
             <div className="rounded-xl border border-outline/70 bg-surface-low/50 p-4 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted">
-                  Skor / Bobot Soal *
+                  Skor / Bobot Soal <span className="text-red-600">*</span>
                 </span>
                 <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-bold text-primary">
                   Sisa: {remainingPoints} / 100

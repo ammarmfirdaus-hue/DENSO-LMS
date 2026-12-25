@@ -162,7 +162,7 @@ export function GradesNotifyModal({ notifying, sendEmail, setSendEmail, busy, on
       {notifying && (
         <form onSubmit={onSubmit} data-persist-form="true" className="space-y-4">
           <label className="block text-xs font-bold text-on-surface-variant">
-            Judul *
+            Judul <span className="text-red-600">*</span>
             <input
               name="title"
               required
@@ -178,7 +178,7 @@ export function GradesNotifyModal({ notifying, sendEmail, setSendEmail, busy, on
           </label>
 
           <label className="block text-xs font-bold text-on-surface-variant">
-            Pesan *
+            Pesan <span className="text-red-600">*</span>
             <textarea
               name="message"
               required

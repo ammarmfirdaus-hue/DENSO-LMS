@@ -21,7 +21,7 @@ export function SendUserEmailModal({ emailTarget, busy, onClose, onSubmit }) {
             Email dikirim ke <strong className="text-on-surface">{emailTarget.email}</strong> beserta NPK dan kata sandi baru yang dapat langsung digunakan untuk login.
           </p>
           <label className="block">
-            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Kata sandi baru *</span>
+            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Kata sandi baru <span className="text-red-600">*</span></span>
             <input required type="password" name="password" minLength="12" maxLength="200" autoComplete="new-password" placeholder="Minimal 12 karakter" className={MODAL_FIELD_CLASS} />
           </label>
           <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-[#3f3f3f]/70">
