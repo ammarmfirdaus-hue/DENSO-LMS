@@ -12,15 +12,15 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
       c.review_status,c.reviewer_npk,c.reviewer_comment,c.admin_comment,c.reviewed_at,c.published_at,
       c.thumbnail_path,c.status,c.created_at,c.updated_at,
       c.created_by,c.updated_by,
-      c.assigned_trainer_npk,trainer.fullname AS assigned_trainer_name,
-      creator.fullname AS created_by_name,creator.role AS created_by_role,
+      c.assigned_trainer_npk,COALESCE(trainer.fullname, c.assigned_trainer_name, c.assigned_trainer_npk) AS assigned_trainer_name,
+      COALESCE(creator.fullname, c.created_by_name, c.created_by) AS created_by_name,creator.role AS created_by_role,
       updater.fullname AS submitted_by_name,updater.role AS submitted_by_role,
-      rev.fullname AS reviewer_name
+      COALESCE(rev.fullname, c.reviewer_name, c.reviewer_npk) AS reviewer_name
       FROM dbo.courses c
       LEFT JOIN dbo.employee_accounts trainer ON trainer.employee_npk=c.assigned_trainer_npk
       LEFT JOIN dbo.employee_accounts rev ON rev.employee_npk=c.reviewer_npk
       LEFT JOIN dbo.employee_accounts updater ON updater.employee_npk=c.updated_by
-      JOIN dbo.employee_accounts creator ON creator.employee_npk=c.created_by
+      LEFT JOIN dbo.employee_accounts creator ON creator.employee_npk=c.created_by
       WHERE c.course_id=@id`);
   const course = courseResult.recordset[0];
   if (!course) return null;
@@ -123,10 +123,10 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
     const submissionsResult = await pool.request().input('id', sql.BigInt, courseId)
       .input('npk', sql.VarChar(50), user.sub).input('isAdmin', sql.Bit, user.role === 'admin')
       .query(`SELECT ms.submission_id,ms.session_id,ms.title,ms.material_type,ms.content,ms.original_file_name,
-        ms.status,ms.submitted_by,submitter.fullname AS submitter_name,ms.reviewer_npk,reviewer.fullname AS reviewer_name,
+        ms.status,ms.submitted_by,COALESCE(submitter.fullname, ms.submitter_name, ms.submitted_by) AS submitter_name,ms.reviewer_npk,COALESCE(reviewer.fullname, ms.reviewer_name, ms.reviewer_npk) AS reviewer_name,
         ms.reviewer_comment,ms.admin_comment,ms.created_at,ms.published_material_id
         FROM dbo.material_submissions ms JOIN dbo.course_sessions s ON s.session_id=ms.session_id
-        JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
+        LEFT JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
         LEFT JOIN dbo.employee_accounts reviewer ON reviewer.employee_npk=ms.reviewer_npk
         WHERE s.course_id=@id AND (@isAdmin=1 OR ms.submitted_by=@npk) ORDER BY ms.created_at DESC`);
     submissions = submissionsResult.recordset;

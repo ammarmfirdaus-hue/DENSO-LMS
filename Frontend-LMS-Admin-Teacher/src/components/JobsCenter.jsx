@@ -169,7 +169,6 @@ export default function JobsCenter() {
 
   useEffect(() => {
     void refreshJobs();
-    const timer = setInterval(() => refreshJobs(), 2000);
     const onJobCreated = (event) => {
       const nextId = Number(event?.detail?.jobId || event?.detail?.job?.job_id || 0);
       if (nextId > 0) {
@@ -208,11 +207,19 @@ export default function JobsCenter() {
     window.addEventListener('dls_job_created', onJobCreated);
     window.addEventListener('focus', onFocus);
     return () => {
-      clearInterval(timer);
       window.removeEventListener('dls_job_created', onJobCreated);
       window.removeEventListener('focus', onFocus);
     };
   }, []);
+
+  // Poll the job summary list only while at least one background job is still active.
+  useEffect(() => {
+    if (!hasActiveJobs) return undefined;
+    const timer = setInterval(() => {
+      void refreshJobs();
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [hasActiveJobs]);
 
   useEffect(() => {
     if (!jobId) return undefined;
@@ -220,9 +227,18 @@ export default function JobsCenter() {
     const runId = ++streamRunRef.current;
     const isStaleRun = () => !mounted || streamRunRef.current !== runId;
     let fallbackTimer = null;
+    let settled = false;
     let lastEventCursor = 0;
     setEvents([]);
     setShowOnlyErrors(false);
+
+    const stopPolling = () => {
+      settled = true;
+      if (fallbackTimer) {
+        clearInterval(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
 
     const pollJobEvents = async () => {
       try {
@@ -231,8 +247,8 @@ export default function JobsCenter() {
         if (result.job) {
           setJob((previous) => mergeJobSnapshot(previous, result.job));
           if (!activeStatuses.has(result.job.status)) {
+            stopPolling();
             notifyJobSettled(jobId);
-            if (fallbackTimer) clearInterval(fallbackTimer);
           }
         }
         if (Array.isArray(result.events) && result.events.length > 0) {
@@ -259,6 +275,7 @@ export default function JobsCenter() {
           const value = JSON.parse(event.data);
           setJob((previous) => mergeJobSnapshot(previous, { ...value, job_id: jobId }));
           if (!activeStatuses.has(value.status)) {
+            stopPolling();
             notifyJobSettled(jobId);
             void refreshJobs();
           }
@@ -278,6 +295,7 @@ export default function JobsCenter() {
       });
       stream.addEventListener('settled', () => {
         if (isStaleRun()) return;
+        stopPolling();
         try { stream.close(); } catch {}
         notifyJobSettled(jobId);
         void refreshJobs();
@@ -285,7 +303,15 @@ export default function JobsCenter() {
       stream.onerror = () => {};
     } catch {}
 
-    fallbackTimer = setInterval(() => { if (!isStaleRun()) void pollJobEvents(); }, 1200);
+    if (!settled && !isStaleRun()) {
+      fallbackTimer = setInterval(() => {
+        if (isStaleRun() || settled) {
+          stopPolling();
+          return;
+        }
+        void pollJobEvents();
+      }, 1200);
+    }
     return () => {
       mounted = false;
       if (fallbackTimer) clearInterval(fallbackTimer);

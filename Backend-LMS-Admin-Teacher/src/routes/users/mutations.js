@@ -8,6 +8,8 @@ const {
 } = require('../../services/student-auth');
 const { enrollStudentInAllScopeCourses } = require('../../services/course-enrollments');
 const { transferReviewerTasks } = require('../../services/review-transfer');
+const { preserveAndDeleteStudentAccount, snapshotEmployeeBeforeDelete } = require('../../services/account-delete');
+const { resetLearnerStatsCache } = require('../../services/learner-stats');
 const { uploadLimiter } = require('../../middleware/rate-limit');
 const { courseCoverUpload } = require('../../middleware/forum-upload');
 const { saveAccountAvatar, deleteAccountAvatar } = require('../../services/avatar');
@@ -187,24 +189,43 @@ function registerUserMutationRoutes(router) {
         const target = await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data)
           .query(`SELECT role,status FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE employee_npk=@npk`);
         if (!target.recordset.length) { await tx.rollback(); return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } }); }
-        if (target.recordset[0].role === 'admin' && target.recordset[0].status === 'active') {
+        const { role, status } = target.recordset[0];
+        if (role === 'admin' && status === 'active') {
           const admins = await new sql.Request(tx).query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE role='admin' AND status='active'`);
           if (admins.recordset[0].total <= 1) { await tx.rollback(); return res.status(409).json({ error: { code: 'LAST_ADMIN', message: 'Admin aktif terakhir tidak dapat dinonaktifkan.' } }); }
         }
-        if (target.recordset[0].role === 'reviewer') {
-          const pending = await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data)
+        if (role === 'reviewer') {
+          const pendingSub = await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data)
             .query(`SELECT TOP 1 1 AS has_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`);
-          if (pending.recordset.length) {
+          const pendingCourse = !pendingSub.recordset.length
+            ? await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data)
+              .query(`SELECT TOP 1 1 AS has_pending FROM dbo.courses WHERE reviewer_npk=@npk AND review_status IN ('pending_review','pending_admin')`)
+              .catch(() => ({ recordset: [] }))
+            : { recordset: [] };
+          if (pendingSub.recordset.length || pendingCourse.recordset.length) {
             const targetReviewerNpk = (req.body?.targetReviewerNpk || req.query?.targetReviewerNpk || '').toString().trim();
             if (!targetReviewerNpk) {
               await tx.rollback();
-              return res.status(409).json({ error: { code: 'REVIEWER_HAS_PENDING_WORK', message: 'Reviewer masih memiliki materi yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.' } });
+              return res.status(409).json({ error: { code: 'REVIEWER_HAS_PENDING_WORK', message: 'Reviewer masih memiliki materi atau course yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.' } });
             }
             await transferReviewerTasks({ sourceNpk: npk.data, targetReviewerNpk, tx });
           }
         }
-        await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data).query(`DELETE FROM dbo.employee_accounts WHERE employee_npk=@npk`);
+        const delRes = await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data)
+          .query(`DELETE FROM dbo.employee_accounts OUTPUT DELETED.fullname WHERE employee_npk=@npk`);
+        const deletedName = delRes?.recordset?.[0]?.fullname || npk.data;
+        await snapshotEmployeeBeforeDelete(tx, npk.data, deletedName).catch(() => {});
         await tx.commit();
+        const mPool = typeof getStudentManagementPool === 'function' ? getStudentManagementPool() : null;
+        if (role === 'teacher' && mPool) {
+          await preserveAndDeleteStudentAccount(npk.data, {
+            studentPool: mPool,
+            mssqlPool: null,
+            accountTypes: ['teacher_shadow', 'student']
+          }).catch(() => {});
+        }
+        await deleteAccountAvatar({ npk: npk.data, isStudent: false }).catch(() => {});
+        resetLearnerStatsCache();
         res.json({ deleted: true, deactivated: false });
       } catch (error) { await tx.rollback().catch(() => {}); throw error; }
     } catch (error) {

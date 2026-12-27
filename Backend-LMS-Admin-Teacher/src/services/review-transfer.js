@@ -65,10 +65,46 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
       WHERE ms.reviewer_npk = @source AND ms.status = 'pending_review'
       ORDER BY ms.submission_id
     `);
+    const courseTasksReq = new sql.Request(transaction).input('source', sql.VarChar(50), sourceNpk);
+    const courseTasks = await courseTasksReq.query(`
+      SELECT course_id, title
+      FROM dbo.courses WITH (UPDLOCK, HOLDLOCK)
+      WHERE reviewer_npk = @source AND review_status IN ('pending_review', 'pending_admin')
+      ORDER BY course_id
+    `);
 
-    if (!tasks.recordset.length) {
+    if (!tasks.recordset.length && !courseTasks.recordset.length) {
       if (ownsTransaction) await transaction.commit();
       return { transferred: 0, message: 'Tidak ada tugas review aktif yang perlu dialihkan.' };
+    }
+
+    if (courseTasks.recordset.length) {
+      await new sql.Request(transaction)
+        .input('source', sql.VarChar(50), sourceNpk)
+        .input('target', sql.VarChar(50), target.recordset[0].employee_npk)
+        .input('revokedAt', sql.DateTime2, revokedAt)
+        .query(`
+          IF OBJECT_ID(N'dbo.course_review_links', N'U') IS NOT NULL
+            UPDATE crl SET revoked_at = @revokedAt
+            FROM dbo.course_review_links crl
+            JOIN dbo.courses c ON c.course_id = crl.course_id
+            WHERE c.reviewer_npk = @source AND c.review_status IN ('pending_review', 'pending_admin') AND crl.revoked_at IS NULL;
+
+          UPDATE dbo.courses SET reviewer_npk = @target, updated_at = SYSUTCDATETIME()
+          WHERE reviewer_npk = @source AND review_status IN ('pending_review', 'pending_admin');
+        `);
+    }
+
+    const totalTransferred = tasks.recordset.length + courseTasks.recordset.length;
+    if (!tasks.recordset.length) {
+      if (ownsTransaction) await transaction.commit();
+      return {
+        transferred: totalTransferred,
+        emailSent: false,
+        target: target.recordset[0],
+        source: source.recordset[0],
+        message: `${totalTransferred} tugas review berhasil dialihkan ke ${target.recordset[0].fullname}.`
+      };
     }
 
     const firstTask = tasks.recordset[0];

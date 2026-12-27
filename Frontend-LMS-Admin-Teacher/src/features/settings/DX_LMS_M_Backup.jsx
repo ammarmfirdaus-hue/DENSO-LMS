@@ -14,7 +14,9 @@ const BACKUP_HISTORY_KEY = 'dls_lms_backup_history_v1';
 export const DATASETS = [
   ['departments', 'Departemen'],
   ['positions', 'Jabatan / Posisi'],
+  ['plants', 'Plant / Lokasi'],
   ['employees', 'Pengguna (Staff)'],
+  ['students', 'Akun Student (MySQL)'],
   ['courses', 'Course'],
   ['courseTargetStudents', 'Target peserta course'],
   ['courseReviewLinks', 'Tautan review course'],

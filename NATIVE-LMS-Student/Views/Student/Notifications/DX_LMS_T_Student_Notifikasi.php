@@ -116,14 +116,31 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
                         <span class="fd-mono" data-notification-unread-count><?= $notif_count ?></span> belum dibaca
                     </span>
                 </div>
-                <button
-                    type="button"
-                    id="notificationToggleAll"
-                    data-dls-action-ignore="true"
-                    class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-2xs transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white">
-                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_more</span>
-                    <span>Buka Semua</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        id="notificationListToggle"
+                        data-dls-action-ignore="true"
+                        aria-expanded="true"
+                        class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-2xs transition hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility_off</span>
+                        <span>Sembunyikan List</span>
+                    </button>
+                    <button
+                        type="button"
+                        id="notificationToggleAll"
+                        data-dls-action-ignore="true"
+                        class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-2xs transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_more</span>
+                        <span>Buka Semua</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="notificationHiddenNotice" hidden class="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+                <span class="material-symbols-outlined mb-2 block text-[30px] text-slate-400" aria-hidden="true">visibility_off</span>
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Daftar Notifikasi Disembunyikan</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Klik tombol &quot;Tampilkan List&quot; untuk melihat kembali notifikasi terbaru Anda.</p>
             </div>
 
             <p id="notificationMessage" hidden class="mb-2"></p>

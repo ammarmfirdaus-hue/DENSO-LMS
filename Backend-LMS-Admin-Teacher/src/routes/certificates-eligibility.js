@@ -49,16 +49,19 @@ async function buildEligibleStudentsList({ role, actorNpk, search = '', statusFi
 
   const [completedRows] = await studentPool.query(`
     SELECT
-      s.student_id, s.npk AS employee_npk, s.fullname, s.email,
-      s.department, s.position_name, s.avatar_path, s.status AS account_status,
+      COALESCE(s.student_id, 0) AS student_id,
+      COALESCE(s.npk, e.student_npk) AS employee_npk,
+      COALESCE(s.fullname, e.student_name, e.student_npk) AS fullname,
+      s.email, s.department, s.position_name, s.avatar_path,
+      COALESCE(s.status, 'deleted') AS account_status,
       c.course_id AS mysql_course_id, c.course_code, c.title AS course_title, c.category,
       e.progress, e.score, e.quiz_score, e.enrollment_status, e.completed_at, e.updated_at
     FROM course_enrollments e
-    JOIN student_accounts s ON s.student_id = e.student_id
+    LEFT JOIN student_accounts s ON s.student_id = e.student_id
     JOIN courses c ON c.course_id = e.course_id
-    WHERE s.account_type = 'student'
+    WHERE (s.student_id IS NULL OR s.account_type = 'student')
       AND (e.enrollment_status = 'completed' OR COALESCE(e.progress, 0) >= 100)
-    ORDER BY COALESCE(e.completed_at, e.updated_at) DESC, s.fullname ASC
+    ORDER BY COALESCE(e.completed_at, e.updated_at) DESC, fullname ASC
   `);
 
   const mssqlCoursesByCode = await loadMssqlCoursesByCode();

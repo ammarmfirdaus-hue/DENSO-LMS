@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Bell, CheckCheck, ChevronsUpDown, Plus, Trash2 } from 'lucide-react';
+import { Bell, CheckCheck, ChevronsUpDown, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
 import ListSkeleton from '../../components/ListSkeleton';
@@ -7,11 +8,14 @@ import ModalNotif from '../../components/ModalNotif';
 import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
 import SearchInput from '../../components/SearchInput';
+import SwipeToDeleteRow from '../../components/SwipeToDeleteRow';
 import { hasPermission } from '../../utils/access-control';
 import NotificationCard from './notifications-page/NotificationCard';
 import NotificationComposeModal from './notifications-page/NotificationComposeModal';
 import { useNotificationsState } from './notifications-page/useNotificationsState';
 import { CATEGORIES } from './notifications-page/utils';
+
+const NOTIF_LIST_HIDDEN_KEY = 'dls_notif_list_hidden';
 
 // Notification center for reading announcements and broadcasting to roles or specific members with optional images/popups.
 export default function NotificationsPage() {
@@ -19,6 +23,17 @@ export default function NotificationsPage() {
   const isAdmin = user?.role === 'admin';
   const canSendNotifications = hasPermission(user, 'notifications.send');
   const s = useNotificationsState({ isAdmin, canSendNotifications });
+  const [listHidden, setListHidden] = useState(() => {
+    try { return localStorage.getItem(NOTIF_LIST_HIDDEN_KEY) === 'true'; } catch { return false; }
+  });
+
+  const toggleListVisibility = () => {
+    setListHidden((prev) => {
+      const next = !prev;
+      try { localStorage.setItem(NOTIF_LIST_HIDDEN_KEY, String(next)); } catch {}
+      return next;
+    });
+  };
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-6">
@@ -84,10 +99,20 @@ export default function NotificationsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-on-surface">Notifikasi Terbaru</h2>
-            <p className="text-xs text-muted">Menampilkan sampai 100 notifikasi terakhir.</p>
+            <p className="text-xs text-muted">Menampilkan sampai 100 notifikasi terakhir.{!listHidden && s.filtered.length ? ' Geser item ke kiri untuk menghapus.' : ''}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={!s.pagedKeys.length} icon={<ChevronsUpDown className="size-4" />} onClick={s.toggleAllNotifications}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-expanded={!listHidden}
+              icon={listHidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+              onClick={toggleListVisibility}
+            >
+              {listHidden ? 'Tampilkan List' : 'Sembunyikan List'}
+            </Button>
+            <Button type="button" size="sm" variant="outline" disabled={listHidden || !s.pagedKeys.length} icon={<ChevronsUpDown className="size-4" />} onClick={s.toggleAllNotifications}>
               {s.allPagedExpanded ? 'Tutup Semua' : 'Buka Semua'}
             </Button>
             <Button type="button" size="sm" variant="outline" disabled={s.busy || s.unreadCount === 0} icon={<CheckCheck className="size-4" />} onClick={s.markAllRead}>
@@ -99,68 +124,85 @@ export default function NotificationsPage() {
           </div>
         </div>
 
-        <div className="space-y-3">
-          <SearchInput
-            value={s.search}
-            onChange={(event) => s.setSearch(event.target.value)}
-            onClear={() => s.setSearch('')}
-            id="notif-search-input"
-            name="notif_search"
-            aria-label="Cari notifikasi"
-            placeholder="Cari judul, isi pesan, atau pengirim notifikasi..."
-            className="h-10 w-full min-w-0 rounded-md border border-outline bg-surface-lowest pl-9 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
-          />
-
-          <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
-            <div className="flex w-max min-w-full gap-1 rounded-lg border border-outline/50 bg-surface-lowest p-1 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]" role="tablist" aria-label="Filter kategori notifikasi">
-              {CATEGORIES.map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  data-dls-action-ignore="true"
-                  aria-selected={s.filter === key}
-                  onClick={() => s.setFilter(key)}
-                  className={`min-h-10 sm:min-h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition ${
-                    s.filter === key ? 'bg-primary text-white shadow-xs' : 'text-muted hover:bg-surface-low hover:text-on-surface dark:hover:bg-[#242424]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-2.5" aria-live="polite">
-          {s.loading || s.page.listLoading ? (
-            <ListSkeleton variant="rows" count={4} />
-          ) : s.filtered.length ? (
-            s.page.pagedItems.map((item) => (
-              <NotificationCard
-                key={item.notification_id}
-                item={item}
-                isExpanded={s.expandedIds.has(String(item.notification_id))}
-                onToggleExpand={s.toggleNotificationExpand}
-                onMarkRead={s.markRead}
-                onDelete={s.deleteNotification}
-                onOpenPopup={s.setSelectedDetail}
-              />
-            ))
-          ) : (
-            <Card className="border-dashed py-10 text-center">
-              <p className="font-bold text-on-surface">{s.items.length ? 'Tidak ada hasil' : 'Belum ada notifikasi'}</p>
-              <p className="mt-1 text-xs text-muted">
-                {s.items.length ? 'Coba ubah kata kunci pencarian atau pilih kategori lain.' : 'Notifikasi baru akan tampil di sini.'}
-              </p>
-            </Card>
-          )}
-        </div>
-
-        {Boolean(s.filtered.length) && (
-          <Card noPadding className="overflow-hidden">
-            <Pagination {...s.page} onPageChange={s.page.setPage} onPageSizeChange={s.page.setPageSize} pageSizes={[10, 25, 50]} />
+        {listHidden ? (
+          <Card className="border-dashed py-10 text-center">
+            <EyeOff className="mx-auto size-9 text-muted/60" aria-hidden="true" />
+            <p className="mt-2.5 font-bold text-on-surface">Daftar Notifikasi Disembunyikan</p>
+            <p className="mt-1 text-xs text-muted">Klik &quot;Tampilkan List&quot; untuk melihat kembali notifikasi terbaru Anda.</p>
           </Card>
+        ) : (
+          <>
+            <div className="space-y-3">
+              <SearchInput
+                value={s.search}
+                onChange={(event) => s.setSearch(event.target.value)}
+                onClear={() => s.setSearch('')}
+                id="notif-search-input"
+                name="notif_search"
+                aria-label="Cari notifikasi"
+                placeholder="Cari judul, isi pesan, atau pengirim notifikasi..."
+                className="h-10 w-full min-w-0 rounded-md border border-outline bg-surface-lowest pl-9 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
+              />
+
+              <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
+                <div className="flex w-max min-w-full gap-1 rounded-lg border border-outline/50 bg-surface-lowest p-1 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]" role="tablist" aria-label="Filter kategori notifikasi">
+                  {CATEGORIES.map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      data-dls-action-ignore="true"
+                      aria-selected={s.filter === key}
+                      onClick={() => s.setFilter(key)}
+                      className={`min-h-10 sm:min-h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition ${
+                        s.filter === key ? 'bg-primary text-white shadow-xs' : 'text-muted hover:bg-surface-low hover:text-on-surface dark:hover:bg-[#242424]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5" aria-live="polite">
+              {s.loading || s.page.listLoading ? (
+                <ListSkeleton variant="rows" count={4} />
+              ) : s.filtered.length ? (
+                s.page.pagedItems.map((item) => (
+                  <SwipeToDeleteRow
+                    key={item.notification_id}
+                    className="rounded-xl"
+                    disabled={s.busy}
+                    ariaLabel={`Hapus notifikasi ${item.title || ''}`.trim()}
+                    onDelete={() => void s.deleteNotification(item.notification_id)}
+                  >
+                    <NotificationCard
+                      item={item}
+                      isExpanded={s.expandedIds.has(String(item.notification_id))}
+                      onToggleExpand={s.toggleNotificationExpand}
+                      onMarkRead={s.markRead}
+                      onDelete={s.deleteNotification}
+                      onOpenPopup={s.setSelectedDetail}
+                    />
+                  </SwipeToDeleteRow>
+                ))
+              ) : (
+                <Card className="border-dashed py-10 text-center">
+                  <p className="font-bold text-on-surface">{s.items.length ? 'Tidak ada hasil' : 'Belum ada notifikasi'}</p>
+                  <p className="mt-1 text-xs text-muted">
+                    {s.items.length ? 'Coba ubah kata kunci pencarian atau pilih kategori lain.' : 'Notifikasi baru akan tampil di sini.'}
+                  </p>
+                </Card>
+              )}
+            </div>
+
+            {Boolean(s.filtered.length) && (
+              <Card noPadding className="overflow-hidden">
+                <Pagination {...s.page} onPageChange={s.page.setPage} onPageSizeChange={s.page.setPageSize} pageSizes={[10, 25, 50]} />
+              </Card>
+            )}
+          </>
         )}
       </section>
 

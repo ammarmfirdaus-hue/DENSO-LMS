@@ -13,6 +13,7 @@ import StatCard from '../../components/StatCard';
 import { hasPermission } from '../../utils/access-control';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
+import { useQueueRefresh } from '../../utils/useQueueRefresh';
 import QuizCard from './quizzes-page/QuizCard';
 import QuizDetailModal from './quizzes-page/QuizDetailModal';
 import QuizEditorModal, { blankQuestion } from './quizzes-page/QuizEditorModal';
@@ -58,27 +59,37 @@ export default function QuizzesPage() {
     }
   }
 
-  // Fetches the course/quiz list once and re-fetches when background jobs settle.
-  const load = useCallback(async () => {
-    setLoading(true);
+  const loadSeqRef = useRef(0);
+
+  // Fetches the course/quiz list once and re-fetches silently when background jobs progress/settle.
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++loadSeqRef.current;
+    if (!silent) setLoading(true);
     try {
       const result = await api('/quizzes');
-      setCourses(result.courses || []);
+      if (seq !== loadSeqRef.current) return;
+      const nextCourses = result.courses || [];
+      setCourses(nextCourses);
+      const validQuizCodes = new Set(nextCourses.filter((c) => c.quiz).map((c) => String(c.course_code)));
+      setSelectedCourses((prev) => {
+        const next = new Set([...prev].filter((code) => validQuizCodes.has(code)));
+        return next.size === prev.size ? prev : next;
+      });
       setError('');
     } catch (loadError) {
-      setError(loadError.message);
-      void showAlert.error('Gagal Memuat Daftar Quiz', loadError.message);
+      if (seq !== loadSeqRef.current) return;
+      if (!silent) {
+        setError(loadError.message);
+        void showAlert.error('Gagal Memuat Daftar Quiz', loadError.message);
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
 
-  useEffect(() => {
-    window.addEventListener('dls_job_settled', load);
-    return () => window.removeEventListener('dls_job_settled', load);
-  }, [load]);
+  useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
 
   const filtered = useMemo(
     () =>

@@ -101,6 +101,120 @@
     return null;
   }
 
+  // Wraps a card node in a horizontal swipe-left-to-delete container for mobile touch and mouse drag.
+  function makeSwipeableCard(cardNode, onDelete, titleText) {
+    if (typeof onDelete !== 'function') return cardNode;
+    const outer = make('div', 'relative overflow-hidden rounded-2xl');
+    outer.dataset.swipeDeleteContainer = 'true';
+
+    const actionRail = make(
+      'div',
+      'pointer-events-none absolute inset-y-0 right-0 flex w-24 items-center justify-center bg-[#DC2626] opacity-0 transition-opacity'
+    );
+    actionRail.setAttribute('aria-hidden', 'true');
+
+    const swipeDeleteBtn = make(
+      'button',
+      'flex size-full cursor-pointer flex-col items-center justify-center gap-1 px-2 text-xs font-bold text-white transition hover:bg-[#B91C1C]'
+    );
+    swipeDeleteBtn.type = 'button';
+    swipeDeleteBtn.tabIndex = -1;
+    swipeDeleteBtn.dataset.dlsActionIgnore = 'true';
+    swipeDeleteBtn.dataset.swipeDeleteBtn = 'true';
+    swipeDeleteBtn.setAttribute('aria-label', `Hapus notifikasi ${titleText || ''}`.trim());
+    swipeDeleteBtn.append(iconEl('delete_outline', 'text-[19px]'), make('span', '', 'Hapus'));
+    actionRail.append(swipeDeleteBtn);
+
+    cardNode.style.touchAction = 'pan-y';
+    cardNode.classList.add('relative');
+
+    let offset = 0;
+    let dragState = null;
+    let suppressClickUntil = 0;
+
+    function applyOffset(nextOffset, animate) {
+      offset = nextOffset;
+      cardNode.style.transition = animate ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+      cardNode.style.transform = nextOffset ? `translate3d(${nextOffset}px, 0, 0)` : '';
+      const visible = nextOffset < -4;
+      const open = nextOffset <= -48;
+      actionRail.classList.toggle('opacity-0', !visible);
+      actionRail.classList.toggle('pointer-events-none', !open);
+      actionRail.setAttribute('aria-hidden', String(!open));
+      swipeDeleteBtn.tabIndex = open ? 0 : -1;
+    }
+
+    swipeDeleteBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      applyOffset(0, true);
+      void onDelete();
+    });
+
+    outer.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (event.target?.closest?.('button, a, input, select, textarea, [data-dls-action-ignore="true"]')) return;
+      dragState = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        startOffset: offset,
+        axis: null,
+      };
+    });
+
+    outer.addEventListener('pointermove', (event) => {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      const dx = event.clientX - dragState.startX;
+      const dy = event.clientY - dragState.startY;
+      if (dragState.axis === null) {
+        if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) {
+          dragState = null;
+          return;
+        }
+        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          dragState.axis = 'x';
+          try { outer.setPointerCapture?.(event.pointerId); } catch {}
+        } else {
+          return;
+        }
+      }
+      applyOffset(Math.max(-176, Math.min(0, dragState.startOffset + dx)), false);
+    });
+
+    function finishDrag(event) {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      const movedX = dragState.axis === 'x';
+      dragState = null;
+      if (!movedX) return;
+      suppressClickUntil = Date.now() + 260;
+      if (offset <= -148) {
+        applyOffset(0, true);
+        void onDelete();
+      } else {
+        applyOffset(offset <= -48 ? -96 : 0, true);
+      }
+    }
+
+    outer.addEventListener('pointerup', finishDrag);
+    outer.addEventListener('pointercancel', finishDrag);
+    outer.addEventListener('click', (event) => {
+      if (event.target?.closest?.('[data-swipe-delete-btn="true"]')) return;
+      if (Date.now() < suppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (offset < 0 && !event.target?.closest?.('button')) {
+        event.preventDefault();
+        event.stopPropagation();
+        applyOffset(0, true);
+      }
+    }, true);
+
+    outer.append(actionRail, cardNode);
+    return outer;
+  }
+
   // Builds an expandable accordion card for a single notification item.
   function renderCard(item, { read, isExpanded, apiBase, onToggle, onMarkRead, onDelete }) {
     const { blocks, snippet } = parseNotificationMessage(item.message || '');
@@ -305,7 +419,11 @@
       card.append(detailPanel);
     }
 
-    return card;
+    return makeSwipeableCard(
+      card,
+      typeof onDelete === 'function' ? () => onDelete(item.notification_id) : null,
+      item.title || 'Notifikasi'
+    );
   }
 
   window.DlsNotifView = { make, renderCard };

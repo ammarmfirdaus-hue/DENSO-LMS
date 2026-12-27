@@ -2,6 +2,7 @@ const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const { sql, pool } = require('../config/database');
 const { getQuizStore } = require('./quiz-store');
+const { resetLearnerStatsCache } = require('./learner-stats');
 const {
   materialFileOnDisk,
   resolveStoredThumbnailPath
@@ -129,6 +130,7 @@ async function deleteCoursePermanently(courseId, actorNpk) {
       .query('INSERT INTO dbo.activity_logs(employee_npk, activity_type, description) VALUES(@actor, @action, @details)')
       .catch(() => {});
 
+    resetLearnerStatsCache();
     return { deleted: true, course_code: course.course_code, title: course.title };
   } catch (error) {
     if (mysqlConn) {

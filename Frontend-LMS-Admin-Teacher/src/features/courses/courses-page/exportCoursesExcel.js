@@ -1,20 +1,22 @@
 import { getCourseCategoryLabel, getCourseReviewLabel } from '../../../utils/course-status';
 import { downloadStyledXlsx, formatNpkAndName } from '../../../utils/xlsx-export';
 
-// Exports filtered course catalog metadata and counts into a styled XLSX workbook.
-export function exportCoursesExcel(filteredCourses) {
+// Exports filtered or checked course catalog metadata and counts into a styled XLSX workbook.
+export function exportCoursesExcel(filteredCourses, { selectedOnly = false } = {}) {
+  const list = Array.isArray(filteredCourses) ? filteredCourses : [];
   const exportedAt = new Date();
   const exportTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' }).format(exportedAt);
-  const publishedCount = filteredCourses.filter((c) => c.review_status === 'published').length;
-  const pendingCount = filteredCourses.filter((c) => c.review_status === 'pending_review' || c.review_status === 'pending_admin').length;
-  const draftCount = filteredCourses.filter((c) => !c.review_status || c.review_status === 'draft').length;
+  const publishedCount = list.filter((c) => c.review_status === 'published').length;
+  const pendingCount = list.filter((c) => c.review_status === 'pending_review' || c.review_status === 'pending_admin').length;
+  const draftCount = list.filter((c) => !c.review_status || c.review_status === 'draft').length;
+  const prefix = selectedOnly ? 'daftar-course-terpilih-denso-lms' : 'daftar-course-denso-lms';
 
-  downloadStyledXlsx(`daftar-course-denso-lms-${exportedAt.toISOString().slice(0, 10)}.xlsx`, {
+  downloadStyledXlsx(`${prefix}-${exportedAt.toISOString().slice(0, 10)}.xlsx`, {
     sheetName: 'Daftar Course',
     tableName: 'DaftarCourse',
-    title: 'DAFTAR COURSE — DENSO LMS',
+    title: selectedOnly ? 'DAFTAR COURSE TERPILIH — DENSO LMS' : 'DAFTAR COURSE — DENSO LMS',
     subtitle: `Diekspor pada ${exportTime}`,
-    summary: `RINGKASAN:  TOTAL: ${filteredCourses.length}   |   DIPUBLIKASIKAN: ${publishedCount}   |   MENUNGGU REVIEW: ${pendingCount}   |   DRAFT: ${draftCount}`,
+    summary: `RINGKASAN:  TOTAL: ${list.length}   |   DIPUBLIKASIKAN: ${publishedCount}   |   MENUNGGU REVIEW: ${pendingCount}   |   DRAFT: ${draftCount}`,
     columns: [
       { header: 'NO', width: 7, type: 'int', align: 'center' },
       { header: 'KODE COURSE', width: 16, align: 'center' },
@@ -27,7 +29,7 @@ export function exportCoursesExcel(filteredCourses) {
       { header: 'MATERI TERBIT', width: 15, type: 'int', align: 'center' },
       { header: 'STATUS REVIEW', width: 20, align: 'center' },
     ],
-    rows: filteredCourses.map((c, idx) => [
+    rows: list.map((c, idx) => [
       idx + 1,
       c.course_code || '-',
       c.title || '-',

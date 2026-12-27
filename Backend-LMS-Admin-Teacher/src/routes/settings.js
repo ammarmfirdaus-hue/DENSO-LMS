@@ -6,6 +6,7 @@ const { pool } = require('../config/database');
 const { authenticate, requirePermission } = require('../middleware/auth');
 const { getApiBaseUrl, saveApiBaseUrl } = require('../services/system-settings');
 const { syncStudentNow, getStudentSyncStatus } = require('../services/student-sync');
+const { getStudentManagementPool } = require('../services/student-auth');
 const { createJob } = require('../services/admin-jobs');
 const { BACKUP_DATASETS, quoteBackupIdentifier } = require('../services/backup-datasets');
 const multer = require('multer');
@@ -37,7 +38,7 @@ function signBackupDatasets(datasets) {
 // Replaces password_hash and token_hash values with encrypted envelopes prior to export.
 function sanitizeBackupRows(table, rows) {
   if (!Array.isArray(rows)) return [];
-  if (table === 'employee_accounts') {
+  if (table === 'employee_accounts' || table === 'student_accounts') {
     return rows.map(row => ({ ...row, password_hash: encryptBackupField(row.password_hash) }));
   }
   if (table === 'material_review_links') {
@@ -104,7 +105,24 @@ router.post('/backup', async (req, res, next) => {
   try {
     const datasets = {};
     for (const key of keys) {
-      const table = BACKUP_DATASETS[key].table;
+      const def = BACKUP_DATASETS[key];
+      const table = def.table;
+      if (def.source === 'mysql') {
+        const sp = typeof getStudentManagementPool === 'function' ? getStudentManagementPool() : null;
+        if (!sp) {
+          if (parsed.data.scope === 'selected') {
+            return res.status(503).json({ error: { code: 'STUDENT_DB_UNAVAILABLE', message: 'Database Student belum tersedia untuk membackup akun Student.' } });
+          }
+          continue;
+        }
+        const [rows] = await sp.query(
+          `SELECT npk,fullname,email,password_hash,status,account_type,department,position_name,phone_number,birth_date,birth_place,plant,avatar_path,created_at,updated_at
+           FROM student_accounts WHERE account_type = 'student'`
+        );
+        const safeRows = sanitizeBackupRows(table, rows);
+        datasets[key] = { table, count: safeRows.length, rows: safeRows };
+        continue;
+      }
       // SQL Server cannot parameterize table names.  The table still comes
       // exclusively from the server-side allowlist and is quoted/validated by
       // the shared helper before being included in the statement.

@@ -1,6 +1,9 @@
 const { sql, pool } = require('../config/database');
 const { hashPassword } = require('./bcrypt-pool');
-const { createStudentAccount, updateStudentAccount, getStudentAccountState, deactivateStudentAccount, deleteStudentAccount } = require('./student-auth');
+const { createStudentAccount, updateStudentAccount, getStudentAccountState, deactivateStudentAccount, deleteStudentAccount, getStudentManagementPool } = require('./student-auth');
+const { preserveAndDeleteStudentAccount, snapshotEmployeeBeforeDelete } = require('./account-delete');
+const { deleteAccountAvatar } = require('./avatar');
+const { resetLearnerStatsCache } = require('./learner-stats');
 const { enrollStudentInAllScopeCourses } = require('./course-enrollments');
 const { sendAccountCredentials } = require('./account-mail');
 
@@ -78,15 +81,22 @@ function registerUserJobHandler(register) {
       if (npk === context.ownerNpk) throw new Error('Akun yang sedang digunakan tidak dapat dihapus.');
       if (item.role === 'student') {
         if (!isDelete) {
-          if (await deactivateStudentAccount(npk)) return 'Akun Student dinonaktifkan.';
+          if (await deactivateStudentAccount(npk)) {
+            resetLearnerStatsCache();
+            return 'Akun Student dinonaktifkan.';
+          }
           throw new Error('Akun Student tidak ditemukan.');
         }
         try {
-          if (await deleteStudentAccount(npk)) return 'Akun Student dihapus permanen.';
+          if (await deleteStudentAccount(npk)) {
+            resetLearnerStatsCache();
+            return 'Akun Student dihapus permanen; riwayat pembelajaran, nilai, dan sertifikat tetap tersimpan.';
+          }
           throw new Error('Akun Student tidak ditemukan.');
         } catch (error) {
           if (error.code !== 'USER_HAS_HISTORY') throw error;
           await deactivateStudentAccount(npk);
+          resetLearnerStatsCache();
           return 'Penghapusan permanen dilewati karena akun memiliki riwayat; akun Student dinonaktifkan dan riwayat tetap tersimpan.';
         }
       }
@@ -108,9 +118,14 @@ function registerUserJobHandler(register) {
           }
         }
         if (role === 'reviewer') {
-          const pending = await new sql.Request(tx).input('npk', sql.VarChar(50), npk)
+          const pendingSub = await new sql.Request(tx).input('npk', sql.VarChar(50), npk)
             .query(`SELECT TOP 1 1 AS has_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`);
-          if (pending.recordset.length) {
+          const pendingCourse = !pendingSub.recordset.length
+            ? await new sql.Request(tx).input('npk', sql.VarChar(50), npk)
+              .query(`SELECT TOP 1 1 AS has_pending FROM dbo.courses WHERE reviewer_npk=@npk AND review_status IN ('pending_review','pending_admin')`)
+              .catch(() => ({ recordset: [] }))
+            : { recordset: [] };
+          if (pendingSub.recordset.length || pendingCourse.recordset.length) {
             if (!item.targetReviewerNpk) {
               await tx.rollback();
               throw new Error(isDelete
@@ -121,13 +136,29 @@ function registerUserJobHandler(register) {
             await transferReviewerTasks({ sourceNpk: npk, targetReviewerNpk: item.targetReviewerNpk, tx });
           }
         }
-        await new sql.Request(tx).input('npk', sql.VarChar(50), npk).query(
+        const delRes = await new sql.Request(tx).input('npk', sql.VarChar(50), npk).query(
           isDelete
-            ? `DELETE FROM dbo.employee_accounts WHERE employee_npk=@npk`
+            ? `DELETE FROM dbo.employee_accounts OUTPUT DELETED.fullname WHERE employee_npk=@npk`
             : `UPDATE dbo.employee_accounts SET status='inactive',updated_at=SYSUTCDATETIME() WHERE employee_npk=@npk`
         );
+        if (isDelete) {
+          const deletedName = delRes?.recordset?.[0]?.fullname || item.fullname || npk;
+          await snapshotEmployeeBeforeDelete(tx, npk, deletedName).catch(() => {});
+        }
         await tx.commit();
-        return isDelete ? 'Akun dihapus permanen.' : 'Akun dinonaktifkan; riwayat tetap disimpan.';
+        if (isDelete) {
+          const mPool = typeof getStudentManagementPool === 'function' ? getStudentManagementPool() : null;
+          if (role === 'teacher' && mPool) {
+            await preserveAndDeleteStudentAccount(npk, {
+              studentPool: mPool,
+              mssqlPool: null,
+              accountTypes: ['teacher_shadow', 'student']
+            }).catch(() => {});
+          }
+          await deleteAccountAvatar({ npk, isStudent: false }).catch(() => {});
+          resetLearnerStatsCache();
+        }
+        return isDelete ? 'Akun dihapus permanen; riwayat dan data terkait tetap tersimpan.' : 'Akun dinonaktifkan; riwayat tetap disimpan.';
       } catch (error) {
         await tx.rollback().catch(() => {});
         if (isDelete && error.number === 547) {

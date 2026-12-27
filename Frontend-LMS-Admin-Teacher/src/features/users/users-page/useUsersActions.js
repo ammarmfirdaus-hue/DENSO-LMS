@@ -94,7 +94,6 @@ export function useUsersActions({
         })
       });
       setShowCreateUserModal(false);
-      await load();
       void showAlert.success(
         'Impor Masuk Antrean',
         `Antrean #${result?.jobId || '-'} memproses ${rows.length} akun secara bertahap dan real-time.`
@@ -232,7 +231,6 @@ export function useUsersActions({
       });
       void showAlert.success(successTitle, successText);
       setSelectedUsers((prev) => { const next = new Set(prev); next.delete(String(user.employee_npk)); return next; });
-      await load();
     } catch (e) {
       const fallback = action === 'deactivate' ? 'Gagal menonaktifkan akun.' : 'Gagal menghapus akun.';
       setError(e.message || fallback);
@@ -256,8 +254,8 @@ export function useUsersActions({
     return queueSingleUserAction(
       user,
       'delete',
-      'Hapus Akun Pengguna?',
-      `Akun ${user.fullname} (${user.employee_npk}) akan dihapus secara permanen jika tidak memiliki riwayat materi/tugas.`,
+      'Hapus Akun Pengguna Permanen?',
+      `Akun ${user.fullname} (${user.employee_npk}) akan dihapus permanen dari daftar pengguna, sedangkan riwayat pembelajaran, nilai, dan sertifikat tetap tersimpan.`,
       'Ya, Hapus Akun',
       'Penghapusan Masuk Antrean',
       `Penghapusan akun ${user.fullname} sedang diproses.`
@@ -350,9 +348,9 @@ export function useUsersActions({
   async function handleBulkDelete() {
     if (!selectedEligibleUsers.length) return;
     const confirmed = await showAlert.confirm({
-      title: `Hapus ${selectedEligibleUsers.length} Akun Terpilih?`,
-      text: 'Akun terpilih akan dihapus melalui antrean latar belakang. Akun dengan riwayat akan tetap aman.',
-      confirmText: `Hapus ${selectedEligibleUsers.length} Akun`, cancelText: 'Batal', icon: 'warning'
+      title: `Hapus ${selectedEligibleUsers.length} Akun Terpilih Permanen?`,
+      text: 'Akun terpilih akan dihapus permanen dari portal melalui antrean latar belakang. Riwayat nilai, progres belajar, forum, dan sertifikat tetap tersimpan.',
+      confirmText: `Hapus ${selectedEligibleUsers.length} Akun`, cancelText: 'Batal', danger: true
     });
     if (!confirmed) return;
     setBusy(true); setError(''); setNotice('');
@@ -365,9 +363,33 @@ export function useUsersActions({
       });
       void showAlert.success('Antrean Hapus Dibuat', `${selectedEligibleUsers.length} akun dijadwalkan untuk dihapus secara berurutan.`);
       setSelectedUsers(new Set());
-      await load();
     } catch (e) {
       setError(e.message || 'Gagal memproses antrean hapus.');
+      void showAlert.error('Gagal Memproses Antrean', e.message);
+    } finally { setBusy(false); }
+  }
+
+  async function handleBulkDeactivate() {
+    const activeTargets = selectedEligibleUsers.filter((u) => u.status === 'active');
+    if (!activeTargets.length) return;
+    const confirmed = await showAlert.confirm({
+      title: `Nonaktifkan ${activeTargets.length} Akun Terpilih?`,
+      text: 'Akses masuk akun terpilih akan dinonaktifkan tanpa menghapus akun dari daftar.',
+      confirmText: `Nonaktifkan ${activeTargets.length} Akun`, cancelText: 'Batal', icon: 'warning'
+    });
+    if (!confirmed) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await api('/jobs/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: activeTargets.map((u) => ({ action: 'deactivate', npk: u.employee_npk, fullname: u.fullname, email: u.email, role: u.role, label: `${u.fullname} (${u.employee_npk})` }))
+        })
+      });
+      void showAlert.success('Penonaktifan Masuk Antrean', `${activeTargets.length} akun dijadwalkan untuk dinonaktifkan.`);
+      setSelectedUsers(new Set());
+    } catch (e) {
+      setError(e.message || 'Gagal memproses antrean penonaktifan.');
       void showAlert.error('Gagal Memproses Antrean', e.message);
     } finally { setBusy(false); }
   }
@@ -386,7 +408,8 @@ export function useUsersActions({
     handleDelete,
     handleTransferReviewTasks,
     handleSendEmail,
-    handleBulkDelete
+    handleBulkDelete,
+    handleBulkDeactivate
   };
 }
 

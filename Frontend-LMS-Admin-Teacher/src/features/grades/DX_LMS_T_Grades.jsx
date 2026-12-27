@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { Award, CheckCircle2, Download, RotateCcw, Send, TrendingUp, Users } from 'lucide-react';
 import { api } from '../../api/client';
@@ -14,6 +14,7 @@ import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
 import { useOrgUnits } from '../../utils/org-units';
 import { useQueryParamState } from '../../utils/useQueryParamState';
+import { useQueueRefresh } from '../../utils/useQueueRefresh';
 import GradesReleaseModal from './grades-page/GradesReleaseModal';
 import GradesStudentDetailModal from './grades-page/GradesStudentDetailModal';
 import GradesStudentRow from './grades-page/GradesStudentRow';
@@ -64,23 +65,30 @@ export default function GradesPage() {
   const [departmentFilter, setDepartmentFilter] = useQueryParamState('department', 'all');
   const [positionFilter, setPositionFilter] = useQueryParamState('position', 'all');
 
-  async function load() {
-    setLoading(true);
+  const loadSeqRef = useRef(0);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++loadSeqRef.current;
+    if (!silent) setLoading(true);
     try {
-      setRows((await api('/grades')).grades || []);
+      const res = await api('/grades');
+      if (seq !== loadSeqRef.current) return;
+      setRows(res.grades || []);
       setError('');
     } catch (e) {
-      setError(e.message);
-      void showAlert.error('Gagal Memuat Data Nilai', e.message);
-    } finally { setLoading(false); }
-  }
-
-  useEffect(() => { void load(); }, []);
-
-  useEffect(() => {
-    window.addEventListener('dls_job_settled', load);
-    return () => window.removeEventListener('dls_job_settled', load);
+      if (seq !== loadSeqRef.current) return;
+      if (!silent) {
+        setError(e.message);
+        void showAlert.error('Gagal Memuat Data Nilai', e.message);
+      }
+    } finally {
+      if (seq === loadSeqRef.current) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
 
   const releaseState = useReleaseGradesState({ rows, courseFilter, onReleased: load });
 
@@ -162,6 +170,7 @@ export default function GradesPage() {
           student_npk: npk,
           student_name: row.student_name || npk,
           student_avatar: row.student_avatar || null,
+          account_deleted: Boolean(row.account_deleted),
           department: row.department || '',
           position: row.position || '',
           courses: []

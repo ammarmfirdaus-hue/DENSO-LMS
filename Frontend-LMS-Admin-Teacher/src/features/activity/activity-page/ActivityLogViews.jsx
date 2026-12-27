@@ -1,11 +1,11 @@
-import { AlertCircle, Clock } from 'lucide-react';
+import { AlertCircle, Clock, Trash2 } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
 import StatusBadge from '../../../components/StatusBadge';
 import { formatActivityDate, formatActivityTypeLabel, getActivityIcon } from './utils';
 
 // Activity feed item row showing status badge, job tag, timestamp, error details, and actor info.
-export function ActivityFeedRow({ item, onSelect }) {
+export function ActivityFeedRow({ item, onSelect, onDelete }) {
   const isJob = item.activity_source === 'job' || Boolean(item.job_id);
   const isFailed = item.item_status === 'failed' || String(item.activity_type).toLowerCase().includes('gagal');
   const isCompleted = item.item_status === 'completed' || String(item.activity_type).toLowerCase().includes('berhasil');
@@ -67,10 +67,26 @@ export function ActivityFeedRow({ item, onSelect }) {
               </span>
             )}
           </div>
-          <p className="flex items-center gap-1.5 text-xs text-muted">
-            <Clock className="size-3.5" />
-            {formatActivityDate(item.created_at)}
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="flex items-center gap-1.5 text-xs text-muted">
+              <Clock className="size-3.5" />
+              {formatActivityDate(item.created_at)}
+            </p>
+            {typeof onDelete === 'function' && (
+              <button
+                type="button"
+                title="Hapus catatan log"
+                aria-label={`Hapus log ${item.activity_id || ''}`.trim()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void onDelete(item);
+                }}
+                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md border border-outline/40 text-muted transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:border-[#3f3f3f] dark:hover:border-red-900/60 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+              >
+                <Trash2 className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
 
         <p className="break-words text-sm font-semibold leading-relaxed text-on-surface">{item.description || 'Aktivitas tercatat'}</p>
@@ -111,7 +127,7 @@ export function ActivityFeedRow({ item, onSelect }) {
 }
 
 // Detail inspection modal for a single activity or background job log entry.
-export function ActivityDetailModal({ activity, onClose }) {
+export function ActivityDetailModal({ activity, onClose, onDelete }) {
   if (!activity) return null;
   const IconComp = getActivityIcon(activity.activity_type, activity.activity_source, activity.item_status);
   const isFailed = activity.item_status === 'failed' || String(activity.activity_type).toLowerCase().includes('gagal');
@@ -191,7 +207,12 @@ export function ActivityDetailModal({ activity, onClose }) {
           </div>
         )}
 
-        <div className="flex justify-end pt-2">
+        <div className="flex justify-end gap-2 pt-2">
+          {typeof onDelete === 'function' && (
+            <Button type="button" variant="danger" icon={<Trash2 className="size-3.5" />} onClick={() => void onDelete(activity)}>
+              Hapus Log
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={onClose}>Tutup</Button>
         </div>
       </div>

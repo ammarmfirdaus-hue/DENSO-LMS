@@ -12,6 +12,7 @@ import StatusBadge from '../../components/StatusBadge';
 import { hasPermission } from '../../utils/access-control';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
+import { useQueueRefresh } from '../../utils/useQueueRefresh';
 import TargetStudentSelector from '../courses/TargetStudentSelector';
 import EnrollmentDetailModal, { formatEnrollmentDate } from './enrollments-page/EnrollmentDetailModal';
 import RecommendationCard from './enrollments-page/RecommendationCard';
@@ -43,33 +44,30 @@ export default function EnrollmentsPage() {
   const [viewingRequest, setViewingRequest] = useState(null);
   const searchVersion = useRef(0);
 
+  const requestsSeqRef = useRef(0);
+
   async function loadRequests(silent = false) {
+    const seq = ++requestsSeqRef.current;
     if (!silent) setLoading(true);
     try {
       const result = await api(`/enrollments/requests?status=${filter}`);
+      if (seq !== requestsSeqRef.current) return;
       setRequests(result.requests || []);
       setError('');
     } catch (loadError) {
+      if (seq !== requestsSeqRef.current) return;
       if (!silent) {
         setError(loadError.message);
         void showAlert.error('Gagal Memuat Permintaan Course', loadError.message);
       }
     } finally {
-      if (!silent) setLoading(false);
+      if (seq === requestsSeqRef.current) setLoading(false);
     }
   }
 
   useEffect(() => { void loadRequests(); }, [filter]);
 
-  useEffect(() => {
-    const onSettled = () => { void loadRequests(true); };
-    window.addEventListener('dls_job_settled', onSettled);
-    window.addEventListener('dls_job_item_settled', onSettled);
-    return () => {
-      window.removeEventListener('dls_job_settled', onSettled);
-      window.removeEventListener('dls_job_item_settled', onSettled);
-    };
-  }, [filter]);
+  useQueueRefresh(() => { void loadRequests(true); }, { includeItemSettled: true });
 
   useEffect(() => {
     if (!canRecommend) return undefined;

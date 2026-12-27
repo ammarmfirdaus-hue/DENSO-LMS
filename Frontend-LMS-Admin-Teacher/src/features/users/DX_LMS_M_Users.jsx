@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useOutletContext } from 'react-router-dom';
 import { Building2, Download, GraduationCap, ShieldCheck, Trash2, UserPlus, Users, UserX } from 'lucide-react';
 import { api } from '../../api/client';
@@ -13,6 +13,7 @@ import StatCard from '../../components/StatCard';
 import { useOrgUnits } from '../../utils/org-units';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
+import { useQueueRefresh } from '../../utils/useQueueRefresh';
 import { buildAccountDirectoryColumns } from '../../utils/table-columns';
 import OrgUnitsModal from './OrgUnitsModal';
 import { UserCreateModals } from './users-page/UserCreateModals';
@@ -71,30 +72,37 @@ export default function UsersPage() {
     return () => { active = false; };
   }, [viewingUser?.employee_npk]);
 
-  async function load() {
-    setLoading(true);
+  const loadSeqRef = useRef(0);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++loadSeqRef.current;
+    if (!silent) setLoading(true);
     try {
       const result = await api('/users');
-      setUsers(Array.isArray(result?.users) ? result.users : []);
+      if (seq !== loadSeqRef.current) return;
+      const nextUsers = Array.isArray(result?.users) ? result.users : [];
+      setUsers(nextUsers);
+      const validNpks = new Set(nextUsers.map((u) => String(u.employee_npk)));
+      setSelectedUsers((prev) => {
+        const next = new Set([...prev].filter((npk) => validNpks.has(npk)));
+        return next.size === prev.size ? prev : next;
+      });
       setError('');
     } catch (e) {
-      setError(e.message || 'Gagal memuat daftar pengguna.');
-      setUsers([]);
-      void showAlert.error('Gagal Memuat Pengguna', e.message);
-    } finally { setLoading(false); }
-  }
-
-  useEffect(() => { void load(); }, []);
-
-  useEffect(() => {
-    const handleJobSettled = () => load();
-    window.addEventListener('dls_job_settled', handleJobSettled);
-    window.addEventListener('dls_job_item_settled', handleJobSettled);
-    return () => {
-      window.removeEventListener('dls_job_settled', handleJobSettled);
-      window.removeEventListener('dls_job_item_settled', handleJobSettled);
-    };
+      if (seq !== loadSeqRef.current) return;
+      if (!silent) {
+        setError(e.message || 'Gagal memuat daftar pengguna.');
+        setUsers([]);
+        void showAlert.error('Gagal Memuat Pengguna', e.message);
+      }
+    } finally {
+      if (seq === loadSeqRef.current) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -127,6 +135,14 @@ export default function UsersPage() {
   }, [users, roleFilter, statusFilter, deferredSearch]);
 
   const page = usePagination(filteredUsers, 15);
+  const selectedFilteredUsers = useMemo(
+    () => filteredUsers.filter((u) => u && selectedUsers.has(String(u.employee_npk))),
+    [filteredUsers, selectedUsers]
+  );
+  const selectedAllUsers = useMemo(
+    () => (users || []).filter((u) => u && selectedUsers.has(String(u.employee_npk))),
+    [users, selectedUsers]
+  );
   const eligibleUsers = useMemo(
     () => filteredUsers.filter((u) => u && u.employee_npk !== currentUser?.npk && !(u.role === 'reviewer' && Number(u.active_reviews || 0) > 0)),
     [filteredUsers, currentUser?.npk]
@@ -135,7 +151,11 @@ export default function UsersPage() {
     () => eligibleUsers.filter((u) => selectedUsers.has(String(u.employee_npk))),
     [eligibleUsers, selectedUsers]
   );
-  const allEligibleSelected = eligibleUsers.length > 0 && selectedEligibleUsers.length === eligibleUsers.length;
+  const selectedActiveEligibleCount = useMemo(
+    () => selectedEligibleUsers.filter((u) => u.status === 'active').length,
+    [selectedEligibleUsers]
+  );
+  const allFilteredSelected = filteredUsers.length > 0 && selectedFilteredUsers.length === filteredUsers.length;
 
   const actions = useUsersActions({
     currentUser, isAdmin, load, setUsers, setSelectedUsers, selectedEligibleUsers, setError, setNotice,
@@ -143,10 +163,10 @@ export default function UsersPage() {
     transferTarget, setTransferTarget, setShowCreateUserModal, setShowCreateReviewerModal
   });
 
-  function toggleAllEligibleUsers() {
+  function toggleAllFilteredUsers() {
     setSelectedUsers((prev) => {
       const next = new Set(prev);
-      eligibleUsers.forEach((u) => (allEligibleSelected ? next.delete(String(u.employee_npk)) : next.add(String(u.employee_npk))));
+      filteredUsers.forEach((u) => (allFilteredSelected ? next.delete(String(u.employee_npk)) : next.add(String(u.employee_npk))));
       return next;
     });
   }
@@ -163,10 +183,10 @@ export default function UsersPage() {
 
   const columns = buildAccountDirectoryColumns({
     preset: 'user',
-    selectAriaLabel: 'Pilih semua pengguna aktif pada hasil filter',
-    disableSelect: !eligibleUsers.length || actions.busy,
-    allSelected: allEligibleSelected,
-    onToggleSelectAll: toggleAllEligibleUsers
+    selectAriaLabel: 'Pilih semua pengguna pada hasil filter',
+    disableSelect: !filteredUsers.length || actions.busy,
+    allSelected: allFilteredSelected,
+    onToggleSelectAll: toggleAllFilteredUsers
   });
 
   return (
@@ -175,12 +195,20 @@ export default function UsersPage() {
         eyebrow="Administrasi & Manajemen"
         title="Manajemen Pengguna"
         description="Akun Student, Teacher, Admin, dan Reviewer."
-        onRefresh={load}
+        onRefresh={() => load()}
         refreshing={loading}
         actions={
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-            <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" icon={<Download className="size-4" />} onClick={() => exportUsersExcel(filteredUsers)} disabled={loading || !users.length}>
-              Export Excel
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full sm:w-auto"
+              icon={<Download className="size-4" />}
+              onClick={() => exportUsersExcel(selectedAllUsers.length ? selectedAllUsers : filteredUsers, { selectedOnly: selectedAllUsers.length > 0 })}
+              disabled={loading || (!selectedAllUsers.length && !filteredUsers.length)}
+            >
+              {selectedAllUsers.length ? `Export Terpilih (${selectedAllUsers.length})` : 'Export Excel'}
             </Button>
             {canManageUsers && (
               <>
@@ -257,12 +285,44 @@ export default function UsersPage() {
             options={[{ value: 'all', label: 'Semua Status' }, { value: 'active', label: 'Hanya Aktif' }, { value: 'inactive', label: 'Hanya Non-aktif' }]}
           />
 
-          {selectedEligibleUsers.length > 0 && (
-            <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/90 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-red-900/70 dark:bg-red-950/35">
-              <p className="text-sm font-medium text-red-900 dark:text-red-200">{selectedEligibleUsers.length} akun dipilih untuk diproses dalam antrean hapus.</p>
-              <Button type="button" variant="danger" size="sm" icon={<Trash2 className="size-4" />} disabled={actions.busy} onClick={actions.handleBulkDelete} className="w-full sm:w-auto">
-                Hapus Terpilih ({selectedEligibleUsers.length})
-              </Button>
+          {selectedAllUsers.length > 0 && (
+            <div className="flex flex-col gap-3 rounded-xl border border-outline/40 bg-surface-low/90 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-[#3f3f3f] dark:bg-[#242424]/70">
+              <div className="text-sm font-medium text-on-surface">
+                <span>{selectedAllUsers.length} akun dicentang</span>
+                {selectedEligibleUsers.length < selectedAllUsers.length && (
+                  <span className="ml-1.5 text-xs text-muted">
+                    ({selectedEligibleUsers.length} dapat dihapus/dinonaktifkan; akun sendiri &amp; reviewer dengan tugas aktif hanya dapat diekspor)
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedActiveEligibleCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="warning"
+                    size="sm"
+                    icon={<UserX className="size-4" />}
+                    disabled={actions.busy}
+                    onClick={actions.handleBulkDeactivate}
+                    className="w-full sm:w-auto"
+                  >
+                    Nonaktifkan ({selectedActiveEligibleCount})
+                  </Button>
+                )}
+                {selectedEligibleUsers.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    icon={<Trash2 className="size-4" />}
+                    disabled={actions.busy}
+                    onClick={actions.handleBulkDelete}
+                    className="w-full sm:w-auto"
+                  >
+                    Hapus Terpilih ({selectedEligibleUsers.length})
+                  </Button>
+                )}
+              </div>
             </div>
           )}
         </div>

@@ -1,6 +1,7 @@
 const { sql, pool } = require('../config/database');
 const { decideEnrollmentRequest } = require('./course-enrollments');
 const { publishNotificationEvent } = require('./notification-events');
+const { resetLearnerStatsCache } = require('./learner-stats');
 
 // Registers the admin-only bulk enrollment approval/rejection job handler and emits student notifications on decision.
 function registerEnrollmentJobHandler(register) {
@@ -24,6 +25,7 @@ function registerEnrollmentJobHandler(register) {
       adminNpk: context.ownerNpk,
       note
     });
+    resetLearnerStatsCache();
 
     try {
       const notifTitle = action === 'approved' ? 'Akses Course Disetujui' : 'Permintaan Course Ditolak';

@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { BookOpen, Download, FileCheck2, Layers, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
@@ -12,6 +12,7 @@ import StatCard from '../../components/StatCard';
 import { hasPermission } from '../../utils/access-control';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
+import { useQueueRefresh } from '../../utils/useQueueRefresh';
 import CourseCatalogCard from './courses-page/CourseCatalogCard';
 import { exportCoursesExcel } from './courses-page/exportCoursesExcel';
 
@@ -79,31 +80,41 @@ export default function CoursesPage() {
     [courses]
   );
 
-  async function load() {
-    setLoading(true);
+  const loadSeqRef = useRef(0);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++loadSeqRef.current;
+    if (!silent) setLoading(true);
     try {
       const courseResult = await api('/dashboard/courses');
-      setCourses(courseResult.courses || []);
+      if (seq !== loadSeqRef.current) return;
+      const nextCourses = courseResult.courses || [];
+      setCourses(nextCourses);
+      const validIds = new Set(nextCourses.map((c) => String(c.course_id)));
+      setSelectedCourses((prev) => {
+        const next = new Set([...prev].filter((cid) => validIds.has(cid)));
+        return next.size === prev.size ? prev : next;
+      });
       if (canAssignTrainer) {
         const trainerResult = await api('/material-workflow/trainers');
+        if (seq !== loadSeqRef.current) return;
         setTrainers(trainerResult.trainers || []);
       }
       setError('');
     } catch (e) {
-      setError(e.message);
-      void showAlert.error('Gagal Memuat Daftar Course', e.message);
+      if (seq !== loadSeqRef.current) return;
+      if (!silent) {
+        setError(e.message);
+        void showAlert.error('Gagal Memuat Daftar Course', e.message);
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
-  }
+  }, [canAssignTrainer]);
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [load]);
 
-  useEffect(() => {
-    const refresh = () => { void load(); };
-    window.addEventListener('dls_job_settled', refresh);
-    return () => window.removeEventListener('dls_job_settled', refresh);
-  }, []);
+  useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
 
   const selectedFilteredCourses = useMemo(
     () => filteredCourses.filter((c) => selectedCourses.has(String(c.course_id))),
@@ -212,12 +223,12 @@ export default function CoursesPage() {
         eyebrow="Manajemen Pembelajaran"
         title="Manajemen Course"
         description="Katalog course, trainer, sesi, dan status review."
-        onRefresh={load}
+        onRefresh={() => load()}
         refreshing={loading}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" icon={<Download className="size-4" />} onClick={() => exportCoursesExcel(filteredCourses)} disabled={loading || !filteredCourses.length}>
-              Export Excel
+            <Button type="button" variant="outline" size="sm" icon={<Download className="size-4" />} onClick={() => exportCoursesExcel(selectedFilteredCourses.length ? selectedFilteredCourses : filteredCourses, { selectedOnly: selectedFilteredCourses.length > 0 })} disabled={loading || !filteredCourses.length}>
+              {selectedFilteredCourses.length ? `Export Terpilih (${selectedFilteredCourses.length})` : 'Export Excel'}
             </Button>
             {canCreateCourse && (
               <Link to="/courses/new" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-container">

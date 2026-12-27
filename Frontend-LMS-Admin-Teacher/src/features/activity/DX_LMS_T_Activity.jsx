@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, CalendarCheck, CheckCircle2, Download, History, XCircle } from 'lucide-react';
+import { useOutletContext } from 'react-router-dom';
+import { Activity, CalendarCheck, CheckCircle2, Download, Eye, EyeOff, History, Trash2, XCircle } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
@@ -9,20 +10,37 @@ import PageHeader from '../../components/PageHeader';
 import Pagination, { usePagination } from '../../components/Pagination';
 import SearchableSelect from '../../components/SearchableSelect';
 import StatCard from '../../components/StatCard';
+import SwipeToDeleteRow from '../../components/SwipeToDeleteRow';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
 import { ActivityDetailModal, ActivityFeedRow } from './activity-page/ActivityLogViews';
 import { exportActivityExcel, formatActivityTypeLabel } from './activity-page/utils';
 
+const ACTIVITY_LIST_HIDDEN_KEY = 'dls_activity_list_hidden';
+
 // Activity and background-job monitor with live refresh via dls_activity_changed events.
 export default function ActivityPage() {
+  const user = useOutletContext();
+  const isAdmin = user?.role === 'admin';
   const [items, setItems] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(false);
+  const [listHidden, setListHidden] = useState(() => {
+    try { return localStorage.getItem(ACTIVITY_LIST_HIDDEN_KEY) === 'true'; } catch { return false; }
+  });
   const [search, setSearch] = useState('');
   const [type, setType] = useState('all');
   const [statusTab, setStatusTab] = useQueryParamState('tab', 'all');
   const [viewingActivity, setViewingActivity] = useState(null);
+
+  const toggleListVisibility = () => {
+    setListHidden((prev) => {
+      const next = !prev;
+      try { localStorage.setItem(ACTIVITY_LIST_HIDDEN_KEY, String(next)); } catch {}
+      return next;
+    });
+  };
 
   // Fetches the activity feed once and re-fetches on dls_activity_changed events.
   const load = useCallback(() =>
@@ -83,6 +101,47 @@ export default function ActivityPage() {
 
   const page = usePagination(filtered, 10);
 
+  const handleDeleteEntry = useCallback(async (item) => {
+    if (!isAdmin || !item?.activity_id || deleting) return;
+    setDeleting(true);
+    try {
+      await api(`/dashboard/activity/${encodeURIComponent(item.activity_id)}`, { method: 'DELETE' });
+      setItems((prev) => prev.filter((row) => row.activity_id !== item.activity_id));
+      setViewingActivity((prev) => (prev?.activity_id === item.activity_id ? null : prev));
+      void showAlert.success('Log Dihapus', 'Catatan aktivitas berhasil dihapus.');
+      window.dispatchEvent(new CustomEvent('dls_activity_changed'));
+    } catch (e) {
+      void showAlert.error('Gagal Menghapus Log', e.message);
+    } finally {
+      setDeleting(false);
+    }
+  }, [isAdmin, deleting]);
+
+  const handleClearAll = async () => {
+    if (!isAdmin || deleting || !items.length) return;
+    const confirmed = await showAlert.confirm({
+      title: 'Hapus Semua Log Aktivitas?',
+      text: 'Seluruh riwayat aktivitas admin, student, dan log antrean yang telah selesai akan dihapus permanen.',
+      confirmText: 'Ya, Hapus Semua',
+      cancelText: 'Batal',
+      danger: true,
+      icon: 'warning',
+    });
+    if (!confirmed) return;
+    setDeleting(true);
+    try {
+      await api('/dashboard/activity', { method: 'DELETE' });
+      setItems([]);
+      setViewingActivity(null);
+      void showAlert.success('Riwayat Dibersihkan', 'Seluruh log aktivitas berhasil dihapus.');
+      window.dispatchEvent(new CustomEvent('dls_activity_changed'));
+    } catch (e) {
+      void showAlert.error('Gagal Menghapus Semua Log', e.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
@@ -109,58 +168,111 @@ export default function ActivityPage() {
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
 
-      <Card id="activity-list" className="scroll-mt-20" noPadding title="Log Aktivitas & Antrean" subtitle={`Menampilkan ${filtered.length} dari ${items.length} catatan aktivitas terbaru.`}>
-        <div className="border-b border-outline/40 p-5 dark:border-[#2e2e2e]">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-            <div className="flex-1 [&_[role=search]]:mb-0">
-              <ListFilterBar
-                search={search}
-                onSearch={setSearch}
-                placeholder="Cari aktivitas, NPK, nomor antrean, kendala, atau tanggal..."
-                filter={type}
-                onFilter={setType}
-                label="Filter jenis aktivitas"
-                options={[{ value: 'all', label: 'Semua jenis' }, ...types.map((value) => ({ value, label: formatActivityTypeLabel(value) }))]}
-              />
-            </div>
-            <SearchableSelect
-              value={statusTab}
-              onChange={(e) => setStatusTab(e.target.value)}
-              title="Filter Status Aktivitas"
-              placeholder="Semua Catatan"
-              clearable={false}
-              aria-label="Filter status aktivitas"
-              className="h-10 w-full cursor-pointer rounded-md border border-outline bg-surface-lowest px-3 text-sm font-semibold text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 lg:w-64 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
-              options={[
-                { value: 'all', label: `Semua Catatan (${items.length})` },
-                { value: 'jobs', label: `Log Antrean & Job (${completedJobsCount + failedJobsCount})` },
-                { value: 'failed', label: `Kendala / Gagal (${failedJobsCount})` },
-                { value: 'completed', label: `Berhasil (${completedJobsCount})` },
-              ]}
-            />
-          </div>
-        </div>
-
-        {loading || page.listLoading ? (
-          <div className="p-4"><ListSkeleton variant="rows" count={5} /></div>
-        ) : page.pagedItems.length ? (
-          <div className="divide-y divide-outline/30 dark:divide-[#2e2e2e]">
-            {page.pagedItems.map((item, idx) => (
-              <ActivityFeedRow key={item.activity_id || idx} item={item} onSelect={setViewingActivity} />
-            ))}
+      <Card
+        id="activity-list"
+        className="scroll-mt-20"
+        noPadding
+        title="Log Aktivitas & Antrean"
+        subtitle={`Menampilkan ${filtered.length} dari ${items.length} catatan aktivitas terbaru.${isAdmin && !listHidden && filtered.length ? ' Geser item ke kiri untuk menghapus.' : ''}`}
+        action={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-expanded={!listHidden}
+              icon={listHidden ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+              onClick={toggleListVisibility}
+            >
+              {listHidden ? 'Tampilkan List' : 'Sembunyikan List'}
+            </Button>
+            {isAdmin && (
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                disabled={deleting || loading || items.length === 0}
+                icon={<Trash2 className="size-3.5" />}
+                onClick={handleClearAll}
+              >
+                Hapus Semua
+              </Button>
+            )}
+          </>
+        }
+      >
+        {listHidden ? (
+          <div className="px-6 py-10 text-center">
+            <EyeOff className="mx-auto size-9 text-muted/60" aria-hidden="true" />
+            <h3 className="mt-2.5 text-sm font-bold text-on-surface">Daftar Log Aktivitas Disembunyikan</h3>
+            <p className="mt-1 text-xs text-muted">Klik tombol &quot;Tampilkan List&quot; untuk melihat kembali riwayat log aktivitas dan antrean.</p>
           </div>
         ) : (
-          <div className="px-6 py-12 text-center">
-            <History className="mx-auto size-10 text-muted/60" />
-            <h3 className="mt-3 font-bold text-on-surface">{loading ? 'Memuat aktivitas...' : items.length ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan aktivitas'}</h3>
-            <p className="mt-1 text-xs text-muted">{loading ? 'Mohon tunggu sebentar.' : 'Catatan aktivitas dan antrean background job akan tampil di sini secara realtime.'}</p>
-          </div>
-        )}
+          <>
+            <div className="border-b border-outline/40 p-5 dark:border-[#2e2e2e]">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+                <div className="flex-1 [&_[role=search]]:mb-0">
+                  <ListFilterBar
+                    search={search}
+                    onSearch={setSearch}
+                    placeholder="Cari aktivitas, NPK, nomor antrean, kendala, atau tanggal..."
+                    filter={type}
+                    onFilter={setType}
+                    label="Filter jenis aktivitas"
+                    options={[{ value: 'all', label: 'Semua jenis' }, ...types.map((value) => ({ value, label: formatActivityTypeLabel(value) }))]}
+                  />
+                </div>
+                <SearchableSelect
+                  value={statusTab}
+                  onChange={(e) => setStatusTab(e.target.value)}
+                  title="Filter Status Aktivitas"
+                  placeholder="Semua Catatan"
+                  clearable={false}
+                  aria-label="Filter status aktivitas"
+                  className="h-10 w-full cursor-pointer rounded-md border border-outline bg-surface-lowest px-3 text-sm font-semibold text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 lg:w-64 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
+                  options={[
+                    { value: 'all', label: `Semua Catatan (${items.length})` },
+                    { value: 'jobs', label: `Log Antrean & Job (${completedJobsCount + failedJobsCount})` },
+                    { value: 'failed', label: `Kendala / Gagal (${failedJobsCount})` },
+                    { value: 'completed', label: `Berhasil (${completedJobsCount})` },
+                  ]}
+                />
+              </div>
+            </div>
 
-        <Pagination {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} />
+            {loading || page.listLoading ? (
+              <div className="p-4"><ListSkeleton variant="rows" count={5} /></div>
+            ) : page.pagedItems.length ? (
+              <div className="divide-y divide-outline/30 dark:divide-[#2e2e2e]">
+                {page.pagedItems.map((item, idx) => (
+                  <SwipeToDeleteRow
+                    key={item.activity_id || idx}
+                    disabled={!isAdmin || deleting}
+                    ariaLabel={`Hapus log ${item.description || item.activity_id || ''}`.trim()}
+                    onDelete={() => void handleDeleteEntry(item)}
+                  >
+                    <ActivityFeedRow item={item} onSelect={setViewingActivity} onDelete={isAdmin ? handleDeleteEntry : undefined} />
+                  </SwipeToDeleteRow>
+                ))}
+              </div>
+            ) : (
+              <div className="px-6 py-12 text-center">
+                <History className="mx-auto size-10 text-muted/60" />
+                <h3 className="mt-3 font-bold text-on-surface">{loading ? 'Memuat aktivitas...' : items.length ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan aktivitas'}</h3>
+                <p className="mt-1 text-xs text-muted">{loading ? 'Mohon tunggu sebentar.' : 'Catatan aktivitas dan antrean background job akan tampil di sini secara realtime.'}</p>
+              </div>
+            )}
+
+            <Pagination {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} />
+          </>
+        )}
       </Card>
 
-      <ActivityDetailModal activity={viewingActivity} onClose={() => setViewingActivity(null)} />
+      <ActivityDetailModal
+        activity={viewingActivity}
+        onClose={() => setViewingActivity(null)}
+        onDelete={isAdmin ? handleDeleteEntry : undefined}
+      />
     </div>
   );
 }

@@ -136,6 +136,30 @@ $active_tab = 'riwayat'; ?>
             <?php endfor; ?>
         </section>
 
+        <!-- Course History Header & Hide/Show Control -->
+        <section class="px-container-margin flex flex-wrap items-center justify-between gap-2 pt-2">
+            <div>
+                <h2 class="text-[17px] font-bold text-[#181824] dark:text-white">Riwayat Course Selesai</h2>
+                <p class="text-[12px] text-[#64748B] dark:text-slate-400">Daftar pelatihan yang telah Anda selesaikan beserta status nilai.</p>
+            </div>
+            <button
+                type="button"
+                id="riwayatCoursesToggle"
+                aria-expanded="true"
+                class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] px-3 text-xs font-semibold text-[#25292e] dark:text-[#ededed] transition hover:border-[#d71920]">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility_off</span>
+                <span>Sembunyikan List</span>
+            </button>
+        </section>
+
+        <div id="riwayatCoursesHiddenNotice" class="hidden px-container-margin pt-2">
+            <div class="rounded-2xl border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-6 py-8 text-center">
+                <span class="material-symbols-outlined mb-2 block text-[32px] text-[#666d75] dark:text-[#8f8f8f]" aria-hidden="true">visibility_off</span>
+                <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Daftar Riwayat Course Disembunyikan</p>
+                <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Klik tombol &quot;Tampilkan List&quot; untuk melihat kembali riwayat course Anda.</p>
+            </div>
+        </div>
+
         <!-- Course List -->
         <section id="course-results" data-dls-content-target class="px-container-margin grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-2">
             <?php
@@ -160,7 +184,7 @@ $active_tab = 'riwayat'; ?>
         </section>
 
         <!-- Pagination Controls -->
-        <div data-dls-content-target>
+        <div id="riwayatPaginationWrap" data-dls-content-target>
             <?php include APP_ROOT . '/includes/components/DX_LMS_M_Pagination.php'; ?>
         </div>
 
@@ -178,11 +202,28 @@ $active_tab = 'riwayat'; ?>
                         Dokumen penghargaan yang diterbitkan untuk course yang telah Anda selesaikan 100%.
                     </p>
                 </div>
-                <span class="inline-flex items-center rounded-full border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-3 py-1 text-xs font-semibold tabular-nums text-[#25292e] dark:text-[#ededed]">
-                    <?= count($certificates) ?> Dokumen
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center rounded-full border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-3 py-1 text-xs font-semibold tabular-nums text-[#25292e] dark:text-[#ededed]">
+                        <?= count($certificates) ?> Dokumen
+                    </span>
+                    <button
+                        type="button"
+                        id="riwayatCertsToggle"
+                        aria-expanded="true"
+                        class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] px-3 text-xs font-semibold text-[#25292e] dark:text-[#ededed] transition hover:border-[#d71920]">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility_off</span>
+                        <span>Sembunyikan List</span>
+                    </button>
+                </div>
             </div>
 
+            <div id="riwayatCertsHiddenNotice" class="hidden rounded-xl border border-dashed border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] p-7 text-center">
+                <span class="material-symbols-outlined mb-2 block text-[30px] text-[#666d75] dark:text-[#8f8f8f]" aria-hidden="true">visibility_off</span>
+                <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Daftar Sertifikat Disembunyikan</p>
+                <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Klik tombol &quot;Tampilkan List&quot; untuk melihat kembali daftar sertifikat Anda.</p>
+            </div>
+
+            <div id="riwayatCertsBody">
             <?php if (!empty($certificates)) : ?>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <?php foreach ($certificates as $cert) :
@@ -204,6 +245,7 @@ $active_tab = 'riwayat'; ?>
                 </p>
             </div>
             <?php endif; ?>
+            </div>
         </section>
     </main>
     <!-- BottomNavBar Shared Component -->
@@ -315,6 +357,36 @@ $active_tab = 'riwayat'; ?>
 
             /** Fase pengerjaan susunan gambar, kerangka utama pada halaman pertama kali dimuat. */
             updateUI();
+
+            function bindSectionToggle(btnId, bodyIds, noticeId, storageKey) {
+                const btn = document.getElementById(btnId);
+                const notice = document.getElementById(noticeId);
+                const targets = bodyIds.map((id) => document.getElementById(id)).filter(Boolean);
+                if (!btn || !targets.length) return;
+
+                let hidden = false;
+                try { hidden = localStorage.getItem(storageKey) === 'true'; } catch {}
+
+                function apply() {
+                    targets.forEach((el) => el.classList.toggle('hidden', hidden));
+                    if (notice) notice.classList.toggle('hidden', !hidden);
+                    btn.setAttribute('aria-expanded', String(!hidden));
+                    const ico = btn.querySelector('.material-symbols-outlined');
+                    const lbl = btn.querySelector('span:last-child');
+                    if (ico) ico.textContent = hidden ? 'visibility' : 'visibility_off';
+                    if (lbl) lbl.textContent = hidden ? 'Tampilkan List' : 'Sembunyikan List';
+                }
+
+                btn.addEventListener('click', () => {
+                    hidden = !hidden;
+                    try { localStorage.setItem(storageKey, String(hidden)); } catch {}
+                    apply();
+                });
+                apply();
+            }
+
+            bindSectionToggle('riwayatCoursesToggle', ['course-results', 'riwayatPaginationWrap'], 'riwayatCoursesHiddenNotice', 'dls_student_riwayat_courses_hidden');
+            bindSectionToggle('riwayatCertsToggle', ['riwayatCertsBody'], 'riwayatCertsHiddenNotice', 'dls_student_riwayat_certs_hidden');
         });
     </script>
 

@@ -18,7 +18,6 @@ export default function ReviewerRow({
   onHardDelete
 }) {
   const hasActiveReviews = Number(reviewer.active_reviews) > 0;
-  const isSelectable = reviewer.status === 'active' && !hasActiveReviews;
 
   return (
     <tr
@@ -33,7 +32,7 @@ export default function ReviewerRow({
         <input
           type="checkbox"
           aria-label={`Pilih ${reviewer.fullname}`}
-          disabled={busy || !isSelectable}
+          disabled={busy}
           checked={isChecked}
           onChange={() => onToggleSelect(reviewer.employee_npk)}
           className="size-4 rounded border-outline accent-primary disabled:opacity-40"
@@ -145,7 +144,7 @@ export default function ReviewerRow({
             size="sm"
             icon={<Trash2 className="size-4" />}
             disabled={busy || hasActiveReviews}
-            title={hasActiveReviews ? 'Reviewer masih memiliki tugas review aktif.' : 'Hapus akun secara permanen jika tidak memiliki riwayat terkait.'}
+            title={hasActiveReviews ? 'Reviewer masih memiliki tugas review aktif.' : 'Hapus akun secara permanen; riwayat review tetap tersimpan.'}
             aria-label={`Hapus ${reviewer.fullname}`}
             onClick={() => onHardDelete(reviewer)}
             className="h-[34px] w-[34px] !p-0"

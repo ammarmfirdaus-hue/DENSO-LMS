@@ -132,10 +132,12 @@ async function listStudentActivityLogs(limit = 100) {
   const safeLimit = Math.max(1, Math.min(100, Number(limit) || 100));
   const [rows] = await studentPool.query(
     `SELECT a.activity_id, a.activity_type, a.description, a.created_at,
-        s.npk AS employee_npk, s.fullname AS actor_name, 'student' AS actor_role
+        COALESCE(s.npk, a.student_npk) AS employee_npk,
+        COALESCE(s.fullname, a.student_name, a.student_npk) AS actor_name,
+        'student' AS actor_role
      FROM activity_logs a
-     JOIN student_accounts s ON s.student_id=a.student_id
-     WHERE s.account_type='student'
+     LEFT JOIN student_accounts s ON s.student_id=a.student_id
+     WHERE s.student_id IS NULL OR s.account_type='student'
      ORDER BY a.created_at DESC, a.activity_id DESC
      LIMIT ${safeLimit}`
   );
@@ -178,10 +180,17 @@ async function createStudentAccount({ npk, fullname, email, passwordHash, status
     error.status = 503;
     throw error;
   }
-  await getStudentManagementPool().execute(
+  const activePool = getStudentManagementPool();
+  const [insRes] = await activePool.execute(
     `INSERT INTO student_accounts(npk,fullname,email,password_hash,status,department,position_name,phone_number,birth_date,birth_place,plant) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
     [npk, fullname, email, passwordHash, status, department || null, position || null, phoneNumber || null, birthDate || null, birthPlace || null, plant || null]
   );
+  const insertedId = Number(insRes?.insertId || 0);
+  if (insertedId > 0) {
+    const { reattachOrphanedStudentHistory } = require('./account-delete');
+    await reattachOrphanedStudentHistory(activePool, insertedId, npk).catch(() => {});
+  }
+  return { studentId: insertedId || null };
 }
 
 async function listStudentAccounts() {
@@ -249,16 +258,28 @@ async function deactivateStudentAccount(npk) {
   return result.affectedRows > 0;
 }
 
-// Hard-deletes a student account; translates FK constraint errors into USER_HAS_HISTORY so callers can soft-deactivate.
+// Hard-deletes a student account while preserving historical grades, quiz attempts, activity logs, and certificates.
+// Falls back to transactional history-detach + delete on FK conflicts in MySQL, and preserves USER_HAS_HISTORY for execute-only mocks.
 async function deleteStudentAccount(npk) {
+  const activePool = getStudentManagementPool();
   try {
-    const [result] = await getStudentManagementPool().execute(
+    const [result] = await activePool.execute(
       "DELETE FROM student_accounts WHERE npk=? AND account_type='student'",
       [npk]
     );
-    return result.affectedRows > 0;
+    return Number(result?.affectedRows || 0) > 0;
   } catch (error) {
     if (error.code === 'ER_ROW_IS_REFERENCED_2' || error.errno === 1451) {
+      if (typeof activePool?.getConnection === 'function') {
+        const { preserveAndDeleteStudentAccount } = require('./account-delete');
+        const { pool: mssqlPool } = require('../config/database');
+        const outcome = await preserveAndDeleteStudentAccount(npk, {
+          studentPool: activePool,
+          mssqlPool,
+          accountTypes: ['student']
+        });
+        if (outcome && typeof outcome === 'object') return Boolean(outcome.deleted);
+      }
       const blocked = new Error('Akun Student memiliki riwayat course, progres, atau aktivitas. Gunakan Nonaktifkan agar riwayat tetap tersimpan.');
       blocked.code = 'USER_HAS_HISTORY';
       throw blocked;

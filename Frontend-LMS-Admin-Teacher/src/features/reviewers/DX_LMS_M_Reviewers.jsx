@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ClipboardCheck, ShieldCheck, Trash2, UserPlus, Users, UserX } from 'lucide-react';
+import { ClipboardCheck, Download, ShieldCheck, Trash2, UserPlus, Users, UserX } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
@@ -11,7 +11,9 @@ import Pagination, { usePagination } from '../../components/Pagination';
 import StatCard from '../../components/StatCard';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
+import { useQueueRefresh } from '../../utils/useQueueRefresh';
 import { buildAccountDirectoryColumns } from '../../utils/table-columns';
+import { exportReviewersExcel } from './reviewers-page/exportReviewersExcel';
 import { CreateReviewerModal, EditReviewerModal, EmailReviewerModal } from './reviewers-page/ReviewerAccountModals';
 import { ReviewerDetailModal, ReviewerTransferModal } from './reviewers-page/ReviewerWorkflowModals';
 import ReviewerRow from './reviewers-page/ReviewerRow';
@@ -33,32 +35,37 @@ export default function ReviewersPage() {
   const [transferTarget, setTransferTarget] = useState(null);
   const [viewingReviewer, setViewingReviewer] = useState(null);
   const location = useLocation();
+  const loadSeqRef = useRef(0);
 
-  async function load({ silent = false } = {}) {
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++loadSeqRef.current;
     if (!silent) setLoading(true);
     try {
       const result = await api('/reviewers');
-      setReviewers(Array.isArray(result?.reviewers) ? result.reviewers : []);
+      if (seq !== loadSeqRef.current) return;
+      const nextReviewers = Array.isArray(result?.reviewers) ? result.reviewers : [];
+      setReviewers(nextReviewers);
+      const validNpks = new Set(nextReviewers.map((r) => String(r.employee_npk)));
+      setSelectedReviewers((prev) => {
+        const next = new Set([...prev].filter((npk) => validNpks.has(npk)));
+        return next.size === prev.size ? prev : next;
+      });
       setError('');
     } catch (e) {
-      setError(e.message || 'Gagal memuat daftar reviewer.');
-      setReviewers([]);
-      void showAlert.error('Gagal Memuat Daftar Reviewer', e.message);
+      if (seq !== loadSeqRef.current) return;
+      if (!silent) {
+        setError(e.message || 'Gagal memuat daftar reviewer.');
+        setReviewers([]);
+        void showAlert.error('Gagal Memuat Daftar Reviewer', e.message);
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
-  }
-
-  useEffect(() => { void load(); }, []);
-
-  useEffect(() => {
-    window.addEventListener('dls_job_settled', load);
-    window.addEventListener('dls_job_item_settled', load);
-    return () => {
-      window.removeEventListener('dls_job_settled', load);
-      window.removeEventListener('dls_job_item_settled', load);
-    };
   }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -78,8 +85,16 @@ export default function ReviewersPage() {
   }, [reviewers, statusFilter, search]);
 
   const page = usePagination(filteredReviewers, 10);
+  const selectedAllReviewers = useMemo(
+    () => (reviewers || []).filter((reviewer) => selectedReviewers.has(String(reviewer?.employee_npk))),
+    [reviewers, selectedReviewers]
+  );
+  const selectedFilteredReviewers = useMemo(
+    () => filteredReviewers.filter((reviewer) => selectedReviewers.has(String(reviewer?.employee_npk))),
+    [filteredReviewers, selectedReviewers]
+  );
   const eligibleReviewers = useMemo(
-    () => filteredReviewers.filter((reviewer) => reviewer?.status === 'active' && Number(reviewer?.active_reviews || 0) === 0),
+    () => filteredReviewers.filter((reviewer) => Number(reviewer?.active_reviews || 0) === 0),
     [filteredReviewers]
   );
   const selectedEligibleReviewers = useMemo(
@@ -136,27 +151,33 @@ export default function ReviewersPage() {
     } finally { setBusy(false); }
   }
 
-  async function handleDelete(reviewer) {
+  async function handleDeactivate(reviewer) {
     if (Number(reviewer.active_reviews) > 0) {
       setTransferTarget({ ...reviewer, pendingAction: 'deactivate' });
       return;
     }
     const confirmed = await showAlert.confirm({
       title: 'Nonaktifkan Reviewer?',
-      text: `Akun ${reviewer.fullname} tidak dapat digunakan lagi. Riwayat review tetap disimpan.`,
-      confirmText: 'Ya, Nonaktifkan', cancelText: 'Batal', danger: true
+      text: `Akun ${reviewer.fullname} tidak dapat masuk ke portal. Riwayat review tetap tersimpan.`,
+      confirmText: 'Ya, Nonaktifkan', cancelText: 'Batal', icon: 'warning'
     });
     if (!confirmed) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      const res = await api(`/reviewers/${encodeURIComponent(reviewer.employee_npk)}`, { method: 'DELETE' });
+      const res = await api(`/reviewers/${encodeURIComponent(reviewer.employee_npk)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          fullname: reviewer.fullname, email: reviewer.email, department: reviewer.department || '',
+          position: reviewer.position || '', phoneNumber: reviewer.phone_number || '', status: 'inactive', password: ''
+        })
+      });
       const msg = res.message || 'Akun reviewer dinonaktifkan.';
       setNotice(msg);
       void showAlert.success('Reviewer Dinonaktifkan', msg);
-      await load();
+      await load({ silent: true });
     } catch (err) {
       setError(err.message);
-      void showAlert.error('Gagal Menghapus Reviewer', err.message);
+      void showAlert.error('Gagal Menonaktifkan Reviewer', err.message);
     } finally { setBusy(false); }
   }
 
@@ -167,13 +188,25 @@ export default function ReviewersPage() {
     if (!targetReviewerNpk) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      if (transferTarget.pendingAction === 'deactivate' || transferTarget.pendingAction === 'delete') {
+      if (transferTarget.pendingAction === 'deactivate') {
+        await api(`/reviewers/${encodeURIComponent(transferTarget.employee_npk)}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            fullname: transferTarget.fullname, email: transferTarget.email, department: transferTarget.department || '',
+            position: transferTarget.position || '', phoneNumber: transferTarget.phone_number || '',
+            status: 'inactive', password: '', targetReviewerNpk
+          })
+        });
+        const message = `Tugas review dialihkan dan akun ${transferTarget.fullname} berhasil dinonaktifkan.`;
+        setNotice(message);
+        void showAlert.success('Berhasil Dialihkan & Dinonaktifkan', message);
+      } else if (transferTarget.pendingAction === 'delete') {
         await api(`/reviewers/${encodeURIComponent(transferTarget.employee_npk)}`, {
           method: 'DELETE', body: JSON.stringify({ targetReviewerNpk })
         });
-        const message = `Tugas review dialihkan dan akun ${transferTarget.fullname} berhasil ${transferTarget.pendingAction === 'delete' ? 'dihapus / dinonaktifkan' : 'dinonaktifkan'}.`;
+        const message = `Tugas review dialihkan dan akun ${transferTarget.fullname} berhasil dihapus permanen; riwayat tetap tersimpan.`;
         setNotice(message);
-        void showAlert.success('Berhasil Dialihkan & Diproses', message);
+        void showAlert.success('Berhasil Dialihkan & Dihapus', message);
       } else {
         const res = await api(`/reviewers/${encodeURIComponent(transferTarget.employee_npk)}/transfer-review-tasks`, {
           method: 'POST', body: JSON.stringify({ targetReviewerNpk })
@@ -198,8 +231,8 @@ export default function ReviewersPage() {
     }
     const confirmed = await showAlert.confirm({
       title: 'Hapus Reviewer Permanen?',
-      text: `Akun ${reviewer.fullname} akan dihapus jika tidak memiliki riwayat terkait. Jika ada riwayat, akun otomatis dinonaktifkan.`,
-      confirmText: 'Hapus / Nonaktifkan', cancelText: 'Batal', danger: true
+      text: `Akun ${reviewer.fullname} akan dihapus permanen dari portal. Seluruh riwayat peninjauan dan catatan review tetap tersimpan.`,
+      confirmText: 'Ya, Hapus Permanen', cancelText: 'Batal', danger: true
     });
     if (!confirmed) return;
     setBusy(true); setError(''); setNotice('');
@@ -210,7 +243,7 @@ export default function ReviewersPage() {
           items: [{ action: 'delete', npk: reviewer.employee_npk, role: 'reviewer', label: `${reviewer.fullname} (${reviewer.employee_npk})` }]
         })
       });
-      void showAlert.success('Penghapusan Masuk Antrean', `Penghapusan reviewer ${reviewer.fullname} diproses melalui antrean.`);
+      void showAlert.success('Penghapusan Masuk Antrean', `Penghapusan permanen reviewer ${reviewer.fullname} diproses melalui antrean.`);
     } catch (err) {
       setError(err.message);
       void showAlert.error('Gagal Menghapus Reviewer', err.message);
@@ -227,11 +260,11 @@ export default function ReviewersPage() {
     });
   }
 
-  function toggleAllEligibleReviewers() {
+  function toggleAllFilteredReviewers() {
+    const allSelected = filteredReviewers.length > 0 && selectedFilteredReviewers.length === filteredReviewers.length;
     setSelectedReviewers((prev) => {
       const next = new Set(prev);
-      const allSelected = eligibleReviewers.length > 0 && eligibleReviewers.every((r) => next.has(String(r.employee_npk)));
-      eligibleReviewers.forEach((r) => (allSelected ? next.delete(String(r.employee_npk)) : next.add(String(r.employee_npk))));
+      filteredReviewers.forEach((r) => (allSelected ? next.delete(String(r.employee_npk)) : next.add(String(r.employee_npk))));
       return next;
     });
   }
@@ -240,9 +273,9 @@ export default function ReviewersPage() {
     if (!selectedEligibleReviewers.length) return;
     const count = selectedEligibleReviewers.length;
     const confirmed = await showAlert.confirm({
-      title: `Hapus ${count} reviewer?`,
-      text: 'Akun tanpa riwayat terkait akan dihapus permanen. Jika memiliki riwayat, akun otomatis dinonaktifkan agar catatan review tetap tersimpan. Reviewer dengan tugas review aktif tidak dapat dipilih.',
-      confirmText: `Proses ${count} Reviewer`, cancelText: 'Batal', danger: true
+      title: `Hapus ${count} Reviewer Permanen?`,
+      text: 'Akun terpilih akan dihapus permanen dari portal melalui antrean latar belakang, sedangkan seluruh catatan & riwayat review tetap tersimpan. Reviewer dengan tugas aktif tidak dapat dihapus.',
+      confirmText: `Hapus ${count} Reviewer`, cancelText: 'Batal', danger: true
     });
     if (!confirmed) return;
     setBusy(true); setError(''); setNotice('');
@@ -301,13 +334,13 @@ export default function ReviewersPage() {
     } finally { setBusy(false); }
   }
 
-  const allEligibleSelected = eligibleReviewers.length > 0 && eligibleReviewers.every((r) => selectedReviewers.has(String(r.employee_npk)));
+  const allFilteredSelected = filteredReviewers.length > 0 && selectedFilteredReviewers.length === filteredReviewers.length;
   const columns = buildAccountDirectoryColumns({
     preset: 'reviewer',
-    selectAriaLabel: 'Pilih semua reviewer aktif tanpa tugas review pada hasil filter',
-    disableSelect: !eligibleReviewers.length || busy,
-    allSelected: allEligibleSelected,
-    onToggleSelectAll: toggleAllEligibleReviewers
+    selectAriaLabel: 'Pilih semua reviewer pada hasil filter',
+    disableSelect: !filteredReviewers.length || busy,
+    allSelected: allFilteredSelected,
+    onToggleSelectAll: toggleAllFilteredReviewers
   });
 
   return (
@@ -318,7 +351,21 @@ export default function ReviewersPage() {
         description="Akun reviewer HRD & pimpinan untuk persetujuan materi."
         onRefresh={() => load()}
         refreshing={loading}
-        actions={<Button type="button" icon={<UserPlus className="size-4" />} onClick={() => { setShowCreateModal(true); setError(''); setNotice(''); }}>Tambah Reviewer Baru</Button>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={<Download className="size-4" />}
+              onClick={() => exportReviewersExcel(selectedAllReviewers.length ? selectedAllReviewers : filteredReviewers, { selectedOnly: selectedAllReviewers.length > 0 })}
+              disabled={loading || (!selectedAllReviewers.length && !filteredReviewers.length)}
+            >
+              {selectedAllReviewers.length ? `Export Terpilih (${selectedAllReviewers.length})` : 'Export Excel'}
+            </Button>
+            <Button type="button" icon={<UserPlus className="size-4" />} onClick={() => { setShowCreateModal(true); setError(''); setNotice(''); }}>Tambah Reviewer Baru</Button>
+          </div>
+        }
       />
 
       <section aria-label="Ringkasan Reviewer" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -350,10 +397,23 @@ export default function ReviewersPage() {
             label="Filter Status"
             options={[{ value: 'all', label: 'Semua Status' }, { value: 'active', label: 'Hanya Aktif' }, { value: 'inactive', label: 'Hanya Non-aktif' }]}
           />
-          {selectedEligibleReviewers.length > 0 && (
-            <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/90 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-red-900/70 dark:bg-red-950/35">
-              <p className="text-sm font-medium text-red-900 dark:text-red-200">{selectedEligibleReviewers.length} reviewer dipilih untuk diproses dalam antrean hapus.</p>
-              <Button type="button" variant="danger" size="sm" icon={<Trash2 className="size-4" />} disabled={busy} onClick={handleBulkDelete} className="w-full sm:w-auto">Hapus Terpilih ({selectedEligibleReviewers.length})</Button>
+          {selectedAllReviewers.length > 0 && (
+            <div className="flex flex-col gap-3 rounded-xl border border-outline/40 bg-surface-low/90 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-[#3f3f3f] dark:bg-[#242424]/70">
+              <div className="text-sm font-medium text-on-surface">
+                <span>{selectedAllReviewers.length} reviewer dicentang</span>
+                {selectedEligibleReviewers.length < selectedAllReviewers.length && (
+                  <span className="ml-1.5 text-xs text-muted">
+                    ({selectedEligibleReviewers.length} dapat dihapus; reviewer dengan tugas aktif hanya dapat diekspor)
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedEligibleReviewers.length > 0 && (
+                  <Button type="button" variant="danger" size="sm" icon={<Trash2 className="size-4" />} disabled={busy} onClick={handleBulkDelete} className="w-full sm:w-auto">
+                    Hapus Terpilih ({selectedEligibleReviewers.length})
+                  </Button>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -372,14 +432,14 @@ export default function ReviewersPage() {
               key={reviewer.employee_npk}
               reviewer={reviewer}
               busy={busy}
-              isChecked={selectedReviewers.has(String(reviewer.employee_npk)) && reviewer.status === 'active' && Number(reviewer.active_reviews) === 0}
+              isChecked={selectedReviewers.has(String(reviewer.employee_npk))}
               onToggleSelect={toggleReviewerSelection}
               onView={setViewingReviewer}
               onEdit={(r) => { setEditTarget(r); setEditStatus(r.status); setError(''); setNotice(''); }}
               onEmail={setEmailTarget}
               onReactivate={handleReactivate}
               onTransfer={(r) => { setTransferTarget(r); setError(''); setNotice(''); }}
-              onDeactivate={handleDelete}
+              onDeactivate={handleDeactivate}
               onHardDelete={handleHardDelete}
             />
           ))}

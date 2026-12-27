@@ -4,6 +4,7 @@ const BACKUP_DATASETS = Object.freeze({
   positions: { table: 'positions', keys: ['position_id'] },
   plants: { table: 'plants', keys: ['plant_id'] },
   employees: { table: 'employee_accounts', keys: ['employee_npk'] },
+  students: { table: 'student_accounts', keys: ['npk'], source: 'mysql' },
   courses: { table: 'courses', keys: ['course_id'] },
   courseTargetStudents: { table: 'course_target_students', keys: ['id'] },
   courseReviewLinks: { table: 'course_review_links', keys: ['link_id'] },

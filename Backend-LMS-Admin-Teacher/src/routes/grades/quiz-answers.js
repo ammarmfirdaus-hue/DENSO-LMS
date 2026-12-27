@@ -140,15 +140,16 @@ function registerGradeQuizAnswerRoutes(router) {
         'SELECT course_id, course_code, title, category FROM courses WHERE course_code=? LIMIT 1',
         [validatedIdentity.courseCode]
       );
-      if (!stuRows.length || !courseRows.length) {
+      if (!courseRows.length) {
         return res.json({ student: stuRows[0] || null, course: courseAccessRow, attempts: [] });
       }
 
-      const student = stuRows[0];
+      const activeStudent = stuRows[0] || null;
       const mysqlCourse = courseRows[0];
       const [attemptRows] = await studentPool.execute(`
         SELECT a.attempt_id, a.quiz_id, a.score, COALESCE(a.score_released, 0) AS score_released,
           a.released_at, a.released_by, a.correct_count, a.total_questions,
+          a.student_npk, a.student_name, a.student_department, a.student_position,
           COALESCE(a.is_auto_submit, 0) AS is_auto_submit, COALESCE(a.violation_count, 0) AS violation_count,
           a.answers, a.question_scores, a.grader_feedback, a.submitted_at,
           q.quiz_type, q.session_id, q.title AS quiz_title, q.passing_score, COALESCE(q.max_tab_violations, 3) AS max_tab_violations,
@@ -161,10 +162,18 @@ function registerGradeQuizAnswerRoutes(router) {
            ORDER BY sess.started_at DESC LIMIT 1) AS session_violation_count
         FROM course_quiz_attempts a
         JOIN course_quizzes q ON q.quiz_id = a.quiz_id
+        LEFT JOIN student_accounts s ON s.student_id = a.student_id
         LEFT JOIN course_sessions cs ON cs.course_id = q.course_id AND (cs.source_session_id = q.session_id OR cs.session_id = q.session_id)
-        WHERE a.student_id = ? AND q.course_id = ?
+        WHERE COALESCE(s.npk, a.student_npk) = ? AND q.course_id = ?
         ORDER BY a.submitted_at DESC, a.attempt_id DESC
-      `, [student.student_id, mysqlCourse.course_id]);
+      `, [validatedIdentity.npk, mysqlCourse.course_id]);
+      const student = activeStudent || (attemptRows.length ? {
+        student_id: null,
+        npk: validatedIdentity.npk,
+        fullname: attemptRows[0].student_name || validatedIdentity.npk,
+        department: attemptRows[0].student_department || '',
+        position_name: attemptRows[0].student_position || ''
+      } : null);
 
       const attempts = [];
       for (const att of attemptRows) {
@@ -241,16 +250,17 @@ function registerGradeQuizAnswerRoutes(router) {
         'SELECT student_id, npk, fullname, department, position_name FROM student_accounts WHERE npk=? LIMIT 1',
         [idParsed.data.npk]
       );
-      if (!stuRows.length) {
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Akun student tidak ditemukan.' } });
+      let student = stuRows[0] || null;
+      if (!accessibleCourses.length) {
+        if (!student) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Akun student tidak ditemukan.' } });
+        return res.json({ student, attempts: [] });
       }
-      const student = stuRows[0];
-      if (!accessibleCourses.length) return res.json({ student, attempts: [] });
 
       const courseCodes = accessibleCourses.map((c) => c.course_code);
       const coursePh = courseCodes.map(() => '?').join(',');
       const [attRows] = await studentPool.execute(`
         SELECT a.attempt_id, a.quiz_id, a.score, a.correct_count, a.total_questions, a.answers, a.question_scores,
+          a.student_npk, a.student_name, a.student_department, a.student_position,
           a.grader_feedback, COALESCE(a.score_released, 0) AS score_released, a.released_at, a.released_by,
           COALESCE(a.is_auto_submit, 0) AS is_auto_submit, COALESCE(a.violation_count, 0) AS violation_count,
           a.submitted_at, q.quiz_type, q.session_id, q.title AS quiz_title, q.passing_score, q.max_tab_violations,
@@ -262,11 +272,22 @@ function registerGradeQuizAnswerRoutes(router) {
         FROM course_quiz_attempts a
         JOIN course_quizzes q ON q.quiz_id = a.quiz_id
         JOIN courses c ON c.course_id = q.course_id
-        LEFT JOIN course_enrollments e ON e.student_id = a.student_id AND e.course_id = q.course_id
+        LEFT JOIN student_accounts s ON s.student_id = a.student_id
+        LEFT JOIN course_enrollments e ON (e.student_id = a.student_id OR (e.student_id IS NULL AND e.student_npk = a.student_npk)) AND e.course_id = q.course_id
         LEFT JOIN course_sessions cs ON cs.course_id = q.course_id AND (cs.source_session_id = q.session_id OR cs.session_id = q.session_id)
-        WHERE a.student_id = ? AND c.course_code IN (${coursePh}) AND q.status <> 'inactive'
+        WHERE COALESCE(s.npk, a.student_npk) = ? AND c.course_code IN (${coursePh}) AND q.status <> 'inactive'
         ORDER BY a.submitted_at DESC, a.attempt_id DESC
-      `, [student.student_id, ...courseCodes]);
+      `, [idParsed.data.npk, ...courseCodes]);
+      if (!student) {
+        if (!attRows.length) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Akun student tidak ditemukan.' } });
+        student = {
+          student_id: null,
+          npk: idParsed.data.npk,
+          fullname: attRows[0].student_name || idParsed.data.npk,
+          department: attRows[0].student_department || '',
+          position_name: attRows[0].student_position || ''
+        };
+      }
       if (!attRows.length) return res.json({ student, attempts: [] });
 
       const quizIds = Array.from(new Set(attRows.map((a) => a.quiz_id)));

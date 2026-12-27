@@ -23,7 +23,6 @@ export default function UserTableRow({
   const isReviewer = user.role === 'reviewer';
   const activeReviews = Number(user.active_reviews || 0);
   const hasActiveReviews = isReviewer && activeReviews > 0;
-  const canSelect = !isSelf && (!isReviewer || !hasActiveReviews);
   const style = ROLE_COLOR_STYLES[user.role] || ROLE_COLOR_STYLES.student;
 
   return (
@@ -36,7 +35,7 @@ export default function UserTableRow({
         <input
           type="checkbox"
           aria-label={`Pilih akun ${user.fullname}`}
-          disabled={!canSelect || busy}
+          disabled={busy}
           checked={isSelected}
           onChange={() => onToggleSelect(user.employee_npk)}
           className="size-4 rounded border-outline accent-primary"

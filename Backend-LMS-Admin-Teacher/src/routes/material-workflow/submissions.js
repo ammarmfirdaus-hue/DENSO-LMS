@@ -94,12 +94,12 @@ function registerSubmissionRoutes(router) {
         .input('isReviewer', sql.Bit, req.user.role === 'reviewer' ? 1 : 0)
         .input('npk', sql.VarChar(50), req.user.sub)
         .query(`SELECT ms.submission_id,ms.title,ms.material_type,ISNULL(ms.min_read_minutes, 1) AS min_read_minutes,ms.content,ms.original_file_name,
-            ms.status,ms.submitted_by,submitter.fullname AS submitter_name,ms.reviewer_npk,reviewer.fullname AS reviewer_name,
+            ms.status,ms.submitted_by,COALESCE(submitter.fullname, ms.submitter_name, ms.submitted_by) AS submitter_name,ms.reviewer_npk,COALESCE(reviewer.fullname, ms.reviewer_name, ms.reviewer_npk) AS reviewer_name,
             ms.reviewer_comment,ms.admin_comment,ms.created_at,c.course_id,c.course_code,c.title AS course_title,
             s.session_id,s.title AS session_title,ms.published_material_id
           FROM dbo.material_submissions ms
           JOIN dbo.course_sessions s ON s.session_id=ms.session_id JOIN dbo.courses c ON c.course_id=s.course_id
-          JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
+          LEFT JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
           LEFT JOIN dbo.employee_accounts reviewer ON reviewer.employee_npk=ms.reviewer_npk
           WHERE (@isAdmin=1 OR ms.submitted_by=@npk OR (@isReviewer=1 AND (ms.reviewer_npk=@npk OR ms.status='pending_review')))
           ORDER BY ms.created_at DESC`);
@@ -124,13 +124,13 @@ function registerSubmissionRoutes(router) {
         .input('isReviewer', sql.Bit, req.user.role === 'reviewer' ? 1 : 0)
         .input('npk', sql.VarChar(50), req.user.sub)
         .query(`SELECT TOP 1 ms.submission_id,ms.title,ms.material_type,ISNULL(ms.min_read_minutes, 1) AS min_read_minutes,ms.content,ms.file_path,
-            ms.original_file_name,ms.status,ms.submitted_by,submitter.fullname AS submitter_name,
-            ms.reviewer_npk,reviewer.fullname AS reviewer_name,ms.reviewer_comment,ms.admin_comment,
+            ms.original_file_name,ms.status,ms.submitted_by,COALESCE(submitter.fullname, ms.submitter_name, ms.submitted_by) AS submitter_name,
+            ms.reviewer_npk,COALESCE(reviewer.fullname, ms.reviewer_name, ms.reviewer_npk) AS reviewer_name,ms.reviewer_comment,ms.admin_comment,
             ms.created_at,ms.updated_at,c.course_id,c.course_code,c.title AS course_title,
             s.session_id,s.title AS session_title,ms.published_material_id
           FROM dbo.material_submissions ms
           JOIN dbo.course_sessions s ON s.session_id=ms.session_id JOIN dbo.courses c ON c.course_id=s.course_id
-          JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
+          LEFT JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
           LEFT JOIN dbo.employee_accounts reviewer ON reviewer.employee_npk=ms.reviewer_npk
           WHERE ms.submission_id=@id
             AND (@isAdmin=1 OR ms.submitted_by=@npk OR (@isReviewer=1 AND (ms.reviewer_npk=@npk OR ms.status='pending_review')))`);

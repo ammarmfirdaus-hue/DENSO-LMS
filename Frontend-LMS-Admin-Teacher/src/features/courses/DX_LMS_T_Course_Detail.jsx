@@ -7,6 +7,7 @@ import ListSkeleton from '../../components/ListSkeleton';
 import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
 import { useQueryParamState } from '../../utils/useQueryParamState';
+import { useQueueRefresh } from '../../utils/useQueueRefresh';
 import { useListTransition } from '../../hooks/useListTransition';
 import { useCourseDetailDerived } from './course-detail/useCourseDetailDerived';
 import { useCourseContentActions } from './course-detail/useCourseContentActions';
@@ -120,6 +121,8 @@ export default function CourseDetailPage() {
   useEffect(() => {
     void load();
   }, [id]);
+
+  useQueueRefresh(load, { includeItemSettled: true });
 
   const tabTransitionLoading = useListTransition(activeTab);
 

@@ -59,9 +59,14 @@ async function loadStudentMysqlTelemetry(studentPool, scope = {}) {
     `;
     const attWhereParts = [];
     const attParams = [];
-    if (npks.length) { attWhereParts.push(`s.npk IN (${npkIn})`); attParams.push(...npks); }
+    if (npks.length) { attWhereParts.push(`COALESCE(s.npk, a.student_npk) IN (${npkIn})`); attParams.push(...npks); }
     if (codes.length) { attWhereParts.push(`c.course_code IN (${codeIn})`); attParams.push(...codes); }
     const attWhere = attWhereParts.length ? `WHERE ${attWhereParts.join(' AND ')}` : '';
+    const enrollWhereParts = [];
+    const enrollParams = [];
+    if (npks.length) { enrollWhereParts.push(`COALESCE(s.npk, e.student_npk) IN (${npkIn})`); enrollParams.push(...npks); }
+    if (codes.length) { enrollWhereParts.push(`c.course_code IN (${codeIn})`); enrollParams.push(...codes); }
+    const enrollWhere = enrollWhereParts.length ? `WHERE ${enrollWhereParts.join(' AND ')}` : '';
 
     const [
       [stuRows],
@@ -77,16 +82,19 @@ async function loadStudentMysqlTelemetry(studentPool, scope = {}) {
       runSql(quizWeightSql, codes),
       runSql(`SELECT quiz_id, question_id FROM course_quiz_questions WHERE question_type <> 'pg'`),
       runSql(`
-        SELECT s.npk, c.course_code, a.quiz_id, q.status AS quiz_status, a.question_scores,
+        SELECT COALESCE(s.npk, a.student_npk) AS npk, c.course_code, a.quiz_id, q.status AS quiz_status, a.question_scores,
           COALESCE(a.score_released, 0) AS score_released
         FROM course_quiz_attempts a
         JOIN course_quizzes q ON q.quiz_id = a.quiz_id
         JOIN courses c ON c.course_id = q.course_id
-        JOIN student_accounts s ON s.student_id = a.student_id
+        LEFT JOIN student_accounts s ON s.student_id = a.student_id
         ${attWhere}
       `, attParams),
       runSql(`
-        SELECT s.npk, c.course_code,
+        SELECT COALESCE(s.npk, a.student_npk) AS npk, c.course_code,
+          MAX(a.student_name) AS archived_student_name,
+          MAX(a.student_department) AS archived_department,
+          MAX(a.student_position) AS archived_position,
           COUNT(a.attempt_id) AS total_attempts,
           SUM(CASE WHEN COALESCE(a.score_released, 0) = 1 THEN 1 ELSE 0 END) AS released_attempts,
           SUM(CASE WHEN COALESCE(a.score_released, 0) = 0 THEN 1 ELSE 0 END) AS pending_release_attempts,
@@ -100,29 +108,29 @@ async function loadStudentMysqlTelemetry(studentPool, scope = {}) {
         FROM course_quiz_attempts a
         JOIN course_quizzes q ON q.quiz_id = a.quiz_id
         JOIN courses c ON c.course_id = q.course_id
-        JOIN student_accounts s ON s.student_id = a.student_id
+        LEFT JOIN student_accounts s ON s.student_id = a.student_id
         ${attWhere}
-        GROUP BY s.npk, c.course_code
+        GROUP BY COALESCE(s.npk, a.student_npk), c.course_code
       `, attParams),
       runSql(`
-        SELECT s.npk, c.course_code, e.opened_at, e.created_at AS enrolled_at, e.completed_at, e.updated_at AS enrollment_updated_at,
+        SELECT COALESCE(s.npk, e.student_npk) AS npk, c.course_code, e.opened_at, e.created_at AS enrolled_at, e.completed_at, e.updated_at AS enrollment_updated_at,
           (SELECT MIN(COALESCE(mp.opened_at, mp.last_active_at, mp.updated_at))
            FROM material_progress mp
            JOIN course_materials cm ON cm.material_id = mp.material_id
            JOIN course_sessions cs ON cs.session_id = cm.session_id
-           WHERE mp.student_id = e.student_id AND cs.course_id = e.course_id
+           WHERE (mp.student_id = e.student_id OR (e.student_id IS NULL AND mp.student_npk = e.student_npk)) AND cs.course_id = e.course_id
              AND mp.progress_status IN ('in_progress', 'completed')) AS first_material_opened_at,
           (SELECT MAX(COALESCE(mp.completed_at, mp.updated_at, mp.last_active_at, mp.opened_at))
            FROM material_progress mp
            JOIN course_materials cm ON cm.material_id = mp.material_id
            JOIN course_sessions cs ON cs.session_id = cm.session_id
-           WHERE mp.student_id = e.student_id AND cs.course_id = e.course_id
+           WHERE (mp.student_id = e.student_id OR (e.student_id IS NULL AND mp.student_npk = e.student_npk)) AND cs.course_id = e.course_id
              AND mp.progress_status IN ('in_progress', 'completed')) AS latest_material_progress_at
         FROM course_enrollments e
-        JOIN student_accounts s ON s.student_id = e.student_id
+        LEFT JOIN student_accounts s ON s.student_id = e.student_id
         JOIN courses c ON c.course_id = e.course_id
-        ${attWhere}
-      `, attParams)
+        ${enrollWhere}
+      `, enrollParams)
     ]);
 
     telemetry.studentMap = new Map(stuRows.map((s) => [s.npk, s]));
@@ -167,6 +175,9 @@ async function loadStudentMysqlTelemetry(studentPool, scope = {}) {
 
     telemetry.attemptReleaseMap = new Map(
       attSummaryRows.map((r) => [`${r.npk}::${r.course_code}`, {
+        archived_student_name: r.archived_student_name || null,
+        archived_department: r.archived_department || null,
+        archived_position: r.archived_position || null,
         total_attempts: Number(r.total_attempts || 0),
         released_attempts: Number(r.released_attempts || 0),
         pending_release_attempts: Number(r.pending_release_attempts || 0),
@@ -210,9 +221,9 @@ function registerGradeSummaryRoutes(router) {
         request.input('category', db.sql.VarChar(20), category);
         filter += ' AND c.category=@category';
       }
-      const result = await request.query(`SELECT TOP 500 p.student_npk,p.course_code,c.title AS course_title,c.category,
+      const result = await request.query(`SELECT TOP 500 p.student_npk,p.student_name,p.student_department,p.student_position,p.course_code,c.title AS course_title,c.category,
         COALESCE(NULLIF(LTRIM(RTRIM(c.assigned_trainer_npk)), ''), c.created_by) AS teacher_npk,
-        COALESCE(trainer.fullname, creator.fullname, c.assigned_trainer_npk, c.created_by, '') AS teacher_name,
+        COALESCE(trainer.fullname, c.assigned_trainer_name, creator.fullname, c.created_by_name, c.assigned_trainer_npk, c.created_by, '') AS teacher_name,
         p.progress,p.enrollment_status,p.score,p.quiz_score,p.grade_feedback,p.graded_by,p.graded_at,p.source_updated_at,p.synced_at
         FROM dbo.student_progress_snapshots p
         LEFT JOIN dbo.courses c ON c.course_code=p.course_code
@@ -267,10 +278,11 @@ function registerGradeSummaryRoutes(router) {
           category: row.category || 'Wajib',
           teacher_npk: row.teacher_npk || '',
           teacher_name: row.teacher_name || row.teacher_npk || '',
-          student_name: stu?.fullname || row.student_npk,
-          department: stu?.department || '',
-          position: stu?.position_name || '',
+          student_name: stu?.fullname || row.student_name || relInfo.archived_student_name || row.student_npk,
+          department: stu?.department || row.student_department || relInfo.archived_department || '',
+          position: stu?.position_name || row.student_position || relInfo.archived_position || '',
           student_avatar: stu?.avatar_path || null,
+          account_deleted: !stu,
           course_opened_at: timing?.course_opened_at || null,
           enrolled_at: timing?.enrolled_at || null,
           completed_at: timing?.completed_at || null,
@@ -401,12 +413,13 @@ function registerGradeSummaryRoutes(router) {
       const [enrollRows] = await studentPool.execute(`
         SELECT e.enrollment_id, e.student_id, e.course_id, e.progress, e.enrollment_status,
           e.opened_at, e.created_at AS enrolled_at, e.completed_at, e.score, e.quiz_score, e.graded_at,
-          s.npk, s.fullname, s.department, s.position_name,
+          COALESCE(s.npk, e.student_npk) AS npk, COALESCE(s.fullname, e.student_name, e.student_npk) AS fullname,
+          s.department, s.position_name,
           c.course_code, c.title AS course_title, c.category
         FROM course_enrollments e
-        JOIN student_accounts s ON s.student_id = e.student_id
+        LEFT JOIN student_accounts s ON s.student_id = e.student_id
         JOIN courses c ON c.course_id = e.course_id
-        WHERE s.npk = ? AND c.course_code = ?
+        WHERE COALESCE(s.npk, e.student_npk) = ? AND c.course_code = ?
         LIMIT 1
       `, [validatedIdentity.npk, validatedIdentity.courseCode]);
       if (!enrollRows.length) {
@@ -424,10 +437,11 @@ function registerGradeSummaryRoutes(router) {
           mp.completed_at, mp.last_active_at, mp.updated_at
         FROM course_sessions cs
         JOIN course_materials cm ON cm.session_id = cs.session_id AND cm.is_active = 1
-        LEFT JOIN material_progress mp ON mp.material_id = cm.material_id AND mp.student_id = ?
+        LEFT JOIN material_progress mp ON mp.material_id = cm.material_id
+          AND ((? IS NOT NULL AND mp.student_id = ?) OR (? IS NULL AND mp.student_npk = ?))
         WHERE cs.course_id = ? AND cs.status = 'active'
         ORDER BY cs.sort_order ASC, cs.session_id ASC, cm.sort_order ASC, cm.material_id ASC
-      `, [enrollment.student_id, enrollment.course_id]);
+      `, [enrollment.student_id, enrollment.student_id, enrollment.student_id, enrollment.npk, enrollment.course_id]);
 
       const firstMatOpened = matRows.reduce((earliest, m) => {
         if (!m.opened_at) return earliest;

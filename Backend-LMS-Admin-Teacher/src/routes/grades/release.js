@@ -94,13 +94,15 @@ function registerGradeReleaseRoutes(router) {
 
       const [rows] = await studentPool.execute(`
         SELECT a.attempt_id, a.quiz_id, a.student_id, a.score, a.grader_feedback, a.question_scores,
-          COALESCE(a.score_released, 0) AS score_released, s.npk AS student_npk, s.fullname AS student_name,
+          COALESCE(a.score_released, 0) AS score_released,
+          COALESCE(s.npk, a.student_npk) AS student_npk,
+          COALESCE(s.fullname, a.student_name, a.student_npk) AS student_name,
           c.course_code, q.course_id, q.quiz_type, q.session_id, q.title AS quiz_title, q.passing_score, cs.session_category
         FROM course_quiz_attempts a
         JOIN course_quizzes q ON q.quiz_id = a.quiz_id
         JOIN courses c ON c.course_id = q.course_id
-        JOIN student_accounts s ON s.student_id = a.student_id
-        JOIN course_enrollments e ON e.student_id = a.student_id AND e.course_id = q.course_id
+        LEFT JOIN student_accounts s ON s.student_id = a.student_id
+        JOIN course_enrollments e ON (e.student_id = a.student_id OR (a.student_id IS NULL AND e.student_id IS NULL AND e.student_npk = a.student_npk)) AND e.course_id = q.course_id
         LEFT JOIN course_sessions cs ON cs.course_id = q.course_id AND (cs.source_session_id = q.session_id OR cs.session_id = q.session_id)
         WHERE c.course_code IN (${coursePlaceholders}) ${filterSql}
         ORDER BY a.attempt_id ASC
@@ -235,10 +237,10 @@ function registerGradeReleaseRoutes(router) {
           q.course_id, q.quiz_type, q.session_id, q.title AS quiz_title, q.passing_score, cs.session_category
         FROM course_quiz_attempts a
         JOIN course_quizzes q ON q.quiz_id = a.quiz_id
-        JOIN student_accounts s ON s.student_id = a.student_id
+        LEFT JOIN student_accounts s ON s.student_id = a.student_id
         JOIN courses c ON c.course_id = q.course_id
         LEFT JOIN course_sessions cs ON cs.course_id = q.course_id AND (cs.source_session_id = q.session_id OR cs.session_id = q.session_id)
-        WHERE a.attempt_id = ? AND s.npk = ? AND c.course_code = ? LIMIT 1
+        WHERE a.attempt_id = ? AND COALESCE(s.npk, a.student_npk) = ? AND c.course_code = ? LIMIT 1
       `, [attemptId.data, identity.data.npk, identity.data.courseCode]);
       if (!attRows.length) {
         return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Percobaan quiz tidak ditemukan.' } });
@@ -344,14 +346,16 @@ function registerGradeReleaseRoutes(router) {
       const aPh = uniqueAttemptIds.map(() => '?').join(',');
       const [rows] = await studentPool.execute(`
         SELECT a.attempt_id, a.quiz_id, a.student_id, a.score, a.grader_feedback, a.question_scores,
-          COALESCE(a.score_released, 0) AS score_released, s.npk AS student_npk, s.fullname AS student_name,
+          COALESCE(a.score_released, 0) AS score_released,
+          COALESCE(s.npk, a.student_npk) AS student_npk,
+          COALESCE(s.fullname, a.student_name, a.student_npk) AS student_name,
           c.course_code, q.course_id, q.quiz_type, q.session_id, q.title AS quiz_title, q.passing_score, cs.session_category
         FROM course_quiz_attempts a
         JOIN course_quizzes q ON q.quiz_id = a.quiz_id
         JOIN courses c ON c.course_id = q.course_id
-        JOIN student_accounts s ON s.student_id = a.student_id
+        LEFT JOIN student_accounts s ON s.student_id = a.student_id
         LEFT JOIN course_sessions cs ON cs.course_id = q.course_id AND (cs.source_session_id = q.session_id OR cs.session_id = q.session_id)
-        WHERE s.npk = ? AND a.attempt_id IN (${aPh}) AND c.course_code IN (${cPh})
+        WHERE COALESCE(s.npk, a.student_npk) = ? AND a.attempt_id IN (${aPh}) AND c.course_code IN (${cPh})
         ORDER BY a.attempt_id ASC
       `, [idParsed.data.npk, ...uniqueAttemptIds, ...courseCodes]);
       if (rows.length !== uniqueAttemptIds.length) {

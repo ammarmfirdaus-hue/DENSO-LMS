@@ -1,8 +1,21 @@
 const express = require('express');
 const { sql, pool } = require('../config/database');
 const { authenticate, requirePermission } = require('../middleware/auth');
+const { createTrustedOriginGuard } = require('../middleware/trusted-origin');
 const { paginateCollection } = require('../middleware/pagination');
-const { getActivityFeed } = require('../services/activity-feed');
+const { getActivityFeed, deleteActivityLogEntry, clearActivityFeed } = require('../services/activity-feed');
+
+const trustedWriteOrigin = createTrustedOriginGuard('Permintaan aktivitas ditolak.');
+
+// Restricts destructive log-cleanup routes strictly to Admin operators without duplicating role checks.
+function requireAdminOperator(req, res, next) {
+  if (req.user?.role !== 'admin') {
+    return res.status(403).json({
+      error: { code: 'FORBIDDEN', message: 'Hanya Admin yang dapat menghapus log aktivitas.' }
+    });
+  }
+  return next();
+}
 const { getDashboardAnalytics } = require('../services/dashboard-analytics');
 const { encodePublicId } = require('../services/public-route-id');
 const { attachSseHeartbeatAndExpiry } = require('../services/static-media');
@@ -199,6 +212,20 @@ router.get('/activity', requirePermission('activity.view'), async (_req, res, ne
     const page = paginateCollection(_req, activities);
     res.set('Cache-Control', 'private, no-store');
     res.json({ activities: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
+  } catch (error) { next(error); }
+});
+
+router.delete('/activity', requireAdminOperator, requirePermission('activity.view'), trustedWriteOrigin, async (_req, res, next) => {
+  try {
+    const result = await clearActivityFeed();
+    res.json({ message: 'Seluruh riwayat log aktivitas berhasil dihapus.', ...result });
+  } catch (error) { next(error); }
+});
+
+router.delete('/activity/:id', requireAdminOperator, requirePermission('activity.view'), trustedWriteOrigin, async (req, res, next) => {
+  try {
+    const result = await deleteActivityLogEntry(req.params.id);
+    res.json({ message: 'Log aktivitas berhasil dihapus.', ...result });
   } catch (error) { next(error); }
 });
 

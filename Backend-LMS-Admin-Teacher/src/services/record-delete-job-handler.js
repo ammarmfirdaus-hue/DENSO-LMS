@@ -3,6 +3,7 @@ const path = require('node:path');
 const { sql, pool } = require('../config/database');
 const { getQuizStore } = require('./quiz-store');
 const { syncStudentGradeNow, deleteStudentMaterial } = require('./student-sync');
+const { resetLearnerStatsCache } = require('./learner-stats');
 const { uploadDirectory } = require('../middleware/material-upload');
 
 // Safely removes a material file from uploadDirectory; ignores paths containing directory separators.
@@ -72,6 +73,7 @@ function registerRecordDeleteJobHandler(register) {
           SELECT @@ROWCOUNT AS affected`);
       if (!result.recordset[0]?.affected) throw new Error('Nilai tidak ditemukan atau sudah dihapus.');
       await syncStudentGradeNow(item.npk, item.courseCode);
+      resetLearnerStatsCache();
       return 'Nilai dihapus; progres course tetap tersimpan.';
     }
     if (item.kind === 'quiz') {
@@ -83,13 +85,17 @@ function registerRecordDeleteJobHandler(register) {
       if (!rows.length) throw new Error('Quiz tidak ditemukan atau sudah dihapus.');
       if (Number(rows[0].attempt_count) > 0) {
         await store.execute('UPDATE course_quizzes SET status=\'inactive\',updated_by=? WHERE quiz_id=?', [context.ownerNpk, rows[0].quiz_id]);
+        resetLearnerStatsCache();
         return 'Quiz dinonaktifkan karena sudah memiliki percobaan student; nilai dan riwayat tetap tersimpan.';
       }
       await store.execute('DELETE FROM course_quizzes WHERE quiz_id=?', [rows[0].quiz_id]);
+      resetLearnerStatsCache();
       return 'Quiz dihapus.';
     }
     if (item.kind === 'material_submission' || item.kind === 'published_material') {
-      return deleteMaterial(item, context.ownerNpk);
+      const outcome = await deleteMaterial(item, context.ownerNpk);
+      resetLearnerStatsCache();
+      return outcome;
     }
     if (item.kind === 'course') {
       const { deleteCoursePermanently } = require('./course-delete');

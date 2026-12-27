@@ -7,6 +7,8 @@ const { paginateCollection } = require('../middleware/pagination');
 const { reviewerSchema, reviewerUpdateSchema } = require('../services/reviewer-rules');
 const { sendReviewInvitation } = require('../services/review-mail');
 const { transferReviewerTasks } = require('../services/review-transfer');
+const { snapshotEmployeeBeforeDelete } = require('../services/account-delete');
+const { deleteAccountAvatar } = require('../services/avatar');
 const env = require('../config/env');
 const crypto = require('crypto');
 
@@ -209,22 +211,27 @@ router.post('/:npk/transfer-review-tasks', requirePermission('reviewers.manage')
   }
 });
 
-// Keep the reviewer record for review history; removing access is implemented as deactivation.
+// Permanently removes the reviewer account while preserving all historical review links, submissions, and activity trails.
 router.delete('/:npk', requirePermission('reviewers.manage'), async (req, res, next) => {
   const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
   if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
   const targetReviewerNpk = (req.body?.targetReviewerNpk || req.query?.targetReviewerNpk || '').toString().trim();
 
   try {
-    const pending = await pool.request().input('npk', sql.VarChar(50), npk.data)
+    const pendingSub = await pool.request().input('npk', sql.VarChar(50), npk.data)
       .query(`SELECT TOP 1 1 AS exists_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`);
+    const pendingCourse = !pendingSub.recordset.length
+      ? await pool.request().input('npk', sql.VarChar(50), npk.data)
+        .query(`SELECT TOP 1 1 AS exists_pending FROM dbo.courses WHERE reviewer_npk=@npk AND review_status IN ('pending_review','pending_admin')`)
+        .catch(() => ({ recordset: [] }))
+      : { recordset: [] };
 
-    if (pending.recordset.length) {
+    if (pendingSub.recordset.length || pendingCourse.recordset.length) {
       if (!targetReviewerNpk) {
         return res.status(409).json({
           error: {
             code: 'REVIEWER_HAS_PENDING_WORK',
-            message: 'Reviewer masih memiliki materi yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.'
+            message: 'Reviewer masih memiliki materi atau course yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.'
           }
         });
       }
@@ -235,19 +242,21 @@ router.delete('/:npk', requirePermission('reviewers.manage'), async (req, res, n
       });
     }
 
+    await snapshotEmployeeBeforeDelete(pool, npk.data, npk.data).catch(() => {});
     const result = await pool.request().input('npk', sql.VarChar(50), npk.data)
-      .query(`UPDATE dbo.employee_accounts SET status='inactive',updated_at=SYSUTCDATETIME()
-        OUTPUT INSERTED.employee_npk WHERE employee_npk=@npk AND role='reviewer'`);
+      .query(`DELETE FROM dbo.employee_accounts
+        OUTPUT DELETED.employee_npk WHERE employee_npk=@npk AND role='reviewer'`);
 
     if (!result.recordset.length) {
       return res.status(404).json({ error: { code: 'REVIEWER_NOT_FOUND', message: 'Akun reviewer tidak ditemukan.' } });
     }
 
+    await deleteAccountAvatar({ npk: npk.data, isStudent: false }).catch(() => {});
     res.json({
       deleted: true,
-      deactivated: true,
+      deactivated: false,
       transferred: Boolean(targetReviewerNpk),
-      message: 'Akun reviewer dinonaktifkan; riwayat review tetap tersimpan.'
+      message: 'Akun reviewer dihapus permanen; riwayat review tetap tersimpan.'
     });
   } catch (error) {
     if (error.code && error.status) {

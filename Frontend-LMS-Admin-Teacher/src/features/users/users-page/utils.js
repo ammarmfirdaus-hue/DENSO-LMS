@@ -40,25 +40,27 @@ export const ROLE_COLOR_STYLES = {
   }
 };
 
-// Exports filtered user & reviewer accounts into a styled XLSX workbook.
-export function exportUsersExcel(filteredUsers) {
+// Exports filtered or selected user & reviewer accounts into a styled XLSX workbook.
+export function exportUsersExcel(filteredUsers, { selectedOnly = false } = {}) {
+  const list = Array.isArray(filteredUsers) ? filteredUsers : [];
   const exportedAt = new Date();
   const exportTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' }).format(exportedAt);
-  const activeCount = filteredUsers.filter((u) => u.status === 'active').length;
-  const inactiveCount = filteredUsers.length - activeCount;
-  const roleCounts = filteredUsers.reduce((acc, u) => {
+  const activeCount = list.filter((u) => u.status === 'active').length;
+  const inactiveCount = list.length - activeCount;
+  const roleCounts = list.reduce((acc, u) => {
     const r = String(u.role || 'lainnya').toUpperCase();
     acc[r] = (acc[r] || 0) + 1;
     return acc;
   }, {});
   const roleSummary = Object.entries(roleCounts).map(([k, v]) => `${k}: ${v}`).join('   |   ');
+  const filePrefix = selectedOnly ? 'pengguna-terpilih-denso-lms' : 'pengguna-denso-lms';
 
-  downloadStyledXlsx(`pengguna-denso-lms-${exportedAt.toISOString().slice(0, 10)}.xlsx`, {
+  downloadStyledXlsx(`${filePrefix}-${exportedAt.toISOString().slice(0, 10)}.xlsx`, {
     sheetName: 'Daftar Pengguna',
     tableName: 'DaftarPengguna',
-    title: 'DAFTAR PENGGUNA — DENSO LMS',
+    title: selectedOnly ? 'DAFTAR PENGGUNA TERPILIH — DENSO LMS' : 'DAFTAR PENGGUNA — DENSO LMS',
     subtitle: `Diekspor pada ${exportTime}`,
-    summary: `RINGKASAN:  TOTAL: ${filteredUsers.length}   |   AKTIF: ${activeCount}   |   NONAKTIF: ${inactiveCount}${roleSummary ? `   |   ${roleSummary}` : ''}`,
+    summary: `RINGKASAN:  TOTAL: ${list.length}   |   AKTIF: ${activeCount}   |   NONAKTIF: ${inactiveCount}${roleSummary ? `   |   ${roleSummary}` : ''}`,
     columns: [
       { header: 'NO', width: 7, type: 'int', align: 'center' },
       { header: 'NPK / NAMA', width: 32, align: 'left' },
@@ -73,7 +75,7 @@ export function exportUsersExcel(filteredUsers) {
       { header: 'TANGGAL LAHIR', width: 16, align: 'center' },
       { header: 'TUGAS REVIEW AKTIF', width: 20, type: 'int', align: 'center' }
     ],
-    rows: filteredUsers.map((u, idx) => [
+    rows: list.map((u, idx) => [
       idx + 1,
       formatNpkAndName(u.employee_npk, u.fullname),
       u.email || '-',

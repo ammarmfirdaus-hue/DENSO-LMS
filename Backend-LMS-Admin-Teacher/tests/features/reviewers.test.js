@@ -61,7 +61,7 @@ test('reviewers routes list, register, and edge cases', async () => {
       if (s.includes('SELECT TOP 1 1 AS exists_pending')) {
         return { recordset: mode === 'pending_block' || mode === 'pending_transfer' ? [{ exists_pending: 1 }] : [] };
       }
-      if (s.includes('UPDATE dbo.employee_accounts')) {
+      if (s.includes('UPDATE dbo.employee_accounts') || s.includes('DELETE FROM dbo.employee_accounts')) {
         return { recordset: mode === 'missing' ? [] : [{ employee_npk: '200001', fullname: 'Rev Updated', status: 'active' }] };
       }
       return { recordset: [] };

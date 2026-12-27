@@ -1,5 +1,5 @@
 const { sql, pool } = require('../config/database');
-const { listStudentActivityLogs } = require('./student-auth');
+const { listStudentActivityLogs, getStudentManagementPool } = require('./student-auth');
 
 const MAX_ACTIVITY_ITEMS = 100;
 
@@ -12,7 +12,7 @@ async function getActivityFeed(role, limit = MAX_ACTIVITY_ITEMS) {
     .input('limit', sql.Int, safeLimit);
   const employeeResult = await employeeQuery.query(`SELECT TOP (@limit)
       a.activity_id, a.activity_type, a.description, a.created_at,
-      a.employee_npk, e.fullname AS actor_name, COALESCE(e.role, 'system') AS actor_role,
+      a.employee_npk, COALESCE(e.fullname, a.employee_name, a.employee_npk) AS actor_name, COALESCE(e.role, 'system') AS actor_role,
       'employee' AS activity_source
     FROM dbo.activity_logs a
     LEFT JOIN dbo.employee_accounts e ON e.employee_npk=a.employee_npk
@@ -99,4 +99,76 @@ async function getActivityFeed(role, limit = MAX_ACTIVITY_ITEMS) {
   return items.slice(0, safeLimit);
 }
 
-module.exports = { getActivityFeed };
+// Creates a typed HTTP error without duplicating status assignment boilerplate.
+function createHttpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+// Deletes a single activity feed entry across SQL Server (employee/job-event) or MySQL (student).
+async function deleteActivityLogEntry(rawId, deps = {}) {
+  const idText = String(rawId || '').trim();
+  const match = /^(employee|student|job-event)-(\d+)$/.exec(idText);
+  if (!match) throw createHttpError(400, 'ID log aktivitas tidak valid.');
+
+  const source = match[1];
+  const numericId = Number(match[2]);
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) {
+    throw createHttpError(400, 'ID log aktivitas tidak valid.');
+  }
+
+  const mssqlPool = deps.pool || pool;
+  const studentPoolFn = deps.getStudentManagementPool || getStudentManagementPool;
+
+  if (source === 'employee') {
+    const res = await mssqlPool.request()
+      .input('id', sql.BigInt, numericId)
+      .query('DELETE FROM dbo.activity_logs WHERE activity_id = @id');
+    if (!res.rowsAffected?.[0]) throw createHttpError(404, 'Catatan aktivitas tidak ditemukan.');
+    return { deleted: true, activity_id: idText, source };
+  }
+
+  if (source === 'job-event') {
+    const res = await mssqlPool.request()
+      .input('id', sql.BigInt, numericId)
+      .query("DELETE FROM dbo.lms_admin_job_events WHERE event_id = @id AND item_status IN ('completed', 'failed', 'stopped')");
+    if (!res.rowsAffected?.[0]) throw createHttpError(404, 'Catatan antrean tidak ditemukan atau masih berjalan.');
+    return { deleted: true, activity_id: idText, source };
+  }
+
+  const studentPool = studentPoolFn();
+  const [mysqlRes] = await studentPool.query('DELETE FROM activity_logs WHERE activity_id = ?', [numericId]);
+  if (!mysqlRes?.affectedRows) throw createHttpError(404, 'Catatan aktivitas student tidak ditemukan.');
+  return { deleted: true, activity_id: idText, source };
+}
+
+// Clears recorded activity logs across employee logs, student logs, and terminal job events.
+async function clearActivityFeed(deps = {}) {
+  const mssqlPool = deps.pool || pool;
+  const studentPoolFn = deps.getStudentManagementPool || getStudentManagementPool;
+
+  const employeeRes = await mssqlPool.request().query('DELETE FROM dbo.activity_logs');
+  const jobRes = await mssqlPool.request()
+    .query("DELETE FROM dbo.lms_admin_job_events WHERE item_status IN ('completed', 'failed', 'stopped')");
+
+  let studentDeleted = 0;
+  try {
+    const studentPool = studentPoolFn();
+    const [mysqlRes] = await studentPool.query('DELETE FROM activity_logs');
+    studentDeleted = Number(mysqlRes?.affectedRows || 0);
+  } catch (error) {
+    console.warn('[activity-feed] Student activity cleanup skipped:', error.message);
+  }
+
+  return {
+    cleared: true,
+    counts: {
+      employee: Number(employeeRes.rowsAffected?.[0] || 0),
+      jobEvents: Number(jobRes.rowsAffected?.[0] || 0),
+      student: studentDeleted
+    }
+  };
+}
+
+module.exports = { getActivityFeed, deleteActivityLogEntry, clearActivityFeed };

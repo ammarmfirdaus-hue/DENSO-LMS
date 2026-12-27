@@ -2,6 +2,14 @@ const crypto = require('node:crypto');
 const env = require('../config/env');
 const { sql, pool } = require('../config/database');
 const { BACKUP_DATASETS, quoteBackupIdentifier } = require('./backup-datasets');
+const { getStudentManagementPool } = require('./student-auth');
+const { reattachOrphanedStudentHistory } = require('./account-delete');
+const { resetLearnerStatsCache } = require('./learner-stats');
+
+const MYSQL_STUDENT_RESTORE_COLS = [
+  'npk', 'fullname', 'email', 'password_hash', 'status', 'account_type',
+  'department', 'position_name', 'phone_number', 'birth_date', 'birth_place', 'plant', 'avatar_path'
+];
 
 // Decrypts an AES-256-GCM "enc:v1:<iv>:<tag>:<ciphertext>" backup field using a key derived from JWT_SECRET.
 function decryptBackupField(value) {
@@ -22,10 +30,61 @@ async function getIdentityColumn(transaction, rawTableName) {
   return result.recordset[0]?.name || null;
 }
 
+// Restores allowlisted student_accounts rows into MySQL and reconnects any detached history by NPK.
+async function restoreMysqlStudentsBatch(rows) {
+  const sp = typeof getStudentManagementPool === 'function' ? getStudentManagementPool() : null;
+  if (!sp || typeof sp.getConnection !== 'function') {
+    throw new Error('Database Student belum tersedia untuk memulihkan akun Student.');
+  }
+  const conn = await sp.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const row of rows) {
+      const npk = String(row.npk || '').trim();
+      if (!npk) throw new Error('Baris backup student tidak memiliki NPK.');
+      const colList = MYSQL_STUDENT_RESTORE_COLS.filter((c) => Object.prototype.hasOwnProperty.call(row, c) || c === 'npk');
+      if (!colList.includes('npk')) colList.unshift('npk');
+      const values = colList.map((col) => {
+        if (col === 'npk') return npk;
+        const val = row[col] === undefined ? null : row[col];
+        if (col === 'password_hash') return decryptBackupField(val);
+        if (col === 'birth_date' && typeof val === 'string' && val.length >= 10) return val.slice(0, 10);
+        return val;
+      });
+      const placeholders = colList.map(() => '?').join(',');
+      const updates = colList
+        .filter((c) => c !== 'npk')
+        .map((c) => `\`${c}\`=VALUES(\`${c}\`)`)
+        .join(',');
+      const updateClause = updates ? `${updates}, ` : '';
+      const [insRes] = await conn.execute(
+        `INSERT INTO student_accounts (${colList.map((c) => `\`${c}\``).join(',')}) VALUES (${placeholders})
+         ON DUPLICATE KEY UPDATE ${updateClause}student_id=LAST_INSERT_ID(student_id)`,
+        values
+      );
+      const restoredId = Number(insRes?.insertId || 0);
+      if (restoredId > 0) {
+        await reattachOrphanedStudentHistory(conn, restoredId, npk);
+      }
+    }
+    await conn.commit();
+    resetLearnerStatsCache();
+    return `${rows.length} akun student dipulihkan dan riwayat disambungkan.`;
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    throw err;
+  } finally {
+    if (typeof conn.release === 'function') conn.release();
+  }
+}
+
 // Upserts a backup dataset batch via SQL Server MERGE inside a transaction, handling IDENTITY_INSERT and encrypted hash fields.
 async function restoreBatch(item) {
   const dataset = BACKUP_DATASETS[item.dataset];
   if (!dataset || !Array.isArray(item.rows) || !item.rows.length) return 'Tidak ada baris untuk dipulihkan.';
+  if (dataset.source === 'mysql' && dataset.table === 'student_accounts') {
+    return restoreMysqlStudentsBatch(item.rows);
+  }
   const table = quoteBackupIdentifier(dataset.table);
   const columns = [...new Set(item.rows.flatMap(row => Object.keys(row)))].filter(name => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
   if (!columns.length || dataset.keys.some(key => !columns.includes(key))) throw new Error('Struktur backup tidak cocok dengan dataset.');
@@ -68,6 +127,7 @@ async function restoreBatch(item) {
     }
 
     await transaction.commit();
+    resetLearnerStatsCache();
     return `${item.rows.length} baris dipulihkan.`;
   } catch (error) {
     if (identityInsertEnabled) {

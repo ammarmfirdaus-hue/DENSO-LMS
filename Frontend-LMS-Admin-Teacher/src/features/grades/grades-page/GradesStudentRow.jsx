@@ -15,7 +15,14 @@ export default function GradesStudentRow({ student, onOpenOverallGrading, onOpen
         <div className="flex items-center gap-2.5">
           <UserAvatar name={student.student_name || student.student_npk} avatarPath={student.student_avatar} fallbackClass="bg-slate-100 text-slate-700 dark:bg-[#242424] dark:text-[#dedede]" />
           <div className="min-w-0">
-            <p className="truncate text-xs font-bold text-on-surface transition group-hover:text-primary">{student.student_name || student.student_npk}</p>
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-xs font-bold text-on-surface transition group-hover:text-primary">{student.student_name || student.student_npk}</p>
+              {student.account_deleted && (
+                <span className="shrink-0 rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-[#333333] dark:text-[#b8b8b8]">
+                  Arsip
+                </span>
+              )}
+            </div>
             <p className="mt-0.5 font-mono text-[11px] text-muted">{student.student_npk}</p>
           </div>
         </div>

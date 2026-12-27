@@ -42,11 +42,11 @@ function registerQueryRoutes(router) {
         .input('wide', sql.Bit, canWideReview ? 1 : 0)
         .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,
           c.review_status,c.reviewer_npk,c.reviewer_comment,c.admin_comment,c.reviewed_at,c.published_at,c.updated_at,
-          creator.fullname AS created_by_name,trainer.fullname AS assigned_trainer_name,
+          COALESCE(creator.fullname, c.created_by_name, c.created_by) AS created_by_name,COALESCE(trainer.fullname, c.assigned_trainer_name, c.assigned_trainer_npk) AS assigned_trainer_name,
           (SELECT COUNT(*) FROM dbo.course_sessions s WHERE s.course_id=c.course_id AND s.status='active') AS session_count,
           (SELECT COUNT(*) FROM dbo.course_materials m JOIN dbo.course_sessions s ON s.session_id=m.session_id WHERE s.course_id=c.course_id AND s.status='active') AS material_count
           FROM dbo.courses c
-          JOIN dbo.employee_accounts creator ON creator.employee_npk=c.created_by
+          LEFT JOIN dbo.employee_accounts creator ON creator.employee_npk=c.created_by
           LEFT JOIN dbo.employee_accounts trainer ON trainer.employee_npk=c.assigned_trainer_npk
           WHERE c.status='active'
             AND (
@@ -70,8 +70,8 @@ function registerQueryRoutes(router) {
         .input('npk', sql.VarChar(50), req.user.sub)
         .input('isAdmin', sql.Bit, req.user.role !== 'teacher')
         .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,
-          c.review_status,c.reviewer_npk,rev.fullname AS reviewer_name,c.reviewer_comment,c.admin_comment,
-          c.reviewed_at,c.published_at,c.thumbnail_path,c.status,c.assigned_trainer_npk,trainer.fullname AS assigned_trainer_name,
+          c.review_status,c.reviewer_npk,COALESCE(rev.fullname, c.reviewer_name, c.reviewer_npk) AS reviewer_name,c.reviewer_comment,c.admin_comment,
+          c.reviewed_at,c.published_at,c.thumbnail_path,c.status,c.assigned_trainer_npk,COALESCE(trainer.fullname, c.assigned_trainer_name, c.assigned_trainer_npk) AS assigned_trainer_name,
           ISNULL(sc.session_count, 0) AS session_count,
           ISNULL(mc.material_count, 0) AS material_count,
           ISNULL(tc.target_student_count, 0) AS target_student_count

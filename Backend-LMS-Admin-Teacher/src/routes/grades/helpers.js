@@ -147,9 +147,9 @@ async function notifyStudentGradePublished({ studentPool, studentNpk, courseTitl
     FROM course_quiz_attempts a
     JOIN course_quizzes q ON q.quiz_id = a.quiz_id
     JOIN courses c ON c.course_id = q.course_id
-    JOIN student_accounts s ON s.student_id = a.student_id
+    LEFT JOIN student_accounts s ON s.student_id = a.student_id
     LEFT JOIN course_sessions cs ON cs.course_id = q.course_id AND (cs.source_session_id = q.session_id OR cs.session_id = q.session_id)
-    WHERE s.npk = ? AND c.course_code = ? AND COALESCE(a.score_released, 0) = 1
+    WHERE COALESCE(s.npk, a.student_npk) = ? AND c.course_code = ? AND COALESCE(a.score_released, 0) = 1
     ORDER BY FIELD(COALESCE(cs.session_category, IF(q.quiz_type='post_test','posttest','modul')), 'pretest', 'modul', 'module', 'posttest'), a.attempt_id ASC
   `, [studentNpk, courseCode]);
 
