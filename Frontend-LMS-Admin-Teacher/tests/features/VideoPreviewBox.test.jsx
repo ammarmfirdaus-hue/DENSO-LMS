@@ -251,6 +251,8 @@ describe('alert utils, media previews, and edge cases', () => {
       </MemoryRouter>
     );
 
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tampilkan Isi' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan Isi' }));
     await waitFor(() => expect(screen.getByText('Berhasil terbit')).toBeTruthy());
     fireEvent.click(screen.getByTitle('Muat ulang data halaman ini'));
     await waitFor(() => expect(screen.getByText('Berhasil terbit')).toBeTruthy());

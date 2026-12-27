@@ -145,10 +145,10 @@ $active_tab = 'riwayat'; ?>
             <button
                 type="button"
                 id="riwayatCoursesToggle"
-                aria-expanded="true"
+                aria-expanded="false"
                 class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] px-3 text-xs font-semibold text-[#25292e] dark:text-[#ededed] transition hover:border-[#d71920]">
-                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_less</span>
-                <span>Sembunyikan Isi</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_more</span>
+                <span>Tampilkan Isi</span>
             </button>
         </section>
 
@@ -201,10 +201,10 @@ $active_tab = 'riwayat'; ?>
                     <button
                         type="button"
                         id="riwayatCertsToggle"
-                        aria-expanded="true"
+                        aria-expanded="false"
                         class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] px-3 text-xs font-semibold text-[#25292e] dark:text-[#ededed] transition hover:border-[#d71920]">
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_less</span>
-                        <span>Sembunyikan Isi</span>
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_more</span>
+                        <span>Tampilkan Isi</span>
                     </button>
                 </div>
             </div>
@@ -353,8 +353,8 @@ $active_tab = 'riwayat'; ?>
                 const cards = Array.from(document.querySelectorAll(cardSelector));
                 if (!bulkBtn && !cards.length) return;
 
-                let defaultHidden = false;
-                try { defaultHidden = localStorage.getItem(storageKey) === 'true'; } catch {}
+                let defaultHidden = true;
+                try { defaultHidden = localStorage.getItem(storageKey) !== 'false'; } catch {}
 
                 function setCardHidden(card, hidden) {
                     card.querySelectorAll('[data-card-middle="true"]').forEach((el) => {
@@ -382,11 +382,16 @@ $active_tab = 'riwayat'; ?>
 
                 cards.forEach((card) => {
                     const cardBtn = card.querySelector('[data-card-toggle-btn="true"]');
-                    cardBtn?.addEventListener('click', (event) => {
+                    const toggleCard = (event) => {
                         event.preventDefault();
                         event.stopPropagation();
                         const nextHidden = card.dataset.contentHidden !== 'true';
                         setCardHidden(card, nextHidden);
+                    };
+                    cardBtn?.addEventListener('click', toggleCard);
+                    card.addEventListener('click', (event) => {
+                        if (event.target?.closest?.('a, button')) return;
+                        toggleCard(event);
                     });
                     setCardHidden(card, defaultHidden);
                 });

@@ -60,7 +60,7 @@ describe('SwipeToDeleteRow and Hide/Show for Activity & Notifications', () => {
     expect(onDelete).toHaveBeenCalledTimes(2);
   });
 
-  test('ActivityPage hides/shows middle content while keeping titles visible and supports row deletion', async () => {
+  test('ActivityPage starts collapsed by default, expands clicked row inline, supports bulk toggle & row delete', async () => {
     mockApi.mockImplementation(async (url, opts) => {
       if (opts?.method === 'DELETE') return { deleted: true };
       return {
@@ -98,25 +98,27 @@ describe('SwipeToDeleteRow and Hide/Show for Activity & Notifications', () => {
       </MemoryRouter>
     );
 
-    await screen.findByText('Membuat course TST-QC-99 (draft)');
-
-    // Global "Sembunyikan Isi" hides middle content across all rows while keeping header titles visible
-    fireEvent.click(screen.getByRole('button', { name: 'Sembunyikan Isi' }));
-    expect(localStorage.getItem('dls_activity_content_hidden')).toBe('true');
-    expect(screen.getByText('Course Dibuat')).toBeTruthy();
+    // Starts collapsed showing only titles (middle bodies hidden)
+    await screen.findByText('Course Dibuat');
     expect(screen.getByText('Antrean #18')).toBeTruthy();
     expect(screen.queryByText('Membuat course TST-QC-99 (draft)')).toBeNull();
     expect(screen.queryByText('Antrean #18 (Kelola Pengguna) selesai')).toBeNull();
 
-    // Per-row toggle reveals only that single row's middle content
-    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan isi employee-55' }));
+    // Clicking the first collapsed row expands ONLY that clicked item's middle content
+    fireEvent.click(screen.getByText('Course Dibuat'));
     expect(screen.getByText('Membuat course TST-QC-99 (draft)')).toBeTruthy();
     expect(screen.queryByText('Antrean #18 (Kelola Pengguna) selesai')).toBeNull();
 
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    // Bulk "Tampilkan Isi" reveals all rows and persists preference
     fireEvent.click(screen.getByRole('button', { name: 'Tampilkan Isi' }));
     expect(localStorage.getItem('dls_activity_content_hidden')).toBe('false');
     await screen.findByText('Antrean #18 (Kelola Pengguna) selesai');
+
+    // Bulk "Sembunyikan Isi" collapses all rows back to title-only
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fireEvent.click(screen.getByRole('button', { name: 'Sembunyikan Isi' }));
+    expect(localStorage.getItem('dls_activity_content_hidden')).toBe('true');
+    expect(screen.queryByText('Membuat course TST-QC-99 (draft)')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Hapus log employee-55' }));
     await waitFor(() => {

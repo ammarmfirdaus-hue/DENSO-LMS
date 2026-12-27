@@ -27,7 +27,7 @@ export default function ActivityPage() {
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [contentHiddenByDefault, setContentHiddenByDefault] = useState(() => {
-    try { return localStorage.getItem(ACTIVITY_CONTENT_HIDDEN_KEY) === 'true'; } catch { return false; }
+    try { return localStorage.getItem(ACTIVITY_CONTENT_HIDDEN_KEY) !== 'false'; } catch { return true; }
   });
   const [toggledContentIds, setToggledContentIds] = useState(() => new Set());
   const [search, setSearch] = useState('');

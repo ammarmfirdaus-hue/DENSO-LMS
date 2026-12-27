@@ -280,6 +280,8 @@ describe('feature pages and modals', () => {
 
     cleanup();
     renderWithOutlet(<ActivityPage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tampilkan Isi' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan Isi' }));
     await waitFor(() => expect(screen.getByText('Admin login')).toBeTruthy());
 
     cleanup();

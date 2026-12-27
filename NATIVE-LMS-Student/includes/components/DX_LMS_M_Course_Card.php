@@ -23,12 +23,12 @@ $cFilters = is_array($c['filters'] ?? null) ? $c['filters'] : [];
 $cThumb = (string) ($c['thumbnail'] ?? '');
 $isNewCourse = ($cardContext !== 'riwayat') && $hasAccess && ($cStatus === 'belum_dimulai') && empty($c['opened_at']);
 ?>
-<article class="course-card flex h-full flex-col overflow-hidden rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] transition hover:border-[#cfd5dc] hover:shadow-sm"
+<article class="course-card flex h-full flex-col overflow-hidden rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] transition hover:border-[#cfd5dc] hover:shadow-sm<?= $cardContext === 'riwayat' ? ' cursor-pointer' : '' ?>"
          <?= $cardContext === 'riwayat' ? 'data-riwayat-course-card="true"' : '' ?>
          data-course-status="<?= e($cStatus) ?>"
          data-filters="<?= htmlspecialchars(json_encode($cFilters, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>">
 
-    <div <?= $cardContext === 'riwayat' ? 'data-card-middle="true"' : '' ?> class="relative aspect-video bg-[#173e67] overflow-hidden">
+    <div <?= $cardContext === 'riwayat' ? 'data-card-middle="true"' : '' ?> class="relative aspect-video bg-[#173e67] overflow-hidden<?= $cardContext === 'riwayat' ? ' hidden' : '' ?>">
         <?php if ($cThumb !== '') : ?>
             <img src="<?= e($cThumb) ?>" alt="<?= e($cTitle) ?>" width="640" height="360" loading="lazy" decoding="async"
                  class="h-full w-full object-cover"
@@ -59,20 +59,20 @@ $isNewCourse = ($cardContext !== 'riwayat') && $hasAccess && ($cStatus === 'belu
                 <button type="button"
                         data-card-toggle-btn="true"
                         data-dls-action-ignore="true"
-                        aria-expanded="true"
-                        title="Sembunyikan isi konten"
-                        aria-label="Sembunyikan isi course <?= e($cTitle) ?>"
+                        aria-expanded="false"
+                        title="Tampilkan isi konten"
+                        aria-label="Tampilkan isi course <?= e($cTitle) ?>"
                         class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-[#f8f7f5] dark:bg-[#242424] text-[#666d75] dark:text-[#b8b8b8] transition hover:border-[#d71920] hover:text-[#d71920]">
-                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_less</span>
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
                 </button>
                 <?php endif; ?>
             </div>
-            <p data-no-i18n="true" <?= $cardContext === 'riwayat' ? 'data-card-middle="true"' : '' ?> class="line-clamp-2 text-[12.5px] leading-relaxed text-[#666d75] dark:text-slate-400"><?= e($cDesc) ?></p>
+            <p data-no-i18n="true" <?= $cardContext === 'riwayat' ? 'data-card-middle="true"' : '' ?> class="line-clamp-2 text-[12.5px] leading-relaxed text-[#666d75] dark:text-slate-400<?= $cardContext === 'riwayat' ? ' hidden' : '' ?>"><?= e($cDesc) ?></p>
         </div>
 
         <div class="mt-auto space-y-3 pt-2">
             <?php if (!($cardContext === 'catalog' && !$hasAccess)) : ?>
-            <div class="space-y-1.5" <?= $cardContext === 'riwayat' ? 'data-card-middle="true"' : '' ?>>
+            <div class="space-y-1.5<?= $cardContext === 'riwayat' ? ' hidden' : '' ?>" <?= $cardContext === 'riwayat' ? 'data-card-middle="true"' : '' ?>>
                 <div class="flex items-center justify-between text-xs text-[#666d75] dark:text-slate-400">
                     <span class="tabular-nums"><?= $cDoneModules ?>/<?= $cModulesCount ?> modul</span>
                     <span class="font-semibold tabular-nums <?= $cStatus === 'selesai' ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#25292e] dark:text-slate-200' ?>"><?= $cProgress ?>%</span>

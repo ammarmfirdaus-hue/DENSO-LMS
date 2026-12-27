@@ -1,10 +1,10 @@
-import { AlertCircle, ChevronDown, ChevronUp, Clock, Trash2 } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronUp, Clock, Eye, Trash2 } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
 import StatusBadge from '../../../components/StatusBadge';
 import { formatActivityDate, formatActivityTypeLabel, getActivityIcon } from './utils';
 
-// Activity feed item row showing header bar always and collapsible middle description/operator body.
+// Activity feed item row showing header bar always and click-to-toggle middle description/operator body.
 export function ActivityFeedRow({ item, onSelect, onDelete, isContentHidden = false, onToggleContent }) {
   const isJob = item.activity_source === 'job' || Boolean(item.job_id);
   const isFailed = item.item_status === 'failed' || String(item.activity_type).toLowerCase().includes('gagal');
@@ -12,17 +12,22 @@ export function ActivityFeedRow({ item, onSelect, onDelete, isContentHidden = fa
   const isStopped = item.item_status === 'stopped';
   const IconComp = getActivityIcon(item.activity_type, item.activity_source, item.item_status);
   const canToggle = typeof onToggleContent === 'function';
+  const handleRowActivate = () => {
+    if (canToggle) onToggleContent(item);
+    else onSelect(item);
+  };
 
   return (
     <div
-      onClick={() => onSelect(item)}
-      title="Klik untuk melihat detail aktivitas"
+      onClick={handleRowActivate}
+      title={canToggle ? (isContentHidden ? 'Klik untuk menampilkan isi log' : 'Klik untuk menyembunyikan isi log') : 'Klik untuk melihat detail aktivitas'}
       tabIndex={0}
       role="button"
+      aria-expanded={canToggle ? !isContentHidden : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onSelect(item);
+          handleRowActivate();
         }
       }}
       className={`flex cursor-pointer gap-4 px-5 ${isContentHidden ? 'py-3.5 items-center' : 'py-5'} transition hover:bg-surface-low/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-[#242424]/40 ${
@@ -74,19 +79,33 @@ export function ActivityFeedRow({ item, onSelect, onDelete, isContentHidden = fa
               {formatActivityDate(item.created_at)}
             </p>
             {canToggle && (
-              <button
-                type="button"
-                aria-expanded={!isContentHidden}
-                title={isContentHidden ? 'Tampilkan isi konten' : 'Sembunyikan isi konten'}
-                aria-label={`${isContentHidden ? 'Tampilkan isi' : 'Sembunyikan isi'} ${item.activity_id || ''}`.trim()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleContent(item);
-                }}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md border border-outline/40 text-muted transition hover:border-outline hover:bg-surface-low hover:text-on-surface dark:border-[#3f3f3f] dark:hover:bg-[#242424] dark:hover:text-[#ededed]"
-              >
-                {isContentHidden ? <ChevronDown className="size-3.5" aria-hidden="true" /> : <ChevronUp className="size-3.5" aria-hidden="true" />}
-              </button>
+              <>
+                <button
+                  type="button"
+                  title="Lihat detail modal"
+                  aria-label={`Detail log ${item.activity_id || ''}`.trim()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(item);
+                  }}
+                  className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md border border-outline/40 text-muted transition hover:border-outline hover:bg-surface-low hover:text-on-surface dark:border-[#3f3f3f] dark:hover:bg-[#242424] dark:hover:text-[#ededed]"
+                >
+                  <Eye className="size-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={!isContentHidden}
+                  title={isContentHidden ? 'Tampilkan isi konten' : 'Sembunyikan isi konten'}
+                  aria-label={`${isContentHidden ? 'Tampilkan isi' : 'Sembunyikan isi'} ${item.activity_id || ''}`.trim()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleContent(item);
+                  }}
+                  className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md border border-outline/40 text-muted transition hover:border-outline hover:bg-surface-low hover:text-on-surface dark:border-[#3f3f3f] dark:hover:bg-[#242424] dark:hover:text-[#ededed]"
+                >
+                  {isContentHidden ? <ChevronDown className="size-3.5" aria-hidden="true" /> : <ChevronUp className="size-3.5" aria-hidden="true" />}
+                </button>
+              </>
             )}
             {typeof onDelete === 'function' && (
               <button
