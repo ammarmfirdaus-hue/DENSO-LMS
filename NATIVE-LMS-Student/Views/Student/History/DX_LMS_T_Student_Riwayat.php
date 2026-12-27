@@ -136,22 +136,6 @@ $active_tab = 'riwayat'; ?>
             <?php endfor; ?>
         </section>
 
-        <!-- Course History Header & Hide/Show Content Control -->
-        <section class="px-container-margin flex flex-wrap items-center justify-between gap-2 pt-2">
-            <div>
-                <h2 class="text-[17px] font-bold text-[#181824] dark:text-white">Riwayat Course Selesai</h2>
-                <p class="text-[12px] text-[#64748B] dark:text-slate-400">Daftar pelatihan yang telah Anda selesaikan beserta status nilai.</p>
-            </div>
-            <button
-                type="button"
-                id="riwayatCoursesToggle"
-                aria-expanded="false"
-                class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] px-3 text-xs font-semibold text-[#25292e] dark:text-[#ededed] transition hover:border-[#d71920]">
-                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_more</span>
-                <span>Tampilkan Isi</span>
-            </button>
-        </section>
-
         <!-- Course List -->
         <section id="course-results" data-dls-content-target class="px-container-margin grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-2">
             <?php
@@ -176,7 +160,7 @@ $active_tab = 'riwayat'; ?>
         </section>
 
         <!-- Pagination Controls -->
-        <div id="riwayatPaginationWrap" data-dls-content-target>
+        <div data-dls-content-target>
             <?php include APP_ROOT . '/includes/components/DX_LMS_M_Pagination.php'; ?>
         </div>
 
@@ -194,31 +178,16 @@ $active_tab = 'riwayat'; ?>
                         Dokumen penghargaan yang diterbitkan untuk course yang telah Anda selesaikan 100%.
                     </p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center rounded-full border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-3 py-1 text-xs font-semibold tabular-nums text-[#25292e] dark:text-[#ededed]">
-                        <?= count($certificates) ?> Dokumen
-                    </span>
-                    <button
-                        type="button"
-                        id="riwayatCertsToggle"
-                        aria-expanded="false"
-                        class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] px-3 text-xs font-semibold text-[#25292e] dark:text-[#ededed] transition hover:border-[#d71920]">
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_more</span>
-                        <span>Tampilkan Isi</span>
-                    </button>
-                </div>
+                <span class="inline-flex items-center rounded-full border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-3 py-1 text-xs font-semibold tabular-nums text-[#25292e] dark:text-[#ededed]">
+                    <?= count($certificates) ?> Dokumen
+                </span>
             </div>
 
-            <div id="riwayatCertsBody">
             <?php if (!empty($certificates)) : ?>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <?php
-                $riwayatCertsCollapsible = true;
-                foreach ($certificates as $cert) :
+                <?php foreach ($certificates as $cert) :
                     include APP_ROOT . '/includes/components/DX_LMS_M_Certificate_Card.php';
-                endforeach;
-                unset($riwayatCertsCollapsible);
-                ?>
+                endforeach; ?>
             </div>
             <?php else : ?>
             <div class="rounded-xl border border-dashed border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] p-8 text-center">
@@ -235,7 +204,6 @@ $active_tab = 'riwayat'; ?>
                 </p>
             </div>
             <?php endif; ?>
-            </div>
         </section>
     </main>
     <!-- BottomNavBar Shared Component -->
@@ -347,66 +315,6 @@ $active_tab = 'riwayat'; ?>
 
             /** Fase pengerjaan susunan gambar, kerangka utama pada halaman pertama kali dimuat. */
             updateUI();
-
-            function bindCardsContentToggle(toggleBtnId, cardSelector, storageKey) {
-                const bulkBtn = document.getElementById(toggleBtnId);
-                const cards = Array.from(document.querySelectorAll(cardSelector));
-                if (!bulkBtn && !cards.length) return;
-
-                let defaultHidden = true;
-                try { defaultHidden = localStorage.getItem(storageKey) !== 'false'; } catch {}
-
-                function setCardHidden(card, hidden) {
-                    card.querySelectorAll('[data-card-middle="true"]').forEach((el) => {
-                        el.classList.toggle('hidden', hidden);
-                    });
-                    const cardBtn = card.querySelector('[data-card-toggle-btn="true"]');
-                    if (cardBtn) {
-                        cardBtn.setAttribute('aria-expanded', String(!hidden));
-                        cardBtn.setAttribute('title', hidden ? 'Tampilkan isi konten' : 'Sembunyikan isi konten');
-                        const ico = cardBtn.querySelector('.material-symbols-outlined');
-                        if (ico) ico.textContent = hidden ? 'expand_more' : 'expand_less';
-                    }
-                    card.dataset.contentHidden = hidden ? 'true' : 'false';
-                }
-
-                function updateBulkButton(hidden) {
-                    if (!bulkBtn) return;
-                    bulkBtn.disabled = cards.length === 0;
-                    bulkBtn.setAttribute('aria-expanded', String(!hidden));
-                    const ico = bulkBtn.querySelector('.material-symbols-outlined');
-                    const lbl = bulkBtn.querySelector('span:last-child');
-                    if (ico) ico.textContent = hidden ? 'unfold_more' : 'unfold_less';
-                    if (lbl) lbl.textContent = hidden ? 'Tampilkan Isi' : 'Sembunyikan Isi';
-                }
-
-                cards.forEach((card) => {
-                    const cardBtn = card.querySelector('[data-card-toggle-btn="true"]');
-                    const toggleCard = (event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        const nextHidden = card.dataset.contentHidden !== 'true';
-                        setCardHidden(card, nextHidden);
-                    };
-                    cardBtn?.addEventListener('click', toggleCard);
-                    card.addEventListener('click', (event) => {
-                        if (event.target?.closest?.('a, button')) return;
-                        toggleCard(event);
-                    });
-                    setCardHidden(card, defaultHidden);
-                });
-
-                bulkBtn?.addEventListener('click', () => {
-                    defaultHidden = !defaultHidden;
-                    try { localStorage.setItem(storageKey, String(defaultHidden)); } catch {}
-                    cards.forEach((card) => setCardHidden(card, defaultHidden));
-                    updateBulkButton(defaultHidden);
-                });
-                updateBulkButton(defaultHidden);
-            }
-
-            bindCardsContentToggle('riwayatCoursesToggle', '[data-riwayat-course-card="true"]', 'dls_student_riwayat_courses_hidden');
-            bindCardsContentToggle('riwayatCertsToggle', '[data-riwayat-cert-card="true"]', 'dls_student_riwayat_certs_hidden');
         });
     </script>
 

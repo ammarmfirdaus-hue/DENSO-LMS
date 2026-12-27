@@ -42,15 +42,13 @@ $certCourse = trim((string) ($cert['course_title'] ?? ''));
 $certIssuer = trim((string) ($cert['issued_by_name'] ?? 'Teacher / Admin'));
 $certFilename = trim((string) ($cert['original_filename'] ?? 'dokumen'));
 $certDesc = trim((string) ($cert['description'] ?? ''));
-$certCollapsible = !empty($riwayatCertsCollapsible);
 ?>
-<article class="flex flex-col overflow-hidden rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] transition-colors hover:border-[#d71920]/40 dark:hover:border-red-500/40<?= $certCollapsible ? ' cursor-pointer' : '' ?>" <?= $certCollapsible ? 'data-riwayat-cert-card="true"' : '' ?>>
+<article class="flex flex-col overflow-hidden rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] transition-colors hover:border-[#d71920]/40 dark:hover:border-red-500/40">
     <!-- Thumbnail / File Preview Area -->
     <a href="<?= e($certFileUrl) ?>"
        target="_blank"
        rel="noopener noreferrer"
-       <?= $certCollapsible ? 'data-card-middle="true"' : '' ?>
-       class="relative flex h-36 w-full items-center justify-center overflow-hidden border-b border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212]<?= $certCollapsible ? ' hidden' : '' ?>">
+       class="relative flex h-36 w-full items-center justify-center overflow-hidden border-b border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212]">
         <?php if ($certIsImg && $certId > 0) : ?>
         <img src="<?= e($certFileUrl) ?>"
              alt="<?= e($certTitle) ?>"
@@ -81,24 +79,10 @@ $certCollapsible = !empty($riwayatCertsCollapsible);
             </span>
         </div>
 
-        <div class="mt-2.5 flex items-start justify-between gap-2">
-            <h3 class="min-w-0 flex-1 line-clamp-2 text-[15px] font-bold leading-snug text-[#25292e] dark:text-[#ededed]" data-no-i18n="true">
-                <?= e($certTitle) ?>
-            </h3>
-            <?php if ($certCollapsible) : ?>
-            <button type="button"
-                    data-card-toggle-btn="true"
-                    data-dls-action-ignore="true"
-                    aria-expanded="false"
-                    title="Tampilkan isi konten"
-                    aria-label="Tampilkan isi sertifikat <?= e($certTitle) ?>"
-                    class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-[#f8f7f5] dark:bg-[#242424] text-[#666d75] dark:text-[#b8b8b8] transition hover:border-[#d71920] hover:text-[#d71920]">
-                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
-            </button>
-            <?php endif; ?>
-        </div>
+        <h3 class="mt-2.5 line-clamp-2 text-[15px] font-bold leading-snug text-[#25292e] dark:text-[#ededed]" data-no-i18n="true">
+            <?= e($certTitle) ?>
+        </h3>
 
-        <div <?= $certCollapsible ? 'data-card-middle="true" class="hidden"' : '' ?>>
         <?php if ($certCourse !== '') : ?>
         <p class="mt-1 truncate text-xs font-medium text-[#475569] dark:text-[#b8b8b8]" data-no-i18n="true">
             <?= e($certCourse) ?>
@@ -130,7 +114,6 @@ $certCollapsible = !empty($riwayatCertsCollapsible);
             <?= e($certDesc) ?>
         </p>
         <?php endif; ?>
-        </div>
 
         <!-- Actions -->
         <div class="mt-auto grid grid-cols-2 gap-2 pt-4">
