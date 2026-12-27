@@ -60,17 +60,32 @@ describe('SwipeToDeleteRow and Hide/Show for Activity & Notifications', () => {
     expect(onDelete).toHaveBeenCalledTimes(2);
   });
 
-  test('ActivityPage supports hide/show toggle persisted in localStorage and admin row deletion', async () => {
+  test('ActivityPage hides/shows middle content while keeping titles visible and supports row deletion', async () => {
     mockApi.mockImplementation(async (url, opts) => {
       if (opts?.method === 'DELETE') return { deleted: true };
       return {
         activities: [
           {
             activity_id: 'employee-55',
-            activity_type: 'login',
-            description: 'Admin login berhasil',
-            actor_name: 'Raka',
+            activity_type: 'course_created',
+            description: 'Membuat course TST-QC-99 (draft)',
+            actor_name: 'Hendra Wijaya',
             actor_role: 'admin',
+            employee_npk: '100001',
+            created_at: new Date().toISOString(),
+          },
+          {
+            activity_id: 'job-event-77',
+            activity_source: 'job',
+            job_id: 18,
+            item_label: 'LOAD-1998',
+            item_status: 'completed',
+            activity_type: 'Job Berhasil',
+            description: 'Antrean #18 (Kelola Pengguna) selesai',
+            message: 'Akun dihapus permanen',
+            actor_name: 'Hendra Wijaya',
+            actor_role: 'admin',
+            employee_npk: '100001',
             created_at: new Date().toISOString(),
           },
         ],
@@ -83,17 +98,25 @@ describe('SwipeToDeleteRow and Hide/Show for Activity & Notifications', () => {
       </MemoryRouter>
     );
 
-    await screen.findByText('Admin login berhasil');
+    await screen.findByText('Membuat course TST-QC-99 (draft)');
 
-    const toggleBtn = screen.getByRole('button', { name: /Sembunyikan List/i });
-    fireEvent.click(toggleBtn);
-    expect(localStorage.getItem('dls_activity_list_hidden')).toBe('true');
-    expect(screen.getByText('Daftar Log Aktivitas Disembunyikan')).toBeTruthy();
+    // Global "Sembunyikan Isi" hides middle content across all rows while keeping header titles visible
+    fireEvent.click(screen.getByRole('button', { name: 'Sembunyikan Isi' }));
+    expect(localStorage.getItem('dls_activity_content_hidden')).toBe('true');
+    expect(screen.getByText('Course Dibuat')).toBeTruthy();
+    expect(screen.getByText('Antrean #18')).toBeTruthy();
+    expect(screen.queryByText('Membuat course TST-QC-99 (draft)')).toBeNull();
+    expect(screen.queryByText('Antrean #18 (Kelola Pengguna) selesai')).toBeNull();
+
+    // Per-row toggle reveals only that single row's middle content
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan isi employee-55' }));
+    expect(screen.getByText('Membuat course TST-QC-99 (draft)')).toBeTruthy();
+    expect(screen.queryByText('Antrean #18 (Kelola Pengguna) selesai')).toBeNull();
 
     await new Promise((resolve) => setTimeout(resolve, 350));
-    fireEvent.click(screen.getByRole('button', { name: /Tampilkan List/i }));
-    expect(localStorage.getItem('dls_activity_list_hidden')).toBe('false');
-    await screen.findByText('Admin login berhasil');
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan Isi' }));
+    expect(localStorage.getItem('dls_activity_content_hidden')).toBe('false');
+    await screen.findByText('Antrean #18 (Kelola Pengguna) selesai');
 
     fireEvent.click(screen.getByRole('button', { name: 'Hapus log employee-55' }));
     await waitFor(() => {
@@ -101,13 +124,13 @@ describe('SwipeToDeleteRow and Hide/Show for Activity & Notifications', () => {
     });
   });
 
-  test('NotificationsPage supports hide/show list toggle persisted in localStorage', async () => {
+  test('NotificationsPage expands and collapses notification body content via Buka Semua / Tutup Semua', async () => {
     mockApi.mockResolvedValue({
       notifications: [
         {
           notification_id: 91,
           title: 'Pengumuman Pelatihan',
-          message: 'Mulai besok pukul 08.00',
+          message: 'Mulai besok pukul 08.00 WIB di Ruang Auditorium',
           category: 'announcement',
           is_read: false,
           created_at: new Date().toISOString(),
@@ -123,8 +146,12 @@ describe('SwipeToDeleteRow and Hide/Show for Activity & Notifications', () => {
     );
 
     await screen.findByText('Pengumuman Pelatihan');
-    fireEvent.click(screen.getByRole('button', { name: /Sembunyikan List/i }));
-    expect(localStorage.getItem('dls_notif_list_hidden')).toBe('true');
-    expect(screen.getByText('Daftar Notifikasi Disembunyikan')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Buka Semua/i }));
+    expect(screen.getByText('Mulai besok pukul 08.00 WIB di Ruang Auditorium')).toBeTruthy();
+
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fireEvent.click(screen.getByRole('button', { name: /Tutup Semua/i }));
+    expect(screen.getByText('Pengumuman Pelatihan')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Buka Semua/i })).toBeTruthy();
   });
 });

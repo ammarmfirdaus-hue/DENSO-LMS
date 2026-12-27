@@ -19,11 +19,6 @@
   const markAll = document.getElementById('notificationMarkAll');
   const clearAll = document.getElementById('notificationClearAll');
   const toggleAllBtn = document.getElementById('notificationToggleAll');
-  const listToggleBtn = document.getElementById('notificationListToggle');
-  const hiddenNotice = document.getElementById('notificationHiddenNotice');
-  const NOTIF_LIST_HIDDEN_KEY = 'dls_student_notif_list_hidden';
-  let listHidden = false;
-  try { listHidden = localStorage.getItem(NOTIF_LIST_HIDDEN_KEY) === 'true'; } catch {}
   const pagContainer = document.getElementById('paginationContainer');
   const pageSizeSelect = document.getElementById('pageSizeSelect');
   const pageIndicator = document.getElementById('pageIndicator');
@@ -115,26 +110,16 @@
     }
 
     if (countLabel) {
-      const swipeHint = (!listHidden && shown.length) ? ' · Geser item ke kiri untuk menghapus' : '';
+      const swipeHint = shown.length ? ' · Geser item ke kiri untuk menghapus' : '';
       countLabel.textContent = result.length
         ? `Menampilkan ${start + 1}–${start + shown.length} dari ${result.length} notifikasi${swipeHint}`
         : `${notifications.length} notifikasi`;
     }
 
-    if (listToggleBtn) {
-      listToggleBtn.setAttribute('aria-expanded', String(!listHidden));
-      const ico = listToggleBtn.querySelector('.material-symbols-outlined');
-      const lbl = listToggleBtn.querySelector('span:last-child');
-      if (ico) ico.textContent = listHidden ? 'visibility' : 'visibility_off';
-      if (lbl) lbl.textContent = listHidden ? 'Tampilkan List' : 'Sembunyikan List';
-    }
-    list.classList.toggle('hidden', listHidden);
-    if (hiddenNotice) hiddenNotice.hidden = !listHidden;
-
     if (toggleAllBtn) {
       const shownKeys = shown.map(notifKey).filter(Boolean);
       const allOpen = shownKeys.length > 0 && shownKeys.every((k) => expandedIds.has(k));
-      toggleAllBtn.disabled = listHidden || shownKeys.length === 0;
+      toggleAllBtn.disabled = shownKeys.length === 0;
       const ico = toggleAllBtn.querySelector('.material-symbols-outlined');
       const lbl = toggleAllBtn.querySelector('span:last-child');
       if (ico) ico.textContent = allOpen ? 'unfold_less' : 'unfold_more';
@@ -142,7 +127,7 @@
     }
 
     if (pagContainer) {
-      if (!listHidden && result.length > pageSize) {
+      if (result.length > pageSize) {
         pagContainer.classList.remove('hidden');
         if (pageIndicator) pageIndicator.textContent = `Halaman ${currentPage} dari ${totalPages}`;
         if (prevPageBtn) prevPageBtn.disabled = currentPage === 1;
@@ -162,12 +147,6 @@
     if (markAll) markAll.disabled = busy || unread === 0;
     if (clearAll) clearAll.disabled = busy || allowedNotifs.length === 0;
   }
-
-  listToggleBtn?.addEventListener('click', () => {
-    listHidden = !listHidden;
-    try { localStorage.setItem(NOTIF_LIST_HIDDEN_KEY, String(listHidden)); } catch {}
-    render();
-  });
 
   toggleAllBtn?.addEventListener('click', () => {
     const result = filteredItems();

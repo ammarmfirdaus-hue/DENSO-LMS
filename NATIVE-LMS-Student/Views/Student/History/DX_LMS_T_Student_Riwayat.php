@@ -136,7 +136,7 @@ $active_tab = 'riwayat'; ?>
             <?php endfor; ?>
         </section>
 
-        <!-- Course History Header & Hide/Show Control -->
+        <!-- Course History Header & Hide/Show Content Control -->
         <section class="px-container-margin flex flex-wrap items-center justify-between gap-2 pt-2">
             <div>
                 <h2 class="text-[17px] font-bold text-[#181824] dark:text-white">Riwayat Course Selesai</h2>
@@ -147,18 +147,10 @@ $active_tab = 'riwayat'; ?>
                 id="riwayatCoursesToggle"
                 aria-expanded="true"
                 class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] px-3 text-xs font-semibold text-[#25292e] dark:text-[#ededed] transition hover:border-[#d71920]">
-                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility_off</span>
-                <span>Sembunyikan List</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_less</span>
+                <span>Sembunyikan Isi</span>
             </button>
         </section>
-
-        <div id="riwayatCoursesHiddenNotice" class="hidden px-container-margin pt-2">
-            <div class="rounded-2xl border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-6 py-8 text-center">
-                <span class="material-symbols-outlined mb-2 block text-[32px] text-[#666d75] dark:text-[#8f8f8f]" aria-hidden="true">visibility_off</span>
-                <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Daftar Riwayat Course Disembunyikan</p>
-                <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Klik tombol &quot;Tampilkan List&quot; untuk melihat kembali riwayat course Anda.</p>
-            </div>
-        </div>
 
         <!-- Course List -->
         <section id="course-results" data-dls-content-target class="px-container-margin grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-2">
@@ -211,24 +203,22 @@ $active_tab = 'riwayat'; ?>
                         id="riwayatCertsToggle"
                         aria-expanded="true"
                         class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] px-3 text-xs font-semibold text-[#25292e] dark:text-[#ededed] transition hover:border-[#d71920]">
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility_off</span>
-                        <span>Sembunyikan List</span>
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_less</span>
+                        <span>Sembunyikan Isi</span>
                     </button>
                 </div>
-            </div>
-
-            <div id="riwayatCertsHiddenNotice" class="hidden rounded-xl border border-dashed border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] p-7 text-center">
-                <span class="material-symbols-outlined mb-2 block text-[30px] text-[#666d75] dark:text-[#8f8f8f]" aria-hidden="true">visibility_off</span>
-                <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Daftar Sertifikat Disembunyikan</p>
-                <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Klik tombol &quot;Tampilkan List&quot; untuk melihat kembali daftar sertifikat Anda.</p>
             </div>
 
             <div id="riwayatCertsBody">
             <?php if (!empty($certificates)) : ?>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <?php foreach ($certificates as $cert) :
+                <?php
+                $riwayatCertsCollapsible = true;
+                foreach ($certificates as $cert) :
                     include APP_ROOT . '/includes/components/DX_LMS_M_Certificate_Card.php';
-                endforeach; ?>
+                endforeach;
+                unset($riwayatCertsCollapsible);
+                ?>
             </div>
             <?php else : ?>
             <div class="rounded-xl border border-dashed border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] p-8 text-center">
@@ -358,35 +348,60 @@ $active_tab = 'riwayat'; ?>
             /** Fase pengerjaan susunan gambar, kerangka utama pada halaman pertama kali dimuat. */
             updateUI();
 
-            function bindSectionToggle(btnId, bodyIds, noticeId, storageKey) {
-                const btn = document.getElementById(btnId);
-                const notice = document.getElementById(noticeId);
-                const targets = bodyIds.map((id) => document.getElementById(id)).filter(Boolean);
-                if (!btn || !targets.length) return;
+            function bindCardsContentToggle(toggleBtnId, cardSelector, storageKey) {
+                const bulkBtn = document.getElementById(toggleBtnId);
+                const cards = Array.from(document.querySelectorAll(cardSelector));
+                if (!bulkBtn && !cards.length) return;
 
-                let hidden = false;
-                try { hidden = localStorage.getItem(storageKey) === 'true'; } catch {}
+                let defaultHidden = false;
+                try { defaultHidden = localStorage.getItem(storageKey) === 'true'; } catch {}
 
-                function apply() {
-                    targets.forEach((el) => el.classList.toggle('hidden', hidden));
-                    if (notice) notice.classList.toggle('hidden', !hidden);
-                    btn.setAttribute('aria-expanded', String(!hidden));
-                    const ico = btn.querySelector('.material-symbols-outlined');
-                    const lbl = btn.querySelector('span:last-child');
-                    if (ico) ico.textContent = hidden ? 'visibility' : 'visibility_off';
-                    if (lbl) lbl.textContent = hidden ? 'Tampilkan List' : 'Sembunyikan List';
+                function setCardHidden(card, hidden) {
+                    card.querySelectorAll('[data-card-middle="true"]').forEach((el) => {
+                        el.classList.toggle('hidden', hidden);
+                    });
+                    const cardBtn = card.querySelector('[data-card-toggle-btn="true"]');
+                    if (cardBtn) {
+                        cardBtn.setAttribute('aria-expanded', String(!hidden));
+                        cardBtn.setAttribute('title', hidden ? 'Tampilkan isi konten' : 'Sembunyikan isi konten');
+                        const ico = cardBtn.querySelector('.material-symbols-outlined');
+                        if (ico) ico.textContent = hidden ? 'expand_more' : 'expand_less';
+                    }
+                    card.dataset.contentHidden = hidden ? 'true' : 'false';
                 }
 
-                btn.addEventListener('click', () => {
-                    hidden = !hidden;
-                    try { localStorage.setItem(storageKey, String(hidden)); } catch {}
-                    apply();
+                function updateBulkButton(hidden) {
+                    if (!bulkBtn) return;
+                    bulkBtn.disabled = cards.length === 0;
+                    bulkBtn.setAttribute('aria-expanded', String(!hidden));
+                    const ico = bulkBtn.querySelector('.material-symbols-outlined');
+                    const lbl = bulkBtn.querySelector('span:last-child');
+                    if (ico) ico.textContent = hidden ? 'unfold_more' : 'unfold_less';
+                    if (lbl) lbl.textContent = hidden ? 'Tampilkan Isi' : 'Sembunyikan Isi';
+                }
+
+                cards.forEach((card) => {
+                    const cardBtn = card.querySelector('[data-card-toggle-btn="true"]');
+                    cardBtn?.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const nextHidden = card.dataset.contentHidden !== 'true';
+                        setCardHidden(card, nextHidden);
+                    });
+                    setCardHidden(card, defaultHidden);
                 });
-                apply();
+
+                bulkBtn?.addEventListener('click', () => {
+                    defaultHidden = !defaultHidden;
+                    try { localStorage.setItem(storageKey, String(defaultHidden)); } catch {}
+                    cards.forEach((card) => setCardHidden(card, defaultHidden));
+                    updateBulkButton(defaultHidden);
+                });
+                updateBulkButton(defaultHidden);
             }
 
-            bindSectionToggle('riwayatCoursesToggle', ['course-results', 'riwayatPaginationWrap'], 'riwayatCoursesHiddenNotice', 'dls_student_riwayat_courses_hidden');
-            bindSectionToggle('riwayatCertsToggle', ['riwayatCertsBody'], 'riwayatCertsHiddenNotice', 'dls_student_riwayat_certs_hidden');
+            bindCardsContentToggle('riwayatCoursesToggle', '[data-riwayat-course-card="true"]', 'dls_student_riwayat_courses_hidden');
+            bindCardsContentToggle('riwayatCertsToggle', '[data-riwayat-cert-card="true"]', 'dls_student_riwayat_certs_hidden');
         });
     </script>
 

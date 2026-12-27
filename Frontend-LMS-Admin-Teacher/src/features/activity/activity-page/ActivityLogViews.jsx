@@ -1,16 +1,17 @@
-import { AlertCircle, Clock, Trash2 } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronUp, Clock, Trash2 } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
 import StatusBadge from '../../../components/StatusBadge';
 import { formatActivityDate, formatActivityTypeLabel, getActivityIcon } from './utils';
 
-// Activity feed item row showing status badge, job tag, timestamp, error details, and actor info.
-export function ActivityFeedRow({ item, onSelect, onDelete }) {
+// Activity feed item row showing header bar always and collapsible middle description/operator body.
+export function ActivityFeedRow({ item, onSelect, onDelete, isContentHidden = false, onToggleContent }) {
   const isJob = item.activity_source === 'job' || Boolean(item.job_id);
   const isFailed = item.item_status === 'failed' || String(item.activity_type).toLowerCase().includes('gagal');
   const isCompleted = item.item_status === 'completed' || String(item.activity_type).toLowerCase().includes('berhasil');
   const isStopped = item.item_status === 'stopped';
   const IconComp = getActivityIcon(item.activity_type, item.activity_source, item.item_status);
+  const canToggle = typeof onToggleContent === 'function';
 
   return (
     <div
@@ -24,11 +25,11 @@ export function ActivityFeedRow({ item, onSelect, onDelete }) {
           onSelect(item);
         }
       }}
-      className={`flex cursor-pointer gap-4 p-5 transition hover:bg-surface-low/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-[#242424]/40 ${
+      className={`flex cursor-pointer gap-4 px-5 ${isContentHidden ? 'py-3.5 items-center' : 'py-5'} transition hover:bg-surface-low/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-[#242424]/40 ${
         isFailed ? 'bg-red-50/30 dark:bg-red-950/15' : ''
       }`}
     >
-      <span className="mt-1 flex shrink-0 items-center justify-center">
+      <span className={`${isContentHidden ? '' : 'mt-1 '}flex shrink-0 items-center justify-center`}>
         <IconComp
           className={`size-6 shrink-0 ${
             isFailed
@@ -42,7 +43,7 @@ export function ActivityFeedRow({ item, onSelect, onDelete }) {
         />
       </span>
 
-      <div className="min-w-0 flex-1 space-y-2">
+      <div className={`min-w-0 flex-1 ${isContentHidden ? '' : 'space-y-2'}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {isJob && (
@@ -67,11 +68,26 @@ export function ActivityFeedRow({ item, onSelect, onDelete }) {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <p className="flex items-center gap-1.5 text-xs text-muted">
               <Clock className="size-3.5" />
               {formatActivityDate(item.created_at)}
             </p>
+            {canToggle && (
+              <button
+                type="button"
+                aria-expanded={!isContentHidden}
+                title={isContentHidden ? 'Tampilkan isi konten' : 'Sembunyikan isi konten'}
+                aria-label={`${isContentHidden ? 'Tampilkan isi' : 'Sembunyikan isi'} ${item.activity_id || ''}`.trim()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleContent(item);
+                }}
+                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md border border-outline/40 text-muted transition hover:border-outline hover:bg-surface-low hover:text-on-surface dark:border-[#3f3f3f] dark:hover:bg-[#242424] dark:hover:text-[#ededed]"
+              >
+                {isContentHidden ? <ChevronDown className="size-3.5" aria-hidden="true" /> : <ChevronUp className="size-3.5" aria-hidden="true" />}
+              </button>
+            )}
             {typeof onDelete === 'function' && (
               <button
                 type="button"
@@ -89,38 +105,42 @@ export function ActivityFeedRow({ item, onSelect, onDelete }) {
           </div>
         </div>
 
-        <p className="break-words text-sm font-semibold leading-relaxed text-on-surface">{item.description || 'Aktivitas tercatat'}</p>
+        {!isContentHidden && (
+          <div className="space-y-2" data-activity-body="true">
+            <p className="break-words text-sm font-semibold leading-relaxed text-on-surface">{item.description || 'Aktivitas tercatat'}</p>
 
-        {isJob && item.message && (
-          <div
-            className={`rounded-lg p-3 font-mono text-xs leading-relaxed ${
-              isFailed
-                ? 'border border-red-200 bg-red-50/90 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200'
-                : 'border border-outline/40 bg-surface-low/80 text-on-surface-variant dark:border-[#3f3f3f] dark:bg-[#242424]/80 dark:text-[#b8b8b8]'
-            }`}
-          >
-            <div className="mb-1 flex items-center gap-1.5 font-bold">
-              <AlertCircle className="size-3.5" />
-              <span>{isFailed ? 'Keterangan Kendala / Alasan Gagal:' : 'Keterangan Proses:'}</span>
+            {isJob && item.message && (
+              <div
+                className={`rounded-lg p-3 font-mono text-xs leading-relaxed ${
+                  isFailed
+                    ? 'border border-red-200 bg-red-50/90 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200'
+                    : 'border border-outline/40 bg-surface-low/80 text-on-surface-variant dark:border-[#3f3f3f] dark:bg-[#242424]/80 dark:text-[#b8b8b8]'
+                }`}
+              >
+                <div className="mb-1 flex items-center gap-1.5 font-bold">
+                  <AlertCircle className="size-3.5" />
+                  <span>{isFailed ? 'Keterangan Kendala / Alasan Gagal:' : 'Keterangan Proses:'}</span>
+                </div>
+                <p className="whitespace-pre-wrap break-words">{item.message}</p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-2 pt-0.5 text-xs text-muted">
+              {item.actor_name && (
+                <span>
+                  Operator: <span className="font-semibold text-on-surface">{item.actor_name}</span>{' '}
+                  <span className="capitalize">({item.actor_role || (item.activity_source === 'student' ? 'student' : 'akun')})</span>
+                </span>
+              )}
+              {item.employee_npk && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono">NPK: {item.employee_npk}</span>
+                </>
+              )}
             </div>
-            <p className="whitespace-pre-wrap break-words">{item.message}</p>
           </div>
         )}
-
-        <div className="flex flex-wrap items-center gap-x-2 pt-0.5 text-xs text-muted">
-          {item.actor_name && (
-            <span>
-              Operator: <span className="font-semibold text-on-surface">{item.actor_name}</span>{' '}
-              <span className="capitalize">({item.actor_role || (item.activity_source === 'student' ? 'student' : 'akun')})</span>
-            </span>
-          )}
-          {item.employee_npk && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono">NPK: {item.employee_npk}</span>
-            </>
-          )}
-        </div>
       </div>
     </div>
   );
