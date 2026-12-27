@@ -38,20 +38,7 @@ function loadCourseSessionQuizzes(int $courseId, int $studentId): array
           WHERE q.course_id=:course_id AND q.session_id > 0 AND q.status <> 'inactive'");
         $sqQuery->execute(['student_id' => $studentId, 'course_id' => $courseId]);
         foreach ($sqQuery->fetchAll() as $sqRow) {
-            $sqReleased = $sqRow['attempt_id'] !== null && (int) ($sqRow['score_released'] ?? 0) === 1;
-            $sessionQuizzesByKey[(string) $sqRow['session_id']] = [
-                'quiz_id' => (int) $sqRow['quiz_id'],
-                'title' => (string) $sqRow['title'],
-                'description' => (string) ($sqRow['description'] ?? ''),
-                'passing_score' => (float) ($sqRow['passing_score'] ?? 75),
-                'max_tab_violations' => (int) ($sqRow['max_tab_violations'] ?? 3),
-                'question_count' => (int) ($sqRow['question_count'] ?? 0),
-                'attempt_id' => $sqRow['attempt_id'] !== null ? (int) $sqRow['attempt_id'] : null,
-                'score_released' => $sqReleased,
-                'score' => $sqReleased && $sqRow['score'] !== null ? (float) $sqRow['score'] : null,
-                'submitted_at' => $sqRow['submitted_at'] ?? null,
-                'status' => $sqRow['attempt_id'] !== null ? 'selesai' : 'terkunci',
-            ];
+            $sessionQuizzesByKey[(string) $sqRow['session_id']] = formatSessionQuizEntry($sqRow);
         }
     } catch (Throwable $e) {
         // Ignore if schema differs

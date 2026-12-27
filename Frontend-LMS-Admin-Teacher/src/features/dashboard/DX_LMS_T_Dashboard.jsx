@@ -16,7 +16,6 @@ import { api } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import StatCard from '../../components/StatCard';
 import Card from '../../components/Card';
-import Button from '../../components/Button';
 import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
 import {

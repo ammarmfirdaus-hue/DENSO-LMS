@@ -13,21 +13,16 @@ const CreateCoursePage = React.lazy(() => import('./features/courses/CreateCours
 const CourseDetailPage = React.lazy(() => import('./features/courses/DX_LMS_T_Course_Detail'));
 const ActivityPage = React.lazy(() => import('./features/activity/DX_LMS_T_Activity'));
 const GradesPage = React.lazy(() => import('./features/grades/DX_LMS_T_Grades'));
-const QuizzesPage = React.lazy(() => import('./features/quizzes/DX_LMS_T_Quizzes'));
 const ForumPage = React.lazy(() => import('./features/forum/DX_LMS_T_Forum'));
 const NotificationsPage = React.lazy(() => import('./features/notifications/DX_LMS_T_Notifications'));
 const SupportChatPage = React.lazy(() => import('./features/support-chat/DX_LMS_M_Support_Chat'));
 const UsersPage = React.lazy(() => import('./features/users/DX_LMS_M_Users'));
-const CreateUserPage = React.lazy(() => import('./features/users/CreateUserPage'));
-const ReviewersPage = React.lazy(() => import('./features/reviewers/DX_LMS_M_Reviewers'));
-const EnrollmentsPage = React.lazy(() => import('./features/enrollments/DX_LMS_T_Enrollments'));
 const RolesPage = React.lazy(() => import('./features/roles/DX_LMS_M_Role_Access'));
 const ApiSettingsPage = React.lazy(() => import('./features/settings/DX_LMS_M_Settings_Api'));
 const BackupPage = React.lazy(() => import('./features/settings/DX_LMS_M_Backup'));
 const BackupRestorePage = React.lazy(() => import('./features/settings/DX_LMS_M_Backup_Restore'));
 const CertificatesPage = React.lazy(() => import('./features/certificates/DX_LMS_T_Certificates'));
 const ReviewerPortalPage = React.lazy(() => import('./features/reviewer/DX_LMS_M_Reviewer_Portal'));
-const HelpCenterPage = React.lazy(() => import('./features/help/DX_LMS_M_Help_Center'));
 import { canAccessStaffPortal, hasPermission } from './utils/access-control';
 const PwaInstallPrompt = React.lazy(() => import('./components/PwaInstallPrompt'));
 const GlobalImagePreview = React.lazy(() => import('./components/GlobalImagePreview'));
@@ -86,7 +81,7 @@ export function Application() {
       const hasSessionHint = (() => {
         try { return localStorage.getItem('dls_staff_has_session') === '1'; } catch { return false; }
       })();
-      if (location.pathname === '/login' && !hasSessionHint) {
+      if (window.location.pathname === '/login' && !hasSessionHint) {
         await initializeApiBase();
         if (mounted) setAuthReady(true);
         return;
@@ -118,7 +113,7 @@ export function Application() {
     return () => { mounted = false; };
   }, [isReviewerRoute]);
 
-  async function refreshSession() {
+  const refreshSession = useCallback(async () => {
     if (sessionExpiryHandledRef.current) return;
     try {
       const result = await api('/auth/me');
@@ -134,7 +129,7 @@ export function Application() {
         forceLogout('Sesi Anda telah berakhir. Demi keamanan, silakan masuk kembali.');
       }
     }
-  }
+  }, [forceLogout]);
 
   // Listen for 401 session expiry from any API request and sync logout across browser tabs.
   useEffect(() => {
@@ -177,7 +172,7 @@ export function Application() {
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleFocus);
     };
-  }, [session?.npk, isReviewerRoute]);
+  }, [session, isReviewerRoute, refreshSession]);
 
   async function login(npk, password, rememberMe = false) {
     await initializeApiBase();

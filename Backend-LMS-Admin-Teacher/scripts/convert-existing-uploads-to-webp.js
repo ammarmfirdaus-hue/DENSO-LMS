@@ -3,7 +3,6 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const sharp = require('sharp');
 const { pool, sql } = require('../src/config/database');
-const { isConvertibleImage } = require('../src/services/image-converter');
 
 async function convertFolderImages(folderPath) {
   try {

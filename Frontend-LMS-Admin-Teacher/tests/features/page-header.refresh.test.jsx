@@ -16,7 +16,6 @@ jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: { error: 
 }));
 
 const PageHeader = require('../../src/components/PageHeader').default;
-const RefreshButton = require('../../src/components/RefreshButton').default;
 const ForumPage = require('../../src/features/forum/DX_LMS_T_Forum').default;
 const SupportChatPage = require('../../src/features/support-chat/DX_LMS_M_Support_Chat').default;
 const ApiSettingsPage = require('../../src/features/settings/DX_LMS_M_Settings_Api').default;

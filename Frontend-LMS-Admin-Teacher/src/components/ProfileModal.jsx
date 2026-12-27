@@ -41,8 +41,11 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
 
   const modalId = useId();
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const [zIndex, setZIndex] = useState(50);
+
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useLayoutEffect(() => {
     const layer = registerModalLayer(modalId, () => {

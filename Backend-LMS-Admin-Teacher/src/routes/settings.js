@@ -74,7 +74,7 @@ router.get('/api', (_req, res) => res.json({
   }
 }));
 
-router.put('/api', async (req, res, next) => {
+router.put('/api', async (req, res, _next) => {
   const parsed = z.object({ apiBaseUrl: z.string().trim().url().max(500) }).strict().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_API_URL', message: 'Masukkan URL API backend yang valid.' } });
   try {

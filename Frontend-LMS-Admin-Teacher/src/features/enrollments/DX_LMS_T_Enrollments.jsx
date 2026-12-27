@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { Check, ClipboardCheck, UserPlus, X } from 'lucide-react';
 import { api } from '../../api/client';
@@ -46,7 +46,7 @@ export default function EnrollmentsPage() {
 
   const requestsSeqRef = useRef(0);
 
-  async function loadRequests(silent = false) {
+  const loadRequests = useCallback(async (silent = false) => {
     const seq = ++requestsSeqRef.current;
     if (!silent) setLoading(true);
     try {
@@ -63,9 +63,9 @@ export default function EnrollmentsPage() {
     } finally {
       if (seq === requestsSeqRef.current) setLoading(false);
     }
-  }
+  }, [filter]);
 
-  useEffect(() => { void loadRequests(); }, [filter]);
+  useEffect(() => { void loadRequests(); }, [loadRequests]);
 
   useQueueRefresh(() => { void loadRequests(true); }, { includeItemSettled: true });
 
@@ -107,7 +107,7 @@ export default function EnrollmentsPage() {
     const refresh = () => { if (!document.hidden) void loadRequests(true); };
     window.addEventListener('focus', refresh);
     return () => { clearInterval(timer); window.removeEventListener('focus', refresh); };
-  }, [filter]);
+  }, [loadRequests]);
 
   async function recommend(event) {
     event.preventDefault();

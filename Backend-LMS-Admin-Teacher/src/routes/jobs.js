@@ -215,7 +215,7 @@ router.get('/:id/stream', async (req, res, next) => {
     if (after === null) return res.status(400).end();
     let polling = false;
     let closed = false;
-    let timer;
+    let timer = null;
     const cleanup = () => {
       closed = true;
       if (timer) clearInterval(timer);

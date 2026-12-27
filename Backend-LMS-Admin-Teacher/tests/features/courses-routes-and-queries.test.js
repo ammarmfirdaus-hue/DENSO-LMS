@@ -1,4 +1,4 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -56,7 +56,7 @@ test('courses query & mutation routes handle /next-code and edge cases', async (
 
   let currentUser = { employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 };
   let trainerValid = true;
-  let reviewerValid = true;
+  const reviewerValid = true;
   pool.request = () => ({
     input() { return this; },
     async query(q) {

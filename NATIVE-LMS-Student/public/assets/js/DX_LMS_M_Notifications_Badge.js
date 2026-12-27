@@ -35,52 +35,52 @@
     return { activeModal: null, modalQueue: [], activeToast: null, dismissedIds: [] };
   }
 
+  function buildDismissedSet(rawDismissed) {
+    return new Set(Array.isArray(rawDismissed) ? rawDismissed.map(String) : []);
+  }
+
+  function isEntryDismissedOrExpired(entry, dismissedSet, now) {
+    if (!entry || !isValidNotification(entry.notification)) return true;
+    const idText = String(entry.notification.notification_id);
+    const seenLocally = Boolean(sessionStorage.getItem(`dls_seen_modal_${idText}`));
+    const expired = Boolean(entry.expiresAt && Number(entry.expiresAt) <= now);
+    return dismissedSet.has(idText) || seenLocally || expired;
+  }
+
+  function sanitizeQueuedModals(rawQueue, activeId, dismissedSet) {
+    const deduped = new Set(activeId ? [activeId] : []);
+    const result = [];
+    for (const candidate of (Array.isArray(rawQueue) ? rawQueue : [])) {
+      if (!isValidNotification(candidate)) continue;
+      const candidateId = String(candidate.notification_id);
+      if (deduped.has(candidateId) || dismissedSet.has(candidateId) || sessionStorage.getItem(`dls_seen_modal_${candidateId}`)) continue;
+      deduped.add(candidateId);
+      result.push(candidate);
+      if (result.length >= MAX_QUEUE) break;
+    }
+    return result;
+  }
+
   function loadState() {
     try {
-      const raw = sessionStorage.getItem(STATE_STORAGE_KEY);
-      if (!raw) return emptyState();
-      const parsed = JSON.parse(raw);
+      const serialized = sessionStorage.getItem(STATE_STORAGE_KEY);
+      const parsed = serialized ? JSON.parse(serialized) : null;
       if (!parsed || typeof parsed !== 'object') return emptyState();
 
-      const now = Date.now();
-      const dismissedSet = new Set(
-        (Array.isArray(parsed.dismissedIds) ? parsed.dismissedIds : []).map((id) => String(id))
-      );
-
-      const isDismissedOrExpired = (entry) => {
-        if (!entry || !isValidNotification(entry.notification)) return true;
-        const idStr = String(entry.notification.notification_id);
-        if (dismissedSet.has(idStr) || sessionStorage.getItem(`dls_seen_modal_${idStr}`)) return true;
-        if (entry.expiresAt && Number(entry.expiresAt) <= now) return true;
-        return false;
-      };
-
-      let activeModal = isDismissedOrExpired(parsed.activeModal) ? null : parsed.activeModal;
-      const modalQueue = [];
-      const seenQueue = new Set(activeModal ? [String(activeModal.notification.notification_id)] : []);
-      for (const q of (Array.isArray(parsed.modalQueue) ? parsed.modalQueue : [])) {
-        if (!isValidNotification(q)) continue;
-        const qId = String(q.notification_id);
-        if (dismissedSet.has(qId) || sessionStorage.getItem(`dls_seen_modal_${qId}`) || seenQueue.has(qId)) continue;
-        seenQueue.add(qId);
-        modalQueue.push(q);
-        if (modalQueue.length >= MAX_QUEUE) break;
-      }
+      const currentEpoch = Date.now();
+      const dismissedSet = buildDismissedSet(parsed.dismissedIds);
+      let activeModal = isEntryDismissedOrExpired(parsed.activeModal, dismissedSet, currentEpoch) ? null : parsed.activeModal;
+      const activeId = activeModal ? String(activeModal.notification.notification_id) : '';
+      const modalQueue = sanitizeQueuedModals(parsed.modalQueue, activeId, dismissedSet);
 
       if (!activeModal && modalQueue.length > 0) {
-        activeModal = { notification: modalQueue.shift(), openedAt: now, expiresAt: null };
+        activeModal = { notification: modalQueue.shift(), openedAt: currentEpoch, expiresAt: null };
       }
 
       let activeToast = parsed.activeToast;
-      if (
-        !activeToast
-        || !isValidNotification(activeToast.notification)
-        || (activeToast.expiresAt && Number(activeToast.expiresAt) <= now)
-        || dismissedSet.has(String(activeToast.notification.notification_id))
-        || (activeModal && String(activeModal.notification.notification_id) === String(activeToast.notification.notification_id))
-      ) {
-        activeToast = null;
-      }
+      const toastInvalid = !activeToast || isEntryDismissedOrExpired(activeToast, dismissedSet, currentEpoch);
+      const matchesActiveModal = activeModal && activeToast?.notification?.notification_id === activeModal.notification.notification_id;
+      if (toastInvalid || matchesActiveModal) activeToast = null;
 
       return {
         activeModal,

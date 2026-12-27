@@ -1,4 +1,4 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -38,7 +38,7 @@ test('forum routes support management overview, threads, and edge cases', async 
   try { delete require.cache[require.resolve('../../src/routes/forum')]; } catch {}
   let currentUser = { employee_npk: '100001', role: 'admin', status: 'active', fullname: 'Admin', session_version: 1 };
   let isForumOpen = true;
-  let threadStatus = 'visible';
+  const threadStatus = 'visible';
 
   const makeReq = () => ({
     input() { return this; },
@@ -120,7 +120,7 @@ test('support-chat routes handle admin presence heartbeat and edge cases', async
   const origActive = studentAuth.isStudentSessionActive;
   try { delete require.cache[require.resolve('../../src/routes/support-chat')]; } catch {}
 
-  let currentUser = { employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 };
+  const currentUser = { employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 };
   pool.request = () => ({
     input() { return this; },
     async query(q) {

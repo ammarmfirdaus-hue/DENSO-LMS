@@ -4,7 +4,7 @@ const express = require('express');
 
 const mockForumEvents = new EventEmitter();
 let mockUser = { sub: 'ADM01', role: 'admin', exp: Math.floor(Date.now() / 1000) + 3600 };
-let mockCanAccess = true;
+const _mockCanAccess = true;
 
 function mockMakeReq() {
   const req = {

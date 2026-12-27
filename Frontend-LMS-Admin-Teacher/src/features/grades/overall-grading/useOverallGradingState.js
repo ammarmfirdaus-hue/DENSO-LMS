@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../../api/client';
 import showAlert from '../../../utils/alert';
 
@@ -23,12 +23,13 @@ export function useOverallGradingState({ studentRow, canEditGrades, refreshNonce
   const [submitting, setSubmitting] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
-  async function loadAttempts(preserveSelection = false) {
-    if (!studentRow?.student_npk) return;
+  const studentNpk = studentRow?.student_npk || '';
+  const loadAttempts = useCallback(async (preserveSelection = false) => {
+    if (!studentNpk) return;
     setLoading(true);
     setError('');
     try {
-      const res = await api(`/grades/${encodeURIComponent(studentRow.student_npk)}/all-quiz-attempts`);
+      const res = await api(`/grades/${encodeURIComponent(studentNpk)}/all-quiz-attempts`);
       const list = Array.isArray(res.attempts) ? res.attempts : [];
       setAttempts(list);
       if (!preserveSelection) {
@@ -44,10 +45,10 @@ export function useOverallGradingState({ studentRow, canEditGrades, refreshNonce
     } finally {
       setLoading(false);
     }
-  }
+  }, [studentNpk]);
 
   useEffect(() => {
-    if (studentRow?.student_npk) {
+    if (studentNpk) {
       setCourseSearch('');
       setSearch('');
       setTypeFilter('all');
@@ -56,11 +57,11 @@ export function useOverallGradingState({ studentRow, canEditGrades, refreshNonce
       setSubmitAttempted(false);
       void loadAttempts(false);
     }
-  }, [studentRow?.student_npk]);
+  }, [studentNpk, loadAttempts]);
 
   useEffect(() => {
-    if (studentRow?.student_npk && refreshNonce > 0) void loadAttempts(true);
-  }, [refreshNonce]);
+    if (studentNpk && refreshNonce > 0) void loadAttempts(true);
+  }, [refreshNonce, studentNpk, loadAttempts]);
 
   const validSelectedIds = useMemo(() => {
     const existing = new Set(attempts.map((a) => a.attempt_id));

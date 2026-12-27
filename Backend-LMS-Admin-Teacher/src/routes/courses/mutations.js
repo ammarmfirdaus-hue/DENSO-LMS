@@ -1,5 +1,4 @@
 const fs = require('node:fs/promises');
-const fsSync = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { z } = require('zod');
@@ -11,14 +10,12 @@ const { parseImageBuffer } = require('../../services/forum-image');
 const { convertImageBufferToWebP } = require('../../services/image-converter');
 const { syncStudentNow } = require('../../services/student-sync');
 const { encodePublicId } = require('../../services/public-route-id');
-const { getQuizStore } = require('../../services/quiz-store');
 const { enrollCourseAudience } = require('../../services/course-enrollments');
 const { deleteCoursePermanently } = require('../../services/course-delete');
 const {
   courseUploadDir,
   THUMBNAIL_PATH_PREFIX,
   courseInput,
-  materialFileOnDisk,
   parseCourseRouteId,
   resolveStoredThumbnailPath,
   saveCourseTargetStudents,

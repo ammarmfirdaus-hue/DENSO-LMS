@@ -24,7 +24,7 @@ process.env.STUDENT_AUTH_ENABLED = 'true';
 process.env.STUDENT_PUBLIC_API_URL = 'http://127.0.0.1:3001/api/v1/';
 
 const env = require('../../src/config/env');
-const { sql, pool } = require('../../src/config/database');
+const { pool } = require('../../src/config/database');
 const studentSync = require('../../src/services/student-sync');
 const studentAuth = require('../../src/services/student-auth');
 const quizStore = require('../../src/services/quiz-store');

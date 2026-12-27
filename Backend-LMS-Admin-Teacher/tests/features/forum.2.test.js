@@ -1,6 +1,4 @@
 const http = require('node:http');
-const fs = require('node:fs');
-const path = require('node:path');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const env = require('../../src/config/env');

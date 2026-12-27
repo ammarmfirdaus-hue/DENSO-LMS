@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 
 const adminUser = {

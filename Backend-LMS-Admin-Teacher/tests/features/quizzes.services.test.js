@@ -1,7 +1,5 @@
 const express = require('express');
 const http = require('node:http');
-const fs = require('node:fs');
-const path = require('node:path');
 
 async function invokeHttp(app, method, urlPath, body, headers = {}) {
   const server = http.createServer(app);

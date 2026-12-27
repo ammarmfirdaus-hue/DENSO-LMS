@@ -2,9 +2,8 @@ const http = require('node:http');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const mysql = require('mysql2/promise');
 const env = require('../../src/config/env');
-const { sql, pool } = require('../../src/config/database');
+const { pool } = require('../../src/config/database');
 const { errorHandler } = require('../../src/middleware/errors');
 
 jest.mock('../../src/services/student-sync', () => ({

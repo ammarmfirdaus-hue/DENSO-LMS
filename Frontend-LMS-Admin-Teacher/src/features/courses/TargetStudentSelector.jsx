@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileText, Sparkles, Trash2, Users, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { parseTargetStudentEntries, resolveTargetStudentMatches } from './targetStudentHelpers';
@@ -29,7 +29,7 @@ export default function TargetStudentSelector({
   });
   const isBulkControlled = controlledBulkText !== undefined && typeof onBulkTextChange === 'function';
   const bulkText = isBulkControlled ? controlledBulkText : internalBulkText;
-  const setBulkText = (nextVal) => {
+  const setBulkText = useCallback((nextVal) => {
     if (isBulkControlled) {
       onBulkTextChange(nextVal);
       return;
@@ -43,7 +43,7 @@ export default function TargetStudentSelector({
         /* ignore */
       }
     }
-  };
+  }, [isBulkControlled, onBulkTextChange, storageKey]);
   const [activeLineIndex, setActiveLineIndex] = useState(0);
   const dirtyRef = useRef(Boolean(bulkText));
   const textareaRef = useRef(null);
@@ -64,7 +64,7 @@ export default function TargetStudentSelector({
     if (!dirtyRef.current && bulkText === '' && selectedNpks.length > 0) {
       setBulkText(selectedNpks.join('\n'));
     }
-  }, [scope, selectedNpks, bulkText]);
+  }, [scope, selectedNpks, bulkText, setBulkText]);
 
   // Build case-insensitive NPK and full-name lookup maps for O(1) bulk validation.
   const studentLookup = useMemo(() => {

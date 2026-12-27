@@ -1,4 +1,3 @@
-/* global process, fetch, console */
 /**
  * live-spa-security.mjs — live security header, origin, and static-exposure
  * checks for the DENSO-LMS Staff SPA (Admin / Teacher / Reviewer).

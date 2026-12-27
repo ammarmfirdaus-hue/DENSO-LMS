@@ -161,7 +161,6 @@ const CreateCoursePage = require('../../src/features/courses/CreateCoursePage.js
 const NotificationsPage = require('../../src/features/notifications/DX_LMS_T_Notifications.jsx').default;
 const SubmitMaterialModal = require('../../src/features/materials/SubmitMaterialModal.jsx').default;
 const UsersPage = require('../../src/features/users/DX_LMS_M_Users.jsx').default;
-const ReviewersPage = require('../../src/features/reviewers/DX_LMS_M_Reviewers.jsx').default;
 const EnrollmentsPage = require('../../src/features/enrollments/DX_LMS_T_Enrollments.jsx').default;
 
 function wrapOutlet(el) {

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const { notificationInputSchema, canSendToRoles, canSendToMembers, emailBatches, audienceLabel } = require('../../src/services/notification-rules');
 
 // Verifies notification payload validation applies defaults and rejects.

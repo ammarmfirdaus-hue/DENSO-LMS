@@ -1,7 +1,5 @@
 const express = require('express');
 const crypto = require('node:crypto');
-const fs = require('node:fs/promises');
-const path = require('node:path');
 const { ipKeyGenerator } = require('express-rate-limit');
 const { z } = require('zod');
 const { buildLimiter, uploadLimiter } = require('../middleware/rate-limit');
@@ -133,7 +131,7 @@ router.get('/avatars/:filename', async (req, res, next) => {
 });
 
 // Returns the active user profile plus resolved RBAC permissions; reviewer_portal tokens are pinned to materials.review.
-router.get('/me', authenticate, async (req, res, next) => {
+router.get('/me', authenticate, async (req, res, _next) => {
   if (req.user.role === 'student') {
     const accessProfile = await getRoleAccessProfile('student');
     let stu = null;
@@ -186,7 +184,7 @@ router.get('/me', authenticate, async (req, res, next) => {
         permissions: accessProfile.permissions
       }
     });
-  } catch (error) {
+  } catch {
     const accessProfile = await getRoleAccessProfile(req.user.role).catch(() => ({ canAccessStaffPortal: false, permissions: [] }));
     res.json({
       user: {

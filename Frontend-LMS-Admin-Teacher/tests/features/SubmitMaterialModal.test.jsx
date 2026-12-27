@@ -13,7 +13,6 @@ const SubmitMaterialModal = require('../../src/features/materials/SubmitMaterial
 const EditMaterialModal = require('../../src/features/materials/EditMaterialModal').default;
 const JobsCenter = require('../../src/components/JobsCenter').default;
 const ListFilterBar = require('../../src/components/ListFilterBar').default;
-const showAlert = require('../../src/utils/alert').default;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -110,7 +109,7 @@ test('JobsCenter manages pause, resume, and edge cases', async () => {
   }));
 
   let activeStatus = 'running';
-  api.mockImplementation(async (url, opts) => {
+  api.mockImplementation(async (url, _opts) => {
     if (url === '/jobs') {
       return {
         jobs: [

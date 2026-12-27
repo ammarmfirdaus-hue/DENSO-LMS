@@ -21,7 +21,7 @@ test('material edit permissions use the production workflow rules', async () => 
     ['non-editor role is denied', { userRole: 'student', isSubmitter: true, status: 'rejected' }, { allowed: false, code: 'FORBIDDEN' }]
   ];
 
-  for (const [name, input, expected] of cases) {
+  for (const [_name, input, expected] of cases) {
     assert.deepEqual(getSubmissionEditDecision(input), expected);
   }
 });

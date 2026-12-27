@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { api } from '../../api/client';
 import Modal from '../../components/Modal';
@@ -35,7 +35,7 @@ export default function StudentQuizAnswersModal({ courseRow, canEditGrades, init
   const [saving, setSaving] = useState(false);
   const [releasing, setReleasing] = useState(false);
 
-  async function loadAttempts() {
+  const loadAttempts = useCallback(async () => {
     if (!courseRow) return;
     setLoading(true);
     setError('');
@@ -53,11 +53,11 @@ export default function StudentQuizAnswersModal({ courseRow, canEditGrades, init
     } catch (e) {
       setError(e.message || 'Gagal memuat jawaban ujian student.');
     } finally { setLoading(false); }
-  }
+  }, [courseRow, initialAttemptId]);
 
   useEffect(() => {
     if (courseRow) void loadAttempts();
-  }, [courseRow?.student_npk, courseRow?.course_code, initialAttemptId]);
+  }, [courseRow, loadAttempts]);
 
   const attempts = data?.attempts || [];
   const activeAttempt = attempts.find((a) => a.attempt_id === selectedAttemptId) || attempts[0] || null;
@@ -76,7 +76,7 @@ export default function StudentQuizAnswersModal({ courseRow, canEditGrades, init
       Object.entries(saved.results).forEach(([k, v]) => { if (v === true || v === false) initialMap[k] = v; });
     }
     setQuestionResults(initialMap);
-  }, [activeAttempt?.attempt_id, activeAttempt?.score, activeAttempt?.score_released]);
+  }, [activeAttempt, courseRow?.grade_feedback]);
 
   const computedStats = (() => {
     const qs = activeAttempt?.questions || [];

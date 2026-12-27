@@ -108,7 +108,7 @@ test('JobsCenter handles pause/resume/cancel controls and edge cases', async () 
   }));
 
   const jobItem = { job_id: 77, job_type: 'users', status: 'running', total_items: 2, processed_items: 1, success_count: 1, failure_count: 1, current_item: '400001' };
-  mockApi.mockImplementation(async (p, opts) => {
+  mockApi.mockImplementation(async (p, _opts) => {
     if (p === '/jobs') return { jobs: [jobItem] };
     if (String(p).includes('/events')) return { job: jobItem, events: [{ event_id: 1, item_label: '400001', item_status: 'failed', message: 'NPK bentrok' }] };
     if (String(p).includes('/pause')) return { job: { ...jobItem, status: 'paused' } };

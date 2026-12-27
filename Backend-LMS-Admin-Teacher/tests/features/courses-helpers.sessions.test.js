@@ -34,7 +34,7 @@ describe('courses/sessions-materials mutations & support-chat messages/SSE', () 
   test('sessions-materials covers POST material success and edge cases', async () => {
     jest.resetModules();
     let courseReviewStatus = 'draft';
-    let foundRows = [{ material_id: 7, file_path: '', original_file_name: null, course_id: 1, review_status: courseReviewStatus }];
+    const foundRows = [{ material_id: 7, file_path: '', original_file_name: null, course_id: 1, review_status: courseReviewStatus }];
 
     jest.doMock('../../src/middleware/auth', () => ({
       requirePermission: () => (_req, _res, next) => next()

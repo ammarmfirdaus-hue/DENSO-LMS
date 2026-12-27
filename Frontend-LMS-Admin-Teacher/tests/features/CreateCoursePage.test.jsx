@@ -25,7 +25,6 @@ const adminUser = {
 let failUrls = new Set();
 let mockCoursesEmpty = false;
 let mockSessionsList = [{ session_id: 1, title: 'Sesi 1 Pengenalan' }];
-let confirmAns = true;
 
 const mock_apiMock = jest.fn(async (url, opts = {}) => {
   const method = String(opts?.method || 'GET').toUpperCase();
@@ -150,7 +149,6 @@ describe('CreateCoursePage', () => {
     failUrls = new Set();
     mockCoursesEmpty = false;
     mockSessionsList = [{ session_id: 1, title: 'Sesi 1 Pengenalan' }];
-    confirmAns = true;
     jest.clearAllMocks();
     window.HTMLElement.prototype.scrollIntoView = jest.fn();
     window.HTMLElement.prototype.scrollTo = jest.fn();

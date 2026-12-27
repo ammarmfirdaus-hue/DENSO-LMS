@@ -30,10 +30,10 @@ describe('forum management queries, thread detail, and upload access guards', ()
 
   // covers management course/session lookups and edge cases.
   test('covers management course/session lookups and edge cases', async () => {
-    let courseAccessible = true;
-    let sessionAccessible = true;
-    let threadRow = { thread_id: 7, course_code: 'DX-01', session_code: 'MOD-1', status: 'hidden' };
-    let attachmentRow = { course_code: 'DX-01', session_code: 'MOD-1', status: 'visible' };
+    const courseAccessible = true;
+    const sessionAccessible = true;
+    const threadRow = { thread_id: 7, course_code: 'DX-01', session_code: 'MOD-1', status: 'hidden' };
+    const attachmentRow = { course_code: 'DX-01', session_code: 'MOD-1', status: 'visible' };
 
     jest.spyOn(studentAuth, 'studentHasCourseAccess').mockImplementation(async () => courseAccessible);
     jest.spyOn(studentAuth, 'studentHasSessionAccess').mockImplementation(async () => sessionAccessible);

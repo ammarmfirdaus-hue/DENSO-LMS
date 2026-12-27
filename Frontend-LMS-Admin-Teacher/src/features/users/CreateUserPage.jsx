@@ -163,7 +163,7 @@ export default function CreateUserPage() {
       const result = await api('/jobs/users', {
         method: 'POST',
         body: JSON.stringify({
-          items: validRows.map(({ line, issue, ...values }) => ({
+          items: validRows.map(({ line: _line, issue: _issue, ...values }) => ({
             ...values,
             action: 'upsert',
             status: 'active',

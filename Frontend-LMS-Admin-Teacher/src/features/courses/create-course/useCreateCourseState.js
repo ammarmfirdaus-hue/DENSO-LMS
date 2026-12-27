@@ -18,7 +18,7 @@ export function useCreateCourseState({ draft, setDraft, trainerNpk, canAssignTra
   const [quizModalSessionKey, setQuizModalSessionKey] = useState(null);
   const [materialModalState, setMaterialModalState] = useState(null);
 
-  const sessions = draft.sessions || [];
+  const sessions = useMemo(() => draft.sessions || [], [draft.sessions]);
   const hasOtherPretestSession = sessions.some(
     (s) => s.key !== editingSessionKey && String(s.sessionCategory || '').toLowerCase() === 'pretest'
   );

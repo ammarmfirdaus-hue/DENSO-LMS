@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getPageGuideInfo, startUserGuide } from '../utils/userGuide';
 
@@ -29,7 +29,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
   const [guideInfo, setGuideInfo] = useState(null);
 
   // Animates the guide popover shrinking back into the launcher button before unmounting it.
-  function closeMenuWithSuck() {
+  const closeMenuWithSuck = useCallback(() => {
     if (!menuOpen || isClosingMenu) return;
     const menuEl = menuRef.current;
     const bubbleEl = bubbleRef.current;
@@ -76,7 +76,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
     };
     anim.onfinish = done;
     anim.oncancel = done;
-  }
+  }, [menuOpen, isClosingMenu]);
 
   function clampPosition(x, y, el) {
     const margin = 12;
@@ -90,10 +90,13 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
     };
   }
 
+  const [anchorRect, setAnchorRect] = useState(null);
+
   function toggleMenu() {
     if (!menuOpen) {
       setIsClosingMenu(false);
       setGuideInfo(getPageGuideInfo(pathname, role));
+      setAnchorRect(bubbleRef.current?.getBoundingClientRect() || null);
       setMenuOpen(true);
       setShowTooltip(false);
     } else {
@@ -127,7 +130,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
       document.removeEventListener('pointerdown', handleOutside);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [menuOpen]);
+  }, [menuOpen, closeMenuWithSuck]);
 
   // Distinguishes click vs. drag using a 4px movement threshold; persists position on drag end.
   function handlePointerDown(e) {
@@ -206,10 +209,9 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
     : undefined;
 
   // Compute popover placement so the menu stays inside the viewport on mobile and desktop.
-  const rect = bubbleRef.current?.getBoundingClientRect();
   const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 640;
-  const openLeft = !rect || rect.left > window.innerWidth / 2;
-  const openUp = !rect || rect.top > window.innerHeight / 2;
+  const openLeft = !anchorRect || anchorRect.left > window.innerWidth / 2;
+  const openUp = !anchorRect || anchorRect.top > window.innerHeight / 2;
 
   const menuPositionStyle = inlineHeader
     ? { position: 'fixed', zIndex: 60, top: '70px', right: '16px', width: 'min(340px, calc(100vw - 24px))' }
@@ -222,19 +224,19 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
         width: 'auto',
         maxHeight: '72vh',
         overflowY: 'auto',
-        bottom: `${Math.max(76, rect ? window.innerHeight - rect.top + 10 : 76)}px`
+        bottom: `${Math.max(76, anchorRect ? window.innerHeight - anchorRect.top + 10 : 76)}px`
       }
-    : rect
+    : anchorRect
       ? {
           position: 'fixed',
           zIndex: 60,
           width: 'min(340px, calc(100vw - 24px))',
           ...(openLeft
-            ? { right: `${Math.max(12, window.innerWidth - rect.right)}px` }
-            : { left: `${Math.max(12, rect.left)}px` }),
+            ? { right: `${Math.max(12, window.innerWidth - anchorRect.right)}px` }
+            : { left: `${Math.max(12, anchorRect.left)}px` }),
           ...(openUp
-            ? { bottom: `${Math.max(12, window.innerHeight - rect.top + 10)}px` }
-            : { top: `${Math.max(12, rect.bottom + 10)}px` })
+            ? { bottom: `${Math.max(12, window.innerHeight - anchorRect.top + 10)}px` }
+            : { top: `${Math.max(12, anchorRect.bottom + 10)}px` })
         }
       : { position: 'fixed', zIndex: 60, right: '24px', bottom: '80px', width: 'min(340px, calc(100vw - 24px))' };
 

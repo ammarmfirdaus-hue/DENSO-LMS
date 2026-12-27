@@ -2,30 +2,20 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
-  CheckCircle2,
   ChevronDown,
-  ChevronRight,
   FileCheck2,
   HelpCircle,
   Award,
-  ShieldCheck,
   Users,
   UserCheck,
   MessagesSquare,
-  Bell,
-  Archive,
   Sliders,
-  Activity,
   Search,
-  ExternalLink,
   MapPin,
   Sparkles,
-  ArrowRight,
-  Headphones,
-  Laptop
+  Headphones
 } from 'lucide-react';
 import PageHeader from '../../components/PageHeader';
-import Card from '../../components/Card';
 import Button from '../../components/Button';
 import { startUserGuide } from '../../utils/userGuide';
 

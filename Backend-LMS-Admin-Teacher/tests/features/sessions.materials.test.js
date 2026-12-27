@@ -1,4 +1,4 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -30,7 +30,7 @@ test('course sessions-materials routes handle session CRUD, limit', async () => 
   }
 
   let pretestCount = 0;
-  let courseReviewStatus = 'draft';
+  const courseReviewStatus = 'draft';
   pool.request = () => ({
     input() { return this; },
     async query(q) {

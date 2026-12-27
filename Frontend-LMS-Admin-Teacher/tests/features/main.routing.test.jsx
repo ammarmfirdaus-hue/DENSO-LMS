@@ -31,11 +31,11 @@ jest.mock('../../src/layouts/AppLayout', () => {
   };
 });
 
-jest.mock('../../src/features/dashboard/DX_LMS_T_Dashboard', () => () => <div>DashboardStub</div>);
-jest.mock('../../src/features/courses/DX_LMS_T_Courses', () => () => <div>CoursesStub</div>);
-jest.mock('../../src/features/reviewer/DX_LMS_M_Reviewer_Portal', () => () => <div>ReviewerPortalStub</div>);
-jest.mock('../../src/features/certificates/DX_LMS_T_Certificates', () => () => <div>CertificatesStub</div>);
-jest.mock('../../src/features/support-chat/DX_LMS_M_Support_Chat', () => () => <div>SupportChatStub</div>);
+jest.mock('../../src/features/dashboard/DX_LMS_T_Dashboard', () => function DashboardStub() { return <div>DashboardStub</div>; });
+jest.mock('../../src/features/courses/DX_LMS_T_Courses', () => function CoursesStub() { return <div>CoursesStub</div>; });
+jest.mock('../../src/features/reviewer/DX_LMS_M_Reviewer_Portal', () => function ReviewerPortalStub() { return <div>ReviewerPortalStub</div>; });
+jest.mock('../../src/features/certificates/DX_LMS_T_Certificates', () => function CertificatesStub() { return <div>CertificatesStub</div>; });
+jest.mock('../../src/features/support-chat/DX_LMS_M_Support_Chat', () => function SupportChatStub() { return <div>SupportChatStub</div>; });
 
 const { api, authToken } = require('../../src/api/client');
 const { Application } = require('../../src/main');

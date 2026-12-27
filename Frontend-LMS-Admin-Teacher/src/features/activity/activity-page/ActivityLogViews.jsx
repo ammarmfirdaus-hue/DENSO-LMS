@@ -1,3 +1,4 @@
+import { createElement } from 'react';
 import { AlertCircle, ChevronDown, ChevronUp, Clock, Eye, Trash2 } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
@@ -10,7 +11,14 @@ export function ActivityFeedRow({ item, onSelect, onDelete, isContentHidden = fa
   const isFailed = item.item_status === 'failed' || String(item.activity_type).toLowerCase().includes('gagal');
   const isCompleted = item.item_status === 'completed' || String(item.activity_type).toLowerCase().includes('berhasil');
   const isStopped = item.item_status === 'stopped';
-  const IconComp = getActivityIcon(item.activity_type, item.activity_source, item.item_status);
+  const activityIcon = getActivityIcon(item.activity_type, item.activity_source, item.item_status);
+  const iconToneClass = isFailed
+    ? 'text-red-600 dark:text-red-400'
+    : isCompleted
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : isStopped
+        ? 'text-amber-600 dark:text-amber-400'
+        : 'text-primary dark:text-red-400';
   const canToggle = typeof onToggleContent === 'function';
   const handleRowActivate = () => {
     if (canToggle) onToggleContent(item);
@@ -35,17 +43,7 @@ export function ActivityFeedRow({ item, onSelect, onDelete, isContentHidden = fa
       }`}
     >
       <span className={`${isContentHidden ? '' : 'mt-1 '}flex shrink-0 items-center justify-center`}>
-        <IconComp
-          className={`size-6 shrink-0 ${
-            isFailed
-              ? 'text-red-600 dark:text-red-400'
-              : isCompleted
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : isStopped
-                  ? 'text-amber-600 dark:text-amber-400'
-                  : 'text-primary dark:text-red-400'
-          }`}
-        />
+        {createElement(activityIcon, { className: `size-6 shrink-0 ${iconToneClass}` })}
       </span>
 
       <div className={`min-w-0 flex-1 ${isContentHidden ? '' : 'space-y-2'}`}>
@@ -168,27 +166,24 @@ export function ActivityFeedRow({ item, onSelect, onDelete, isContentHidden = fa
 // Detail inspection modal for a single activity or background job log entry.
 export function ActivityDetailModal({ activity, onClose, onDelete }) {
   if (!activity) return null;
-  const IconComp = getActivityIcon(activity.activity_type, activity.activity_source, activity.item_status);
+  const activityIcon = getActivityIcon(activity.activity_type, activity.activity_source, activity.item_status);
   const isFailed = activity.item_status === 'failed' || String(activity.activity_type).toLowerCase().includes('gagal');
   const isCompleted = activity.item_status === 'completed' || String(activity.activity_type).toLowerCase().includes('berhasil');
   const isStopped = activity.item_status === 'stopped';
+  const modalIconTone = isFailed
+    ? 'text-red-600 dark:text-red-400'
+    : isCompleted
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : isStopped
+        ? 'text-amber-600 dark:text-amber-400'
+        : 'text-primary';
 
   return (
     <Modal isOpen={Boolean(activity)} onClose={onClose} title="Detail Aktivitas & Log Sistem" maxWidth="2xl">
       <div className="space-y-4">
         <div className="flex items-center gap-3 rounded-lg border border-outline/40 bg-surface-low p-3.5 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
           <span className="flex shrink-0 items-center justify-center">
-            <IconComp
-              className={`size-8 ${
-                isFailed
-                  ? 'text-red-600 dark:text-red-400'
-                  : isCompleted
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : isStopped
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-primary'
-              }`}
-            />
+            {createElement(activityIcon, { className: `size-8 ${modalIconTone}` })}
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">

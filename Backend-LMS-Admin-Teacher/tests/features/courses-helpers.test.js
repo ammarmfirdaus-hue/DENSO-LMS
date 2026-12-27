@@ -36,7 +36,7 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
   test('courses/sessions-materials handles session CRUD and edge cases', async () => {
     jest.resetModules();
     let existingCategoryCnt = 0;
-    let fakeUploadedFile = null;
+    const fakeUploadedFile = null;
     const cleanMock = jest.fn();
 
     jest.doMock('../../src/middleware/auth', () => ({
@@ -166,9 +166,9 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
     jest.unmock('../../src/routes/courses/helpers');
     const tmpThumb = path.join(os.tmpdir(), 'dls-test-thumb.webp');
     fs.writeFileSync(tmpThumb, 'WEBP');
-    let dbHealthOk = true;
+    const dbHealthOk = true;
     let linkRows = [{ link_id: 9, course_id: 1, reviewer_npk: 'REV01' }];
-    let reviewerRows = [{ employee_npk: 'REV01', fullname: 'Reviewer', email: 'rev@denso.co.id' }];
+    const reviewerRows = [{ employee_npk: 'REV01', fullname: 'Reviewer', email: 'rev@denso.co.id' }];
 
     jest.doMock('../../src/config/env', () => ({
       NODE_ENV: 'test',

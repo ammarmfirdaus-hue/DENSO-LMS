@@ -10,7 +10,7 @@ const sheets = [
   { name: 'Panduan', headers: ['PANDUAN PENGISIAN TEMPLATE COURSE'], widths: [110], rows: [['Isi data pada sheet Course, Sesi, Materi, dan Soal; hapus atau ubah baris contoh.'], ['Nama sesi pada sheet Materi dan Soal harus sama persis dengan kolom JUDUL SESI di sheet Sesi.'], ['Kategori sesi: pretest, modul, posttest. Setiap course maksimal satu pretest dan satu posttest.'], ['Tipe materi: text, link, video, pdf, image, document, audio. Lampiran file harus diunggah manual setelah impor; isi spreadsheet tidak dapat membawa file.'], ['Sampul course: pilih file gambar melalui kontrol Unggah Sampul di form setelah data Excel dimuat. Format JPG, PNG, GIF, atau WebP; maksimal 5 MB.'], ['Tipe soal: pg, essay, file_upload. Total skor setiap quiz harus tepat 100. Kunci PG memakai huruf A sampai F.'], ['Kategori course: Wajib atau Pilihan. Scope peserta: all atau specific; untuk specific, isi NPK peserta dipisah koma.'], ['Status sesi: active atau draft. Quiz aktif: Ya atau Tidak. Status quiz: published atau draft.'], ['Impor hanya mengisi draft form. Periksa kembali seluruh data lalu gunakan tombol simpan course.']] }
 ];
 
-function worksheetXml(sheet, options = {}) {
+function worksheetXml(sheet, _options = {}) {
   const rows = [];
   const head = sheet.headers.map((h, i) => textCell(`${columnName(i)}1`, h, 1)).join('');
   rows.push(`<row r="1" ht="36" customHeight="1">${head}</row>`);

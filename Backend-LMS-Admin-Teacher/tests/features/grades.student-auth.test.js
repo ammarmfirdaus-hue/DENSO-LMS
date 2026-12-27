@@ -168,7 +168,7 @@ test('grades release, per-attempt grading, and edge cases', async () => {
   const origGetPool = studentAuth.getStudentManagementPool;
 
   let quizPoints = 90;
-  let manualType = 'essay';
+  const manualType = 'essay';
   let qScores = '{}';
   let scoreReleased = 0;
 

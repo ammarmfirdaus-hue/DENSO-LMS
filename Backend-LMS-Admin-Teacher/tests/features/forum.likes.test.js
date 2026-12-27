@@ -36,8 +36,8 @@ describe('forum likes/uploads & certificates POST', () => {
   test('forum /likes toggles thread/reply likes atomically and /uploads', async () => {
     jest.resetModules();
     const publishForumEventMock = jest.fn();
-    let threadRow = [{ thread_id: 10, course_code: 'C01', session_code: 'S1', status: 'visible' }];
-    let uploadRow = [];
+    const threadRow = [{ thread_id: 10, course_code: 'C01', session_code: 'S1', status: 'visible' }];
+    const uploadRow = [];
 
     jest.doMock('../../src/middleware/auth', () => ({
       authenticate: (req, _res, next) => {
@@ -117,7 +117,7 @@ describe('forum likes/uploads & certificates POST', () => {
     let nextFile = { path: tmpPng, filename: 'award.png', originalname: 'award.png', mimetype: 'image/png', size: 1200 };
     let sigValid = true;
     let eligibleFlag = true;
-    let courseOwner = 'ADM01';
+    const courseOwner = 'ADM01';
 
     jest.doMock('../../src/middleware/auth', () => ({
       authenticate: (req, _res, next) => {

@@ -96,5 +96,5 @@ export default function useSubmenuAutoScroll() {
     settleTimer = window.setTimeout(cleanup, 1500);
 
     return cleanup;
-  }, [location.pathname, location.search, location.hash, location.state]);
+  }, [location]);
 }

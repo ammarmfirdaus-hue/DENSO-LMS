@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, FilePlus2, PlusCircle, Send, X } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
@@ -37,14 +37,14 @@ export default function SubmitMaterialModal({
   const [courses, setCourses] = useState([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
   const selectedCourseId = modalDraft.selectedCourseId || (initialCourseId ? String(initialCourseId) : '');
-  const setSelectedCourseId = (val) =>
-    setModalDraft((prev) => ({ ...prev, selectedCourseId: typeof val === 'function' ? val(prev.selectedCourseId || '') : val }));
+  const setSelectedCourseId = useCallback((val) =>
+    setModalDraft((prev) => ({ ...prev, selectedCourseId: typeof val === 'function' ? val(prev.selectedCourseId || '') : val })), [setModalDraft]);
 
   const [sessions, setSessions] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const selectedSessionId = modalDraft.selectedSessionId || (initialSessionId ? String(initialSessionId) : '');
-  const setSelectedSessionId = (val) =>
-    setModalDraft((prev) => ({ ...prev, selectedSessionId: typeof val === 'function' ? val(prev.selectedSessionId || '') : val }));
+  const setSelectedSessionId = useCallback((val) =>
+    setModalDraft((prev) => ({ ...prev, selectedSessionId: typeof val === 'function' ? val(prev.selectedSessionId || '') : val })), [setModalDraft]);
 
   const [showNewSessionInput, setShowNewSessionInput] = useState(false);
   const [newSessionTitle, setNewSessionTitle] = useState('');
@@ -99,7 +99,7 @@ export default function SubmitMaterialModal({
     }
     void loadCourses();
     return () => { active = false; };
-  }, []);
+  }, [initialCourseId, setSelectedCourseId]);
 
   useEffect(() => {
     if (!selectedCourseId) {
@@ -135,7 +135,7 @@ export default function SubmitMaterialModal({
     }
     void loadSessions();
     return () => { active = false; };
-  }, [selectedCourseId]);
+  }, [selectedCourseId, initialCourseId, initialSessionId, setSelectedSessionId]);
 
   async function handleCreateSession(e) {
     e.preventDefault();

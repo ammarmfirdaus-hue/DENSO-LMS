@@ -13,7 +13,7 @@ test('allows only the explicitly permitted role', () => {
 
 // Unlisted roles, invented roles, and missing/empty user claims are all rejected with 403 FORBIDDEN.
 test('rejects privilege escalation and missing identity claims', async () => {
-  for (const [name, user] of [
+  for (const [_name, user] of [
     ['teacher requesting admin-only access', { role: 'teacher' }],
     ['invented superuser role', { role: 'superadmin' }],
     ['missing user claim', undefined],

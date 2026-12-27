@@ -125,7 +125,6 @@ async function syncOnce() {
       await mysqlConn.execute(`UPDATE course_materials SET is_active=0 WHERE source_material_id IN (${batch.map(() => '?').join(',')})`, batch);
     }
     for (const row of currentMaterials) {
-      const courseId = courseIds.get(row.course_code);
       const studentSessionId = sessionIds.get(String(row.source_session_id));
       const publicApiUrl = (() => { let x = String(getApiBaseUrl() || env.STUDENT_PUBLIC_API_URL || ''); while (x.endsWith('/')) x = x.slice(0, -1); return x; })();
       const fileUrl = row.file_path ? `${publicApiUrl}/material-workflow/published/${row.source_material_id}/file` : null;

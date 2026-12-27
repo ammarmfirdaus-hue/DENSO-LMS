@@ -49,7 +49,7 @@ describe('courses/sessions-materials edge validation and lock guards', () => {
     const origReqQuery = sql.Request.prototype.query;
 
     let reviewStatus = 'draft';
-    let sessionFound = true;
+    const sessionFound = true;
     let materialFound = true;
     let txFail = false;
 

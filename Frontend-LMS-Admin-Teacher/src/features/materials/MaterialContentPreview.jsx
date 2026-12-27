@@ -4,7 +4,6 @@ import {
   Download,
   ExternalLink,
   File,
-  FileBadge,
   FileText,
   Film,
   Globe,

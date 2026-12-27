@@ -8,7 +8,6 @@ const {
   gradeSchema,
   releaseSchema,
   bulkStudentReleaseSchema,
-  collectUngradedBlockers,
   syncReleasedPostTestEnrollment,
   notifyStudentGradePublished,
   guardReleaseAttemptRows

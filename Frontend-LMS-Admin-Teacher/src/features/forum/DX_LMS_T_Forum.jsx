@@ -92,7 +92,7 @@ export default function ForumPage() {
     } finally {
       setLoadingThreads(false);
     }
-  }, [selectedSession?.course_code, selectedSession?.session_code]);
+  }, [selectedSession]);
 
   const loadDetails = useCallback(async (threadId) => {
     try {
@@ -122,7 +122,7 @@ export default function ForumPage() {
     if (expanded && selectedSession && !details[expanded]) {
       loadDetails(expanded);
     }
-  }, [expanded, selectedSession?.course_code, selectedSession?.session_code, details, loadDetails]);
+  }, [expanded, selectedSession, details, loadDetails]);
 
   // Subscribes to /forum/events SSE stream for the active course session to sync threads and replies live.
   useEffect(() => {
@@ -154,7 +154,7 @@ export default function ForumPage() {
       /* EventSource automatically reconnects while the session view stays open. */
     };
     return () => events.close();
-  }, [selectedSession?.course_code, selectedSession?.session_code, loadThreads, loadDetails, loadSessions]);
+  }, [selectedSession, loadThreads, loadDetails, loadSessions]);
 
   const handleEnterCourse = (course) => {
     const firstSession = course.sessions[0];

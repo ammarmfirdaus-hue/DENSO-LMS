@@ -23,17 +23,8 @@ const adminUser = {
   ]
 };
 
-const teacherUser = {
-  ...adminUser,
-  npk: '300001',
-  name: 'Raka Pratama',
-  role: 'teacher',
-  permissions: ['courses.view', 'enrollments.view', 'enrollments.recommend', 'materials.submit']
-};
-
 let failMethods = new Set();
 let failUrls = [];
-let mock_customCompressError = false;
 let mock_customPromptVal = 'Alasan lengkap';
 
 const mock_apiMock = jest.fn(async (url, opts = {}) => {
@@ -194,7 +185,6 @@ const SubmitMaterialModal = require('../../src/features/materials/SubmitMaterial
 const NotificationsPage = require('../../src/features/notifications/DX_LMS_T_Notifications.jsx').default;
 const EnrollmentsPage = require('../../src/features/enrollments/DX_LMS_T_Enrollments.jsx').default;
 const ProfileModal = require('../../src/components/ProfileModal.jsx').default;
-const ReviewersPage = require('../../src/features/reviewers/DX_LMS_M_Reviewers.jsx').default;
 const UsersPage = require('../../src/features/users/DX_LMS_M_Users.jsx').default;
 
 function wrapOutlet(el, path = '/', user = adminUser) {
@@ -213,7 +203,6 @@ describe('PlantUnitsTab', () => {
   beforeEach(() => {
     failMethods = new Set();
     failUrls = [];
-    mock_customCompressError = false;
     mock_customPromptVal = 'Alasan lengkap';
     mock_apiMock.mockClear();
     globalThis.URL.createObjectURL = jest.fn(() => 'blob:mock');
@@ -400,9 +389,7 @@ describe('PlantUnitsTab', () => {
     const imgInp = nf.querySelector('input[type="file"]');
     if (imgInp) {
       fireEvent.change(imgInp, { target: { files: [new File(['txt'], 'bad.txt', { type: 'text/plain' })] } }); // L266
-      mock_customCompressError = true;
       fireEvent.change(imgInp, { target: { files: [new File(['png'], 'ok.png', { type: 'image/png' })] } }); // L276
-      mock_customCompressError = false;
     }
     const membersBtn = screen.queryAllByRole('button').find((b) => /Pilih Anggota|Anggota Tertentu/i.test(b.textContent || ''));
     if (membersBtn) {

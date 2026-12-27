@@ -1,13 +1,10 @@
 const http = require('node:http');
-const zlib = require('node:zlib');
 const dns = require('node:dns');
 const nodemailer = require('nodemailer');
 const jwt = require('jsonwebtoken');
-const express = require('express');
 const env = require('../../src/config/env');
-const { sql, pool } = require('../../src/config/database');
+const { pool } = require('../../src/config/database');
 const quizStore = require('../../src/services/quiz-store');
-const { errorHandler } = require('../../src/middleware/errors');
 
 jest.mock('../../src/services/quiz-store', () => ({
   getQuizStore: jest.fn(),

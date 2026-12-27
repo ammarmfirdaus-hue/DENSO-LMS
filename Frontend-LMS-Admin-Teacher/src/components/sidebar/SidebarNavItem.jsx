@@ -128,7 +128,6 @@ export default function SidebarNavItem({
               <Link
                 key={child.to}
                 to={child.to}
-                state={{ submenuScrollTs: Date.now() }}
                 data-sidebar-active={childActive ? 'true' : undefined}
                 onClick={() => {
                   if (menuSearch) setMenuSearch('');

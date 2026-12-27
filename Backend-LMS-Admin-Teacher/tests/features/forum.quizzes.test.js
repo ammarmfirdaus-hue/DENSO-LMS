@@ -72,12 +72,12 @@ test('forum, quizzes, and edge cases', async () => {
 
   let passHash = '';
   let forumOpen = 1;
-  let threadStatus = 'visible';
+  const threadStatus = 'visible';
   let quizExists = false;
   let attemptCount = 2;
   let courseReviewStatus = 'draft';
-  let employeeActive = true;
-  let teacherStudentModeOk = true;
+  const employeeActive = true;
+  const teacherStudentModeOk = true;
   let forceMeSqlError = false;
   const createdFiles = [];
 

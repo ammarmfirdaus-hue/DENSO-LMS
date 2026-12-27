@@ -1,8 +1,6 @@
 require('../helpers/security-test-helpers');
 const assert = require('node:assert/strict');
-const { test, afterAll, beforeAll } = require('@jest/globals');
-const Module = require('node:module');
-const path = require('node:path');
+const { test } = require('@jest/globals');
 
 // Verifies records_delete job handler safely syncs student grade without.
 test('records_delete job handler safely syncs student grade without', async () => {

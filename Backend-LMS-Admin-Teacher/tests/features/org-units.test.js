@@ -1,4 +1,4 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 const express = require('express');
 const http = require('node:http');
@@ -27,7 +27,7 @@ test('org-units routes list, create, and edge cases', async () => {
     'Content-Type': 'application/json'
   };
 
-  let mockState = {
+  const mockState = {
     dup: false,
     exists: true,
     currentName: 'Produksi',

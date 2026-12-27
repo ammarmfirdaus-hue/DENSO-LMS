@@ -28,7 +28,7 @@ export default function LoginPage({ onLogin }) {
     const npk = npkValue.trim();
     if (!npk) return 'NPK atau email wajib diisi.';
     if (npk.length > 100) return 'NPK atau email maksimal 100 karakter.';
-    if (!/^[a-zA-Z0-9._@+\-]+$/.test(npk)) return 'NPK atau email hanya boleh berisi huruf, angka, dan karakter . _ @ + -';
+    if (!/^[a-zA-Z0-9._@+-]+$/.test(npk)) return 'NPK atau email hanya boleh berisi huruf, angka, dan karakter . _ @ + -';
     if (!passwordValue) return 'Kata sandi wajib diisi.';
     if (passwordValue.length > 128) return 'Kata sandi maksimal 128 karakter.';
     return '';

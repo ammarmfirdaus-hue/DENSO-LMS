@@ -5,7 +5,7 @@ require('../helpers/security-test-helpers');
 
 const mysql = require('mysql2/promise');
 const nodemailer = require('nodemailer');
-const { sql, pool } = require('../../src/config/database');
+const { pool } = require('../../src/config/database');
 const env = require('../../src/config/env');
 
 // Admin jobs encrypt payloads, drain queued items via registered handlers, and support stop, resume, and delete transitions.

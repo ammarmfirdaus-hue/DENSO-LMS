@@ -1,6 +1,5 @@
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
-const path = require('node:path');
 const { z } = require('zod');
 const { sql, pool } = require('../../config/database');
 const { requirePermission } = require('../../middleware/auth');
@@ -10,7 +9,6 @@ const { convertDiskImageToWebP } = require('../../services/image-converter');
 const { sanitizeRichHtml } = require('../../utils/html-sanitize');
 const { syncStudentNow, deleteStudentMaterial } = require('../../services/student-sync');
 const {
-  materialTypes,
   typeExtensions,
   isYouTubeUrl,
   cleanUploadedFile,
@@ -272,7 +270,6 @@ function registerSessionMaterialRoutes(router) {
     if (parsedUpload.error) return res.status(parsedUpload.status).json({ error: parsedUpload.error });
     const { title, type, content: rawContent, minReadMinutes } = parsedUpload.data;
     const content = type === 'text' ? sanitizeRichHtml(rawContent) : rawContent;
-    const { extension } = parsedUpload;
     try {
       const existingRes = await pool.request().input('mid', sql.BigInt, materialId.data)
         .query(`SELECT m.material_id,m.file_path,m.original_file_name,s.course_id,c.review_status

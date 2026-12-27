@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { api } from '../../api/client';
@@ -68,6 +68,42 @@ export default function CourseDetailPage() {
   const [participantStatusFilter, setParticipantStatusFilter] = useState('all');
   const [participantSearch, setParticipantSearch] = useState('');
 
+  const hydrateQuizzesRef = useRef(null);
+  const loadParticipants = useCallback(async () => {
+    setParticipantsLoading(true);
+    try {
+      const res = await api(`/courses/${id}/participants`);
+      setParticipantsState({
+        summary: res?.summary || { total: 0, in_progress: 0, completed: 0, not_started: 0 },
+        participants: Array.isArray(res?.participants) ? res.participants : []
+      });
+    } catch {
+      // Abaikan jika gagal memuat peserta sementara
+    } finally {
+      setParticipantsLoading(false);
+    }
+  }, [id]);
+
+  // Fetches full course detail, enrollment target, module quizzes, reviewer list, and participant progress.
+  const load = useCallback(async () => {
+    try {
+      const response = await api(`/courses/${id}/detail`);
+      setDetail(response);
+      setEnrollmentScope(response.course?.enrollment_scope || 'all');
+      setTargetStudentNpks((response.targetStudents || []).map((s) => s.npk));
+      hydrateQuizzesRef.current?.(response);
+      void loadParticipants();
+      if (canSendToReviewer || hasPermission(user, 'courses.create')) {
+        api('/material-workflow/reviewers').then((r) => setReviewers(r.reviewers || [])).catch(() => {});
+      }
+      setCoverImgFailed(false);
+      setError('');
+    } catch (e) {
+      setError(e.message);
+      void showAlert.error('Gagal Memuat Detail Course', e.message);
+    }
+  }, [id, canSendToReviewer, user, loadParticipants]);
+
   const {
     postTest,
     setPostTest,
@@ -83,44 +119,13 @@ export default function CourseDetailPage() {
     saveModuleQuiz
   } = useCourseQuizActions({ detail, setBusy, load });
 
-  async function loadParticipants() {
-    setParticipantsLoading(true);
-    try {
-      const res = await api(`/courses/${id}/participants`);
-      setParticipantsState({
-        summary: res?.summary || { total: 0, in_progress: 0, completed: 0, not_started: 0 },
-        participants: Array.isArray(res?.participants) ? res.participants : []
-      });
-    } catch {
-      // Abaikan jika gagal memuat peserta sementara
-    } finally {
-      setParticipantsLoading(false);
-    }
-  }
-
-  // Fetches full course detail, enrollment target, module quizzes, reviewer list, and participant progress.
-  async function load() {
-    try {
-      const response = await api(`/courses/${id}/detail`);
-      setDetail(response);
-      setEnrollmentScope(response.course?.enrollment_scope || 'all');
-      setTargetStudentNpks((response.targetStudents || []).map((s) => s.npk));
-      hydrateQuizzes(response);
-      void loadParticipants();
-      if (canSendToReviewer || hasPermission(user, 'courses.create')) {
-        api('/material-workflow/reviewers').then((r) => setReviewers(r.reviewers || [])).catch(() => {});
-      }
-      setCoverImgFailed(false);
-      setError('');
-    } catch (e) {
-      setError(e.message);
-      void showAlert.error('Gagal Memuat Detail Course', e.message);
-    }
-  }
+  useEffect(() => {
+    hydrateQuizzesRef.current = hydrateQuizzes;
+  }, [hydrateQuizzes]);
 
   useEffect(() => {
     void load();
-  }, [id]);
+  }, [load]);
 
   useQueueRefresh(load, { includeItemSettled: true });
 

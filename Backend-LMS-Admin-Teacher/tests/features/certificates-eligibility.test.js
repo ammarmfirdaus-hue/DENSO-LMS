@@ -1,4 +1,4 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -88,7 +88,7 @@ test('course-enrollments handles recommendations and edge cases', async () => {
 
   let mode = 'create';
   let enrollmentsRow = [];
-  let reqStatus = 'pending';
+  const reqStatus = 'pending';
 
   const mockConn = {
     async beginTransaction() {},

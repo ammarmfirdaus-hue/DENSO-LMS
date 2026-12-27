@@ -5,7 +5,7 @@ export function registerPwaServiceWorker() {
   if (!window.isSecureContext && !isLocalHost) return;
 
   const base = import.meta.env.BASE_URL || '/';
-  navigator.serviceWorker.register(`${base}sw.js`, { scope: base, updateViaCache: 'none' }).catch((error) => {
-    console.debug('PWA service worker tidak aktif pada origin ini.', error);
+  navigator.serviceWorker.register(`${base}sw.js`, { scope: base, updateViaCache: 'none' }).catch(() => {
+    // SW registration is non-blocking on unsupported origins.
   });
 }

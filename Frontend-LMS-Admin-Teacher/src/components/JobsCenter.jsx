@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, API_BASE, authToken } from '../api/client';
 import JobProgressBody from './jobs-center/JobProgressBody';
 import JobSelectorDropdown from './jobs-center/JobSelectorDropdown';
@@ -58,16 +58,16 @@ export default function JobsCenter() {
   const settledObservedAtRef = useRef({});
   const dismissedJobIdRef = useRef(readDismissedJobId());
 
-  function notifyJobSettled(targetJobId) {
+  const notifyJobSettled = useCallback((targetJobId) => {
     const id = Number(targetJobId);
     if (!id) return;
     if (!settledObservedAtRef.current[id]) settledObservedAtRef.current[id] = Date.now();
     if (settledDispatchedRef.current.has(id)) return;
     settledDispatchedRef.current.add(id);
     window.dispatchEvent(new CustomEvent('dls_job_settled', { detail: { jobId: id } }));
-  }
+  }, []);
 
-  function dismissQueuePanel(maxId = 0) {
+  const dismissQueuePanel = useCallback((maxId = 0) => {
     const targetId = Math.max(dismissedJobIdRef.current, Number(maxId) || 0, Number(jobIdRef.current) || 0);
     if (targetId > 0) {
       dismissedJobIdRef.current = targetId;
@@ -80,7 +80,7 @@ export default function JobsCenter() {
     setJobId(null);
     setJob(null);
     try { localStorage.removeItem('dls_active_job_id'); } catch {}
-  }
+  }, []);
 
   useEffect(() => { jobIdRef.current = jobId; }, [jobId]);
 
@@ -118,9 +118,9 @@ export default function JobsCenter() {
       if (!updateRemaining()) clearInterval(ticker);
     }, 1000);
     return () => clearInterval(ticker);
-  }, [currentJob?.status, currentJob?.job_id, currentJob?.finished_at, currentJob?.updated_at, hasActiveJobs, jobs]);
+  }, [currentJob, hasActiveJobs, jobs, dismissQueuePanel]);
 
-  async function refreshJobs(preferredJobId = null) {
+  const refreshJobs = useCallback(async (preferredJobId = null) => {
     try {
       const nextJobs = (await api('/jobs')).jobs || [];
       setJobs(nextJobs);
@@ -165,7 +165,7 @@ export default function JobsCenter() {
         try { localStorage.removeItem('dls_active_job_id'); } catch {}
       }
     } catch {}
-  }
+  }, [dismissQueuePanel, notifyJobSettled]);
 
   useEffect(() => {
     void refreshJobs();
@@ -210,7 +210,7 @@ export default function JobsCenter() {
       window.removeEventListener('dls_job_created', onJobCreated);
       window.removeEventListener('focus', onFocus);
     };
-  }, []);
+  }, [refreshJobs]);
 
   // Poll the job summary list only while at least one background job is still active.
   useEffect(() => {
@@ -219,7 +219,7 @@ export default function JobsCenter() {
       void refreshJobs();
     }, 2500);
     return () => clearInterval(timer);
-  }, [hasActiveJobs]);
+  }, [hasActiveJobs, refreshJobs]);
 
   useEffect(() => {
     if (!jobId) return undefined;
@@ -317,7 +317,7 @@ export default function JobsCenter() {
       if (fallbackTimer) clearInterval(fallbackTimer);
       if (stream) { try { stream.close(); } catch {} }
     };
-  }, [jobId]);
+  }, [jobId, refreshJobs, notifyJobSettled]);
 
   useEffect(() => {
     const text = currentJob?.current_item || '';

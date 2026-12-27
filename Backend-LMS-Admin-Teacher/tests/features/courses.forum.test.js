@@ -1,6 +1,5 @@
 const http = require('node:http');
 const fs = require('node:fs');
-const path = require('node:path');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const env = require('../../src/config/env');
@@ -26,7 +25,6 @@ jest.mock('../../src/config/database', () => ({
   pool: mockPool
 }));
 
-const { sql, pool } = require('../../src/config/database');
 const { errorHandler } = require('../../src/middleware/errors');
 
 const mockMysqlConn = {

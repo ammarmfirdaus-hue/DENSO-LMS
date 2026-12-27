@@ -10,9 +10,12 @@ import { registerModalLayer } from '../utils/modalStack';
 export default function ModalNotif({ isOpen, notification, onClose, queueRemaining = 0 }) {
   const modalId = useId();
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const [zIndex, setZIndex] = useState(90);
   const { locale } = useLang();
+
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useLayoutEffect(() => {
     if (!isOpen || !notification) return undefined;

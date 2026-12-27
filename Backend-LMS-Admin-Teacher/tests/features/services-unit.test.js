@@ -1,6 +1,6 @@
 require('../helpers/security-test-helpers');
 const assert = require('node:assert/strict');
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const { normalizeApiBase } = require('../../src/services/system-settings');
 const {
   canSendToRoles,

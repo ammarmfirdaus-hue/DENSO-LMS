@@ -81,17 +81,14 @@ export default function AppLayout({ user: initialUser, onLogout }) {
   }, []);
 
   const userScope = resolveNotifUserScope(user);
-  const initialNotifStateRef = useRef(null);
-  if (initialNotifStateRef.current === null) {
-    initialNotifStateRef.current = loadPersistedNotifState(userScope);
-  }
+  const [initialNotifState] = useState(() => loadPersistedNotifState(userScope));
   const [notificationCount, setNotificationCount] = useState(0);
-  const [notificationToast, setNotificationToast] = useState(initialNotifStateRef.current.activeNotifToast);
-  const [modalNotification, setModalNotification] = useState(initialNotifStateRef.current.activeModal?.notification || null);
-  const [modalQueueRemaining, setModalQueueRemaining] = useState(initialNotifStateRef.current.modalQueue.length);
-  const [notificationToastWide, setNotificationToastWide] = useState(Boolean(initialNotifStateRef.current.activeNotifToast?.wide));
-  const [activityToast, setActivityToast] = useState(initialNotifStateRef.current.activeActivityToast);
-  const [activityToastWide, setActivityToastWide] = useState(Boolean(initialNotifStateRef.current.activeActivityToast?.wide));
+  const [notificationToast, setNotificationToast] = useState(initialNotifState.activeNotifToast);
+  const [modalNotification, setModalNotification] = useState(initialNotifState.activeModal?.notification || null);
+  const [modalQueueRemaining, setModalQueueRemaining] = useState(initialNotifState.modalQueue.length);
+  const [notificationToastWide, setNotificationToastWide] = useState(Boolean(initialNotifState.activeNotifToast?.wide));
+  const [activityToast, setActivityToast] = useState(initialNotifState.activeActivityToast);
+  const [activityToastWide, setActivityToastWide] = useState(Boolean(initialNotifState.activeActivityToast?.wide));
   const notificationToastTimer = useRef(null);
   const toastTimer = useRef(null);
   const closingNotifIdsRef = useRef(new Set());
@@ -329,7 +326,7 @@ export default function AppLayout({ user: initialUser, onLogout }) {
       window.removeEventListener('pagehide', closeEvents);
       window.removeEventListener('beforeunload', closeEvents);
     };
-  }, [user?.role, user?.npk, canViewNotifications]);
+  }, [user?.role, user?.npk, canViewNotifications, userScope]);
 
   useEffect(() => {
     if (String(user?.role || '').toLowerCase() !== 'admin') return undefined;
@@ -372,7 +369,7 @@ export default function AppLayout({ user: initialUser, onLogout }) {
       window.removeEventListener('beforeunload', closeEvents);
       window.clearTimeout(toastTimer.current);
     };
-  }, [user?.role, user?.npk, canViewActivity]);
+  }, [user?.role, user?.npk, canViewActivity, userScope]);
 
   return (
     <div className="min-h-screen overflow-x-clip bg-surface text-on-surface transition-colors duration-200">

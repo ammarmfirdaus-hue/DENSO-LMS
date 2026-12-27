@@ -1,7 +1,6 @@
 /** @jest-environment jsdom */
 import { jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 
 jest.mock('../../src/utils/alert', () => {
   const fn = jest.fn(async () => true);

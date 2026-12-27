@@ -8,11 +8,16 @@ import { EmptyChartState, useChartTheme } from './chartTheme';
  */
 export function KpiSparklineChart({ values = [], labels = [], color = '#d71920', fill = 'rgba(215, 25, 32, 0.14)', unit = '' }) {
   const palette = useChartTheme();
-  const safeValues = Array.isArray(values) && values.length > 0 ? values : [0];
-  const safeLabels =
-    Array.isArray(labels) && labels.length === safeValues.length
+  const safeValues = useMemo(
+    () => (Array.isArray(values) && values.length > 0 ? values : [0]),
+    [values]
+  );
+  const safeLabels = useMemo(
+    () => (Array.isArray(labels) && labels.length === safeValues.length
       ? labels
-      : safeValues.map((_, i) => `H-${safeValues.length - i - 1}`);
+      : safeValues.map((_, i) => `H-${safeValues.length - i - 1}`)),
+    [labels, safeValues]
+  );
 
   const data = useMemo(
     () => ({

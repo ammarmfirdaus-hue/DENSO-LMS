@@ -2,7 +2,6 @@
 
 const http = require('node:http');
 const express = require('express');
-const bcrypt = require('bcryptjs');
 
 async function invokeHttp(app, method, urlPath, body, headers = {}) {
   const server = http.createServer(app);

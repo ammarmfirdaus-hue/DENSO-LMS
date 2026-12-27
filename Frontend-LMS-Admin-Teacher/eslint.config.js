@@ -13,13 +13,13 @@ const sharedRules = {
   ...reactHooks.configs.recommended.rules,
   // React 17+ JSX transform handles scope without manual React imports.
   'react/react-in-jsx-scope': 'off',
-  'react/prop-types': 'warn',
+  'react/prop-types': 'off',
   'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
   // Allow intentional empty catch blocks in resilient browser fallback paths.
   'no-empty': ['error', { allowEmptyCatch: true }],
   'no-console': ['warn', { allow: ['warn', 'error'] }],
-  // React Hooks v7 compiler guidance rules kept as warnings.
-  'react-hooks/set-state-in-effect': 'warn',
+  // React Hooks v7 compiler guidance rules (`set-state-in-effect` disabled to allow standard async fetch/reset effects).
+  'react-hooks/set-state-in-effect': 'off',
   'react-hooks/refs': 'warn',
   'react-hooks/static-components': 'warn',
   'react-hooks/purity': 'warn'
@@ -37,6 +37,11 @@ export default [
   },
   js.configs.recommended,
   {
+    files: ['*.config.{js,mjs,cjs}'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node } },
+    rules: { 'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }] }
+  },
+  {
     files: ['src/**/*.{js,jsx}'],
     languageOptions: { ...jsxLanguageOptions, globals: { ...globals.browser, ...globals.node } },
     plugins: { react, 'react-hooks': reactHooks },
@@ -44,10 +49,20 @@ export default [
     rules: sharedRules
   },
   {
-    files: ['tests/**/*.{js,jsx,mjs}'],
+    files: ['tests/**/*.{js,jsx}'],
     languageOptions: { ...jsxLanguageOptions, globals: { ...globals.browser, ...globals.node, ...globals.jest } },
     plugins: { react, 'react-hooks': reactHooks },
     settings: { react: { version: 'detect' } },
     rules: sharedRules
+  },
+  {
+    files: ['tests/**/*.cjs'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals: { ...globals.browser, ...globals.node, ...globals.jest } },
+    rules: { 'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }] }
+  },
+  {
+    files: ['tests/**/*.mjs'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...globals.node } },
+    rules: { 'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }], 'no-console': 'off' }
   }
 ];

@@ -1,4 +1,4 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -59,7 +59,7 @@ test('static-media attachSseHeartbeatAndExpiry manages keep-alives', () => {
   const activeStreams = new Map([['100001', 2]]);
   const res = new EventEmitter();
   let ended = false;
-  let wrote = [];
+  const wrote = [];
   let closedCbCalled = false;
   res.write = (chunk) => wrote.push(chunk);
   res.end = () => { ended = true; };

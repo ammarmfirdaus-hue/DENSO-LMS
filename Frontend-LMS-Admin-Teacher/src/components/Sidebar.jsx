@@ -60,7 +60,7 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
         }
       });
     });
-  }, [location.pathname, location.search, location.hash, badges, dismissBadge]);
+  }, [location, badges, dismissBadge]);
 
   const [openMenus, setOpenMenus] = useState(() => {
     const initial = {};
@@ -116,7 +116,7 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
       });
       return changed ? next : prev;
     });
-  }, [location.pathname]);
+  }, [location]);
 
   useEffect(() => {
     const handleThemeChange = (e) => setIsDark(e.detail.theme === 'dark');

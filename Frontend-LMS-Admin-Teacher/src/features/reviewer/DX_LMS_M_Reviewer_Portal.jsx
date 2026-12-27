@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { api, fetchApi } from '../../api/client';
@@ -82,7 +82,7 @@ export default function ReviewerPortalPage() {
     return () => { active = false; };
   }, [queryToken, linkToken, navigate]);
 
-  async function loadQueue(token = sessionToken) {
+  const loadQueue = useCallback(async (token = sessionToken) => {
     setLoading(true);
     try {
       const result = await api('/courses/reviewer/queue', token ? { token } : {});
@@ -100,11 +100,11 @@ export default function ReviewerPortalPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [sessionToken]);
 
   useEffect(() => {
     if (!queryToken && !linkToken && sessionToken) void loadQueue(sessionToken);
-  }, [sessionToken, queryToken, linkToken]);
+  }, [sessionToken, queryToken, linkToken, loadQueue]);
 
   useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
 

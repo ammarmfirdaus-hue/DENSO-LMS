@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const { parseForumImageBuffer } = require('../../src/services/forum-image');
 const { forumEvents, publishForumEvent } = require('../../src/services/forum-events');
 const { notificationEvents, publishNotificationEvent } = require('../../src/services/notification-events');

@@ -30,24 +30,6 @@ const { api } = require('../../src/api/client');
 const CreateUserPage = require('../../src/features/users/CreateUserPage').default;
 const showAlert = require('../../src/utils/alert').default;
 
-function renderCreateUser(user = { employee_npk: '100001', role: 'admin', permissions: ['users.manage'] }) {
-  return render(
-    <MemoryRouter initialEntries={['/users/create']}>
-      <Routes>
-        <Route
-          path="/users/create"
-          element={
-            <div data-testid="outlet-host">
-              <CreateUserPage />
-            </div>
-          }
-        />
-        <Route path="/users" element={<div data-testid="users-list-page">Daftar Users</div>} />
-      </Routes>
-    </MemoryRouter>
-  );
-}
-
 // Wrap Outlet context properly via a parent Route
 const routerDom = require('react-router-dom');
 function renderWithOutlet(user = { employee_npk: '100001', role: 'admin', permissions: ['users.manage'] }) {

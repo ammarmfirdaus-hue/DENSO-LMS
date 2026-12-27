@@ -48,7 +48,7 @@ test('courses review, queries, and edge cases', async () => {
   const origSyncNow = studentSync.syncStudentNow;
   const origStuPool = studentAuth.getStudentManagementPool;
 
-  let currentUser = { employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 };
+  const currentUser = { employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 };
   let pretestCnt = 1;
   let reviewStatus = 'pending_review';
   let affectedRows = 1;

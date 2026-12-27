@@ -21,7 +21,7 @@ const adminUser = {
 };
 
 let failApi = false;
-const mock_apiMock = jest.fn(async (url, opts) => {
+const mock_apiMock = jest.fn(async (url, _opts) => {
   if (failApi) {
     failApi = false;
     throw new Error('Simulasi gagal API');

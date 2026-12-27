@@ -151,6 +151,32 @@ export default function ReviewersPage() {
     } finally { setBusy(false); }
   }
 
+  // Updates reviewer active/inactive status cleanly without duplicating request payloads.
+  async function updateReviewerStatus(reviewer, nextStatus, defaultMsg, successTitle, errTitle, reloadOpts) {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const res = await api(`/reviewers/${encodeURIComponent(reviewer.employee_npk)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          fullname: reviewer.fullname,
+          email: reviewer.email,
+          department: reviewer.department || '',
+          position: reviewer.position || '',
+          phoneNumber: reviewer.phone_number || '',
+          status: nextStatus,
+          password: ''
+        })
+      });
+      const msg = res.message || defaultMsg;
+      setNotice(msg);
+      void showAlert.success(successTitle, msg);
+      await load(reloadOpts);
+    } catch (err) {
+      setError(err.message);
+      void showAlert.error(errTitle, err.message);
+    } finally { setBusy(false); }
+  }
+
   async function handleDeactivate(reviewer) {
     if (Number(reviewer.active_reviews) > 0) {
       setTransferTarget({ ...reviewer, pendingAction: 'deactivate' });
@@ -162,23 +188,9 @@ export default function ReviewersPage() {
       confirmText: 'Ya, Nonaktifkan', cancelText: 'Batal', icon: 'warning'
     });
     if (!confirmed) return;
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const res = await api(`/reviewers/${encodeURIComponent(reviewer.employee_npk)}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          fullname: reviewer.fullname, email: reviewer.email, department: reviewer.department || '',
-          position: reviewer.position || '', phoneNumber: reviewer.phone_number || '', status: 'inactive', password: ''
-        })
-      });
-      const msg = res.message || 'Akun reviewer dinonaktifkan.';
-      setNotice(msg);
-      void showAlert.success('Reviewer Dinonaktifkan', msg);
-      await load({ silent: true });
-    } catch (err) {
-      setError(err.message);
-      void showAlert.error('Gagal Menonaktifkan Reviewer', err.message);
-    } finally { setBusy(false); }
+    await updateReviewerStatus(
+      reviewer, 'inactive', 'Akun reviewer dinonaktifkan.', 'Reviewer Dinonaktifkan', 'Gagal Menonaktifkan Reviewer', { silent: true }
+    );
   }
 
   async function handleTransferReviewTasks(event) {
@@ -295,23 +307,9 @@ export default function ReviewersPage() {
   }
 
   async function handleReactivate(reviewer) {
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const res = await api(`/reviewers/${encodeURIComponent(reviewer.employee_npk)}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          fullname: reviewer.fullname, email: reviewer.email, department: reviewer.department || '',
-          position: reviewer.position || '', phoneNumber: reviewer.phone_number || '', status: 'active', password: ''
-        })
-      });
-      const msg = res.message || 'Akun reviewer diaktifkan kembali.';
-      setNotice(msg);
-      void showAlert.success('Reviewer Diaktifkan', msg);
-      await load();
-    } catch (err) {
-      setError(err.message);
-      void showAlert.error('Gagal Mengaktifkan Reviewer', err.message);
-    } finally { setBusy(false); }
+    await updateReviewerStatus(
+      reviewer, 'active', 'Akun reviewer diaktifkan kembali.', 'Reviewer Diaktifkan', 'Gagal Mengaktifkan Reviewer'
+    );
   }
 
   async function handleSendEmail(event) {

@@ -21,8 +21,11 @@ export default function Modal({
   const modalId = useId();
   const dialogRef = useRef(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const [zIndex, setZIndex] = useState(50);
+
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   // Registers this modal on the global stack to assign z-index and restore body overflow when the last closes.
   useLayoutEffect(() => {

@@ -53,7 +53,7 @@ describe('forum thread creation, moderation, replies, and likes', () => {
   test('handles management and student thread creation and edge cases', async () => {
     let forumOpen = 1;
     let threadStatus = 'visible';
-    let sessionAccessible = true;
+    const sessionAccessible = true;
     let identityPresent = true;
 
     jest.spyOn(studentAuth, 'studentHasCourseAccess').mockImplementation(async () => sessionAccessible);

@@ -34,15 +34,18 @@ function removeStoredDraft(storageKey) {
 // Persists and restores form draft state in localStorage across page refreshes.
 export default function usePersistentDraft(storageKey, getInitialValue) {
   const initialFactoryRef = useRef(getInitialValue);
-  initialFactoryRef.current = getInitialValue;
+
+  useEffect(() => {
+    initialFactoryRef.current = getInitialValue;
+  });
 
   const [hasSavedDraft, setHasSavedDraft] = useState(() => Boolean(readStoredDraft(storageKey)));
 
   const [draft, setDraftState] = useState(() => {
     const defaults =
-      typeof initialFactoryRef.current === 'function'
-        ? initialFactoryRef.current()
-        : initialFactoryRef.current;
+      typeof getInitialValue === 'function'
+        ? getInitialValue()
+        : getInitialValue;
     const saved = readStoredDraft(storageKey);
     if (!saved) return defaults;
     if (Array.isArray(defaults)) return Array.isArray(saved) ? saved : defaults;

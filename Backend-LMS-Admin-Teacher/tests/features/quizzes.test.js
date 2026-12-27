@@ -1,4 +1,4 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -35,7 +35,7 @@ test('quizzes routes handle list, get, and edge cases', async () => {
   const origQuizStore = quizStore.getQuizStore;
   try { delete require.cache[require.resolve('../../src/routes/quizzes')]; } catch {}
 
-  let currentUser = { employee_npk: '300001', role: 'teacher', status: 'active', session_version: 1 };
+  const currentUser = { employee_npk: '300001', role: 'teacher', status: 'active', session_version: 1 };
   let existingQuizzes = [];
   let attemptCount = 0;
 
@@ -121,7 +121,7 @@ test('certificates routes handle students query and edge cases', async () => {
   const origActive = studentAuth.isStudentSessionActive;
   try { delete require.cache[require.resolve('../../src/routes/certificates')]; } catch {}
 
-  let currentUser = { employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 };
+  const currentUser = { employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 };
   let certRow = { certificate_id: 9, student_id: 1, file_path: 'missing.pdf', issued_by_npk: '100001', original_filename: 'cert.pdf', mime_type: 'application/pdf' };
 
   pool.request = () => ({
@@ -172,7 +172,7 @@ test('auth routes handle /me and edge cases', async () => {
   const origActive = studentAuth.isStudentSessionActive;
   try { delete require.cache[require.resolve('../../src/routes/auth')]; } catch {}
 
-  let currentUser = { employee_npk: '300001', role: 'teacher', status: 'active', session_version: 1 };
+  const currentUser = { employee_npk: '300001', role: 'teacher', status: 'active', session_version: 1 };
   pool.request = () => ({
     input() { return this; },
     async query(q) {

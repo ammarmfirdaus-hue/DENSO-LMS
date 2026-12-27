@@ -1,5 +1,4 @@
 const fs = require('node:fs');
-const path = require('node:path');
 const { z } = require('zod');
 const { sql, pool } = require('../../config/database');
 const { authenticate, requirePermission } = require('../../middleware/auth');
@@ -11,12 +10,9 @@ const { getSubmissionEditDecision } = require('../../services/material-workflow-
 const { encodePublicId } = require('../../services/public-route-id');
 const {
   typeExtensions,
-  submissionInputSchema,
   isYouTubeUrl,
   cleanFile,
   fileOnDisk,
-  processUploadedSubmissionFile,
-  validateTextOrLinkMaterial,
   sendStoredFile,
   prepareSubmissionRequest
 } = require('./helpers');

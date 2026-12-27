@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../../api/client';
 import { usePagination } from '../../../components/Pagination';
@@ -11,7 +11,7 @@ import { useQueryParamState } from '../../../utils/useQueryParamState';
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 // Encapsulates notification listing, filtering, compose draft persistence, image compression, and delivery/read actions.
-export function useNotificationsState({ isAdmin, canSendNotifications }) {
+export function useNotificationsState({ canSendNotifications }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
@@ -32,8 +32,8 @@ export function useNotificationsState({ isAdmin, canSendNotifications }) {
     })
   );
   const sendModalOpen = Boolean(composeDraft.sendModalOpen);
-  const setSendModalOpen = (val) =>
-    setComposeDraft((prev) => ({ ...prev, sendModalOpen: typeof val === 'function' ? val(prev.sendModalOpen) : val }));
+  const setSendModalOpen = useCallback((val) =>
+    setComposeDraft((prev) => ({ ...prev, sendModalOpen: typeof val === 'function' ? val(prev.sendModalOpen) : val })), [setComposeDraft]);
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -88,7 +88,7 @@ export function useNotificationsState({ isAdmin, canSendNotifications }) {
     }
   }
 
-  async function fetchMembers() {
+  const fetchMembers = useCallback(async () => {
     if (membersList.length > 0 || membersLoading) return;
     setMembersLoading(true);
     try {
@@ -99,7 +99,7 @@ export function useNotificationsState({ isAdmin, canSendNotifications }) {
     } finally {
       setMembersLoading(false);
     }
-  }
+  }, [membersList.length, membersLoading]);
 
   useEffect(() => { void loadNotifications(); }, []);
 
@@ -114,11 +114,11 @@ export function useNotificationsState({ isAdmin, canSendNotifications }) {
       setSendModalOpen(true);
       void navigate(`${location.pathname}${location.search}`, { replace: true });
     }
-  }, [canSendNotifications, location.hash, location.pathname, location.search, navigate]);
+  }, [canSendNotifications, location.hash, location.pathname, location.search, navigate, setSendModalOpen]);
 
   useEffect(() => {
     if (sendModalOpen && targetMode === 'members') void fetchMembers();
-  }, [sendModalOpen, targetMode]);
+  }, [sendModalOpen, targetMode, fetchMembers]);
 
   const filteredMembers = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();

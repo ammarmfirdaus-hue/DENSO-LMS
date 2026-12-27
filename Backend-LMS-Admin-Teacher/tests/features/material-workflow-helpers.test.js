@@ -4,8 +4,6 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const express = require('express');
-const dns = require('node:dns');
-const nodemailer = require('nodemailer');
 
 async function invokeHttp(app, method, urlPath, body, headers = {}) {
   const server = http.createServer(app);

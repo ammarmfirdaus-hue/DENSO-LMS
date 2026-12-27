@@ -21,7 +21,7 @@ jest.mock('../../src/utils/alert', () => ({
 }));
 
 jest.mock('../../src/utils/compress-forum-image', () => ({
-  compressImageToWebP: jest.fn(async (f) => new File(['webp-bytes'], 'cover.webp', { type: 'image/webp' }))
+  compressImageToWebP: jest.fn(async () => new File(['webp-bytes'], 'cover.webp', { type: 'image/webp' }))
 }));
 
 jest.mock('../../src/features/courses/create-course/course-excel', () => ({

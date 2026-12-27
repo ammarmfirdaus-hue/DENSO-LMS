@@ -33,7 +33,7 @@ describe('routes/courses/review.js workflow', () => {
   test('covers review-overview, submit-review, and edge cases', async () => {
     jest.resetModules();
     let reviewStatus = 'draft';
-    let reviewerNpk = 'REV01';
+    const reviewerNpk = 'REV01';
     let completenessOk = true;
 
     const studentPool = {

@@ -127,7 +127,6 @@ describe('TargetStudentSelector, PostTestEditor, and edge cases', () => {
   it('renders SubmitMaterialModal and EditMaterialModal across material', async () => {
     const onClose = jest.fn();
     const onSuccess = jest.fn();
-    const courses = [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }];
 
     render(
       <SubmitMaterialModal

@@ -1,6 +1,5 @@
 // Zero-dependency OOXML (.xlsx) writer/reader and strict validator for quiz question imports.
 import {
-  xmlEscape,
   columnName,
   textCell,
   numberCell,

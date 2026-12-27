@@ -5,12 +5,9 @@ const { sql, pool } = require('../config/database');
 const { authenticate, requirePermission } = require('../middleware/auth');
 const { paginateCollection } = require('../middleware/pagination');
 const { reviewerSchema, reviewerUpdateSchema } = require('../services/reviewer-rules');
-const { sendReviewInvitation } = require('../services/review-mail');
 const { transferReviewerTasks } = require('../services/review-transfer');
 const { snapshotEmployeeBeforeDelete } = require('../services/account-delete');
 const { deleteAccountAvatar } = require('../services/avatar');
-const env = require('../config/env');
-const crypto = require('crypto');
 
 const router = express.Router();
 router.use(authenticate);

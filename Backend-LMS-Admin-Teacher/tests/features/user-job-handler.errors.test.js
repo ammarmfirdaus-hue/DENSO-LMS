@@ -3,12 +3,10 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const express = require('express');
 const jwt = require('jsonwebtoken');
 const env = require('../../src/config/env');
 const { sql, pool } = require('../../src/config/database');
 const quizStore = require('../../src/services/quiz-store');
-const { errorHandler } = require('../../src/middleware/errors');
 
 jest.mock('../../src/services/quiz-store', () => ({
   getQuizStore: jest.fn(),
@@ -43,7 +41,6 @@ jest.mock('../../src/routes/certificates-eligibility', () => ({
 
 const app = require('../../src/server');
 const { registerUserJobHandler } = require('../../src/services/user-job-handler');
-const { uploadDirectory } = require('../../src/middleware/material-upload');
 
 function signToken(payload) {
   return `Bearer ${jwt.sign({ session_version: 1, ...payload }, env.JWT_SECRET, {

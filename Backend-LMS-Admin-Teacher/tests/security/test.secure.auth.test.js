@@ -39,7 +39,7 @@ test('accepts a correctly signed token and attaches its claims', () => {
 // Each broken token variant (tampered claims, expired, wrong issuer/audience/signature, non-HS256, malformed) is rejected with 401 INVALID_TOKEN.
 test('rejects tampered, expired, and edge cases', async () => {
   const valid = signedToken();
-  const [header, payload, signature] = valid.split('.');
+  const [header, _payload, signature] = valid.split('.');
   const tampered = `${header}.${Buffer.from(JSON.stringify({ sub: 'attacker', role: 'admin' })).toString('base64url')}.${signature}`;
   const cases = [
     ['tampered claims', tampered],
@@ -51,7 +51,7 @@ test('rejects tampered, expired, and edge cases', async () => {
     ['malformed token', `${header}..not-a-signature`]
   ];
 
-  for (const [name, token] of cases) {
+  for (const [_name, token] of cases) {
     await (async () => {
       const { res, nextCalled } = invokeMiddleware(authenticate, bearer(token));
       assert.equal(nextCalled, false);

@@ -27,7 +27,7 @@ process.env.FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://127.0.0.1:5
 
 const jwt = require('jsonwebtoken');
 const env = require('../../src/config/env');
-const { sql, pool } = require('../../src/config/database');
+const { pool } = require('../../src/config/database');
 const studentSync = require('../../src/services/student-sync');
 const studentAuth = require('../../src/services/student-auth');
 const quizStore = require('../../src/services/quiz-store');
@@ -54,7 +54,7 @@ test('courses queries, review workflow, and edge cases', async () => {
   const spyConn = jest.spyOn(mysql, 'createConnection').mockResolvedValue(mockConn);
 
   let courseReviewStatus = 'draft';
-  let certStatus = 'issued';
+  const certStatus = 'issued';
 
   pool.request = () => ({
     input() { return this; },

@@ -26,35 +26,7 @@ function apiStudentCourseQuizSummary(string $courseCode, int $studentId, bool $a
     }
     $query->execute($params);
     $row = $query->fetch();
-    if (!$row) {
-        return $quiz;
-    }
-    $isSessionQuiz = ((int) ($row['session_id'] ?? 0)) > 0 || ($row['quiz_type'] ?? '') === 'module_quiz';
-    $quiz = [
-        'has_quiz' => true, 'quiz_id' => (int) $row['quiz_id'], 'session_id' => (int) ($row['session_id'] ?? 0),
-        'quiz_type' => (string) ($row['quiz_type'] ?? 'post_test'), 'title' => $row['title'],
-        'description' => $row['description'] ?? '', 'passing_score' => (float) $row['passing_score'],
-        'max_tab_violations' => (int) ($row['max_tab_violations'] ?? 3),
-        'question_count' => (int) $row['question_count'], 'questions' => [], 'score' => null, 'attempt' => null,
-        'status' => 'terkunci',
-    ];
-    if ($row['attempt_id'] !== null) {
-        $scoreReleased = (int) ($row['score_released'] ?? 0) === 1;
-        $quiz['status'] = 'selesai';
-        $quiz['score'] = $scoreReleased ? (float) $row['score'] : null;
-        $quiz['attempt'] = [
-            'attempt_id' => (int) $row['attempt_id'],
-            'score' => $scoreReleased ? (float) $row['score'] : null,
-            'score_released' => $scoreReleased,
-            'released_at' => $row['released_at'] ?? null,
-            'grader_feedback' => $row['grader_feedback'] ?? null,
-            'correct_count' => (int) $row['correct_count'], 'total_questions' => (int) $row['total_questions'],
-            'submitted_at' => $row['submitted_at'],
-        ];
-    } elseif ($row['status'] !== 'inactive' && (int) $row['question_count'] > 0 && ($isSessionQuiz || ($row['status'] === 'published' && $allMaterialsCompleted))) {
-        $quiz['status'] = 'belum_dimulai';
-    }
-    return $quiz;
+    return buildPostTestSummaryFromRow($row ?: null, $allMaterialsCompleted);
 }
 
 // Lists all active evaluations (Pretest, Module Quiz, Post Test) with released scores for the History Detail page.
