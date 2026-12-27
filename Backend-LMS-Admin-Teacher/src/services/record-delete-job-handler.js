@@ -91,6 +91,13 @@ function registerRecordDeleteJobHandler(register) {
     if (item.kind === 'material_submission' || item.kind === 'published_material') {
       return deleteMaterial(item, context.ownerNpk);
     }
+    if (item.kind === 'course') {
+      const { deleteCoursePermanently } = require('./course-delete');
+      const courseId = Number(item.courseId || item.id);
+      if (!Number.isSafeInteger(courseId) || courseId < 1) throw new Error('ID course tidak valid.');
+      const deleted = await deleteCoursePermanently(courseId, context.ownerNpk);
+      return `Course ${deleted.course_code} (${deleted.title}) dihapus permanen.`;
+    }
     throw new Error('Jenis data tidak didukung.');
   });
 }

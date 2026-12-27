@@ -24,24 +24,31 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
 <meta name="twitter:title" content="<?= htmlspecialchars($page_title, ENT_QUOTES, 'UTF-8') ?>">
 <meta name="twitter:description" content="Learning Management System DENSO untuk pembelajaran dan pelatihan.">
 <meta name="twitter:image" content="<?= htmlspecialchars($icon_path, ENT_QUOTES, 'UTF-8') ?>">
+<?php
+$__reqUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+$__scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$__host = (string) ($_SERVER['HTTP_HOST'] ?? '127.0.0.1:8082');
+$__canonicalUrl = $__scheme . '://' . $__host . $__reqUri;
+?>
+<link rel="canonical" href="<?= htmlspecialchars($__canonicalUrl, ENT_QUOTES, 'UTF-8') ?>">
+<meta name="robots" content="index, follow">
 <link rel="icon" type="image/png" href="<?= htmlspecialchars($icon_path, ENT_QUOTES, 'UTF-8') ?>">
 <link rel="shortcut icon" type="image/png" href="<?= htmlspecialchars($icon_path, ENT_QUOTES, 'UTF-8') ?>">
 <link rel="apple-touch-icon" sizes="180x180" href="<?= htmlspecialchars($base_path . 'assets/img/icon/dls-student-pwa-180.png', ENT_QUOTES, 'UTF-8') ?>">
 <link rel="manifest" href="<?= htmlspecialchars($base_path . 'manifest.webmanifest', ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="<?= htmlspecialchars($base_path . 'assets/css/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>">
-<?php if (class_exists('Lang')): $activeLocale = Lang::locale(); ?>
+<link rel="stylesheet" href="<?= htmlspecialchars($base_path . 'assets/css/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="<?= htmlspecialchars($base_path . 'assets/css/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>"></noscript>
+<?php if (class_exists('Lang')) :
+    $activeLocale = Lang::locale(); ?>
 <script>window.DLS_I18N={locale:<?= json_encode($activeLocale) ?>,dict:<?= $activeLocale === 'en' ? json_encode(Lang::all('en'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '{}' ?>};</script>
-<?php if ($activeLocale === 'en'): ?>
-<script src="<?= htmlspecialchars($base_path . 'assets/js/dls-i18n.js', ENT_QUOTES, 'UTF-8') ?>" defer></script>
-<?php endif; endif; ?>
+    <?php if ($activeLocale === 'en') : ?>
+<script src="<?= htmlspecialchars($base_path . 'assets/js/dls-i18n.js?v=' . (int) @filemtime(__DIR__ . '/../../public/assets/js/dls-i18n.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+    <?php endif;
+endif; ?>
 <title><?= htmlspecialchars($page_title) ?></title>
 
-<!-- =====================================================
-     CRITICAL RESOURCE PRELOADING (Compressed WOFF2)
-     ===================================================== -->
-<link rel="preload" href="<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
-<link rel="preload" href="<?= $base_path ?>assets/fonts/DX_LMS_M_Inter_Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
-<?php if (empty($skip_heavy_plugins)): ?>
+<!-- Inter and Material Symbols load via @font-face (font-display: swap) without blocking LCP image bandwidth. -->
+<?php if (empty($skip_heavy_plugins)) : ?>
 <link rel="preload" href="<?= $base_path ?>assets/fonts/DX_LMS_M_MaterialSymbolsOutlined.woff2" as="font" type="font/woff2" crossorigin="anonymous">
 <?php endif; ?>
 
@@ -78,7 +85,7 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
         src: url('<?= $base_path ?>assets/fonts/DX_LMS_M_MaterialSymbolsOutlined.woff2') format('woff2');
     }
 
-    /* Sembunyikan tombol cancel/clear bawaan browser (Chromium/Safari/Edge) agar tidak terjadi duplikasi tombol 'X' */
+    /* Hide native browser cancel/clear buttons (Chromium/Safari/Edge) to avoid duplicate 'X' buttons. */
     input[type="search"]::-webkit-search-cancel-button,
     input[type="search"]::-webkit-search-decoration,
     input[type="search"]::-webkit-search-results-button,
@@ -101,12 +108,18 @@ $icon_path = $base_path . 'assets/img/icon/denso-vector-logo.png';
      Single Unified Stylesheet Stack (Zero Legacy Overrides)
      ===================================================== -->
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_Tailwind_Output.css?v=<?= @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Tailwind_Output.css') ?: '1' ?>">
-<?php if (empty($skip_heavy_plugins)): ?>
+<?php if (empty($skip_heavy_plugins)) : ?>
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/DX_LMS_M_SmartEd_Clean.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_SmartEd_Clean.css') ?>">
+<link rel="stylesheet" href="<?= $base_path ?>assets/css/smarted/DX_LMS_M_Dark_Mode.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Dark_Mode.css') ?>" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="<?= $base_path ?>assets/css/smarted/DX_LMS_M_Support_Chat.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Support_Chat.css') ?>" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="<?= $base_path ?>assets/css/smarted/DX_LMS_M_Driver_And_Actions.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Driver_And_Actions.css') ?>" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="<?= $base_path ?>assets/vendor/driverjs/driver.css" media="print" onload="this.media='all'">
+<noscript>
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/smarted/DX_LMS_M_Dark_Mode.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Dark_Mode.css') ?>">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/smarted/DX_LMS_M_Support_Chat.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Support_Chat.css') ?>">
 <link rel="stylesheet" href="<?= $base_path ?>assets/css/smarted/DX_LMS_M_Driver_And_Actions.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Driver_And_Actions.css') ?>">
 <link rel="stylesheet" href="<?= $base_path ?>assets/vendor/driverjs/driver.css">
+</noscript>
 <script src="<?= $base_path ?>assets/vendor/driverjs/driver.js.iife.js" defer></script>
 <script src="<?= $base_path ?>assets/js/guide/DX_LMS_M_Student_Guide_Steps.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/guide/DX_LMS_M_Student_Guide_Steps.js') ?>" defer></script>
 <script src="<?= $base_path ?>assets/js/DX_LMS_M_Student_User_Guide.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_User_Guide.js') ?>" defer></script>
@@ -153,19 +166,28 @@ $__dlsNotifPrefs = dlsGetNotificationPrefs((int) ($_SESSION['student_id'] ?? 0))
 <script>
 (function() {
     'use strict';
+    function applyRootTheme(theme) {
+        var root = document.documentElement;
+        var isDark = theme === 'dark';
+        root.classList.toggle('dark', isDark);
+        root.classList.toggle('light', !isDark);
+        root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        root.setAttribute('data-swal2-theme', isDark ? 'dark' : 'light');
+        root.style.colorScheme = isDark ? 'dark' : 'light';
+    }
     try {
+        if (localStorage.getItem('dls_theme_light_init') !== '1') {
+            localStorage.setItem('dls_theme_light_init', '1');
+            localStorage.setItem('dls_theme', 'light');
+            localStorage.setItem('theme', 'light');
+            localStorage.removeItem('dls_theme_explicit');
+        }
         var isExplicit = localStorage.getItem('dls_theme_explicit') === '1';
         var savedTheme = localStorage.getItem('dls_theme') || localStorage.getItem('theme');
-        if (isExplicit && savedTheme === 'dark') {
-            document.documentElement.classList.add('dark');
-            document.documentElement.classList.remove('light');
-            document.documentElement.setAttribute('data-theme', 'dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-            document.documentElement.classList.add('light');
-            document.documentElement.setAttribute('data-theme', 'light');
-        }
-    } catch(e) {}
+        applyRootTheme(isExplicit && savedTheme === 'dark' ? 'dark' : 'light');
+    } catch(e) {
+        applyRootTheme('light');
+    }
 
     window.DLS_Theme = {
         get: function() {
@@ -177,20 +199,19 @@ $__dlsNotifPrefs = dlsGetNotificationPrefs((int) ($_SESSION['student_id'] ?? 0))
             return next;
         },
         set: function(theme) {
-            if (theme === 'dark') {
-                document.documentElement.classList.add('dark');
-                document.documentElement.classList.remove('light');
-                document.documentElement.setAttribute('data-theme', 'dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-                document.documentElement.classList.add('light');
-                document.documentElement.setAttribute('data-theme', 'light');
-            }
-            localStorage.setItem('dls_theme', theme);
-            localStorage.setItem('theme', theme);
-            localStorage.setItem('dls_theme_explicit', '1');
-            window.dispatchEvent(new CustomEvent('dls_theme_change', { detail: { theme: theme } }));
+            var resolved = theme === 'dark' ? 'dark' : 'light';
+            applyRootTheme(resolved);
+            try {
+                localStorage.setItem('dls_theme', resolved);
+                localStorage.setItem('theme', resolved);
+                localStorage.setItem('dls_theme_explicit', '1');
+                localStorage.setItem('dls_theme_light_init', '1');
+            } catch (e) {}
+            window.dispatchEvent(new CustomEvent('dls_theme_change', { detail: { theme: resolved } }));
         }
+    };
+    window.dlsToggleTheme = function() {
+        return window.DLS_Theme.toggle();
     };
 })();
 </script>
@@ -225,8 +246,8 @@ $__devHost = strtolower((string) parse_url('https://' . ($_SERVER['HTTP_HOST'] ?
 $__isDevAutoReload = getenv('APP_ENV') !== 'production'
     && in_array((string) ($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true)
     && in_array($__devHost, ['127.0.0.1', 'localhost'], true);
-if ($__isDevAutoReload):
-?>
+if ($__isDevAutoReload) :
+    ?>
 <script>
 (function() {
     var currentVersion = null;

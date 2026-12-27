@@ -1,3 +1,4 @@
+// Tests for quiz runner question navigation/submission, login form interactions, and YouTube/Vimeo video lock timers.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -29,7 +30,8 @@ function attachDom(dom) {
   return win;
 }
 
-test('DX_LMS_T_Quiz_Runner.js covers full #courseQuizForm navigation, clear, submit guard, and progress UI', async () => {
+// Verifies step navigation, answer state tracking, clear buttons, unanswered submit prompt, and progress UI updates.
+test('DX_LMS_T_Quiz_Runner.js covers full #courseQuizForm navigation', async () => {
   const origSetTimeout = globalThis.setTimeout;
   const alerts = [];
   const dom = new JSDOM(`<!doctype html><html><body>
@@ -98,7 +100,8 @@ test('DX_LMS_T_Quiz_Runner.js covers full #courseQuizForm navigation, clear, sub
   }
 });
 
-test('DX_LMS_M_Auth_Login.js covers togglePassword, required field focus/blur, contact admin, and modal payload', () => {
+// Verifies password visibility toggle, required input blur/focus validation, contact admin alert, and server error modal payload rendering.
+test('DX_LMS_M_Auth_Login.js covers togglePassword and edge cases', () => {
   const alerts = [];
   const dom = new JSDOM(`<!doctype html><html><body>
     <script id="dlsAuthModalPayload" type="application/json">${JSON.stringify({ type: 'error', title: 'Gagal', message: 'NPK tidak aktif' })}</script>
@@ -130,7 +133,8 @@ test('DX_LMS_M_Auth_Login.js covers togglePassword, required field focus/blur, c
   }
 });
 
-test('DX_LMS_T_Learning_Video.js covers YT timer ticks & seek clamp and Vimeo event handlers', async () => {
+// Verifies YouTube timer polling and Vimeo player event bindings enforce watch-time tracking and seek clamping.
+test('DX_LMS_T_Learning_Video.js covers YT timer ticks & seek clamp', async () => {
   const origSetInterval = globalThis.setInterval;
   const origSetTimeout = globalThis.setTimeout;
   const createdTimers = [];

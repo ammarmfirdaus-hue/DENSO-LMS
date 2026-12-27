@@ -1,5 +1,5 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcrypt');
 const { z } = require('zod');
 const { sql, pool } = require('../config/database');
 const { authenticate, requirePermission } = require('../middleware/auth');
@@ -58,7 +58,7 @@ router.post('/', requirePermission('reviewers.manage'), async (req, res, next) =
   const { npk, fullname, email, password, department, position, phoneNumber } = parsed.data;
 
   try {
-    const hash = await bcrypt.hash(password, 12);
+    const hash = await bcrypt.hash(password, 10);
     await pool.request()
       .input('npk', sql.VarChar(50), npk)
       .input('name', sql.NVarChar(150), fullname)
@@ -135,7 +135,7 @@ router.put('/:npk', requirePermission('reviewers.manage'), async (req, res, next
 
     let passwordHash = null;
     if (password && password.trim().length >= 12) {
-      passwordHash = await bcrypt.hash(password.trim(), 12);
+      passwordHash = await bcrypt.hash(password.trim(), 10);
     }
 
     const request = pool.request()

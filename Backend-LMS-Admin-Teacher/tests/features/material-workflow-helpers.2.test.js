@@ -1,3 +1,4 @@
+// Material workflow helper tests: student-auth service, user job handler, and published material routes.
 const express = require('express');
 const http = require('node:http');
 const bcrypt = require('bcryptjs');
@@ -17,16 +18,18 @@ async function invokeHttp(app, method, urlPath, headers = {}) {
   }
 }
 
-describe('services/student-auth, services/user-job-handler, and material-workflow/published', () => {
+// Service and route units for student auth, user jobs, and published materials.
+describe('services/student-auth, services/user-job-handler, and edge cases', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.resetModules();
   });
 
-  test('student-auth handles authenticate, session checks, course/session access, CRUD, delete FK history, and promote tx', async () => {
+  // Student auth covers login, session checks, CRUD, NPK collision, delete FK history, and promotion transaction.
+test('student-auth handles authenticate, session checks, and edge cases', async () => {
     jest.resetModules();
     const validHash = bcrypt.hashSync('StuPass123!', 4);
-    let existingSelect = [{ student_id: 7, npk: 'STU01', department: 'IT', position_name: 'Staff', phone_number: '081', birth_date: null, birth_place: null, plant: 'Fajar', avatar_path: null }];
+    const existingSelect = [{ student_id: 7, npk: 'STU01', department: 'IT', position_name: 'Staff', phone_number: '081', birth_date: null, birth_place: null, plant: 'Fajar', avatar_path: null }];
     let deleteErr = null;
     let promoteRow = [{ student_id: 7, account_type: 'student' }];
 
@@ -116,14 +119,15 @@ describe('services/student-auth, services/user-job-handler, and material-workflo
     expect(await sa.promoteStudentAccountToTeacherShadow('STU01', { fullname: 'X', email: 'x@d.id', passwordHash: 'h', status: 'active' })).toBe(false);
   });
 
-  test('user-job-handler executes email, deactivate/delete with history fallback, reviewer transfer, and upsert', async () => {
+  // User job handler runs email, delete fallback, reviewer transfer, and upsert branches with mocked DB.
+test('user-job-handler executes email and edge cases', async () => {
     jest.resetModules();
-    let handlers = {};
+    const handlers = {};
     const transferMock = jest.fn(async () => {});
     const sendCredsMock = jest.fn(async () => {});
-    let studentState = { status: 'active', hasPassword: true, fullname: 'Stu', email: 's@denso.co.id', role: 'student' };
-    let employeeRows = [{ employee_npk: 'REV01', role: 'reviewer', status: 'active', password_hash: 'oldhash' }];
-    let pendingReviews = [{ has_pending: 1 }];
+    const studentState = { status: 'active', hasPassword: true, fullname: 'Stu', email: 's@denso.co.id', role: 'student' };
+    const employeeRows = [{ employee_npk: 'REV01', role: 'reviewer', status: 'active', password_hash: 'oldhash' }];
+    const pendingReviews = [{ has_pending: 1 }];
     let deleteEmployeeErr = null;
 
     class MockTx {
@@ -185,11 +189,12 @@ describe('services/student-auth, services/user-job-handler, and material-workflo
     expect(upRes).toBe('Akun berhasil disimpan.');
   });
 
-  test('material-workflow/published handles DELETE published material and GET published file authorization matrix', async () => {
+  // Published routes enforce teacher ownership on DELETE and gate file access by role for draft materials.
+test('material-workflow/published handles DELETE published material', async () => {
     jest.resetModules();
     const deleteStudentMaterialMock = jest.fn(async () => {});
     const sendStoredFileMock = jest.fn((res) => res.status(200).send('FILE-OK'));
-    let hasAccess = true;
+    const hasAccess = true;
 
     class MockTx {
       async begin() {}

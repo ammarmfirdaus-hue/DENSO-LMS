@@ -117,7 +117,8 @@ beforeAll(async () => { srv = await startServer(); });
 afterAll(async () => { if (srv?.server) await new Promise((r) => srv.server.close(r)); });
 beforeEach(() => { jest.clearAllMocks(); });
 
-test('courses mutations cover publish_now, update PUT, enrollment-scope, trainer reassign, and admin full DELETE across MySQL & MSSQL', async () => {
+// Verifies courses mutations cover publish_now, update PUT, and edge cases.
+test('courses mutations cover publish_now, update PUT, and edge cases', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('employee_accounts') && q.includes("role='teacher'")) return { recordset: [{ valid: 1 }] };
     if (q.includes('employee_accounts') && q.includes("role='reviewer'")) return { recordset: [{ employee_npk: '300001', fullname: 'Rev', email: 'rev@denso.co.id' }] };
@@ -204,7 +205,8 @@ test('courses mutations cover publish_now, update PUT, enrollment-scope, trainer
   }
 });
 
-test('sessions-materials routes cover POST/PUT/DELETE/reorder validation, locks, and PDF upload flows', async () => {
+// Verifies sessions-materials routes cover POST/PUT/etc validation, locks.
+test('sessions-materials routes cover POST/PUT/etc validation, locks', async () => {
   const { getCourseEditLock } = require('../../src/routes/courses/helpers');
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('SELECT course_id, title FROM dbo.course_sessions')) return { recordset: [{ course_id: 10, title: 'S1' }] };
@@ -281,7 +283,8 @@ test('sessions-materials routes cover POST/PUT/DELETE/reorder validation, locks,
   }
 });
 
-test('forum management endpoints, SSE stream, student/staff thread/reply POST, moderation PATCH, and GET /threads/:id work end-to-end', async () => {
+// Verifies forum management endpoints, SSE stream, and edge cases.
+test('forum management endpoints, SSE stream, and edge cases', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('SELECT TOP 1 course_code FROM dbo.courses')) return { recordset: [{ course_code: 'DX-01' }] };
     if (q.includes('FROM dbo.courses c JOIN dbo.course_sessions s')) return { recordset: [{ course_code: 'DX-01', session_code: '1', is_open: 1, threads_count: 1 }] };

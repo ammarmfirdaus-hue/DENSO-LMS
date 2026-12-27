@@ -2,7 +2,7 @@
 /**
  * Real-course ExamBro evaluation partial (status banners, result summary,
  * locked notice, and active multi-question exam form + sidebar navigator).
- 
+
  * @var string $evalLabel
  * @var ?string $quizError
  * @var string $backUrl
@@ -13,7 +13,7 @@
  * @var mixed $submittedAnswers
  */
 ?>
-<?php if (($_GET['auto_submitted'] ?? '') === '1'): ?>
+<?php if (($_GET['auto_submitted'] ?? '') === '1') : ?>
 <div class="eb-alert eb-alert-danger">
     <span class="material-symbols-outlined" style="color:#d71920;font-size:22px;flex-shrink:0;">gpp_maybe</span>
     <div>
@@ -22,28 +22,28 @@
     </div>
 </div>
 <?php endif; ?>
-<?php if (($quizError ?? '') !== ''): ?>
+<?php if (($quizError ?? '') !== '') : ?>
 <div role="alert" class="eb-alert eb-alert-danger">
     <span class="material-symbols-outlined" style="color:#d71920;font-size:22px;flex-shrink:0;">error</span>
     <div><strong>Gagal Memproses <?= e($evalLabel) ?>:</strong> <?= e((string) $quizError) ?></div>
 </div>
 <?php endif; ?>
 
-<?php if (empty($realQuiz['has_quiz'])): ?>
+<?php if (empty($realQuiz['has_quiz'])) : ?>
 <section class="eb-center-card">
     <span class="material-symbols-outlined" style="font-size:44px;color:#94a3b8;">assignment_late</span>
     <h3 style="margin:10px 0 4px;font-size:18px;font-weight:700;"><?= e($evalLabel) ?> belum tersedia</h3>
     <p style="margin:0;font-size:14px;color:#64748b;">Pengajar belum menerbitkan soal untuk evaluasi ini.</p>
     <div style="margin-top:20px;"><a href="<?= e($backUrl) ?>" class="eb-btn-primary">Kembali ke Course</a></div>
 </section>
-<?php elseif (!empty($realQuiz['attempt'])): ?>
-<?php
-$attempt = $realQuiz['attempt'];
-$isScoreReleased = !empty($attempt['score_released']);
-$passed = $isScoreReleased && (float) ($attempt['score'] ?? 0) >= (float) ($realQuiz['passing_score'] ?? 75);
-?>
+<?php elseif (!empty($realQuiz['attempt'])) : ?>
+    <?php
+    $attempt = $realQuiz['attempt'];
+    $isScoreReleased = !empty($attempt['score_released']);
+    $passed = $isScoreReleased && (float) ($attempt['score'] ?? 0) >= (float) ($realQuiz['passing_score'] ?? 75);
+    ?>
 <section class="eb-center-card">
-    <?php if (!$isScoreReleased): ?>
+    <?php if (!$isScoreReleased) : ?>
     <span class="material-symbols-outlined" style="font-size:52px;color:#d97706;" aria-hidden="true">hourglass_top</span>
     <h3 class="eb-result-title"><?= e($evalLabel) ?> Berhasil Dikirim</h3>
     <p style="margin:10px 0 0;">
@@ -68,7 +68,7 @@ $passed = $isScoreReleased && (float) ($attempt['score'] ?? 0) >= (float) ($real
         <span class="material-symbols-outlined" style="font-size:18px;color:#d97706;flex-shrink:0;margin-top:2px;" aria-hidden="true">notifications_active</span>
         <span>Jawaban Anda sudah diterima sistem. Nilai akan muncul dan diumumkan secara real-time melalui notifikasi setelah dikoreksi dan dipublikasikan oleh Teacher / Admin.</span>
     </div>
-    <?php else: ?>
+    <?php else : ?>
     <span class="material-symbols-outlined" style="font-size:54px;color:<?= $passed ? '#16a34a' : '#d71920' ?>;" aria-hidden="true"><?= $passed ? 'task_alt' : 'fact_check' ?></span>
     <p style="margin:8px 0 0;font-size:13px;font-weight:600;color:#666d75;">Nilai <?= e($evalLabel) ?> Telah Dipublikasikan</p>
     <p style="margin:6px 0 0;font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;color:<?= $passed ? '#16a34a' : '#d71920' ?>;"><?= e(number_format((float) $attempt['score'], 2, ',', '.')) ?></p>
@@ -89,12 +89,12 @@ $passed = $isScoreReleased && (float) ($attempt['score'] ?? 0) >= (float) ($real
             <span class="eb-result-stat-sub">Diumumkan ke peserta</span>
         </div>
     </div>
-    <?php if (!empty($attempt['grader_feedback'])): ?>
+        <?php if (!empty($attempt['grader_feedback'])) : ?>
     <div class="eb-result-feedback">
         <strong style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.04em;color:#8f8f8f;margin-bottom:4px;">Catatan Teacher / Admin</strong>
-        <?= e((string) $attempt['grader_feedback']) ?>
+            <?= e((string) $attempt['grader_feedback']) ?>
     </div>
-    <?php endif; ?>
+        <?php endif; ?>
     <?php endif; ?>
     <div class="eb-result-actions">
         <a href="<?= e($backUrl) ?>" class="eb-btn-primary">
@@ -107,43 +107,47 @@ $passed = $isScoreReleased && (float) ($attempt['score'] ?? 0) >= (float) ($real
         </a>
     </div>
 </section>
-<?php elseif (($realQuiz['status'] ?? 'terkunci') !== 'belum_dimulai'): ?>
+<?php elseif (($realQuiz['status'] ?? 'terkunci') !== 'belum_dimulai') : ?>
 <section class="eb-center-card">
     <span class="material-symbols-outlined" style="font-size:48px;color:#94a3b8;">lock</span>
     <h3 style="margin:10px 0 6px;font-size:18px;font-weight:700;"><?= in_array(($realQuiz['publication_status'] ?? ''), ['draft', 'inactive'], true) ? $evalLabel . ' belum dapat dikerjakan' : $evalLabel . ' masih terkunci' ?></h3>
-    <p style="margin:0;font-size:14px;color:#64748b;line-height:1.6;"><?php if (in_array(($realQuiz['publication_status'] ?? ''), ['draft', 'inactive'], true)): ?>Pengajar belum menerbitkan evaluasi ini.<?php else: ?>Selesaikan dan tandai seluruh <?= (int) ($realQuiz['total_materials'] ?? 0) ?> materi course sebagai selesai. Saat ini <?= (int) ($realQuiz['completed_materials'] ?? 0) ?> materi sudah selesai.<?php endif; ?></p>
+    <p style="margin:0;font-size:14px;color:#64748b;line-height:1.6;"><?php if (in_array(($realQuiz['publication_status'] ?? ''), ['draft', 'inactive'], true)) :
+        ?>Pengajar belum menerbitkan evaluasi ini.<?php
+                                                                      else :
+                                                                            ?>Selesaikan dan tandai seluruh <?= (int) ($realQuiz['total_materials'] ?? 0) ?> materi course sebagai selesai. Saat ini <?= (int) ($realQuiz['completed_materials'] ?? 0) ?> materi sudah selesai.<?php
+                                                                      endif; ?></p>
     <div style="margin-top:22px;"><a href="<?= e($backUrl) ?>" class="eb-btn-primary">Kembali ke Materi</a></div>
 </section>
-<?php else: ?>
-<?php
-$apiBaseUrl = defined('SSO_API_URL')
+<?php else : ?>
+    <?php
+    $apiBaseUrl = defined('SSO_API_URL')
     ? rtrim((string) SSO_API_URL, '/')
     : rtrim((string) (getenv('SSO_API_URL') ?: 'http://127.0.0.1:3001/api/v1'), '/');
-$quizIdQuery = !empty($targetQuizId) ? '&amp;quiz_id=' . (int) $targetQuizId : '';
-?>
+    $quizIdQuery = !empty($targetQuizId) ? '&amp;quiz_id=' . (int) $targetQuizId : '';
+    ?>
 <form id="courseQuizForm" method="post" enctype="multipart/form-data" autocomplete="off" novalidate action="?route=/student/quiz&amp;id=<?= rawurlencode((string) $coursePublicId) ?>&amp;type=quiz<?= $quizIdQuery ?>" class="eb-grid">
     <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
     <input type="hidden" name="_quiz_session" value="<?= e((string) ($quizSession['session_token'] ?? '')) ?>">
     <input type="hidden" name="auto_submit" id="autoSubmitFlag" value="0">
-    <?php if (!empty($targetQuizId)): ?>
+    <?php if (!empty($targetQuizId)) : ?>
     <input type="hidden" name="quiz_id" value="<?= (int) $targetQuizId ?>">
     <?php endif; ?>
 
     <div class="eb-questions-col">
-        <?php foreach ($realQuiz['questions'] as $index => $question): ?>
-        <?php
-        $qId = (int) $question['id'];
-        $qType = (string) ($question['type'] ?? 'pg');
-        $rawImgPath = trim((string) ($question['image_path'] ?? ''));
-        $qImgUrl = '';
-        if ($rawImgPath !== '') {
-            $qImgUrl = str_starts_with($rawImgPath, 'http://') || str_starts_with($rawImgPath, 'https://')
+        <?php foreach ($realQuiz['questions'] as $index => $question) : ?>
+            <?php
+            $qId = (int) $question['id'];
+            $qType = (string) ($question['type'] ?? 'pg');
+            $rawImgPath = trim((string) ($question['image_path'] ?? ''));
+            $qImgUrl = '';
+            if ($rawImgPath !== '') {
+                $qImgUrl = str_starts_with($rawImgPath, 'http://') || str_starts_with($rawImgPath, 'https://')
                 ? $rawImgPath
                 : $apiBaseUrl . (str_starts_with($rawImgPath, '/') ? $rawImgPath : '/' . $rawImgPath);
-        }
-        $qTypeCls = $qType === 'essay' ? 'eb-q-type-essay' : ($qType === 'file_upload' ? 'eb-q-type-file' : 'eb-q-type-pg');
-        $qTypeLabel = $qType === 'essay' ? 'Essay' : ($qType === 'file_upload' ? 'Upload File' : 'Pilihan Ganda');
-        ?>
+            }
+            $qTypeCls = $qType === 'essay' ? 'eb-q-type-essay' : ($qType === 'file_upload' ? 'eb-q-type-file' : 'eb-q-type-pg');
+            $qTypeLabel = $qType === 'essay' ? 'Essay' : ($qType === 'file_upload' ? 'Upload File' : 'Pilihan Ganda');
+            ?>
         <fieldset id="question-card-<?= $index + 1 ?>" data-question-index="<?= $index + 1 ?>" data-question-type="<?= e($qType) ?>" class="eb-q-card<?= $index === 0 ? ' is-active' : '' ?>">
             <legend class="sr-only">Pertanyaan <?= $index + 1 ?></legend>
             <div class="eb-q-head">
@@ -154,17 +158,17 @@ $quizIdQuery = !empty($targetQuizId) ? '&amp;quiz_id=' . (int) $targetQuizId : '
                 </div>
             </div>
 
-            <?php if ($qImgUrl !== ''): ?>
+            <?php if ($qImgUrl !== '') : ?>
             <div class="eb-q-body" style="margin-bottom:16px;">
                 <img src="<?= e($qImgUrl) ?>" alt="Gambar soal <?= $index + 1 ?>" style="max-height:300px;max-width:100%;border-radius:12px;border:1px solid #e2e8f0;object-fit:contain;">
             </div>
             <?php endif; ?>
 
             <div class="eb-q-body">
-                <?php if ($qType === 'pg'): ?>
+                <?php if ($qType === 'pg') : ?>
                 <div class="eb-opt-list">
-                    <?php foreach ($question['options'] as $optionIndex => $option): ?>
-                    <?php $optLetter = chr(65 + (int) $optionIndex); ?>
+                    <?php foreach ($question['options'] as $optionIndex => $option) : ?>
+                        <?php $optLetter = chr(65 + (int) $optionIndex); ?>
                     <label class="eb-opt-item">
                         <input type="radio" name="answers[<?= $qId ?>]" value="<?= (int) $optionIndex ?>" required data-exam-input="<?= $index + 1 ?>" class="eb-opt-radio" <?= (string) ($submittedAnswers[(string) $qId] ?? '') === (string) $optionIndex ? 'checked' : '' ?>>
                         <span class="eb-opt-letter"><?= $optLetter ?></span>
@@ -172,7 +176,7 @@ $quizIdQuery = !empty($targetQuizId) ? '&amp;quiz_id=' . (int) $targetQuizId : '
                     </label>
                     <?php endforeach; ?>
                 </div>
-                <?php elseif ($qType === 'essay'): ?>
+                <?php elseif ($qType === 'essay') : ?>
                 <div>
                     <label for="quiz_essay_<?= $qId ?>" class="sr-only">Jawaban essay soal <?= $qId ?></label>
                     <textarea
@@ -188,7 +192,7 @@ $quizIdQuery = !empty($targetQuizId) ? '&amp;quiz_id=' . (int) $targetQuizId : '
                     ><?= e((string) ($submittedAnswers[(string) $qId] ?? '')) ?></textarea>
                     <p style="margin:6px 0 0;font-size:12px;color:#64748b;">Jawaban essay akan diperiksa dan dinilai oleh Admin / Teacher.</p>
                 </div>
-                <?php elseif ($qType === 'file_upload'): ?>
+                <?php elseif ($qType === 'file_upload') : ?>
                 <div>
                     <label class="eb-dropzone">
                         <span class="material-symbols-outlined" style="font-size:34px;color:#d71920;">cloud_upload</span>
@@ -240,7 +244,7 @@ $quizIdQuery = !empty($targetQuizId) ? '&amp;quiz_id=' . (int) $targetQuizId : '
                 <div id="examProgressFill" class="eb-progress-fill"></div>
             </div>
             <div class="eb-nav-grid">
-                <?php foreach ($realQuiz['questions'] as $navIdx => $navQ): ?>
+                <?php foreach ($realQuiz['questions'] as $navIdx => $navQ) : ?>
                 <button type="button" data-exam-nav="<?= $navIdx + 1 ?>" class="eb-nav-btn<?= $navIdx === 0 ? ' is-current' : '' ?>"><?= $navIdx + 1 ?></button>
                 <?php endforeach; ?>
             </div>

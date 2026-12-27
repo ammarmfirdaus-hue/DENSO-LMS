@@ -1,0 +1,182 @@
+# ============================================================================
+# DENSO-LMS — CI/CD pipeline (GitHub Actions)
+# ----------------------------------------------------------------------------
+# Triggers automatically on push/PR to main and active team branches:
+#   1. backend-test   : Jest (Backend) + lcov coverage
+#   2. frontend-test  : Jest + Vite build + lcov coverage
+#   3. student-test   : PHPUnit (PHP clover) + Jest (JS lcov)
+#   4. lint           : ESLint + Prettier (JS) and PHP-CS-Fixer + PHPCS (PHP)
+#   5. sonarqube      : SonarQube analysis (requires SONAR_HOST_URL & SONAR_TOKEN secrets)
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   SONAR_HOST_URL  -> e.g. http://127.0.0.1:9000 or public SonarQube URL
+#   SONAR_TOKEN     -> SonarQube user token
+# ============================================================================
+name: CI
+
+on:
+  push:
+    branches: [main, erlan, bambas, latihan]
+  pull_request:
+    branches: [main]
+
+# Cancel superseded runs on the same branch ref.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------- Backend
+  backend-test:
+    name: Backend tests (Jest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend-LMS-Admin-Teacher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: Backend-LMS-Admin-Teacher/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests with coverage
+        run: npm run test:coverage
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-cov
+          path: Backend-LMS-Admin-Teacher/coverage
+          retention-days: 7
+
+  # --------------------------------------------------------------- Frontend
+  frontend-test:
+    name: Frontend tests (Jest + Vite build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend-LMS-Admin-Teacher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: Frontend-LMS-Admin-Teacher/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests with coverage
+        run: npm run test:coverage
+      - name: Build (verify code splitting & bundle)
+        run: npm run build
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-cov
+          path: Frontend-LMS-Admin-Teacher/coverage
+          retention-days: 7
+
+  # ---------------------------------------------------------------- Student
+  student-test:
+    name: Student tests (PHPUnit + Jest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: NATIVE-LMS-Student/package-lock.json
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: none
+      - name: Run JS tests (Jest)
+        working-directory: NATIVE-LMS-Student
+        run: |
+          npm ci
+          npm run test:coverage
+      - name: Install PHPUnit 11
+        working-directory: NATIVE-LMS-Student
+        run: |
+          curl -sS https://phar.phpunit.de/phpunit-11.phar -o phpunit.phar
+          chmod +x phpunit.phar
+      - name: Run PHPUnit with Clover coverage
+        working-directory: NATIVE-LMS-Student
+        run: php phpunit.phar -c phpunit.xml --coverage-clover coverage-clover.xml
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: student-cov
+          path: |
+            NATIVE-LMS-Student/coverage-clover.xml
+            NATIVE-LMS-Student/coverage
+          retention-days: 7
+
+  # ------------------------------------------------------------------- Lint
+  lint:
+    name: Lint & format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: none
+
+      - name: Lint Frontend (ESLint + Prettier)
+        working-directory: Frontend-LMS-Admin-Teacher
+        run: |
+          npm ci
+          npm run lint
+          npm run format:check
+
+      - name: Lint Backend (ESLint + Prettier)
+        working-directory: Backend-LMS-Admin-Teacher
+        run: |
+          npm ci
+          npm run lint
+          npm run format:check
+
+      - name: Lint Student (PHP-CS-Fixer + PHPCS)
+        working-directory: NATIVE-LMS-Student
+        run: |
+          if [ -f composer.json ]; then composer install --no-interaction --prefer-dist; fi
+          if [ -f vendor/bin/php-cs-fixer ]; then vendor/bin/php-cs-fixer fix --dry-run --diff; fi
+          if [ -f vendor/bin/phpcs ]; then vendor/bin/phpcs; fi
+
+  # --------------------------------------------------------------- SonarQube
+  sonarqube:
+    name: SonarQube scan
+    runs-on: ubuntu-latest
+    needs: [backend-test, frontend-test, student-test]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download backend coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-cov
+          path: Backend-LMS-Admin-Teacher/coverage
+      - name: Download frontend coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-cov
+          path: Frontend-LMS-Admin-Teacher/coverage
+      - name: Download student coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: student-cov
+          path: NATIVE-LMS-Student
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@v3
+        with:
+          args: >
+            -Dsonar.projectKey=denso-lms
+            -Dsonar.host.url=${{ secrets.SONAR_HOST_URL }}
+            -Dsonar.token=${{ secrets.SONAR_TOKEN }}

@@ -1,3 +1,4 @@
+// Jobs progress tests: SSE stream resume, live polling, owner scoping, and users job email validation.
 const assert = require('node:assert/strict');
 const { test } = require('@jest/globals');
 
@@ -115,7 +116,8 @@ function makeScenario(overrides = {}) {
   };
 }
 
-test('job progress SSE resumes from Last-Event-ID and emits ordered items and terminal status', async () => {
+// SSE stream resumes from Last-Event-ID and emits ordered item events followed by a settled event.
+test('job progress SSE resumes from Last-Event-ID and emits ordered', async () => {
   scenario = makeScenario();
   const req = makeRequest();
   const res = makeResponse();
@@ -136,7 +138,8 @@ test('job progress SSE resumes from Last-Event-ID and emits ordered items and te
   assert.ok(output.indexOf('id: 13') < output.indexOf('id: 14'), 'item events are emitted in database order');
 });
 
-test('email credential jobs require a new password and queue it for delivery', async () => {
+// Email jobs require a password (400 EMAIL_PASSWORD_REQUIRED) before queueing the job.
+test('email credential jobs require a new password and queue it', async () => {
   const req = {
     user: { role: 'admin', sub: 'QA-ADMIN' },
     body: { items: [{ action: 'email', npk: 'DLS-QA-USER', label: 'QA User', fullname: 'QA User', email: 'qa@example.test', role: 'teacher', status: 'active' }] }
@@ -159,7 +162,8 @@ test('email credential jobs require a new password and queue it for delivery', a
   assert.equal(createdJob.items[0].password, 'Temporary-Access-123!');
 });
 
-test('live SSE stream pushes later progress and item results without reconnecting', async () => {
+// Live stream polls again while running and pushes later snapshots and item results without reconnecting.
+test('live SSE stream pushes later progress and item results without', async () => {
   scenario = makeScenario({
     snapshots: [
       { status: 'running', total_items: 2, processed_items: 0, success_count: 0, failure_count: 0, current_item: 'DLS-QA-ITEM-1', updated_at: '2026-10-25T00:00:00.000Z' },
@@ -187,6 +191,7 @@ test('live SSE stream pushes later progress and item results without reconnectin
   assert.match(output, /event: settled/);
 });
 
+// Teacher streams query jobs scoped to the authenticated owner via created_by.
 test('teacher stream queries are scoped to the authenticated job owner', async () => {
   scenario = makeScenario({ snapshots: [{
     status: 'completed', total_items: 1, processed_items: 1, success_count: 1,
@@ -202,6 +207,7 @@ test('teacher stream queries are scoped to the authenticated job owner', async (
   assert.equal(scenario.ownerLookup.inputs.owner, 'QA-TEACHER');
 });
 
+// Closing the stream stops the polling timer and keeps the stream open until settlement.
 test('closing a live progress stream stops its polling timer', async () => {
   scenario = makeScenario({ snapshots: [{
     status: 'running', total_items: 2, processed_items: 0, success_count: 0,

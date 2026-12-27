@@ -49,7 +49,8 @@ describe('forum thread creation, moderation, replies, and likes', () => {
     jest.restoreAllMocks();
   });
 
-  test('handles management and student thread creation, 423 closed guard, and status updates', async () => {
+  // handles management and student thread creation and edge cases.
+  test('handles management and student thread creation and edge cases', async () => {
     let forumOpen = 1;
     let threadStatus = 'visible';
     let sessionAccessible = true;

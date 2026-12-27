@@ -1,5 +1,18 @@
 module.exports = {
   testEnvironment: 'node',
+  // Transform ESM dependencies (sanitize-html -> htmlparser2 chain ships as
+  // "type": "module") to CommonJS so Jest's CJS runtime can require them.
+  transform: {
+    '^.+\\.[jt]sx?$': [
+      'babel-jest',
+      {
+        presets: [['@babel/preset-env', { targets: { node: 'current' } }]]
+      }
+    ]
+  },
+  transformIgnorePatterns: [
+    '/node_modules/(?!htmlparser2|domelementtype|domhandler|domutils|entities|dom-serializer)'
+  ],
   testMatch: [
     '<rootDir>/tests/security/**/*.test.js',
     '<rootDir>/tests/features/**/*.test.js'

@@ -1,7 +1,8 @@
 <?php
-declare(strict_types=1);
-require_once __DIR__ . '/Config.php';
 
+declare(strict_types=1);
+
+require_once __DIR__ . '/Config.php';
 /**
  * Returns the shared UTC-pinned PDO MySQL connection with native prepared statements.
  */
@@ -9,7 +10,9 @@ if (!function_exists('db')) {
     function db(): PDO
     {
         static $pdo = null;
-        if ($pdo instanceof PDO) return $pdo;
+        if ($pdo instanceof PDO) {
+            return $pdo;
+        }
         $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', DB_HOST, DB_PORT, DB_NAME);
         $initCommandAttribute = defined('Pdo\\Mysql::ATTR_INIT_COMMAND')
             ? constant('Pdo\\Mysql::ATTR_INIT_COMMAND')
@@ -22,4 +25,5 @@ if (!function_exists('db')) {
         ]);
         return $pdo;
     }
+
 }

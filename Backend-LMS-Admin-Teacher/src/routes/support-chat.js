@@ -34,9 +34,10 @@ const { createTrustedOriginGuard } = require('../middleware/trusted-origin');
 
 const trustedWriteOrigin = createTrustedOriginGuard('Permintaan chat ditolak.');
 
-// Strips ASCII control characters from chat text and trims to 1,000 chars.
+// Strip ASCII control characters from chat text and trim to 1,000 chars.
 function sanitizeMessageText(raw) {
   return String(raw || '')
+    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .trim()
     .slice(0, 1000);

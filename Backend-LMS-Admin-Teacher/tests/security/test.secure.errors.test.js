@@ -1,9 +1,11 @@
+// Security tests: error handling — server errors must not leak internals; upload size errors map to 413.
 const assert = require('node:assert/strict');
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const { mockResponse } = require('../helpers/security-test-helpers');
 const { errorHandler } = require('../../src/middleware/errors');
 
-test('unexpected server errors do not disclose stack traces or database details', () => {
+// An unexpected error whose message contains secrets is returned as a generic 500 INTERNAL_ERROR without leaking internals.
+test('unexpected server errors do not disclose stack traces or database', () => {
   const secretMessage = 'SQL password=do-not-disclose; stack trace at private/path.js';
   const res = mockResponse();
   const originalConsoleError = console.error;
@@ -19,6 +21,7 @@ test('unexpected server errors do not disclose stack traces or database details'
   assert.equal(res.body.error.message.includes('private/path'), false);
 });
 
+// A multer LIMIT_FILE_SIZE error is mapped to 413 with a user-friendly size-limit message.
 test('oversized upload errors are returned as a safe 413 response', () => {
   const res = mockResponse();
   errorHandler(Object.assign(new Error('large'), { code: 'LIMIT_FILE_SIZE' }), {}, res, () => {});

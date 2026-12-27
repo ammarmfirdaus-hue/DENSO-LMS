@@ -57,7 +57,8 @@ async function startServer() {
   return { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
 }
 
-test('record-delete-job-handler handles admin guard, grade, quiz (active/attempted), submissions, and published materials', async () => {
+// Verifies record-delete-job-handler handles admin guard and edge cases.
+test('record-delete-job-handler handles admin guard and edge cases', async () => {
   const handlers = {};
   registerRecordDeleteJobHandler((type, fn) => { handlers[type] = fn; });
   const runDelete = handlers.records_delete;
@@ -97,7 +98,8 @@ test('record-delete-job-handler handles admin guard, grade, quiz (active/attempt
   }
 });
 
-test('public course routes, roles routes, and forum SSE stream handle all endpoints and guards', async () => {
+// Verifies public course routes, roles routes, and edge cases.
+test('public course routes, roles routes, and edge cases', async () => {
   const admin = signToken({ sub: '100001', role: 'admin', permissions: ['roles.manage', 'forum.view', 'courses.view'] });
   const revPortal = signToken({ sub: '300001', role: 'reviewer', scope: 'reviewer_portal' });
 

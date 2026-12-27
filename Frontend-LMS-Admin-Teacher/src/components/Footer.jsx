@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useLang } from '../utils/i18n';
 import {
   MapPin,
   ExternalLink,
@@ -25,13 +26,16 @@ const DEFAULT_COORDS = {
 
 // Portal footer with quick links and an embedded Google Map centered on geolocation (or Indonesia default).
 export default function Footer() {
+  const { locale } = useLang();
   const [userCoords, setUserCoords] = useState(DEFAULT_COORDS);
   const [isDetected, setIsDetected] = useState(false);
   const [locating, setLocating] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(14);
+  const [mapLoaded, setMapLoaded] = useState(false);
 
   // Requests browser geolocation to center the embedded map; silently retains the default coords on denial.
   function detectLocation() {
+    setMapLoaded(true);
     if (!navigator.geolocation) return;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
@@ -55,8 +59,9 @@ export default function Footer() {
   // Geolocation is only requested on explicit "Lacak Saya" click to avoid console errors and permission prompts on load.
 
   const embedUrl = useMemo(() => {
-    return `https://maps.google.com/maps?q=${userCoords.lat},${userCoords.lng}&hl=id&z=${zoomLevel}&ie=UTF8&iwloc=&output=embed`;
-  }, [userCoords.lat, userCoords.lng, zoomLevel]);
+    const hl = locale === 'en' ? 'en' : 'id';
+    return `https://maps.google.com/maps?q=${userCoords.lat},${userCoords.lng}&hl=${hl}&z=${zoomLevel}&ie=UTF8&iwloc=&output=embed`;
+  }, [userCoords.lat, userCoords.lng, zoomLevel, locale]);
 
   const directUrl = useMemo(() => {
     return `https://www.google.com/maps/search/?api=1&query=${userCoords.lat},${userCoords.lng}`;
@@ -225,14 +230,31 @@ export default function Footer() {
 
             {/* Viewport Peta Kompak (Tinggi 176px / h-44) */}
             <div className="relative h-44 w-full overflow-hidden rounded-lg bg-slate-100 dark:bg-[#121212] border border-slate-200/60 dark:border-[#2e2e2e]">
-              <iframe
-                key={`${userCoords.lat}-${userCoords.lng}-${zoomLevel}`}
-                src={embedUrl}
-                title="Peta Lokasi Pengguna"
-                className="h-full w-full border-0"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
+              {mapLoaded ? (
+                <iframe
+                  key={`${userCoords.lat}-${userCoords.lng}-${zoomLevel}`}
+                  src={embedUrl}
+                  title="Peta Lokasi Pengguna"
+                  className="h-full w-full border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center">
+                  <MapPin className="size-5 text-[#DC2626]" aria-hidden="true" />
+                  <p className="text-[11px] font-medium text-[#475569] dark:text-[#94A3B8]">
+                    Peta Lokasi PT DENSO Manufacturing Indonesia
+                  </p>
+                  <button
+                    type="button"
+                    data-dls-action-ignore="true"
+                    onClick={() => setMapLoaded(true)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#181824] shadow-xs transition hover:border-[#DC2626]/40 hover:text-[#DC2626] dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-white"
+                  >
+                    Muat Peta Interaktif
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="mt-2 flex items-center justify-between text-[10.5px] text-[#64748B] dark:text-[#94A3B8]">
@@ -246,7 +268,7 @@ export default function Footer() {
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setZoomLevel((z) => Math.min(z + 1, 19))}
+                  onClick={() => { setMapLoaded(true); setZoomLevel((z) => Math.min(z + 1, 19)); }}
                   className="size-5 rounded border border-slate-200 dark:border-[#3f3f3f] grid place-items-center font-mono text-[10px] hover:bg-slate-200 dark:hover:bg-[#242424] cursor-pointer text-[#181824] dark:text-[#dedede]"
                   title="Perbesar"
                 >
@@ -254,7 +276,7 @@ export default function Footer() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setZoomLevel((z) => Math.max(z - 1, 10))}
+                  onClick={() => { setMapLoaded(true); setZoomLevel((z) => Math.max(z - 1, 10)); }}
                   className="size-5 rounded border border-slate-200 dark:border-[#3f3f3f] grid place-items-center font-mono text-[10px] hover:bg-slate-200 dark:hover:bg-[#242424] cursor-pointer text-[#181824] dark:text-[#dedede]"
                   title="Perkecil"
                 >

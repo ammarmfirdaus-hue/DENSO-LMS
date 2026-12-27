@@ -1,4 +1,5 @@
 <?php
+
 // Displays the course category filter view for active (incomplete) courses.
 class DX_LMS_M_Student_Filters extends DX_LMS_M_Controller
 {

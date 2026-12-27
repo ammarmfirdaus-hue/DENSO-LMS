@@ -8,20 +8,35 @@ const { listStudentAccounts, getStudentManagementPool } = require('../../service
 function registerUserQueryRoutes(router) {
   router.get('/', requirePermission('users.view'), async (req, res, next) => {
     try {
-      const students = await listStudentAccounts();
-      const employees = (await pool.request().query(`
-        SELECT ea.employee_npk, ea.fullname, ea.email, ea.role, ea.status, ea.department, ea.position,
-          ea.phone_number, ea.birth_date, ea.birth_place, ea.plant, ea.avatar_path, ea.created_at,
-          ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk), 0) AS total_reviews,
-          ISNULL((SELECT COUNT(*) FROM dbo.material_submissions ms WHERE ms.reviewer_npk = ea.employee_npk AND ms.status = 'pending_review'), 0) AS active_reviews
-        FROM dbo.employee_accounts ea
-      `)).recordset;
-      const combined = [...employees, ...students].sort((a, b) => {
-        const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
-        const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
-        if (timeB !== timeA) return timeB - timeA;
-        return String(b.employee_npk || '').localeCompare(String(a.employee_npk || ''), undefined, { numeric: true });
+      const [students, empResult] = await Promise.all([
+        listStudentAccounts(),
+        pool.request().query(`
+          SELECT ea.employee_npk, ea.fullname, ea.email, ea.role, ea.status, ea.department, ea.position,
+            ea.phone_number, ea.birth_date, ea.birth_place, ea.plant, ea.avatar_path, ea.created_at,
+            ISNULL(rv.total_reviews, 0) AS total_reviews,
+            ISNULL(rv.active_reviews, 0) AS active_reviews
+          FROM dbo.employee_accounts ea
+          LEFT JOIN (
+            SELECT reviewer_npk,
+              COUNT(*) AS total_reviews,
+              SUM(CASE WHEN status = 'pending_review' THEN 1 ELSE 0 END) AS active_reviews
+            FROM dbo.material_submissions
+            WHERE reviewer_npk IS NOT NULL
+            GROUP BY reviewer_npk
+          ) rv ON rv.reviewer_npk = ea.employee_npk
+        `)
+      ]);
+      const employees = empResult.recordset || [];
+      const decorated = [...employees, ...students].map((item) => ({
+        item,
+        ts: item.created_at ? new Date(item.created_at).getTime() : 0,
+        npk: String(item.employee_npk || '')
+      }));
+      decorated.sort((a, b) => {
+        if (b.ts !== a.ts) return b.ts - a.ts;
+        return b.npk.localeCompare(a.npk, undefined, { numeric: true });
       });
+      const combined = decorated.map((entry) => entry.item);
       const page = paginateCollection(req, combined);
       res.json({ users: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
     } catch (error) { next(error); }

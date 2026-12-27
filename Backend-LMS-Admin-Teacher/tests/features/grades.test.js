@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Grades and users route tests: release actions, user validation errors, and published material PUT.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -38,7 +39,8 @@ async function withServer(prefix, router, user, fn) {
   }
 }
 
-test('grades /release covers teacher non-owner, missing student/course, unrelease, and normal release', async () => {
+// Teacher release rejects an empty body, then releases and unreleases a valid attempt.
+test('grades /release covers teacher non-owner and edge cases', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   studentAuth.getStudentManagementPool = () => ({
     async execute(sqlText) {
@@ -91,7 +93,8 @@ test('grades /release covers teacher non-owner, missing student/course, unreleas
   }
 });
 
-test('users POST and PUT cover validation errors, missing student 404, and published PUT', async () => {
+// Users POST/PUT surface validation and missing-student errors; published PUT rejects bad ids.
+test('users POST and PUT cover validation errors and edge cases', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   studentAuth.getStudentAccountState = async () => null;
   studentAuth.getStudentManagementPool = () => ({ async execute() { return [[]]; } });

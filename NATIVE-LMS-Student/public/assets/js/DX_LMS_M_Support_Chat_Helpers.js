@@ -126,12 +126,14 @@
     if (!isStudent) {
       var senderEl = document.createElement('div');
       senderEl.className = 'dls-chat-sender';
+      if (msg.sender_name) senderEl.setAttribute('data-no-i18n', 'true');
       senderEl.textContent = msg.sender_name || 'Admin Support';
       bubble.appendChild(senderEl);
     }
 
     var bodyEl = document.createElement('div');
     bodyEl.className = 'dls-chat-text';
+    bodyEl.setAttribute('data-no-i18n', 'true');
     bodyEl.textContent = String(msg.message_text || '');
     bubble.appendChild(bodyEl);
 

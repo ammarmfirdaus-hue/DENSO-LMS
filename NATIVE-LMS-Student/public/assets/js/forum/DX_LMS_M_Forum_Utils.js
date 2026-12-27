@@ -87,14 +87,29 @@
     return wrap;
   }
 
-  function authorAvatar(name, role) {
+  // Renders the author avatar: profile photo when provided, falling back to the role-tinted initial.
+  function authorAvatar(name, role, avatar, apiBase) {
     const initial = Array.from((name || 'U').trim())[0]?.toLocaleUpperCase('id') || 'U';
     const tone = role === 'teacher'
       ? 'bg-indigo-600 text-white ring-indigo-200 dark:ring-indigo-900'
       : role === 'admin'
         ? 'bg-slate-800 text-white ring-slate-200 dark:ring-slate-700'
         : 'bg-linear-to-br from-[#DC2626] to-[#B91C1C] text-white ring-red-100 dark:ring-red-950';
-    return make('span', `grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold ring-2 ${tone}`, initial);
+    const fallback = () => make('span', `grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold ring-2 ${tone}`, initial);
+    const path = String(avatar || '').trim();
+    if (!path) return fallback();
+    let cleanApiBase = String(apiBase || '');
+    while (cleanApiBase.endsWith('/')) cleanApiBase = cleanApiBase.slice(0, -1);
+    const src = /^(https?:)?\/\//i.test(path) || path.startsWith('/uploads/')
+      ? path
+      : `${cleanApiBase}${path.startsWith('/') ? path : `/${path}`}`;
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = name || 'Foto profil';
+    img.loading = 'lazy';
+    img.className = 'size-10 shrink-0 rounded-xl object-cover ring-2 ring-slate-200 dark:ring-slate-700';
+    img.addEventListener('error', () => img.replaceWith(fallback()), { once: true });
+    return img;
   }
 
   function roleBadge(role) {

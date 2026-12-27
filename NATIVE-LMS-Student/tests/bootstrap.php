@@ -1,11 +1,19 @@
 <?php
+
 declare(strict_types=1);
 
 putenv('APP_ENV=testing');
+// Note: SQLite PDO extensions for TestSqlShimPdo are preloaded by the PHPUnit runtime/container.
 putenv('SSO_JWT_SECRET=native-tests-only-secret-value-32-characters-minimum');
 putenv('SSO_JWT_ISSUER=dls-test-suite');
 putenv('SSO_JWT_AUDIENCE=dls-test-suite');
 putenv('SESSION_NAME=DLS_TEST_SESSION');
+// Point SSO calls at a test-dedicated port so mocks never collide with the live backend on :3001.
+putenv('SSO_INTERNAL_API_URL=http://127.0.0.1:3099/api/v1');
+// Ensure mock `php -S` servers inside tests never inherit the production 1024-worker pool setting.
+putenv('PHP_CLI_SERVER_WORKERS=1');
+$_ENV['PHP_CLI_SERVER_WORKERS'] = '1';
+$_SERVER['PHP_CLI_SERVER_WORKERS'] = '1';
 
 if (!defined('DLS_TEST_EMBEDDED')) {
     define('DLS_TEST_EMBEDDED', true);
@@ -22,6 +30,7 @@ require_once APP_ROOT . '/tests/helpers/TestSqlShimPdo.php';
 
 if (!function_exists('db')) {
     $GLOBALS['__DLS_TEST_PDO'] = new TestSqlShimPdo();
+    // Returns the in-memory SQLite shim PDO instance for offline PHPUnit runs.
     function db(): PDO
     {
         return $GLOBALS['__DLS_TEST_PDO'];
@@ -34,7 +43,13 @@ require_once APP_ROOT . '/includes/DX_LMS_M_Functions.php';
 require_once APP_ROOT . '/Core/DX_LMS_M_Router.php';
 require_once APP_ROOT . '/Core/DX_LMS_M_Controller.php';
 
+// Initialize strict session settings before PHPUnit prints output to stdout.
+if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    startAppSession();
+}
+
 if (!function_exists('signStudentCookieForTest')) {
+    // Signs a valid HS256 student SSO cookie token for test requests.
     function signStudentCookieForTest(): string
     {
         $now = time();

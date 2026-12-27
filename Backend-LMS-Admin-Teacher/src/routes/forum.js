@@ -11,6 +11,7 @@ const studentAuth = require('../services/student-auth');
 const { forumEvents, publishForumEvent } = require('../services/forum-events');
 const { parseForumImageBuffer } = require('../services/forum-image');
 const { convertImageBufferToWebP } = require('../services/image-converter');
+const { sanitizeRichHtml } = require('../utils/html-sanitize');
 
 const router = express.Router();
 router.use(authenticate);
@@ -128,6 +129,39 @@ const threadSummarySql = `SELECT t.thread_id,t.course_code,t.session_code,t.titl
   CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.forum_likes l WHERE l.target_type='thread' AND l.target_id=t.thread_id AND l.author_npk=@viewer) THEN 1 ELSE 0 END AS BIT) AS liked_by_me
   FROM dbo.forum_threads t`;
 
+// Attaches author_avatar to forum rows by looking up student (MySQL) and employee (SQL Server) profiles.
+async function attachAuthorAvatars(rows) {
+  const list = (Array.isArray(rows) ? rows : []).filter(Boolean);
+  const npks = [...new Set(list.map((row) => String(row.author_npk || '')).filter(Boolean))];
+  if (!npks.length) return list;
+  const studentAvatars = new Map();
+  const employeeAvatars = new Map();
+  const mPool = studentAuth.getStudentManagementPool();
+  if (mPool) {
+    try {
+      const [stuRows] = await mPool.execute(
+        `SELECT npk, avatar_path FROM student_accounts WHERE npk IN (${npks.map(() => '?').join(',')}) AND avatar_path IS NOT NULL AND avatar_path <> ''`,
+        npks
+      );
+      stuRows.forEach((row) => studentAvatars.set(String(row.npk), row.avatar_path));
+    } catch { /* avatar lookup is best-effort */ }
+  }
+  const empRequest = pool.request();
+  npks.forEach((npk, index) => empRequest.input(`npk${index}`, sql.VarChar(50), npk));
+  const empResult = await empRequest.query(
+    `SELECT employee_npk, avatar_path FROM dbo.employee_accounts WHERE employee_npk IN (${npks.map((_, index) => `@npk${index}`).join(',')}) AND avatar_path IS NOT NULL AND avatar_path <> ''`
+  );
+  empResult.recordset.forEach((row) => employeeAvatars.set(String(row.employee_npk), row.avatar_path));
+  list.forEach((row) => {
+    const key = String(row.author_npk || '');
+    const isStudent = row.author_role === 'student';
+    const preferred = isStudent ? studentAvatars : employeeAvatars;
+    const fallback = isStudent ? employeeAvatars : studentAvatars;
+    row.author_avatar = preferred.get(key) || fallback.get(key) || null;
+  });
+  return list;
+}
+
 // Streams real-time forum updates over SSE (max 3 concurrent streams per user, expires with JWT).
 router.get('/events', requirePermission('forum.view'), async (req, res) => {
   const parsed = z.object({ courseCode: courseCodeSchema, sessionCode: sessionCodeSchema }).safeParse(req.query);
@@ -214,7 +248,7 @@ router.get('/management/threads', requirePermission('forum.view'), async (req, r
     const result = await pool.request().input('course', sql.VarChar(30), parsed.data.courseCode)
       .input('session', sql.VarChar(50), parsed.data.sessionCode).input('viewer', sql.VarChar(50), req.user.sub)
       .query(`${threadSummarySql} WHERE t.course_code=@course AND t.session_code=@session ORDER BY t.created_at DESC,t.thread_id DESC OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY`);
-    res.json({ threads: result.recordset });
+    res.json({ threads: await attachAuthorAvatars(result.recordset) });
   } catch (error) { next(error); }
 });
 
@@ -228,7 +262,7 @@ router.get('/courses/:courseCode/sessions/:sessionCode', requirePermission('foru
       .input('viewer', sql.VarChar(50), req.user.sub).input('isStudent', sql.Bit, roleOf(req) === 'student');
     const result = await request.query(`${threadSummarySql} WHERE t.course_code=@course AND t.session_code=@session
       AND (@isStudent=0 OR t.status IN ('visible','locked')) ORDER BY t.created_at DESC,t.thread_id DESC OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY`);
-    res.json({ isOpen: Boolean(status.recordset[0]?.is_open), threads: result.recordset });
+    res.json({ isOpen: Boolean(status.recordset[0]?.is_open), threads: await attachAuthorAvatars(result.recordset) });
   } catch (error) { next(error); }
 });
 
@@ -256,7 +290,7 @@ router.patch('/management/sessions/:courseCode/:sessionCode', trustedWriteOrigin
 
 router.post('/management/threads', trustedWriteOrigin, requirePermission('forum.participate'), forumUploadLimiter, forumImageUpload.single('image'), async (req, res, next) => {
   if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Akses hanya untuk staf portal.' } });
-  const input = z.object({ courseCode: courseCodeSchema, sessionCode: sessionCodeSchema, title: z.string().trim().min(3).max(200), body: z.string().trim().min(1).max(2000) }).safeParse(req.body);
+  const input = z.object({ courseCode: courseCodeSchema, sessionCode: sessionCodeSchema, title: z.string().trim().min(3).max(200).transform(sanitizeRichHtml), body: z.string().trim().min(1).max(2000).transform(sanitizeRichHtml) }).safeParse(req.body);
   if (!input.success) return inputError(res, 'Judul dan isi topik wajib diisi.');
   let imagePath;
   try {
@@ -277,7 +311,7 @@ router.post('/management/threads', trustedWriteOrigin, requirePermission('forum.
 
 router.post('/courses/:courseCode/sessions/:sessionCode/threads', trustedWriteOrigin, requirePermission('forum.participate'), sessionInput, forumUploadLimiter, forumImageUpload.single('image'), async (req, res, next) => {
   if (roleOf(req) !== 'student') return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Endpoint ini hanya untuk student.' } });
-  const input = z.object({ title: z.string().trim().min(3).max(200), body: z.string().trim().min(1).max(2000) }).safeParse(req.body);
+  const input = z.object({ title: z.string().trim().min(3).max(200).transform(sanitizeRichHtml), body: z.string().trim().min(1).max(2000).transform(sanitizeRichHtml) }).safeParse(req.body);
   if (!input.success) return inputError(res, 'Judul dan isi diskusi wajib diisi.');
   let imagePath;
   try {
@@ -330,13 +364,14 @@ router.get('/threads/:id', requirePermission('forum.view'), async (req, res, nex
           AND r.reply_id IN (SELECT TOP 200 latest.reply_id FROM dbo.forum_replies latest
             WHERE latest.thread_id=@id AND latest.status='active' ORDER BY latest.created_at DESC,latest.reply_id DESC)
         ORDER BY r.created_at,r.reply_id`);
+    await attachAuthorAvatars([header.recordset[0], ...replies.recordset]);
     res.json({ thread: header.recordset[0], replies: replies.recordset });
   } catch (error) { next(error); }
 });
 
 router.post('/threads/:id/replies', trustedWriteOrigin, requirePermission('forum.participate'), forumUploadLimiter, forumImageUpload.single('image'), async (req, res, next) => {
   const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
-  const input = z.object({ body: z.string().trim().min(1).max(2000) }).safeParse(req.body);
+  const input = z.object({ body: z.string().trim().min(1).max(2000).transform(sanitizeRichHtml) }).safeParse(req.body);
   if (!id.success || !input.success) return inputError(res, 'Isi balasan wajib diisi dan maksimal 2.000 karakter.');
   let imagePath;
   try {

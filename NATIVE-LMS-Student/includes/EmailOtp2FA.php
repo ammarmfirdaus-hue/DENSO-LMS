@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -20,7 +21,9 @@ class DlsEmailOtp2FA
     public static function maskEmail(string $email): string
     {
         $email = trim($email);
-        if (!str_contains($email, '@')) return '***';
+        if (!str_contains($email, '@')) {
+            return '***';
+        }
         [$local, $domain] = explode('@', $email, 2);
         $visible = strlen($local) <= 2 ? substr($local, 0, 1) : substr($local, 0, 2);
         return $visible . str_repeat('*', max(2, strlen($local) - strlen($visible))) . '@' . $domain;
@@ -35,7 +38,9 @@ class DlsEmailOtp2FA
         );
         $stmt->execute(['sid' => $studentId, 'purpose' => $purpose]);
         $row = $stmt->fetch();
-        if (!$row || empty($row['sent_at'])) return 0;
+        if (!$row || empty($row['sent_at'])) {
+            return 0;
+        }
         $elapsed = time() - (int) strtotime((string) $row['sent_at'] . ' UTC');
         return max(0, self::RESEND_COOLDOWN_SECONDS - $elapsed);
     }
@@ -86,7 +91,9 @@ class DlsEmailOtp2FA
         $respBody = @file_get_contents(SSO_INTERNAL_API_URL . '/auth/internal/send-2fa-otp', false, $context);
         $status = 0;
         foreach (($http_response_header ?? []) as $h) {
-            if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $h, $m)) $status = (int) $m[1];
+            if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $h, $m)) {
+                $status = (int) $m[1];
+            }
         }
         if ($status !== 200) {
             $decoded = is_string($respBody) ? json_decode($respBody, true) : null;
@@ -124,7 +131,9 @@ class DlsEmailOtp2FA
     public static function verifyAndConsume(PDO $pdo, int $studentId, string $code, string $purpose = 'login'): bool
     {
         $code = preg_replace('/\D+/', '', $code) ?? '';
-        if (!preg_match('/^\d{6}$/', $code)) return false;
+        if (!preg_match('/^\d{6}$/', $code)) {
+            return false;
+        }
 
         $expectedHash = self::hashCode($studentId, $code, $purpose);
         $nowUtc = gmdate('Y-m-d H:i:s');
@@ -136,7 +145,9 @@ class DlsEmailOtp2FA
         );
         $stmt->execute(['sid' => $studentId, 'purpose' => $purpose]);
         $row = $stmt->fetch();
-        if (!$row) return false;
+        if (!$row) {
+            return false;
+        }
 
         if (strtotime((string) $row['expires_at'] . ' UTC') < time()) {
             $pdo->prepare('UPDATE student_2fa_email_otps SET consumed_at = :now WHERE id = :id')
@@ -153,4 +164,3 @@ class DlsEmailOtp2FA
         return $upd->rowCount() === 1;
     }
 }
-

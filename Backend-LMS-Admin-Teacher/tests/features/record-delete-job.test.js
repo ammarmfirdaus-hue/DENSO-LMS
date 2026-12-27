@@ -4,7 +4,8 @@ const { test, afterAll, beforeAll } = require('@jest/globals');
 const Module = require('node:module');
 const path = require('node:path');
 
-test('records_delete job handler safely syncs student grade without iterable error', async () => {
+// Verifies records_delete job handler safely syncs student grade without.
+test('records_delete job handler safely syncs student grade without', async () => {
   let mockSqlQueried = false;
   let mockMysqlUpdated = false;
 

@@ -90,6 +90,7 @@ describe('certificates routes listing and student queries', () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
+  // Verifies lists certificates with teacher, student, and query filters.
   test('lists certificates with teacher, student, and query filters', async () => {
     mockUser = { sub: 'T01', role: 'teacher' };
     const teacherRes = await fetch(`${baseUrl}?student_id=12&award_type=certificate&course_code=CRS-1&search=Budi`);
@@ -106,6 +107,7 @@ describe('certificates routes listing and student queries', () => {
     expect(studentRes.status).toBe(200);
   });
 
+  // Returns eligible students and active students list.
   test('returns eligible students and active students list', async () => {
     mockUser = { sub: 'ADM01', role: 'admin' };
     const eligRes = await fetch(`${baseUrl}/eligible-students`);

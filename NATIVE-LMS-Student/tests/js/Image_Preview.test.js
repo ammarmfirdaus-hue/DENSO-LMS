@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for image preview lightbox interactions, toolbar actions, blob download, and Escape dismissal.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
@@ -25,7 +26,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Image_Preview opens lightbox on img click & direct call, zooms, rotates, navigates gallery, downloads, and closes', async () => {
+// Verifies lightbox opening, keyboard navigation/zoom/rotation, toolbar download fetch, Escape close, and direct API open/close.
+test('DX_LMS_M_Image_Preview opens lightbox on img click & direct call', async () => {
   globalThis.URL.createObjectURL = jest.fn(() => 'blob:mock-ip');
   globalThis.URL.revokeObjectURL = jest.fn();
   globalThis.fetch = jest.fn(async () => ({

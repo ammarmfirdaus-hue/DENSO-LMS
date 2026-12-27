@@ -79,23 +79,26 @@ export function useUsersActions({
   }
 
   async function handleImportUsers(rows) {
+    if (!Array.isArray(rows) || !rows.length) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      const queued = rows.filter((row) => row.sendEmail);
-      const direct = rows.filter((row) => !row.sendEmail);
-      for (const row of direct) {
-        const { sendEmail, ...values } = row;
-        await api('/users', { method: 'POST', body: JSON.stringify(values) });
-      }
-      if (queued.length) {
-        await api('/jobs/users', {
-          method: 'POST',
-          body: JSON.stringify({ items: queued.map((row) => ({ ...row, action: 'upsert', status: 'active', label: `${row.fullname} (${row.npk})` })) })
-        });
-      }
+      const result = await api('/jobs/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: rows.map((row) => ({
+            ...row,
+            action: 'upsert',
+            status: 'active',
+            label: `${row.fullname} (${row.npk})`
+          }))
+        })
+      });
       setShowCreateUserModal(false);
       await load();
-      void showAlert.success('Impor Pengguna Selesai', `${rows.length} akun berhasil diproses${queued.length ? `, ${queued.length} masuk antrean email` : ''}.`);
+      void showAlert.success(
+        'Impor Masuk Antrean',
+        `Antrean #${result?.jobId || '-'} memproses ${rows.length} akun secara bertahap dan real-time.`
+      );
     } catch (e) {
       setError(e.message || 'Impor pengguna gagal diproses.');
       void showAlert.error('Impor Pengguna Gagal', e.message || 'Periksa data dan coba lagi.');

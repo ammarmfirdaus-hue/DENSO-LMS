@@ -73,7 +73,7 @@ if (!empty($rawCompletedAt)) {
         ];
     }
 }
-usort($activities, static fn($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
+usort($activities, static fn ($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
 ?>
 <!-- Aktivitas Timeline -->
 <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] overflow-hidden">
@@ -86,12 +86,12 @@ usort($activities, static fn($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
         <span id="rd-riwayat-aktivitas_chev" class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-[#b8b8b8] transition-transform" aria-hidden="true">expand_more</span>
     </button>
     <div id="rd-riwayat-aktivitas" class="border-t border-[#f3f1ee] dark:border-[#2e2e2e] p-4 sm:p-5">
-        <?php if (empty($activities)): ?>
+        <?php if (empty($activities)) : ?>
         <p class="text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada aktivitas yang tercatat.</p>
-        <?php else: ?>
+        <?php else : ?>
         <div class="relative pl-6 space-y-5" id="rd-riwayat-aktivitas-list">
             <div class="absolute left-[7px] top-2 bottom-2 w-px bg-[#e2dfda] dark:bg-[#2e2e2e]"></div>
-            <?php foreach ($activities as $idx => $act): ?>
+            <?php foreach ($activities as $idx => $act) : ?>
             <div class="relative riwayat-item <?= $idx >= 5 ? 'riwayat-hidden hidden' : '' ?>">
                 <span class="absolute -left-6 top-1.5 size-2.5 rounded-full <?= e($act['dot_class'] ?? 'bg-[#2c5282]') ?> ring-4 ring-white dark:ring-[#1a1a1a]"></span>
                 <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed] leading-snug"><?= e($act['title']) ?></p>
@@ -100,12 +100,12 @@ usort($activities, static fn($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
             </div>
             <?php endforeach; ?>
         </div>
-        <?php if (count($activities) > 5): ?>
+            <?php if (count($activities) > 5) : ?>
         <button type="button" onclick="window.toggleShowAll('rd-riwayat-aktivitas-list', this)" class="mt-4 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-4 text-xs font-semibold text-[#25292e] dark:text-[#ededed] hover:bg-[#f8f7f5] dark:hover:bg-[#2e2e2e] transition cursor-pointer">
             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">unfold_more</span>
             <span class="btn-text">Tampilkan Semua (<?= count($activities) - 5 ?> lainnya)</span>
         </button>
-        <?php endif; ?>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 </section>
@@ -121,14 +121,15 @@ usort($activities, static fn($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
         <span id="rd-riwayat-qa_chev" class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-[#b8b8b8] transition-transform" aria-hidden="true">expand_more</span>
     </button>
     <div id="rd-riwayat-qa" class="border-t border-[#f3f1ee] dark:border-[#2e2e2e] divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]">
-        <?php if (empty($attemptedEvals)): ?>
+        <?php if (empty($attemptedEvals)) : ?>
         <p class="p-4 sm:p-5 text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada evaluasi yang dikerjakan pada course ini.</p>
-        <?php else: foreach ($attemptedEvals as $ev):
-            $evReleased = !empty($ev['score_released']);
-            $evVal = (float) ($ev['score'] ?? 0);
-            $evPassed = $evReleased && $evVal >= (float) ($ev['passing_score'] ?? 75);
-            $evSubLabel = $formatLocalDateTime($ev['submitted_at'] ?? null) ?? '-';
-        ?>
+        <?php else :
+            foreach ($attemptedEvals as $ev) :
+                $evReleased = !empty($ev['score_released']);
+                $evVal = (float) ($ev['score'] ?? 0);
+                $evPassed = $evReleased && $evVal >= (float) ($ev['passing_score'] ?? 75);
+                $evSubLabel = $formatLocalDateTime($ev['submitted_at'] ?? null) ?? '-';
+                ?>
         <a href="?route=/student/quiz&amp;id=<?= urlencode($coursePublicId) ?>&amp;type=quiz&amp;quiz_id=<?= (int) $ev['quiz_id'] ?>"
            class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3.5 sm:px-5 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424]">
             <div class="min-w-0">
@@ -136,15 +137,16 @@ usort($activities, static fn($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
                 <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums mt-0.5"><?= e($ev['eval_type']) ?> &middot; Dikirim <?= e($evSubLabel) ?> &middot; KKM <?= e((string) $ev['passing_score']) ?></p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-                <?php if ($evReleased): ?>
+                <?php if ($evReleased) : ?>
                 <span class="rounded px-2 py-0.5 text-[10.5px] font-semibold <?= $evPassed ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400' : 'bg-[#fff1f2] text-[#d71920] dark:bg-red-950/40 dark:text-[#ff5f63]' ?>"><?= $evPassed ? 'Lulus' : 'Belum KKM' ?></span>
                 <span class="text-base font-bold tabular-nums <?= $evPassed ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#d71920] dark:text-[#ff5f63]' ?>"><?= e(number_format($evVal, 2, ',', '.')) ?></span>
-                <?php else: ?>
+                <?php else : ?>
                 <span class="rounded bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">Menunggu Publikasi</span>
                 <?php endif; ?>
             </div>
         </a>
-        <?php endforeach; endif; ?>
+            <?php endforeach;
+        endif; ?>
     </div>
 </section>
 

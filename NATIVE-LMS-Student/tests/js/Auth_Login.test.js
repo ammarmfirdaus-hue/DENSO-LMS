@@ -1,3 +1,4 @@
+// Integration smoke tests for student navigation, auth login, settings, history, dashboard, grades, and course schedule scripts.
 import { test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -18,7 +19,8 @@ function attachGlobals(win) {
   Object.defineProperty(globalThis, 'navigator', { value: win.navigator, configurable: true, writable: true });
 }
 
-test('Student page scripts (Nav, Auth, Settings, Dashboard, Grades, Courses, History) execute cleanly', async () => {
+// Verifies core student page scripts initialize and handle key user interactions without runtime errors.
+test('Student page scripts execute cleanly', async () => {
   const timers = [];
   const origInterval = globalThis.setInterval;
   const origTimeout = globalThis.setTimeout;

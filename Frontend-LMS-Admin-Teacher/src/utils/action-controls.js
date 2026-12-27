@@ -171,10 +171,36 @@ function scan(root = document) {
   controls.forEach(control => updateActionGroup(control.parentElement));
 }
 
+// Coalesces dynamic DOM mutations into a single animation frame to prevent synchronous layout thrashing.
+const pendingRoots = new Set();
+let flushTimer = null;
+
+function flushPendingScans() {
+  flushTimer = null;
+  const roots = Array.from(pendingRoots);
+  pendingRoots.clear();
+  for (const node of roots) {
+    if (node?.isConnected) scan(node);
+  }
+}
+
+function scheduleMutationScan(node) {
+  if (!node || node.nodeType !== Node.ELEMENT_NODE) return;
+  pendingRoots.add(node);
+  if (flushTimer !== null) return;
+  if (typeof requestAnimationFrame === 'function') {
+    flushTimer = requestAnimationFrame(flushPendingScans);
+  } else {
+    flushTimer = setTimeout(flushPendingScans, 16);
+  }
+}
+
 scan();
-new MutationObserver(records => records.forEach(record => {
-  updateActionGroup(record.target);
-  record.addedNodes.forEach(node => {
-    if (node.nodeType === Node.ELEMENT_NODE) scan(node);
-  });
-})).observe(document.documentElement, { childList: true, subtree: true });
+new MutationObserver(records => {
+  for (const record of records) {
+    scheduleMutationScan(record.target);
+    for (const node of record.addedNodes) {
+      if (node.nodeType === Node.ELEMENT_NODE) scheduleMutationScan(node);
+    }
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });

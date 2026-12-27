@@ -1,4 +1,4 @@
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcrypt');
 const { z } = require('zod');
 const { sql, pool } = require('../../config/database');
 const { requirePermission } = require('../../middleware/auth');
@@ -29,7 +29,7 @@ async function handleStudentUpdate(req, res, npk, targetNpk, isRenamingNpk, data
   if (data.sendEmail && !data.password && !studentState?.hasPassword) {
     return res.status(400).json({ error: { code: 'PASSWORD_REQUIRED', message: 'Akun belum memiliki kata sandi. Isi kata sandi baru sebelum mengirim email.' } });
   }
-  const hash = data.password ? await bcrypt.hash(data.password, 12) : null;
+  const hash = data.password ? await bcrypt.hash(data.password, 10) : null;
   const updated = await updateStudentAccount(npk, {
     newNpk: targetNpk, fullname: data.fullname, email: data.email, status: data.status, passwordHash: hash,
     department: data.department, position: data.position, phoneNumber: data.phoneNumber,
@@ -54,7 +54,7 @@ async function handleStudentPromotion(req, res, npk, data) {
   if (data.sendEmail && !data.password) {
     return res.status(400).json({ error: { code: 'PASSWORD_REQUIRED', message: 'Isi kata sandi baru agar email kredensial Teacher berisi kata sandi yang dapat digunakan.' } });
   }
-  const passwordHash = data.password ? await bcrypt.hash(data.password, 12) : student.password_hash;
+  const passwordHash = data.password ? await bcrypt.hash(data.password, 10) : student.password_hash;
   const tx = new sql.Transaction(pool);
   await tx.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
   try {
@@ -127,7 +127,7 @@ function registerUserMutationRoutes(router) {
         if (admins.recordset[0].total <= 1) return res.status(409).json({ error: { code: 'LAST_ADMIN', message: 'Role atau status Admin aktif terakhir tidak dapat diubah.' } });
       }
 
-      const hash = data.password ? await bcrypt.hash(data.password, 12) : null;
+      const hash = data.password ? await bcrypt.hash(data.password, 10) : null;
       let user;
       if (isRenamingNpk) {
         const tx = new sql.Transaction(pool);
@@ -221,7 +221,7 @@ function registerUserMutationRoutes(router) {
     if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Data akun tidak valid; kata sandi minimal 12 karakter.' } });
     try {
       const data = parsed.data;
-      const hash = await bcrypt.hash(data.password, 12);
+      const hash = await bcrypt.hash(data.password, 10);
       if (data.role === 'student') {
         await createStudentAccount({
           npk: data.npk, fullname: data.fullname, email: data.email, passwordHash: hash, department: data.department,

@@ -181,7 +181,7 @@ export default function ForumPage() {
     if (!selectedSession) return;
     setBusy(true);
     try {
-      const next = !Boolean(selectedSession.is_open);
+      const next = !selectedSession.is_open;
       const activeKey = sessionKey(selectedSession);
       await api(
         `/forum/management/sessions/${encodeURIComponent(selectedSession.course_code)}/${encodeURIComponent(selectedSession.session_code)}`,

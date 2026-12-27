@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, CalendarCheck, CheckCircle2, Download, History, XCircle } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
@@ -24,7 +24,8 @@ export default function ActivityPage() {
   const [statusTab, setStatusTab] = useQueryParamState('tab', 'all');
   const [viewingActivity, setViewingActivity] = useState(null);
 
-  const load = () =>
+  // Fetches the activity feed once and re-fetches on dls_activity_changed events.
+  const load = useCallback(() =>
     api('/dashboard/activity?limit=100')
       .then((value) => {
         setItems(value.activities || []);
@@ -34,7 +35,7 @@ export default function ActivityPage() {
         setError(e.message);
         void showAlert.error('Gagal Memuat Log Aktivitas', e.message);
       })
-      .finally(() => setLoading(false));
+      .finally(() => setLoading(false)), []);
 
   useEffect(() => {
     let active = true;
@@ -45,7 +46,7 @@ export default function ActivityPage() {
       active = false;
       window.removeEventListener('dls_activity_changed', handleActivityChange);
     };
-  }, []);
+  }, [load]);
 
   const types = useMemo(
     () => [...new Set(items.map((item) => item.activity_type).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b))),
@@ -144,8 +145,8 @@ export default function ActivityPage() {
           <div className="p-4"><ListSkeleton variant="rows" count={5} /></div>
         ) : page.pagedItems.length ? (
           <div className="divide-y divide-outline/30 dark:divide-[#2e2e2e]">
-            {page.pagedItems.map((item) => (
-              <ActivityFeedRow key={item.activity_id} item={item} onSelect={setViewingActivity} />
+            {page.pagedItems.map((item, idx) => (
+              <ActivityFeedRow key={item.activity_id || idx} item={item} onSelect={setViewingActivity} />
             ))}
           </div>
         ) : (

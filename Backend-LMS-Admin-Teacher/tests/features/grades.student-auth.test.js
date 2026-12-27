@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Student-auth grades tests: summary enrichment, direct grade updates, release validation, and bulk release.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -31,7 +32,8 @@ async function withServer(user, fn) {
   }
 }
 
-test('grades summary routes cover telemetry enrichment, direct update, delete, notify, and materials breakdown', async () => {
+// Summary route enriches student data, accepts valid PATCH scores, deletes, notifies, and 404s when no row is affected.
+test('grades summary routes cover telemetry enrichment and edge cases', async () => {
   const origReq = pool.request;
   const origTx = sql.Transaction;
   const origSqlReq = sql.Request;
@@ -160,7 +162,8 @@ test('grades summary routes cover telemetry enrichment, direct update, delete, n
   }
 });
 
-test('grades release, per-attempt grading, and bulk-release validate weights, manual questions, and publish cleanly', async () => {
+// Release validates weights and manual questions; per-attempt grading and bulk-release honor forceResend and state conflicts.
+test('grades release, per-attempt grading, and edge cases', async () => {
   const origReq = pool.request;
   const origGetPool = studentAuth.getStudentManagementPool;
 

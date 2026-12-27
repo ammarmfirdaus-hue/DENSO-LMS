@@ -38,6 +38,7 @@ services:
   mysql:
     image: mariadb:11
     container_name: denso-lms-mysql
+    command: ["--max-connections=1200", "--innodb-buffer-pool-size=512M"]
     environment:
       MARIADB_ROOT_PASSWORD: "${STUDENT_DB_PASSWORD:-root123}"
       MARIADB_DATABASE: "${STUDENT_DB_NAME:-dls_student}"
@@ -112,6 +113,9 @@ services:
       DB_HOST: "mysql"
       DB_PORT: "3306"
       SSO_INTERNAL_API_URL: "http://backend:3001/api/v1"
+      # PHP built-in server worker pool; sized for thousands of concurrent
+      # students (workers are I/O-bound on the SSO API and MariaDB).
+      PHP_CLI_SERVER_WORKERS: "1024"
     depends_on:
       backend:
         condition: service_started

@@ -29,7 +29,8 @@ describe('routes/courses/review.js workflow', () => {
     jest.resetModules();
   });
 
-  test('covers review-overview, submit-review, verify-reviewer-email, send-to-reviewer, review-decision, request-revision, publish, and unpublish', async () => {
+  // covers review-overview, submit-review, and edge cases.
+  test('covers review-overview, submit-review, and edge cases', async () => {
     jest.resetModules();
     let reviewStatus = 'draft';
     let reviewerNpk = 'REV01';

@@ -1,3 +1,4 @@
+// Tests for forum thread rendering/reply composer and student learning/grades filter edge cases.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -29,7 +30,8 @@ function attachDom(dom) {
   return win;
 }
 
-test('DX_LMS_M_Forum_Utils & DX_LMS_M_Forum_Thread_View cover thread render, reply composer, Ctrl+Enter, empty error, and dropzone', async () => {
+// Verifies thread and reply rendering, empty reply validation error, Ctrl+Enter shortcut, and successful submission.
+test('DX_LMS_M_Forum_Utils & DX_LMS_M_Forum_Thread_View cover thread', async () => {
   const origSetTimeout = globalThis.setTimeout;
   const msgs = [];
   const dom = new JSDOM('<!doctype html><html><body><div id="threadHost"><div data-thread-content></div></div></body></html>', {
@@ -92,7 +94,8 @@ test('DX_LMS_M_Forum_Utils & DX_LMS_M_Forum_Thread_View cover thread render, rep
   }
 });
 
-test('DX_LMS_T_Student_Learning & DX_LMS_T_Student_Nilai cover completionError, search empty, and full grade filters', () => {
+// Verifies learning completionError toast display, empty curriculum search, and dark-mode grade filtering.
+test('DX_LMS_T_Student_Learning & DX_LMS_T_Student_Nilai cover', () => {
   const errs = [];
   const domL = new JSDOM(`<!doctype html><html><body>
     <script id="dlsLearningConfig" type="application/json">${JSON.stringify({ needsTimerGate: false, completionError: 'Materi belum terbuka' })}</script>

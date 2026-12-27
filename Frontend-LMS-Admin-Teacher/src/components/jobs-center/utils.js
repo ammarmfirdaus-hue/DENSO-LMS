@@ -1,4 +1,5 @@
 export const activeStatuses = new Set(['queued', 'running', 'stopping']);
+export const IDLE_AUTO_DISMISS_MS = 60_000;
 
 export const statusLabels = {
   queued: 'Menunggu antrean',
@@ -12,6 +13,7 @@ export const statusLabels = {
 
 export const jobTypeLabels = {
   users: 'Kelola Pengguna',
+  user_import: 'Impor Pengguna',
   records_delete: 'Hapus Data Massal',
   enrollments_decision: 'Persetujuan Course',
   notifications_broadcast: 'Notifikasi Broadcast',
@@ -42,11 +44,64 @@ export function clampPosition(left, top, element) {
   };
 }
 
+function nonNegInt(value) {
+  const num = Number(value);
+  return Number.isFinite(num) && num > 0 ? Math.trunc(num) : 0;
+}
+
+// Returns normalized, bounds-safe progress metrics for any job snapshot.
+export function normalizeJobProgress(job) {
+  const total = nonNegInt(job?.total_items);
+  const success = nonNegInt(job?.success_count);
+  const failure = nonNegInt(job?.failure_count);
+  const rawProcessed = Math.max(nonNegInt(job?.processed_items), success + failure);
+  const processed = total > 0 ? Math.min(total, rawProcessed) : rawProcessed;
+  const percent = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 0;
+  return { total, processed, success, failure, percent };
+}
+
+// Resolves the local monotonic settlement timestamp using server-relative idle_ms when available
+// so host-vs-DB container clock skew cannot prematurely expire a freshly finished job.
+export function getJobSettledAtMs(job, observedAtMs = null) {
+  if (observedAtMs) return observedAtMs;
+  const serverIdleMs = Number(job?.idle_ms);
+  if (Number.isFinite(serverIdleMs) && serverIdleMs >= 0) {
+    return Date.now() - serverIdleMs;
+  }
+  const raw = job?.finished_at || job?.updated_at;
+  if (raw) {
+    const parsed = Date.parse(raw);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return Date.now();
+}
+
 export function mergeJobSnapshot(previous, incoming) {
   if (!previous) return incoming;
   if (!incoming) return previous;
   if (Number(previous.job_id) !== Number(incoming.job_id)) return incoming;
-  return { ...previous, ...incoming };
+
+  const prevTotal = nonNegInt(previous.total_items);
+  const nextTotal = Math.max(prevTotal, nonNegInt(incoming.total_items));
+  const nextSuccess = Math.max(nonNegInt(previous.success_count), nonNegInt(incoming.success_count));
+  const nextFailure = Math.max(nonNegInt(previous.failure_count), nonNegInt(incoming.failure_count));
+  const rawProcessed = Math.max(nonNegInt(previous.processed_items), nonNegInt(incoming.processed_items), nextSuccess + nextFailure);
+  const nextProcessed = nextTotal > 0 ? Math.min(nextTotal, rawProcessed) : rawProcessed;
+
+  const prevActive = activeStatuses.has(previous.status);
+  const nextActive = activeStatuses.has(incoming.status);
+  const wasResumed = !prevActive && nextActive && incoming.finished_at == null;
+  const status = !prevActive && nextActive && !wasResumed ? previous.status : (incoming.status || previous.status);
+
+  return {
+    ...previous,
+    ...incoming,
+    total_items: nextTotal,
+    processed_items: nextProcessed,
+    success_count: nextSuccess,
+    failure_count: nextFailure,
+    status,
+  };
 }
 
 // Deduplicates and keeps the latest 40 job log events sorted chronologically by event_id.

@@ -13,6 +13,7 @@ import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
 import ProgressiveImage from '../../components/ProgressiveImage';
 import { AuthorAvatar, RoleBadge } from './ForumBadges';
+import ForumReplyBranch from './ForumReplyBranch';
 import {
   TEXTAREA_CLASS,
   THREAD_STATUS_META,
@@ -48,13 +49,14 @@ export default function ForumThreadRow({
     <article className="min-w-0 p-4 transition hover:bg-surface-low/30 sm:p-5 dark:hover:bg-[#242424]/25">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <AuthorAvatar name={thread.author_name} role={thread.author_role} />
+          <AuthorAvatar name={thread.author_name} role={thread.author_role} avatar={thread.author_avatar} />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <button
                 type="button"
                 data-dls-action-ignore="true"
                 onClick={onToggleExpand}
+                data-no-i18n="true"
                 className="min-w-0 cursor-pointer break-words text-left text-[15px] font-bold leading-snug text-on-surface transition hover:text-primary"
               >
                 {thread.title}
@@ -64,7 +66,7 @@ export default function ForumThreadRow({
             </div>
 
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-              <span className="font-semibold text-on-surface-variant">{thread.author_name}</span>
+              <span className="font-semibold text-on-surface-variant" data-no-i18n="true">{thread.author_name}</span>
               <RoleBadge role={thread.author_role} />
               <time title={formatDate(thread.created_at)}>
                 {formatRelativeDate(thread.created_at)}
@@ -72,6 +74,7 @@ export default function ForumThreadRow({
             </div>
 
             <p
+              data-no-i18n="true"
               className={`mt-2.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-on-surface-variant ${
                 isExpanded ? '' : 'line-clamp-3'
               }`}
@@ -146,13 +149,17 @@ export default function ForumThreadRow({
       {isExpanded && (
         <div className="mt-4 space-y-3 border-t border-outline/50 pt-4 sm:pl-12 dark:border-[#2e2e2e]">
           {detail?.replies?.length ? (
-            <div className="divide-y divide-outline/40 rounded-xl border border-outline/50 bg-surface-low/40 dark:divide-[#2e2e2e] dark:border-[#2e2e2e] dark:bg-[#1f1f1f]/60">
-              {detail.replies.map((reply) => (
-                <div key={reply.reply_id} className="p-3.5">
+            <div className="space-y-3 rounded-xl border border-outline/50 bg-surface-low/40 p-3.5 dark:border-[#2e2e2e] dark:bg-[#1f1f1f]/60">
+              {detail.replies.map((reply, replyIdx) => (
+                <ForumReplyBranch
+                  key={reply.reply_id}
+                  hasNext={replyIdx < detail.replies.length - 1}
+                >
+                  <div className="rounded-lg border border-outline/40 bg-surface-lowest p-3.5 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                      <AuthorAvatar name={reply.author_name} role={reply.author_role} size="sm" />
-                      <strong className="break-words text-xs font-bold text-on-surface">
+                      <AuthorAvatar name={reply.author_name} role={reply.author_role} size="sm" avatar={reply.author_avatar} />
+                      <strong className="break-words text-xs font-bold text-on-surface" data-no-i18n="true">
                         {reply.author_name}
                       </strong>
                       <RoleBadge role={reply.author_role} />
@@ -165,7 +172,7 @@ export default function ForumThreadRow({
                     </time>
                   </div>
 
-                  <p className="mt-2 whitespace-pre-wrap break-words pl-9 text-sm leading-6 text-on-surface-variant">
+                  <p className="mt-2 whitespace-pre-wrap break-words pl-9 text-sm leading-6 text-on-surface-variant" data-no-i18n="true">
                     {reply.body}
                   </p>
 
@@ -199,6 +206,7 @@ export default function ForumThreadRow({
                     </button>
                   </div>
                 </div>
+                </ForumReplyBranch>
               ))}
             </div>
           ) : (
@@ -217,7 +225,7 @@ export default function ForumThreadRow({
                   setReplyPreview('');
                 }
               }}
-              className="rounded-xl border border-outline/60 bg-surface-lowest p-3 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
+              className="sticky bottom-4 z-10 rounded-xl border border-outline/60 bg-surface-lowest/95 p-3 shadow-lg backdrop-blur-md dark:border-[#3f3f3f] dark:bg-[#1a1a1a]/95"
             >
               <textarea
                 name="body"

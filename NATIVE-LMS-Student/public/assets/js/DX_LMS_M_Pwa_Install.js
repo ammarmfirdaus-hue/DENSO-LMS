@@ -54,6 +54,7 @@
     function createModal() {
         if (modal) return modal;
 
+        var isEn = !!(window.DLS_I18N && window.DLS_I18N.locale === 'en');
         modal = document.createElement('div');
         modal.className = 'dls-pwa-backdrop';
         modal.hidden = true;
@@ -61,12 +62,12 @@
         modal.innerHTML = [
             '<section class="dls-pwa-dialog" role="dialog" aria-modal="true" aria-labelledby="dls-pwa-title" aria-describedby="dls-pwa-copy" tabindex="-1">',
             '<img class="dls-pwa-icon" src="assets/img/icon/dls-student-pwa-192.png" alt="">',
-            '<h2 class="dls-pwa-title" id="dls-pwa-title">Akses LMS lebih praktis</h2>',
-            '<p class="dls-pwa-copy" id="dls-pwa-copy">Pasang DENSO LMS di perangkat Anda agar bisa dibuka seperti aplikasi, langsung dari layar utama.</p>',
-            '<div class="dls-pwa-steps" data-ios-steps hidden>Di browser iPhone/iPad, ketuk tombol <strong>Bagikan</strong>, lalu pilih <strong>Tambahkan ke Layar Utama</strong>.</div>',
+            '<h2 class="dls-pwa-title" id="dls-pwa-title">' + (isEn ? 'Faster access to DENSO LMS' : 'Akses LMS lebih praktis') + '</h2>',
+            '<p class="dls-pwa-copy" id="dls-pwa-copy">' + (isEn ? 'Install DENSO LMS on your device to open it like an app right from your home screen.' : 'Pasang DENSO LMS di perangkat Anda agar bisa dibuka seperti aplikasi, langsung dari layar utama.') + '</p>',
+            '<div class="dls-pwa-steps" data-ios-steps hidden>' + (isEn ? 'In iPhone/iPad Safari, tap <strong>Share</strong>, then choose <strong>Add to Home Screen</strong>.' : 'Di browser iPhone/iPad, ketuk tombol <strong>Bagikan</strong>, lalu pilih <strong>Tambahkan ke Layar Utama</strong>.') + '</div>',
             '<div class="dls-pwa-actions">',
-            '<button class="dls-pwa-button dls-pwa-button-primary" type="button" data-pwa-install>Pasang aplikasi</button>',
-            '<button class="dls-pwa-button dls-pwa-button-secondary" type="button" data-pwa-dismiss>Nanti</button>',
+            '<button class="dls-pwa-button dls-pwa-button-primary" type="button" data-pwa-install>' + (isEn ? 'Install app' : 'Pasang aplikasi') + '</button>',
+            '<button class="dls-pwa-button dls-pwa-button-secondary" type="button" data-pwa-dismiss>' + (isEn ? 'Later' : 'Nanti') + '</button>',
             '</div>',
             '</section>'
         ].join('');

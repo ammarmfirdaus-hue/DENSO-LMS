@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -10,7 +11,9 @@ declare(strict_types=1);
 function paginateApiRows(array $rows): array
 {
     $pagination = parseApiPagination($_GET);
-    if ($pagination === null) return ['data' => $rows, 'pagination' => null];
+    if ($pagination === null) {
+        return ['data' => $rows, 'pagination' => null];
+    }
     if (isset($pagination['error'])) {
         jsonResponse(['error' => ['code' => 'INVALID_PAGINATION', 'message' => $pagination['error']]], 400);
     }
@@ -42,7 +45,9 @@ function parseApiPagination(array $query): ?array
 {
     $hasPage = array_key_exists('page', $query);
     $hasLimit = array_key_exists('limit', $query);
-    if (!$hasPage && !$hasLimit) return null;
+    if (!$hasPage && !$hasLimit) {
+        return null;
+    }
 
     $page = $hasPage ? filter_var($query['page'], FILTER_VALIDATE_INT) : 1;
     $limit = $hasLimit ? filter_var($query['limit'], FILTER_VALIDATE_INT) : 15;

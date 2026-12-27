@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
-describe('support-chat expiry/SSE, notifications mark/delete errors, and learning keyboard/focus', () => {
+// Tests for support chat SSE/expiry/close behavior, notification fetch errors, and learning keyboard/focus handlers.
+describe('support-chat expiry/SSE and edge cases', () => {
   beforeEach(() => {
     jest.resetModules();
     document.head.innerHTML = '';
@@ -10,7 +11,8 @@ describe('support-chat expiry/SSE, notifications mark/delete errors, and learnin
     Element.prototype.scrollIntoView = jest.fn();
   });
 
-  test('DX_LMS_M_Support_Chat_Widget clears expired cache, handles topic pill, minimize/close confirm, Escape, and SSE events', async () => {
+  // Verifies expired chat cache clearing, SSE presence/message/cleared handling, Escape/outside close, and close confirmation.
+  test('DX_LMS_M_Support_Chat_Widget clears expired cache and edge cases', async () => {
     document.head.innerHTML = '<meta name="dls-api-base" content="http://127.0.0.1:3001/api/v1">';
     document.body.innerHTML = `
       <div id="outsideBtn">Outside</div>
@@ -87,7 +89,8 @@ describe('support-chat expiry/SSE, notifications mark/delete errors, and learnin
     esListeners.cleared?.({ data: '{}' });
   });
 
-  test('DX_LMS_M_Notifications_Client handles HTTP error on fetch and toggle/markAll branches', async () => {
+  // Verifies HTTP 500 fetch failures display the backend error message and trigger DLS.error.
+  test('DX_LMS_M_Notifications_Client handles HTTP error on fetch', async () => {
     document.head.innerHTML = '<meta name="dls-api-base" content="http://127.0.0.1:3001/api/v1">';
     document.body.innerHTML = `
       <div id="notificationMessage" hidden></div>
@@ -111,7 +114,8 @@ describe('support-chat expiry/SSE, notifications mark/delete errors, and learnin
     expect(window.DLS.error).toHaveBeenCalled();
   });
 
-  test('DX_LMS_T_Student_Learning handles visibility, blur/focus, pageshow, Arrow shortcuts, and Swal notification request', async () => {
+  // Verifies visibility/blur/focus/pageshow heartbeats, ArrowLeft/Right navigation clicks, and evaluation gate confirmation.
+  test('DX_LMS_T_Student_Learning handles visibility and edge cases', async () => {
     jest.useFakeTimers();
     const prevClick = jest.fn();
     const nextClick = jest.fn();

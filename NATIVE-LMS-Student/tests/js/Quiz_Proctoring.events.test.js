@@ -1,9 +1,10 @@
 /** @jest-environment jsdom */
+// Tests for quiz proctoring focus/visibility watchdogs, countdown expiration, and exit confirmation.
 const path = require('node:path');
 
 const proctorScript = path.resolve(__dirname, '../../public/assets/js/pages/exambro/DX_LMS_T_Quiz_Proctoring.js');
 
-describe('DX_LMS_T_Quiz_Proctoring focus, visibility, watchdog, countdown, and auto-submit', () => {
+describe('DX_LMS_T_Quiz_Proctoring focus, visibility, and edge cases', () => {
   beforeEach(() => {
     localStorage.clear();
     jest.clearAllMocks();
@@ -15,7 +16,8 @@ describe('DX_LMS_T_Quiz_Proctoring focus, visibility, watchdog, countdown, and a
     jest.restoreAllMocks();
   });
 
-  test('runs countdown expiry, watchdog violations with server auto-submit, and exit confirmation', async () => {
+  // Verifies countdown expiration callback, focus watchdog auto-submit escalation, exit confirmation cancellation, and visibility/file-picker events.
+  test('runs countdown expiry and edge cases', async () => {
     const futureSec = Math.floor(Date.now() / 1000) + 5;
     document.body.innerHTML = `
       <div id="examCountdownPill" data-expires="${futureSec}">

@@ -31,7 +31,8 @@ const quizStore = require('../../src/services/quiz-store');
 const analytics = require('../../src/services/dashboard-analytics');
 const { loadCourseOverview, upsertCourseQuizInline } = require('../../src/routes/courses/overview');
 
-test('student-sync, student-auth, dashboard-analytics, and courses/overview services handle full sync and aggregations', async () => {
+// Verifies student-sync, student-auth, and edge cases.
+test('student-sync, student-auth, and edge cases', async () => {
   const origReq = pool.request;
   const origAuthEnabled = env.STUDENT_AUTH_ENABLED;
   const origSyncEnabled = env.STUDENT_SYNC_ENABLED;

@@ -48,7 +48,8 @@ async function startServer() {
   return { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
 }
 
-test('courses mutations and sessions-materials routes enforce permissions, locks, and lifecycle transitions', async () => {
+// Verifies courses mutations and sessions-materials routes enforce.
+test('courses mutations and sessions-materials routes enforce', async () => {
   const admin = signToken({
     sub: '100001',
     role: 'admin',
@@ -131,7 +132,8 @@ test('courses mutations and sessions-materials routes enforce permissions, locks
   }
 });
 
-test('student-auth authenticates student credentials, checks active session, and validates course/session access', async () => {
+// Verifies student-auth authenticates student credentials and edge cases.
+test('student-auth authenticates student credentials and edge cases', async () => {
   const hash = await bcrypt.hash('CorrectPass123!', 4);
   const executeMock = jest.fn(async (q, params) => {
     const s = String(q);

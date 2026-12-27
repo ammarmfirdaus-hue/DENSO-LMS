@@ -99,7 +99,8 @@ afterAll(async () => {
 });
 beforeEach(() => { jest.clearAllMocks(); });
 
-test('quizzes routes cover image upload/serve, published lock 409, and schema validation errors', async () => {
+// Verifies quizzes routes cover image upload/serve and edge cases.
+test('quizzes routes cover image upload/serve and edge cases', async () => {
   const adminToken = signToken({ sub: '100001', role: 'admin', name: 'Admin', permissions: ['quizzes.manage', 'courses.create', 'quizzes.view'] });
 
   // Invalid quiz image filename -> 404
@@ -146,7 +147,8 @@ test('quizzes routes cover image upload/serve, published lock 409, and schema va
   expect(rBadPts.status).toBe(400);
 });
 
-test('material-workflow published routes cover publish transaction, conflict 409, list GET, and DELETE', async () => {
+// Verifies material-workflow published routes cover publish transaction.
+test('material-workflow published routes cover publish transaction', async () => {
   const adminToken = signToken({ sub: '100001', role: 'admin', name: 'Admin', permissions: ['materials.publish', 'materials.view', 'materials.delete'] });
 
   // Not approved -> 409
@@ -179,7 +181,8 @@ test('material-workflow published routes cover publish transaction, conflict 409
   expect((await fetch(`${baseUrl}/api/v1/material-workflow/published/501`, { method: 'DELETE', headers: { Authorization: adminToken } })).status).toBe(200);
 });
 
-test('support-chat messages GET/POST, mark_read, and validation cover student & admin branches', async () => {
+// Verifies support-chat messages GET/POST, mark_read, and edge cases.
+test('support-chat messages GET/POST, mark_read, and edge cases', async () => {
   const adminToken = signToken({ sub: '100001', role: 'admin', name: 'Admin' });
   const studentToken = signToken({ sub: '400001', role: 'student', name: 'Dina', student_id: 1 });
 

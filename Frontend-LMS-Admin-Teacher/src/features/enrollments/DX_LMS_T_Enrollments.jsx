@@ -62,6 +62,16 @@ export default function EnrollmentsPage() {
   useEffect(() => { void loadRequests(); }, [filter]);
 
   useEffect(() => {
+    const onSettled = () => { void loadRequests(true); };
+    window.addEventListener('dls_job_settled', onSettled);
+    window.addEventListener('dls_job_item_settled', onSettled);
+    return () => {
+      window.removeEventListener('dls_job_settled', onSettled);
+      window.removeEventListener('dls_job_item_settled', onSettled);
+    };
+  }, [filter]);
+
+  useEffect(() => {
     if (!canRecommend) return undefined;
     let mounted = true;
     api('/enrollments/options')

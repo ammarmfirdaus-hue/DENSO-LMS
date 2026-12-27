@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for lazy image loading via IntersectionObserver, sessionStorage caching, and error fallback display.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -24,7 +25,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Lazy_Images observes data-src imgs, uses sessionStorage fast-cache, and handles fallback errors', () => {
+// Verifies fast-cached image loading, IntersectionObserver reveal transitions, and fallback container display on image error.
+test('DX_LMS_M_Lazy_Images observes data-src imgs and edge cases', () => {
   sessionStorage.setItem('dls_student_img_loaded_v1', JSON.stringify(['/cached.png']));
   Object.defineProperty(document, 'readyState', { configurable: true, value: 'complete' });
 

@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for student user guide tour, forum dropzone image processing, and student course catalog filtering.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
@@ -27,7 +28,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Student_User_Guide opens floating menu, runs driver tour, animates suck-back, and closes cleanly', () => {
+// Verifies floating user guide menu toggle, driver.js tour execution, suck-back animation, and Escape/resize cleanup.
+test('DX_LMS_M_Student_User_Guide opens floating menu and edge cases', () => {
   window.history.replaceState({}, '', '?route=/student/courses');
   Object.defineProperty(document, 'readyState', { configurable: true, value: 'complete' });
 
@@ -90,7 +92,8 @@ test('DX_LMS_M_Student_User_Guide opens floating menu, runs driver tour, animate
   assert.equal(mockDriver.destroy.mock.calls.length >= 1, true);
 });
 
-test('DX_LMS_M_Forum_Utils formBody resizes large canvas WebP and handles animated WebP skip via dropzone', async () => {
+// Verifies formBody resizes large PNGs to WebP while preserving animated WebP uploads.
+test('DX_LMS_M_Forum_Utils formBody resizes large canvas WebP', async () => {
   runScript('public/assets/js/forum/DX_LMS_M_Forum_Utils.js');
   const U = window.DlsForumUtils;
   assert.ok(U);
@@ -129,7 +132,8 @@ test('DX_LMS_M_Forum_Utils formBody resizes large canvas WebP and handles animat
   assert.equal(typeof fd2?.append === 'function' || typeof fd2 === 'string', true);
 });
 
-test('DX_LMS_M_Student_Course filters search/chips, paginates, and responds to pageshow persistence', () => {
+// Verifies course chip filtering, search input filtering, pageshow session restoration, and resize handling.
+test('DX_LMS_M_Student_Course filters search/chips and edge cases', () => {
   Object.defineProperty(document, 'readyState', { configurable: true, value: 'complete' });
   document.body.innerHTML = `
     <input id="courseSearchInput" value="" />

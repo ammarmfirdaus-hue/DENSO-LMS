@@ -10,8 +10,8 @@ for arg in "$@"; do
     --local) MODE="local" ;;
     -h|--help)
       echo "Usage: ./Install-Runtime-All.sh [--docker|--local]"
-      echo "  --docker  Siapkan .env dan build seluruh image Docker Compose"
-      echo "  --local   Install dependensi lokal di host Linux (Node.js + PHP)"
+      echo "  --docker  Prepare .env files and build all Docker Compose images"
+      echo "  --local   Install local dependencies on Linux host (Node.js + PHP)"
       exit 0
       ;;
   esac
@@ -28,23 +28,23 @@ fi
 cd "$ROOT_DIR"
 
 if [[ "$MODE" == "docker" ]]; then
-  echo "Menyiapkan file .env jika belum ada..."
+  echo "Preparing missing .env files from templates..."
   for dir in "NATIVE-LMS-Student" "Backend-LMS-Admin-Teacher" "Frontend-LMS-Admin-Teacher"; do
     if [[ ! -f "$ROOT_DIR/$dir/.env" && -f "$ROOT_DIR/$dir/.env.example" ]]; then
       cp "$ROOT_DIR/$dir/.env.example" "$ROOT_DIR/$dir/.env"
-      echo "  Dibuat: $dir/.env"
+      echo "  Created: $dir/.env"
     else
-      echo "  Ada:    $dir/.env"
+      echo "  Exists:  $dir/.env"
     fi
   done
 
   echo ""
-  echo "Membangun seluruh image Docker DENSO-LMS..."
+  echo "Building all DENSO-LMS Docker images..."
   docker compose build
 
   echo ""
-  echo "Semua image Docker DENSO-LMS berhasil dibangun."
-  echo "Jalankan ./Start-All-Server.sh --docker untuk menyalakan semua service."
+  echo "All DENSO-LMS Docker images built successfully."
+  echo "Run ./Start-All-Server.sh --docker to start all services."
   exit 0
 fi
 

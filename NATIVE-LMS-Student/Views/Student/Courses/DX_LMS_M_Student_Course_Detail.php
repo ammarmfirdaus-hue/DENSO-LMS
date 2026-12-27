@@ -5,7 +5,7 @@
  * - Text-free clean course header (zero broken tofu thumbnail banners)
  * - Spacious non-sticky search bar with clear spacing above & below
  * - Collapsible session accordions, bare monochrome icons, full light/neutral-dark harmony
- 
+
  * @var mixed $course
  * @var string $base_path
  * @var mixed $stats
@@ -84,9 +84,9 @@ if ($nextActionUrl === '' && $quizStatus !== 'terkunci' && $quizStatus !== 'sele
                 $heroIsCompleted = $courseProgress === 100;
                 $heroBadgeText = 'Selesai';
                 $heroMetaItems = [
-                    ['icon' => 'view_module', 'html' => '<strong class="font-semibold text-white tabular-nums">' . $totalSessionsCount . '</strong> sesi'],
-                    ['icon' => 'menu_book', 'html' => '<strong class="font-semibold text-white tabular-nums">' . $doneMaterialsCount . '/' . $totalMaterialsCount . '</strong> materi selesai'],
-                    ['icon' => 'quiz', 'html' => 'Post Test: <strong class="font-semibold text-white">' . ($quizStatus === 'selesai' ? 'Selesai' : ($quizStatus === 'terkunci' ? 'Terkunci' : 'Siap')) . '</strong>'],
+                ['icon' => 'view_module', 'html' => '<strong class="font-semibold text-white tabular-nums">' . $totalSessionsCount . '</strong> sesi'],
+                ['icon' => 'menu_book', 'html' => '<strong class="font-semibold text-white tabular-nums">' . $doneMaterialsCount . '/' . $totalMaterialsCount . '</strong> materi selesai'],
+                ['icon' => 'quiz', 'html' => 'Post Test: <strong class="font-semibold text-white">' . ($quizStatus === 'selesai' ? 'Selesai' : ($quizStatus === 'terkunci' ? 'Terkunci' : 'Siap')) . '</strong>'],
                 ];
                 include APP_ROOT . '/includes/components/DX_LMS_M_Course_Hero.php';
                 ?>
@@ -96,14 +96,14 @@ if ($nextActionUrl === '' && $quizStatus !== 'terkunci' && $quizStatus !== 'sele
                     <nav class="flex items-center gap-1 min-w-max" aria-label="Tab detail course">
                         <?php
                         $tabsList = [
-                            'materi' => ['label' => 'Materi', 'icon' => 'menu_book'],
-                            'quiz' => ['label' => 'Post Test', 'icon' => 'quiz'],
-                            'forum' => ['label' => 'Forum', 'icon' => 'forum'],
-                            'capaian' => ['label' => 'Capaian', 'icon' => 'workspace_premium'],
+                        'materi' => ['label' => 'Materi', 'icon' => 'menu_book'],
+                        'quiz' => ['label' => 'Post Test', 'icon' => 'quiz'],
+                        'forum' => ['label' => 'Forum', 'icon' => 'forum'],
+                        'capaian' => ['label' => 'Capaian', 'icon' => 'workspace_premium'],
                         ];
-                        foreach ($tabsList as $tKey => $tMeta):
+                        foreach ($tabsList as $tKey => $tMeta) :
                             $isAct = $tab === $tKey;
-                        ?>
+                            ?>
                         <a href="?route=/student/course/detail&amp;id=<?= e($coursePublicId) ?>&amp;tab=<?= $tKey ?>"
                            class="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap <?= $isAct ? 'border-[#d71920] text-[#d71920] dark:text-[#ff5f63]' : 'border-transparent text-[#666d75] dark:text-[#8f8f8f] hover:text-[#25292e] dark:hover:text-[#ededed]' ?>">
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true"><?= $tMeta['icon'] ?></span>
@@ -115,10 +115,10 @@ if ($nextActionUrl === '' && $quizStatus !== 'terkunci' && $quizStatus !== 'sele
 
                 <!-- Tab Content Container -->
                 <div data-dls-content-target class="space-y-4">
-                    <?php if ($tab === 'materi'): ?>
+                    <?php if ($tab === 'materi') : ?>
                         <?php include __DIR__ . '/partials/DX_LMS_M_Course_Detail_Materi.php'; ?>
-                    <?php elseif ($tab === 'quiz'): ?>
-                        <?php if (!empty($course['quiz'])): ?>
+                    <?php elseif ($tab === 'quiz') : ?>
+                        <?php if (!empty($course['quiz'])) : ?>
                         <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div class="flex items-start gap-3 min-w-0">
                                 <span class="material-symbols-outlined text-[24px] shrink-0 mt-0.5 <?= $quizStatus === 'selesai' ? 'text-emerald-600' : 'text-[#d71920] dark:text-[#ff5f63]' ?>" aria-hidden="true">quiz</span>
@@ -129,20 +129,20 @@ if ($nextActionUrl === '' && $quizStatus !== 'terkunci' && $quizStatus !== 'sele
                                         &middot; KKM <?= (int) ($quizMeta['passing_score'] ?? 75) ?>
                                         <?= $quizStatus === 'selesai' && ($quizMeta['score'] ?? null) !== null ? ' · Nilai: ' . e((string) $quizMeta['score']) : '' ?>
                                     </p>
-                                    <?php if ($quizStatus === 'terkunci'): ?>
+                                    <?php if ($quizStatus === 'terkunci') : ?>
                                     <p class="mt-1.5 text-xs text-[#d71920] dark:text-[#ff5f63]">Selesaikan seluruh materi (100%) untuk membuka Post Test.</p>
                                     <?php endif; ?>
                                 </div>
                             </div>
-                            <?php if ($quizStatus === 'selesai'): ?>
+                            <?php if ($quizStatus === 'selesai') : ?>
                             <span class="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span> Selesai
                             </span>
-                            <?php elseif ($quizStatus === 'terkunci'): ?>
+                            <?php elseif ($quizStatus === 'terkunci') : ?>
                             <span class="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#f3f1ee] dark:bg-[#242424] px-3 py-2 text-xs font-semibold text-[#666d75] dark:text-[#8f8f8f]">
                                 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">lock</span> Terkunci
                             </span>
-                            <?php else: ?>
+                            <?php else : ?>
                             <a href="?route=/student/quiz&amp;id=<?= e($coursePublicId) ?>&amp;type=quiz"
                                data-eval-start-link="true" data-eval-type="Post Test" data-max-warnings="<?= (int) ($quizMeta['max_tab_violations'] ?? 3) ?>"
                                class="shrink-0 inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#d71920] px-4 text-sm font-semibold text-white transition hover:bg-[#b9141b]">
@@ -150,17 +150,17 @@ if ($nextActionUrl === '' && $quizStatus !== 'terkunci' && $quizStatus !== 'sele
                             </a>
                             <?php endif; ?>
                         </div>
-                        <?php else: ?>
+                        <?php else : ?>
                         <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-10 text-center">
                             <p class="text-sm text-[#666d75] dark:text-[#8f8f8f]">Post Test belum tersedia untuk course ini.</p>
                         </div>
                         <?php endif; ?>
 
-                    <?php elseif ($tab === 'forum'): ?>
+                    <?php elseif ($tab === 'forum') : ?>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                            <?php foreach ($courseSessions as $session):
+                            <?php foreach ($courseSessions as $session) :
                                 $sessId = $session['id'];
-                            ?>
+                                ?>
                             <a href="?route=/student/forum/category&amp;course_id=<?= urlencode($coursePublicId) ?>&amp;category_type=materi&amp;session_id=<?= urlencode(publicSessionId($sessId)) ?>"
                                class="group flex items-start justify-between gap-3 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-4 transition hover:border-[#d71920]">
                                 <div class="min-w-0">
@@ -174,14 +174,14 @@ if ($nextActionUrl === '' && $quizStatus !== 'terkunci' && $quizStatus !== 'sele
                             <?php endforeach; ?>
                         </div>
 
-                    <?php elseif ($tab === 'capaian'):
+                    <?php elseif ($tab === 'capaian') :
                         $passingScore = (float) ($quizMeta['passing_score'] ?? 75);
                         $nilaiFa = (float) ($quizMeta['score'] ?? ($course['quiz_score'] ?? 0));
                         $isFaLulus = $quizStatus === 'selesai' && $nilaiFa >= $passingScore;
                         $is100 = $courseProgress === 100;
                         $isCoursePassed = $isFaLulus && $is100;
                         $quizHistory = is_array($quizMeta['history'] ?? null) ? $quizMeta['history'] : [];
-                    ?>
+                        ?>
                         <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 flex items-center gap-3.5">
                             <span class="material-symbols-outlined text-[28px] shrink-0 <?= $isCoursePassed ? 'text-emerald-600' : 'text-[#666d75] dark:text-[#8f8f8f]' ?>" aria-hidden="true"><?= $isCoursePassed ? 'emoji_events' : 'pending_actions' ?></span>
                             <div>
@@ -209,16 +209,16 @@ if ($nextActionUrl === '' && $quizStatus !== 'terkunci' && $quizStatus !== 'sele
 
                         <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5">
                             <h3 class="text-sm font-bold text-[#25292e] dark:text-[#ededed] mb-3">Riwayat Nilai Quiz / Post Test</h3>
-                            <?php if (!empty($quizHistory)): ?>
+                            <?php if (!empty($quizHistory)) : ?>
                             <div class="divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]">
-                                <?php foreach ($quizHistory as $h):
+                                <?php foreach ($quizHistory as $h) :
                                     $val = (float) ($h['score'] ?? ($h['nilai'] ?? 0));
                                     $ok = $val >= $passingScore;
-                                ?>
+                                    ?>
                                 <div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                                     <div>
                                         <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Percobaan <?= e((string) ($h['attempt'] ?? 1)) ?></p>
-                                        <?php if (!empty($h['date'])): ?>
+                                        <?php if (!empty($h['date'])) : ?>
                                         <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums"><?= date('d M Y, H:i', strtotime((string) $h['date'])) ?></p>
                                         <?php endif; ?>
                                     </div>
@@ -226,7 +226,7 @@ if ($nextActionUrl === '' && $quizStatus !== 'terkunci' && $quizStatus !== 'sele
                                 </div>
                                 <?php endforeach; ?>
                             </div>
-                            <?php else: ?>
+                            <?php else : ?>
                             <p class="text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada nilai Quiz / Post Test untuk course ini.</p>
                             <?php endif; ?>
                         </div>
@@ -248,13 +248,13 @@ if ($nextActionUrl === '' && $quizStatus !== 'terkunci' && $quizStatus !== 'sele
                         <p class="mt-1.5 text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums"><?= $doneMaterialsCount ?> dari <?= $totalMaterialsCount ?> materi selesai</p>
                     </div>
 
-                    <?php if ($nextActionUrl !== ''): ?>
+                    <?php if ($nextActionUrl !== '') : ?>
                     <a href="<?= e($nextActionUrl) ?>"
                        class="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-[#d71920] px-4 text-sm font-semibold text-white transition hover:bg-[#b9141b]">
                         <span><?= e($nextActionLabel) ?></span>
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
                     </a>
-                    <?php elseif ($courseProgress === 100): ?>
+                    <?php elseif ($courseProgress === 100) : ?>
                     <a href="?route=/student/riwayat"
                        class="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700">
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">workspace_premium</span>

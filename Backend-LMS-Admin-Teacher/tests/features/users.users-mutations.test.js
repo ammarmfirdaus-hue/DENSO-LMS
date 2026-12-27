@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Users and material-workflow mutation tests: avatar upload, duplicate NPK, reviewer transfer, and grade quiz-answers routes.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -45,7 +46,8 @@ async function runWithServer(prefix, router, user, fn) {
   }
 }
 
-test('users mutations cover avatar upload, duplicate NPK 409, reviewer transfer guard, and delete guard', async () => {
+// Avatar upload accepts images; duplicate NPK returns 409; reviewer role change with pending submissions is guarded.
+test('users mutations cover avatar upload and edge cases', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   studentAuth.getStudentAccountState = async (npk) => (npk === '400001' ? { npk: '400001', fullname: 'Dina', email: 'd@d.co', status: 'active' } : null);
   studentAuth.getStudentManagementPool = () => ({
@@ -113,7 +115,8 @@ test('users mutations cover avatar upload, duplicate NPK 409, reviewer transfer 
   }
 });
 
-test('material-workflow covers validation errors, send-review, expired consume, and published PUT', async () => {
+// Invalid file types are rejected; send-review creates links; published material PUT updates correctly.
+test('material-workflow covers validation errors and edge cases', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   const workflowRouter = require('../../src/routes/material-workflow');
   pool.request = () => ({
@@ -155,7 +158,8 @@ test('material-workflow covers validation errors, send-review, expired consume, 
   }
 });
 
-test('grades quiz-answers covers answer-file proxy, quiz-answers detail, and teacher all-quiz-attempts', async () => {
+// Answer file proxy streams PDFs; quiz-answers detail includes questions; all-quiz-attempts counts ungraded manual answers; bad NPK 400s.
+test('grades quiz-answers covers answer-file proxy and edge cases', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   const origFetch = globalThis.fetch;
   studentAuth.getStudentManagementPool = () => ({

@@ -1,7 +1,8 @@
+// Live smoke tests: runtime helpers plus optional local service/API/SSO checks gated by DLS_RUN_LOCAL_SMOKE=1.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 
 const enabled = process.env.DLS_RUN_LOCAL_SMOKE === '1';
 let env;
@@ -58,7 +59,8 @@ async function readSse(pathname, cookie) {
   }
 }
 
-test('live runtime helpers validate timing thresholds, student env parsing, and token payload structure', () => {
+// Timing helper and student env parsing validate thresholds and APP_URL shape.
+test('live runtime helpers validate timing thresholds and edge cases', () => {
   assert.equal(typeof enabled, 'boolean');
   assertFast({ ms: 120 }, 'fast check', 2000);
   assert.throws(() => assertFast({ ms: 2500 }, 'slow check', 2000), /exceeded 2000ms/);
@@ -68,6 +70,7 @@ test('live runtime helpers validate timing thresholds, student env parsing, and 
   assert.match(appUrl, /^https?:\/\//);
 });
 
+// Local health endpoints respond with expected statuses within the fast threshold (skipped unless smoke enabled).
 (enabled ? test : test.skip)('local service entry points and API health are responsive', async () => {
   const config = setup();
   const targets = [
@@ -87,6 +90,7 @@ test('live runtime helpers validate timing thresholds, student env parsing, and 
   }
 });
 
+// Role boundaries: admin paths return 200, teacher gets 403 on reviewer-only routes, SSE ready event works.
 (enabled ? test : test.skip)('live API pages return expected data and role boundaries', async () => {
   const admin = makeToken('admin');
   const teacher = makeToken('teacher');
@@ -133,6 +137,7 @@ test('live runtime helpers validate timing thresholds, student env parsing, and 
   })();
 });
 
+// Student SSO cookie opens every registered page without server errors and exposes forum links.
 (enabled ? test : test.skip)('Student SSO cookie opens every registered page without server errors', async () => {
   const config = setup();
   const studentConfig = parseStudentEnv();
@@ -211,6 +216,7 @@ test('live runtime helpers validate timing thresholds, student env parsing, and 
   assert.equal(typeof config.JWT_SECRET, 'string');
 });
 
+// Mutation routes reject anonymous writes and invalid role/input before touching data.
 (enabled ? test : test.skip)('live mutation routes reject missing credentials and invalid role/input before touching data', async () => {
   const config = setup();
   const teacher = makeToken('teacher');

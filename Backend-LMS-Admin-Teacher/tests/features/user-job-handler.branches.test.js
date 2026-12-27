@@ -1,4 +1,6 @@
-jest.mock('bcryptjs', () => ({ hash: jest.fn(async (pw) => `hashed:${pw}`) }));
+// User job handler branch tests: password email validation, delete/deactivate protections, and upsert validation paths.
+
+jest.mock('bcrypt', () => ({ hash: jest.fn(async (pw) => `hashed:${pw}`) }));
 jest.mock('../../src/config/database', () => ({
   sql: {
     ISOLATION_LEVEL: { READ_COMMITTED: 2 },
@@ -30,6 +32,7 @@ const { sendAccountCredentials } = require('../../src/services/account-mail');
 const { transferReviewerTasks } = require('../../src/services/review-transfer');
 const { registerUserJobHandler } = require('../../src/services/user-job-handler');
 
+// Covers error branches and guard rails of the users background job handler.
 describe('user-job-handler branches and protections', () => {
   let handler;
 
@@ -40,7 +43,8 @@ describe('user-job-handler branches and protections', () => {
     handler = handlers.users;
   });
 
-  test('validates email action failures and student/employee password updates', async () => {
+  // Short passwords, inactive accounts, missing emails, and zero-row updates each throw specific errors; success sends credentials mail.
+  test('validates email action failures and student/employee password', async () => {
     await expect(handler({ action: 'email', npk: '400001', role: 'student', password: 'short' }, { ownerNpk: '100001' }))
       .rejects.toThrow(/minimal 12 karakter/i);
 
@@ -77,7 +81,8 @@ describe('user-job-handler branches and protections', () => {
     expect(sendAccountCredentials).toHaveBeenCalledTimes(1);
   });
 
-  test('enforces delete/deactivate protections, reviewer transfer, and FK 547 fallback', async () => {
+  // Last-admin deletion is blocked, reviewer tasks transfer before delete, and FK 547 falls back to deactivation.
+  test('enforces delete/deactivate protections and edge cases', async () => {
     await expect(handler({ action: 'delete', npk: '100001', role: 'admin' }, { ownerNpk: '100001' }))
       .rejects.toThrow(/sedang digunakan/i);
 
@@ -129,6 +134,7 @@ describe('user-job-handler branches and protections', () => {
     expect(fkMsg).toContain('riwayat tetap tersimpan');
   });
 
+  // Unknown actions, self-deletion, inactive accounts, pending reviews, and weak passwords all reject with clear messages.
   test('covers upsert validation and existing/new employee branches', async () => {
     await expect(handler({ action: 'unknown', npk: '200001' }, { ownerNpk: '100001' }))
       .rejects.toThrow(/tidak didukung/i);

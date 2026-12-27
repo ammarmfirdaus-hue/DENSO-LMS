@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . '/../../includes/Database.php';
 require_once __DIR__ . '/../../includes/Security.php';
 
@@ -29,7 +30,9 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         }
         // Admin/Teacher sessions on port 5173 share the 127.0.0.1 host cookie in dev;
         // never redirect /?route=/login away from the Student login page for those roles.
-        if (!empty($_COOKIE[studentSsoCookieName()]) && !$claims) clearSsoBrowserCookie();
+        if (!empty($_COOKIE[studentSsoCookieName()]) && !$claims) {
+            clearSsoBrowserCookie();
+        }
         $this->view('DX_LMS_M_Auth_Login', ['csrf_token' => csrfToken()]);
     }
 
@@ -72,7 +75,7 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             'method' => 'POST',
             'header' => "Content-Type: application/json\r\nAccept: application/json\r\nConnection: close\r\n",
             'content' => $requestBody,
-            'timeout' => 10,
+            'timeout' => 60,
             'ignore_errors' => true
         ], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
         $responseBody = @file_get_contents(SSO_INTERNAL_API_URL . '/auth/login', false, $context);
@@ -93,10 +96,12 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             redirectTo(APP_BASE_PATH . '/?route=/login&error=sso', 303);
         }
         $claims = $ssoToken !== '' ? verifySsoToken($ssoToken) : null;
-        if (!$claims || ($claims['role'] ?? '') !== 'student' || (int) ($claims['student_id'] ?? 0) < 1
-            || !isSsoStudentIdentityActive($claims)) {
+        if (
+            !$claims || ($claims['role'] ?? '') !== 'student' || (int) ($claims['student_id'] ?? 0) < 1
+            || !isSsoStudentIdentityActive($claims)
+        ) {
             if (($response['error']['code'] ?? '') === 'INVALID_CREDENTIALS') {
-                $pdo->prepare("UPDATE login_rate_limits SET attempts=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,1,attempts+1),window_started_at=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,UTC_TIMESTAMP(),window_started_at),locked_until=IF(attempts+1>=8,UTC_TIMESTAMP() + INTERVAL 15 MINUTE,NULL) WHERE ip_hash=:ip")
+                $pdo->prepare('UPDATE login_rate_limits SET attempts=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,1,attempts+1),window_started_at=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,UTC_TIMESTAMP(),window_started_at),locked_until=IF(attempts+1>=8,UTC_TIMESTAMP() + INTERVAL 15 MINUTE,NULL) WHERE ip_hash=:ip')
                     ->execute(['ip' => $ipHash]);
                 redirectTo(APP_BASE_PATH . '/?route=/login&error=1', 303);
             }
@@ -170,8 +175,10 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
     public function teacherMode(): void
     {
         startAppSession();
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf()
-            || ($_SESSION['sso_mode'] ?? '') !== 'teacher_student') {
+        if (
+            $_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf()
+            || ($_SESSION['sso_mode'] ?? '') !== 'teacher_student'
+        ) {
             http_response_code(403);
             exit('Permintaan untuk kembali ke portal Teacher tidak valid.');
         }
@@ -193,21 +200,25 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             'method' => 'POST',
             'header' => "Content-Type: application/json\r\nAccept: application/json\r\nOrigin: {$origin}\r\nCookie: " . SSO_COOKIE_NAME . '=' . rawurlencode((string) ($_COOKIE[SSO_COOKIE_NAME] ?? '')) . "\r\nConnection: close\r\n",
             'content' => '{}',
-            'timeout' => 10,
+            'timeout' => 60,
             'ignore_errors' => true,
         ], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
         $responseBody = @file_get_contents(SSO_INTERNAL_API_URL . '/auth/teacher-mode', false, $context);
         $upstreamStatus = 0;
         $ssoToken = '';
         foreach (($http_response_header ?? []) as $responseHeader) {
-            if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $responseHeader, $statusMatches)) $upstreamStatus = (int) $statusMatches[1];
+            if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $responseHeader, $statusMatches)) {
+                $upstreamStatus = (int) $statusMatches[1];
+            }
             if (preg_match('/^Set-Cookie:\s*' . preg_quote(SSO_COOKIE_NAME, '/') . '=([^;]*)/i', $responseHeader, $matches)) {
                 $ssoToken = rawurldecode($matches[1]);
             }
         }
         $teacherClaims = $ssoToken !== '' ? verifySsoToken($ssoToken) : null;
-        if (!is_string($responseBody) || $upstreamStatus !== 200 || !$teacherClaims
-            || ($teacherClaims['role'] ?? '') !== 'teacher' || ($teacherClaims['sub'] ?? '') !== ($claims['sub'] ?? '')) {
+        if (
+            !is_string($responseBody) || $upstreamStatus !== 200 || !$teacherClaims
+            || ($teacherClaims['role'] ?? '') !== 'teacher' || ($teacherClaims['sub'] ?? '') !== ($claims['sub'] ?? '')
+        ) {
             http_response_code($upstreamStatus >= 400 && $upstreamStatus < 600 ? $upstreamStatus : 502);
             exit('Portal Teacher belum dapat dibuka. Pastikan backend aktif dan akun Teacher masih aktif.');
         }
@@ -220,7 +231,9 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             'httponly' => true,
             'samesite' => 'Lax'
         ];
-        if (SSO_COOKIE_DOMAIN !== '') $staffCookieOptions['domain'] = SSO_COOKIE_DOMAIN;
+        if (SSO_COOKIE_DOMAIN !== '') {
+            $staffCookieOptions['domain'] = SSO_COOKIE_DOMAIN;
+        }
         setcookie(SSO_COOKIE_NAME, $ssoToken, $staffCookieOptions);
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {

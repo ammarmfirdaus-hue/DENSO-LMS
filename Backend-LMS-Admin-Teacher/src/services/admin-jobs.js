@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const cluster = require('node:cluster');
 const { sql, pool } = require('../config/database');
 const env = require('../config/env');
 
@@ -84,7 +85,9 @@ async function isStopping(jobId) {
 // Persists the remaining encrypted items and counters after one item finishes, then logs its event.
 async function updateJobAfterItem(job, items, label, status, message, successes, failures) {
   const protectedPayload = items.length ? encrypt(items) : null;
-  const processed = Number(job.processed_items) + 1;
+  const total = Number(job.total_items || 0);
+  const rawProcessed = Number(successes) + Number(failures);
+  const processed = total > 0 ? Math.min(total, rawProcessed) : rawProcessed;
   await pool.request().input('id', sql.BigInt, job.job_id)
     .input('ciphertext', sql.VarBinary(sql.MAX), protectedPayload?.ciphertext || null)
     .input('iv', sql.VarBinary(12), protectedPayload?.iv || null).input('tag', sql.VarBinary(16), protectedPayload?.tag || null)
@@ -120,7 +123,7 @@ async function processJob(job) {
     }
     const item = items.shift();
     const itemNo = Number(job.processed_items) + 1;
-    const label = String(item.label || item.npk || item.id || `Item ${itemNo}`);
+    const label = String(item.label || item.npk || item.courseCode || item.requestId || item.id || `Item ${itemNo}`);
     await pool.request().input('id', sql.BigInt, job.job_id).input('current', sql.NVarChar(300), label)
       .query(`UPDATE dbo.lms_admin_jobs SET current_item=@current,updated_at=SYSUTCDATETIME() WHERE job_id=@id`);
     await appendEvent(job.job_id, itemNo, label, 'processing', 'Sedang diproses.');
@@ -170,11 +173,16 @@ async function drainQueue() {
 
 async function startAdminJobWorker() {
   // Recover interrupted jobs before allowing this worker to claim any job.
-  // Otherwise this UPDATE can race the first claim and put that fresh claim
-  // back into the queue while its handler is already running.
+  // In cluster mode, secondary workers only recover jobs stalled >= 120s so they
+  // cannot reset a fresh job already claimed by worker 1 moments earlier.
   try {
-    await pool.request().query(`UPDATE dbo.lms_admin_jobs SET status='queued',updated_at=SYSUTCDATETIME()
-      WHERE status='running'`);
+    const isSecondaryClusterWorker = Boolean(cluster.isWorker && cluster.worker && cluster.worker.id > 1);
+    const recoverySql = isSecondaryClusterWorker
+      ? `UPDATE dbo.lms_admin_jobs SET status='queued',updated_at=SYSUTCDATETIME()
+         WHERE status='running' AND DATEDIFF(second, updated_at, SYSUTCDATETIME()) >= 120`
+      : `UPDATE dbo.lms_admin_jobs SET status='queued',updated_at=SYSUTCDATETIME()
+         WHERE status='running'`;
+    await pool.request().query(recoverySql);
   } catch (error) {
     console.error('Admin job recovery failed:', error.code || 'DATABASE_ERROR');
   }

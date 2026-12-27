@@ -81,6 +81,10 @@ html, body {
     -webkit-font-smoothing: antialiased;
 }
 
+html:not(.dark) {
+    color-scheme: light;
+}
+
 .dls-hidden { display: none !important; }
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .hide-scrollbar::-webkit-scrollbar { display: none; }
@@ -286,8 +290,9 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
     body.dls-sidebar-no-anim main.dls-main-sub { transition: none !important; }
     .dls-sidebar-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 12px; }
     .se-sidebar-profile { display: flex; flex-direction: column; align-items: center; padding: 10px 8px 16px; margin-bottom: 6px; border-bottom: 1px solid var(--se-border); }
-    .se-avatar-ring { width: 64px; height: 64px; border-radius: 9999px; background: var(--se-primary-soft); border: 2px solid var(--se-primary-border); display: inline-flex; align-items: center; justify-content: center; }
+    .se-avatar-ring { width: 64px; height: 64px; border-radius: 9999px; background: var(--se-primary-soft); border: 2px solid var(--se-primary-border); display: inline-flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
     .se-avatar-inner { font-size: 20px; font-weight: 800; color: var(--se-primary); }
+    .se-avatar-photo { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; border-radius: 9999px; background: var(--se-surface); }
     .se-hello-text { font-size: 14px; font-weight: 700; color: var(--se-ink); margin: 8px 0 2px; text-align: center; }
     .se-role-sub { font-size: 11px; color: var(--se-muted); margin: 0; text-align: center; }
     #bottomNavBar .dls-mobile-profile-trigger { display: none !important; }
@@ -357,6 +362,18 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
 .fd-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 9999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .fd-chip-promo { background: var(--se-primary-soft); color: var(--se-primary); }
 .fd-chip-info { background: var(--se-navy-soft); color: var(--se-navy); }
+
+/* Floating sticky reply composer that clears the mobile bottom bar and stays pinned while scrolling. */
+.dls-forum-sticky-composer {
+    position: sticky;
+    bottom: calc(var(--se-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 12px);
+    z-index: 25;
+}
+@media (min-width: 1024px) {
+    .dls-forum-sticky-composer {
+        bottom: 16px;
+    }
+}
 .fd-chip-success { background: var(--se-green-soft); color: var(--se-green); }
 .fd-chip-warning { background: var(--se-amber-soft); color: var(--se-amber); }
 .fd-chip-error { background: var(--se-danger-soft); color: var(--se-danger); }

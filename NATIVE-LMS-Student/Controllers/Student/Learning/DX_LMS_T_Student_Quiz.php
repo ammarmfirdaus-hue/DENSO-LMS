@@ -1,4 +1,5 @@
 <?php
+
 // Handles quiz/assessment delivery, server-side timers, focus-violation logging, and attempt submission.
 class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
 {
@@ -82,7 +83,7 @@ class DX_LMS_T_Student_Quiz extends DX_LMS_M_Controller
                     $maxAllowedViol = max(0, (int) ($targetQuizMeta['max_tab_violations'] ?? 3));
                     $serverViolExceeded = false;
                     if ($quizToken !== '' && preg_match('/^[a-f0-9-]{36}$/i', $quizToken)) {
-                        $svStmt = db()->prepare("SELECT COALESCE(violation_count, 0) AS violation_count FROM course_quiz_attempt_sessions WHERE session_token=:t AND student_id=:sid LIMIT 1");
+                        $svStmt = db()->prepare('SELECT COALESCE(violation_count, 0) AS violation_count FROM course_quiz_attempt_sessions WHERE session_token=:t AND student_id=:sid LIMIT 1');
                         $svStmt->execute(['t' => $quizToken, 'sid' => (int) ($_SESSION['student_id'] ?? 0)]);
                         $svRow = $svStmt->fetch();
                         if ($svRow && ((int) $svRow['violation_count']) > $maxAllowedViol) {

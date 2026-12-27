@@ -1,7 +1,14 @@
-const bcrypt = require('bcryptjs');
 const { sql, pool } = require('../config/database');
+const { hashPassword } = require('./bcrypt-pool');
 const { createStudentAccount, updateStudentAccount, getStudentAccountState, deactivateStudentAccount, deleteStudentAccount } = require('./student-auth');
+const { enrollStudentInAllScopeCourses } = require('./course-enrollments');
 const { sendAccountCredentials } = require('./account-mail');
+
+function optionalTrimmed(value, maxLen) {
+  if (value === undefined || value === null) return undefined;
+  const s = String(value).trim();
+  return maxLen ? s.slice(0, maxLen) : s;
+}
 
 // Lazy require breaks circular dependency with review-transfer.js.
 function getTransferReviewerTasks() {
@@ -40,7 +47,7 @@ function registerUserJobHandler(register) {
       if (!item.password || item.password.length < 12) {
         throw new Error('Isi kata sandi baru minimal 12 karakter agar email memuat kata sandi yang dapat langsung digunakan.');
       }
-      const passwordHash = await bcrypt.hash(item.password, 12);
+      const passwordHash = await hashPassword(item.password, 10);
       let account;
       if (item.role === 'student') account = await getStudentAccountState(npk);
       else {
@@ -140,13 +147,33 @@ function registerUserJobHandler(register) {
     if (data.sendEmail && (!data.password || data.password.length < 12)) {
       throw new Error('Isi kata sandi baru minimal 12 karakter agar email memuat kata sandi yang dapat langsung digunakan.');
     }
-    const passwordHash = data.password ? await bcrypt.hash(data.password, 12) : null;
+    const passwordHash = data.password ? await hashPassword(data.password, 10) : null;
+    const department = optionalTrimmed(data.department, 100);
+    const position = optionalTrimmed(data.position, 100);
+    const phoneNumber = optionalTrimmed(data.phoneNumber, 30);
+    const birthPlace = optionalTrimmed(data.birthPlace, 120);
+    const rawBirthDate = optionalTrimmed(data.birthDate, 20);
+    const birthDate = rawBirthDate === '' ? null : rawBirthDate;
+    const plant = optionalTrimmed(data.plant, 80);
+
     if (data.role === 'student') {
       const studentState = await getStudentAccountState(npk);
       const hasPassword = Boolean(studentState?.hasPassword);
       if (!hasPassword && !passwordHash) throw new Error('Akun baru atau akun tanpa kata sandi wajib memiliki password minimal 12 karakter.');
-      const updated = await updateStudentAccount(npk, { fullname: data.fullname, email: data.email, status: data.status, passwordHash });
-      if (!updated) await createStudentAccount({ npk, fullname: data.fullname, email: data.email, passwordHash, status: data.status });
+      const updated = await updateStudentAccount(npk, {
+        fullname: data.fullname, email: data.email, status: data.status, passwordHash,
+        department, position, phoneNumber, birthDate, birthPlace, plant
+      });
+      if (!updated) {
+        await createStudentAccount({
+          npk, fullname: data.fullname, email: data.email, passwordHash, status: data.status,
+          department: department || '', position: position || '', phoneNumber: phoneNumber || '',
+          birthDate: birthDate || null, birthPlace: birthPlace || '', plant: plant || ''
+        });
+        if (data.status === 'active') {
+          await enrollStudentInAllScopeCourses(npk).catch(() => {});
+        }
+      }
     } else {
       const request = pool.request().input('npk', sql.VarChar(50), npk);
       const current = await request.query(`SELECT employee_npk,role,status,password_hash FROM dbo.employee_accounts WHERE employee_npk=@npk`);
@@ -164,17 +191,36 @@ function registerUserJobHandler(register) {
         }
         await pool.request().input('npk', sql.VarChar(50), npk).input('name', sql.NVarChar(150), data.fullname)
           .input('email', sql.NVarChar(254), data.email).input('role', sql.VarChar(20), data.role)
-          .input('status', sql.VarChar(20), data.status).input('hasPassword', sql.Bit, Boolean(passwordHash))
+          .input('status', sql.VarChar(20), data.status)
+          .input('hasDept', sql.Bit, department !== undefined).input('dept', sql.NVarChar(100), department || null)
+          .input('hasPos', sql.Bit, position !== undefined).input('pos', sql.NVarChar(100), position || null)
+          .input('hasPhone', sql.Bit, phoneNumber !== undefined).input('phone', sql.VarChar(30), phoneNumber || null)
+          .input('hasBirthDate', sql.Bit, birthDate !== undefined).input('birthDate', sql.Date, birthDate || null)
+          .input('hasBirthPlace', sql.Bit, birthPlace !== undefined).input('birthPlace', sql.NVarChar(120), birthPlace || null)
+          .input('hasPlant', sql.Bit, plant !== undefined).input('plant', sql.NVarChar(80), plant || null)
+          .input('hasPassword', sql.Bit, Boolean(passwordHash))
           .input('hash', sql.VarChar(255), passwordHash)
           .query(`UPDATE dbo.employee_accounts SET fullname=@name,email=@email,role=@role,status=@status,
+            department=CASE WHEN @hasDept=1 THEN @dept ELSE department END,
+            position=CASE WHEN @hasPos=1 THEN @pos ELSE position END,
+            phone_number=CASE WHEN @hasPhone=1 THEN @phone ELSE phone_number END,
+            birth_date=CASE WHEN @hasBirthDate=1 THEN @birthDate ELSE birth_date END,
+            birth_place=CASE WHEN @hasBirthPlace=1 THEN @birthPlace ELSE birth_place END,
+            plant=CASE WHEN @hasPlant=1 THEN @plant ELSE plant END,
             password_hash=CASE WHEN @hasPassword=1 THEN @hash ELSE password_hash END,updated_at=SYSUTCDATETIME() WHERE employee_npk=@npk`);
       } else {
         if (!passwordHash) throw new Error('Akun baru wajib memiliki password minimal 12 karakter.');
         await pool.request().input('npk', sql.VarChar(50), npk).input('name', sql.NVarChar(150), data.fullname)
           .input('email', sql.NVarChar(254), data.email).input('hash', sql.VarChar(255), passwordHash)
           .input('role', sql.VarChar(20), data.role).input('status', sql.VarChar(20), data.status)
-          .query(`INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,status)
-            VALUES(@npk,@name,@email,@hash,@role,@status)`);
+          .input('dept', sql.NVarChar(100), department || null)
+          .input('pos', sql.NVarChar(100), position || null)
+          .input('phone', sql.VarChar(30), phoneNumber || null)
+          .input('birthDate', sql.Date, birthDate || null)
+          .input('birthPlace', sql.NVarChar(120), birthPlace || null)
+          .input('plant', sql.NVarChar(80), plant || null)
+          .query(`INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,status,department,position,phone_number,birth_date,birth_place,plant)
+            VALUES(@npk,@name,@email,@hash,@role,@status,@dept,@pos,@phone,@birthDate,@birthPlace,@plant)`);
       }
     }
     if (data.sendEmail) await sendAccountCredentials({ to: data.email, fullname: data.fullname, npk, password: data.password, role: data.role });

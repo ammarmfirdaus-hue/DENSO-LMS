@@ -67,7 +67,8 @@ describe('server CORS, request shape, and gzip skip guards', () => {
     if (server) await new Promise((resolve) => server.close(resolve));
   });
 
-  test('allows trusted localhost alias, omits CORS for untrusted origin, and blocks long/control URLs', async () => {
+  // Allows trusted localhost alias and edge cases.
+  test('allows trusted localhost alias and edge cases', async () => {
     const trusted = await fetch(`${baseUrl}/health`, {
       headers: { Origin: 'http://localhost:5173' },
     });
@@ -86,6 +87,7 @@ describe('server CORS, request shape, and gzip skip guards', () => {
     expect(body.error.code).toBe('INVALID_REQUEST');
   });
 
+  // Skips gzip for small payloads, HEAD requests, and SSE streams.
   test('skips gzip for small payloads, HEAD requests, and SSE streams', async () => {
     const smallRes = await fetch(`${baseUrl}/api/v1/dashboard/_small`, {
       headers: { 'Accept-Encoding': 'gzip' },

@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<ruleset name="DENSO-LMS Student Portal">
+    <description>PHP CodeSniffer rules for the DENSO-LMS student portal (PSR-12 based).</description>
+
+    <!-- Directories scanned by the linter -->
+    <file>Controllers</file>
+    <file>Models</file>
+    <file>Core</file>
+    <file>includes</file>
+    <file>Views</file>
+
+    <!-- Paths excluded from linting -->
+    <exclude-pattern>*/vendor/*</exclude-pattern>
+    <exclude-pattern>*/node_modules/*</exclude-pattern>
+    <exclude-pattern>*/coverage/*</exclude-pattern>
+    <exclude-pattern>*/public/assets/css/*</exclude-pattern>
+
+    <!-- Base standard: PSR-12 -->
+    <rule ref="PSR12"/>
+
+    <!-- Views use alternative HTML syntax and inline SQL; allow generous line lengths. -->
+    <rule ref="Generic.Files.LineLength">
+        <properties>
+            <property name="lineLimit" value="220"/>
+            <property name="absoluteLineLimit" value="520"/>
+        </properties>
+    </rule>
+
+    <!-- PHP file layout: one class per file, name matches file (PSR-1). -->
+    <rule ref="PSR1"/>
+
+    <!--
+      The portal uses a flat, prefix-based class scheme (DX_LMS_M_*, DX_LMS_T_*)
+      loaded via an explicit require map rather than PSR-4 namespaces. Allow that
+      convention instead of forcing one namespace per class.
+    -->
+    <rule ref="PSR1.Classes.ClassDeclaration.MissingNamespace">
+        <severity>0</severity>
+    </rule>
+    <rule ref="Squiz.Classes.ValidClassName.NotCamelCaps">
+        <severity>0</severity>
+    </rule>
+</ruleset>

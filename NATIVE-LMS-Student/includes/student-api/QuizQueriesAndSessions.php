@@ -1,11 +1,14 @@
 <?php
+
 declare(strict_types=1);
 
 // Returns quiz metadata and attempt state without exposing answer keys to the student portal.
 function apiStudentCourseQuizSummary(string $courseCode, int $studentId, bool $allMaterialsCompleted = false, ?int $quizId = null): array
 {
     $quiz = ['has_quiz' => false, 'status' => 'terkunci', 'questions' => [], 'question_count' => 0, 'score' => null, 'attempt' => null];
-    if ($studentId < 1) return $quiz;
+    if ($studentId < 1) {
+        return $quiz;
+    }
     $whereClause = $quizId !== null && $quizId > 0
         ? 'c.course_code=:course_code AND q.quiz_id=:quiz_id'
         : "c.course_code=:course_code AND (q.quiz_type='post_test' OR q.session_id=0)";
@@ -18,10 +21,14 @@ function apiStudentCourseQuizSummary(string $courseCode, int $studentId, bool $a
       LEFT JOIN course_quiz_attempts quiz_attempt ON quiz_attempt.quiz_id=q.quiz_id AND quiz_attempt.student_id=:student_id
       WHERE {$whereClause} LIMIT 1");
     $params = ['student_id' => $studentId, 'course_code' => $courseCode];
-    if ($quizId !== null && $quizId > 0) $params['quiz_id'] = $quizId;
+    if ($quizId !== null && $quizId > 0) {
+        $params['quiz_id'] = $quizId;
+    }
     $query->execute($params);
     $row = $query->fetch();
-    if (!$row) return $quiz;
+    if (!$row) {
+        return $quiz;
+    }
     $isSessionQuiz = ((int) ($row['session_id'] ?? 0)) > 0 || ($row['quiz_type'] ?? '') === 'module_quiz';
     $quiz = [
         'has_quiz' => true, 'quiz_id' => (int) $row['quiz_id'], 'session_id' => (int) ($row['session_id'] ?? 0),
@@ -53,7 +60,9 @@ function apiStudentCourseQuizSummary(string $courseCode, int $studentId, bool $a
 // Lists all active evaluations (Pretest, Module Quiz, Post Test) with released scores for the History Detail page.
 function apiStudentCourseQuizScoresList(string $courseCode, int $studentId): array
 {
-    if ($studentId < 1 || trim($courseCode) === '') return [];
+    if ($studentId < 1 || trim($courseCode) === '') {
+        return [];
+    }
     $query = db()->prepare("
         SELECT q.quiz_id, q.quiz_type, q.session_id, q.title AS quiz_title, q.passing_score,
             cs.title AS session_title, cs.session_category,
@@ -103,7 +112,9 @@ function apiStudentCourseQuizDetails(string $courseCode, int $studentId, ?int $q
       LIMIT 1");
     $courseQuery->execute(['student_id' => $studentId, 'course_code' => $courseCode]);
     $course = $courseQuery->fetch();
-    if (!$course) return null;
+    if (!$course) {
+        return null;
+    }
     if ($quizId !== null && $quizId > 0) {
         $quizQuery = db()->prepare('SELECT quiz_id,session_id,quiz_type,title,description,passing_score,COALESCE(max_tab_violations,3) AS max_tab_violations,status FROM course_quizzes WHERE course_id=:course_id AND quiz_id=:quiz_id LIMIT 1');
         $quizQuery->execute(['course_id' => $course['course_id'], 'quiz_id' => $quizId]);
@@ -112,7 +123,9 @@ function apiStudentCourseQuizDetails(string $courseCode, int $studentId, ?int $q
         $quizQuery->execute(['course_id' => $course['course_id']]);
     }
     $quiz = $quizQuery->fetch();
-    if (!$quiz) return ['has_quiz' => false, 'status' => 'terkunci', 'questions' => [], 'attempt' => null, 'all_materials_completed' => false];
+    if (!$quiz) {
+        return ['has_quiz' => false, 'status' => 'terkunci', 'questions' => [], 'attempt' => null, 'all_materials_completed' => false];
+    }
 
     $materialState = db()->prepare("SELECT COUNT(*) AS total,
         SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
@@ -130,7 +143,9 @@ function apiStudentCourseQuizDetails(string $courseCode, int $studentId, ?int $q
     foreach ($questionQuery->fetchAll() as $question) {
         $qType = (string) ($question['question_type'] ?: 'pg');
         $options = is_array($question['options']) ? $question['options'] : json_decode((string) $question['options'], true);
-        if (!is_array($options)) $options = [];
+        if (!is_array($options)) {
+            $options = [];
+        }
         $questions[] = [
             'id' => (int) $question['question_id'], 'question' => $question['question_text'],
             'options' => $qType === 'pg' ? array_values($options) : [], 'type' => $qType,
@@ -139,7 +154,7 @@ function apiStudentCourseQuizDetails(string $courseCode, int $studentId, ?int $q
     }
     if (count($questions) > 1 && $studentId > 0) {
         $targetQId = (int) $quiz['quiz_id'];
-        usort($questions, static fn(array $a, array $b): int => strcmp(
+        usort($questions, static fn (array $a, array $b): int => strcmp(
             hash('sha256', "denso_q_order:{$studentId}:{$targetQId}:{$a['id']}"),
             hash('sha256', "denso_q_order:{$studentId}:{$targetQId}:{$b['id']}")
         ));
@@ -160,7 +175,9 @@ function apiStudentCourseQuizDetails(string $courseCode, int $studentId, ?int $q
 // Reuses or creates a server-side timed attempt session for a quiz (enforced against UTC_TIMESTAMP).
 function apiStartStudentCourseQuiz(string $courseCode, int $studentId, ?int $quizId = null): array
 {
-    if ($studentId < 1) throw new RuntimeException('Sesi Student tidak valid.');
+    if ($studentId < 1) {
+        throw new RuntimeException('Sesi Student tidak valid.');
+    }
     $connection = db();
     $whereQuiz = ($quizId !== null && $quizId > 0)
         ? "course.course_code=:course_code AND quiz.quiz_id=:quiz_id AND quiz.status <> 'inactive'"
@@ -171,15 +188,23 @@ function apiStartStudentCourseQuiz(string $courseCode, int $studentId, ?int $qui
         AND enrollment.enrollment_status IN ('active','completed')
       WHERE {$whereQuiz} LIMIT 1");
     $params = ['student_id' => $studentId, 'course_code' => $courseCode];
-    if ($quizId !== null && $quizId > 0) $params['quiz_id'] = $quizId;
+    if ($quizId !== null && $quizId > 0) {
+        $params['quiz_id'] = $quizId;
+    }
     $query->execute($params);
     $quiz = $query->fetch();
-    if (!$quiz) throw new RuntimeException('Quiz belum tersedia atau akses course belum aktif.');
+    if (!$quiz) {
+        throw new RuntimeException('Quiz belum tersedia atau akses course belum aktif.');
+    }
     $existing = $connection->prepare("SELECT session_token,started_at,expires_at,COALESCE(violation_count,0) AS violation_count,TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) AS remaining_seconds FROM course_quiz_attempt_sessions WHERE quiz_id=:quiz_id AND student_id=:student_id AND status='active' ORDER BY started_at DESC LIMIT 1");
     $existing->execute(['quiz_id' => $quiz['quiz_id'], 'student_id' => $studentId]);
     $session = $existing->fetch();
-    if ($session && (int) ($session['remaining_seconds'] ?? -999) + 10 >= 0) return $session;
-    if ($session) $connection->prepare("UPDATE course_quiz_attempt_sessions SET status='expired' WHERE session_token=:token")->execute(['token' => $session['session_token']]);
+    if ($session && (int) ($session['remaining_seconds'] ?? -999) + 10 >= 0) {
+        return $session;
+    }
+    if ($session) {
+        $connection->prepare("UPDATE course_quiz_attempt_sessions SET status='expired' WHERE session_token=:token")->execute(['token' => $session['session_token']]);
+    }
     $token = sprintf('%s-%s-%s-%s-%s', bin2hex(random_bytes(4)), bin2hex(random_bytes(2)), bin2hex(random_bytes(2)), bin2hex(random_bytes(2)), bin2hex(random_bytes(6)));
     $duration = max(60, min(86400, (int) ($quiz['duration_seconds'] ?? 1800)));
     $connection->prepare("INSERT INTO course_quiz_attempt_sessions(session_token,quiz_id,student_id,started_at,expires_at) VALUES(:token,:quiz_id,:student_id,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL {$duration} SECOND))")
@@ -214,15 +239,21 @@ function apiRecordStudentQuizViolation(string $token, int $studentId, string $vi
         $nextCount = ((int) $row['violation_count']) + 1;
         $maxAllowed = max(0, (int) ($row['max_tab_violations'] ?? 3));
         $logs = !empty($row['violation_logs']) ? json_decode((string) $row['violation_logs'], true) : [];
-        if (!is_array($logs)) $logs = [];
+        if (!is_array($logs)) {
+            $logs = [];
+        }
         $logs[] = ['count' => $nextCount, 'type' => $cleanType, 'reason' => $cleanReason, 'at' => gmdate('c')];
-        if (count($logs) > 50) $logs = array_slice($logs, -50);
+        if (count($logs) > 50) {
+            $logs = array_slice($logs, -50);
+        }
         $connection->prepare('UPDATE course_quiz_attempt_sessions SET violation_count = :cnt, violation_logs = :logs WHERE session_token = :token')
             ->execute(['cnt' => $nextCount, 'logs' => json_encode($logs, JSON_UNESCAPED_UNICODE), 'token' => $token]);
         $connection->commit();
         return ['ok' => true, 'violation_count' => $nextCount, 'max_tab_violations' => $maxAllowed, 'must_auto_submit' => $nextCount > $maxAllowed];
     } catch (Throwable $e) {
-        if ($connection->inTransaction()) $connection->rollBack();
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
         throw $e;
     }
 }
@@ -230,12 +261,16 @@ function apiRecordStudentQuizViolation(string $token, int $studentId, string $vi
 // Verifies the quiz session token is still active and within its expiry window (+10s grace).
 function apiValidateStudentQuizTimer(string $token, int $studentId): void
 {
-    if (!preg_match('/^[a-f0-9-]{36}$/i', $token)) throw new RuntimeException('Session quiz tidak valid.');
+    if (!preg_match('/^[a-f0-9-]{36}$/i', $token)) {
+        throw new RuntimeException('Session quiz tidak valid.');
+    }
     $query = db()->prepare("SELECT expires_at, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) AS remaining_seconds FROM course_quiz_attempt_sessions WHERE session_token=:token AND student_id=:student_id AND status='active' LIMIT 1");
     $query->execute(['token' => $token, 'student_id' => $studentId]);
     $session = $query->fetch();
     if (!$session || (int) ($session['remaining_seconds'] ?? -999) + 10 < 0) {
-        if ($session) db()->prepare("UPDATE course_quiz_attempt_sessions SET status='expired' WHERE session_token=:token")->execute(['token' => $token]);
+        if ($session) {
+            db()->prepare("UPDATE course_quiz_attempt_sessions SET status='expired' WHERE session_token=:token")->execute(['token' => $token]);
+        }
         throw new RuntimeException('Waktu quiz sudah habis. Jawaban ditolak.');
     }
 }
@@ -246,4 +281,3 @@ function apiFinishStudentQuizSession(string $token, int $studentId): void
     db()->prepare("UPDATE course_quiz_attempt_sessions SET status='submitted' WHERE session_token=:token AND student_id=:student_id AND status='active'")
         ->execute(['token' => $token, 'student_id' => $studentId]);
 }
-

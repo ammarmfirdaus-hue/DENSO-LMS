@@ -1,3 +1,5 @@
+// Route tests for student-auth CRUD, support chat messaging, and quiz management with mocked MySQL and auth middleware.
+
 const express = require('express');
 const http = require('node:http');
 
@@ -65,7 +67,8 @@ async function withServer(mountPath, router, fn) {
 
 beforeEach(() => jest.clearAllMocks());
 
-test('student-auth CRUD, activity logs, recipients, duplicate NPK 409, and FK delete translation', async () => {
+// Student account listing, updates, and deletion work; duplicate NPK returns 409 and FK conflicts map to friendly errors.
+test('student-auth CRUD, activity logs, and edge cases', async () => {
   process.env.STUDENT_DB_HOST = '127.0.0.1';
   process.env.STUDENT_DB_USER = 'root';
   process.env.STUDENT_DB_NAME = 'dls_student';
@@ -103,7 +106,8 @@ test('student-auth CRUD, activity logs, recipients, duplicate NPK 409, and FK de
   await expect(studentAuth.deleteStudentAccount('30001')).rejects.toThrow(/riwayat course/);
 });
 
-test('support-chat routes handle student & admin messages, clear conversations, and forbidden ACL', async () => {
+// Non-admins get 403 on conversation delete; valid deletes return 200; student messages return 201.
+test('support-chat routes handle student & admin messages and edge cases', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('INSERT INTO dbo.support_chat_messages')) {
       return { recordset: [{ message_id: 50, student_id: 1, sender_role: 'student', message_text: 'Halo' }] };
@@ -134,7 +138,8 @@ test('support-chat routes handle student & admin messages, clear conversations, 
   });
 });
 
-test('quizzes routes cover create 201, conflict 409, archive vs hard delete, and teacher review reset', async () => {
+// Quiz creation returns 201 with review reset, and DELETE archives when attempts exist.
+test('quizzes routes cover create 201, conflict 409, and edge cases', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('SELECT TOP 1')) {
       return { recordset: [{ course_id: 1, course_code: 'CRS-1', title: 'Safety', status: 'active', review_status: 'approved' }] };

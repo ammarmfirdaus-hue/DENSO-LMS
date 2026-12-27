@@ -7,6 +7,7 @@ const { getDashboardAnalytics } = require('../services/dashboard-analytics');
 const { encodePublicId } = require('../services/public-route-id');
 const { attachSseHeartbeatAndExpiry } = require('../services/static-media');
 const { DEFAULT_LEARNER_STATS, loadCourseLearnerStatsMap } = require('../services/learner-stats');
+const { getStudentManagementPool } = require('../services/student-auth');
 
 const router = express.Router();
 router.use(authenticate);

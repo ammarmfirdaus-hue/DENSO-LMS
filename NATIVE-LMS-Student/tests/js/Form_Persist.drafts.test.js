@@ -1,3 +1,4 @@
+// Tests for form draft persistence exclusions, TTL expiration, dynamic restoration, and reset/submit cleanup.
 import { jest, test, describe, expect } from '@jest/globals';
 
 const { JSDOM } = require('jsdom');
@@ -20,8 +21,9 @@ function attachDom(dom) {
   return win;
 }
 
-describe('DX_LMS_M_Form_Persist.js lifecycle, exclusions, and dynamic restore', () => {
-  test('skips non-persist login route and purges stale edit/profile drafts on startup', () => {
+describe('DX_LMS_M_Form_Persist.js lifecycle, exclusions, and edge cases', () => {
+  // Verifies persistence is skipped on login routes and stale edit or profile drafts are purged on load.
+  test('skips non-persist login route and purges stale edit/profile drafts', () => {
     const dom = new JSDOM(`<!doctype html><html><body>
       <div id="editMaterialModal" role="dialog" aria-labelledby="dlgTitle">
         <h2 id="dlgTitle">Edit Materi</h2>
@@ -47,7 +49,8 @@ describe('DX_LMS_M_Form_Persist.js lifecycle, exclusions, and dynamic restore', 
     }
   });
 
-  test('restores expired/dynamic fields, ignores secret/readonly/dialog fields, and clears on reset/submit', async () => {
+  // Verifies expired drafts are evicted, dynamic inputs restore via observer, and reset/submit clear saved drafts.
+  test('restores expired/dynamic fields and edge cases', async () => {
     const dom = new JSDOM(`<!doctype html><html><body>
       <div role="dialog" aria-labelledby="editDlgLabel">
         <h3 id="editDlgLabel">Ubah Topik</h3>

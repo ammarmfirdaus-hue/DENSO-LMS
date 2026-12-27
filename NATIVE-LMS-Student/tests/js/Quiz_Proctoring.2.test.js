@@ -1,3 +1,4 @@
+// Tests for quiz proctoring violations, dashboard summary charts, and student course filtering/sorting.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -30,7 +31,8 @@ function attachDom(dom) {
   return win;
 }
 
-test('DX_LMS_T_Quiz_Proctoring.js covers violation warnings, title blink, filePicker guard, exit confirm, and max=0 auto-submit', async () => {
+// Verifies violation warnings, tab-conflict channel handling, file-picker guard, exit prompts, and zero-tolerance auto-submit.
+test('DX_LMS_T_Quiz_Proctoring.js covers violation warnings, title', async () => {
   const origSetInterval = globalThis.setInterval;
   const origSetTimeout = globalThis.setTimeout;
   const createdTimers = [];
@@ -138,7 +140,8 @@ test('DX_LMS_T_Quiz_Proctoring.js covers violation warnings, title blink, filePi
   }
 });
 
-test('DX_LMS_T_Student_Dashboard.js & DX_LMS_T_Dashboard_Charts.js cover tabs, modals, week picker, and chart sorts', () => {
+// Verifies dashboard status filters, week picker selection, stat detail modals, and chart sorting/re-rendering on theme changes.
+test('DX_LMS_T_Student_Dashboard.js & DX_LMS_T_Dashboard_Charts.js cover', () => {
   const cfgJson = JSON.stringify({
     courses: [
       { title: 'K3 Safety LOTO', category: 'Wajib', status: 'selesai', progress: 100, done: 4, total: 4, url: '?route=/student/courses&c=1' },
@@ -194,7 +197,8 @@ test('DX_LMS_T_Student_Dashboard.js & DX_LMS_T_Dashboard_Charts.js cover tabs, m
   }
 });
 
-test('DX_LMS_M_Student_Course.js covers filter query param, sorting asc, and enrolled/error URL toasts', () => {
+// Verifies URL query filter initialization, grid/list view switching, progress/alpha sorting, pagination, and enrollment toast alerts.
+test('DX_LMS_M_Student_Course.js covers filter query param, sorting asc', () => {
   const alerts = [];
   const dom = new JSDOM(`<!doctype html><html><body>
     <button id="viewGridBtn"></button><button id="viewListBtn"></button>

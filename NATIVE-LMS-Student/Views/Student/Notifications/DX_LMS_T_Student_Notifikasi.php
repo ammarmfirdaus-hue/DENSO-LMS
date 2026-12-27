@@ -91,13 +91,15 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
                 <div class="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800">
                     <div class="max-w-full overflow-x-auto overscroll-x-contain hide-scrollbar" role="region" aria-label="Kategori notifikasi">
                         <div data-dls-action-ignore="true" class="flex w-max min-w-full gap-1.5 rounded-xl bg-slate-100/90 p-1 dark:bg-slate-800/80" role="tablist" aria-label="Filter kategori">
-                            <?php foreach ([
-                                'all' => 'Semua', 'unread' => 'Belum Dibaca', 'important' => 'Penting',
-                                'announcement' => 'Pengumuman', 'course' => 'Course', 'assessment' => 'Assessment',
-                                'forum' => 'Forum', 'system' => 'System',
-                            ] as $filter => $label): ?>
+                            <?php foreach (
+                                [
+                                    'all' => 'Semua', 'unread' => 'Belum Dibaca', 'important' => 'Penting',
+                                    'announcement' => 'Pengumuman', 'course' => 'Course', 'assessment' => 'Assessment',
+                                    'forum' => 'Forum', 'system' => 'System',
+                                ] as $filter => $label
+) : ?>
                             <button type="button" data-dls-action-ignore="true" class="notification-filter fd-filter-chip shrink-0 whitespace-nowrap" data-filter="<?= e($filter) ?>" aria-selected="false" role="tab">
-                                <?= e($label) ?>
+                                                                                  <?= e($label) ?>
                             </button>
                             <?php endforeach; ?>
                         </div>
@@ -126,7 +128,7 @@ $notif_count = (int) ($stats['unread_notifs'] ?? 0);
 
             <p id="notificationMessage" hidden class="mb-2"></p>
             <div id="dlsNotifSkeleton" data-dls-content-skeleton aria-hidden="true" class="grid grid-cols-1 gap-2.5">
-                <?php for ($sk = 0; $sk < 4; $sk++): ?>
+                <?php for ($sk = 0; $sk < 4; $sk++) : ?>
                 <div class="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 space-y-2">
                     <div class="dls-skel-box h-4 w-1/2"></div>
                     <div class="dls-skel-box h-3 w-1/3"></div>

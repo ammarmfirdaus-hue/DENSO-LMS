@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const { test, afterAll, beforeAll } = require('@jest/globals');
 const { notificationInputSchema, canSendToRoles, canSendToMembers, emailBatches, audienceLabel } = require('../../src/services/notification-rules');
 
-test('notification payload validation applies defaults and rejects unsafe extra fields', () => {
+// Verifies notification payload validation applies defaults and rejects.
+test('notification payload validation applies defaults and rejects', () => {
   const result = notificationInputSchema.safeParse({ title: '  Jadwal baru  ', message: '  Periksa jadwal Anda.  ', targetRoles: ['student'] });
   assert.equal(result.success, true);
   assert.equal(result.data.title, 'Jadwal baru');
@@ -43,6 +44,7 @@ test('notification payload validation applies defaults and rejects unsafe extra 
   assert.equal(notificationInputSchema.safeParse({ title: 'Penting', message: 'x', targetRoles: ['student'], html: '<script>' }).success, false);
 });
 
+// Verifies notification audience rules enforce teacher and admin boundaries.
 test('notification audience rules enforce teacher and admin boundaries', () => {
   assert.equal(canSendToRoles('teacher', ['student']), true);
   assert.equal(canSendToRoles('teacher', ['student', 'admin']), false);
@@ -61,7 +63,8 @@ test('notification audience rules enforce teacher and admin boundaries', () => {
   assert.equal(canSendToMembers('teacher', []), false);
 });
 
-test('email recipients are validated, normalized, deduplicated, and bounded', () => {
+// Verifies email recipients are validated, normalized, and edge cases.
+test('email recipients are validated, normalized, and edge cases', () => {
   const result = emailBatches([
     { email: '  User@Example.test ', role: 'student' },
     { email: 'user@example.test', role: 'teacher' },

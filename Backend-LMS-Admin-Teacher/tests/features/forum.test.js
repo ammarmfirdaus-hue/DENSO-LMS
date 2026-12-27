@@ -4,6 +4,7 @@ const { parseForumImageBuffer } = require('../../src/services/forum-image');
 const { forumEvents, publishForumEvent } = require('../../src/services/forum-events');
 const { notificationEvents, publishNotificationEvent } = require('../../src/services/notification-events');
 
+// Verifies forum image validation checks format signatures and MIME type.
 test('forum image validation checks format signatures and MIME type', async () => {
   const valid = [
     ['image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0x00]), '.jpg'],
@@ -19,7 +20,8 @@ test('forum image validation checks format signatures and MIME type', async () =
   assert.equal(parseForumImageBuffer('image/svg+xml', Buffer.from('<svg/>')), null);
 });
 
-test('forum event is delivered to active stream subscribers with an event id', () => {
+// Verifies forum event is delivered to active stream subscribers with an.
+test('forum event is delivered to active stream subscribers with an', () => {
   const event = new Promise(resolve => {
     forumEvents.once('change', resolve);
     publishForumEvent({ courseCode: 'QA-COURSE', sessionCode: '1', type: 'thread_created', threadId: 17 });
@@ -33,7 +35,8 @@ test('forum event is delivered to active stream subscribers with an event id', (
   });
 });
 
-test('notification events normalize roles and scope user-specific changes', () => {
+// Verifies notification events normalize roles and scope user-specific.
+test('notification events normalize roles and scope user-specific', () => {
   const event = new Promise(resolve => {
     notificationEvents.once('change', resolve);
     publishNotificationEvent({ roles: ['student', 'student'], recipientNpk: 42, type: 'read' });

@@ -164,7 +164,18 @@ export default function NotificationsPage() {
         )}
       </section>
 
-      <ModalNotif isOpen={Boolean(s.selectedDetail)} notification={s.selectedDetail} onClose={() => s.setSelectedDetail(null)} />
+      <ModalNotif
+        isOpen={Boolean(s.selectedDetail)}
+        notification={s.selectedDetail}
+        onClose={() => {
+          if (s.selectedDetail?.notification_id != null) {
+            window.dispatchEvent(new CustomEvent('dls_notif_modal_closed', {
+              detail: { notificationId: s.selectedDetail.notification_id },
+            }));
+          }
+          s.setSelectedDetail(null);
+        }}
+      />
     </div>
   );
 }

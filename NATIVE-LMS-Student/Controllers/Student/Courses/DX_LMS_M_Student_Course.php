@@ -1,4 +1,5 @@
 <?php
+
 // Separates My Course (enrolled active courses) from Catalog (optional open courses with 1-click enroll).
 class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
 {
@@ -98,7 +99,7 @@ class DX_LMS_M_Student_Course extends DX_LMS_M_Controller
                 }
             }
         }
-        $allFilters = array_unique(array_filter($allFilters, static fn($f) => strtolower((string) $f) !== 'semua'));
+        $allFilters = array_unique(array_filter($allFilters, static fn ($f) => strtolower((string) $f) !== 'semua'));
         sort($allFilters, SORT_NATURAL | SORT_FLAG_CASE);
         $quickFilters = array_slice(array_values($allFilters), 0, 6);
 

@@ -5,7 +5,7 @@
  *   1. Apa saja statistik saya hari ini? (4 angka asli dari DB)
  *   2. Apa yang harus saya klik sekarang? (Kartu Lanjutkan Belajar)
  *   3. Daftar course saya beserta progres nyata (nomor urut + bar tipis)
- 
+
  * @var mixed $all_courses
  * @var mixed $stats
  * @var string $base_path
@@ -21,8 +21,9 @@ $courses = array_map(static function (array $course): array {
 $allCourses = $all_courses ?? $courses;
 $catalogAvailableCount = count(array_filter($allCourses, static function (array $c): bool {
     $hasAccess = !empty($c['has_access']);
+    $scope = strtolower(trim((string) ($c['enrollment_scope'] ?? 'all')));
     $isOpt = in_array(strtolower(trim((string) ($c['category'] ?? ''))), ['pilihan', 'opsional', 'optional'], true);
-    return !$hasAccess && $isOpt;
+    return !$hasAccess && $isOpt && ($scope === '' || $scope === 'all');
 }));
 
 $activeCount    = (int) ($stats['active_count'] ?? 0);
@@ -90,8 +91,13 @@ if ($nextCourse === null) {
 }
 
 // Current real week strip centered on today
-$dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-$monthShort = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+$isEnLocale = class_exists('Lang') && Lang::locale() === 'en';
+$dayNames = $isEnLocale
+    ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    : ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+$monthShort = $isEnLocale
+    ? [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    : [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 $weekDays = [];
 for ($offset = -2; $offset <= 2; $offset++) {
     $ts = strtotime(($offset >= 0 ? '+' : '') . $offset . ' days');
@@ -123,31 +129,31 @@ $currentMonth = $monthShort[(int) date('n')] . ' ' . date('Y');
         <div>
             <h2 class="text-xl font-bold tracking-tight text-[#25292e] dark:text-slate-100">Halo, <?= e($firstName) ?></h2>
             <p class="mt-0.5 text-sm text-[#666d75] dark:text-slate-400">
-                <?php if ($activeCount > 0): ?>
+                <?php if ($activeCount > 0) : ?>
                     Kamu punya <strong class="font-semibold text-[#25292e] dark:text-white"><?= $activeCount ?> course aktif</strong> yang siap dilanjutkan.
-                <?php else: ?>
+                <?php else : ?>
                     Semua course aktif sudah selesai. Jelajahi katalog untuk materi baru.
                 <?php endif; ?>
             </p>
         </div>
 
         <!-- Primary Action Above the Fold: Lanjutkan Belajar -->
-        <?php if ($nextCourse):
+        <?php if ($nextCourse) :
             $ncId = (string) ($nextCourse['public_id'] ?? publicCourseId((string) ($nextCourse['id'] ?? '')));
             $ncProg = (int) ($nextCourse['progress'] ?? 0);
             $ncMod = (int) ($nextCourse['modules_count'] ?? 0);
             $ncDone = isset($nextCourse['completed_modules']) ? (int) $nextCourse['completed_modules'] : 0;
             $ncStarted = ($nextCourse['status'] ?? '') === 'sedang_dipelajari';
-        ?>
+            ?>
         <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-4 sm:p-5">
             <p class="text-[11px] font-bold uppercase tracking-wider text-[#d71920]">
                 <?= $ncStarted ? 'Lanjutkan Belajar' : 'Mulai Dari Sini' ?>
             </p>
             <div class="mt-3 flex flex-col sm:flex-row sm:items-center gap-4">
                 <div class="w-full sm:w-40 aspect-video rounded-lg overflow-hidden bg-[#173e67] shrink-0">
-                    <?php if (!empty($nextCourse['thumbnail'])): ?>
-                        <img src="<?= e((string) $nextCourse['thumbnail']) ?>" alt="<?= e((string) $nextCourse['title']) ?>" class="w-full h-full object-cover">
-                    <?php else: ?>
+                    <?php if (!empty($nextCourse['thumbnail'])) : ?>
+                        <img src="<?= e((string) $nextCourse['thumbnail']) ?>" alt="<?= e((string) $nextCourse['title']) ?>" width="320" height="180" fetchpriority="high" decoding="async" class="w-full h-full object-cover">
+                    <?php else : ?>
                         <div class="w-full h-full flex items-center justify-center text-white/90">
                             <span class="material-symbols-outlined text-[32px]">school</span>
                         </div>
@@ -190,7 +196,7 @@ $currentMonth = $monthShort[(int) date('n')] . ' ' . date('Y');
                     </div>
                     <div class="flex items-center gap-2">
                         <span class="hidden sm:inline text-xs font-medium tabular-nums text-[#666d75] dark:text-[#8f8f8f]"><?= $doneModules ?>/<?= $totalModules ?> modul</span>
-                        <?php if (!empty($chartCourses)): ?>
+                        <?php if (!empty($chartCourses)) : ?>
                         <div class="inline-flex rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] p-0.5 text-[11px] font-semibold">
                             <button type="button" data-chart-sort="progress" class="rounded-md bg-white dark:bg-[#1a1a1a] px-2 py-1 text-[#25292e] dark:text-[#ededed] cursor-pointer transition">Progres</button>
                             <button type="button" data-chart-sort="alpha" class="rounded-md px-2 py-1 text-[#666d75] dark:text-[#8f8f8f] cursor-pointer transition">A–Z</button>
@@ -198,11 +204,11 @@ $currentMonth = $monthShort[(int) date('n')] . ' ' . date('Y');
                         <?php endif; ?>
                     </div>
                 </div>
-                <?php if (!empty($chartCourses)): ?>
+                <?php if (!empty($chartCourses)) : ?>
                 <div class="relative w-full" style="height: <?= max(200, min(360, count($chartCourses) * 40)) ?>px;">
                     <canvas id="dlsCourseProgressChart" aria-label="Grafik progres per course"></canvas>
                 </div>
-                <?php else: ?>
+                <?php else : ?>
                 <div class="flex h-48 items-center justify-center rounded-lg border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] text-xs text-[#666d75] dark:text-[#8f8f8f]">
                     Belum ada data course untuk ditampilkan.
                 </div>
@@ -270,7 +276,7 @@ $currentMonth = $monthShort[(int) date('n')] . ' ' . date('Y');
                         <a href="?route=/student/courses" class="text-xs font-semibold text-[#d71920] hover:underline">Lihat semua</a>
                     </div>
 
-                    <?php if (!empty($courses)): ?>
+                    <?php if (!empty($courses)) : ?>
                     <div class="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                         <div class="flex flex-wrap items-center gap-1" id="dashCourseFilterTabs" role="tablist" aria-label="Filter status course">
                             <button type="button" data-dash-filter="all" role="tab" aria-selected="true" class="rounded-lg bg-[#d71920] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer transition">Semua <span class="opacity-80 tabular-nums"><?= count($courses) ?></span></button>
@@ -285,21 +291,27 @@ $currentMonth = $monthShort[(int) date('n')] . ' ' . date('Y');
                     </div>
 
                     <div class="divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]" data-api-course-list id="dashCourseRows">
-                        <?php foreach ($courses as $idx => $c):
+                        <?php
+                        $dashCoursesLimited = array_slice($courses, 0, 30);
+                        foreach ($dashCoursesLimited as $idx => $c) :
                             $cid = (string) ($c['public_id'] ?? publicCourseId((string) ($c['id'] ?? '')));
                             $cDone = ($c['status'] ?? '') === 'selesai';
                             $cProg = $cDone ? 100 : (int) ($c['progress'] ?? 0);
                             $cMod = (int) ($c['modules_count'] ?? 0);
                             $cDoneMod = isset($c['completed_modules']) ? (int) $c['completed_modules'] : ($cDone ? $cMod : 0);
                             $cKey = $cDone ? 'selesai' : ($cProg > 0 || $cDoneMod > 0 ? 'berjalan' : 'belum');
-                        ?>
+                            ?>
                         <a href="?route=/student/course/detail&amp;id=<?= urlencode($cid) ?>"
                            data-dash-row
                            data-status="<?= $cKey ?>"
                            data-title="<?= e(strtolower((string) $c['title'])) ?>"
                            class="flex items-center gap-3 py-3 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424] -mx-2 px-2 rounded-lg">
                             <span class="w-6 shrink-0 text-center text-xs font-semibold tabular-nums <?= $cDone ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#475569] dark:text-slate-400' ?>">
-                                <?php if ($cDone): ?><span class="material-symbols-outlined text-[18px]">check_circle</span><?php else: ?><?= str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT) ?><?php endif; ?>
+                                <?php if ($cDone) :
+                                    ?><span class="material-symbols-outlined text-[18px]">check_circle</span><?php
+                                else :
+                                    ?><?= str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT) ?><?php
+                                endif; ?>
                             </span>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold text-[#25292e] dark:text-slate-100"><?= e((string) $c['title']) ?></p>
@@ -320,7 +332,7 @@ $currentMonth = $monthShort[(int) date('n')] . ' ' . date('Y');
                         <p class="text-xs font-medium text-[#666d75] dark:text-[#8f8f8f]">Tidak ada course yang cocok dengan filter ini.</p>
                         <button type="button" id="dashCourseResetBtn" class="mt-2 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] px-3 py-1.5 text-xs font-semibold text-[#25292e] dark:text-[#ededed] cursor-pointer hover:border-[#d71920]">Reset Filter</button>
                     </div>
-                    <?php else: ?>
+                    <?php else : ?>
                     <div class="py-10 text-center">
                         <p class="text-sm font-medium text-[#666d75] dark:text-slate-400">Belum ada course yang diikuti.</p>
                         <a href="?route=/student/catalog" class="mt-3 inline-flex h-9 items-center rounded-lg bg-[#d71920] px-4 text-xs font-semibold text-white hover:bg-[#b9141b]">Buka Katalog</a>
@@ -339,7 +351,7 @@ $currentMonth = $monthShort[(int) date('n')] . ' ' . date('Y');
                         <span class="text-xs font-medium text-[#666d75] dark:text-slate-400"><?= e($currentMonth) ?></span>
                     </div>
                     <div class="grid grid-cols-5 gap-1.5" id="dashWeekPicker">
-                        <?php foreach ($weekDays as $wd): ?>
+                        <?php foreach ($weekDays as $wd) : ?>
                         <button type="button"
                                 data-day-today="<?= $wd['today'] ? '1' : '0' ?>"
                                 data-day-label="<?= e($wd['name'] . ' ' . $wd['num'] . ' ' . $currentMonth) ?>"
@@ -381,21 +393,21 @@ $currentMonth = $monthShort[(int) date('n')] . ' ' . date('Y');
 
     <?php
     $dashboardPayload = [
-        'courses' => $chartCourses,
-        'status' => [
-            'completed' => (int) $completedCourseCount,
-            'inProgress' => (int) $inProgressCount,
-            'notStarted' => (int) $notStartedCount,
-        ],
-        'summary' => [
-            'activeCount' => (int) $activeCount,
-            'completedCount' => (int) $completedCount,
-            'doneModules' => (int) $doneModules,
-            'totalModules' => (int) $totalModules,
-            'overallPct' => (int) $overallPct,
-            'avgScore' => ($completedCount > 0 || $avgScore > 0) ? ($avgScore . '%') : '—',
-            'certCount' => (int) $certCount,
-        ],
+    'courses' => $chartCourses,
+    'status' => [
+        'completed' => (int) $completedCourseCount,
+        'inProgress' => (int) $inProgressCount,
+        'notStarted' => (int) $notStartedCount,
+    ],
+    'summary' => [
+        'activeCount' => (int) $activeCount,
+        'completedCount' => (int) $completedCount,
+        'doneModules' => (int) $doneModules,
+        'totalModules' => (int) $totalModules,
+        'overallPct' => (int) $overallPct,
+        'avgScore' => ($completedCount > 0 || $avgScore > 0) ? ($avgScore . '%') : '—',
+        'certCount' => (int) $certCount,
+    ],
     ];
     ?>
     <script type="application/json" id="dlsDashboardConfig"><?= json_encode($dashboardPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>

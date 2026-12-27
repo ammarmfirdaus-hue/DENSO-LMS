@@ -1,8 +1,10 @@
+// Material workflow rules tests: submission edit permission matrix and reviewer validation schemas.
 const assert = require('node:assert/strict');
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const { getSubmissionEditDecision } = require('../../src/services/material-workflow-rules');
 const { reviewerSchema, reviewerUpdateSchema } = require('../../src/services/reviewer-rules');
 
+// Edit decisions follow role/status rules: owners may edit rejected items, admins may edit pending/rejected, finals are locked.
 test('material edit permissions use the production workflow rules', async () => {
   const cases = [
     ['teacher owns rejected submission', { userRole: 'teacher', isSubmitter: true, status: 'rejected' }, { allowed: true }],
@@ -24,6 +26,7 @@ test('material edit permissions use the production workflow rules', async () => 
   }
 });
 
+// Reviewer schemas normalize emails, enforce password strength, and reject invalid statuses on update.
 test('reviewer creation and update use production validation schemas', async () => {
   await (async () => {
     const parsed = reviewerSchema.safeParse({

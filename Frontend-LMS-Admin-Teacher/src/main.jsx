@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api, authToken, initializeApiBase } from './api/client';
-import showAlert from './utils/alert';
 import { I18nProvider } from './utils/i18n';
 import LoginPage from './features/auth/DX_LMS_M_Auth_Login';
-import ErrorPage, { ErrorBoundary } from './components/ErrorPage';
+import { ErrorBoundary } from './errors/ErrorPage';
+const ErrorPage = React.lazy(() => import('./errors/ErrorPage'));
 const AppLayout = React.lazy(() => import('./layouts/AppLayout'));
 const DashboardPage = React.lazy(() => import('./features/dashboard/DX_LMS_T_Dashboard'));
 const CoursesPage = React.lazy(() => import('./features/courses/DX_LMS_T_Courses'));
@@ -29,13 +29,21 @@ const CertificatesPage = React.lazy(() => import('./features/certificates/DX_LMS
 const ReviewerPortalPage = React.lazy(() => import('./features/reviewer/DX_LMS_M_Reviewer_Portal'));
 const HelpCenterPage = React.lazy(() => import('./features/help/DX_LMS_M_Help_Center'));
 import { canAccessStaffPortal, hasPermission } from './utils/access-control';
-import PwaInstallPrompt from './components/PwaInstallPrompt';
-import GlobalImagePreview from './components/GlobalImagePreview';
-import GlobalFormPersistence from './components/GlobalFormPersistence';
-import MobileTableScrollHint from './components/MobileTableScrollHint';
+const PwaInstallPrompt = React.lazy(() => import('./components/PwaInstallPrompt'));
+const GlobalImagePreview = React.lazy(() => import('./components/GlobalImagePreview'));
+const GlobalFormPersistence = React.lazy(() => import('./components/GlobalFormPersistence'));
+const MobileTableScrollHint = React.lazy(() => import('./components/MobileTableScrollHint'));
 import { registerPwaServiceWorker } from './pwa/registerServiceWorker';
 import './styles/index.css';
-import './utils/action-controls.js';
+
+if (typeof window !== 'undefined') {
+  const loadControls = () => { void import('./utils/action-controls.js'); };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(loadControls, { timeout: 1000 });
+  } else {
+    setTimeout(loadControls, 50);
+  }
+}
 
 registerPwaServiceWorker();
 
@@ -61,7 +69,7 @@ export function Application() {
       void navigate('/login', { replace: true });
     }
     if (message) {
-      void showAlert.warning('Sesi Berakhir', message);
+      void import('./utils/alert').then((m) => m.default.warning('Sesi Berakhir', message));
     }
   }, [location.pathname, navigate]);
 
@@ -111,6 +119,7 @@ export function Application() {
   }, [isReviewerRoute]);
 
   async function refreshSession() {
+    if (sessionExpiryHandledRef.current) return;
     try {
       const result = await api('/auth/me');
       if (canAccessStaffPortal(result.user)) {
@@ -174,27 +183,32 @@ export function Application() {
     await initializeApiBase();
     const result = await api('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ npk, password, rememberMe: Boolean(rememberMe) })
+      body: JSON.stringify({ npk, password, rememberMe: Boolean(rememberMe), portal: 'staff' })
     });
     if (result.user.role === 'student') {
       authToken.clear();
       window.location.assign(import.meta.env.VITE_STUDENT_APP_URL || 'http://127.0.0.1:8082');
       return;
     }
-    if (!canAccessStaffPortal(result.user)) throw new Error('Akun tidak memiliki akses ke portal ini.');
+    if (!canAccessStaffPortal(result.user)) {
+      try { await api('/auth/logout', { method: 'POST', body: '{}' }); } catch { /* ignore */ }
+      authToken.clear();
+      throw new Error('Akun tidak memiliki akses ke portal ini.');
+    }
     sessionExpiryHandledRef.current = false;
     try { localStorage.setItem('dls_staff_has_session', '1'); } catch { /* ignore */ }
     setSession(result.user); void navigate('/');
   }
   async function logout() {
-    try { await api('/auth/logout', { method: 'POST', body: '{}' }); } catch { /* local logout still proceeds */ }
+    sessionExpiryHandledRef.current = true;
     authToken.clear();
-    setSession(null);
     try {
       localStorage.removeItem('dls_staff_has_session');
       localStorage.setItem('dls_auth_sync_logout', String(Date.now()));
     } catch { /* ignore */ }
+    setSession(null);
     void navigate('/login', { replace: true });
+    try { await api('/auth/logout', { method: 'POST', body: '{}' }); } catch { /* local logout still proceeds */ }
   }
   if (isReviewerRoute) {
     return (
@@ -279,13 +293,17 @@ if (rootElement) {
       <I18nProvider>
         <ErrorBoundary>
           <BrowserRouter basename={routerBasename}>
-            <GlobalFormPersistence />
-            <MobileTableScrollHint />
+            <React.Suspense fallback={null}>
+              <GlobalFormPersistence />
+              <MobileTableScrollHint />
+            </React.Suspense>
             <Application />
           </BrowserRouter>
         </ErrorBoundary>
-        <PwaInstallPrompt />
-        <GlobalImagePreview />
+        <React.Suspense fallback={null}>
+          <PwaInstallPrompt />
+          <GlobalImagePreview />
+        </React.Suspense>
       </I18nProvider>
     </React.StrictMode>
   );

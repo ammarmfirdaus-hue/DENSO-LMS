@@ -1,7 +1,8 @@
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcrypt');
 const mysql = require('mysql2/promise');
 const crypto = require('node:crypto');
 const env = require('../config/env');
+const { comparePassword, hashPassword } = require('./bcrypt-pool');
 
 let pool;
 let managementPool;
@@ -17,8 +18,8 @@ function getStudentPool() {
     user: env.STUDENT_DB_USER,
     password: env.STUDENT_DB_PASSWORD,
     waitForConnections: true,
-    connectionLimit: 3,
-    queueLimit: 20,
+    connectionLimit: 25,
+    queueLimit: 0,
     charset: 'utf8mb4',
     enableKeepAlive: true,
     decimalNumbers: true,
@@ -37,8 +38,8 @@ function getStudentManagementPool() {
     user: env.STUDENT_DB_USER,
     password: env.STUDENT_DB_PASSWORD,
     waitForConnections: true,
-    connectionLimit: 3,
-    queueLimit: 30,
+    connectionLimit: 25,
+    queueLimit: 0,
     charset: 'utf8mb4',
     enableKeepAlive: true,
     decimalNumbers: true,
@@ -58,7 +59,7 @@ async function authenticateStudent(npk, password) {
     [npk, npk]
   );
   const student = rows[0];
-  const passwordMatches = await bcrypt.compare(password, student?.password_hash || DUMMY_PASSWORD_HASH);
+  const passwordMatches = await comparePassword(password, student?.password_hash || DUMMY_PASSWORD_HASH);
   if (!student || student.status !== 'active' || !passwordMatches) return null;
 
   return {
@@ -302,14 +303,19 @@ async function promoteStudentAccountToTeacherShadow(npk, { fullname, email, pass
 
 // Provisions or refreshes the teacher_shadow account used when a teacher previews the Student portal.
 // Rejects unpromoted student accounts sharing the same NPK with 409 STUDENT_PROMOTION_REQUIRED.
-async function ensureTeacherShadowAccount({ npk, fullname }) {
+async function ensureTeacherShadowAccount({ npk, fullname, email: teacherEmail, department, position, phoneNumber }) {
   const connection = await getStudentManagementPool().getConnection();
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute(
-      'SELECT student_id,account_type,status FROM student_accounts WHERE npk=? FOR UPDATE',
+      'SELECT student_id,account_type,status,email,department,position_name,phone_number FROM student_accounts WHERE npk=? FOR UPDATE',
       [npk]
     );
+    const stableId = crypto.createHash('sha256').update(String(npk).toLowerCase()).digest('hex').slice(0, 32);
+    const resolvedEmail = String(teacherEmail || '').trim() || `teacher-${stableId}@teacher-shadow.invalid`;
+    const resolvedDept = String(department || '').trim() || null;
+    const resolvedPos = String(position || '').trim() || null;
+    const resolvedPhone = String(phoneNumber || '').trim() || null;
     if (rows.length) {
       if (rows[0].account_type !== 'teacher_shadow') {
         await connection.rollback();
@@ -325,17 +331,23 @@ async function ensureTeacherShadowAccount({ npk, fullname }) {
         error.code = 'TEACHER_SHADOW_INACTIVE';
         throw error;
       }
-      await connection.execute('UPDATE student_accounts SET fullname=?,updated_at=CURRENT_TIMESTAMP WHERE student_id=?', [fullname, rows[0].student_id]);
+      await connection.execute(
+        `UPDATE student_accounts SET fullname=?,
+         email=COALESCE(NULLIF(?,''), email),
+         department=COALESCE(?, department),
+         position_name=COALESCE(?, position_name),
+         phone_number=COALESCE(?, phone_number),
+         updated_at=CURRENT_TIMESTAMP WHERE student_id=?`,
+        [fullname, String(teacherEmail || '').trim(), resolvedDept, resolvedPos, resolvedPhone, rows[0].student_id]
+      );
       await connection.commit();
       return Number(rows[0].student_id);
     }
-    const stableId = crypto.createHash('sha256').update(String(npk).toLowerCase()).digest('hex').slice(0, 32);
-    const email = `teacher-${stableId}@teacher-shadow.invalid`;
-    const passwordHash = await bcrypt.hash(crypto.randomBytes(48).toString('base64url'), 12);
+    const passwordHash = await hashPassword(crypto.randomBytes(48).toString('base64url'), 12);
     const [result] = await connection.execute(
-      `INSERT INTO student_accounts(npk,fullname,email,password_hash,status,account_type)
-       VALUES(?,?,?,?,'active','teacher_shadow')`,
-      [npk, fullname, email, passwordHash]
+      `INSERT INTO student_accounts(npk,fullname,email,password_hash,status,account_type,department,position_name,phone_number)
+       VALUES(?,?,?,?,'active','teacher_shadow',?,?,?)`,
+      [npk, fullname, resolvedEmail, passwordHash, resolvedDept, resolvedPos, resolvedPhone]
     );
     await connection.commit();
     return Number(result.insertId);

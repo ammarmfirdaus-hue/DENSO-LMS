@@ -72,12 +72,15 @@ function registerQueryRoutes(router) {
         .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,
           c.review_status,c.reviewer_npk,rev.fullname AS reviewer_name,c.reviewer_comment,c.admin_comment,
           c.reviewed_at,c.published_at,c.thumbnail_path,c.status,c.assigned_trainer_npk,trainer.fullname AS assigned_trainer_name,
-          (SELECT COUNT(*) FROM dbo.course_sessions s WHERE s.course_id=c.course_id) AS session_count,
-          (SELECT COUNT(*) FROM dbo.course_materials m JOIN dbo.course_sessions s ON s.session_id=m.session_id WHERE s.course_id=c.course_id) AS material_count,
-          (SELECT COUNT(*) FROM dbo.course_target_students ts WHERE ts.course_id=c.course_id) AS target_student_count
+          ISNULL(sc.session_count, 0) AS session_count,
+          ISNULL(mc.material_count, 0) AS material_count,
+          ISNULL(tc.target_student_count, 0) AS target_student_count
           FROM dbo.courses c
           LEFT JOIN dbo.employee_accounts rev ON rev.employee_npk=c.reviewer_npk
           LEFT JOIN dbo.employee_accounts trainer ON trainer.employee_npk=c.assigned_trainer_npk
+          LEFT JOIN (SELECT course_id, COUNT(*) AS session_count FROM dbo.course_sessions GROUP BY course_id) sc ON sc.course_id=c.course_id
+          LEFT JOIN (SELECT s.course_id, COUNT(*) AS material_count FROM dbo.course_materials m JOIN dbo.course_sessions s ON s.session_id=m.session_id GROUP BY s.course_id) mc ON mc.course_id=c.course_id
+          LEFT JOIN (SELECT course_id, COUNT(*) AS target_student_count FROM dbo.course_target_students GROUP BY course_id) tc ON tc.course_id=c.course_id
           WHERE c.status='active' AND (@isAdmin=1 OR c.created_by=@npk OR c.assigned_trainer_npk=@npk)
           ORDER BY c.created_at DESC, c.course_id DESC`);
       const learnerStatsByCode = await loadCourseLearnerStatsMap(

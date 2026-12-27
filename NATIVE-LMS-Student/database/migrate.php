@@ -1,5 +1,6 @@
 #!/usr/bin/env php
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -55,7 +56,7 @@ function loadMigrations(string $dir): array
 {
     $files = array_values(array_filter(
         scandir($dir) ?: [],
-        static fn(string $name): bool => (bool) preg_match('/^\d{4}_\d{2}_\d{2}_\d{6}_[a-z0-9_-]+\.sql$/i', $name)
+        static fn (string $name): bool => (bool) preg_match('/^\d{4}_\d{2}_\d{2}_\d{6}_[a-z0-9_-]+\.sql$/i', $name)
     ));
     sort($files, SORT_STRING);
 
@@ -118,7 +119,7 @@ function dropAllTables(PDO $pdo, string $dbName): void
         }
     }
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
-    echo "FRESH    student  dropped " . count($rows) . " objects in {$dbName}\n";
+    echo 'FRESH    student  dropped ' . count($rows) . " objects in {$dbName}\n";
 }
 
 function runMigrations(PDO $pdo, string $migrationsDir): void
@@ -189,4 +190,3 @@ if ($command === 'seed' || $command === 'fresh:seed') {
     require_once __DIR__ . '/seeders/DatabaseSeeder.php';
     runStudentDatabaseSeeder($pdo);
 }
-

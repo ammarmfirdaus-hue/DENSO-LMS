@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Service unit tests: image conversion, activity feed, web-push, mail worker, auth cookies, and review transfer.
+const { test, afterAll } = require('@jest/globals');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
@@ -31,7 +32,8 @@ afterAll(async () => {
   await studentAuth.closeStudentAuthPool().catch(() => {});
 });
 
-test('image-converter detects formats, converts buffers to WebP, and replaces disk files', async () => {
+// Image converter detects convertible formats, rejects empty/invalid buffers, and replaces disk images with WebP.
+test('image-converter detects formats and edge cases', async () => {
   assert.equal(isConvertibleImage('image/png', 'x.bin'), true);
   assert.equal(isConvertibleImage('application/octet-stream', 'photo.JPG'), true);
   assert.equal(isConvertibleImage('application/pdf', 'doc.pdf'), false);
@@ -67,7 +69,8 @@ test('image-converter detects formats, converts buffers to WebP, and replaces di
   }
 });
 
-test('activity-feed merges employee and job events and survives missing student/job sources', async () => {
+// Activity feed merges employee and job events and tolerates missing student/job sources.
+test('activity-feed merges employee and job events and survives missing', async () => {
   const origReq = pool.request;
   let callIndex = 0;
   pool.request = () => {
@@ -151,7 +154,8 @@ test('activity-feed merges employee and job events and survives missing student/
   }
 });
 
-test('web-push validates subscriptions, removes endpoints, and handles unconfigured sends', async () => {
+// Web-push validates subscriptions, merges/removes endpoints, and no-ops sends when unconfigured.
+test('web-push validates subscriptions and edge cases', async () => {
   assert.equal(typeof isPushConfigured(), 'boolean');
   assert.equal(typeof getVapidPublicKey(), 'string');
 
@@ -185,7 +189,8 @@ test('web-push validates subscriptions, removes endpoints, and handles unconfigu
   }
 });
 
-test('notification-mail worker returns no-op cleanup when SMTP is unconfigured', () => {
+// Mail worker start returns a no-op cleanup function when SMTP is unconfigured.
+test('notification-mail worker returns no-op cleanup when SMTP is', () => {
   if (!isMailConfigured()) {
     const stop = startNotificationMailWorker();
     assert.equal(typeof stop, 'function');
@@ -193,7 +198,8 @@ test('notification-mail worker returns no-op cleanup when SMTP is unconfigured',
   }
 });
 
-test('auth token and SSO cookie helpers sign claims and apply proper cookie flags', () => {
+// Auth helpers sign valid tokens and set SSO cookies with httpOnly, secure, SameSite=none flags.
+test('auth token and SSO cookie helpers sign claims and apply proper', () => {
   const token = issueToken({ sub: '100001', role: 'admin', name: 'Admin' }, '1h');
   const verified = jwt.verify(token, env.JWT_SECRET, {
     issuer: env.JWT_ISSUER,
@@ -226,7 +232,8 @@ test('auth token and SSO cookie helpers sign claims and apply proper cookie flag
   assert.equal(cleared[0].name, env.SSO_COOKIE_NAME);
 });
 
-test('review-transfer validates inputs and exits cleanly when no pending tasks exist', async () => {
+// Review transfer rejects empty/same reviewer and reports zero transfers when no pending tasks exist.
+test('review-transfer validates inputs and exits cleanly when no pending', async () => {
   await assert.rejects(() => transferReviewerTasks({ sourceNpk: '', targetReviewerNpk: '200002' }), (e) => e.code === 'INVALID_INPUT');
   await assert.rejects(() => transferReviewerTasks({ sourceNpk: '200001', targetReviewerNpk: '200001' }), (e) => e.code === 'SAME_REVIEWER');
 

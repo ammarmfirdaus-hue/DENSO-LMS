@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for locked learning video players, SSE notification badge modals/toasts, and ExamBro quiz proctoring.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -34,7 +35,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_T_Learning_Video exercises native video resume, seek guard, rate guard, expand modal, YouTube, and Vimeo embeds', async () => {
+// Verifies native video resume/guards, fullscreen modal fallback, and YouTube/Vimeo embed SDK controls.
+test('DX_LMS_T_Learning_Video exercises native video resume, seek guard', async () => {
   window.history.replaceState({}, '', '?route=/student/learning&id=10&session_id=3&material_index=1');
   localStorage.setItem('dls_video_position_v1:10:3:1', '45');
   Object.defineProperty(document, 'readyState', { configurable: true, value: 'complete' });
@@ -185,7 +187,8 @@ test('DX_LMS_T_Learning_Video exercises native video resume, seek guard, rate gu
   assert.equal(vimeoPlayerMock.play.mock.calls.length >= 1, true);
 });
 
-test('DX_LMS_M_Notifications_Badge handles SSE popup modal, toast resize/dismiss, filtered unread count, and SSE fallback', async () => {
+// Verifies SSE popup modal rendering, Escape dismissal, toast expansion/close, filtered badge counts, and SSE error fallback.
+test('DX_LMS_M_Notifications_Badge handles SSE popup modal, toast', async () => {
   document.head.innerHTML = '<meta name="dls-api-base" content="http://127.0.0.1:3001/api" />';
   document.body.innerHTML = `
     <a href="?route=/student/notifikasi">
@@ -270,7 +273,7 @@ test('DX_LMS_M_Notifications_Badge handles SSE popup modal, toast resize/dismiss
   await Promise.resolve();
   await Promise.resolve();
 
-  // Popup modal should be open with history link for assessment nilai
+  // Popup modal should be open with history link for grades assessment
   const modalTitle = document.getElementById('modalNotifTitle');
   assert.equal(modalTitle?.textContent, 'Nilai Post Test Dirilis');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -305,7 +308,8 @@ test('DX_LMS_M_Notifications_Badge handles SSE popup modal, toast resize/dismiss
   assert.equal(document.querySelector('[data-notification-count]').textContent, '1');
 });
 
-test('DX_LMS_T_Quiz_Proctoring exercises countdown, violation syncing, devtools/split-screen detection, and BroadcastChannel', async () => {
+// Verifies countdown initialization, split-screen/DevTools detection, BroadcastChannel tab checks, and violation reporting.
+test('DX_LMS_T_Quiz_Proctoring exercises countdown and edge cases', async () => {
   document.body.innerHTML = `
     <a id="examBackLink" href="#back">Keluar</a>
     <div id="examCountdownPill" data-expires="${Math.floor(Date.now() / 1000) + 120}">

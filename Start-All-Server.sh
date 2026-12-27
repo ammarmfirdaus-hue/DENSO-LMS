@@ -22,12 +22,12 @@ for arg in "$@"; do
     --status) ACTION="status" ;;
     -h|--help)
       echo "Usage: ./Start-All-Server.sh [--docker|--local] [--build] [--logs] [--stop] [--status]"
-      echo "  --docker   Jalankan semua service lewat Docker Compose"
-      echo "  --local    Jalankan langsung dengan Node.js & PHP di host Linux"
-      echo "  --build    Rebuild image Docker sebelum start (khusus mode Docker)"
-      echo "  --logs     Ikuti live log container setelah start (khusus mode Docker)"
-      echo "  --stop     Hentikan semua container Docker Compose"
-      echo "  --status   Tampilkan status container / runtime"
+      echo "  --docker   Start all services via Docker Compose"
+      echo "  --local    Run directly with local Node.js & PHP on Linux host"
+      echo "  --build    Rebuild Docker images before starting (Docker mode)"
+      echo "  --logs     Stream container logs after startup (Docker mode)"
+      echo "  --stop     Stop all Docker Compose containers"
+      echo "  --status   Show container or runtime status"
       exit 0
       ;;
     *) EXTRA_ARGS+=("$arg") ;;
@@ -44,8 +44,8 @@ ensure_env_files() {
   done
 
   if [[ "$created" -eq 1 ]]; then
-    echo "Konfigurasi .env baru dibuat dari .env.example."
-    echo "Edit kredensial dan secret pada file berikut sebelum menjalankan server:"
+    echo "New .env configuration files were created from .env.example."
+    echo "Update database credentials and secrets in these files before starting servers:"
     echo "  $BACKEND/.env"
     echo "  $STUDENT/.env"
     exit 1
@@ -60,7 +60,7 @@ if [[ "$MODE" == "auto" ]]; then
   elif command -v docker >/dev/null 2>&1 && [[ -f "$ROOT_DIR/docker-compose.yml" ]]; then
     MODE="docker"
   else
-    echo "ERROR: Node.js/PHP lokal maupun Docker tidak ditemukan."
+    echo "ERROR: Neither local Node.js/PHP nor Docker was found."
     exit 1
   fi
 fi
@@ -69,7 +69,7 @@ if [[ "$MODE" == "docker" ]]; then
   cd "$ROOT_DIR"
   case "$ACTION" in
     stop)
-      echo "Menghentikan container DENSO-LMS..."
+      echo "Stopping DENSO-LMS containers..."
       docker compose down
       exit 0
       ;;
@@ -81,20 +81,20 @@ if [[ "$MODE" == "docker" ]]; then
 
   ensure_env_files
 
-  # Pastikan container mysql-server existing aktif jika ada
+  # Start existing mysql-server container if present and stopped
   if docker ps -a --format '{{.Names}}' | grep -qx 'mysql-server'; then
     if ! docker ps --format '{{.Names}}' | grep -qx 'mysql-server'; then
-      echo "Menyalakan container mysql-server..."
+      echo "Starting mysql-server container..."
       docker start mysql-server >/dev/null
     fi
   fi
 
-  echo "Menjalankan DENSO-LMS melalui Docker Compose..."
+  echo "Starting DENSO-LMS via Docker Compose..."
   docker compose up -d $BUILD_FLAG
 
   echo ""
   echo "=================================================="
-  echo " DENSO-LMS Docker Stack Aktif"
+  echo " DENSO-LMS Docker Stack Running"
   echo "=================================================="
   echo " Backend API : http://127.0.0.1:3001/health"
   echo " Frontend    : http://127.0.0.1:5173"
@@ -112,17 +112,17 @@ fi
 # Local Linux mode
 for cmd in node npm php; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
-    echo "ERROR: $cmd belum ditemukan di PATH. Install $cmd atau jalankan dengan --docker."
+    echo "ERROR: $cmd not found in PATH. Install $cmd or run with --docker."
     exit 1
   fi
 done
 
 if [[ ! -d "$BACKEND/node_modules" ]]; then
-  echo "ERROR: Dependency backend belum terpasang. Jalankan: ./Install-Runtime-All.sh"
+  echo "ERROR: Backend dependencies are missing. Run: ./Install-Runtime-All.sh"
   exit 1
 fi
 if [[ ! -d "$FRONTEND/node_modules" ]]; then
-  echo "ERROR: Dependency frontend belum terpasang. Jalankan: ./Install-Runtime-All.sh"
+  echo "ERROR: Frontend dependencies are missing. Run: ./Install-Runtime-All.sh"
   exit 1
 fi
 
@@ -130,12 +130,12 @@ ensure_env_files
 
 if grep -q "generate-a-random-secret-at-least-32-bytes" "$BACKEND/.env" 2>/dev/null || \
    grep -q "change-this-password" "$STUDENT/.env" 2>/dev/null; then
-  echo "Konfigurasi .env masih berisi nilai contoh. Edit $BACKEND/.env dan $STUDENT/.env terlebih dahulu."
+  echo ".env still contains sample placeholders. Configure $BACKEND/.env and $STUDENT/.env first."
   exit 1
 fi
 
 if ! grep -qE "^DB_USER=.+" "$BACKEND/.env"; then
-  echo "Backend .env belum memiliki DB_USER SQL Server yang terisi."
+  echo "Backend .env is missing SQL Server DB_USER."
   exit 1
 fi
 
@@ -143,7 +143,7 @@ if [[ "$ACTION" == "status" ]]; then
   EXTRA_ARGS+=("--status-only")
 fi
 
-echo "Menjalankan DENSO-LMS Unified Development Runtime Manager di Linux..."
-echo "Tekan Ctrl+C kapan saja untuk menghentikan runtime yang dikelola."
+echo "Starting DENSO-LMS Unified Development Runtime Manager on Linux..."
+echo "Press Ctrl+C at any time to stop managed runtimes."
 echo ""
 exec node "$ROOT_DIR/runtime-manager/manager.js" "${EXTRA_ARGS[@]}"

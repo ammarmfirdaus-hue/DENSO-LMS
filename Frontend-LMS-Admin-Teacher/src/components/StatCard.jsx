@@ -79,7 +79,7 @@ export default function StatCard({
     <CardRoot
       {...(to ? { to } : {})}
       {...(onClick ? { onClick } : {})}
-      className={`dls-card-surface relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-xl p-3.5 sm:p-5 lg:p-6 ${
+      className={`dls-card-surface relative flex h-full min-h-[116px] min-w-0 flex-col justify-between overflow-hidden rounded-xl p-3.5 sm:p-5 lg:p-6 ${
         to || onClick ? 'dls-card-interactive cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : ''
       } ${className}`}
     >

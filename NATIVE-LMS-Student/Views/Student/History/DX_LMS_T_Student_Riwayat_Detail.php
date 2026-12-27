@@ -18,9 +18,11 @@ foreach ($courseSessions as $_sCountTmp) {
     $totalMaterialsCount += count(is_array($_sCountTmp['materials'] ?? null) ? $_sCountTmp['materials'] : []);
 }
 
-// Helper konversi timestamp UTC dari MySQL ke waktu lokal WIB (Asia/Jakarta)
+// Converts UTC MySQL timestamps to local WIB time (Asia/Jakarta).
 $toLocalTimestamp = static function (?string $raw): ?int {
-    if (!$raw || trim($raw) === '') return null;
+    if (!$raw || trim($raw) === '') {
+        return null;
+    }
     try {
         $dt = new DateTimeImmutable(trim($raw), new DateTimeZone('UTC'));
         return $dt->setTimezone(new DateTimeZone('Asia/Jakarta'))->getTimestamp();
@@ -32,12 +34,14 @@ $toLocalTimestamp = static function (?string $raw): ?int {
 
 $formatLocalDateTime = static function (?string $raw) use ($toLocalTimestamp): ?string {
     $ts = $toLocalTimestamp($raw);
-    if ($ts === null) return null;
+    if ($ts === null) {
+        return null;
+    }
     $bulan = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     return date('d', $ts) . ' ' . ($bulan[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y, H:i', $ts) . ' WIB';
 };
 
-// Muat seluruh data evaluasi (Pretest, Quiz Modul & Post Test) sekali untuk seluruh tab
+// Loads all evaluation data (Pretest, Module Quiz & Post Test) once for every tab.
 $courseEvalScores = [];
 try {
     $courseEvalScores = apiStudentCourseQuizScoresList((string) $courseId, (int) ($_SESSION['student_id'] ?? 0));
@@ -50,7 +54,7 @@ foreach ($courseEvalScores as $evItem) {
     $evalByQuizId[(int) ($evItem['quiz_id'] ?? 0)] = $evItem;
 }
 
-// Tanggal selesai riil (dari completed_at enrollment, atau fallback ke aktivitas terakhir yang tercatat)
+// Actual completion date (from enrollment completed_at, falling back to the latest recorded activity).
 $rawCompletedAt = $course['completed_at'] ?? ($course['completion_date'] ?? null);
 if (empty($rawCompletedAt)) {
     $latestTs = null;
@@ -78,7 +82,7 @@ if (empty($rawCompletedAt)) {
 $completedTs = $toLocalTimestamp($rawCompletedAt);
 $completionDate = $completedTs !== null ? formatDateID(date('Y-m-d', $completedTs)) : null;
 
-// Hitung ringkasan skor evaluasi riil (hanya dari nilai yang sudah dipublikasikan oleh Teacher/Admin)
+// Computes the real evaluation score summary (only from scores released by Teacher/Admin).
 $postTestEval = null;
 $releasedEvals = [];
 $pendingGradingCount = 0;
@@ -163,9 +167,9 @@ if ($pendingGradingCount > 0) {
                 $heroIsCompleted = true;
                 $heroBadgeText = $completionDate ? ('Selesai ' . $completionDate) : 'Selesai';
                 $heroMetaItems = [
-                    ['icon' => 'view_module', 'html' => '<strong class="font-semibold text-white tabular-nums">' . $totalSessionsCount . '</strong> sesi'],
-                    ['icon' => 'menu_book', 'html' => '<strong class="font-semibold text-white tabular-nums">' . $totalMaterialsCount . '</strong> materi selesai'],
-                    ['icon' => 'verified', 'html' => e($heroStatusSubtitle)],
+                ['icon' => 'view_module', 'html' => '<strong class="font-semibold text-white tabular-nums">' . $totalSessionsCount . '</strong> sesi'],
+                ['icon' => 'menu_book', 'html' => '<strong class="font-semibold text-white tabular-nums">' . $totalMaterialsCount . '</strong> materi selesai'],
+                ['icon' => 'verified', 'html' => e($heroStatusSubtitle)],
                 ];
                 include APP_ROOT . '/includes/components/DX_LMS_M_Course_Hero.php';
                 ?>
@@ -175,15 +179,15 @@ if ($pendingGradingCount > 0) {
                     <nav class="flex items-center gap-1 min-w-max" aria-label="Tab detail riwayat">
                         <?php
                         $tabsList = [
-                            'materi' => ['label' => 'Materi', 'icon' => 'menu_book'],
-                            'quiz' => ['label' => 'Quiz', 'icon' => 'quiz'],
-                            'forum' => ['label' => 'Forum', 'icon' => 'forum'],
-                            'riwayat' => ['label' => 'Riwayat', 'icon' => 'history'],
-                            'capaian' => ['label' => 'Capaian', 'icon' => 'workspace_premium'],
+                        'materi' => ['label' => 'Materi', 'icon' => 'menu_book'],
+                        'quiz' => ['label' => 'Quiz', 'icon' => 'quiz'],
+                        'forum' => ['label' => 'Forum', 'icon' => 'forum'],
+                        'riwayat' => ['label' => 'Riwayat', 'icon' => 'history'],
+                        'capaian' => ['label' => 'Capaian', 'icon' => 'workspace_premium'],
                         ];
-                        foreach ($tabsList as $tabKey => $tMeta):
+                        foreach ($tabsList as $tabKey => $tMeta) :
                             $isAct = $tab === $tabKey;
-                        ?>
+                            ?>
                         <a href="?route=/student/riwayat/detail&amp;id=<?= e($coursePublicId) ?>&amp;tab=<?= e($tabKey) ?>"
                            class="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap <?= $isAct ? 'border-[#d71920] text-[#d71920] dark:text-[#ff5f63]' : 'border-transparent text-[#666d75] dark:text-[#8f8f8f] hover:text-[#25292e] dark:hover:text-[#ededed]' ?>">
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true"><?= $tMeta['icon'] ?></span>
@@ -195,12 +199,12 @@ if ($pendingGradingCount > 0) {
 
                 <!-- Tab Content Container -->
                 <div data-dls-content-target class="space-y-4">
-                    <?php if ($tab === 'materi'): ?>
+                    <?php if ($tab === 'materi') : ?>
                         <?php include __DIR__ . '/partials/DX_LMS_T_Riwayat_Materi.php'; ?>
-                    <?php elseif ($tab === 'quiz'): ?>
-                        <?php if (!empty($courseEvalScores)): ?>
+                    <?php elseif ($tab === 'quiz') : ?>
+                        <?php if (!empty($courseEvalScores)) : ?>
                         <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e] overflow-hidden">
-                            <?php foreach ($courseEvalScores as $ev):
+                            <?php foreach ($courseEvalScores as $ev) :
                                 $evReleased = !empty($ev['score_released']);
                                 $evPassed = $evReleased && (float) ($ev['score'] ?? 0) >= (float) ($ev['passing_score'] ?? 75);
                                 $evBadgeCls = $ev['eval_type'] === 'Pretest'
@@ -208,7 +212,7 @@ if ($pendingGradingCount > 0) {
                                     : ($ev['eval_type'] === 'Quiz Modul'
                                         ? 'bg-[#e8eef5] text-[#173e67] dark:bg-blue-950/40 dark:text-blue-300'
                                         : 'bg-[#fff1f2] text-[#d71920] dark:bg-red-950/40 dark:text-[#ff5f63]');
-                            ?>
+                                ?>
                             <a href="?route=/student/quiz&amp;id=<?= e($coursePublicId) ?>&amp;type=quiz&amp;quiz_id=<?= (int) $ev['quiz_id'] ?>"
                                class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424]">
                                 <div class="flex items-start gap-3 min-w-0">
@@ -220,11 +224,11 @@ if ($pendingGradingCount > 0) {
                                         </div>
                                         <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums">
                                             <?= (int) $ev['question_count'] ?> Soal &middot; KKM <?= e((string) $ev['passing_score']) ?>
-                                            <?php if ($evReleased): ?>
+                                            <?php if ($evReleased) : ?>
                                             &middot; Skor: <strong class="text-[#25292e] dark:text-[#ededed]"><?= e(number_format((float) $ev['score'], 2, ',', '.')) ?></strong> / 100
-                                            <?php elseif (!empty($ev['has_attempt'])): ?>
+                                            <?php elseif (!empty($ev['has_attempt'])) : ?>
                                             &middot; <span class="font-semibold text-amber-700 dark:text-amber-400">Menunggu Koreksi &amp; Publikasi</span>
-                                            <?php else: ?>
+                                            <?php else : ?>
                                             &middot; Belum dikerjakan
                                             <?php endif; ?>
                                         </p>
@@ -237,53 +241,46 @@ if ($pendingGradingCount > 0) {
                             </a>
                             <?php endforeach; ?>
                         </div>
-                        <?php else: ?>
+                        <?php else : ?>
                         <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-10 text-center">
                             <p class="text-sm text-[#666d75] dark:text-[#8f8f8f]">Tidak ada quiz untuk course ini.</p>
                         </div>
                         <?php endif; ?>
 
-                    <?php elseif ($tab === 'forum'):
+                    <?php elseif ($tab === 'forum') :
                         $forumsMateri = $course['forums']['materi'] ?? [];
                         $forumQuiz = $course['forums']['quiz'] ?? ['threads' => []];
-                    ?>
+                        ?>
                         <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#202020] px-4 py-3 flex items-start gap-2.5 text-xs text-[#666d75] dark:text-[#b8b8b8]">
                             <span class="material-symbols-outlined text-[18px] text-[#2c5282] dark:text-[#5b8fd9] shrink-0" aria-hidden="true">info</span>
                             <span>Course ini telah diselesaikan. Forum bersifat <strong>Read-Only</strong> — Anda tetap dapat membaca riwayat diskusi.</span>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                            <?php foreach ($courseSessions as $session):
+                            <?php foreach ($courseSessions as $session) :
                                 $sessId = $session['id'];
-                                $threadCount = count($forumsMateri[$sessId]['threads'] ?? []);
-                            ?>
+                                $hasPreloadedThreads = isset($forumsMateri[$sessId]['threads']) && is_array($forumsMateri[$sessId]['threads']);
+                                $threadCount = $hasPreloadedThreads ? count($forumsMateri[$sessId]['threads']) : 0;
+                                $isLiveForum = !empty($course['is_live']) && !$hasPreloadedThreads;
+                                ?>
                             <a href="?route=/student/forum/category&amp;course_id=<?= urlencode($coursePublicId) ?>&amp;category_type=materi&amp;session_id=<?= urlencode(publicSessionId($sessId)) ?>&amp;is_riwayat=true"
                                class="group flex items-start justify-between gap-3 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-4 transition hover:border-[#d71920]">
                                 <div class="min-w-0">
                                     <h4 class="text-sm font-bold text-[#25292e] dark:text-[#ededed] group-hover:text-[#d71920] dark:group-hover:text-[#ff5f63] truncate">
                                         Forum <?= e((string) $session['title']) ?>
                                     </h4>
-                                    <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]"><?= $threadCount ?> diskusi tersimpan</p>
+                                    <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">
+                                        <?= $isLiveForum ? 'Lihat riwayat thread dan balasan diskusi sesi ini.' : ($threadCount . ' diskusi tersimpan') ?>
+                                    </p>
                                 </div>
                                 <span class="material-symbols-outlined shrink-0 text-[18px] text-[#8f8f8f] group-hover:text-[#d71920]" aria-hidden="true">arrow_forward</span>
                             </a>
                             <?php endforeach; ?>
-
-                            <a href="?route=/student/forum/category&amp;course_id=<?= urlencode($coursePublicId) ?>&amp;category_type=quiz&amp;is_riwayat=true"
-                               class="group flex items-start justify-between gap-3 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-4 transition hover:border-[#d71920]">
-                                <div class="min-w-0">
-                                    <h4 class="text-sm font-bold text-[#25292e] dark:text-[#ededed] group-hover:text-[#d71920] dark:group-hover:text-[#ff5f63] truncate">
-                                        Forum Quiz
-                                    </h4>
-                                    <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]"><?= count($forumQuiz['threads'] ?? []) ?> diskusi tersimpan</p>
-                                </div>
-                                <span class="material-symbols-outlined shrink-0 text-[18px] text-[#8f8f8f] group-hover:text-[#d71920]" aria-hidden="true">arrow_forward</span>
-                            </a>
                         </div>
 
-                    <?php elseif ($tab === 'riwayat'): ?>
+                    <?php elseif ($tab === 'riwayat') : ?>
                         <?php include __DIR__ . '/partials/DX_LMS_T_Riwayat_Timeline.php'; ?>
-                    <?php elseif ($tab === 'capaian'): ?>
+                    <?php elseif ($tab === 'capaian') : ?>
                         <?php include __DIR__ . '/partials/DX_LMS_T_Riwayat_Capaian.php'; ?>
                     <?php endif; ?>
                 </div>

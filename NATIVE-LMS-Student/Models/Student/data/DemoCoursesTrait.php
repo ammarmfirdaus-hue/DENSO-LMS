@@ -1,4 +1,5 @@
 <?php
+
 // Deterministic demo course, session, material, assessment, forum, and notification generator for offline fallback.
 trait StudentDemoCoursesTrait
 {
@@ -355,4 +356,3 @@ trait StudentDemoCoursesTrait
         }
     }
 }
-

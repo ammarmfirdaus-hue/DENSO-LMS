@@ -1,4 +1,4 @@
-import { labelEvent } from './utils';
+import { labelEvent, normalizeJobProgress } from './utils';
 
 // Renders the progress bar, settled/active banner, failure toggle, and scrollable event log list.
 export default function JobProgressBody({
@@ -11,12 +11,14 @@ export default function JobProgressBody({
   controlError,
   displayedEvents,
   events,
+  idleSecondsLeft = null,
   onDismissBanner,
 }) {
+  const counts = normalizeJobProgress(currentJob);
   return (
     <div className="bg-white p-3 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <div className="mb-1.5 flex justify-between text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
-        <span>{currentJob.processed_items} dari {currentJob.total_items} diproses</span>
+        <span>{counts.processed} dari {counts.total} diproses</span>
         <span className="font-bold text-primary">{percent}%</span>
       </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
@@ -38,13 +40,13 @@ export default function JobProgressBody({
             {currentJob.status === 'completed' && (
               <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold truncate">
                 <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">check_circle</span>
-                Seluruh {currentJob.total_items} item berhasil selesai.
+                Seluruh {counts.total} item berhasil selesai.
               </span>
             )}
             {currentJob.status === 'completed_with_errors' && (
               <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold truncate">
                 <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">warning</span>
-                Selesai ({currentJob.failure_count} kendala, {currentJob.success_count} berhasil).
+                Selesai ({counts.failure} kendala, {counts.success} berhasil).
               </span>
             )}
             {currentJob.status === 'failed' && (
@@ -72,13 +74,20 @@ export default function JobProgressBody({
         </div>
       )}
 
-      <div className="mt-1 flex items-center justify-between text-[10px] text-neutral-500 dark:text-neutral-400">
-        <span>{currentJob.success_count} berhasil · {currentJob.failure_count} gagal</span>
-        {currentJob.failure_count > 0 && (
-          <button type="button" data-dls-action-ignore="true" onClick={() => setShowOnlyErrors((prev) => !prev)} className="font-semibold text-primary hover:underline cursor-pointer">
-            {showOnlyErrors ? 'Tampilkan Semua' : 'Lihat Kendala'}
-          </button>
-        )}
+      <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-neutral-500 dark:text-neutral-400">
+        <span>{counts.success} berhasil · {counts.failure} gagal</span>
+        <div className="flex items-center gap-2 shrink-0">
+          {!isActive && idleSecondsLeft !== null && (
+            <span className="tabular-nums text-[9.5px] text-neutral-400 dark:text-neutral-500" title="Panel antrean akan tertutup otomatis setelah 1 menit tidak ada proses">
+              Otomatis hilang {idleSecondsLeft}d
+            </span>
+          )}
+          {counts.failure > 0 && (
+            <button type="button" data-dls-action-ignore="true" onClick={() => setShowOnlyErrors((prev) => !prev)} className="font-semibold text-primary hover:underline cursor-pointer">
+              {showOnlyErrors ? 'Tampilkan Semua' : 'Lihat Kendala'}
+            </button>
+          )}
+        </div>
       </div>
 
       {controlError && <p role="alert" className="mt-1 text-[11px] text-red-700">{controlError}</p>}

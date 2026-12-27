@@ -14,19 +14,19 @@ for arg in "$@"; do
     --local) MODE="local" ;;
     -h|--help)
       echo "Usage: ./Start-All-Datadummy.sh [--docker|--local]"
-      echo "  --docker  Jalankan seeder data demo di dalam container Docker"
-      echo "  --local   Jalankan seeder data demo dengan Node.js & PHP lokal"
+      echo "  --docker  Run demo data seeders inside Docker containers"
+      echo "  --local   Run demo data seeders using local Node.js & PHP"
       exit 0
       ;;
   esac
 done
 
 if [[ ! -f "$BACKEND_ENV" ]]; then
-  echo "ERROR: File konfigurasi backend tidak ditemukan. Buat Backend-LMS-Admin-Teacher/.env terlebih dahulu."
+  echo "ERROR: Backend .env file not found. Create Backend-LMS-Admin-Teacher/.env first."
   exit 1
 fi
 if [[ ! -f "$STUDENT_ENV" ]]; then
-  echo "ERROR: File konfigurasi student tidak ditemukan. Buat NATIVE-LMS-Student/.env terlebih dahulu."
+  echo "ERROR: Student .env file not found. Create NATIVE-LMS-Student/.env first."
   exit 1
 fi
 
@@ -38,7 +38,7 @@ if [[ "$MODE" == "auto" ]]; then
   elif command -v docker >/dev/null 2>&1 && [[ -f "$ROOT_DIR/docker-compose.yml" ]]; then
     MODE="docker"
   else
-    echo "ERROR: Runtime Node.js/PHP lokal maupun Docker tidak tersedia."
+    echo "ERROR: Neither local Node.js/PHP nor Docker runtime is available."
     exit 1
   fi
 fi
@@ -73,11 +73,11 @@ STUDENT_PORT="$(read_dotenv_value "$STUDENT_ENV" DB_PORT)"
 [[ -z "$STUDENT_PORT" ]] && STUDENT_PORT="3306"
 
 if [[ -z "$ADMIN_DB" ]]; then
-  echo "ERROR: Isi DB_NAME pada Backend-LMS-Admin-Teacher/.env sebelum menjalankan seeder."
+  echo "ERROR: Set DB_NAME in Backend-LMS-Admin-Teacher/.env before running the seeder."
   exit 1
 fi
 if [[ "$BACKEND_STUDENT_DB" != "$STUDENT_DB" ]]; then
-  echo "ERROR: Target MySQL tidak sama: Backend STUDENT_DB_NAME='$BACKEND_STUDENT_DB', Student DB_NAME='$STUDENT_DB'."
+  echo "ERROR: MySQL database mismatch: Backend STUDENT_DB_NAME='$BACKEND_STUDENT_DB', Student DB_NAME='$STUDENT_DB'."
   exit 1
 fi
 
@@ -88,13 +88,13 @@ elif [[ ("$BACKEND_STUDENT_HOST" == "localhost" || "$BACKEND_STUDENT_HOST" == "1
   host_eq=true
 fi
 if [[ "$BACKEND_STUDENT_PORT" != "$STUDENT_PORT" || "$host_eq" != true ]]; then
-  echo "ERROR: Koneksi MySQL tidak sama: backend memakai ${BACKEND_STUDENT_HOST}:${BACKEND_STUDENT_PORT} sedangkan Student memakai ${STUDENT_HOST}:${STUDENT_PORT}."
+  echo "ERROR: MySQL host/port mismatch: backend uses ${BACKEND_STUDENT_HOST}:${BACKEND_STUDENT_PORT} while Student uses ${STUDENT_HOST}:${STUDENT_PORT}."
   exit 1
 fi
 
 for db in "$ADMIN_DB" "$STUDENT_DB"; do
   if echo "$db" | grep -iqE '(^|[_-])(prod|production|live)([_-]|$)'; then
-    echo "ERROR: Seeder demo diblokir untuk database bernama '$db'. Gunakan database staging atau lokal."
+    echo "ERROR: Demo seeding is blocked on database '$db'. Use a local or staging database."
     exit 1
   fi
 done
@@ -102,9 +102,9 @@ done
 echo "Runtime Mode        : ${MODE^^}"
 echo "Target Admin/Teacher: $ADMIN_DB"
 echo "Target Student      : $STUDENT_DB"
-read -rp "Seeder hanya menambah/memperbarui data berprefix DLS-DEMO. Ketik 'SEED DEMO' untuk melanjutkan: " CONFIRM
+read -rp "Seeder inserts/updates DLS-DEMO records only. Type 'SEED DEMO' to continue: " CONFIRM
 if [[ "$CONFIRM" != "SEED DEMO" ]]; then
-  echo "Seeder dibatalkan."
+  echo "Seeder cancelled."
   exit 1
 fi
 
@@ -114,42 +114,42 @@ cleanup() {
 }
 trap cleanup EXIT
 
-read -rsp "Masukkan password khusus akun demo (12-72 byte UTF-8): " DEMO_PASSWORD
+read -rsp "Enter demo account password (12-72 UTF-8 bytes): " DEMO_PASSWORD
 echo ""
 
 BYTE_LEN="$(printf '%s' "$DEMO_PASSWORD" | LC_ALL=C wc -c | tr -d ' ')"
 if [[ "$BYTE_LEN" -lt 12 || "$BYTE_LEN" -gt 72 ]]; then
-  echo "ERROR: Password demo harus memiliki panjang 12-72 byte UTF-8."
+  echo "ERROR: Demo password must be 12-72 UTF-8 bytes."
   exit 1
 fi
 
 if [[ "$MODE" == "docker" ]]; then
   cd "$ROOT_DIR"
-  echo "Menjalankan seeder Student (MySQL) via Docker..."
+  echo "Running Student (MySQL) seeder via Docker..."
   if docker ps --format '{{.Names}}' | grep -qx 'denso-lms-student'; then
     docker exec -e SEED_DEMO_PASSWORD="$DEMO_PASSWORD" denso-lms-student php /app/NATIVE-LMS-Student/database/migrate.php seed
   else
     docker compose run --rm --no-deps -e SEED_DEMO_PASSWORD="$DEMO_PASSWORD" student php /app/NATIVE-LMS-Student/database/migrate.php seed
   fi
 
-  echo "Menjalankan seeder Admin/Teacher/Reviewer (SQL Server) via Docker..."
+  echo "Running Admin/Teacher/Reviewer (SQL Server) seeder via Docker..."
   if docker ps --format '{{.Names}}' | grep -qx 'denso-lms-backend'; then
     docker exec -e SEED_DEMO_PASSWORD="$DEMO_PASSWORD" denso-lms-backend node /app/Backend-LMS-Admin-Teacher/database/migrate.js seed
   else
     docker compose run --rm --no-deps -e SEED_DEMO_PASSWORD="$DEMO_PASSWORD" backend node /app/Backend-LMS-Admin-Teacher/database/migrate.js seed
   fi
 else
-  echo "Menjalankan seeder Student (MySQL)..."
+  echo "Running Student (MySQL) seeder..."
   (
     cd "$STUDENT"
     SEED_DEMO_PASSWORD="$DEMO_PASSWORD" php database/migrate.php seed
   )
 
-  echo "Menjalankan seeder Admin/Teacher/Reviewer (SQL Server)..."
+  echo "Running Admin/Teacher/Reviewer (SQL Server) seeder..."
   (
     cd "$BACKEND"
     SEED_DEMO_PASSWORD="$DEMO_PASSWORD" npm run db:seed
   )
 fi
 
-echo "Seeder data dummy selesai. Data demo tersambung di SQL Server dan MySQL. Server tidak dijalankan."
+echo "Demo data seeding complete across SQL Server and MySQL. Servers were not started."

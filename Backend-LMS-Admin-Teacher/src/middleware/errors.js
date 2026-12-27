@@ -1,6 +1,8 @@
 const { logAppEvent, inferActionAndResource } = require('../services/app-logger');
+const { wantsHtml, sendErrorPage } = require('../errors/error-pages');
 
-function notFound(_req, res) {
+function notFound(req, res) {
+  if (wantsHtml(req)) return sendErrorPage(res, 404, 'Endpoint yang Anda cari tidak tersedia atau alamat URL tidak valid.');
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint tidak ditemukan.' } });
 }
 
@@ -39,6 +41,7 @@ function errorHandler(error, req, res, _next) {
       : status === 400
         ? (isParseError || !error.message ? 'Format JSON/request tidak valid.' : error.message)
         : (status >= 500 ? 'Terjadi kesalahan pada server.' : error.message);
+  if (wantsHtml(req)) return sendErrorPage(res, status, message);
   res.status(status).json({
     error: { code: status >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR', message }
   });

@@ -38,13 +38,15 @@ const router = express.Router();
 const loginLimiter = buildLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 8,
+  skipSuccessfulRequests: true,
   message: 'Terlalu banyak percobaan masuk untuk akun ini. Coba lagi setelah 15 menit.',
   keyGenerator: req => `${ipKeyGenerator(req.ip)}:${crypto.createHash('sha256').update(String(req.body?.npk || '').trim().toLowerCase()).digest('hex')}`
 });
 const loginSchema = z.object({
   npk: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(200),
-  rememberMe: z.boolean().optional().default(false)
+  rememberMe: z.boolean().optional().default(false),
+  portal: z.enum(['staff', 'student']).optional()
 });
 
 router.post('/login', loginLimiter, async (req, res, next) => {
@@ -54,6 +56,9 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     const result = await login(parsed.data.npk, parsed.data.password, { rememberMe: parsed.data.rememberMe });
     if (!result) return res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'NPK atau kata sandi salah.' } });
     const accessProfile = await getRoleAccessProfile(result.user.role);
+    if (parsed.data.portal === 'staff' && result.user.role !== 'student' && !accessProfile.canAccessStaffPortal) {
+      return res.status(403).json({ error: { code: 'PORTAL_ACCESS_DENIED', message: 'Akun tidak memiliki akses ke portal ini.' } });
+    }
     setSsoCookie(res, result.token, { rememberMe: parsed.data.rememberMe });
     res.json({
       ...result,
@@ -79,11 +84,18 @@ router.post('/student-mode', authenticate, allowRoles('teacher'), async (req, re
   }
   try {
     const result = await pool.request().input('npk', sql.VarChar(50), req.user.sub)
-      .query(`SELECT employee_npk,fullname,status,role FROM dbo.employee_accounts
+      .query(`SELECT employee_npk,fullname,email,department,position,phone_number,status,role FROM dbo.employee_accounts
         WHERE employee_npk=@npk AND role='teacher' AND status='active'`);
     const teacher = result.recordset[0];
     if (!teacher) return res.status(403).json({ error: { code: 'TEACHER_INACTIVE', message: 'Akun teacher tidak aktif atau role sudah berubah.' } });
-    const studentId = await ensureTeacherShadowAccount({ npk: teacher.employee_npk, fullname: teacher.fullname });
+    const studentId = await ensureTeacherShadowAccount({
+      npk: teacher.employee_npk,
+      fullname: teacher.fullname,
+      email: teacher.email,
+      department: teacher.department,
+      position: teacher.position,
+      phoneNumber: teacher.phone_number
+    });
     const token = issueToken({
       sub: teacher.employee_npk, role: 'student', name: teacher.fullname, student_id: studentId,
       mode: 'teacher_student', source_role: 'teacher'
@@ -213,7 +225,7 @@ router.delete('/profile/avatar', authenticate, async (req, res, next) => {
 });
 
 router.put('/profile', authenticate, allowRoles('admin', 'teacher', 'reviewer'), async (req, res, next) => {
-  const bcrypt = require('bcryptjs');
+  const bcrypt = require('bcrypt');
   const { pool, sql } = require('../config/database');
   const profileSchema = z.object({
     fullname: z.string().trim().min(2).max(150),
@@ -249,11 +261,12 @@ router.put('/profile', authenticate, allowRoles('admin', 'teacher', 'reviewer'),
       if (!currentPassword) {
         return res.status(400).json({ error: { code: 'PASSWORD_REQUIRED', message: 'Kata sandi saat ini harus diisi untuk mengubah kata sandi baru.' } });
       }
-      const match = await bcrypt.compare(currentPassword, currentHash);
+      const { comparePassword } = require('../services/bcrypt-pool');
+      const match = await comparePassword(currentPassword, currentHash);
       if (!match) {
         return res.status(401).json({ error: { code: 'INVALID_PASSWORD', message: 'Kata sandi saat ini salah.' } });
       }
-      newHash = await bcrypt.hash(newPassword, 12);
+      newHash = await bcrypt.hash(newPassword, 10);
     }
 
     const reqUpdate = pool.request()

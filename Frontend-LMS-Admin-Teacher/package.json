@@ -9,9 +9,13 @@
     "test": "jest --maxWorkers=4",
     "test:coverage": "jest --coverage --maxWorkers=4",
     "test:security": "jest tests/security --maxWorkers=2",
-    "test:features": "jest tests/features tests/jest --maxWorkers=4",
-    "test:browser": "node --test tests/features/browser-pages.test.js",
-    "preview": "vite preview --host 127.0.0.1"
+    "test:security:live": "node tests/security/live-spa-security.mjs",
+    "test:features": "jest tests/features --maxWorkers=4",
+    "preview": "vite preview --host 127.0.0.1",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@tinymce/tinymce-react": "^6.3.1",
@@ -39,6 +43,12 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jsdom": "^31.3.0",
-    "tailwindcss": "^4.1.16"
+    "tailwindcss": "^4.1.16",
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "eslint-plugin-react": "^7.37.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "^17.0.0",
+    "prettier": "^3.0.0"
   }
 }

@@ -17,11 +17,13 @@
       const author = thread.author_name || thread.author_npk || 'Pengguna';
       const topRow = U.make('div', 'flex flex-wrap items-start justify-between gap-3');
       const authorBox = U.make('div', 'flex min-w-0 items-center gap-3');
-      authorBox.append(U.authorAvatar(author, thread.author_role));
+      authorBox.append(U.authorAvatar(author, thread.author_role, thread.author_avatar, ctx.apiBase));
 
       const metaCol = U.make('div', 'min-w-0');
       const nameRow = U.make('div', 'flex flex-wrap items-center gap-1.5');
-      nameRow.append(U.make('span', 'text-sm font-bold text-slate-900 dark:text-white', author), U.roleBadge(thread.author_role));
+      const authorSpan = U.make('span', 'text-sm font-bold text-slate-900 dark:text-white', author);
+      if (thread.author_name || thread.author_npk) authorSpan.setAttribute('data-no-i18n', 'true');
+      nameRow.append(authorSpan, U.roleBadge(thread.author_role));
       metaCol.append(nameRow, U.make('time', 'mt-0.5 block text-[11.5px] text-slate-500 dark:text-slate-400', U.dateText(thread.created_at)));
       authorBox.append(metaCol);
 
@@ -34,8 +36,12 @@
 
       topRow.append(authorBox, threadStatePill);
       bodyWrap.append(topRow);
-      bodyWrap.append(U.make('h1', 'mt-4 break-words text-lg font-bold leading-snug text-slate-900 sm:text-xl dark:text-white', thread.title || 'Diskusi'));
-      bodyWrap.append(U.make('p', 'mt-2.5 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-slate-700 dark:text-slate-300', thread.body || ''));
+      const titleHeading = U.make('h1', 'mt-4 break-words text-lg font-bold leading-snug text-slate-900 sm:text-xl dark:text-white', thread.title || 'Diskusi');
+      if (thread.title) titleHeading.setAttribute('data-no-i18n', 'true');
+      bodyWrap.append(titleHeading);
+      const threadBodyP = U.make('p', 'mt-2.5 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-slate-700 dark:text-slate-300', thread.body || '');
+      threadBodyP.setAttribute('data-no-i18n', 'true');
+      bodyWrap.append(threadBodyP);
 
       const attachment = U.renderAttachment(ctx.apiBase, thread.attachment_path, 'Gambar lampiran topik');
       if (attachment) bodyWrap.append(attachment);
@@ -75,11 +81,13 @@
       const author = reply.author_name || reply.author_npk || 'Pengguna';
       const top = U.make('div', 'flex flex-wrap items-start justify-between gap-2');
       const left = U.make('div', 'flex min-w-0 items-center gap-2.5');
-      left.append(U.authorAvatar(author, reply.author_role));
+      left.append(U.authorAvatar(author, reply.author_role, reply.author_avatar, ctx.apiBase));
 
       const meta = U.make('div', 'min-w-0');
       const nameRow = U.make('div', 'flex flex-wrap items-center gap-1.5');
-      nameRow.append(U.make('strong', 'text-[13.5px] font-bold text-slate-900 dark:text-white', author), U.roleBadge(reply.author_role));
+      const replyAuthorStrong = U.make('strong', 'text-[13.5px] font-bold text-slate-900 dark:text-white', author);
+      if (reply.author_name || reply.author_npk) replyAuthorStrong.setAttribute('data-no-i18n', 'true');
+      nameRow.append(replyAuthorStrong, U.roleBadge(reply.author_role));
       if (isStaff) {
         const pick = U.make('span', 'inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300');
         pick.append(U.icon('check_circle', 'text-[12px]'), U.make('span', '', 'Respon Pengajar'));
@@ -89,7 +97,9 @@
       left.append(meta);
       top.append(left);
       card.append(top);
-      card.append(U.make('p', 'mt-3 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-200', reply.body || ''));
+      const replyBodyP = U.make('p', 'mt-3 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-200', reply.body || '');
+      replyBodyP.setAttribute('data-no-i18n', 'true');
+      card.append(replyBodyP);
 
       const attachment = U.renderAttachment(ctx.apiBase, reply.attachment_path, 'Lampiran balasan');
       if (attachment) card.append(attachment);
@@ -102,7 +112,7 @@
 
     // Renders the reply composer form, preserving draft text across live SSE refreshes.
     function makeReplyForm(thread) {
-      const box = U.make('div', 'mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5 dark:border-slate-700 dark:bg-slate-900');
+      const box = U.make('div', 'rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-lg backdrop-blur-md sm:p-5 dark:border-slate-700 dark:bg-slate-900/95');
       const header = U.make('div', 'mb-3 flex items-center justify-between gap-2');
       const left = U.make('div', 'flex items-center gap-2');
       left.append(U.icon('edit_note', 'text-[19px] text-[#DC2626]'), U.make('span', 'text-xs font-bold text-slate-800 dark:text-slate-100', `Tulis Balasan sebagai ${ctx.currentUserName}`));
@@ -203,12 +213,12 @@
       const reuseMountedThread = Boolean(
         preserveComposer && canReply && threadHosts && threadHosts.threadId === data.thread.thread_id &&
         area.contains(threadHosts.repliesCard) && replyComposerRef &&
-        replyComposerRef.threadId === data.thread.thread_id && threadHosts.composerSlot.contains(replyComposerRef.element)
+        replyComposerRef.threadId === data.thread.thread_id && area.contains(replyComposerRef.element)
       );
 
       const focusComposer = () => {
         if (!replyComposerRef) return;
-        replyComposerRef.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        replyComposerRef.element.scrollIntoView({ behavior: 'smooth', block: 'end' });
         setTimeout(() => replyComposerRef?.textarea?.focus(), 200);
       };
 
@@ -272,7 +282,8 @@
       repliesListSlot.append(repliesHeader, replyList);
       repliesCard.append(repliesListSlot);
 
-      const composerSlot = U.make('div', '');
+      const composerSlot = U.make('div', 'dls-forum-sticky-composer mt-4');
+      area.append(heroSlot, repliesCard);
       if (canReply) {
         if (preserveComposer && replyComposerRef && replyComposerRef.threadId === data.thread.thread_id) {
           composerSlot.append(replyComposerRef.element);
@@ -281,7 +292,7 @@
           if (savedDraft) replyComposerRef.setDraft(savedDraft);
           composerSlot.append(replyComposerRef.element);
         }
-        repliesCard.append(composerSlot);
+        area.append(composerSlot);
         threadHosts = { threadId: data.thread.thread_id, heroSlot, repliesCard, repliesListSlot, composerSlot };
         if (wasFocused) setTimeout(() => replyComposerRef?.textarea?.focus(), 0);
       } else {
@@ -291,8 +302,6 @@
         lockedNote.append(U.icon('lock', 'text-[16px] text-slate-400'), U.make('span', '', 'Forum atau topik ini sedang ditutup untuk balasan baru.'));
         repliesCard.append(lockedNote);
       }
-
-      area.append(heroSlot, repliesCard);
     }
 
     return { renderThreadView };

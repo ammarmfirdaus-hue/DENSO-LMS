@@ -5,6 +5,14 @@ import ProgressiveImage from '../../../components/ProgressiveImage';
 import StatusBadge from '../../../components/StatusBadge';
 import { CATEGORY_ICON, CATEGORY_NAME, parseNotificationMessage } from './utils';
 
+// Formats a notification timestamp, falling back to a dash for invalid dates.
+function formatNotificationDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 // Collapsible notification item displaying metadata, formatted blocks, attachments, and quick actions.
 export default function NotificationCard({ item, isExpanded, onToggleExpand, onMarkRead, onDelete, onOpenPopup }) {
   const IconComp = CATEGORY_ICON[item.category] || Megaphone;
@@ -46,8 +54,8 @@ export default function NotificationCard({ item, isExpanded, onToggleExpand, onM
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            {!item.is_read && <span className="size-2 shrink-0 rounded-full bg-primary" aria-label="Belum dibaca" />}
-            <h3 className="min-w-0 break-words text-sm font-bold text-on-surface">{item.title}</h3>
+            {!item.is_read && <span role="img" className="size-2 shrink-0 rounded-full bg-primary" aria-label="Belum dibaca" />}
+            <h3 className="min-w-0 break-words text-sm font-bold text-on-surface" data-no-i18n="true">{item.title}</h3>
             {item.priority === 'important' && <StatusBadge status="important" label="Penting" />}
             <span className="rounded-md bg-surface-low px-2 py-0.5 text-[10.5px] font-semibold text-muted dark:bg-[#242424] dark:text-[#b8b8b8]">
               {CATEGORY_NAME[item.category] || item.category}
@@ -56,10 +64,10 @@ export default function NotificationCard({ item, isExpanded, onToggleExpand, onM
 
           <p className="mt-0.5 font-mono text-[11.5px] text-muted">
             Dari {item.sender_name || 'Sistem'} ·{' '}
-            {new Date(item.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
+            {formatNotificationDate(item.created_at)}
           </p>
 
-          {!isExpanded && snippet && <p className="mt-1 line-clamp-1 text-xs text-on-surface-variant/85">{snippet}</p>}
+          {!isExpanded && snippet && <p className="mt-1 line-clamp-1 text-xs text-on-surface-variant/85" data-no-i18n="true">{snippet}</p>}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 self-center" data-dls-action-ignore="true">

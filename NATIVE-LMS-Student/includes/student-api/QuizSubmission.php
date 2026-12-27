@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 // Validates and persists an uploaded answer file for a file_upload quiz question.
@@ -39,7 +40,9 @@ function saveQuizAnswerUploadedFile(array $fileInfo, int $studentId, int $questi
         throw new RuntimeException('Tipe konten file jawaban tidak cocok dengan ekstensi yang diizinkan.');
     }
     $uploadDir = APP_ROOT . '/public/uploads/quiz-answers';
-    if (!is_dir($uploadDir)) @mkdir($uploadDir, 0775, true);
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0775, true);
+    }
     $storedName = sprintf('qa_%d_%d_%s.%s', $studentId, $questionId, bin2hex(random_bytes(8)), $ext);
     $destPath = $uploadDir . '/' . $storedName;
     if (!move_uploaded_file((string) $fileInfo['tmp_name'], $destPath)) {
@@ -54,7 +57,9 @@ function saveQuizAnswerUploadedFile(array $fileInfo, int $studentId, int $questi
 // Pure multiple-choice quizzes auto-release scores; essays/file uploads wait for manual grading.
 function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $answers, ?int $quizId = null, array $uploadedFiles = [], bool $allowPartial = false): array
 {
-    if ($studentId < 1) throw new RuntimeException('Sesi Student tidak valid. Silakan masuk kembali.');
+    if ($studentId < 1) {
+        throw new RuntimeException('Sesi Student tidak valid. Silakan masuk kembali.');
+    }
     $connection = db();
     $connection->beginTransaction();
     $savedFilePaths = [];
@@ -69,7 +74,9 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
             AND enrollment.enrollment_status IN ('active','completed')
           WHERE {$whereQuiz} LIMIT 1");
         $qParams = ['student_id' => $studentId, 'course_code' => $courseCode];
-        if ($quizId !== null && $quizId > 0) $qParams['quiz_id'] = $quizId;
+        if ($quizId !== null && $quizId > 0) {
+            $qParams['quiz_id'] = $quizId;
+        }
         $quizQuery->execute($qParams);
         $quiz = $quizQuery->fetch();
         $isSessionQuiz = $quiz && (((int) ($quiz['session_id'] ?? 0)) > 0 || ($quiz['quiz_type'] ?? '') === 'module_quiz');
@@ -79,7 +86,9 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
 
         $attemptQuery = $connection->prepare('SELECT attempt_id FROM course_quiz_attempts WHERE quiz_id=:quiz_id AND student_id=:student_id LIMIT 1');
         $attemptQuery->execute(['quiz_id' => $quiz['quiz_id'], 'student_id' => $studentId]);
-        if ($attemptQuery->fetch()) throw new RuntimeException('Quiz ini sudah pernah Anda kerjakan. Percobaan ulang tidak tersedia.');
+        if ($attemptQuery->fetch()) {
+            throw new RuntimeException('Quiz ini sudah pernah Anda kerjakan. Percobaan ulang tidak tersedia.');
+        }
 
         if (!$isSessionQuiz) {
             $materialQuery = $connection->prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
@@ -96,7 +105,9 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
         $questionQuery = $connection->prepare('SELECT question_id,question_type,options,correct_option,points FROM course_quiz_questions WHERE quiz_id=:quiz_id ORDER BY sort_order,question_id');
         $questionQuery->execute(['quiz_id' => $quiz['quiz_id']]);
         $questions = $questionQuery->fetchAll();
-        if (!$questions) throw new RuntimeException('Quiz belum memiliki pertanyaan.');
+        if (!$questions) {
+            throw new RuntimeException('Quiz belum memiliki pertanyaan.');
+        }
 
         $answerSnapshot = [];
         $initialQuestionScores = [];
@@ -108,14 +119,18 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
         foreach ($questions as $question) {
             $questionId = (string) $question['question_id'];
             $qType = strtolower(trim((string) ($question['question_type'] ?: 'pg')));
-            if ($qType === 'multiple_choice' || $qType === 'pilgan') $qType = 'pg';
+            if ($qType === 'multiple_choice' || $qType === 'pilgan') {
+                $qType = 'pg';
+            }
             $points = (float) ($question['points'] ?? 10);
             $totalPoints += $points;
 
             if ($qType === 'pg') {
                 $hasAnswer = array_key_exists($questionId, $answers) && is_string($answers[$questionId]) && ctype_digit($answers[$questionId]);
                 if (!$hasAnswer) {
-                    if (!$allowPartial) throw new RuntimeException('Jawab semua pertanyaan pilihan ganda sebelum mengirim.');
+                    if (!$allowPartial) {
+                        throw new RuntimeException('Jawab semua pertanyaan pilihan ganda sebelum mengirim.');
+                    }
                     $answerSnapshot[$questionId] = ['type' => 'pg', 'value' => null];
                     $initialQuestionScores[$questionId] = 0;
                     continue;
@@ -123,7 +138,9 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
                 $options = is_array($question['options']) ? $question['options'] : json_decode((string) $question['options'], true);
                 $selectedIndex = (int) $answers[$questionId];
                 if (!is_array($options) || !array_key_exists($selectedIndex, $options)) {
-                    if (!$allowPartial) throw new RuntimeException('Pilih salah satu opsi untuk setiap pertanyaan pilihan ganda.');
+                    if (!$allowPartial) {
+                        throw new RuntimeException('Pilih salah satu opsi untuk setiap pertanyaan pilihan ganda.');
+                    }
                     $answerSnapshot[$questionId] = ['type' => 'pg', 'value' => null];
                     $initialQuestionScores[$questionId] = 0;
                     continue;
@@ -139,15 +156,21 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
             } elseif ($qType === 'essay') {
                 $hasManualQuestions = true;
                 $textAnswer = trim((string) ($answers[$questionId] ?? ''));
-                if ($textAnswer === '' && !$allowPartial) throw new RuntimeException('Isi semua pertanyaan essay sebelum mengirim.');
-                if (mb_strlen($textAnswer) > 10000) throw new RuntimeException('Jawaban essay terlalu panjang (maksimal 10.000 karakter).');
+                if ($textAnswer === '' && !$allowPartial) {
+                    throw new RuntimeException('Isi semua pertanyaan essay sebelum mengirim.');
+                }
+                if (mb_strlen($textAnswer) > 10000) {
+                    throw new RuntimeException('Jawaban essay terlalu panjang (maksimal 10.000 karakter).');
+                }
                 $answerSnapshot[$questionId] = ['type' => 'essay', 'text' => $textAnswer];
                 $initialQuestionScores[$questionId] = null;
             } elseif ($qType === 'file_upload') {
                 $hasManualQuestions = true;
                 $fileInfo = $uploadedFiles[$questionId] ?? null;
                 if (!$fileInfo || (int) ($fileInfo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-                    if (!$allowPartial) throw new RuntimeException('Unggah file jawaban untuk setiap soal bertipe Upload File.');
+                    if (!$allowPartial) {
+                        throw new RuntimeException('Unggah file jawaban untuk setiap soal bertipe Upload File.');
+                    }
                     $answerSnapshot[$questionId] = ['type' => 'file_upload', 'file_path' => null, 'original_name' => null, 'mime_type' => null, 'size' => 0];
                     $initialQuestionScores[$questionId] = null;
                     continue;
@@ -164,8 +187,8 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
 
         $score = $totalPoints > 0 ? min(100.0, max(0.0, round(($earnedPoints / $totalPoints) * 100, 2))) : 0.0;
         $scoreReleased = !$hasManualQuestions ? 1 : 0;
-        $connection->prepare("INSERT INTO course_quiz_attempts(quiz_id,student_id,score,score_released,released_at,correct_count,total_questions,is_auto_submit,violation_count,answers,question_scores,submitted_at)
-          VALUES(:quiz_id,:student_id,:score,:score_released,IF(:released_flag=1, UTC_TIMESTAMP(), NULL),:correct_count,:total_questions,:is_auto_submit,:violation_count,:answers,:question_scores,UTC_TIMESTAMP())")
+        $connection->prepare('INSERT INTO course_quiz_attempts(quiz_id,student_id,score,score_released,released_at,correct_count,total_questions,is_auto_submit,violation_count,answers,question_scores,submitted_at)
+          VALUES(:quiz_id,:student_id,:score,:score_released,IF(:released_flag=1, UTC_TIMESTAMP(), NULL),:correct_count,:total_questions,:is_auto_submit,:violation_count,:answers,:question_scores,UTC_TIMESTAMP())')
             ->execute([
                 'quiz_id' => $quiz['quiz_id'], 'student_id' => $studentId, 'score' => $score,
                 'score_released' => $scoreReleased, 'released_flag' => $scoreReleased,
@@ -191,12 +214,15 @@ function apiSubmitStudentCourseQuiz(string $courseCode, int $studentId, array $a
             'total_questions' => count($questions),
         ];
     } catch (Throwable $error) {
-        if ($connection->inTransaction()) $connection->rollBack();
-        foreach ($savedFilePaths as $fp) @unlink($fp);
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
+        foreach ($savedFilePaths as $fp) {
+            @unlink($fp);
+        }
         if ($error instanceof PDOException && (string) ($error->errorInfo[1] ?? '') === '1062') {
             throw new RuntimeException('Quiz ini sudah pernah Anda kerjakan. Percobaan ulang tidak tersedia.', 0, $error);
         }
         throw $error;
     }
 }
-

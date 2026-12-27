@@ -2,7 +2,7 @@
 /**
  * Panel Kanan Modern LMS (Profil, Mini Kalender, Jadwal Belajar, Pengingat).
  * Ditampilkan otomatis pada desktop lebar (xl+) di semua halaman menu utama.
- 
+
  * @var string $student_name
  * @var string $student_npk
  * @var mixed $profile
@@ -23,7 +23,7 @@ if ($rpInitials === '') {
     $rpInitials = 'DS';
 }
 
-// Ambil maksimal 2 course aktif/tersedia untuk ringkasan Jadwal Belajar
+// Fetch up to 2 active/available courses for the Learning Schedule summary.
 $rpCourses = [];
 $rpSourceCourses = (isset($courses) && is_array($courses) && !empty($courses))
     ? $courses
@@ -54,15 +54,18 @@ foreach ($rpSourceCourses as $item) {
     <!-- Centered Avatar & Identity -->
     <div class="flex flex-col items-center text-center">
         <a href="?route=/student/profil" class="group relative mb-3 block">
-            <?php if ($rpPhoto !== ''): ?>
+            <?php if ($rpPhoto !== '') : ?>
             <img src="<?= htmlspecialchars($rpPhoto, ENT_QUOTES, 'UTF-8') ?>"
                  alt="<?= htmlspecialchars($rpName, ENT_QUOTES, 'UTF-8') ?>"
+                 width="80"
+                 height="80"
+                 decoding="async"
                  class="size-20 rounded-full object-cover ring-4 ring-[#fff1f2] transition group-hover:ring-red-200"
                  onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
             <div class="hidden size-20 items-center justify-center rounded-full bg-linear-to-br from-[#EF4444] to-[#b9141b] text-xl font-bold text-white ring-4 ring-[#fff1f2]">
                 <?= htmlspecialchars($rpInitials, ENT_QUOTES, 'UTF-8') ?>
             </div>
-            <?php else: ?>
+            <?php else : ?>
             <div class="flex size-20 items-center justify-center rounded-full bg-linear-to-br from-[#EF4444] to-[#b9141b] text-xl font-bold text-white ring-4 ring-[#fff1f2] shadow-sm transition group-hover:scale-[1.02]">
                 <?= htmlspecialchars($rpInitials, ENT_QUOTES, 'UTF-8') ?>
             </div>
@@ -93,9 +96,9 @@ foreach ($rpSourceCourses as $item) {
             <h3 class="text-[14.5px] font-bold text-[#181824] dark:text-white">Jadwal Belajar</h3>
             <a href="?route=/student/courses" class="text-[11.5px] font-semibold text-[#64748B] hover:text-[#d71920]">Lihat semua</a>
         </div>
-        <?php if (!empty($rpCourses)): ?>
-            <?php foreach ($rpCourses as $idx => $rc): ?>
-            <?php $rcPublicId = function_exists('publicCourseId') ? publicCourseId((string) ($rc['id'] ?? '')) : (string) ($rc['id'] ?? ''); ?>
+        <?php if (!empty($rpCourses)) : ?>
+            <?php foreach ($rpCourses as $idx => $rc) : ?>
+                <?php $rcPublicId = function_exists('publicCourseId') ? publicCourseId((string) ($rc['id'] ?? '')) : (string) ($rc['id'] ?? ''); ?>
             <a href="?route=/student/course/detail&id=<?= htmlspecialchars(urlencode($rcPublicId), ENT_QUOTES, 'UTF-8') ?>"
                class="dls-schedule-card <?= $idx % 2 === 1 ? 'is-neutral' : '' ?>">
                 <div class="shrink-0 text-center min-w-[44px]">
@@ -109,7 +112,7 @@ foreach ($rpSourceCourses as $item) {
                 </div>
             </a>
             <?php endforeach; ?>
-        <?php else: ?>
+        <?php else : ?>
             <a href="?route=/student/courses" class="dls-schedule-card">
                 <div class="shrink-0 text-center min-w-[44px]">
                     <span class="material-symbols-outlined text-[20px] text-[#d71920]">menu_book</span>

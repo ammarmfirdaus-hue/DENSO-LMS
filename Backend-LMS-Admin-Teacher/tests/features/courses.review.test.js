@@ -40,7 +40,8 @@ async function withRouter(mountPath, router, tokenPayload, fn) {
   }
 }
 
-test('courses review, queries, and session limit routes execute edge cases cleanly', async () => {
+// Verifies courses review, queries, and edge cases.
+test('courses review, queries, and edge cases', async () => {
   const origReq = pool.request;
   const origValidate = reviewMail.validateEmailDeliverability;
   const origSendInvite = reviewMail.sendReviewInvitation;

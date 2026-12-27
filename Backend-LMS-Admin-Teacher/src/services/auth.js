@@ -1,8 +1,9 @@
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { sql, pool } = require('../config/database');
 const env = require('../config/env');
 const { authenticateStudent } = require('./student-auth');
+const { comparePassword } = require('./bcrypt-pool');
 
 // Keep the password verification cost similar for unknown and known accounts.
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync('DLS-invalid-account-password', 12);
@@ -14,11 +15,11 @@ async function login(npk, password, options = {}) {
             FROM dbo.employee_accounts WHERE (employee_npk = @identifier OR email = @identifier) AND status = 'active'`);
   let user = result.recordset[0];
   if (user) {
-    if (!(await bcrypt.compare(password, user.password_hash))) return null;
+    if (!(await comparePassword(password, user.password_hash))) return null;
   } else {
     user = await authenticateStudent(npk, password);
     if (!user) {
-      if (env.STUDENT_AUTH_ENABLED !== 'true') await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+      if (env.STUDENT_AUTH_ENABLED !== 'true') await comparePassword(password, DUMMY_PASSWORD_HASH);
       return null;
     }
   }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLocation, useOutletContext } from 'react-router-dom';
 import { Building2, Download, GraduationCap, ShieldCheck, Trash2, UserPlus, Users, UserX } from 'lucide-react';
 import { api } from '../../api/client';
@@ -38,6 +38,7 @@ export default function UsersPage() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [roleFilter, setRoleFilter] = useQueryParamState('role', 'all');
   const [statusFilter, setStatusFilter] = useQueryParamState('status', 'all');
   const [error, setError] = useState('');
@@ -115,7 +116,7 @@ export default function UsersPage() {
   const activeReviewers = useMemo(() => users.filter((u) => u.role === 'reviewer' && u.status === 'active'), [users]);
 
   const filteredUsers = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
+    const keyword = deferredSearch.trim().toLowerCase();
     return (users || []).filter((u) => {
       if (!u) return false;
       const matchRole = roleFilter === 'all' || u.role === roleFilter;
@@ -123,7 +124,7 @@ export default function UsersPage() {
       const term = `${u.fullname || ''} ${u.employee_npk || ''} ${u.email || ''} ${u.department || ''} ${u.position || ''} ${u.role || ''} ${u.phone_number || ''}`.toLowerCase();
       return matchRole && matchStatus && (!keyword || term.includes(keyword));
     });
-  }, [users, roleFilter, statusFilter, search]);
+  }, [users, roleFilter, statusFilter, deferredSearch]);
 
   const page = usePagination(filteredUsers, 15);
   const eligibleUsers = useMemo(
@@ -266,7 +267,7 @@ export default function UsersPage() {
           )}
         </div>
 
-        <DataTable columns={columns} loading={loading || page.listLoading} empty={!page.pagedItems.length} emptyMessage="Tidak ada data akun pengguna yang cocok dengan kriteria filter.">
+        <DataTable columns={columns} loading={loading || page.listLoading} empty={!page.pagedItems.length} emptyMessage="Tidak ada data akun pengguna yang cocok dengan kriteria filter." className="min-h-[520px]">
           {page.pagedItems.map((user) => (
             <UserTableRow
               key={user.employee_npk}

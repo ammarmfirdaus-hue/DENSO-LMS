@@ -12,7 +12,8 @@ $isRejected = $accessStatus === 'rejected';
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <?php $page_title = 'Akses Course - DENSO LMS'; include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
+    <?php $page_title = 'Akses Course - DENSO LMS';
+    include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
 </head>
 <body class="dls-app-shell min-h-screen bg-surface font-body-md text-on-surface antialiased">
     <?php
@@ -34,20 +35,22 @@ $isRejected = $accessStatus === 'rejected';
                     <span class="fd-mono inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-white/85">Kode: <?= e((string) ($course['id'] ?? '')) ?></span>
                 </div>
                 <div class="mt-[18px] flex flex-col gap-[12px] sm:flex-row sm:items-start">
-                    <?php if (!empty($course['thumbnail'])): ?>
+                    <?php if (!empty($course['thumbnail'])) : ?>
                     <img data-src="<?= e((string) $course['thumbnail']) ?>" alt="<?= e((string) ($course['title'] ?? 'Course')) ?>" decoding="async" data-fallback-next="1" data-fallback-display="flex" class="dls-lazy-img h-24 w-full shrink-0 rounded-[10px] border border-white/15 object-cover sm:h-24 sm:w-40">
                     <span class="fd-cover-icon-badge shrink-0" style="display:none">
                         <span class="material-symbols-outlined" style="font-size:28px; font-variation-settings:'FILL' 1;"><?= e((string) ($course['thumbnail_icon'] ?? 'school')) ?></span>
                     </span>
-                    <?php else: ?>
+                    <?php else : ?>
                     <span class="fd-cover-icon-badge shrink-0">
                         <span class="material-symbols-outlined" style="font-size:28px; font-variation-settings:'FILL' 1;"><?= e((string) ($course['thumbnail_icon'] ?? 'school')) ?></span>
                     </span>
                     <?php endif; ?>
                     <div class="min-w-0 flex-1">
                         <p class="inline-block rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/80"><?= e((string) ($course['category'] ?? 'Course')) ?> · Akses Course</p>
-                        <h1 class="fd-h1 mt-[8px] text-[24px] font-bold leading-[30px] text-white sm:text-[28px] sm:leading-[34px]"><?= e((string) ($course['title'] ?? 'Course')) ?></h1>
-                        <?php if (!empty($course['description'])): ?><p class="mt-[8px] max-w-none whitespace-pre-wrap text-[14px] leading-[22px] text-white/80"><?= e((string) $course['description']) ?></p><?php endif; ?>
+                        <h1 class="fd-h1 mt-[8px] text-[24px] font-bold leading-[30px] text-white sm:text-[28px] sm:leading-[34px]" data-no-i18n="true"><?= e((string) ($course['title'] ?? 'Course')) ?></h1>
+                        <?php if (!empty($course['description'])) :
+                            ?><p class="mt-[8px] max-w-none whitespace-pre-wrap text-[14px] leading-[22px] text-white/80" data-no-i18n="true"><?= e((string) $course['description']) ?></p><?php
+                        endif; ?>
                     </div>
                 </div>
             </div>
@@ -76,22 +79,32 @@ $isRejected = $accessStatus === 'rejected';
                 </div>
             </div>
             <div class="space-y-[18px] p-[18px] sm:p-[24px]">
-                <?php if ($request_error !== ''): ?><p role="alert" class="rounded-[12px] bg-[#FEE2E2] p-[12px] text-[14px] font-medium text-[#EF4444]"><?= e($request_error) ?></p><?php endif; ?>
-                <?php if ($isPending): ?>
+                <?php if ($request_error !== '') :
+                    ?><p role="alert" class="rounded-[12px] bg-[#FEE2E2] p-[12px] text-[14px] font-medium text-[#EF4444]"><?= e($request_error) ?></p><?php
+                endif; ?>
+                <?php if ($isPending) : ?>
                     <div class="dls-access-status-note dls-access-status-pending rounded-[12px] bg-[#FEF3C7] p-[18px] text-[14px] leading-[22px] text-[#92400E]">
-                        <?php if (($course['request_type'] ?? '') === 'teacher_recommendation'): ?>Teacher Anda telah merekomendasikan course ini. Materi baru terbuka setelah Admin menyetujui permintaan tersebut.<?php else: ?>Permintaan Anda sudah tercatat. Materi akan terbuka setelah Admin memberi persetujuan.<?php endif; ?>
-                        <?php if (!empty($course['request_note'])): ?><p class="mt-[12px] border-t border-[#FDE68A] pt-[12px]"><strong>Catatan:</strong> <?= e((string) $course['request_note']) ?></p><?php endif; ?>
+                        <?php if (($course['request_type'] ?? '') === 'teacher_recommendation') :
+                            ?>Teacher Anda telah merekomendasikan course ini. Materi baru terbuka setelah Admin menyetujui permintaan tersebut.<?php
+                        else :
+                            ?>Permintaan Anda sudah tercatat. Materi akan terbuka setelah Admin memberi persetujuan.<?php
+                        endif; ?>
+                        <?php if (!empty($course['request_note'])) :
+                            ?><p class="mt-[12px] border-t border-[#FDE68A] pt-[12px]"><strong>Catatan:</strong> <?= e((string) $course['request_note']) ?></p><?php
+                        endif; ?>
                     </div>
-                <?php elseif ($isRejected): ?>
+                <?php elseif ($isRejected) : ?>
                     <div class="dls-access-status-note dls-access-status-rejected rounded-[12px] bg-[#FEE2E2] p-[18px] text-[14px] leading-[22px] text-[#b9141b]">
                         <p>Permintaan akses sebelumnya ditolak Admin. Anda dapat mengirim permintaan baru setelah membaca alasannya.</p>
-                        <?php if (!empty($course['decision_note'])): ?><p class="mt-[12px] border-t border-[#FECACA] pt-[12px]"><strong>Alasan:</strong> <?= e((string) $course['decision_note']) ?></p><?php endif; ?>
+                        <?php if (!empty($course['decision_note'])) :
+                            ?><p class="mt-[12px] border-t border-[#FECACA] pt-[12px]"><strong>Alasan:</strong> <?= e((string) $course['decision_note']) ?></p><?php
+                        endif; ?>
                     </div>
-                <?php else: ?>
+                <?php else : ?>
                     <div class="dls-access-status-note dls-access-status-information rounded-[12px] bg-[#DBEAFE] p-[18px] text-[14px] leading-[22px] text-[#1E40AF]">Course ini hanya dapat dipelajari setelah Admin menyetujui akses. Anda dapat meminta akses di bawah ini.</div>
                 <?php endif; ?>
 
-                <?php if (!$isPending): ?>
+                <?php if (!$isPending) : ?>
                 <form method="post" action="?route=/student/course/detail&amp;id=<?= rawurlencode((string) ($course['public_id'] ?? publicCourseId($course['id'] ?? ''))) ?>" class="space-y-[12px]">
                     <input type="hidden" name="_csrf" value="<?= e($csrf_token) ?>">
                     <div>
@@ -108,7 +121,8 @@ $isRejected = $accessStatus === 'rejected';
         </article>
       </div>
     </main>
-    <?php $active_tab = 'course'; include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
+    <?php $active_tab = 'course';
+    include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
     <script>
         (() => {
             const note = document.getElementById('access-request-note');
@@ -124,11 +138,11 @@ $isRejected = $accessStatus === 'rejected';
                 else window.addEventListener('DLSReady', () => fn(window.DLS), { once: true });
             };
 
-            <?php if ($request_error !== ''): ?>
+            <?php if ($request_error !== '') : ?>
             onDls((DLS) => {
                 DLS.error('Permintaan Akses Gagal', <?= json_encode($request_error, JSON_UNESCAPED_UNICODE) ?>);
             });
-            <?php elseif (($_GET['requested'] ?? '') === '1'): ?>
+            <?php elseif (($_GET['requested'] ?? '') === '1') : ?>
             onDls((DLS) => {
                 DLS.success('Permintaan Akses Terkirim', 'Permintaan Anda sudah tercatat dan menunggu persetujuan Admin LMS.');
                 try {

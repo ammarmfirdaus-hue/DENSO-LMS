@@ -13,6 +13,16 @@ import { sanitizeHtml } from '../../../utils/sanitizeHtml';
 import Button from '../../../components/Button';
 import { TYPE_ICON, youtubeEmbed } from './utils';
 
+// Link materials only open http(s) URLs; javascript:/data: schemes are rejected.
+function isSafeLinkUrl(value) {
+  try {
+    const parsed = new URL(String(value || ''), 'http://localhost');
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 // Reorderable session material row supporting drag-and-drop, arrow buttons, preview, edit, and delete.
 export default function MaterialRow({
   material,
@@ -32,7 +42,7 @@ export default function MaterialRow({
   const video = material.material_type === 'video' ? youtubeEmbed(material.content) : null;
   const url = material.fileUrl
     ? `${API_BASE}${material.fileUrl}`
-    : material.material_type === 'link'
+    : material.material_type === 'link' && isSafeLinkUrl(material.content)
       ? material.content
       : '';
   const IconComp = TYPE_ICON[material.material_type] || FileText;

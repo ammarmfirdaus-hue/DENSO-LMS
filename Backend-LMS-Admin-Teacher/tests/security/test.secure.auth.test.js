@@ -1,14 +1,17 @@
+// Security tests: JWT authentication boundary — only correctly signed tokens pass; invalid credentials yield 401.
 const assert = require('node:assert/strict');
-const { test, afterAll, beforeAll } = require('@jest/globals');
+const { test } = require('@jest/globals');
 const jwt = require('jsonwebtoken');
 const { invokeMiddleware } = require('../helpers/security-test-helpers');
 const env = require('../../src/config/env');
 const { authenticate } = require('../../src/middleware/auth');
 
+// Builds a minimal request exposing the given token via the Authorization header.
 function bearer(token) {
   return { get: name => name.toLowerCase() === 'authorization' ? `Bearer ${token}` : '' };
 }
 
+// Signs a token with the configured secret, issuer, audience, and HS256 algorithm.
 function signedToken(overrides = {}, options = {}) {
   return jwt.sign({ sub: 'employee-17', role: 'admin', ...overrides }, env.JWT_SECRET, {
     algorithm: 'HS256', issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE,
@@ -16,6 +19,7 @@ function signedToken(overrides = {}, options = {}) {
   });
 }
 
+// A request with no Authorization header never reaches the handler and gets 401 UNAUTHENTICATED.
 test('protected API rejects requests without credentials', () => {
   const { res, nextCalled } = invokeMiddleware(authenticate, { get: () => '' });
   assert.equal(nextCalled, false);
@@ -23,6 +27,7 @@ test('protected API rejects requests without credentials', () => {
   assert.equal(res.body.error.code, 'UNAUTHENTICATED');
 });
 
+// A token signed with the configured secret/issuer/audience passes and exposes its claims on req.user.
 test('accepts a correctly signed token and attaches its claims', () => {
   const req = bearer(signedToken());
   const { res, nextCalled } = invokeMiddleware(authenticate, req);
@@ -31,7 +36,8 @@ test('accepts a correctly signed token and attaches its claims', () => {
   assert.equal(res.statusCode, 200);
 });
 
-test('rejects tampered, expired, incorrectly scoped, and weak-algorithm tokens', async () => {
+// Each broken token variant (tampered claims, expired, wrong issuer/audience/signature, non-HS256, malformed) is rejected with 401 INVALID_TOKEN.
+test('rejects tampered, expired, and edge cases', async () => {
   const valid = signedToken();
   const [header, payload, signature] = valid.split('.');
   const tampered = `${header}.${Buffer.from(JSON.stringify({ sub: 'attacker', role: 'admin' })).toString('base64url')}.${signature}`;
@@ -55,7 +61,8 @@ test('rejects tampered, expired, incorrectly scoped, and weak-algorithm tokens',
   }
 });
 
-test('invalid encoded SSO cookie is rejected without crashing the request', () => {
+// A malformed percent-encoded SSO cookie yields 401 instead of an unhandled decode crash.
+test('invalid encoded SSO cookie is rejected without crashing', () => {
   const req = { get: name => name.toLowerCase() === 'cookie' ? 'dls_sso=%E0%A4%A' : '' };
   const { res, nextCalled } = invokeMiddleware(authenticate, req);
   assert.equal(nextCalled, false);

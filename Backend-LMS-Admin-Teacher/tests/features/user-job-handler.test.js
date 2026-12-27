@@ -1,3 +1,5 @@
+// Unit tests for the user job handler: FK-history delete fallback and password email flows for employees and students.
+
 const assert = require('node:assert/strict');
 const { test } = require('@jest/globals');
 const bcrypt = require('bcryptjs');
@@ -73,7 +75,8 @@ registerUserJobHandler((type, handler) => {
   handleUserJob = handler;
 });
 
-test('delete of an employee account with FK history falls back to deactivation and succeeds', async () => {
+// Employee delete hits FK 547, falls back to deactivation, commits, and returns a success message mentioning history retention.
+test('delete of an employee account with FK history falls back', async () => {
   Object.keys(mockState.calls).forEach(key => { mockState.calls[key] = 0; });
 
   const result = await handleUserJob({ action: 'delete', npk: 'DLS-QA-TEACHER', role: 'teacher' }, { ownerNpk: 'DLS-QA-ADMIN' });
@@ -85,7 +88,8 @@ test('delete of an employee account with FK history falls back to deactivation a
   assert.match(result, /dinonaktifkan dan riwayat tetap tersimpan/);
 });
 
-test('delete of a Student account with course history falls back to deactivation and succeeds', async () => {
+// Student delete with USER_HAS_HISTORY deactivates instead and reports the fallback in the result message.
+test('delete of a Student account with course history falls back', async () => {
   let deactivationCount = 0;
   mockState.studentDelete = async () => { throw Object.assign(new Error('student account has history'), { code: 'USER_HAS_HISTORY' }); };
   mockState.studentDeactivate = async (npk) => { assert.equal(npk, 'DLS-QA-STUDENT'); deactivationCount += 1; return true; };
@@ -100,7 +104,8 @@ test('delete of a Student account with course history falls back to deactivation
   }
 });
 
-test('emailing employee account saves the new password hash and sends the actual password', async () => {
+// Employee password email stores a bcrypt hash in the DB and sends the plaintext password to the account email.
+test('emailing employee account saves the new password hash and sends', async () => {
   mockState.employeePasswordHash = '';
   mockState.sentCredentials.length = 0;
   const password = 'Temporary-Access-123!';
@@ -114,7 +119,8 @@ test('emailing employee account saves the new password hash and sends the actual
   assert.match(result, /kata sandi baru terkirim ke email/);
 });
 
-test('emailing Student account updates its hash and sends the actual password', async () => {
+// Student password email updates the hash via the student-auth service and sends credentials mail.
+test('emailing Student account updates its hash and sends the actual', async () => {
   mockState.studentState = { fullname: 'QA Student', email: 'student@example.test', role: 'student', status: 'active', hasPassword: true };
   let update = null;
   mockState.studentAccountUpdate = async (npk, data) => { update = { npk, ...data }; return true; };

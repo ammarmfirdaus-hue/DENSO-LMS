@@ -69,10 +69,12 @@
 
           const top = U.make('div', 'flex flex-wrap items-center justify-between gap-2');
           const left = U.make('div', 'flex min-w-0 items-center gap-2.5');
-          left.append(U.authorAvatar(author, thread.author_role));
+          left.append(U.authorAvatar(author, thread.author_role, thread.author_avatar, ctx.apiBase));
           const meta = U.make('div', 'min-w-0');
           const nameRow = U.make('div', 'flex flex-wrap items-center gap-1.5');
-          nameRow.append(U.make('span', 'text-xs font-bold text-slate-900 dark:text-white', author), U.roleBadge(thread.author_role));
+          const authorNameEl = U.make('span', 'text-xs font-bold text-slate-900 dark:text-white', author);
+          if (thread.author_name || thread.author_npk) authorNameEl.setAttribute('data-no-i18n', 'true');
+          nameRow.append(authorNameEl, U.roleBadge(thread.author_role));
           meta.append(nameRow, U.make('time', 'block text-[11px] text-slate-400', U.dateText(thread.created_at)));
           left.append(meta);
           top.append(left);
@@ -87,11 +89,14 @@
           const titleLink = document.createElement('a');
           titleLink.href = href;
           titleLink.className = 'mt-3 block text-[15.5px] font-bold leading-snug text-slate-900 transition group-hover:text-[#DC2626] dark:text-white';
+          if (thread.title) titleLink.setAttribute('data-no-i18n', 'true');
           titleLink.textContent = thread.title || 'Diskusi';
           card.append(titleLink);
 
           if (thread.body) {
-            card.append(U.make('p', 'mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300', thread.body));
+            const bodyPreviewEl = U.make('p', 'mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300', thread.body);
+            bodyPreviewEl.setAttribute('data-no-i18n', 'true');
+            card.append(bodyPreviewEl);
           }
 
           const footer = U.make('div', 'mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-3 dark:border-slate-800');

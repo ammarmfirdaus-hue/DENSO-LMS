@@ -1,4 +1,5 @@
 <?php
+
 // Manages the student profile hub, editable employee detail form, notification settings, and help center.
 class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
 {
@@ -131,12 +132,12 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
         $orgPositions = [];
         try {
             $pdo = db();
-            $orgDepartments = $pdo->query("SELECT department_id, name FROM departments WHERE is_active = 1 ORDER BY name ASC")->fetchAll() ?: [];
-            $orgPositions = $pdo->query("SELECT p.position_id, p.department_id, d.name AS department_name, p.name
+            $orgDepartments = $pdo->query('SELECT department_id, name FROM departments WHERE is_active = 1 ORDER BY name ASC')->fetchAll() ?: [];
+            $orgPositions = $pdo->query('SELECT p.position_id, p.department_id, d.name AS department_name, p.name
                 FROM positions p
                 LEFT JOIN departments d ON d.department_id = p.department_id
                 WHERE p.is_active = 1 AND (p.department_id IS NULL OR d.is_active = 1)
-                ORDER BY p.name ASC")->fetchAll() ?: [];
+                ORDER BY p.name ASC')->fetchAll() ?: [];
         } catch (Throwable $e) {
             error_log('Org units query failed: ' . $e->getMessage());
         }

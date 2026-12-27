@@ -1,5 +1,5 @@
 <?php
-/** Menerima parameter data dari sistem pengontrol (Controller) untuk rendering visual. 
+/** Menerima parameter data dari sistem pengontrol (Controller) untuk rendering visual.
  * @var mixed $material
  * @var mixed $course
  * @var mixed $qParams
@@ -17,8 +17,12 @@
  */
 $contentBlocks = is_array($material['content_blocks'] ?? null) ? $material['content_blocks'] : [];
 $materialUrl = trim((string) ($material['file_url'] ?? ''));
-if ($materialUrl === '') $materialUrl = trim((string) ($material['file_path'] ?? ''));
-if ($materialUrl === '') $materialUrl = trim((string) ($material['url'] ?? ''));
+if ($materialUrl === '') {
+    $materialUrl = trim((string) ($material['file_path'] ?? ''));
+}
+if ($materialUrl === '') {
+    $materialUrl = trim((string) ($material['url'] ?? ''));
+}
 $materialFilename = (string) ($material['filename'] ?? '');
 $declaredMaterialType = strtolower((string) ($material['type'] ?? 'text'));
 
@@ -60,7 +64,7 @@ $isHttpMaterialUrl = is_array($parsedMaterialUrl)
 $isLocalMaterialUrl = str_starts_with($materialUrl, '/')
     && !str_starts_with($materialUrl, '//')
     && !str_contains($materialUrl, '..')
-    && !str_contains($materialUrl, "\\");
+    && !str_contains($materialUrl, '\\');
 if (!$isHttpMaterialUrl && !$isLocalMaterialUrl) {
     $materialUrl = '';
 }
@@ -110,7 +114,9 @@ $formatSeconds = static function (int $seconds): string {
 };
 
 $renderLockedVideoPlayer = static function (string $url, string $title, bool $isEmbed, string $ext = ''): string {
-    if ($url === '') return '';
+    if ($url === '') {
+        return '';
+    }
     if ($isEmbed) {
         $parts = parse_url($url);
         $host = strtolower((string) ($parts['host'] ?? ''));
@@ -248,7 +254,7 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
     $header_title = (string) $material['title'];
     $show_back = true;
     $coursePublicId = $course['public_id'] ?? publicCourseId($course['id'] ?? '');
-    // Tombol panah header dan breadcrumb selalu kembali ke detail kursus.
+// Header arrow and breadcrumb always return to the course detail page.
     $back_url = '?route=/student/course/detail&id=' . urlencode($coursePublicId);
     $notif_count = isset($stats['unread_notifs']) ? $stats['unread_notifs'] : 0;
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
@@ -302,7 +308,7 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                         <div id="curriculumBackdrop" data-open="false" aria-hidden="true"></div>
                     </div>
 
-                    <?php if (!empty($completionError)): ?>
+                    <?php if (!empty($completionError)) : ?>
                     <div role="alert" class="flex items-start gap-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-[13.5px] font-medium text-red-800 dark:text-red-200">
                         <span class="material-symbols-outlined text-[20px] text-red-600 shrink-0">error</span>
                         <span><?= e($completionError) ?></span>
@@ -314,24 +320,24 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                     <!-- Bottom Action Bar (Prev / Timer Status / Complete or Next) -->
                     <div class="sticky bottom-3 mt-1 z-20 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white/95 dark:bg-[#1a1a1a]/95 backdrop-blur-md px-3 py-2.5 sm:px-4 sm:py-3 shadow-sm">
                         <div class="flex items-center justify-between gap-2.5">
-                            <?php if (($isFirstCourseMaterial ?? ($materialIndex === 0)) && !$isCompleted): ?>
+                            <?php if (($isFirstCourseMaterial ?? ($materialIndex === 0)) && !$isCompleted) : ?>
                             <a href="<?= e($prevUrl) ?>" class="inline-flex items-center gap-2 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] px-4 py-2 text-[13px] font-semibold text-[#8f8f8f] opacity-50 pointer-events-none" aria-disabled="true" tabindex="-1">
                                 <span class="material-symbols-outlined text-[18px]">arrow_back</span>
                                 <span class="hidden sm:inline">Sebelumnya</span>
                             </a>
-                            <?php else: ?>
+                            <?php else : ?>
                             <a id="prevLessonLink" href="<?= e($prevUrl) ?>" class="inline-flex items-center gap-2 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-4 py-2 text-[13px] font-semibold text-[#25292e] dark:text-[#ededed] hover:bg-[#f8f7f5] dark:hover:bg-[#2e2e2e] transition">
                                 <span class="material-symbols-outlined text-[18px]">arrow_back</span>
-                                <?php if (($isFirstCourseMaterial ?? ($materialIndex === 0)) && $isCompleted): ?>
+                                <?php if (($isFirstCourseMaterial ?? ($materialIndex === 0)) && $isCompleted) : ?>
                                 <span class="hidden sm:inline">Kembali ke Riwayat</span>
                                 <span class="sm:hidden">Riwayat</span>
-                                <?php else: ?>
+                                <?php else : ?>
                                 <span class="hidden sm:inline">Sebelumnya</span>
                                 <?php endif; ?>
                             </a>
                             <?php endif; ?>
 
-                            <?php if (!empty($isLiveCourse) && !$materialIsCompleted && !$isCompleted): ?>
+                            <?php if (!empty($isLiveCourse) && !$materialIsCompleted && !$isCompleted) : ?>
                             <form id="markCompleteForm" method="post" action="?route=/student/learning&amp;id=<?= rawurlencode((string) $coursePublicId) ?>&amp;session_id=<?= rawurlencode((string) $session['id']) ?>&amp;material_index=<?= (int) $materialIndex ?>">
                                 <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
                                 <button
@@ -344,39 +350,39 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
                                     <span id="markCompleteLabel"><?= $timerAlreadySatisfied ? 'Tandai Selesai' : 'Tunggu (' . $formatSeconds($initialRemainingSeconds) . ')' ?></span>
                                 </button>
                             </form>
-                            <?php else: ?>
-                            <?php
-                            $sessionQuizObj = is_array($session['session_quiz'] ?? null) ? $session['session_quiz'] : null;
-                            $hasPendingModuleQuiz = !empty($isLiveCourse)
+                            <?php else : ?>
+                                <?php
+                                $sessionQuizObj = is_array($session['session_quiz'] ?? null) ? $session['session_quiz'] : null;
+                                $hasPendingModuleQuiz = !empty($isLiveCourse)
                                 && ($isLastCourseMaterial || !empty($isNextDifferentModule))
                                 && $sessionQuizObj
                                 && (int) ($sessionQuizObj['question_count'] ?? 0) > 0
                                 && ($sessionQuizObj['status'] ?? '') !== 'selesai'
                                 && (int) ($sessionQuizObj['quiz_id'] ?? 0) > 0;
-                            $evalModalType = (($session['session_category'] ?? '') === 'pretest') ? 'Pretest' : 'Quiz Modul';
-                            $ctaNextUrl = $hasPendingModuleQuiz
+                                $evalModalType = (($session['session_category'] ?? '') === 'pretest') ? 'Pretest' : 'Quiz Modul';
+                                $ctaNextUrl = $hasPendingModuleQuiz
                                 ? ('?route=/student/quiz&id=' . rawurlencode((string) $coursePublicId) . '&type=quiz&quiz_id=' . (int) $sessionQuizObj['quiz_id'])
                                 : $nextUrl;
-                            $evalDataAttrs = $hasPendingModuleQuiz
+                                $evalDataAttrs = $hasPendingModuleQuiz
                                 ? ' data-eval-start-link="true" data-eval-type="' . e($evalModalType) . '" data-max-warnings="' . (int) ($sessionQuizObj['max_tab_violations'] ?? 3) . '"'
                                 : '';
-                            ?>
+                                ?>
                             <a id="nextLessonLink" href="<?= e($ctaNextUrl) ?>"<?= $evalDataAttrs ?> class="dls-solid-red-btn inline-flex items-center gap-2 rounded-full bg-[#d71920] hover:bg-[#b9141b] px-5 py-2.5 text-[13.5px] font-semibold text-white transition shadow-xs">
-                                <?php if ($hasPendingModuleQuiz): ?>
+                                <?php if ($hasPendingModuleQuiz) : ?>
                                 <span>Lanjut ke Quiz Modul</span>
                                 <span class="material-symbols-outlined text-[18px]">quiz</span>
-                                <?php elseif (($isLastCourseMaterial ?? false)): ?>
-                                <?php if ($isCompleted): ?>
+                                <?php elseif (($isLastCourseMaterial ?? false)) : ?>
+                                    <?php if ($isCompleted) : ?>
                                 <span>Kembali ke Riwayat</span>
                                 <span class="material-symbols-outlined text-[18px]">history</span>
-                                <?php else: ?>
+                                    <?php else : ?>
                                 <span>Kembali ke Detail Course</span>
                                 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-                                <?php endif; ?>
-                                <?php elseif (!empty($isNextDifferentModule)): ?>
+                                    <?php endif; ?>
+                                <?php elseif (!empty($isNextDifferentModule)) : ?>
                                 <span>Modul Selanjutnya</span>
                                 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-                                <?php else: ?>
+                                <?php else : ?>
                                 <span>Materi Selanjutnya</span>
                                 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
                                 <?php endif; ?>
@@ -405,14 +411,14 @@ $activeTypeMeta = $typeMetaMap[$materialType] ?? $typeMetaMap['text'];
 
     <?php
     $learningPayload = [
-        'needsTimerGate' => (bool) $needsTimerGate,
-        'requiredSeconds' => (int) $requiredSeconds,
-        'initialReadingSeconds' => (int) $initialReadingSeconds,
-        'csrfToken' => csrfToken(),
-        'coursePublicId' => (string) $coursePublicId,
-        'materialId' => (int) ($material['material_id'] ?? 0),
-        'completionError' => !empty($completionError) ? (string) $completionError : '',
-        'completedToast' => empty($completionError) && (($_GET['completed'] ?? '') === '1'),
+    'needsTimerGate' => (bool) $needsTimerGate,
+    'requiredSeconds' => (int) $requiredSeconds,
+    'initialReadingSeconds' => (int) $initialReadingSeconds,
+    'csrfToken' => csrfToken(),
+    'coursePublicId' => (string) $coursePublicId,
+    'materialId' => (int) ($material['material_id'] ?? 0),
+    'completionError' => !empty($completionError) ? (string) $completionError : '',
+    'completedToast' => empty($completionError) && (($_GET['completed'] ?? '') === '1'),
     ];
     $learningJsUrl = ($base_path ?? '') . 'assets/js/pages/DX_LMS_T_Student_Learning.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/DX_LMS_T_Student_Learning.js');
     $learningVideoJsUrl = ($base_path ?? '') . 'assets/js/pages/DX_LMS_T_Learning_Video.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/DX_LMS_T_Learning_Video.js');

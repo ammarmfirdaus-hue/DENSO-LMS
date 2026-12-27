@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
-describe('notifications-client, support-chat-widget, forum-utils, and student-nilai', () => {
+// Tests for notifications client actions, forum image compression/dropzone, student grades chart, and support chat widget.
+describe('notifications-client, support-chat-widget, and edge cases', () => {
   beforeEach(() => {
     jest.resetModules();
     document.body.innerHTML = '';
@@ -9,7 +10,8 @@ describe('notifications-client, support-chat-widget, forum-utils, and student-ni
     Element.prototype.scrollIntoView = jest.fn();
   });
 
-  test('DX_LMS_M_Notifications_Client covers refresh errors, markRead, delete, clearAll confirm/error, tabs, and pagination', async () => {
+  // Verifies notifications client filtering, search, pagination, and confirmed clear-all API calls.
+  test('DX_LMS_M_Notifications_Client covers refresh errors and edge cases', async () => {
     document.head.innerHTML = '<meta name="dls-api-base" content="http://127.0.0.1:3001/api/v1">';
     document.body.innerHTML = `
       <div id="notificationMessage" hidden></div>
@@ -67,7 +69,8 @@ describe('notifications-client, support-chat-widget, forum-utils, and student-ni
     expect(window.DLS.success).toHaveBeenCalled();
   });
 
-  test('DX_LMS_M_Forum_Utils covers image dropzone drop, animated WebP check, and compressForumImage via formBody', async () => {
+  // Verifies forum image dropzone creation, WebP compression on PNGs, and skipping animated WebP files.
+  test('DX_LMS_M_Forum_Utils covers image dropzone drop and edge cases', async () => {
     require('../../public/assets/js/forum/DX_LMS_M_Forum_Utils.js');
     const api = window.DlsForumUtils;
     expect(api).toBeTruthy();
@@ -117,7 +120,8 @@ describe('notifications-client, support-chat-widget, forum-utils, and student-ni
     }
   });
 
-  test('DX_LMS_T_Student_Nilai initializes filters, pagination, and Chart tooltip callbacks', async () => {
+  // Verifies student grades table search synchronization, pagination controls, and Chart.js tooltip callbacks.
+  test('DX_LMS_T_Student_Nilai initializes filters and edge cases', async () => {
     document.body.innerHTML = `
       <input id="nilaiQuickSearch" />
       <input id="nilaiTableSearch" />
@@ -157,7 +161,8 @@ describe('notifications-client, support-chat-widget, forum-utils, and student-ni
     }
   });
 
-  test('DX_LMS_M_Support_Chat_Widget opens drawer, syncs messages, sends messages, and closes cleanly', async () => {
+  // Verifies support chat drawer opening, initial message hydration, and message submission rendering.
+  test('DX_LMS_M_Support_Chat_Widget opens drawer and edge cases', async () => {
     document.head.innerHTML = '<meta name="dls-api-base" content="http://127.0.0.1:3001/api/v1">';
     document.body.innerHTML = `
       <div id="dlsSupportChatRoot" data-api-base="http://127.0.0.1:3001/api/v1">

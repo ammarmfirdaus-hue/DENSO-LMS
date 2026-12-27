@@ -1,3 +1,4 @@
+// Tests for the course schedule modal, quiz runner controls, and student navigation drawer/sheets.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -29,7 +30,8 @@ function attachDom(dom) {
   return win;
 }
 
-test('DX_LMS_M_Course_Schedule.js covers summary, calendar navigation, tabs, timeline view, and modal close', () => {
+// Verifies schedule summary rendering, month navigation, view switching, tab filtering, and Escape/button modal dismissal.
+test('DX_LMS_M_Course_Schedule.js covers summary and edge cases', () => {
   const now = new Date();
   const iso = (offset) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
@@ -78,7 +80,8 @@ test('DX_LMS_M_Course_Schedule.js covers summary, calendar navigation, tabs, tim
   }
 });
 
-test('DX_LMS_T_Quiz_Runner.js covers question navigator, clear answer, and answer selection state', () => {
+// Verifies quiz question navigator buttons, radio/textarea answer state updates, and answer clearing.
+test('DX_LMS_T_Quiz_Runner.js covers question navigator and edge cases', () => {
   const dom = new JSDOM(`<!doctype html><html><body>
     <script id="dlsQuizConfig" type="application/json">${JSON.stringify({ hasAttempt: false, evalType: 'Post Test' })}</script>
     <form id="quizForm" action="/submit">
@@ -114,7 +117,8 @@ test('DX_LMS_T_Quiz_Runner.js covers question navigator, clear answer, and answe
   }
 });
 
-test('DX_LMS_M_Student_Nav.js covers bottom nav sheet, sidebar drawer, language flags, and responsive reset', () => {
+// Verifies mobile menu drawer, bottom navigation sheet toggles, backdrop dismissal, and desktop resize resets.
+test('DX_LMS_M_Student_Nav.js covers bottom nav sheet and edge cases', () => {
   const dom = new JSDOM(`<!doctype html><html><body>
     <header id="studentTopHeader"></header>
     <button id="mobileMenuBtn"></button><button id="closeSidebarBtn"></button>

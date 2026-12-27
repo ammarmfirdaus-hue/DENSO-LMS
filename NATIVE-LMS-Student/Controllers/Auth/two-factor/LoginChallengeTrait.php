@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 // Login-time 2FA challenge verification handlers (Email OTP & WebAuthn passkey assertion).
@@ -136,7 +137,9 @@ trait TwoFactorLoginChallengeTrait
         foreach ($creds as $c) {
             $item = ['type' => 'public-key', 'id' => (string) $c['credential_id']];
             $transports = array_values(array_filter(array_map('trim', explode(',', (string) ($c['transports'] ?? '')))));
-            if ($transports) $item['transports'] = $transports;
+            if ($transports) {
+                $item['transports'] = $transports;
+            }
             $allowCredentials[] = $item;
         }
 
@@ -226,4 +229,3 @@ trait TwoFactorLoginChallengeTrait
         redirectTo(APP_BASE_PATH . '/?route=/login', 303);
     }
 }
-

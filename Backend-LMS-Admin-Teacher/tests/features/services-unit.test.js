@@ -9,6 +9,7 @@ const {
   emailBatches
 } = require('../../src/services/notification-rules');
 
+// Verifies normalizeApiBase trims trailing slashes and appends /api/v1 once.
 test('normalizeApiBase trims trailing slashes and appends /api/v1 once', () => {
   assert.equal(normalizeApiBase('http://127.0.0.1:3001///'), 'http://127.0.0.1:3001/api/v1');
   assert.equal(normalizeApiBase('https://lms.example.com/api/v1///'), 'https://lms.example.com/api/v1');
@@ -17,7 +18,8 @@ test('normalizeApiBase trims trailing slashes and appends /api/v1 once', () => {
   assert.throws(() => normalizeApiBase('https://lms.example.com?foo=bar'), /query/);
 });
 
-test('notification audience rules isolate teacher scope and deduplicate emails', () => {
+// Verifies notification audience rules isolate teacher scope and deduplicate.
+test('notification audience rules isolate teacher scope and deduplicate', () => {
   assert.equal(canSendToRoles('admin', ['admin', 'teacher', 'student']), true);
   assert.equal(canSendToRoles('teacher', ['student']), true);
   assert.equal(canSendToRoles('teacher', ['admin']), false);

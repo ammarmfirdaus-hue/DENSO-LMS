@@ -68,7 +68,8 @@ afterAll(async () => {
 });
 beforeEach(() => { jest.clearAllMocks(); });
 
-test('certificates GET/POST/file/DELETE and server middleware cover filters, PDF upload, download headers, and clean removal', async () => {
+// Verifies certificates GET/POST/etc and server middleware cover filters, PDF.
+test('certificates GET/POST/etc and server middleware cover filters, PDF', async () => {
   const origReq = pool.request;
   fs.mkdirSync(uploadDirectory, { recursive: true });
   const tempCertName = `cert_test_${Date.now()}.pdf`;
@@ -112,7 +113,7 @@ test('certificates GET/POST/file/DELETE and server middleware cover filters, PDF
   const studentToken = signToken({ sub: '400001', role: 'student', name: 'Dina', student_id: 1 });
 
   try {
-    // Server control-char / long URL filter
+    // Server control-character / long URL filter
     expect((await fetch(`${baseUrl}/api/v1/certificates?${'a'.repeat(4120)}`, { headers: { Authorization: adminToken } })).status).toBe(400);
 
     // Filtered GET /certificates for student & teacher
@@ -150,7 +151,8 @@ test('certificates GET/POST/file/DELETE and server middleware cover filters, PDF
   }
 });
 
-test('auth routes cover login, student-mode/teacher-mode, PUT /profile password change, internal OTP, and logout', async () => {
+// Verifies auth routes cover login, student-mode/teacher-mode, and edge cases.
+test('auth routes cover login, student-mode/teacher-mode, and edge cases', async () => {
   const origReq = pool.request;
   const pwdHash = await bcrypt.hash('OldPass123!', 4);
   const mockQuery = jest.fn(async (q) => {

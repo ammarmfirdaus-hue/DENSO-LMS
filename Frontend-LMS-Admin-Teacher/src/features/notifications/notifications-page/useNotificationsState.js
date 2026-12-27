@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../../api/client';
 import { usePagination } from '../../../components/Pagination';
@@ -6,6 +6,9 @@ import usePersistentDraft from '../../../hooks/usePersistentDraft';
 import showAlert from '../../../utils/alert';
 import { compressImageToWebP } from '../../../utils/compress-forum-image';
 import { useQueryParamState } from '../../../utils/useQueryParamState';
+
+// Upper bound for notification attachment images before WebP compression.
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 // Encapsulates notification listing, filtering, compose draft persistence, image compression, and delivery/read actions.
 export function useNotificationsState({ isAdmin, canSendNotifications }) {
@@ -52,6 +55,15 @@ export function useNotificationsState({ isAdmin, canSendNotifications }) {
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [imageCompressing, setImageCompressing] = useState(false);
+
+  // Revoke the preview object URL on unmount so the blob does not leak memory.
+  const imagePreviewRef = useRef(null);
+  useEffect(() => {
+    imagePreviewRef.current = imagePreview;
+  }, [imagePreview]);
+  useEffect(() => () => {
+    if (imagePreviewRef.current) URL.revokeObjectURL(imagePreviewRef.current);
+  }, []);
 
   const sendEmail = Boolean(composeDraft.sendEmail);
   const setSendEmail = (val) =>
@@ -138,6 +150,10 @@ export function useNotificationsState({ isAdmin, canSendNotifications }) {
       void showAlert.warning('Format Tidak Didukung', 'Hanya menerima file gambar (JPG, PNG, GIF, WebP).');
       return;
     }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      void showAlert.warning('Gambar Terlalu Besar', 'Ukuran maksimal gambar lampiran adalah 5 MB.');
+      return;
+    }
     setImageCompressing(true);
     try {
       const webpFile = await compressImageToWebP(file, { forceWebp: true });
@@ -199,6 +215,22 @@ export function useNotificationsState({ isAdmin, canSendNotifications }) {
   async function sendNotification(event) {
     event.preventDefault();
     const form = event.currentTarget;
+    // Client-side guard before any upload: title and message are required with sane bounds.
+    const formData = new FormData(form);
+    const title = String(formData.get('title') || '').trim();
+    const message = String(formData.get('message') || '').trim();
+    if (!title || title.length < 3) {
+      const msg = 'Judul notifikasi wajib diisi minimal 3 karakter.';
+      setError(msg);
+      void showAlert.warning('Judul Belum Valid', msg);
+      return;
+    }
+    if (!message) {
+      const msg = 'Isi pesan notifikasi wajib diisi.';
+      setError(msg);
+      void showAlert.warning('Pesan Belum Diisi', msg);
+      return;
+    }
     if (targetMode === 'role' && !targetRoles.length) {
       const msg = 'Pilih setidaknya satu role penerima.';
       setError(msg);
@@ -220,12 +252,11 @@ export function useNotificationsState({ isAdmin, canSendNotifications }) {
         const uploadRes = await api('/notifications/upload-image', { method: 'POST', body: imgData });
         uploadedImageUrl = uploadRes.imageUrl;
       }
-      const data = new FormData(form);
       const payload = {
-        title: data.get('title'),
-        message: data.get('message'),
-        category: data.get('category'),
-        priority: data.get('priority'),
+        title,
+        message,
+        category: formData.get('category'),
+        priority: formData.get('priority'),
         targetMode,
         targetRoles: targetMode === 'role' ? targetRoles : undefined,
         targetMembers:
@@ -242,7 +273,7 @@ export function useNotificationsState({ isAdmin, canSendNotifications }) {
       clearComposeDraft();
       removeImage();
       const emailNote = sendEmail ? ` ${result.emailQueued || 0} email masuk antrean pengiriman.` : '';
-      const recipientCount = targetMode === 'members' ? selectedMembers.length : result.recipients.length;
+      const recipientCount = targetMode === 'members' ? selectedMembers.length : (result.recipients || []).length;
       const successMsg = `Notifikasi terkirim ke ${recipientCount} penerima.${emailNote}`;
       setNotice(successMsg);
       void showAlert.success('Notifikasi Terkirim', successMsg);

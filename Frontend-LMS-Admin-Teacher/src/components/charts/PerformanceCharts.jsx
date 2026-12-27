@@ -86,7 +86,7 @@ export function MaterialPipelineChart({ pipeline = {} }) {
         borderColor: palette.tooltipBorder,
         borderWidth: 1,
         padding: 10,
-        callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.parsed} materi (${Math.round((ctx.parsed / total) * 100)}%)` },
+        callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.parsed} ${t('materi')} (${Math.round((ctx.parsed / total) * 100)}%)` },
       },
     },
   };
@@ -99,13 +99,14 @@ export function MaterialPipelineChart({ pipeline = {} }) {
  */
 export function ProgressBucketChart({ buckets = [] }) {
   const palette = useChartTheme();
+  const { t } = useLang();
   const total = buckets.reduce((sum, b) => sum + Number(b.count || 0), 0);
 
   if (!buckets.length || total === 0) return <EmptyChartState message="Belum ada data progres belajar peserta." />;
 
   const data = {
-    labels: buckets.map((b) => b.label),
-    datasets: [{ label: 'Jumlah Enrollment', data: buckets.map((b) => Number(b.count || 0)), backgroundColor: [palette.primaryBar, palette.amber, palette.secondaryBar, palette.emeraldBar], borderRadius: 6, barThickness: 22 }],
+    labels: buckets.map((b) => t(b.label)),
+    datasets: [{ label: t('Jumlah Enrollment'), data: buckets.map((b) => Number(b.count || 0)), backgroundColor: [palette.primaryBar, palette.amber, palette.secondaryBar, palette.emeraldBar], borderRadius: 6, barThickness: 22 }],
   };
 
   const options = {
@@ -121,7 +122,7 @@ export function ProgressBucketChart({ buckets = [] }) {
         borderColor: palette.tooltipBorder,
         borderWidth: 1,
         padding: 10,
-        callbacks: { label: (ctx) => ` ${ctx.parsed.x} peserta (${Math.round((ctx.parsed.x / total) * 100)}%)` },
+        callbacks: { label: (ctx) => ` ${ctx.parsed.x} ${t('peserta')} (${Math.round((ctx.parsed.x / total) * 100)}%)` },
       },
     },
     scales: {
@@ -138,13 +139,14 @@ export function ProgressBucketChart({ buckets = [] }) {
  */
 export function MaterialTypeChart({ materialTypes = [] }) {
   const palette = useChartTheme();
+  const { t } = useLang();
   const total = materialTypes.reduce((sum, item) => sum + Number(item.count || 0), 0);
 
   if (!materialTypes.length || total === 0) return <EmptyChartState message="Belum ada materi terpublikasi." />;
 
   const data = {
-    labels: materialTypes.map((item) => MATERIAL_TYPE_LABELS[item.type] || item.type.toUpperCase()),
-    datasets: [{ label: 'Jumlah Materi', data: materialTypes.map((item) => item.count), backgroundColor: palette.primaryBar, borderRadius: 4, barPercentage: 0.6 }],
+    labels: materialTypes.map((item) => t(MATERIAL_TYPE_LABELS[item.type] || item.type.toUpperCase())),
+    datasets: [{ label: t('Jumlah Materi'), data: materialTypes.map((item) => item.count), backgroundColor: palette.primaryBar, borderRadius: 4, barPercentage: 0.6 }],
   };
 
   const options = {

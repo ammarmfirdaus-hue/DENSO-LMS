@@ -1,4 +1,5 @@
 <?php
+
 // Shared helper functions for formatting, escaping, badges, and error pages.
 
 // Returns a time-of-day greeting in Indonesian.
@@ -22,7 +23,6 @@ function timeAgo(string $datetime): string
     $now = new DateTime();
     $past = new DateTime($datetime);
     $diff = $now->diff($past);
-
     if ($diff->y > 0) {
         return $diff->y . ' tahun yang lalu';
     }
@@ -61,12 +61,10 @@ function formatDateID(string $date): string
         11 => 'November',
         12 => 'Desember',
     ];
-
     $dt = new DateTime($date);
     $day = $dt->format('j');
     $month = $months[(int) $dt->format('n')];
     $year = $dt->format('Y');
-
     return "$day $month $year";
 }
 

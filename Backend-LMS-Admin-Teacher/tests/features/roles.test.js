@@ -86,7 +86,8 @@ function signToken(payload) {
 
 beforeEach(() => { jest.clearAllMocks(); });
 
-test('account-mail sends credentials & 2FA OTP emails when SMTP is configured and guards missing password/SMTP', async () => {
+// Verifies account-mail sends credentials & 2FA OTP emails when SMTP is.
+test('account-mail sends credentials & 2FA OTP emails when SMTP is', async () => {
   await expect(sendAccountCredentials({ to: 'a@b.c', fullname: 'A', npk: '1', password: '', role: 'teacher' }))
     .rejects.toMatchObject({ code: 'EMAIL_PASSWORD_REQUIRED' });
 
@@ -106,7 +107,8 @@ test('account-mail sends credentials & 2FA OTP emails when SMTP is configured an
   Object.assign(env, { SMTP_HOST: prev.host, SMTP_USER: prev.user, SMTP_PASSWORD: prev.pass });
 });
 
-test('web-push manages subscriptions and cleans expired 410 endpoints across audience modes', async () => {
+// Verifies web-push manages subscriptions and cleans expired 410 endpoints.
+test('web-push manages subscriptions and cleans expired 410 endpoints', async () => {
   expect(isPushConfigured()).toBe(true);
   expect(getVapidPublicKey()).toContain('BEl62iUYg');
 
@@ -132,7 +134,8 @@ test('web-push manages subscriptions and cleans expired 410 endpoints across aud
   expect(resRole.sent).toBe(1);
 });
 
-test('review-transfer validates reviewers, handles zero tasks, and transfers pending tasks cleanly', async () => {
+// Verifies review-transfer validates reviewers and edge cases.
+test('review-transfer validates reviewers and edge cases', async () => {
   await expect(transferReviewerTasks({ sourceNpk: '', targetReviewerNpk: 'R2' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
   await expect(transferReviewerTasks({ sourceNpk: 'R1', targetReviewerNpk: 'R1' })).rejects.toMatchObject({ code: 'SAME_REVIEWER' });
 
@@ -152,7 +155,8 @@ test('review-transfer validates reviewers, handles zero tasks, and transfers pen
   expect(resultNoMail.emailSent).toBe(false);
 });
 
-test('notification-mail worker claims batch and roles routes manage permissions and presets', async () => {
+// Verifies notification-mail worker claims batch and roles routes manage.
+test('notification-mail worker claims batch and roles routes manage', async () => {
   const prev = { host: env.SMTP_HOST, user: env.SMTP_USER, pass: env.SMTP_PASSWORD };
   env.SMTP_HOST = 'smtp.test.local'; env.SMTP_USER = 'mailer'; env.SMTP_PASSWORD = 'secret';
   expect(isMailConfigured()).toBe(true);

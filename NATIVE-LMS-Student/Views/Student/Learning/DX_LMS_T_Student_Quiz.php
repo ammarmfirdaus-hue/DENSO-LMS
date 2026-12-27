@@ -1,5 +1,5 @@
 <?php
-/** Pengaturan properti basis evaluasi diturunkan oleh Pengontrol (Controller). 
+/** Pengaturan properti basis evaluasi diturunkan oleh Pengontrol (Controller).
  * @var mixed $realQuiz
  * @var mixed $course
  * @var mixed $quizSession
@@ -90,13 +90,13 @@ $quizJsConfig = [
                 </a>
             </div>
             <div class="eb-topbar-right">
-                <?php if ($isStrictExam && $expiresTimestamp > 0): ?>
+                <?php if ($isStrictExam && $expiresTimestamp > 0) : ?>
                 <span id="examCountdownPill" class="eb-pill eb-pill-timer" data-expires="<?= (int) $expiresTimestamp ?>">
                     <span class="material-symbols-outlined" style="font-size:16px;">timer</span>
                     <span id="examCountdownText">--:--</span>
                 </span>
                 <?php endif; ?>
-                <?php if ($isRealCourseQuiz && !empty($realQuiz['questions'])): ?>
+                <?php if ($isRealCourseQuiz && !empty($realQuiz['questions'])) : ?>
                 <span id="examAnsweredBadge" class="eb-pill eb-pill-progress">
                     0 / <?= count($realQuiz['questions']) ?> Terjawab
                 </span>
@@ -107,15 +107,15 @@ $quizJsConfig = [
 
     <main class="eb-main">
         <div>
-            <?php if ($isRealCourseQuiz): ?>
-            <?php include APP_ROOT . '/Views/Student/Learning/partials/quiz/DX_LMS_T_Quiz_Real.php'; ?>
-            <?php else: ?>
-            <?php include APP_ROOT . '/Views/Student/Learning/partials/quiz/DX_LMS_T_Quiz_Legacy.php'; ?>
+            <?php if ($isRealCourseQuiz) : ?>
+                <?php include APP_ROOT . '/Views/Student/Learning/partials/quiz/DX_LMS_T_Quiz_Real.php'; ?>
+            <?php else : ?>
+                <?php include APP_ROOT . '/Views/Student/Learning/partials/quiz/DX_LMS_T_Quiz_Legacy.php'; ?>
             <?php endif; ?>
         </div>
     </main>
 
-    <?php if ($quizProtectionEnabled): ?>
+    <?php if ($quizProtectionEnabled) : ?>
     <script src="<?= e($base_path . 'assets/js/DX_LMS_M_Quiz_Protection.js') ?>" defer></script>
     <?php endif; ?>
     <script type="application/json" id="dlsQuizConfig"><?= json_encode($quizJsConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>

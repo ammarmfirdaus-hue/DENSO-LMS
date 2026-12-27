@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for student grades table search, category/status filtering, and pagination with list-swap hook.
 const path = require('node:path');
 
 const scriptPath = path.resolve(__dirname, '../../public/assets/js/pages/DX_LMS_T_Student_Nilai.js');
@@ -10,7 +11,8 @@ describe('DX_LMS_T_Student_Nilai table search, filters, and pagination', () => {
     delete window.dlsScheduleListSwap;
   });
 
-  test('filters grade rows by search/category/status and paginates with swap hook', () => {
+  // Verifies table pagination, category filtering hiding pagination, synced search inputs, and empty-row visibility.
+  test('filters grade rows by search/category/status and paginates', () => {
     window.dlsScheduleListSwap = (cb) => cb();
 
     const makeRow = (title, cat, status) =>
@@ -57,7 +59,7 @@ describe('DX_LMS_T_Student_Nilai table search, filters, and pagination', () => {
     prevBtn.click();
     expect(pageInd.textContent).toBe('Halaman 1 dari 2');
 
-    // Category filter reduces to 2 Wajib rows -> pagination hides
+    // Category filter reduces to 2 Mandatory rows -> pagination hides
     const catFilter = document.getElementById('nilaiCategoryFilter');
     catFilter.value = 'Wajib';
     catFilter.dispatchEvent(new Event('change'));

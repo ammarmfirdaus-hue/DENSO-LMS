@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Material submission and grades route tests: POST validation, PUT update guards, and student grade summary aggregation.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -64,7 +65,8 @@ function restoreMocks() {
   notifMail.isMailConfigured = origMailCfg;
 }
 
-test('material submissions POST validation, video URL/file, 404 session & 201 create', async () => {
+// POST rejects bad session IDs, non-YouTube video URLs, and missing documents; valid video submissions return 201.
+test('material submissions POST validation and edge cases', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   mockPoolQueue([
     { recordset: [] },
@@ -94,7 +96,8 @@ test('material submissions POST validation, video URL/file, 404 session & 201 cr
   }
 });
 
-test('material submissions PUT handles locked/final 403, missing file 400, and text-switch update 200', async () => {
+// PUT blocks edits on locked submissions, requires valid video URLs or PDF content, and accepts text/video updates.
+test('material submissions PUT handles locked/final 403 and edge cases', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   mockPoolQueue([
     { recordset: [{ submission_id: 1, submitted_by: '300001', status: 'in_review', material_type: 'text', file_path: null }] },
@@ -124,7 +127,8 @@ test('material submissions PUT handles locked/final 403, missing file 400, and t
   }
 });
 
-test('grades summary GET /:npk/:courseCode/materials & telemetry handles 400/404/200', async () => {
+// Grade summary returns 400 for invalid NPK, 404 for unknown course, and correct material counts for valid requests.
+test('grades summary GET /:npk/:courseCode/materials & telemetry handles', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   studentAuth.getStudentManagementPool = () => ({
     async query(sqlText) {

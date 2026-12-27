@@ -55,7 +55,8 @@ afterAll(async () => {
   await studentAuth.closeStudentAuthPool();
 });
 
-test('user-job-handler covers email, deactivate, delete (reviewer transfer + FK 547/USER_HAS_HISTORY), and upsert flows', async () => {
+// Verifies user-job-handler covers email, deactivate, and edge cases.
+test('user-job-handler covers email, deactivate, and edge cases', async () => {
   const handlers = {};
   registerUserJobHandler((type, fn) => { handlers[type] = fn; });
   const runUserJob = handlers.users;
@@ -139,7 +140,8 @@ test('user-job-handler covers email, deactivate, delete (reviewer transfer + FK 
   }
 });
 
-test('dashboard and settings routes cover menu-badges, analytics, summary, courses, backup, and signed restore', async () => {
+// Verifies dashboard and settings routes cover menu-badges and edge cases.
+test('dashboard and settings routes cover menu-badges and edge cases', async () => {
   const admin = signToken({ sub: '100001', role: 'admin', permissions: ['dashboard.view', 'courses.view', 'activity.view', 'settings.api'] });
   jest.spyOn(pool, 'request').mockImplementation(() => {
     const req = {

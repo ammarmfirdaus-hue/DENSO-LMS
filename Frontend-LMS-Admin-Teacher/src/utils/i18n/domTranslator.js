@@ -1,15 +1,23 @@
 import { lookupDict, translateRaw } from './translator';
 
-const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA', 'NOSCRIPT', 'SVG', 'MATH']);
+const SKIP_TEXT_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA', 'NOSCRIPT', 'SVG', 'MATH']);
+const SKIP_ATTR_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'NOSCRIPT', 'SVG', 'MATH']);
 const ATTRS = ['placeholder', 'title', 'aria-label'];
 const origTextMap = new WeakMap();
 const origAttrMap = new WeakMap();
 
-function shouldSkip(el) {
+function isSkippedContext(el) {
   if (!el || el.nodeType !== 1) return true;
-  if (SKIP_TAGS.has(el.tagName)) return true;
   if (el.closest?.('[data-no-i18n="true"], [contenteditable="true"], .tox-tinymce')) return true;
   return false;
+}
+
+function shouldSkip(el) {
+  return isSkippedContext(el) || SKIP_TEXT_TAGS.has(el.tagName);
+}
+
+function shouldSkipAttrs(el) {
+  return isSkippedContext(el) || SKIP_ATTR_TAGS.has(el.tagName);
 }
 
 function applyTextNode(node, locale) {
@@ -31,7 +39,7 @@ function applyTextNode(node, locale) {
 }
 
 function applyElementAttrs(el, locale) {
-  if (shouldSkip(el)) return;
+  if (shouldSkipAttrs(el)) return;
   let saved = origAttrMap.get(el);
   if (locale === 'en') {
     for (const attr of ATTRS) {
@@ -71,8 +79,14 @@ export function applyDomTreeLocale(root, locale) {
 
 export function syncDocumentTitle(locale) {
   if (locale !== 'en' || !document.title) return;
-  const parts = document.title.split(' | ');
-  const mapped = parts.map((p) => lookupDict(p.trim()) || p.trim()).join(' | ');
+  const sep = document.title.includes(' | ') ? ' | ' : (document.title.includes(' - ') ? ' - ' : null);
+  if (!sep) {
+    const single = lookupDict(document.title.trim()) || translateRaw(document.title.trim());
+    if (single && single !== document.title) document.title = single;
+    return;
+  }
+  const parts = document.title.split(sep);
+  const mapped = parts.map((p) => lookupDict(p.trim()) || translateRaw(p.trim()) || p.trim()).join(sep);
   if (mapped !== document.title) document.title = mapped;
 }
 

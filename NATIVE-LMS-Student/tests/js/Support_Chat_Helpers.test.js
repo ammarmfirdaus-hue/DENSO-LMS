@@ -1,3 +1,4 @@
+// Tests for support chat helpers/widget, forum new-topic creation, user guide, image preview, and edit profile modal.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -41,7 +42,8 @@ class MockEventSource {
   close() { this.closed = true; }
 }
 
-test('DX_LMS_M_Support_Chat_Helpers and DX_LMS_M_Support_Chat_Widget handle messaging, SSE, cache, and drag', async () => {
+// Verifies stale cache expiration, position clamping, message row rendering, topic clicks, and SSE presence/message updates.
+test('DX_LMS_M_Support_Chat_Helpers and DX_LMS_M_Support_Chat_Widget', async () => {
   MockEventSource.instances = [];
   const dom = new JSDOM(`<!doctype html><html><body>
     <meta name="dls-api-base" content="http://127.0.0.1:3001/api/v1/" />
@@ -114,7 +116,8 @@ test('DX_LMS_M_Support_Chat_Helpers and DX_LMS_M_Support_Chat_Widget handle mess
   assert.equal(c.x, 12);
 });
 
-test('DX_LMS_M_Forum_Client, DX_LMS_M_Student_User_Guide, DX_LMS_M_Image_Preview, and DX_LMS_M_Edit_Profile_Modal work cleanly', async () => {
+// Verifies forum new-topic submission, user guide launch, image preview keyboard controls, and edit profile modal submission.
+test('DX_LMS_M_Forum_Client, DX_LMS_M_Student_User_Guide, and edge cases', async () => {
   MockEventSource.instances = [];
   const dom = new JSDOM(`<!doctype html><html><body>
     <main>

@@ -23,7 +23,7 @@ $initialOtpErr = trim((string) ($otp_error ?? ''));
 <html lang="id">
 <head>
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
-    <?php if (!$isEmailOtp): ?>
+    <?php if (!$isEmailOtp) : ?>
     <script src="assets/js/dls-webauthn.js" defer></script>
     <?php endif; ?>
 </head>
@@ -49,18 +49,18 @@ $initialOtpErr = trim((string) ($otp_error ?? ''));
                 <?= $isLocked ? 'Verifikasi Dikunci Sementara' : ($isEmailOtp ? 'Verifikasi OTP Email' : 'Verifikasi Sidik Jari') ?>
             </h1>
             <p class="mt-2 text-xs leading-relaxed text-[#666d75] dark:text-[#8f8f8f]">
-                <?php if ($isEmailOtp): ?>
+                <?php if ($isEmailOtp) : ?>
                     Masukkan 6 digit kode OTP yang telah dikirim ke <strong class="text-[#25292e] dark:text-[#ededed]"><?= e((string) ($masked_email ?? '***')) ?></strong>.
-                <?php else: ?>
+                <?php else : ?>
                     Sentuh sensor sidik jari atau verifikasi biometrik perangkat Anda untuk menyelesaikan proses masuk.
                 <?php endif; ?>
             </p>
         </div>
 
         <div id="fpAlert" class="mt-4 rounded-xl border px-4 py-3 text-xs font-medium <?= $isLocked ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300' : ($initialOtpErr !== '' ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300' : 'hidden border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300') ?>" role="alert">
-            <?php if ($isLocked): ?>
+            <?php if ($isLocked) : ?>
                 Terlalu banyak percobaan gagal (Level <?= (int) $lock['lockout_level'] ?>). Coba lagi dalam <strong class="tabular-nums font-bold">--:--</strong>.
-            <?php elseif ($initialOtpErr !== ''): ?>
+            <?php elseif ($initialOtpErr !== '') : ?>
                 <?= e($initialOtpErr) ?>
             <?php endif; ?>
         </div>
@@ -72,7 +72,7 @@ $initialOtpErr = trim((string) ($otp_error ?? ''));
             </strong>
         </div>
 
-        <?php if ($isEmailOtp): ?>
+        <?php if ($isEmailOtp) : ?>
         <form id="otpForm" class="mt-4 space-y-3" autocomplete="off">
             <label for="otpCodeInput" class="sr-only">Kode OTP 6 digit</label>
             <input type="text"
@@ -99,7 +99,7 @@ $initialOtpErr = trim((string) ($otp_error ?? ''));
                 <span id="btnResendText"><?= $resendCooldown > 0 ? ('Kirim Ulang (' . $resendCooldown . 's)') : 'Kirim Ulang Kode OTP' ?></span>
             </button>
         </form>
-        <?php else: ?>
+        <?php else : ?>
         <div class="mt-5">
             <button type="button"
                     id="btnVerifyPrimary"

@@ -1,3 +1,4 @@
+// Tests for quiz runner answer clearing/submission, proctoring split-screen/devtools detection, dashboard charts, and 2FA settings.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -79,7 +80,8 @@ async function withDom(html, url, fn) {
   }
 }
 
-test('DX_LMS_T_Quiz_Runner clears pg/essay/file, handles submit, quizError, legacy guard & toasts', async () => {
+// Verifies PG/essay/file answer clearing, draft cleanup, countdown auto-submit, and exit confirmation toasts.
+test('DX_LMS_T_Quiz_Runner clears pg/essay/file and edge cases', async () => {
   const html = `<!doctype html><html><body>
     <div id="ebTopbar"></div>
     <script id="dlsQuizConfig" type="application/json">{"evalLabel":"Post Test","isStrictExam":true,"submittedToast":true,"hasAttempt":true,"attemptReleased":true,"attemptPassed":true,"scoreFormatted":"90","draftKey":"d1"}</script>
@@ -113,7 +115,8 @@ test('DX_LMS_T_Quiz_Runner clears pg/essay/file, handles submit, quizError, lega
   });
 });
 
-test('DX_LMS_T_Quiz_Runner quizError + failed release toast + window.alert fallback', async () => {
+// Verifies quizError display, failed release feedback toast, and fallback confirmation when DLS is unavailable.
+test('DX_LMS_T_Quiz_Runner quizError + failed release toast +', async () => {
   const html = `<script id="dlsQuizConfig" type="application/json">{"evalLabel":"Quiz","quizError":"Bad","hasAttempt":true,"submittedToast":true,"attemptReleased":true,"attemptPassed":false,"scoreFormatted":"40"}</script>
     <a id="examBackLink" href="?route=/back">B</a>
     <form id="quizForm"><input type="radio" checked></form>
@@ -132,7 +135,8 @@ test('DX_LMS_T_Quiz_Runner quizError + failed release toast + window.alert fallb
   });
 });
 
-test('DX_LMS_T_Quiz_Proctoring covers devtools dock, split screen, confirm fallback & auto-submit', async () => {
+// Verifies docked DevTools and split-screen resize detection trigger violation reporting, auto-submit, and leave-confirm fallbacks.
+test('DX_LMS_T_Quiz_Proctoring covers devtools dock and edge cases', async () => {
   const html = `<!doctype html><html><body>
     <a id="examBackLink" href="?route=/courses">Leave</a>
     <span id="quizTimerBadge"><span id="quizTimerText"></span></span>
@@ -162,7 +166,8 @@ test('DX_LMS_T_Quiz_Proctoring covers devtools dock, split screen, confirm fallb
   });
 });
 
-test('DX_LMS_T_Dashboard_Charts covers compact width, dark palette, callbacks & empty state', async () => {
+// Verifies compact-width dark-mode Chart.js configurations, tooltip formatters, and click/hover callbacks.
+test('DX_LMS_T_Dashboard_Charts covers compact width and edge cases', async () => {
   const html = `<html><body class="dark">
     <script id="dlsDashboardConfig" type="application/json">{"courses":[{"code":"C1","title":"Very Long Course Title Beyond Twenty Six Characters","progress":60,"done":3,"total":5}],"status":{"completed":1,"inProgress":2,"notStarted":1}}</script>
     <canvas id="dlsCourseProgressChart"></canvas><canvas id="dlsStatusDoughnutChart"></canvas></body></html>`;
@@ -187,7 +192,8 @@ test('DX_LMS_T_Dashboard_Charts covers compact width, dark palette, callbacks & 
   });
 });
 
-test('DX_LMS_M_Student_Settings covers 2FA webauthn, email_otp, errors, delete & unsupported', async () => {
+// Verifies 2FA method switching, WebAuthn registration error handling, email OTP setup/confirmation, and device deletion failures.
+test('DX_LMS_M_Student_Settings covers 2FA webauthn and edge cases', async () => {
   const html = `<html><body><div id="twoFactorCard" data-csrf="c1">
     <span id="twoFactorStatusMsg"></span><span id="twoFactorActiveBadge"></span>
     <div id="twoFactorWebauthnPanel"></div><div id="twoFactorEmailPanel"></div>

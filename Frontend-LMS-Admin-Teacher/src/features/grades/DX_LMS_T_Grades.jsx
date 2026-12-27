@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { Award, CheckCircle2, Download, RotateCcw, Send, TrendingUp, Users } from 'lucide-react';
 import { api } from '../../api/client';
@@ -37,6 +37,7 @@ export default function GradesPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [status, setStatus] = useQueryParamState('status', 'all');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -145,10 +146,10 @@ export default function GradesPage() {
         const posMatch = positionFilter === 'all' || (positionFilter === '__empty__' ? !row.position : row.position === positionFilter);
         const searchMatch = `${row.student_npk} ${row.student_name || ''} ${row.department || ''} ${row.position || ''} ${row.course_title || ''} ${row.course_code || ''} ${row.teacher_name || ''} ${row.teacher_npk || ''} ${row.category || ''} ${row.enrollment_status}`
           .toLowerCase()
-          .includes(search.trim().toLowerCase());
+          .includes(deferredSearch.trim().toLowerCase());
         return catMatch && courseMatch && teacherMatch && passMatch && deptMatch && posMatch && searchMatch;
       }),
-    [rows, search, categoryFilter, courseFilter, teacherFilter, passFilter, departmentFilter, positionFilter]
+    [rows, deferredSearch, categoryFilter, courseFilter, teacherFilter, passFilter, departmentFilter, positionFilter]
   );
 
   const groupedAllStudents = useMemo(() => {
@@ -413,7 +414,7 @@ export default function GradesPage() {
           </div>
         </div>
 
-        <DataTable columns={tableColumns} loading={loading || page.listLoading} empty={!visibleStudents.length} emptyMessage={rows.length ? 'Tidak ada data student yang cocok dengan kriteria filter.' : 'Belum ada data progres tersinkron. Pastikan sinkronisasi Student aktif.'} ariaLabel="Tabel nilai per student">
+        <DataTable columns={tableColumns} loading={loading || page.listLoading} empty={!visibleStudents.length} emptyMessage={rows.length ? 'Tidak ada data student yang cocok dengan kriteria filter.' : 'Belum ada data progres tersinkron. Pastikan sinkronisasi Student aktif.'} ariaLabel="Tabel nilai per student" className="min-h-[520px]">
           {page.pagedItems.map((student) => (
             <GradesStudentRow
               key={student.student_npk}

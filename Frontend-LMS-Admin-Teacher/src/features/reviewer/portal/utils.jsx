@@ -33,6 +33,16 @@ export function roleLabel(r) {
   return v ? v.toUpperCase() : 'Pengelola';
 }
 
+// Allows only safe http(s) URLs for link-type materials, blocking javascript:/data: schemes.
+function isSafeLinkUrl(value) {
+  try {
+    const parsed = new URL(String(value || ''), 'http://localhost');
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 // Renders sanitized rich text, embedded YouTube videos, or protected file previews inside the reviewer workspace.
 export function MaterialPreviewRenderer({ item, fileUrl }) {
   if (!item) return null;
@@ -62,11 +72,15 @@ export function MaterialPreviewRenderer({ item, fileUrl }) {
     );
   }
   if (!item.file_path) {
-    return item.content ? (
+    if (!item.content) return null;
+    if (!isSafeLinkUrl(item.content)) {
+      return <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Tautan materi tidak valid.</p>;
+    }
+    return (
       <a className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white" href={item.content} target="_blank" rel="noopener noreferrer">
         Buka Tautan Materi
       </a>
-    ) : null;
+    );
   }
   if (!fileUrl) {
     return <div className="grid min-h-32 place-items-center rounded-lg bg-surface-low text-sm text-muted">Memuat file materi…</div>;

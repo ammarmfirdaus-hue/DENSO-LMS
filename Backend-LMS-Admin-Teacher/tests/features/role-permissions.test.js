@@ -30,7 +30,8 @@ async function invokeAsyncMiddleware(middleware, req) {
   return { res, nextCalled };
 }
 
-test('permission catalog covers unique keys across core modules and roles', () => {
+// Verifies permission catalog covers unique keys across core modules.
+test('permission catalog covers unique keys across core modules', () => {
   assert.ok(PERMISSION_CATALOG.length >= 25);
   assert.equal(new Set(PERMISSION_KEYS).size, PERMISSION_CATALOG.length);
   assert.deepEqual(ROLE_KEYS, ['admin', 'teacher', 'reviewer', 'student']);
@@ -39,6 +40,7 @@ test('permission catalog covers unique keys across core modules and roles', () =
   assert.ok(!DEFAULT_ROLE_PERMISSIONS.reviewer.includes('users.manage'));
 });
 
+// Verifies enforceSystemSafeguards prevents admin lockout.
 test('enforceSystemSafeguards prevents admin lockout', () => {
   const result = enforceSystemSafeguards('admin', {
     role_key: 'admin',
@@ -60,7 +62,8 @@ test('enforceSystemSafeguards prevents admin lockout', () => {
   assert.equal(reviewerResult.permissions.has('roles.manage'), false);
 });
 
-test('computePermissionDiff detects added and removed keys in catalog order', () => {
+// Verifies computePermissionDiff detects added and removed keys in catalog.
+test('computePermissionDiff detects added and removed keys in catalog', () => {
   const diff = computePermissionDiff(
     ['dashboard.view', 'materials.review'],
     ['dashboard.view', 'courses.view', 'forum.view']
@@ -69,6 +72,7 @@ test('computePermissionDiff detects added and removed keys in catalog order', ()
   assert.deepEqual(diff.removed, ['materials.review']);
 });
 
+// Verifies presets generate valid permission bundles for target roles.
 test('presets generate valid permission bundles for target roles', () => {
   const reviewerExpanded = ROLE_PRESETS.reviewer_executive.resolve('reviewer');
   assert.equal(reviewerExpanded.canAccessStaffPortal, true);
@@ -80,7 +84,8 @@ test('presets generate valid permission bundles for target roles', () => {
   assert.ok(studentDefault.permissions.includes('forum.participate'));
 });
 
-test('fallback role matrix resolves default access when database is disconnected', async () => {
+// Verifies fallback role matrix resolves default access when database is.
+test('fallback role matrix resolves default access when database is', async () => {
   invalidateRoleCache();
   const teacherProfile = await getRoleAccessProfile('teacher');
   assert.equal(teacherProfile.canAccessStaffPortal, true);
@@ -90,7 +95,8 @@ test('fallback role matrix resolves default access when database is disconnected
   assert.equal(await hasRolePermission('unknown_role', 'dashboard.view'), false);
 });
 
-test('requirePermission enforces dynamic permissions and isolates reviewer magic links', async () => {
+// Verifies requirePermission enforces dynamic permissions and isolates.
+test('requirePermission enforces dynamic permissions and isolates', async () => {
   const teacherAllowed = await invokeAsyncMiddleware(
     requirePermission('courses.create'),
     { user: { role: 'teacher', sub: 'T-01' } }

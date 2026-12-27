@@ -70,7 +70,8 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-test('getDashboardAnalytics covers admin/teacher roles, 90d window, snapshots, and mysql fallbacks', async () => {
+// Verifies getDashboardAnalytics covers admin/teacher roles and edge cases.
+test('getDashboardAnalytics covers admin/teacher roles and edge cases', async () => {
   mockMysqlExecute.mockImplementation(async (sql) => {
     if (sql.includes('student_accounts')) return [[{ active_students: 25 }]];
     if (sql.includes('course_enrollment_requests')) return [[{ pending_requests: 3 }]];
@@ -128,7 +129,8 @@ test('getDashboardAnalytics covers admin/teacher roles, 90d window, snapshots, a
   expect(adminRes.summary.quizPassRate).toBeNull();
 });
 
-test('grade quiz-answers decodes PG/essay/file_upload, checks teacher file ACL, and lists all attempts', async () => {
+// Verifies grade quiz-answers decodes PG/essay/file_upload and edge cases.
+test('grade quiz-answers decodes PG/essay/file_upload and edge cases', async () => {
   mockStudentExecute.mockImplementation(async (sql) => {
     if (sql.includes('SELECT c.course_code FROM course_quiz_questions')) return [[{ course_code: 'CRS-1' }]];
     if (sql.includes('SELECT student_id, npk, fullname')) return [[{ student_id: 9, npk: '30001', fullname: 'Sari', department: 'QA', position_name: 'Staff' }]];
@@ -191,7 +193,8 @@ test('grade quiz-answers decodes PG/essay/file_upload, checks teacher file ACL, 
   });
 });
 
-test('course mutations cover thumbnail upload/delete validation and admin course delete', async () => {
+// Verifies course mutations cover thumbnail upload/delete validation.
+test('course mutations cover thumbnail upload/delete validation', async () => {
   mockMysqlConn.query.mockImplementation(async (sql) => {
     if (sql.includes('SELECT course_id FROM courses')) return [[{ course_id: 77 }]];
     if (sql.includes('SELECT quiz_id FROM course_quizzes')) return [[{ quiz_id: 88 }]];

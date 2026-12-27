@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for locked learning video controls across native HTML5 video, YouTube, and Vimeo embeds.
 const path = require('node:path');
 
 const videoScript = path.resolve(__dirname, '../../public/assets/js/pages/DX_LMS_T_Learning_Video.js');
@@ -20,7 +21,8 @@ describe('DX_LMS_T_Learning_Video controls and embed players', () => {
     jest.useRealTimers();
   });
 
-  test('tracks native video resume, blocks forward seeking, and locks playback rate', async () => {
+  // Verifies native video position resume, forward-seek blocking, playback rate locking, keyboard/contextmenu guards, and restart.
+  test('tracks native video resume, blocks forward seeking, and edge cases', async () => {
     localStorage.setItem('dls_video_position_v1:::', '12');
     document.body.innerHTML = `
       <div id="vidWrap" data-dls-locked-video="1">
@@ -94,7 +96,8 @@ describe('DX_LMS_T_Learning_Video controls and embed players', () => {
     expect(currentTime).toBe(0);
   });
 
-  test('binds YouTube API, Vimeo player, and fallback postMessage embed controls', async () => {
+  // Verifies fallback postMessage controls and full YouTube/Vimeo player SDK binding with resume and toggle actions.
+  test('binds YouTube API, Vimeo player, and edge cases', async () => {
     localStorage.setItem('dls_video_position_v1:::', '8');
     document.body.innerHTML = `
       <div id="ytWrap" data-dls-locked-embed="1">

@@ -20,15 +20,19 @@ $backUrl = '?route=/student/course/detail&id=' . rawurlencode($coursePublicId) .
 <!doctype html>
 <html lang="id">
 <head>
-    <?php $page_title = $pageTitle; include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
+    <?php $page_title = $pageTitle;
+    include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
     <script>window.DLS_FORUM_API_BASE = <?= json_encode(SSO_API_URL, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
-    <script src="assets/js/forum/DX_LMS_M_Forum_Utils.js?v=20261223" defer></script>
-    <script src="assets/js/forum/DX_LMS_M_Forum_Category_View.js?v=20261223" defer></script>
-    <script src="assets/js/forum/DX_LMS_M_Forum_Thread_View.js?v=20261223" defer></script>
-    <script src="assets/js/DX_LMS_M_Forum_Client.js?v=20261223" defer></script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Utils.js?v=20261227" defer></script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Category_View.js?v=20261227" defer></script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Thread_View.js?v=20261227" defer></script>
+    <script src="assets/js/DX_LMS_M_Forum_Client.js?v=20261227" defer></script>
 </head>
 <body class="dls-app-shell min-h-screen bg-surface text-on-surface antialiased flex flex-col pt-safe">
-    <?php $header_title = 'Forum Diskusi'; $show_back = true; $back_url = $backUrl; include APP_ROOT . '/includes/components/DX_LMS_M_Header.php'; ?>
+    <?php $header_title = 'Forum Diskusi';
+    $show_back = true;
+    $back_url = $backUrl;
+    include APP_ROOT . '/includes/components/DX_LMS_M_Header.php'; ?>
     <main class="dls-main flex-1 min-w-0 overflow-y-auto px-4 pb-24 pt-[76px] sm:px-6 lg:pb-10">
         <div class="mx-auto w-full max-w-4xl min-w-0 space-y-4">
             <!-- Hero Header Card -->
@@ -65,7 +69,7 @@ $backUrl = '?route=/student/course/detail&id=' . rawurlencode($coursePublicId) .
                             </div>
                         </div>
 
-                        <?php if (!$isRiwayat && !$isLocked): ?>
+                        <?php if (!$isRiwayat && !$isLocked) : ?>
                         <div class="shrink-0 sm:self-center">
                             <a data-new-topic-link
                                href="?route=/student/forum/new&amp;course_id=<?= rawurlencode($coursePublicId) ?>&amp;category_type=<?= rawurlencode((string) $categoryType) ?>&amp;session_id=<?= rawurlencode($sessionPublicId) ?>"
@@ -79,12 +83,12 @@ $backUrl = '?route=/student/course/detail&id=' . rawurlencode($coursePublicId) .
                 </div>
             </section>
 
-            <?php if ($isRiwayat): ?>
+            <?php if ($isRiwayat) : ?>
             <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
                 <span class="material-symbols-outlined shrink-0 text-[18px] text-slate-500" aria-hidden="true">lock_clock</span>
                 <span>Course telah tuntas. Forum ini bersifat arsip (hanya baca).</span>
             </div>
-            <?php elseif ($isLocked): ?>
+            <?php elseif ($isLocked) : ?>
             <div class="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
                 <span class="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">lock</span>
                 <span>Selesaikan materi sesi ini terlebih dahulu untuk berpartisipasi.</span>
@@ -132,6 +136,7 @@ $backUrl = '?route=/student/course/detail&id=' . rawurlencode($coursePublicId) .
             </div>
         </div>
     </main>
-    <?php $active_tab = $isRiwayat ? 'riwayat' : 'course'; include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
+    <?php $active_tab = $isRiwayat ? 'riwayat' : 'course';
+    include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
 </body>
 </html>

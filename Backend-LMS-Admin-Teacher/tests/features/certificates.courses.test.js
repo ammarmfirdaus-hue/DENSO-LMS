@@ -74,7 +74,8 @@ afterAll(async () => {
   await studentAuth.closeStudentAuthPool();
 });
 
-test('certificates routes cover listing filters, PDF upload/eligibility/stream/delete and guards', async () => {
+// Verifies certificates routes cover listing filters, PDF.
+test('certificates routes cover listing filters, PDF', async () => {
   const mysql = require('mysql2/promise');
   const origPool = mysql.createPool;
   const origEnabled = env.STUDENT_AUTH_ENABLED;
@@ -164,7 +165,8 @@ test('certificates routes cover listing filters, PDF upload/eligibility/stream/d
   }
 });
 
-test('courses mutations & sessions-materials cover create, update, enrollment-scope, sessions CRUD, and material upload', async () => {
+// Verifies courses mutations & sessions-materials cover create and edge cases.
+test('courses mutations & sessions-materials cover create and edge cases', async () => {
   quizStore.getQuizStore.mockResolvedValue({
     getQuiz: jest.fn(async () => ({ quizId: 30, questions: [] })),
     upsertQuiz: jest.fn(async () => ({ quizId: 30 })),

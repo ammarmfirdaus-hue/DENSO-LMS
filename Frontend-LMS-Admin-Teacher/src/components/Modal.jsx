@@ -1,12 +1,9 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { registerModalLayer } from '../utils/modalStack';
 
-let nextModalZIndex = 50;
-const openModalStack = [];
-let savedBodyOverflow = null;
-
-// Portal-backed modal with stacked z-index management, body scroll lock, and top-of-stack Escape handling.
+// Portal-backed modal with shared stacked z-index management, body scroll lock, and top-of-stack Escape handling.
 export default function Modal({
   isOpen,
   onClose,
@@ -30,39 +27,9 @@ export default function Modal({
   // Registers this modal on the global stack to assign z-index and restore body overflow when the last closes.
   useLayoutEffect(() => {
     if (!isOpen) return undefined;
-
-    if (!openModalStack.includes(modalId)) {
-      openModalStack.push(modalId);
-    }
-    nextModalZIndex += 10;
-    setZIndex(nextModalZIndex);
-
-    if (openModalStack.length === 1) {
-      savedBodyOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-    }
-
-    return () => {
-      const idx = openModalStack.indexOf(modalId);
-      if (idx !== -1) openModalStack.splice(idx, 1);
-      if (openModalStack.length === 0) {
-        nextModalZIndex = 50;
-        document.body.style.overflow = savedBodyOverflow ?? '';
-        savedBodyOverflow = null;
-      }
-    };
-  }, [isOpen, modalId]);
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && openModalStack[openModalStack.length - 1] === modalId) {
-        e.stopPropagation();
-        onCloseRef.current?.();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    const layer = registerModalLayer(modalId, () => onCloseRef.current?.(), 50);
+    setZIndex(layer.zIndex);
+    return () => layer.cleanup();
   }, [isOpen, modalId]);
 
   if (!isOpen) return null;

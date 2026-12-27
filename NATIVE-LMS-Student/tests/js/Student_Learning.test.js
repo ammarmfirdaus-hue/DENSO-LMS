@@ -1,3 +1,4 @@
+// Tests for learning classroom flows, embedded video players, and ExamBro quiz drafts/proctoring/runner recovery.
 import { test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -76,7 +77,8 @@ function makeMockIdb(initialFiles = {}) {
   };
 }
 
-test('Learning workspace, video player, and ExamBro quiz scripts execute all primary and recovery flows', async () => {
+// Verifies curriculum search, video/embed controls, IndexedDB file draft recovery, proctoring violation/conflict handling, and quiz submission.
+test('Learning workspace, video player, and edge cases', async () => {
   const timers = [];
   const origInterval = globalThis.setInterval;
   const origTimeout = globalThis.setTimeout;

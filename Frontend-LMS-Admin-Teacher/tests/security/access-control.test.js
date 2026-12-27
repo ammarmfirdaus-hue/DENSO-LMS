@@ -8,6 +8,7 @@ import {
   resolveRoleLabel
 } from '../../src/utils/access-control.js';
 
+// Verifies hasPermission enforces RBAC arrays, empty lists, and missing user.
 test('hasPermission enforces RBAC arrays, empty lists, and missing user', () => {
   assert.equal(hasPermission(null, 'courses.view'), false);
   assert.equal(hasPermission({ role: 'teacher' }, []), true);
@@ -17,7 +18,8 @@ test('hasPermission enforces RBAC arrays, empty lists, and missing user', () => 
   assert.equal(hasPermission({ role: 'teacher', permissions: ['courses.view'] }, 'roles.manage'), false);
 });
 
-test('canAccessStaffPortal checks explicit flag and falls back to admin/teacher', () => {
+// Verifies canAccessStaffPortal checks explicit flag and falls back.
+test('canAccessStaffPortal checks explicit flag and falls back', () => {
   assert.equal(canAccessStaffPortal(null), false);
   assert.equal(canAccessStaffPortal({ role: 'student', canAccessStaffPortal: true }), true);
   assert.equal(canAccessStaffPortal({ role: 'teacher', canAccessStaffPortal: false }), false);
@@ -26,6 +28,7 @@ test('canAccessStaffPortal checks explicit flag and falls back to admin/teacher'
   assert.equal(canAccessStaffPortal({ role: 'student' }), false);
 });
 
+// Verifies resolveRoleLabel maps known role keys and handles fallback.
 test('resolveRoleLabel maps known role keys and handles fallback', () => {
   assert.equal(resolveRoleLabel('admin'), 'Administrator');
   assert.equal(resolveRoleLabel('teacher'), 'Teacher');
@@ -35,7 +38,8 @@ test('resolveRoleLabel maps known role keys and handles fallback', () => {
   assert.equal(resolveRoleLabel(''), '-');
 });
 
-test('canAccessAdminManagement and canManageUsers support roles and permission objects', () => {
+// Verifies canAccessAdminManagement and canManageUsers support roles.
+test('canAccessAdminManagement and canManageUsers support roles', () => {
   assert.equal(canAccessAdminManagement('admin'), true);
   assert.equal(canAccessAdminManagement('teacher'), false);
   assert.equal(canAccessAdminManagement({ role: 'reviewer', permissions: ['roles.manage'] }), true);

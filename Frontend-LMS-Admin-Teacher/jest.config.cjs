@@ -1,7 +1,7 @@
 module.exports = {
   testTimeout: 15000,
   testEnvironment: 'jsdom',
-  setupFilesAfterEnv: ['<rootDir>/tests/jest-setup.cjs'],
+  setupFilesAfterEnv: ['<rootDir>/tests/helpers/jest-setup.cjs'],
   transform: {
     '^.+\\.[jt]sx?$': 'babel-jest'
   },
@@ -15,10 +15,6 @@ module.exports = {
   ],
   testMatch: [
     '<rootDir>/tests/**/*.test.[jt]s?(x)'
-  ],
-  testPathIgnorePatterns: [
-    '/node_modules/',
-    '<rootDir>/tests/features/browser-pages\\.test\\.js$'
   ],
   collectCoverageFrom: [
     'src/**/*.{js,jsx}'

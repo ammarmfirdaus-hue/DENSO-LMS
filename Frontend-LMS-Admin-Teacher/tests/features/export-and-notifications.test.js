@@ -14,6 +14,7 @@ import {
   ensureWebPushSubscription
 } from '../../src/utils/browserNotifications.js';
 
+// Verifies formatNpkAndName combines NPK and name with slash divider cleanly.
 test('formatNpkAndName combines NPK and name with slash divider cleanly', () => {
   assert.equal(formatNpkAndName('400001', 'Dina Rahmawati'), '400001 / Dina Rahmawati');
   assert.equal(formatNpkAndName('400001', ''), '400001');
@@ -22,7 +23,8 @@ test('formatNpkAndName combines NPK and name with slash divider cleanly', () => 
   assert.equal(formatNpkAndName('400001', '400001'), '400001');
 });
 
-test('buildStyledXlsx and buildGradesXlsx produce valid ZIP-based XLSX buffers', () => {
+// Verifies buildStyledXlsx and buildGradesXlsx produce valid ZIP-based XLSX.
+test('buildStyledXlsx and buildGradesXlsx produce valid ZIP-based XLSX', () => {
   const buf = buildStyledXlsx({
     sheetName: 'Data Test',
     tableName: 'DataTest',
@@ -88,6 +90,7 @@ test('buildStyledXlsx and buildGradesXlsx produce valid ZIP-based XLSX buffers',
   assert.equal(emptyBuf[1], 0x4b);
 });
 
+// Verifies browserNotifications handle unsupported and granted states safely.
 test('browserNotifications handle unsupported and granted states safely', async () => {
   assert.equal(isBrowserNotificationSupported(), false);
   assert.equal(getBrowserNotificationPermission(), 'unsupported');

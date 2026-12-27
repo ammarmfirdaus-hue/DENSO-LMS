@@ -1,4 +1,5 @@
 <?php
+
 // Hybrid student data provider: queries live MySQL records when authenticated, falling back to seeded demo data otherwise.
 require_once __DIR__ . '/data/DemoCoursesTrait.php';
 require_once __DIR__ . '/data/CatalogQueriesTrait.php';

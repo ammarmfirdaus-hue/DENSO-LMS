@@ -21,15 +21,19 @@ $backUrl = '?route=/student/forum/category&course_id=' . rawurlencode(publicCour
 <!doctype html>
 <html lang="id">
 <head>
-    <?php $page_title = $pageTitle; include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
+    <?php $page_title = $pageTitle;
+    include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
     <script>window.DLS_FORUM_API_BASE = <?= json_encode(SSO_API_URL, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
-    <script src="assets/js/forum/DX_LMS_M_Forum_Utils.js?v=20261223" defer></script>
-    <script src="assets/js/forum/DX_LMS_M_Forum_Category_View.js?v=20261223" defer></script>
-    <script src="assets/js/forum/DX_LMS_M_Forum_Thread_View.js?v=20261223" defer></script>
-    <script src="assets/js/DX_LMS_M_Forum_Client.js?v=20261223" defer></script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Utils.js?v=20261227" defer></script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Category_View.js?v=20261227" defer></script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Thread_View.js?v=20261227" defer></script>
+    <script src="assets/js/DX_LMS_M_Forum_Client.js?v=20261227" defer></script>
 </head>
 <body class="dls-app-shell min-h-screen bg-surface text-on-surface antialiased flex flex-col pt-safe">
-    <?php $header_title = 'Diskusi'; $show_back = true; $back_url = $backUrl; include APP_ROOT . '/includes/components/DX_LMS_M_Header.php'; ?>
+    <?php $header_title = 'Diskusi';
+    $show_back = true;
+    $back_url = $backUrl;
+    include APP_ROOT . '/includes/components/DX_LMS_M_Header.php'; ?>
     <main class="dls-main flex-1 min-w-0 overflow-y-auto px-4 pb-24 pt-[76px] sm:px-6 lg:pb-10">
         <div class="mx-auto w-full max-w-4xl min-w-0 space-y-4">
             <!-- Contextual Breadcrumb & Live Status Bar (Circle / Discourse pattern) -->
@@ -86,6 +90,7 @@ $backUrl = '?route=/student/forum/category&course_id=' . rawurlencode(publicCour
             </div>
         </div>
     </main>
-    <?php $active_tab = $isRiwayat ? 'riwayat' : 'course'; include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
+    <?php $active_tab = $isRiwayat ? 'riwayat' : 'course';
+    include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
 </body>
 </html>

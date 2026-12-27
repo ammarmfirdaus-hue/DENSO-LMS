@@ -5,16 +5,32 @@ import JobSelectorDropdown from './jobs-center/JobSelectorDropdown';
 import {
   activeStatuses,
   clampPosition,
+  getJobSettledAtMs,
+  IDLE_AUTO_DISMISS_MS,
   jobTypeLabels,
   loadPosition,
   mergeJobEvents,
   mergeJobSnapshot,
+  normalizeJobProgress,
   positionStorageKey,
   statusLabels,
 } from './jobs-center/utils';
 
+const DISMISSED_JOB_ID_KEY = 'dls_jobs_dismissed_job_id';
+
+function readDismissedJobId() {
+  try { return Number(localStorage.getItem(DISMISSED_JOB_ID_KEY) || 0) || 0; } catch { return 0; }
+}
+
+function writeDismissedJobId(id) {
+  try {
+    if (id > 0) localStorage.setItem(DISMISSED_JOB_ID_KEY, String(id));
+    else localStorage.removeItem(DISMISSED_JOB_ID_KEY);
+  } catch {}
+}
+
 // Draggable floating background-job monitor supporting SSE progress streams with polling fallback,
-// pause/resume/stop controls, per-item error filtering, and persisted viewport position.
+// pause/resume/stop controls, 1-minute idle auto-dismiss, per-item error filtering, and persisted position.
 export default function JobsCenter() {
   const [jobs, setJobs] = useState([]);
   const [jobId, setJobId] = useState(null);
@@ -22,8 +38,10 @@ export default function JobsCenter() {
   const [events, setEvents] = useState([]);
   const [expanded, setExpanded] = useState(true);
   const [hidden, setHidden] = useState(() => {
-    try { return localStorage.getItem('dls_jobs_center_hidden') !== 'false'; } catch { return true; }
+    try { return localStorage.getItem('dls_jobs_center_hidden') === 'true'; } catch { return false; }
   });
+  const [dismissedIdle, setDismissedIdle] = useState(false);
+  const [idleSecondsLeft, setIdleSecondsLeft] = useState(null);
   const [position, setPosition] = useState(loadPosition);
   const [busy, setBusy] = useState(false);
   const [typedCurrent, setTypedCurrent] = useState('');
@@ -35,13 +53,33 @@ export default function JobsCenter() {
   const dragRef = useRef(null);
   const lastAutoShownJobIdRef = useRef(0);
   const jobIdRef = useRef(null);
+  const streamRunRef = useRef(0);
   const settledDispatchedRef = useRef(new Set());
+  const settledObservedAtRef = useRef({});
+  const dismissedJobIdRef = useRef(readDismissedJobId());
 
   function notifyJobSettled(targetJobId) {
     const id = Number(targetJobId);
-    if (!id || settledDispatchedRef.current.has(id)) return;
+    if (!id) return;
+    if (!settledObservedAtRef.current[id]) settledObservedAtRef.current[id] = Date.now();
+    if (settledDispatchedRef.current.has(id)) return;
     settledDispatchedRef.current.add(id);
     window.dispatchEvent(new CustomEvent('dls_job_settled', { detail: { jobId: id } }));
+  }
+
+  function dismissQueuePanel(maxId = 0) {
+    const targetId = Math.max(dismissedJobIdRef.current, Number(maxId) || 0, Number(jobIdRef.current) || 0);
+    if (targetId > 0) {
+      dismissedJobIdRef.current = targetId;
+      writeDismissedJobId(targetId);
+    }
+    setDismissedIdle(true);
+    setIdleSecondsLeft(null);
+    setShowJobSelector(false);
+    setHidden(true);
+    setJobId(null);
+    setJob(null);
+    try { localStorage.removeItem('dls_active_job_id'); } catch {}
   }
 
   useEffect(() => { jobIdRef.current = jobId; }, [jobId]);
@@ -51,15 +89,36 @@ export default function JobsCenter() {
     return jobs.find((item) => Number(item.job_id) === Number(jobId)) || job;
   }, [jobs, jobId, job]);
 
+  const hasActiveJobs = useMemo(
+    () => Boolean((currentJob && activeStatuses.has(currentJob.status)) || jobs.some((j) => activeStatuses.has(j.status))),
+    [currentJob, jobs]
+  );
+
+  // Completely hides the finished queue UI after 1 minute with no active background jobs.
   useEffect(() => {
-    if (!currentJob || activeStatuses.has(currentJob.status)) return undefined;
-    if (jobs.some((j) => activeStatuses.has(j.status))) return undefined;
-    const timer = setTimeout(() => {
-      setHidden(true);
-      try { localStorage.removeItem('dls_active_job_id'); } catch {}
-    }, 6000);
-    return () => clearTimeout(timer);
-  }, [currentJob?.status, currentJob?.job_id, jobs]);
+    if (!currentJob || hasActiveJobs) {
+      setIdleSecondsLeft(null);
+      return undefined;
+    }
+    const id = Number(currentJob.job_id || 0);
+    const settledAtMs = getJobSettledAtMs(currentJob, settledObservedAtRef.current[id] || null);
+    const updateRemaining = () => {
+      const elapsed = Math.max(0, Date.now() - settledAtMs);
+      const remaining = IDLE_AUTO_DISMISS_MS - elapsed;
+      if (remaining <= 0) {
+        const latestId = Math.max(id, ...jobs.map((j) => Number(j.job_id) || 0));
+        dismissQueuePanel(latestId);
+        return false;
+      }
+      setIdleSecondsLeft(Math.ceil(remaining / 1000));
+      return true;
+    };
+    if (!updateRemaining()) return undefined;
+    const ticker = setInterval(() => {
+      if (!updateRemaining()) clearInterval(ticker);
+    }, 1000);
+    return () => clearInterval(ticker);
+  }, [currentJob?.status, currentJob?.job_id, currentJob?.finished_at, currentJob?.updated_at, hasActiveJobs, jobs]);
 
   async function refreshJobs(preferredJobId = null) {
     try {
@@ -71,21 +130,32 @@ export default function JobsCenter() {
       const currentActive = nextJobs.find((item) => Number(item.job_id) === Number(jobIdRef.current) && activeStatuses.has(item.status));
       const activeJob = nextJobs.find((item) => activeStatuses.has(item.status));
       const savedId = Number(preferredJobId || jobIdRef.current || localStorage.getItem('dls_active_job_id'));
-      const selected =
+      const candidate =
         (preferredJobId && nextJobs.find((item) => Number(item.job_id) === Number(preferredJobId))) ||
         currentActive ||
         activeJob ||
         nextJobs.find((item) => Number(item.job_id) === savedId) ||
         nextJobs[0];
 
-      if (selected) {
-        const nextId = Number(selected.job_id);
+      if (candidate) {
+        const nextId = Number(candidate.job_id);
+        const candidateActive = activeStatuses.has(candidate.status) || Boolean(activeJob);
+        if (!candidateActive) {
+          const staleMs = Date.now() - getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
+          if (nextId <= dismissedJobIdRef.current || (!preferredJobId && staleMs >= IDLE_AUTO_DISMISS_MS)) {
+            dismissQueuePanel(nextId);
+            return;
+          }
+        } else {
+          setDismissedIdle(false);
+        }
         setJobId(nextId);
-        setJob((previous) => mergeJobSnapshot(previous, selected));
+        setJob((previous) => mergeJobSnapshot(previous, candidate));
         localStorage.setItem('dls_active_job_id', String(nextId));
-        if (!activeStatuses.has(selected.status)) notifyJobSettled(nextId);
-        if (activeStatuses.has(selected.status) && lastAutoShownJobIdRef.current !== nextId) {
+        if (!activeStatuses.has(candidate.status)) notifyJobSettled(nextId);
+        if (activeStatuses.has(candidate.status) && lastAutoShownJobIdRef.current !== nextId) {
           lastAutoShownJobIdRef.current = nextId;
+          setDismissedIdle(false);
           setHidden(false);
           setExpanded(true);
         }
@@ -104,12 +174,21 @@ export default function JobsCenter() {
       const nextId = Number(event?.detail?.jobId || event?.detail?.job?.job_id || 0);
       if (nextId > 0) {
         lastAutoShownJobIdRef.current = nextId;
+        if (nextId > dismissedJobIdRef.current) {
+          dismissedJobIdRef.current = 0;
+          writeDismissedJobId(0);
+        }
+        delete settledObservedAtRef.current[nextId];
+        setDismissedIdle(false);
+        setIdleSecondsLeft(null);
+        setShowOnlyErrors(false);
         setJobId(nextId);
         setJob(
           event?.detail?.job || {
             job_id: nextId,
+            job_type: event?.detail?.jobType || 'users',
             status: 'queued',
-            total_items: event?.detail?.total || 1,
+            total_items: Number(event?.detail?.total) || 1,
             processed_items: 0,
             success_count: 0,
             failure_count: 0,
@@ -121,6 +200,7 @@ export default function JobsCenter() {
         setExpanded(true);
         void refreshJobs(nextId);
       } else {
+        setDismissedIdle(false);
         void refreshJobs();
       }
     };
@@ -137,14 +217,17 @@ export default function JobsCenter() {
   useEffect(() => {
     if (!jobId) return undefined;
     let mounted = true;
+    const runId = ++streamRunRef.current;
+    const isStaleRun = () => !mounted || streamRunRef.current !== runId;
     let fallbackTimer = null;
     let lastEventCursor = 0;
     setEvents([]);
+    setShowOnlyErrors(false);
 
     const pollJobEvents = async () => {
       try {
         const result = await api(`/jobs/${jobId}/events?after=${lastEventCursor}`);
-        if (!mounted) return;
+        if (isStaleRun()) return;
         if (result.job) {
           setJob((previous) => mergeJobSnapshot(previous, result.job));
           if (!activeStatuses.has(result.job.status)) {
@@ -171,6 +254,7 @@ export default function JobsCenter() {
       const token = authToken.get();
       stream = new EventSource(`${API_BASE}/jobs/${jobId}/stream${token ? `?token=${encodeURIComponent(token)}` : ''}`, { withCredentials: true });
       stream.addEventListener('progress', (event) => {
+        if (isStaleRun()) return;
         try {
           const value = JSON.parse(event.data);
           setJob((previous) => mergeJobSnapshot(previous, { ...value, job_id: jobId }));
@@ -181,6 +265,7 @@ export default function JobsCenter() {
         } catch {}
       });
       stream.addEventListener('item', (event) => {
+        if (isStaleRun()) return;
         try {
           const item = JSON.parse(event.data);
           const eventId = Number(item.event_id) || 0;
@@ -192,6 +277,7 @@ export default function JobsCenter() {
         } catch {}
       });
       stream.addEventListener('settled', () => {
+        if (isStaleRun()) return;
         try { stream.close(); } catch {}
         notifyJobSettled(jobId);
         void refreshJobs();
@@ -199,7 +285,7 @@ export default function JobsCenter() {
       stream.onerror = () => {};
     } catch {}
 
-    fallbackTimer = setInterval(() => { if (mounted) void pollJobEvents(); }, 1200);
+    fallbackTimer = setInterval(() => { if (!isStaleRun()) void pollJobEvents(); }, 1200);
     return () => {
       mounted = false;
       if (fallbackTimer) clearInterval(fallbackTimer);
@@ -306,8 +392,8 @@ export default function JobsCenter() {
   const activeJobList = useMemo(() => jobs.filter((item) => activeStatuses.has(item.status)), [jobs]);
   const completedJobList = useMemo(() => jobs.filter((item) => !activeStatuses.has(item.status)), [jobs]);
 
-  if (!currentJob) return null;
-  const percent = currentJob.total_items ? Math.min(100, Math.round((currentJob.processed_items / currentJob.total_items) * 100)) : 0;
+  if (!currentJob || dismissedIdle) return null;
+  const { percent } = normalizeJobProgress(currentJob);
   const isActive = activeStatuses.has(currentJob.status);
   const floatingPosition = position ? { left: `${position.left}px`, top: `${position.top}px`, right: 'auto', bottom: 'auto' } : undefined;
   const headerThemeClass = {
@@ -405,7 +491,14 @@ export default function JobsCenter() {
           <button type="button" data-dls-action-ignore="true" onClick={() => setExpanded((value) => !value)} title={expanded ? 'Ciutkan progress' : 'Tampilkan progress'} aria-label={expanded ? 'Ciutkan progress' : 'Tampilkan progress'} className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition">
             <span className="material-symbol text-xs">{expanded ? 'expand_more' : 'expand_less'}</span>
           </button>
-          <button type="button" data-dls-action-ignore="true" onClick={() => { try { localStorage.removeItem('dls_active_job_id'); } catch {} setHidden(true); }} title="Tutup antrean" aria-label="Tutup modal antrean" className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition">
+          <button type="button" data-dls-action-ignore="true" onClick={() => {
+            if (!hasActiveJobs) {
+              dismissQueuePanel(Math.max(Number(currentJob.job_id) || 0, ...jobs.map((j) => Number(j.job_id) || 0)));
+            } else {
+              try { localStorage.removeItem('dls_active_job_id'); } catch {}
+              setHidden(true);
+            }
+          }} title={!hasActiveJobs ? 'Tutup antrean' : 'Kecilkan antrean'} aria-label="Tutup modal antrean" className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition">
             <span className="material-symbol text-xs" aria-hidden="true">close</span>
           </button>
         </div>
@@ -440,15 +533,16 @@ export default function JobsCenter() {
           controlError={controlError}
           displayedEvents={displayedEvents}
           events={events}
+          idleSecondsLeft={idleSecondsLeft}
           onDismissBanner={() => {
-            try { localStorage.removeItem('dls_active_job_id'); } catch {}
             const remainingActive = jobs.find((item) => activeStatuses.has(item.status));
             if (remainingActive) {
+              try { localStorage.removeItem('dls_active_job_id'); } catch {}
               setJobId(Number(remainingActive.job_id));
               setJob(remainingActive);
               localStorage.setItem('dls_active_job_id', String(remainingActive.job_id));
             } else {
-              setHidden(true);
+              dismissQueuePanel(Math.max(Number(currentJob.job_id) || 0, ...jobs.map((j) => Number(j.job_id) || 0)));
             }
           }}
         />

@@ -101,7 +101,8 @@ describe('forum management, threads, and SSE events', () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  test('streams SSE ready and forum events with concurrent connection limits', async () => {
+  // Verifies streams SSE ready and forum events with concurrent connection.
+  test('streams SSE ready and forum events with concurrent connection', async () => {
     mockUser = { sub: 'ADM99', role: 'admin', exp: Math.floor(Date.now() / 1000) + 3600 };
 
     const openStream = () => new Promise((resolve, reject) => {
@@ -133,7 +134,8 @@ describe('forum management, threads, and SSE events', () => {
     await new Promise((r) => setTimeout(r, 30));
   });
 
-  test('serves management courses, threads, session toggle, and student permissions', async () => {
+  // Verifies serves management courses, threads, and edge cases.
+  test('serves management courses, threads, and edge cases', async () => {
     mockUser = { sub: 'ADM01', role: 'admin', exp: Math.floor(Date.now() / 1000) + 3600 };
     expect((await fetch(`${baseUrl}/management/courses`)).status).toBe(200);
     expect((await fetch(`${baseUrl}/management/threads`)).status).toBe(400);

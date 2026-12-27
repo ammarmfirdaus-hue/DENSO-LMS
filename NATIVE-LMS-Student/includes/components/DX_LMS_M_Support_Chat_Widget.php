@@ -1,8 +1,9 @@
 <?php
+
 /**
  * Floating Student <-> Admin Realtime Support Chat Widget (Rumahweb-inspired solid UI).
  * Included globally via DX_LMS_M_Student_Bottom_Nav.php.
- 
+
  * @var string $base_path
  */
 $dlsStudentName = trim((string)($_SESSION['user']['full_name'] ?? $_SESSION['user']['name'] ?? 'Student'));

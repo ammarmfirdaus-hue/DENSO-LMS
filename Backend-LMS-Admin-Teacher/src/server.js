@@ -1,4 +1,6 @@
 require('dotenv').config();
+const cluster = require('node:cluster');
+const os = require('node:os');
 const zlib = require('node:zlib');
 const express = require('express');
 const cors = require('cors');
@@ -43,8 +45,9 @@ installProcessErrorHandlers();
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
-// Trust a single proxy hop so rate limiting uses the real client IP instead of spoofed forwarded headers.
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
+// Trust proxy hops are configurable: 1 hop (default) suits a reverse-proxy deployment,
+// 0 suits a direct local stack where X-Forwarded-For is attacker-controlled.
 
 // Measure response latency and attach X-Response-Time before headers are sent.
 app.use((req, res, next) => {
@@ -92,6 +95,7 @@ app.use(cors({
 }));
 // Reject oversized URLs or control characters before routing; body payloads are validated per-route with Zod.
 app.use((req, res, next) => {
+  // eslint-disable-next-line no-control-regex
   if (req.originalUrl.length > 4096 || /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(req.originalUrl)) {
     return res.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'Format request tidak valid.' } });
   }
@@ -195,7 +199,7 @@ async function start() {
   }
 
   const listenHost = process.env.HOST || '127.0.0.1';
-  const server = app.listen(env.PORT, listenHost, () => {
+  const server = app.listen({ port: env.PORT, host: listenHost, backlog: 4096 }, () => {
     logAppEvent({
       level: 'INFO',
       action: 'START',
@@ -227,7 +231,31 @@ async function start() {
 }
 
 if (require.main === module) {
-  void start();
+  if (cluster.isPrimary) {
+    // Cluster mode: fork one API worker per CPU (capped at 8) so request
+    // handling scales across cores instead of saturating a single event loop.
+    // Background workers (admin jobs, notification mail, student sync, chat
+    // cleanup) run in every worker safely: jobs and emails are claimed with
+    // atomic UPDLOCK/READPAST queries and the sync upserts are idempotent.
+    const numWorkers = Math.min(Math.max(2, os.cpus().length || 4), 8);
+    for (let i = 0; i < numWorkers; i++) cluster.fork();
+    logAppEvent({ level: 'INFO', action: 'START', resource: 'CLUSTER', message: `Forked ${numWorkers} API workers` });
+    // Forward shutdown signals to workers, then force-exit after a grace period.
+    const shutdownWorkers = () => {
+      for (const id of Object.keys(cluster.workers)) cluster.workers[id]?.process.kill('SIGTERM');
+      setTimeout(() => process.exit(0), 12000).unref();
+    };
+    process.on('SIGINT', shutdownWorkers);
+    process.on('SIGTERM', shutdownWorkers);
+    cluster.on('exit', (worker, code) => {
+      if (code !== 0 && !worker.exitedAfterDisconnect) {
+        logAppEvent({ level: 'WARNING', action: 'START', resource: 'CLUSTER', message: `API worker ${worker.id} exited unexpectedly (code ${code}); respawning` });
+        cluster.fork();
+      }
+    });
+  } else {
+    void start();
+  }
 }
 
 module.exports = app;

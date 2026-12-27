@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for form persistence scopes, mobile table scroll hints, and IndexedDB-backed quiz draft restoration.
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -24,7 +25,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Form_Persist covers scopes, TTL expiration, radio/select/search-clear, MutationObserver, and clear helpers', async () => {
+// Verifies scoped draft TTL expiration, radio/select restoration, search clear buttons, MutationObserver, and clear helpers.
+test('DX_LMS_M_Form_Persist covers scopes and edge cases', async () => {
   window.history.replaceState({}, '', '/?route=/student/courses&id=DX-01');
   localStorage.setItem('dls_sp_form_v1:custom:scoped::#staleKey', JSON.stringify({
     v: 'expired',
@@ -111,7 +113,8 @@ test('DX_LMS_M_Form_Persist covers scopes, TTL expiration, radio/select/search-c
   expect(Object.keys(localStorage).filter((k) => k.includes('custom:scoped')).length).toBe(0);
 });
 
-test('DX_LMS_M_Table_Scroll_Hint triggers mobile scroll nudge via IntersectionObserver, rAF steps, and cancel events', () => {
+// Verifies mobile table scroll nudge triggers via IntersectionObserver/rAF and cancels on touch or resize.
+test('DX_LMS_M_Table_Scroll_Hint triggers mobile scroll nudge via', () => {
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: jest.fn((q) => ({
@@ -174,7 +177,8 @@ test('DX_LMS_M_Table_Scroll_Hint triggers mobile scroll nudge via IntersectionOb
   expect(wrap.dataset.dlsTableNudged).toBe('1');
 });
 
-test('DX_LMS_T_Quiz_Drafts persists and restores radio, essay, and IndexedDB file uploads with PDF/Image previews', async () => {
+// Verifies quiz radio, essay, and IndexedDB file upload persistence, PDF/image previews, and draft cleanup.
+test('DX_LMS_T_Quiz_Drafts persists and restores radio and edge cases', async () => {
   jest.useRealTimers();
   const storeMap = new Map();
   globalThis.URL.createObjectURL = jest.fn(() => 'blob:mock-pdf');

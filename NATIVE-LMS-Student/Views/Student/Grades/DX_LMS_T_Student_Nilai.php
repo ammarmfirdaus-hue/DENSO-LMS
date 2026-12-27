@@ -66,7 +66,7 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                 ?>
             </div>
 
-            <?php if (!empty($grade_error)): ?>
+            <?php if (!empty($grade_error)) : ?>
             <p role="alert" class="mb-4 rounded-[12px] bg-[#FEE2E2] p-4 text-sm font-medium text-[#b9141b]"><?= e($grade_error) ?></p>
             <?php endif; ?>
 
@@ -132,18 +132,18 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                         <h2 class="text-[15px] font-bold text-[#25292e] dark:text-[#ededed]">Grafik Nilai Evaluasi</h2>
                         <p class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]">Perbandingan nilai yang sudah dipublikasikan terhadap batas lulus (KKM 75)</p>
                     </div>
-                    <?php if (!empty($nilaiChartItems)): ?>
+                    <?php if (!empty($nilaiChartItems)) : ?>
                     <div class="flex items-center gap-3 text-[11px] font-medium text-[#666d75] dark:text-[#8f8f8f]">
                         <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-[#15803d] dark:bg-[#22c55e]"></span> Lulus</span>
                         <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-[#b45309] dark:bg-[#d97706]"></span> Di bawah KKM</span>
                     </div>
                     <?php endif; ?>
                 </div>
-                <?php if (!empty($nilaiChartItems)): ?>
+                <?php if (!empty($nilaiChartItems)) : ?>
                 <div class="relative w-full" style="height: 220px;">
                     <canvas id="dlsGradesChart" aria-label="Grafik nilai evaluasi per course"></canvas>
                 </div>
-                <?php else: ?>
+                <?php else : ?>
                 <div class="flex h-28 items-center justify-center rounded-lg border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] px-4 text-center text-xs text-[#666d75] dark:text-[#8f8f8f]">
                     Grafik akan otomatis terisi setelah ada nilai quiz/evaluasi yang dipublikasikan.
                 </div>
@@ -175,7 +175,7 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
 
             <!-- Tabel Nilai Detail (Proporsional & Tanpa Overflow di Workspace 3-Kolom) -->
             <div id="dlsNilaiTableSkeleton" data-dls-content-skeleton aria-hidden="true" class="grid grid-cols-1 gap-2.5">
-                <?php for ($sk = 0; $sk < 4; $sk++): ?>
+                <?php for ($sk = 0; $sk < 4; $sk++) : ?>
                 <div class="rounded-xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 space-y-2">
                     <div class="dls-skel-box h-4 w-2/5"></div>
                     <div class="dls-skel-box h-3.5 w-3/4"></div>
@@ -195,7 +195,7 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                             </tr>
                         </thead>
                         <tbody>
-                        <?php foreach ($grades as $gIdx => $grade): ?>
+                        <?php foreach ($grades as $gIdx => $grade) : ?>
                             <?php
                             $isCompleted = ($grade['enrollment_status'] ?? '') === 'completed';
                             $pendingCount = (int) ($grade['pending_grading_count'] ?? 0);
@@ -257,12 +257,12 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                                         <div class="sn-eval-row">
                                             <span class="sn-eval-name">Pretest</span>
                                             <span class="sn-eval-val">
-                                                <?php if ($pre && !empty($pre['score_released']) && $pre['score'] !== null): ?>
+                                                <?php if ($pre && !empty($pre['score_released']) && $pre['score'] !== null) : ?>
                                                     <?php $prePass = (float) $pre['score'] >= (float) ($pre['passing_score'] ?? 75); ?>
                                                     <span class="sn-score-num" style="color:<?= $prePass ? '#15803d' : '#d71920' ?>;"><?= e(number_format((float) $pre['score'], 1, ',', '.')) ?></span>
-                                                <?php elseif ($pre && !empty($pre['has_attempt'])): ?>
+                                                <?php elseif ($pre && !empty($pre['has_attempt'])) : ?>
                                                     <span class="sn-badge sn-badge-warn">Menunggu</span>
-                                                <?php else: ?>
+                                                <?php else : ?>
                                                     <span style="color:#475569;font-weight:500;">Belum</span>
                                                 <?php endif; ?>
                                             </span>
@@ -271,14 +271,14 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                                         <div class="sn-eval-row">
                                             <span class="sn-eval-name">Quiz Modul</span>
                                             <span class="sn-eval-val">
-                                                <?php if (count($mqReleasedScores) > 0): ?>
+                                                <?php if (count($mqReleasedScores) > 0) : ?>
                                                     <?php $mqAvg = array_sum($mqReleasedScores) / count($mqReleasedScores); ?>
                                                     <span class="sn-score-num" style="color:<?= $mqAvg >= 75 ? '#15803d' : '#0f172a' ?>;"><?= e(number_format($mqAvg, 1, ',', '.')) ?></span>
-                                                <?php elseif ($mqPending > 0): ?>
+                                                <?php elseif ($mqPending > 0) : ?>
                                                     <span class="sn-badge sn-badge-warn"><?= $mqPending ?> menunggu</span>
-                                                <?php elseif (count($modQuizzes) > 0): ?>
+                                                <?php elseif (count($modQuizzes) > 0) : ?>
                                                     <span style="color:#475569;font-weight:500;">0/<?= count($modQuizzes) ?></span>
-                                                <?php else: ?>
+                                                <?php else : ?>
                                                     <span style="color:#475569;font-weight:500;">—</span>
                                                 <?php endif; ?>
                                             </span>
@@ -287,14 +287,14 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                                         <div class="sn-eval-row">
                                             <span class="sn-eval-name">Post Test</span>
                                             <span class="sn-eval-val">
-                                                <?php if ($pt && !empty($pt['score_released']) && $pt['score'] !== null): ?>
+                                                <?php if ($pt && !empty($pt['score_released']) && $pt['score'] !== null) : ?>
                                                     <?php $ptPass = (float) $pt['score'] >= (float) ($pt['passing_score'] ?? 75); ?>
                                                     <span class="sn-score-num" style="color:<?= $ptPass ? '#15803d' : '#d71920' ?>;"><?= e(number_format((float) $pt['score'], 1, ',', '.')) ?></span>
-                                                <?php elseif ($pt && !empty($pt['has_attempt'])): ?>
+                                                <?php elseif ($pt && !empty($pt['has_attempt'])) : ?>
                                                     <span class="sn-badge sn-badge-warn">Menunggu</span>
-                                                <?php elseif (($grade['quiz_score'] ?? null) !== null && empty($pt)): ?>
+                                                <?php elseif (($grade['quiz_score'] ?? null) !== null && empty($pt)) : ?>
                                                     <span class="sn-score-num" style="color:#d71920;"><?= e(number_format((float) $grade['quiz_score'], 1, ',', '.')) ?></span>
-                                                <?php else: ?>
+                                                <?php else : ?>
                                                     <span style="color:#475569;font-weight:500;">Belum</span>
                                                 <?php endif; ?>
                                             </span>
@@ -308,16 +308,16 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                                         </div>
                                         <span class="sn-prog-pct"><?= $prog ?>%</span>
                                     </div>
-                                    <?php if ($totalMats > 0): ?>
+                                    <?php if ($totalMats > 0) : ?>
                                     <div style="margin-top:4px;font-size:11px;color:#64748b;"><?= $doneMats ?>/<?= $totalMats ?> materi</div>
                                     <?php endif; ?>
                                 </td>
                                 <td style="white-space:nowrap;">
-                                    <?php if ($isCompleted): ?>
+                                    <?php if ($isCompleted) : ?>
                                         <span class="sn-badge sn-badge-success">Selesai</span>
-                                    <?php elseif ($pendingCount > 0): ?>
+                                    <?php elseif ($pendingCount > 0) : ?>
                                         <span class="sn-badge sn-badge-warn">Menunggu Nilai</span>
-                                    <?php else: ?>
+                                    <?php else : ?>
                                         <span class="sn-badge sn-badge-muted">Belum Selesai</span>
                                     <?php endif; ?>
                                 </td>
@@ -350,7 +350,7 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                         </tbody>
                     </table>
                 </div>
-                <?php if (!$grades): ?>
+                <?php if (!$grades) : ?>
                 <div class="flex w-full flex-col items-center justify-center px-6 py-12 text-center">
                     <span class="material-symbols-outlined text-[36px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">school</span>
                     <p class="mt-2.5 text-sm font-medium text-[#666d75] dark:text-[#8f8f8f]">Belum ada course atau nilai untuk ditampilkan.</p>
@@ -358,7 +358,7 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
                 <?php endif; ?>
             </div>
 
-            <?php if (!empty($grades)): ?>
+            <?php if (!empty($grades)) : ?>
             <div data-dls-content-target class="mt-4">
                 <?php include APP_ROOT . '/includes/components/DX_LMS_M_Pagination.php'; ?>
             </div>
@@ -386,7 +386,7 @@ $avgPublishedScore = $publishedScoreCount > 0 ? round($publishedScoreSum / $publ
         </div>
     </div>
 
-    <?php if (!empty($nilaiChartItems)): ?>
+    <?php if (!empty($nilaiChartItems)) : ?>
     <script type="application/json" id="dlsGradesChartData"><?= json_encode($nilaiChartItems, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
     <script src="<?= e((string) ($base_path ?? '')) ?>assets/vendor/chartjs/chart.umd.min.js" defer></script>
     <?php endif; ?>

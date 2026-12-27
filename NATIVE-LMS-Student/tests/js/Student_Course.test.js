@@ -1,3 +1,4 @@
+// Tests for student navigation sidebar edge-hover, course catalog controls, and HTML5 locked video playback/seek restrictions.
 import { test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -19,7 +20,8 @@ function attachDom(win) {
   Object.defineProperty(globalThis, 'navigator', { value: win.navigator, configurable: true, writable: true });
 }
 
-test('Extra Native JS branches: Course pagination/sorting/toasts, Nav sidebar collapse, and Video error/seek', async () => {
+// Verifies sidebar collapse/edge-peek, course sorting/pagination/search empty state, and locked video scrubbing/playback rate/error handling.
+test('Extra Native JS branches: Course pagination/sorting/toasts, Nav', async () => {
   const timers = [];
   const origInterval = globalThis.setInterval;
   const origTimeout = globalThis.setTimeout;

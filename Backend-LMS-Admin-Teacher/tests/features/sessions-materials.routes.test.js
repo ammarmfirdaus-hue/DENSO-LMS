@@ -153,6 +153,7 @@ describe('courses/sessions-materials routes', () => {
     jest.restoreAllMocks();
   });
 
+  // validates material payloads on POST /sessions/:sessionId/materials.
   test('validates material payloads on POST /sessions/:sessionId/materials', async () => {
     const { server, baseUrl } = await startServer();
     try {
@@ -186,6 +187,7 @@ describe('courses/sessions-materials routes', () => {
     }
   });
 
+  // Reorders, updates, and deletes materials cleanly.
   test('reorders, updates, and deletes materials cleanly', async () => {
     const { server, baseUrl } = await startServer();
     try {

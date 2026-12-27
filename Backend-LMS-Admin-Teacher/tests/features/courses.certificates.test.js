@@ -39,7 +39,8 @@ function makeToken(payload = { sub: '100001', role: 'admin', name: 'Admin' }) {
   });
 }
 
-test('courses queries, review workflow, certificates, and app root endpoints execute full lifecycle branches', async () => {
+// Verifies courses queries, review workflow, and edge cases.
+test('courses queries, review workflow, and edge cases', async () => {
   const origReq = pool.request;
   const origSyncNow = studentSync.syncStudentNow;
   const origSendInv = reviewMail.sendReviewInvitation;

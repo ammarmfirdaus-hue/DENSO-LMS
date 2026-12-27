@@ -8,10 +8,10 @@
          failOnWarning="false">
   <testsuites>
     <testsuite name="Security">
-      <directory>tests/phpunit/Security</directory>
+      <directory>tests/security</directory>
     </testsuite>
     <testsuite name="Features">
-      <directory>tests/phpunit/Features</directory>
+      <directory>tests/features</directory>
     </testsuite>
   </testsuites>
   <source>

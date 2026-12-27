@@ -1,15 +1,14 @@
 <?php
+
 // Core URL router mapping registered paths to Controller@method handlers.
 class DX_LMS_M_Router
 {
     private $routes = [];
-
     private $moduleFolders = [
         'Auth', 'Student', 'Student/Dashboard', 'Student/Courses', 'Student/Learning',
         'Student/Forum', 'Student/History', 'Student/Notifications', 'Student/Profile',
         'Student/Grades', 'Teacher', 'Admin',
     ];
-
     // Registers a route path and its target Controller@method string.
     public function add($path, $action)
     {
@@ -42,7 +41,6 @@ class DX_LMS_M_Router
     public function dispatch($uri)
     {
         $uri = strtok($uri, '?');
-
         $scriptName = dirname($_SERVER['SCRIPT_NAME']);
         if ($scriptName !== '/' && $scriptName !== '\\') {
             $uri = str_replace($scriptName, '', $uri);
@@ -55,7 +53,6 @@ class DX_LMS_M_Router
         if (array_key_exists($uri, $this->routes)) {
             $action = $this->routes[$uri];
             [$controller, $method] = explode('@', $action);
-
             $controllerFile = $this->findControllerFile($controller);
             if ($controllerFile) {
                 require_once $controllerFile;

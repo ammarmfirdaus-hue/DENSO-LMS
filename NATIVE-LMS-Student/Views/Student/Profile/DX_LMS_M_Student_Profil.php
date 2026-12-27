@@ -2,7 +2,7 @@
 /**
  * Halaman Profil Siswa — Clean Flat Tailwind Redesign.
  * Menghapus duplikasi (menu tema ganda & tautan profil duplikat) agar ringkas & mudah dipahami.
- 
+
  * @var mixed $profile
  * @var mixed $stats
  * @var mixed $learningStats
@@ -47,10 +47,10 @@ $ttl = ($bp !== '' ? $bp : '-') . ($bdFmt !== '' ? ', ' . $bdFmt : '');
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex items-center gap-4 min-w-0">
                     <div class="flex size-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#fecdd3] bg-[#fff1f2] text-xl sm:text-2xl font-bold text-[#d71920]">
-                        <?php if ($photoUrl !== ''): ?>
+                        <?php if ($photoUrl !== '') : ?>
                             <img alt="<?= e($profileName) ?>" src="<?= e($photoUrl) ?>" class="h-full w-full object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';">
                             <span style="display:none;"><?= e($initials) ?></span>
-                        <?php else: ?>
+                        <?php else : ?>
                             <span><?= e($initials) ?></span>
                         <?php endif; ?>
                     </div>

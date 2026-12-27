@@ -29,7 +29,8 @@ async function withServer(prefix, router, user, fn) {
   }
 }
 
-test('quizzes routes handle list, get, validation, create/update with review reset, and archive/delete', async () => {
+// Verifies quizzes routes handle list, get, and edge cases.
+test('quizzes routes handle list, get, and edge cases', async () => {
   const origReq = pool.request;
   const origQuizStore = quizStore.getQuizStore;
   try { delete require.cache[require.resolve('../../src/routes/quizzes')]; } catch {}
@@ -113,7 +114,8 @@ test('quizzes routes handle list, get, validation, create/update with review res
   }
 });
 
-test('certificates routes handle students query, role-scoped listings, upload/file guards, and deletion', async () => {
+// Verifies certificates routes handle students query and edge cases.
+test('certificates routes handle students query and edge cases', async () => {
   const origReq = pool.request;
   const origStuPool = studentAuth.getStudentManagementPool;
   const origActive = studentAuth.isStudentSessionActive;
@@ -163,7 +165,8 @@ test('certificates routes handle students query, role-scoped listings, upload/fi
   }
 });
 
-test('auth routes handle /me, student/teacher mode switches, profile update, logout, and internal OTP HMAC', async () => {
+// Verifies auth routes handle /me and edge cases.
+test('auth routes handle /me and edge cases', async () => {
   const origReq = pool.request;
   const origStuPool = studentAuth.getStudentManagementPool;
   const origActive = studentAuth.isStudentSessionActive;

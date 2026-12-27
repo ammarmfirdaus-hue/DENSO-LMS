@@ -1,3 +1,4 @@
+// Tests for mobile table scroll hints, support chat launcher dragging, image preview shortcuts, and user guide routes.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -34,7 +35,8 @@ function attachDom(dom) {
   return win;
 }
 
-test('DX_LMS_M_Table_Scroll_Hint, DX_LMS_M_Support_Chat_Helpers drag, and DX_LMS_M_Image_Preview extended interactions', async () => {
+// Verifies table scroll/resize hint updates, pointer drag/keyboard launcher binding, close confirmation, and lightbox zoom/reset controls.
+test('DX_LMS_M_Table_Scroll_Hint and edge cases', async () => {
   const dom = new JSDOM(`<!doctype html><html><body>
     <main>
       <div id="wrap1" class="overflow-x-auto" style="overflow-x:auto">
@@ -141,7 +143,8 @@ test('DX_LMS_M_Table_Scroll_Hint, DX_LMS_M_Support_Chat_Helpers drag, and DX_LMS
   win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 });
 
-test('DX_LMS_M_Student_User_Guide handles route variations, fallback DOM sections, and menu close', async () => {
+// Verifies user guide menu rendering and closing across all student portal routes without errors.
+test('DX_LMS_M_Student_User_Guide handles route variations, fallback DOM', async () => {
   const routes = [
     '/student/courses/access',
     '/student/filters',

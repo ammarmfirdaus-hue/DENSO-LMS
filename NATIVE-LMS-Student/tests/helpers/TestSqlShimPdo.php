@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -51,6 +52,10 @@ final class TestSqlShimPdo extends PDO
         $out = preg_replace('/\bFOR\s+UPDATE\b/i', '', $out) ?? $out;
         $out = preg_replace('/DATE_ADD\s*\(\s*UTC_TIMESTAMP\(\)\s*,\s*INTERVAL\s+(\?\s*|:\w+|\d+)\s+MINUTE\s*\)/i', "datetime('now', '+' || ($1) || ' minutes')", $out) ?? $out;
         $out = preg_replace('/DATE_ADD\s*\(\s*UTC_TIMESTAMP\(\)\s*,\s*INTERVAL\s+(\?\s*|:\w+|\d+)\s+SECOND\s*\)/i', "datetime('now', '+' || ($1) || ' seconds')", $out) ?? $out;
+        // Translate bare "UTC_TIMESTAMP() +/- INTERVAL n UNIT" arithmetic used in login rate-limit updates.
+        $out = preg_replace('/\bUTC_TIMESTAMP\(\)\s*\+\s*INTERVAL\s+(\d+)\s+MINUTE\b/i', "datetime('now','+$1 minutes')", $out) ?? $out;
+        $out = preg_replace('/\bUTC_TIMESTAMP\(\)\s*-\s*INTERVAL\s+(\d+)\s+MINUTE\b/i', "datetime('now','-$1 minutes')", $out) ?? $out;
+        $out = preg_replace('/\bUTC_TIMESTAMP\(\)\s*-\s*INTERVAL\s+(\d+)\s+SECOND\b/i', "datetime('now','-$1 seconds')", $out) ?? $out;
         $out = preg_replace('/\bTIMESTAMPDIFF\s*\(\s*(SECOND|MINUTE)\s*,/i', "TIMESTAMPDIFF('$1',", $out) ?? $out;
         $out = preg_replace('/VALUES\s*\((\w+)\)/i', 'excluded.$1', $out) ?? $out;
         if (str_contains(strtolower($out), 'material_progress')) {

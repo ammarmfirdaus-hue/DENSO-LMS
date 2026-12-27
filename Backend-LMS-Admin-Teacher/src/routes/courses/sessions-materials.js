@@ -7,6 +7,7 @@ const { requirePermission } = require('../../middleware/auth');
 const { materialUpload, hasExpectedFileSignature } = require('../../middleware/material-upload');
 const { uploadLimiter } = require('../../middleware/rate-limit');
 const { convertDiskImageToWebP } = require('../../services/image-converter');
+const { sanitizeRichHtml } = require('../../utils/html-sanitize');
 const { syncStudentNow, deleteStudentMaterial } = require('../../services/student-sync');
 const {
   materialTypes,
@@ -158,7 +159,8 @@ function registerSessionMaterialRoutes(router) {
       return next(error);
     }
     if (parsedUpload.error) return res.status(parsedUpload.status).json({ error: parsedUpload.error });
-    const { title, type, content, minReadMinutes } = parsedUpload.data;
+    const { title, type, content: rawContent, minReadMinutes } = parsedUpload.data;
+    const content = type === 'text' ? sanitizeRichHtml(rawContent) : rawContent;
     const input = { data: parsedUpload.data };
 
     const contentIsUrl = /^https:\/\//i.test(content);
@@ -268,7 +270,8 @@ function registerSessionMaterialRoutes(router) {
       return next(error);
     }
     if (parsedUpload.error) return res.status(parsedUpload.status).json({ error: parsedUpload.error });
-    const { title, type, content, minReadMinutes } = parsedUpload.data;
+    const { title, type, content: rawContent, minReadMinutes } = parsedUpload.data;
+    const content = type === 'text' ? sanitizeRichHtml(rawContent) : rawContent;
     const { extension } = parsedUpload;
     try {
       const existingRes = await pool.request().input('mid', sql.BigInt, materialId.data)

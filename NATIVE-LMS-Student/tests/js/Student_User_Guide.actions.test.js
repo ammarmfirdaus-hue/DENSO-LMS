@@ -1,10 +1,11 @@
 /** @jest-environment jsdom */
+// Tests for student user guide tour launch, route step mapping, fallback sections, and animated close behavior.
 const path = require('node:path');
 
 const stepsPath = path.resolve(__dirname, '../../public/assets/js/guide/DX_LMS_M_Student_Guide_Steps.js');
 const guidePath = path.resolve(__dirname, '../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
 
-describe('DX_LMS_M_Student_User_Guide tour launch, fallback steps, and close animation', () => {
+describe('DX_LMS_M_Student_User_Guide tour launch and edge cases', () => {
   beforeEach(() => {
     jest.resetModules();
     document.body.innerHTML = `
@@ -18,7 +19,8 @@ describe('DX_LMS_M_Student_User_Guide tour launch, fallback steps, and close ani
     window.innerWidth = 640; // Mobile breakpoint to hit responsive-nav / left-right fallback branches
   });
 
-  test('warns when Driver.js missing, maps routes, and runs suck-back close animation', () => {
+  // Verifies missing Driver.js warning, route step resolution, Web Animations suck-back on destroy, and Escape menu close.
+  test('warns when Driver.js missing, maps routes, and edge cases', () => {
     const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
     try {

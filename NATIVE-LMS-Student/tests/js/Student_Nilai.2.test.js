@@ -1,3 +1,4 @@
+// Tests for notifications client actions, student grades modal/chart, image preview lightbox, and mobile table scroll hints.
 import { jest, test, afterEach } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -29,7 +30,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Notifications_Client fetches, filters, toggles, paginates, marks read, and deletes notifications', async () => {
+// Verifies notification fetching, pagination, expand-all, unread filtering, mark-read POST, and delete DELETE requests.
+test('DX_LMS_M_Notifications_Client fetches, filters, and edge cases', async () => {
   const listData = [
     { notification_id: 1, title: 'Course Baru', message: 'Ada modul', category: 'course', priority: 'important', is_read: 0, sender_name: 'Admin', created_at: '2026-12-20T05:00:00Z' },
     { notification_id: 2, title: 'Quiz Lulus', message: 'Nilai 90', category: 'grade', priority: 'normal', is_read: 1, sender_name: 'Teacher', created_at: '2026-12-21T05:00:00Z' }
@@ -75,7 +77,8 @@ test('DX_LMS_M_Notifications_Client fetches, filters, toggles, paginates, marks 
   assert.equal(win.dlsFetch.mock.calls.some(([u, o]) => o?.method === 'DELETE'), true);
 });
 
-test('DX_LMS_T_Student_Nilai filters table, opens grade detail modal, and updates chart on theme change', () => {
+// Verifies grade table pagination, grade detail modal rendering/closing, and Chart.js re-initialization on theme change.
+test('DX_LMS_T_Student_Nilai filters table and edge cases', () => {
   const win = mountDom(`
     <input id="nilaiQuickSearch" />
     <input id="nilaiTableSearch" />
@@ -109,7 +112,8 @@ test('DX_LMS_T_Student_Nilai filters table, opens grade detail modal, and update
   assert.ok(win.Chart.mock.calls.length >= 1);
 });
 
-test('DX_LMS_M_Image_Preview opens lightbox with gallery controls and DX_LMS_M_Table_Scroll_Hint evaluates overflowing mobile tables', () => {
+// Verifies image lightbox navigation/zoom/rotate/Escape close and horizontal scroll-right detection on overflowing mobile tables.
+test('DX_LMS_M_Image_Preview opens lightbox with gallery controls', () => {
   const win = mountDom(`
     <main>
       <img id="img1" src="/uploads/one.png" alt="Diagram 1" />

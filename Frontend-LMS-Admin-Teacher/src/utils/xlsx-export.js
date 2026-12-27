@@ -6,9 +6,13 @@
 // - Landscape print setup fit-to-1-page-wide.
 const encoder = new TextEncoder();
 
+// Control characters illegal in XML 1.0 text content; tab, newline, and CR are kept.
+const XML_ILLEGAL_CONTROL_RE = /\p{Cc}/gu;
+const XML_SAFE_CONTROLS = new Set(['\t', '\n', '\r']);
+
 export function xmlEscape(value) {
   return String(value ?? '')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(XML_ILLEGAL_CONTROL_RE, (ch) => (XML_SAFE_CONTROLS.has(ch) ? ch : ''))
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')

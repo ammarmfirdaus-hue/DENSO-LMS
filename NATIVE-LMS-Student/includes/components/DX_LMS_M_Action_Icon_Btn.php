@@ -1,4 +1,5 @@
 <?php
+
 // Renders a reusable icon-only action button (or link) that keeps label + count visible when $count is set.
 function renderActionIconBtn(array $opts): string
 {
@@ -33,4 +34,3 @@ function renderActionIconBtn(array $opts): string
     }
     return '<button type="' . e($type) . '" title="' . e($title) . '" aria-label="' . e($title) . '" data-dls-action-ignore="true"' . $keepAttr . ' class="' . e($classes) . '">' . $inner . '</button>';
 }
-

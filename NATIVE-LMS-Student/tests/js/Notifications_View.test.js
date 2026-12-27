@@ -1,3 +1,4 @@
+// Tests for WebAuthn, user guide menu, form draft persistence, forum category view, and notification card rendering.
 import { test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -24,7 +25,8 @@ function setDomGlobals(win) {
   Object.defineProperty(globalThis, 'navigator', { value: win.navigator, configurable: true, writable: true });
 }
 
-test('WebAuthn, User Guide menu, Form Persist, Forum Category/Client, and Notif View extra branches', async () => {
+// Verifies WebAuthn flows, floating user guide menu, scoped form draft restoration, forum category sorting/search, and notification cards.
+test('WebAuthn, User Guide menu, and edge cases', async () => {
   const origTimeout = globalThis.setTimeout;
   const dom = new JSDOM(`<!DOCTYPE html><html><body>
     <header><button id="tour-student-guide-btn" type="button">?</button></header>

@@ -1,3 +1,5 @@
+// Users helpers and route tests: NPK collision checks, quiz CRUD lifecycle, and support-chat presence/SSE routes.
+
 const http = require('node:http');
 const express = require('express');
 const bcrypt = require('bcryptjs');
@@ -24,13 +26,15 @@ async function invokeHttp(app, method, urlPath, body, headers = {}) {
   }
 }
 
-describe('users helpers, quizzes CRUD, support-chat routes, and courses review routes', () => {
+// Covers users helpers, quizzes CRUD, and support-chat routes via real HTTP servers.
+describe('users helpers, quizzes CRUD, and edge cases', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.resetModules();
   });
 
-  test('users/helpers validates NPK collisions, cascades SQL Server NPK, renames employee Tx, and dispatches credentials', async () => {
+  // NPK collisions across databases throw; cascade renames propagate; credential emails handle SMTP-not-configured gracefully.
+  test('users/helpers validates NPK collisions and edge cases', async () => {
     jest.resetModules();
     const queries = [];
     const executeMock = jest.fn(async () => [[{ student_id: 9 }]]);
@@ -101,7 +105,8 @@ describe('users helpers, quizzes CRUD, support-chat routes, and courses review r
     expect(sentFail).toEqual({ sent: false, reason: 'SMTP belum dikonfigurasi.' });
   });
 
-  test('quizzes CRUD covers list, detail, POST/PUT saveQuiz with question types & teacher review reset, and DELETE archive/remove', async () => {
+  // Quiz list, detail, create (with review reset), update, archive, and hard delete all behave per spec.
+  test('quizzes CRUD covers list, detail, and edge cases', async () => {
     jest.resetModules();
     const mysqlQueries = [];
     let existingQuiz = [];
@@ -217,7 +222,8 @@ describe('users helpers, quizzes CRUD, support-chat routes, and courses review r
     expect(deleteRes.body.deleted).toBe(true);
   });
 
-  test('support-chat routes cover presence, admin heartbeat, delete conversation, and stream SSE + guards', async () => {
+  // Presence shows online admins; heartbeat works for staff but 403 for students; conversation delete returns affected count.
+  test('support-chat routes cover presence and edge cases', async () => {
     jest.resetModules();
     const { EventEmitter } = require('node:events');
     const chatEvents = new EventEmitter();

@@ -31,7 +31,8 @@ describe('services/role-permissions and routes/quizzes locks & image routes', ()
     jest.resetModules();
   });
 
-  test('role-permissions loads DB matrix, enforces admin safeguards, seeds missing rows, updates tx + audit log', async () => {
+  // Verifies role-permissions loads DB matrix and edge cases.
+  test('role-permissions loads DB matrix and edge cases', async () => {
     jest.resetModules();
     let seededCount = 0;
     const queries = [];
@@ -125,7 +126,8 @@ describe('services/role-permissions and routes/quizzes locks & image routes', ()
     expect(logs[1].changes).toEqual({});
   });
 
-  test('routes/quizzes enforces course locks on POST/PUT/DELETE and handles upload-image + /images/:filename', async () => {
+  // Verifies routes/quizzes enforces course locks on POST/PUT/DELETE.
+  test('routes/quizzes enforces course locks on POST/PUT/DELETE', async () => {
     jest.resetModules();
     let courseState = { course_id: 1, course_code: 'C01', title: 'K3', review_status: 'published', created_by: 'TCH01' };
 

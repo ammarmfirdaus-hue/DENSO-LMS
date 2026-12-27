@@ -1,27 +1,29 @@
 <?php
+
 /**
  * Header komponen bersama — Smart Ed Layout + DENSO Admin Theme.
  * Bold page title on the left + 5 crisp square-rounded icon buttons on the right.
  * Zero overlapping search bars; fully responsive mobile & desktop.
  */
+
 $show_back    = (bool)   ($show_back    ?? false);
 $header_title = (string) ($header_title ?? 'Home');
 $notif_count  = max(0, (int) ($notif_count ?? 0));
 $base_path    = (string) ($base_path    ?? '');
 $back_url     = (string) ($back_url     ?? '?route=/student');
 $headerTitleEscaped = htmlspecialchars($header_title, ENT_QUOTES, 'UTF-8');
-$backUrlEscaped     = htmlspecialchars($back_url,     ENT_QUOTES, 'UTF-8');
+$backUrlEscaped     = htmlspecialchars($back_url, ENT_QUOTES, 'UTF-8');
 ?>
 <header class="dls-app-header se-topbar" id="topAppBar" role="banner">
     <div class="se-topbar-inner">
 
         <!-- LEFT: Back / Sidebar Toggle + Bold Page Title -->
         <div class="se-topbar-left">
-            <?php if ($show_back): ?>
+            <?php if ($show_back) : ?>
                 <a class="se-icon-btn" href="<?= $backUrlEscaped ?>" aria-label="Kembali" title="Kembali">
                     <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
                 </a>
-            <?php else: ?>
+            <?php else : ?>
                 <button type="button"
                         class="se-icon-btn se-topbar-hide-sm"
                         data-dls-action-ignore="true"
@@ -42,8 +44,10 @@ $backUrlEscaped     = htmlspecialchars($back_url,     ENT_QUOTES, 'UTF-8');
 
         <!-- RIGHT: Language Switcher + Utility Icons (Notifikasi, Pengaturan, Ganti Mode) -->
         <div class="se-topbar-actions">
-            <?php if (class_exists('Lang')) echo Lang::switcherHtml('mr-0.5'); ?>
-            <?php if (($_SESSION['sso_mode'] ?? '') === 'teacher_student'): ?>
+            <?php if (class_exists('Lang')) {
+                echo Lang::switcherHtml('mr-0.5');
+            } ?>
+            <?php if (($_SESSION['sso_mode'] ?? '') === 'teacher_student') : ?>
             <form method="post" action="?route=/auth/teacher-mode" class="inline-flex">
                 <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                 <button type="submit" class="se-pill-soft cursor-pointer" title="Kembali ke Portal Teacher">

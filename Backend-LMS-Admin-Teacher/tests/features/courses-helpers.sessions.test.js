@@ -24,13 +24,14 @@ async function invokeHttp(app, method, urlPath, body, headers = {}) {
   }
 }
 
-describe('courses/sessions-materials mutations & support-chat messages/SSE stream', () => {
+describe('courses/sessions-materials mutations & support-chat messages/SSE', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.resetModules();
   });
 
-  test('sessions-materials covers POST material success, PUT reorder tx/409, and PUT material update', async () => {
+  // Verifies sessions-materials covers POST material success and edge cases.
+  test('sessions-materials covers POST material success and edge cases', async () => {
     jest.resetModules();
     let courseReviewStatus = 'draft';
     let foundRows = [{ material_id: 7, file_path: '', original_file_name: null, course_id: 1, review_status: courseReviewStatus }];
@@ -122,7 +123,8 @@ describe('courses/sessions-materials mutations & support-chat messages/SSE strea
     expect(lockedUpdate.status).toBe(409);
   });
 
-  test('support-chat handles conversations list, messages GET/POST for admin & student, and SSE /stream lifecycle', async () => {
+  // Verifies support-chat handles conversations list and edge cases.
+  test('support-chat handles conversations list and edge cases', async () => {
     jest.resetModules();
     const chatEvents = new EventEmitter();
 

@@ -1,3 +1,5 @@
+// User mutation route tests: create, update, promotion, NPK rename, delete guards, and avatar endpoints.
+
 const express = require('express');
 const http = require('node:http');
 
@@ -65,7 +67,8 @@ async function withServer(userHeaderFn, fn) {
 
 beforeEach(() => jest.clearAllMocks());
 
-test('users mutations cover create, update, promote student->teacher, rename NPK, delete, and avatar guards', async () => {
+// Covers the full mutation lifecycle: POST creates students/employees, teacher role is forbidden, self-deactivation 409s, promotion and deletes succeed with proper guards.
+test('users mutations cover create, update, and edge cases', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('employee_npk=@npk') && q.includes('SELECT role,status')) {
       return { recordset: [] }; // triggers promotion path when role=teacher

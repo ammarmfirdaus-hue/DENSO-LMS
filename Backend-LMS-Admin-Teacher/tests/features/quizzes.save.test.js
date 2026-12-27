@@ -111,7 +111,8 @@ describe('quizzes image resolution, validation, and saveQuiz workflow', () => {
     };
   });
 
-  test('validates quiz image paths and rejects invalid/locked save requests', async () => {
+  // validates quiz image paths and rejects invalid/locked save.
+  test('validates quiz image paths and rejects invalid/locked save', async () => {
     expect((await fetch(`${baseUrl}/images/not-a-uuid.jpg`)).status).toBe(404);
     expect((await fetch(`${baseUrl}/images/123e4567-e89b-12d3-a456-426614174000.png`)).status).toBe(200);
 
@@ -150,7 +151,8 @@ describe('quizzes image resolution, validation, and saveQuiz workflow', () => {
     })).status).toBe(404);
   });
 
-  test('creates on POST, rejects duplicate POST (409) & missing PUT (404), and updates on PUT', async () => {
+  // Creates on POST and edge cases.
+  test('creates on POST and edge cases', async () => {
     const payload = {
       title: 'Post Test Final',
       description: 'Deskripsi',

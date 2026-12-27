@@ -1,3 +1,4 @@
+// Tests for student course catalog view/filter/sort controls and form draft persistence.
 import { jest, test, afterEach } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -27,7 +28,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Student_Course toggles grid/list view, sorts courses, and filters chips and search', () => {
+// Verifies grid/list mode switching, sort options, search/chip filtering, and notification dot dismissal.
+test('DX_LMS_M_Student_Course toggles grid/list view and edge cases', () => {
   const win = mountDom(`
     <span class="notification-dot"></span>
     <button id="viewGridBtn"></button>
@@ -74,7 +76,8 @@ test('DX_LMS_M_Student_Course toggles grid/list view, sorts courses, and filters
   assert.equal(win.document.querySelector('.notification-dot').classList.contains('hidden'), true);
 });
 
-test('DX_LMS_M_Form_Persist saves, restores, and clears opted-in inputs and radios across renders', () => {
+// Verifies opted-in text, checkbox, and radio inputs restore from localStorage and clear on reset or explicit API call.
+test('DX_LMS_M_Form_Persist saves, restores, and edge cases', () => {
   const win = mountDom(`
     <form id="persistForm" data-persist-form="true">
       <input id="fTitle" name="title" type="text" />

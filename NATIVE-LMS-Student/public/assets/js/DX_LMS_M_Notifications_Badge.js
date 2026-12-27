@@ -1,14 +1,153 @@
-// Global notification badge updater with SSE live stream, expandable toast, and priority popup modal.
+// Global notification badge updater with persistent cross-page modals, expiring toasts, dedup, and SSE stream.
 (() => {
   'use strict';
   const badges = Array.from(document.querySelectorAll('[data-notification-count]'));
   const apiBase = String(document.querySelector('meta[name="dls-api-base"]')?.content || '').replace(/\/$/, '');
   if (!badges.length || !apiBase) return;
+
+  const STATE_STORAGE_KEY = 'dls_student_notif_state_v1';
+  const CHANNEL_NAME = 'dls_student_notif_sync_v1';
+  const TOAST_DURATION_MS = 7000;
+  const MAX_DISMISSED = 120;
+  const MAX_QUEUE = 15;
+
   let latestNotificationId = null;
   let toastElement = null;
   let toastCount = 0;
   let toastExpanded = false;
   let toastTimer = null;
+  let modalElement = null;
+  let savedBodyOverflow = null;
+  let syncChannel = null;
+
+  function isEnLocale() {
+    return !!(window.DLS_I18N && window.DLS_I18N.locale === 'en');
+  }
+
+  function isValidNotification(item) {
+    if (!item || typeof item !== 'object') return false;
+    const id = item.notification_id;
+    if (id === undefined || id === null || String(id).trim() === '') return false;
+    return Boolean(item.title || item.message);
+  }
+
+  function emptyState() {
+    return { activeModal: null, modalQueue: [], activeToast: null, dismissedIds: [] };
+  }
+
+  function loadState() {
+    try {
+      const raw = sessionStorage.getItem(STATE_STORAGE_KEY);
+      if (!raw) return emptyState();
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return emptyState();
+
+      const now = Date.now();
+      const dismissedSet = new Set(
+        (Array.isArray(parsed.dismissedIds) ? parsed.dismissedIds : []).map((id) => String(id))
+      );
+
+      const isDismissedOrExpired = (entry) => {
+        if (!entry || !isValidNotification(entry.notification)) return true;
+        const idStr = String(entry.notification.notification_id);
+        if (dismissedSet.has(idStr) || sessionStorage.getItem(`dls_seen_modal_${idStr}`)) return true;
+        if (entry.expiresAt && Number(entry.expiresAt) <= now) return true;
+        return false;
+      };
+
+      let activeModal = isDismissedOrExpired(parsed.activeModal) ? null : parsed.activeModal;
+      const modalQueue = [];
+      const seenQueue = new Set(activeModal ? [String(activeModal.notification.notification_id)] : []);
+      for (const q of (Array.isArray(parsed.modalQueue) ? parsed.modalQueue : [])) {
+        if (!isValidNotification(q)) continue;
+        const qId = String(q.notification_id);
+        if (dismissedSet.has(qId) || sessionStorage.getItem(`dls_seen_modal_${qId}`) || seenQueue.has(qId)) continue;
+        seenQueue.add(qId);
+        modalQueue.push(q);
+        if (modalQueue.length >= MAX_QUEUE) break;
+      }
+
+      if (!activeModal && modalQueue.length > 0) {
+        activeModal = { notification: modalQueue.shift(), openedAt: now, expiresAt: null };
+      }
+
+      let activeToast = parsed.activeToast;
+      if (
+        !activeToast
+        || !isValidNotification(activeToast.notification)
+        || (activeToast.expiresAt && Number(activeToast.expiresAt) <= now)
+        || dismissedSet.has(String(activeToast.notification.notification_id))
+        || (activeModal && String(activeModal.notification.notification_id) === String(activeToast.notification.notification_id))
+      ) {
+        activeToast = null;
+      }
+
+      return {
+        activeModal,
+        modalQueue,
+        activeToast,
+        dismissedIds: Array.from(dismissedSet).slice(-MAX_DISMISSED),
+      };
+    } catch {
+      return emptyState();
+    }
+  }
+
+  function saveState(state) {
+    try {
+      sessionStorage.setItem(STATE_STORAGE_KEY, JSON.stringify({
+        activeModal: state.activeModal || null,
+        modalQueue: Array.isArray(state.modalQueue) ? state.modalQueue.slice(0, MAX_QUEUE) : [],
+        activeToast: state.activeToast || null,
+        dismissedIds: Array.isArray(state.dismissedIds) ? state.dismissedIds.slice(-MAX_DISMISSED) : [],
+      }));
+    } catch {
+      /* ignore quota errors */
+    }
+  }
+
+  function isAlreadyDismissed(state, idStr) {
+    return state.dismissedIds.includes(idStr) || Boolean(sessionStorage.getItem(`dls_seen_modal_${idStr}`));
+  }
+
+  function broadcastDismiss(idStr) {
+    try {
+      if (typeof window.BroadcastChannel === 'function') {
+        const ch = new window.BroadcastChannel(CHANNEL_NAME);
+        ch.postMessage({ type: 'dismiss_notif', id: idStr });
+        ch.close();
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function lockBodyScroll() {
+    if (savedBodyOverflow === null) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+  }
+
+  function unlockBodyScroll() {
+    if (savedBodyOverflow !== null) {
+      document.body.style.overflow = savedBodyOverflow;
+      savedBodyOverflow = null;
+    }
+  }
+
+  function isAllowedByPrefs(notification) {
+    if (typeof window.dlsShouldShowNotification === 'function') {
+      return window.dlsShouldShowNotification(notification);
+    }
+    return true;
+  }
+
+  function hasDisabledPref() {
+    const p = window.DLS_NOTIF_PREFS;
+    if (!p || typeof p !== 'object') return false;
+    return Object.values(p).some(v => v === false);
+  }
 
   async function getLatestNotification() {
     const response = await window.dlsFetch(`${apiBase}/notifications?limit=1`, {
@@ -19,19 +158,60 @@
     return result.notifications?.[0] || null;
   }
 
-  // Displays or updates the expandable top-right notification toast (auto-dismisses after 7s).
-  function showNotificationToast(notification) {
-    toastCount += 1;
+  function clearToastDom() {
+    window.clearTimeout(toastTimer);
+    toastElement?.remove();
+    toastElement = null;
+    toastCount = 0;
+    toastExpanded = false;
+  }
+
+  // Displays or restores the expandable toast banner using its remaining persisted duration.
+  function renderToast(notification, opts = {}) {
+    const isEn = isEnLocale();
+    const state = loadState();
+    const idStr = notification?.notification_id != null ? String(notification.notification_id) : null;
+
+    if (!opts.fromRestore && idStr) {
+      if (isAlreadyDismissed(state, idStr)) return;
+      if (state.activeModal && String(state.activeModal.notification.notification_id) === idStr) return;
+      if (state.activeToast && String(state.activeToast.lastId) === idStr) return;
+      toastCount = (state.activeToast ? Number(state.activeToast.count || 1) : toastCount) + 1;
+    } else if (opts.fromRestore) {
+      toastCount = Math.max(1, Number(opts.count || 1));
+      toastExpanded = Boolean(opts.expanded);
+    } else {
+      toastCount += 1;
+    }
+
+    const expiresAt = opts.expiresAt || (Date.now() + TOAST_DURATION_MS);
+    const remainingMs = Math.max(0, expiresAt - Date.now());
+    if (remainingMs <= 0) {
+      clearToastDom();
+      return;
+    }
+
+    if (isValidNotification(notification)) {
+      state.activeToast = {
+        notification,
+        count: toastCount,
+        lastId: idStr,
+        expanded: toastExpanded,
+        expiresAt,
+      };
+      saveState(state);
+    }
+
     if (!toastElement) {
       toastElement = document.createElement('section');
       toastElement.setAttribute('role', 'status');
       toastElement.setAttribute('aria-live', 'polite');
-      toastElement.className = 'fixed right-3 top-20 z-[9999] w-[calc(100vw-1.5rem)] max-w-sm overflow-hidden rounded-xl border border-red-200 bg-white text-slate-900 shadow-xl sm:right-6';
+      toastElement.className = `fixed left-3 right-3 sm:left-auto top-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] z-[9999] sm:w-[24rem] max-w-full ${toastExpanded ? 'sm:max-w-xl sm:!w-[36rem]' : 'sm:max-w-sm'} overflow-hidden rounded-xl border border-red-200 bg-white text-slate-900 shadow-xl sm:right-6 dark:border-red-900/50 dark:bg-[#1a1a1a] dark:text-[#ededed]`;
 
       const row = document.createElement('div');
       row.className = 'flex items-start gap-3 border-l-4 border-red-600 p-3 sm:p-4';
       const iconBox = document.createElement('span');
-      iconBox.className = 'grid size-9 shrink-0 place-items-center rounded-lg bg-red-50 text-red-700';
+      iconBox.className = 'grid size-9 shrink-0 place-items-center rounded-lg bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-400';
       iconBox.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>';
       const body = document.createElement('div');
       body.className = 'min-w-0 flex-1';
@@ -42,66 +222,95 @@
       title.className = 'pt-1 text-sm font-bold';
       const actions = document.createElement('div');
       actions.className = 'flex shrink-0 items-center gap-1';
+
       const resize = document.createElement('button');
       resize.type = 'button';
-      resize.className = 'grid size-8 place-items-center rounded-lg border border-outline-variant/50 bg-white text-on-surface-variant hover:bg-surface-container-low';
-      resize.setAttribute('aria-label', 'Lebarkan notifikasi');
-      resize.title = 'Lebarkan';
-      resize.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">open_in_full</span>';
+      resize.className = 'hidden sm:grid size-8 place-items-center rounded-lg border border-outline-variant/50 bg-white text-on-surface-variant hover:bg-surface-container-low cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
+      resize.setAttribute('aria-label', isEn ? (toastExpanded ? 'Shrink notification' : 'Expand notification') : (toastExpanded ? 'Perkecil notifikasi' : 'Lebarkan notifikasi'));
+      resize.title = isEn ? (toastExpanded ? 'Shrink' : 'Expand') : (toastExpanded ? 'Perkecil' : 'Lebarkan');
+      resize.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${toastExpanded ? 'close_fullscreen' : 'open_in_full'}</span>`;
       resize.addEventListener('click', () => {
+        const curEn = isEnLocale();
         toastExpanded = !toastExpanded;
-        toastElement.classList.toggle('max-w-sm', !toastExpanded);
-        toastElement.classList.toggle('max-w-xl', toastExpanded);
-        resize.setAttribute('aria-label', toastExpanded ? 'Perkecil notifikasi' : 'Lebarkan notifikasi');
-        resize.title = toastExpanded ? 'Perkecil' : 'Lebarkan';
+        toastElement.classList.toggle('sm:max-w-sm', !toastExpanded);
+        toastElement.classList.toggle('sm:max-w-xl', toastExpanded);
+        toastElement.classList.toggle('sm:!w-[36rem]', toastExpanded);
+        resize.setAttribute('aria-label', curEn ? (toastExpanded ? 'Shrink notification' : 'Expand notification') : (toastExpanded ? 'Perkecil notifikasi' : 'Lebarkan notifikasi'));
+        resize.title = curEn ? (toastExpanded ? 'Shrink' : 'Expand') : (toastExpanded ? 'Perkecil' : 'Lebarkan');
         resize.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${toastExpanded ? 'close_fullscreen' : 'open_in_full'}</span>`;
+        const cur = loadState();
+        if (cur.activeToast) {
+          cur.activeToast.expanded = toastExpanded;
+          saveState(cur);
+        }
       });
+
       const close = document.createElement('button');
       close.type = 'button';
-      close.className = 'grid size-8 place-items-center rounded-lg border border-outline-variant/50 bg-white text-on-surface-variant hover:bg-surface-container-low';
-      close.setAttribute('aria-label', 'Tutup notifikasi');
+      close.className = 'grid size-9 sm:size-8 place-items-center rounded-lg border border-outline-variant/50 bg-white text-on-surface-variant hover:bg-surface-container-low cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
+      close.setAttribute('aria-label', isEn ? 'Close notification' : 'Tutup notifikasi');
       close.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">close</span>';
       close.addEventListener('click', () => {
-        window.clearTimeout(toastTimer);
-        toastElement?.remove();
-        toastElement = null;
-        toastCount = 0;
-        toastExpanded = false;
+        const cur = loadState();
+        if (cur.activeToast?.lastId) {
+          if (!cur.dismissedIds.includes(cur.activeToast.lastId)) cur.dismissedIds.push(cur.activeToast.lastId);
+        }
+        cur.activeToast = null;
+        saveState(cur);
+        clearToastDom();
       });
       actions.append(resize, close);
       heading.append(title, actions);
+
       const itemTitle = document.createElement('p');
       itemTitle.dataset.toastTitle = 'true';
+      itemTitle.setAttribute('data-no-i18n', 'true');
       itemTitle.className = 'mt-1 break-words text-sm font-semibold text-on-surface';
+
       const message = document.createElement('p');
       message.dataset.toastMessage = 'true';
+      message.setAttribute('data-no-i18n', 'true');
       message.className = 'mt-1 line-clamp-2 break-words text-xs leading-5 text-on-surface-variant';
+
       const link = document.createElement('a');
       link.href = '?route=/student/notifikasi';
-      link.className = 'mt-2 inline-flex min-h-8 items-center rounded-md border border-red-200 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50';
-      link.textContent = 'Lihat notifikasi';
+      link.className = 'mt-2 inline-flex min-h-8 items-center rounded-md border border-red-200 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/40';
+      link.textContent = isEn ? 'View notifications' : 'Lihat notifikasi';
+      link.addEventListener('click', () => {
+        const cur = loadState();
+        cur.activeToast = null;
+        saveState(cur);
+      });
+
       body.append(heading, itemTitle, message, link);
       row.append(iconBox, body);
       toastElement.append(row);
-      document.body.append(toastElement);
+      document.body.appendChild(toastElement);
     }
 
     const heading = toastElement.querySelector('[data-toast-heading]');
     const title = toastElement.querySelector('[data-toast-title]');
     const message = toastElement.querySelector('[data-toast-message]');
-    if (heading) heading.textContent = toastCount > 1 ? `Notifikasi baru · ${toastCount}` : 'Notifikasi baru';
-    if (title) title.textContent = notification.title || 'Pemberitahuan';
+    if (heading) {
+      heading.textContent = isEn
+        ? (toastCount > 1 ? `New notifications · ${toastCount}` : 'New notification')
+        : (toastCount > 1 ? `Notifikasi baru · ${toastCount}` : 'Notifikasi baru');
+    }
+    if (title) title.textContent = notification.title || (isEn ? 'Notification' : 'Pemberitahuan');
     if (message) message.textContent = notification.message || '';
+
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
-      toastElement?.remove();
-      toastElement = null;
-      toastCount = 0;
-      toastExpanded = false;
-    }, 7000);
+      const cur = loadState();
+      cur.activeToast = null;
+      saveState(cur);
+      clearToastDom();
+    }, remainingMs);
   }
 
-  let modalElement = null;
+  function showNotificationToast(notification) {
+    renderToast(notification, { fromRestore: false });
+  }
 
   function ensureNotificationModalStyles() {
     if (document.getElementById('dlsRtModalStyles')) return;
@@ -125,8 +334,9 @@
         animation: dlsRtEnter 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
       }
       html.dark .dls-rt-card { background: #0F172A; border-color: rgba(51, 65, 85, 0.85); color: #F1F5F9; box-shadow: 0 28px 64px -12px rgba(0, 0, 0, 0.62); }
+      .dls-rt-handle { display: none; width: 40px; height: 4px; border-radius: 9999px; background: rgba(148, 163, 184, 0.55); margin: 8px auto 0; flex-shrink: 0; }
       .dls-rt-head {
-        display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+        display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
         padding: 18px 24px; border-bottom: 1px solid #EBECEF; background: #FFFFFF;
       }
       html.dark .dls-rt-head { background: #0F172A; border-bottom-color: #1E293B; }
@@ -146,16 +356,18 @@
       }
       html.dark .dls-rt-badge { background: #1E293B; border-color: #334155; color: #CBD5E1; }
       .dls-rt-badge-imp { background: #D71920; border-color: #D71920; color: #FFFFFF; }
+      .dls-rt-badge-queue { background: #FEF3C7; border-color: #FDE68A; color: #92400E; text-transform: none; }
+      html.dark .dls-rt-badge-queue { background: rgba(120, 53, 15, 0.45); border-color: #92400E; color: #FCD34D; }
       .dls-rt-meta { margin: 5px 0 0; font-size: 12px; color: #8C939F; }
       .dls-rt-close {
         display: inline-flex; align-items: center; justify-content: center;
-        width: 32px; height: 32px; margin-right: -4px; border: 0; border-radius: 8px;
+        width: 36px; height: 36px; margin-right: -4px; border: 0; border-radius: 8px;
         background: transparent; color: #8C939F; cursor: pointer; flex-shrink: 0;
         transition: background 0.15s ease, color 0.15s ease;
       }
       .dls-rt-close:hover { background: #F3F4F6; color: #111827; }
       html.dark .dls-rt-close:hover { background: #1E293B; color: #FFFFFF; }
-      .dls-rt-body { padding: 20px 24px; overflow-y: auto; flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; }
+      .dls-rt-body { padding: 20px 24px; overflow-y: auto; flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
       .dls-rt-title { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.35; color: #1E2329; word-break: break-word; }
       html.dark .dls-rt-title { color: #F8FAFC; }
       .dls-rt-img-wrap { overflow: hidden; border-radius: 10px; border: 1px solid #E6E8EC; background: #FAFBFD; display: flex; justify-content: center; }
@@ -168,7 +380,8 @@
       html.dark .dls-rt-msg { border-color: #1E293B; background: #1E293B; color: #E2E8F0; }
       .dls-rt-foot {
         display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-        padding: 15px 24px; border-top: 1px solid #EBECEF; background: #FAFBFD;
+        padding: 14px 24px; padding-bottom: max(14px, env(safe-area-inset-bottom));
+        border-top: 1px solid #EBECEF; background: #FAFBFD; flex-shrink: 0;
       }
       html.dark .dls-rt-foot { border-top-color: #1E293B; background: rgba(15, 23, 42, 0.92); }
       .dls-rt-link { font-size: 12.5px; font-weight: 500; color: #6B7280; text-decoration: none; }
@@ -187,24 +400,33 @@
         font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(215, 25, 32, 0.22);
       }
       .dls-rt-btn-pri:hover { background: #B9141B; }
+      @media (max-width: 640px) {
+        .dls-rt-backdrop { align-items: flex-end; padding: 0; }
+        .dls-rt-card { max-width: 100%; max-height: 92dvh; border-radius: 16px 16px 0 0; border-bottom: 0; }
+        .dls-rt-handle { display: block; }
+        .dls-rt-head { padding: 12px 16px; }
+        .dls-rt-close { width: 40px; height: 40px; }
+        .dls-rt-body { padding: 16px; }
+        .dls-rt-foot { padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); flex-direction: column-reverse; align-items: stretch; }
+        .dls-rt-actions { width: 100%; flex-direction: column-reverse; }
+        .dls-rt-btn-pri, .dls-rt-btn-sec { width: 100%; height: 42px; }
+        .dls-rt-link { text-align: center; padding: 4px 0; }
+      }
       @keyframes dlsRtFade { from { opacity: 0; } to { opacity: 1; } }
       @keyframes dlsRtEnter { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
     `;
     document.head.appendChild(style);
   }
 
-  // Displays a blocking modal for show_popup notifications and marks it read on close.
-  function showNotificationModal(notification) {
+  function renderModal(notification, queueRemaining) {
     ensureNotificationModalStyles();
     if (modalElement) {
       modalElement.remove();
       modalElement = null;
     }
-    const id = notification.notification_id;
-    if (id) {
-      sessionStorage.setItem(`dls_seen_modal_${id}`, '1');
-    }
 
+    const isEn = isEnLocale();
+    const id = notification.notification_id;
     const backdrop = document.createElement('div');
     backdrop.className = 'dls-rt-backdrop';
     backdrop.setAttribute('role', 'dialog');
@@ -213,6 +435,10 @@
 
     const card = document.createElement('div');
     card.className = 'dls-rt-card';
+
+    const dragHandle = document.createElement('div');
+    dragHandle.className = 'dls-rt-handle';
+    dragHandle.setAttribute('aria-hidden', 'true');
 
     const isImportant = notification.priority === 'important';
     const header = document.createElement('div');
@@ -234,20 +460,44 @@
 
     const catBadge = document.createElement('span');
     catBadge.className = 'dls-rt-badge';
-    catBadge.textContent = notification.category === 'announcement' ? 'Pengumuman' : notification.category === 'course' ? 'Course' : notification.category === 'assessment' ? 'Assessment' : notification.category === 'forum' ? 'Forum' : notification.category === 'system' ? 'Sistem' : 'Pemberitahuan';
+    catBadge.textContent = notification.category === 'announcement'
+      ? (isEn ? 'Announcement' : 'Pengumuman')
+      : notification.category === 'course'
+        ? 'Course'
+        : notification.category === 'assessment'
+          ? 'Assessment'
+          : notification.category === 'forum'
+            ? 'Forum'
+            : notification.category === 'system'
+              ? (isEn ? 'System' : 'Sistem')
+              : (isEn ? 'Notification' : 'Pemberitahuan');
     badgesWrap.append(catBadge);
 
     if (isImportant) {
       const impBadge = document.createElement('span');
       impBadge.className = 'dls-rt-badge dls-rt-badge-imp';
-      impBadge.textContent = 'Penting';
+      impBadge.textContent = isEn ? 'Important' : 'Penting';
       badgesWrap.append(impBadge);
+    }
+
+    if (queueRemaining > 0) {
+      const qBadge = document.createElement('span');
+      qBadge.className = 'dls-rt-badge dls-rt-badge-queue';
+      qBadge.textContent = isEn ? `+${queueRemaining} more` : `+${queueRemaining} lagi`;
+      badgesWrap.append(qBadge);
     }
 
     const senderText = document.createElement('p');
     senderText.className = 'dls-rt-meta';
-    const dateStr = notification.created_at ? new Date(notification.created_at).toLocaleString('id-ID') : 'Baru saja';
-    senderText.textContent = `Dari ${notification.sender_name || 'Admin'} · ${dateStr}`;
+    const dateStr = notification.created_at
+      ? new Date(notification.created_at).toLocaleString(isEn ? 'en-US' : 'id-ID')
+      : (isEn ? 'Just now' : 'Baru saja');
+    const senderPrefix = document.createTextNode(isEn ? 'From ' : 'Dari ');
+    const senderNameSpan = document.createElement('span');
+    senderNameSpan.setAttribute('data-no-i18n', 'true');
+    senderNameSpan.textContent = notification.sender_name || 'Admin';
+    const dateSuffix = document.createTextNode(` · ${dateStr}`);
+    senderText.append(senderPrefix, senderNameSpan, dateSuffix);
 
     meta.append(badgesWrap, senderText);
     headerLeft.append(iconSpan, meta);
@@ -256,7 +506,7 @@
     closeBtn.type = 'button';
     closeBtn.setAttribute('data-dls-action-ignore', 'true');
     closeBtn.className = 'dls-rt-close';
-    closeBtn.setAttribute('aria-label', 'Tutup');
+    closeBtn.setAttribute('aria-label', isEn ? 'Close' : 'Tutup');
     closeBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:19px;">close</span>';
 
     header.append(headerLeft, closeBtn);
@@ -267,7 +517,8 @@
     const titleEl = document.createElement('h3');
     titleEl.id = 'modalNotifTitle';
     titleEl.className = 'dls-rt-title';
-    titleEl.textContent = notification.title || 'Pemberitahuan';
+    titleEl.setAttribute('data-no-i18n', 'true');
+    titleEl.textContent = notification.title || (isEn ? 'Notification' : 'Pemberitahuan');
 
     body.append(titleEl);
 
@@ -280,7 +531,7 @@
         ? rawUrl
         : `${apiBase}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
       img.src = fullImgUrl;
-      img.alt = notification.title || 'Lampiran notifikasi';
+      img.alt = notification.title || (isEn ? 'Notification attachment' : 'Lampiran notifikasi');
       img.style.maxHeight = '320px';
       img.style.width = '100%';
       img.style.objectFit = 'contain';
@@ -291,6 +542,7 @@
 
     const msgBox = document.createElement('div');
     msgBox.className = 'dls-rt-msg';
+    msgBox.setAttribute('data-no-i18n', 'true');
     msgBox.textContent = notification.message || '';
 
     body.append(msgBox);
@@ -301,7 +553,7 @@
     const viewAllLink = document.createElement('a');
     viewAllLink.href = '?route=/student/notifikasi';
     viewAllLink.className = 'dls-rt-link';
-    viewAllLink.textContent = 'Lihat Semua Notifikasi →';
+    viewAllLink.textContent = isEn ? 'View All Notifications →' : 'Lihat Semua Notifikasi →';
 
     const actionWrap = document.createElement('div');
     actionWrap.className = 'dls-rt-actions';
@@ -311,7 +563,7 @@
       const historyLink = document.createElement('a');
       historyLink.href = '?route=/student/riwayat';
       historyLink.className = 'dls-rt-btn-sec';
-      historyLink.textContent = 'Lihat Detail Riwayat';
+      historyLink.textContent = isEn ? 'View History Details' : 'Lihat Detail Riwayat';
       historyLink.addEventListener('click', closeModal);
       actionWrap.append(historyLink);
     }
@@ -320,26 +572,49 @@
     ackBtn.type = 'button';
     ackBtn.setAttribute('data-dls-action-ignore', 'true');
     ackBtn.className = 'dls-rt-btn-pri';
-    ackBtn.textContent = 'Saya Mengerti';
+    ackBtn.textContent = isEn ? 'Got It' : 'Saya Mengerti';
 
     actionWrap.append(ackBtn);
     footer.append(viewAllLink, actionWrap);
 
-    card.append(header, body, footer);
+    card.append(dragHandle, header, body, footer);
     backdrop.append(card);
 
+    let closed = false;
     function closeModal() {
-      if (id) {
-        window.dlsFetch(`${apiBase}/notifications/${encodeURIComponent(id)}/read`, {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('keydown', onKeyDown);
+      backdrop.remove();
+      modalElement = null;
+      unlockBodyScroll();
+
+      const idStr = id != null ? String(id) : null;
+      const st = loadState();
+      if (idStr) {
+        sessionStorage.setItem(`dls_seen_modal_${idStr}`, '1');
+        if (!st.dismissedIds.includes(idStr)) st.dismissedIds.push(idStr);
+        st.modalQueue = st.modalQueue.filter((q) => String(q.notification_id) !== idStr);
+        if (st.activeToast && String(st.activeToast.lastId) === idStr) {
+          st.activeToast = null;
+          clearToastDom();
+        }
+        window.dlsFetch(`${apiBase}/notifications/${encodeURIComponent(idStr)}/read`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: '{}'
         }).then(() => refresh(true)).catch(() => {});
+        broadcastDismiss(idStr);
       }
-      backdrop.remove();
-      modalElement = null;
-      window.removeEventListener('keydown', onKeyDown);
+
+      const nextQueued = st.modalQueue.shift() || null;
+      st.activeModal = nextQueued ? { notification: nextQueued, openedAt: Date.now(), expiresAt: null } : null;
+      saveState(st);
+
+      if (nextQueued && isAllowedByPrefs(nextQueued)) {
+        renderModal(nextQueued, st.modalQueue.length);
+      }
     }
 
     const onKeyDown = e => {
@@ -354,32 +629,70 @@
     });
     window.addEventListener('keydown', onKeyDown);
 
+    lockBodyScroll();
     document.body.append(backdrop);
     modalElement = backdrop;
   }
 
+  // Persists and displays a blocking modal (queuing instead of duplicating if another modal is open).
+  function showNotificationModal(notification) {
+    if (!isValidNotification(notification)) return;
+    const idStr = String(notification.notification_id);
+    const st = loadState();
+
+    if (notification.is_read || isAlreadyDismissed(st, idStr)) return;
+    if (st.activeModal && String(st.activeModal.notification.notification_id) === idStr) {
+      if (!modalElement) renderModal(st.activeModal.notification, st.modalQueue.length);
+      return;
+    }
+    if (st.modalQueue.some((q) => String(q.notification_id) === idStr)) return;
+
+    if (!st.activeModal) {
+      st.activeModal = { notification, openedAt: Date.now(), expiresAt: null };
+      if (st.activeToast && String(st.activeToast.lastId) === idStr) {
+        st.activeToast = null;
+        clearToastDom();
+      }
+      saveState(st);
+      renderModal(notification, st.modalQueue.length);
+    } else if (st.modalQueue.length < MAX_QUEUE) {
+      st.modalQueue.push(notification);
+      saveState(st);
+      renderModal(st.activeModal.notification, st.modalQueue.length);
+    }
+  }
+
+  // Restores unclosed notification modal and unexpired toast immediately on page navigation/reload.
+  function restorePersistedState() {
+    const st = loadState();
+    if (st.activeModal && isAllowedByPrefs(st.activeModal.notification)) {
+      renderModal(st.activeModal.notification, st.modalQueue.length);
+    }
+    if (st.activeToast && isAllowedByPrefs(st.activeToast.notification)) {
+      renderToast(st.activeToast.notification, {
+        fromRestore: true,
+        count: st.activeToast.count,
+        expanded: st.activeToast.expanded,
+        expiresAt: st.activeToast.expiresAt,
+      });
+    }
+  }
+
   function updateBadges(value, notify = true) {
     const count = Math.max(0, Number(value) || 0);
+    const isEn = isEnLocale();
     badges.forEach(badge => {
       badge.textContent = count > 99 ? '99+' : String(count);
       badge.hidden = count === 0;
       const link = badge.closest('a');
-      if (link) link.setAttribute('aria-label', count ? `Notifikasi, ${count} belum dibaca` : 'Notifikasi');
+      if (link) {
+        const label = isEn
+          ? (count ? `Notifications, ${count} unread` : 'Notifications')
+          : (count ? `Notifikasi, ${count} belum dibaca` : 'Notifikasi');
+        link.setAttribute('aria-label', label);
+      }
     });
     if (notify) window.dispatchEvent(new CustomEvent('dls_notifications_changed', { detail: { unreadCount: count } }));
-  }
-
-  function isAllowedByPrefs(notification) {
-    if (typeof window.dlsShouldShowNotification === 'function') {
-      return window.dlsShouldShowNotification(notification);
-    }
-    return true;
-  }
-
-  function hasDisabledPref() {
-    const p = window.DLS_NOTIF_PREFS;
-    if (!p || typeof p !== 'object') return false;
-    return Object.values(p).some(v => v === false);
   }
 
   // Refreshes the unread count (fetching the list client-side when any preference category is muted).
@@ -404,7 +717,6 @@
       updateBadges(result.unreadCount, notify);
       return true;
     } catch {
-      /* The server count is refreshed when the API is reachable. */
       return false;
     }
   }
@@ -412,7 +724,6 @@
   let events = null;
   let sseErrorCount = 0;
 
-  // Opens the SSE notification stream with cross-origin Bearer token fallback and closes after 3 errors.
   async function startEventStream() {
     const ok = await refresh(false);
     if (!ok) return;
@@ -430,10 +741,7 @@
         if (latest) {
           if (latestNotificationId === null) latestNotificationId = latest.notification_id ?? null;
           if ((latest.show_popup === true || latest.show_popup === 1) && !latest.is_read && isAllowedByPrefs(latest)) {
-            const seenKey = `dls_seen_modal_${latest.notification_id}`;
-            if (!sessionStorage.getItem(seenKey)) {
-              showNotificationModal(latest);
-            }
+            showNotificationModal(latest);
           }
         }
       } catch { /* Retry through the event stream later. */ }
@@ -465,11 +773,45 @@
     };
   }
 
+  // Sync modal dismissals across browser tabs cleanly.
+  try {
+    if (typeof window.BroadcastChannel === 'function') {
+      syncChannel = new window.BroadcastChannel(CHANNEL_NAME);
+      syncChannel.onmessage = (evt) => {
+        const msg = evt?.data;
+        if (!msg || msg.type !== 'dismiss_notif' || !msg.id) return;
+        const st = loadState();
+        if (!st.dismissedIds.includes(msg.id)) st.dismissedIds.push(msg.id);
+        sessionStorage.setItem(`dls_seen_modal_${msg.id}`, '1');
+        st.modalQueue = st.modalQueue.filter((q) => String(q.notification_id) !== msg.id);
+        if (st.activeModal && String(st.activeModal.notification.notification_id) === msg.id) {
+          const next = st.modalQueue.shift() || null;
+          st.activeModal = next ? { notification: next, openedAt: Date.now(), expiresAt: null } : null;
+          saveState(st);
+          if (modalElement) {
+            modalElement.remove();
+            modalElement = null;
+            unlockBodyScroll();
+          }
+          if (next && isAllowedByPrefs(next)) renderModal(next, st.modalQueue.length);
+        } else {
+          saveState(st);
+        }
+      };
+    }
+  } catch {
+    /* ignore */
+  }
+
+  restorePersistedState();
   void startEventStream();
   window.addEventListener('dls_notif_prefs_changed', () => refresh(false));
   window.addEventListener('focus', () => refresh());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void refresh();
   });
-  window.addEventListener('pagehide', () => { if (events) events.close(); }, { once: true });
+  window.addEventListener('pagehide', () => {
+    if (events) events.close();
+    try { syncChannel?.close(); } catch {}
+  }, { once: true });
 })();

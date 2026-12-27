@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for support chat SSE-to-polling fallback and notifications client filtering/read/delete actions.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
@@ -30,7 +31,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Support_Chat_Widget opens chat, sends topic/form message, handles SSE->polling fallback & minimize/close', async () => {
+// Verifies chat opening, SSE message/presence events, form submission, and polling fallback after repeated SSE errors.
+test('DX_LMS_M_Support_Chat_Widget opens chat and edge cases', async () => {
   document.body.innerHTML = `
     <div id="dlsSupportChatRoot" data-api-base="http://127.0.0.1:3001/api">
       <button id="dlsSupportToggleBtn" type="button">Chat</button>
@@ -109,7 +111,8 @@ test('DX_LMS_M_Support_Chat_Widget opens chat, sends topic/form message, handles
   assert.match(document.getElementById('dlsSupportMessageList').textContent, /Tes Kirim/);
 });
 
-test('DX_LMS_M_Notifications_Client handles tabs, search, date filter, pagination, markRead, markAll, delete, and clearAll', async () => {
+// Verifies unread tab, search/date filtering, mark-all-read, and clear-all confirmation flows.
+test('DX_LMS_M_Notifications_Client handles tabs, search, and edge cases', async () => {
   window.DLS = {
     confirm: jest.fn(async () => true),
     success: jest.fn(),

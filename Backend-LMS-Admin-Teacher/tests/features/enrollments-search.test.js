@@ -38,6 +38,7 @@ describe('enrollments multi-term active student search', () => {
     mockExecute.mockResolvedValue([[{ npk: '400001', fullname: 'Dina' }]]);
   });
 
+  // Verifies deduplicates search terms, caps count, and binds LIKE placeholders.
   test('deduplicates search terms, caps count, and binds LIKE placeholders', async () => {
     const rows = await listActiveStudents(['Dina', '400001', 'dina', ''], 500);
     expect(rows).toHaveLength(1);
@@ -46,7 +47,8 @@ describe('enrollments multi-term active student search', () => {
     expect(params).toEqual(['%Dina%', '%Dina%', '%400001%', '%400001%', '%dina%', '%dina%']);
   });
 
-  test('serves /enrollments/options with multi-term studentSearch query params', async () => {
+  // Verifies serves /enrollments/options with multi-term studentSearch query.
+  test('serves /enrollments/options with multi-term studentSearch query', async () => {
     const app = express();
     app.use('/api/v1/enrollments', enrollmentsRouter);
     const server = http.createServer(app);

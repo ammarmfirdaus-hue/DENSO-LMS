@@ -1,4 +1,5 @@
 <?php
+
 // MySQL-backed notification category preferences shared by Settings and global header polling.
 
 if (!function_exists('dlsDefaultNotificationPrefs')) {

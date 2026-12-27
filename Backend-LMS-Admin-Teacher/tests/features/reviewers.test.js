@@ -42,7 +42,8 @@ async function withRouter(mountPath, router, tokenPayload, fn) {
   }
 }
 
-test('reviewers routes list, register, update with task transfer, transfer endpoint, and deactivate', async () => {
+// Verifies reviewers routes list, register, and edge cases.
+test('reviewers routes list, register, and edge cases', async () => {
   const origReq = pool.request;
   const origTransfer = reviewTransfer.transferReviewerTasks;
   const origMail = reviewMail.sendReviewInvitation;
@@ -138,7 +139,8 @@ test('reviewers routes list, register, update with task transfer, transfer endpo
   }
 });
 
-test('enrollments, roles, and server Express app handle origin checks, CRUD workflows, and middleware guards', async () => {
+// Verifies enrollments, roles, and edge cases.
+test('enrollments, roles, and edge cases', async () => {
   const origReq = pool.request;
   const origListStudents = enrollmentsSvc.listActiveStudents;
   const origRec = enrollmentsSvc.createTeacherRecommendation;

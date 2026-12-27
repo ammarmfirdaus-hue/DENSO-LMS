@@ -57,7 +57,8 @@ async function startServer() {
   return { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
 }
 
-test('forum, certificates, published workflow, and dashboard routes cover management & student actions', async () => {
+// Verifies forum, certificates, and edge cases.
+test('forum, certificates, and edge cases', async () => {
   const admin = signToken({
     sub: '100001', role: 'admin', name: 'Admin LMS',
     permissions: ['forum.view', 'forum.moderate', 'forum.participate', 'materials.publish', 'materials.view', 'materials.delete', 'dashboard.view']

@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Users route tests: helper NPK checks, SQL Server cascade rename, employee rename transaction, and mutation flows.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -37,7 +38,8 @@ const {
 } = require('../../src/routes/users/helpers');
 const usersRouter = require('../../src/routes/users');
 
-test('users helpers cover NPK check, SQL Server cascade, employee rename tx, and email errors', async () => {
+// NPK availability check passes when free; cascade updates student rows; rename transaction returns the new NPK; email sends succeed.
+test('users helpers cover NPK check, SQL Server cascade, and edge cases', async () => {
   const origReq = pool.request;
   const origSqlReq = sql.Request;
 
@@ -74,7 +76,8 @@ test('users helpers cover NPK check, SQL Server cascade, employee rename tx, and
   }
 });
 
-test('users mutations cover employee NPK rename, teacher promotion, and reviewer transfer error guard', async () => {
+// Employee NPK rename via PUT returns 200; student promotion to teacher is handled without error.
+test('users mutations cover employee NPK rename and edge cases', async () => {
   const origReq = pool.request;
   const origTx = sql.Transaction;
   const origSqlReq = sql.Request;

@@ -38,6 +38,7 @@ import {
   toggleTheme
 } from '../../src/utils/theme.js';
 
+// Verifies course-status helpers map workflow states and categories.
 test('course-status helpers map workflow states and categories', () => {
   assert.equal(COURSE_REVIEW_LABELS.published, 'Dipublikasikan');
   assert.equal(getCourseReviewStatus(null), 'draft');
@@ -55,14 +56,16 @@ test('course-status helpers map workflow states and categories', () => {
   assert.equal(getCourseCategoryLabel('Opsional', { detailed: true }), 'Opsional (Catalog)');
 });
 
-test('sanitizeHtml escapes markup safely when DOMParser is unavailable and handles empty input', () => {
+// Verifies sanitizeHtml escapes markup safely when DOMParser is unavailable.
+test('sanitizeHtml escapes markup safely when DOMParser is unavailable', () => {
   assert.equal(sanitizeHtml(''), '');
   assert.equal(sanitizeHtml('   '), '');
   assert.equal(sanitizeHtml('<script>alert("xss")</script>'), '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
   assert.equal(sanitizeHtml("a & b < c > d 'e'"), 'a &amp; b &lt; c &gt; d &#39;e&#39;');
 });
 
-test('sanitizeHtml strips dangerous tags, event handlers, and unsafe URLs via DOMParser mock', () => {
+// Verifies sanitizeHtml strips dangerous tags, event handlers, and edge cases.
+test('sanitizeHtml strips dangerous tags, event handlers, and edge cases', () => {
   const prevDOMParser = globalThis.DOMParser;
 
   function makeNode(nodeType, tagName = '', attrs = {}, children = [], text = '') {
@@ -139,6 +142,7 @@ test('sanitizeHtml strips dangerous tags, event handlers, and unsafe URLs via DO
   }
 });
 
+// Verifies certificate-utils format sizes, dates, and detect image/pdf files.
 test('certificate-utils format sizes, dates, and detect image/pdf files', () => {
   assert.equal(AWARD_TYPE_OPTIONS.length, 3);
   assert.equal(AWARD_TYPE_META.award.label, 'Penghargaan');
@@ -164,7 +168,8 @@ test('certificate-utils format sizes, dates, and detect image/pdf files', () => 
   assert.equal(isPdfFile({ name: 'photo.jpg' }), false);
 });
 
-test('forum-utils format dates, normalize categories, and group sessions by course', () => {
+// Verifies forum-utils format dates, normalize categories, and edge cases.
+test('forum-utils format dates, normalize categories, and edge cases', () => {
   assert.equal(sessionKey(null), '');
   assert.equal(sessionKey({ course_code: 'DX-01', session_code: 'S1' }), 'DX-01:S1');
   assert.equal(formatDate(''), '');
@@ -201,6 +206,7 @@ test('forum-utils format dates, normalize categories, and group sessions by cour
   assert.equal(grouped[1].course_code, 'C');
 });
 
+// Verifies densoLocations expose valid facilities and map URL builders.
 test('densoLocations expose valid facilities and map URL builders', () => {
   assert.ok(DENSO_LOCATIONS.length >= 5);
   assert.equal(MAP_VIEW_MODES.length, 3);
@@ -211,6 +217,7 @@ test('densoLocations expose valid facilities and map URL builders', () => {
   assert.match(buildGoogleMapsDirectUrl({ name: 'Test', address: 'Jakarta' }), /Test%20Jakarta/);
 });
 
+// Verifies theme helpers safely handle SSR and browser toggle lifecycle.
 test('theme helpers safely handle SSR and browser toggle lifecycle', () => {
   assert.equal(getInitialTheme(), 'light');
   const prevWin = globalThis.window;

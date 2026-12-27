@@ -1,3 +1,4 @@
+// Tests for forum utils lightbox/dropzone, student learning timer/heartbeat, and quiz proctoring watchdog.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -64,7 +65,8 @@ async function withDom(html, url, fn) {
   }
 }
 
-test('DX_LMS_M_Forum_Utils covers formatBytes, lightbox delegation, dropzone drag/drop/clear & image compression', async () => {
+// Verifies image lightbox delegation, dropzone drag/drop/clear events, and animated WebP formBody handling.
+test('DX_LMS_M_Forum_Utils covers formatBytes and edge cases', async () => {
   const html = `<!doctype html><html><body><img data-forum-preview="1" src="/a.png" alt="Att"></body></html>`;
   await withDom(html, 'http://127.0.0.1:8082/?route=/student/forum', async ({ win, loadScript }) => {
     let opened = null;
@@ -99,7 +101,8 @@ test('DX_LMS_M_Forum_Utils covers formatBytes, lightbox delegation, dropzone dra
   });
 });
 
-test('DX_LMS_T_Student_Learning covers sendBeacon, iframe active, unpublished redirect & heartbeat tick', async () => {
+// Verifies curriculum drawer toggle, active iframe visibility tracking, unpublished course handling, and pagehide beacon.
+test('DX_LMS_T_Student_Learning covers sendBeacon and edge cases', async () => {
   const html = `<!doctype html><html><body>
     <script id="dlsLearningConfig" type="application/json">{"needsTimerGate":true,"materialId":5,"csrfToken":"t","heartbeatUrl":"?route=/hb","courseUrl":"?route=/courses","requiredSeconds":10,"initialReadingSeconds":0,"alreadyDone":false,"evalLabel":"Materi"}</script>
     <button id="toggleCurriculumBtn"><span id="toggleCurriculumLabel"></span></button><button id="closeCurriculumBtn"></button><div id="classroomHeaderWrap"></div><div id="classroomSidebarSlot"></div>
@@ -138,7 +141,8 @@ test('DX_LMS_T_Student_Learning covers sendBeacon, iframe active, unpublished re
   });
 });
 
-test('DX_LMS_T_Quiz_Proctoring covers notification onclick, filePicker blur guard, watchdog blur & pagehide fetch', async () => {
+// Verifies strict proctoring blur watchdog, file picker blur guard, desktop notifications, and pagehide violation reporting.
+test('DX_LMS_T_Quiz_Proctoring covers notification onclick, filePicker', async () => {
   const html = `<!doctype html><html><body>
     <span id="quizTimerBadge"><span id="quizTimerText"></span></span>
     <input type="hidden" id="proctoringAutoSubmitInput" value="0"><input type="hidden" id="proctoringViolationInput" value="0">

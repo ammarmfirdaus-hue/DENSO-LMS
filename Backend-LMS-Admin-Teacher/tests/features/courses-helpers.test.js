@@ -32,7 +32,8 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
     jest.resetModules();
   });
 
-  test('courses/sessions-materials handles session CRUD, pretest 409 limit, and material upload validation guards', async () => {
+  // Verifies courses/sessions-materials handles session CRUD and edge cases.
+  test('courses/sessions-materials handles session CRUD and edge cases', async () => {
     jest.resetModules();
     let existingCategoryCnt = 0;
     let fakeUploadedFile = null;
@@ -154,7 +155,8 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
     expect(missingPdf.status).toBe(400);
   });
 
-  test('courses/public and server.js handle thumbnails, review-link redeem, /health 200/503, and 404 JSON fallback', async () => {
+  // Verifies courses/public and server.js handle thumbnails and edge cases.
+  test('courses/public and server.js handle thumbnails and edge cases', async () => {
     jest.resetModules();
     jest.unmock('../../src/middleware/auth');
     jest.unmock('../../src/middleware/rate-limit');

@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for student 2FA/notification preference settings and form draft persistence/cleanup.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -30,7 +31,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Student_Settings exercises 2FA tabs, email OTP setup/confirm, WebAuthn register, and device delete', async () => {
+// Verifies 2FA tab switching, WebAuthn registration/deletion, email OTP validation, and notification preference toggles.
+test('DX_LMS_M_Student_Settings exercises 2FA tabs and edge cases', async () => {
   document.body.innerHTML = `
     <div id="twoFactorCard" data-csrf="csrf-s">
       <div id="twoFactorStatusMsg"></div>
@@ -119,7 +121,8 @@ test('DX_LMS_M_Student_Settings exercises 2FA tabs, email OTP setup/confirm, Web
   assert.equal(window.DLSWebAuthn.postJson.mock.calls.length >= 4, true);
 });
 
-test('DX_LMS_M_Form_Persist restores inputs/radios/selects, prunes expired storage, and skips modals', () => {
+// Verifies input/radio/checkbox/select draft persistence, expired storage pruning, and skipping dialog forms.
+test('DX_LMS_M_Form_Persist restores inputs/radios/selects, prunes', () => {
   localStorage.setItem('dls_form_draft_expired', JSON.stringify({ updatedAt: 1, fields: { a: { v: 'old' } } }));
   window.history.replaceState({}, '', '?route=/student/forum/new&course=CRS1');
   Object.defineProperty(document, 'readyState', { configurable: true, value: 'complete' });

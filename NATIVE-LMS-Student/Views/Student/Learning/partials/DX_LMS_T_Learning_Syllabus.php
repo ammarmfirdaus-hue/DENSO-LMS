@@ -4,7 +4,7 @@
  *
  * Expected variables:
  *   $courseSessions, $courseProgressPct, $session, $materialIndex, $coursePublicId
- 
+
  * @var mixed $courseSessions
  * @var int|float $courseProgressPct
  * @var mixed $session
@@ -44,7 +44,7 @@ $outlinePct = $outlineTotalMats > 0 ? (int) round(($outlineDoneMats / $outlineTo
             <div class="h-full rounded-full <?= $outlinePct === 100 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-[#d71920]' ?> transition-all duration-300" style="width: <?= $outlinePct ?>%;"></div>
         </div>
 
-        <?php if ($outlineTotalMats > 3): ?>
+        <?php if ($outlineTotalMats > 3) : ?>
         <div class="curriculum-search-wrap mt-3">
             <span class="material-symbols-outlined pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-[#8f8f8f]" aria-hidden="true">search</span>
             <input id="curriculumSearchInput"
@@ -57,19 +57,19 @@ $outlinePct = $outlineTotalMats > 0 ? (int) round(($outlineDoneMats / $outlineTo
     </div>
 
     <div id="curriculumScrollBody" class="curriculum-scroll-body content-scroll divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]">
-        <?php foreach ($courseSessions as $sIdx => $outlineSession): ?>
-        <?php
-        $isCurrentSession = (string) ($outlineSession['id'] ?? '') === (string) ($session['id'] ?? '');
-        $sessionMats = is_array($outlineSession['materials'] ?? null) ? $outlineSession['materials'] : [];
-        $sessDoneCount = 0;
-        foreach ($sessionMats as $_sm) {
-            if (($_sm['status'] ?? '') === 'selesai') {
-                $sessDoneCount++;
+        <?php foreach ($courseSessions as $sIdx => $outlineSession) : ?>
+            <?php
+            $isCurrentSession = (string) ($outlineSession['id'] ?? '') === (string) ($session['id'] ?? '');
+            $sessionMats = is_array($outlineSession['materials'] ?? null) ? $outlineSession['materials'] : [];
+            $sessDoneCount = 0;
+            foreach ($sessionMats as $_sm) {
+                if (($_sm['status'] ?? '') === 'selesai') {
+                    $sessDoneCount++;
+                }
             }
-        }
-        $sessTotalCount = count($sessionMats);
-        $sessAllDone = $sessTotalCount > 0 && $sessDoneCount === $sessTotalCount;
-        ?>
+            $sessTotalCount = count($sessionMats);
+            $sessAllDone = $sessTotalCount > 0 && $sessDoneCount === $sessTotalCount;
+            ?>
         <details <?= $isCurrentSession ? 'open' : '' ?> class="group curriculum-session-group" data-session-title="<?= e(strtolower((string) ($outlineSession['title'] ?? ''))) ?>">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 hover:bg-[#f8f7f5] dark:hover:bg-[#242424] select-none transition">
                 <div class="min-w-0 flex-1">
@@ -85,29 +85,29 @@ $outlinePct = $outlineTotalMats > 0 ? (int) round(($outlineDoneMats / $outlineTo
             </summary>
 
             <div class="pb-2.5 pt-0.5 space-y-1 px-2.5">
-                <?php foreach ($sessionMats as $mIdx => $outlineMat): ?>
-                <?php
-                $matStatus = (string) ($outlineMat['status'] ?? 'belum_dimulai');
-                $isCurrentMat = $isCurrentSession && ((int) $mIdx === (int) $materialIndex);
-                $isLockedMat = $matStatus === 'terkunci';
-                $isDoneMat = $matStatus === 'selesai';
-                $matMin = max(0, (int) ($outlineMat['min_read_minutes'] ?? 1));
-                $matUrl = '?route=/student/learning&id=' . rawurlencode((string) $coursePublicId)
+                <?php foreach ($sessionMats as $mIdx => $outlineMat) : ?>
+                    <?php
+                    $matStatus = (string) ($outlineMat['status'] ?? 'belum_dimulai');
+                    $isCurrentMat = $isCurrentSession && ((int) $mIdx === (int) $materialIndex);
+                    $isLockedMat = $matStatus === 'terkunci';
+                    $isDoneMat = $matStatus === 'selesai';
+                    $matMin = max(0, (int) ($outlineMat['min_read_minutes'] ?? 1));
+                    $matUrl = '?route=/student/learning&id=' . rawurlencode((string) $coursePublicId)
                     . '&session_id=' . rawurlencode(publicSessionId((string) ($outlineSession['id'] ?? '')))
                     . '&material_index=' . (int) $mIdx;
-                $matTypeLower = strtolower((string) ($outlineMat['type'] ?? 'text'));
-                $matIcon = match ($matTypeLower) {
-                    'video' => 'play_circle',
-                    'pdf' => 'picture_as_pdf',
-                    'image' => 'image',
-                    'audio' => 'headphones',
-                    'link' => 'link',
-                    default => 'article',
-                };
-                $matTitleStr = (string) ($outlineMat['title'] ?? 'Materi');
-                $matMetaLabel = $matTypeLower === 'video' ? 'Video' : ($matTypeLower === 'pdf' ? 'PDF' : ($matTypeLower === 'image' ? 'Gambar' : 'Bacaan'));
-                ?>
-                <?php if ($isLockedMat): ?>
+                    $matTypeLower = strtolower((string) ($outlineMat['type'] ?? 'text'));
+                    $matIcon = match ($matTypeLower) {
+                        'video' => 'play_circle',
+                        'pdf' => 'picture_as_pdf',
+                        'image' => 'image',
+                        'audio' => 'headphones',
+                        'link' => 'link',
+                        default => 'article',
+                    };
+                    $matTitleStr = (string) ($outlineMat['title'] ?? 'Materi');
+                    $matMetaLabel = $matTypeLower === 'video' ? 'Video' : ($matTypeLower === 'pdf' ? 'PDF' : ($matTypeLower === 'image' ? 'Gambar' : 'Bacaan'));
+    ?>
+                    <?php if ($isLockedMat) : ?>
                 <div aria-disabled="true" data-mat-title="<?= e(strtolower($matTitleStr)) ?>" class="curriculum-mat-item flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] text-[#8f8f8f] opacity-60 cursor-not-allowed select-none">
                     <span class="material-symbols-outlined text-[17px] mt-0.5 shrink-0" aria-hidden="true">lock</span>
                     <div class="min-w-0 flex-1">
@@ -117,29 +117,29 @@ $outlinePct = $outlineTotalMats > 0 ? (int) round(($outlineDoneMats / $outlineTo
                         </p>
                     </div>
                 </div>
-                <?php else: ?>
+                    <?php else : ?>
                 <a href="<?= e($matUrl) ?>"
                    data-mat-title="<?= e(strtolower($matTitleStr)) ?>"
-                   <?= $isCurrentMat ? 'data-curriculum-active="true" aria-current="page"' : '' ?>
+                        <?= $isCurrentMat ? 'data-curriculum-active="true" aria-current="page"' : '' ?>
                    class="curriculum-mat-item flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] transition <?= $isCurrentMat ? 'curriculum-item-active font-semibold' : 'text-[#25292e] dark:text-[#d4d4d4] hover:bg-[#f3f1ee] dark:hover:bg-[#242424]' ?>">
-                    <?php if ($isDoneMat): ?>
+                        <?php if ($isDoneMat) : ?>
                     <span class="material-symbols-outlined text-[17px] text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" style="font-variation-settings:'FILL' 1;" aria-hidden="true">check_circle</span>
-                    <?php else: ?>
+                        <?php else : ?>
                     <span class="material-symbols-outlined text-[17px] <?= $isCurrentMat ? 'text-[#d71920] dark:text-[#ff5f63]' : 'text-[#666d75] dark:text-[#8f8f8f]' ?> mt-0.5 shrink-0" aria-hidden="true"><?= $matIcon ?></span>
-                    <?php endif; ?>
+                        <?php endif; ?>
                     <div class="min-w-0 flex-1">
                         <p class="line-clamp-2 leading-snug"><?= e($matTitleStr) ?></p>
                         <p class="mt-0.5 text-[11px] tabular-nums flex items-center gap-1.5 <?= $isCurrentMat ? 'text-[#d71920]/85 dark:text-[#ff8589]' : 'text-[#666d75] dark:text-[#8f8f8f]' ?>">
                             <span><?= $matMetaLabel ?><?= $matMin > 0 ? ' &middot; ' . $matMin . ' mnt' : '' ?></span>
-                            <?php if ($isCurrentMat): ?>
+                            <?php if ($isCurrentMat) : ?>
                             <span class="font-semibold">&middot; Sedang dibuka</span>
-                            <?php elseif ($isDoneMat): ?>
+                            <?php elseif ($isDoneMat) : ?>
                             <span class="text-emerald-600 dark:text-emerald-400 font-semibold">&middot; Selesai</span>
                             <?php endif; ?>
                         </p>
                     </div>
                 </a>
-                <?php endif; ?>
+                    <?php endif; ?>
                 <?php endforeach; ?>
             </div>
         </details>

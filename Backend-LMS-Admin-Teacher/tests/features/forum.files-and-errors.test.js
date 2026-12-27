@@ -28,7 +28,8 @@ describe('forum management queries, thread detail, and upload access guards', ()
     jest.restoreAllMocks();
   });
 
-  test('covers management course/session lookups, hidden student thread 404, and upload missing-file 404', async () => {
+  // covers management course/session lookups and edge cases.
+  test('covers management course/session lookups and edge cases', async () => {
     let courseAccessible = true;
     let sessionAccessible = true;
     let threadRow = { thread_id: 7, course_code: 'DX-01', session_code: 'MOD-1', status: 'hidden' };

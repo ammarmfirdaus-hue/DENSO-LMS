@@ -50,7 +50,8 @@ async function withCoursesApp(fn) {
 }
 
 describe('courses/mutations edge validation and lock guards', () => {
-  test('validates POST create guards (teacher direct publish, trainer, reviewer, duplicate 409) and PUT locks', async () => {
+  // validates POST create guards and PUT locks.
+  test('validates POST create guards and PUT locks', async () => {
     const origReq = pool.request;
     let role = 'teacher';
     let sub = '300001';

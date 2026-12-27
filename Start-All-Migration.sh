@@ -27,7 +27,7 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     *)
-      echo "ERROR: Argumen tidak dikenal: $1"
+      echo "ERROR: Unknown argument: $1"
       exit 1
       ;;
   esac
@@ -35,21 +35,16 @@ done
 
 case "$TARGET" in
   all|admin|student) ;;
-  *) echo "ERROR: --target harus all, admin, atau student."; exit 1 ;;
+  *) echo "ERROR: --target must be all, admin, or student."; exit 1 ;;
 esac
 
 case "$ACTION" in
   up|status) ;;
-  *) echo "ERROR: --action harus up atau status."; exit 1 ;;
+  *) echo "ERROR: --action must be up or status."; exit 1 ;;
 esac
 
-if [[ ! -f "$MIGRATE_SCRIPT" ]]; then
-  echo "ERROR: Script migrasi tidak ditemukan di '$MIGRATE_SCRIPT'."
-  exit 1
-fi
-
 if [[ ! -f "$BACKEND_ENV" ]]; then
-  echo "ERROR: File konfigurasi backend tidak ditemukan. Buat Backend-LMS-Admin-Teacher/.env terlebih dahulu."
+  echo "ERROR: Backend config not found. Create Backend-LMS-Admin-Teacher/.env first."
   exit 1
 fi
 
@@ -61,7 +56,7 @@ if [[ "$MODE" == "auto" ]]; then
   elif command -v docker >/dev/null 2>&1 && [[ -f "$ROOT_DIR/docker-compose.yml" ]]; then
     MODE="docker"
   else
-    echo "ERROR: Node.js tidak ditemukan di PATH dan Docker Compose tidak tersedia."
+    echo "ERROR: Neither Node.js in PATH nor Docker Compose is available."
     exit 1
   fi
 fi
@@ -103,7 +98,7 @@ BACKEND_STUDENT_USER="$(read_dotenv_value "$BACKEND_ENV" MIGRATION_STUDENT_DB_US
 
 if [[ "$TARGET" == "all" || "$TARGET" == "admin" ]]; then
   if [[ -z "$ADMIN_DATABASE" ]]; then
-    echo "ERROR: Isi DB_NAME pada Backend-LMS-Admin-Teacher/.env sebelum menjalankan migrasi SQL Server."
+    echo "ERROR: Set DB_NAME in Backend-LMS-Admin-Teacher/.env before running SQL Server migrations."
     exit 1
   fi
 fi
@@ -118,7 +113,7 @@ if [[ "$TARGET" == "all" || "$TARGET" == "student" ]]; then
     [[ -z "$STUDENT_PORT" ]] && STUDENT_PORT="3306"
 
     if [[ "$BACKEND_STUDENT_DB" != "$STUDENT_DB" ]]; then
-      echo "ERROR: Target MySQL tidak sama: Backend STUDENT_DB_NAME='$BACKEND_STUDENT_DB', Student DB_NAME='$STUDENT_DB'."
+      echo "ERROR: MySQL database mismatch: Backend STUDENT_DB_NAME='$BACKEND_STUDENT_DB', Student DB_NAME='$STUDENT_DB'."
       exit 1
     fi
 
@@ -130,7 +125,7 @@ if [[ "$TARGET" == "all" || "$TARGET" == "student" ]]; then
     fi
 
     if [[ "$BACKEND_STUDENT_PORT" != "$STUDENT_PORT" || "$host_eq" != true ]]; then
-      echo "ERROR: Koneksi MySQL tidak sama: backend memakai ${BACKEND_STUDENT_HOST}:${BACKEND_STUDENT_PORT} sedangkan Student memakai ${STUDENT_HOST}:${STUDENT_PORT}."
+      echo "ERROR: MySQL host/port mismatch: backend uses ${BACKEND_STUDENT_HOST}:${BACKEND_STUDENT_PORT} while Student uses ${STUDENT_HOST}:${STUDENT_PORT}."
       exit 1
     fi
   fi
@@ -140,7 +135,7 @@ IS_PRODUCTION=false
 for db in "$ADMIN_DATABASE" "$BACKEND_STUDENT_DB"; do
   if echo "$db" | grep -iqE '(^|[_-])(prod|production|live)([_-]|$)'; then
     IS_PRODUCTION=true
-    echo "WARNING: Target database '$db' terindikasi sebagai lingkungan PRODUCTION."
+    echo "WARNING: Target database '$db' looks like a PRODUCTION environment."
   fi
 done
 
@@ -188,7 +183,7 @@ bootstrap_sqlserver() {
     return 0
   fi
 
-  echo "Memastikan database dan user SQL Server sudah siap..."
+  echo "Ensuring SQL Server database and login exist..."
   if [[ "$MODE" == "docker" ]]; then
     cd "$ROOT_DIR"
     docker compose up -d sqlserver >/dev/null
@@ -208,7 +203,7 @@ bootstrap_mysql() {
     return 0
   fi
 
-  echo "Database MySQL student dikelola oleh NATIVE-LMS-Student/database/init-mysql.sql dan migrate.php."
+  echo "Student MySQL database is managed by NATIVE-LMS-Student/database/init-mysql.sql and migrate.php."
   echo ""
 }
 
@@ -216,7 +211,7 @@ echo "=================================================="
 echo "          DENSO LMS DATABASE MIGRATION            "
 echo "=================================================="
 echo "Runtime Mode  : ${MODE^^}"
-echo "Mode Eksekusi : ${ACTION^^}"
+echo "Action Mode   : ${ACTION^^}"
 echo "Target Schema : ${TARGET^^}"
 if [[ "$TARGET" == "all" || "$TARGET" == "admin" ]]; then
   echo "Target Admin/Teacher (SQL Server) : ${ADMIN_SERVER}:${ADMIN_PORT} / ${ADMIN_DATABASE} (User: ${ADMIN_USER})"
@@ -229,44 +224,44 @@ echo "--------------------------------------------------"
 bootstrap_sqlserver
 bootstrap_mysql
 
-echo "Memeriksa status migrasi saat ini ($TARGET)..."
+echo "Checking current migration status ($TARGET)..."
 echo ""
 run_migrate status "$TARGET"
 
 if [[ "$ACTION" == "status" ]]; then
   echo ""
-  echo "Pemeriksaan status selesai."
+  echo "Status check completed."
   exit 0
 fi
 
 echo ""
 if [[ "$FORCE" != true ]]; then
   if [[ "$IS_PRODUCTION" == true ]]; then
-    read -rp "PERINGATAN: Database production terdeteksi! Ketik 'MIGRATE PRODUCTION' untuk melanjutkan: " CONFIRM
+    read -rp "WARNING: Production database detected! Type 'MIGRATE PRODUCTION' to continue: " CONFIRM
     if [[ "$CONFIRM" != "MIGRATE PRODUCTION" ]]; then
-      echo "Migrasi production dibatalkan oleh pengguna."
+      echo "Production migration cancelled."
       exit 1
     fi
   else
-    read -rp "Ketik 'MIGRATE' untuk menjalankan migrasi $TARGET (atau Enter/Ctrl+C untuk batal): " CONFIRM
+    read -rp "Type 'MIGRATE' to run $TARGET migrations (or Enter/Ctrl+C to cancel): " CONFIRM
     if [[ "$CONFIRM" != "MIGRATE" ]]; then
-      echo "Migrasi dibatalkan oleh pengguna."
+      echo "Migration cancelled."
       exit 1
     fi
   fi
 fi
 
 echo ""
-echo "Menjalankan migrasi database ($TARGET)..."
+echo "Running database migrations ($TARGET)..."
 run_migrate up "$TARGET"
 
 echo ""
 echo "--------------------------------------------------"
-echo "Status akhir migrasi ($TARGET):"
+echo "Final migration status ($TARGET):"
 run_migrate status "$TARGET"
 
 echo ""
 echo "=================================================="
-echo " Migrasi skema database berhasil diselesaikan!    "
-echo " Semua riwayat tersimpan di tabel schema_migrations."
+echo " Database schema migration completed!             "
+echo " History recorded in schema_migrations.           "
 echo "=================================================="

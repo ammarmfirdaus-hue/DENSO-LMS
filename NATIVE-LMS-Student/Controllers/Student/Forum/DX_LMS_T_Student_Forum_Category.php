@@ -1,4 +1,5 @@
 <?php
+
 // Renders forum thread listings scoped to a course session (currently material discussions).
 class DX_LMS_T_Student_Forum_Category extends DX_LMS_M_Controller
 {
@@ -12,9 +13,11 @@ class DX_LMS_T_Student_Forum_Category extends DX_LMS_M_Controller
         $isRiwayat = isset($_GET['is_riwayat']) && $_GET['is_riwayat'] === 'true';
 
         // Validate required route parameters before querying course data.
-        if (!is_string($courseId) || !preg_match('/^[A-Za-z0-9_-]{1,80}$/', $courseId)
+        if (
+            !is_string($courseId) || !preg_match('/^[A-Za-z0-9_-]{1,80}$/', $courseId)
             || !is_string($categoryType) || !in_array($categoryType, ['materi', 'quiz', 'final_assessment'], true)
-            || !is_string($sessionId) || $sessionId === '' || $courseId === '') {
+            || !is_string($sessionId) || $sessionId === '' || $courseId === ''
+        ) {
             redirectTo('?route=' . ($isRiwayat ? '/student/riwayat' : '/student/courses'));
             exit();
         }

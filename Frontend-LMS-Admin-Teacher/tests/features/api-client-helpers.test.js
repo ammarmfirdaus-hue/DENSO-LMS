@@ -11,7 +11,8 @@ import {
   storeApiBaseUrl
 } from '../../src/api/client.js';
 
-test('resolveCourseThumbnailUrl strips trailing slashes and preserves absolute URLs', () => {
+// Verifies resolveCourseThumbnailUrl strips trailing slashes and preserves.
+test('resolveCourseThumbnailUrl strips trailing slashes and preserves', () => {
   assert.equal(resolveCourseThumbnailUrl(''), null);
   assert.equal(resolveCourseThumbnailUrl('https://cdn.example.com/a.webp'), 'https://cdn.example.com/a.webp');
   assert.equal(
@@ -24,7 +25,8 @@ test('resolveCourseThumbnailUrl strips trailing slashes and preserves absolute U
   );
 });
 
-test('resolveNotificationImageUrl strips trailing slashes and handles nulls', () => {
+// Verifies resolveNotificationImageUrl strips trailing slashes and handles.
+test('resolveNotificationImageUrl strips trailing slashes and handles', () => {
   assert.equal(resolveNotificationImageUrl(null), null);
   assert.equal(resolveNotificationImageUrl('http://img.test/x.png'), 'http://img.test/x.png');
   assert.equal(
@@ -33,6 +35,7 @@ test('resolveNotificationImageUrl strips trailing slashes and handles nulls', ()
   );
 });
 
+// Verifies storeApiBaseUrl and getApiBase normalize trailing slashes cleanly.
 test('storeApiBaseUrl and getApiBase normalize trailing slashes cleanly', () => {
   const prev = getApiBase();
   storeApiBaseUrl('http://127.0.0.1:3001/api/v1///');
@@ -41,6 +44,7 @@ test('storeApiBaseUrl and getApiBase normalize trailing slashes cleanly', () => 
   assert.equal(typeof API_BASE, 'string');
 });
 
+// Verifies authToken clears and never stores legacy tokens in memory.
 test('authToken clears and never stores legacy tokens in memory', () => {
   authToken.set('should-not-persist');
   assert.equal(authToken.get(), null);
@@ -48,7 +52,8 @@ test('authToken clears and never stores legacy tokens in memory', () => {
   assert.equal(authToken.get(), null);
 });
 
-test('initializeApiBase deduplicates concurrent calls and handles offline backend', async () => {
+// Verifies initializeApiBase deduplicates concurrent calls and handles.
+test('initializeApiBase deduplicates concurrent calls and handles', async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => {
@@ -67,7 +72,8 @@ test('initializeApiBase deduplicates concurrent calls and handles offline backen
   }
 });
 
-test('api parses JSON, handles 204, and throws readable errors on non-OK status', async () => {
+// Verifies api parses JSON, handles 204, and edge cases.
+test('api parses JSON, handles 204, and edge cases', async () => {
   const originalFetch = globalThis.fetch;
   try {
     globalThis.fetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });

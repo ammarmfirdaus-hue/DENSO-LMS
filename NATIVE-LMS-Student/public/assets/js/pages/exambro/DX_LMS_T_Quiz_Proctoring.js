@@ -102,10 +102,29 @@
             document.title = originalDocTitle;
         }
 
+        function isEnLocale() {
+            return !!(window.DLS_I18N && window.DLS_I18N.locale === 'en');
+        }
+
+        function translateViolationReason(reason) {
+            if (!isEnLocale()) return reason;
+            var map = {
+                'berpindah tab, membuka tab baru, atau meminimalkan browser': 'switching tabs, opening a new tab, or minimizing the browser',
+                'membuka jendela baru, aplikasi lain, atau klik di luar halaman evaluasi': 'opening a new window, another application, or clicking outside the assessment page',
+                'keluar fokus ke jendela atau aplikasi lain': 'losing focus to another window or application',
+                'membuka panel Developer Tools / Inspect Element di browser': 'opening browser Developer Tools / Inspect Element',
+                'menggunakan mode layar terbagi (split-screen) atau memperkecil jendela secara drastis': 'using split-screen mode or drastically shrinking the window',
+                'melakukan tindakan yang dilarang selama evaluasi berlangsung': 'performing a prohibited action during the assessment'
+            };
+            return map[reason] || reason;
+        }
+
         function startTitleAlert(count) {
             stopTitleAlert();
             var flip = false;
-            var alertTitle = '⚠️ PERINGATAN (' + count + '/' + maxViolations + ') - Kembali ke Ujian!';
+            var alertTitle = (isEnLocale()
+                ? '⚠️ WARNING (' + count + '/' + maxViolations + ') - Return to Exam!'
+                : '⚠️ PERINGATAN (' + count + '/' + maxViolations + ') - Kembali ke Ujian!');
             document.title = alertTitle;
             titleBlinkTimer = setInterval(function () {
                 flip = !flip;
@@ -179,25 +198,39 @@
 
         function showViolationModal(count, reason) {
             if (isSubmitting) return;
+            var isEn = isEnLocale();
+            var displayReason = translateViolationReason(reason);
             var remaining = Math.max(0, maxViolations - count);
             var isLastWarning = remaining === 0;
-            var safeReason = escapeText(reason);
-            var modalTitle = isLastWarning
-                ? 'Peringatan Terakhir! (' + count + ' / ' + maxViolations + ')'
-                : 'Peringatan Pelanggaran (' + count + ' / ' + maxViolations + ')';
-            var nextLimitText = 'Pelanggaran ke-' + (maxViolations + 1) + ' akan langsung mengirim jawaban ' + evalLabelText + ' secara otomatis (auto-submit).';
-            var desktopBody = isLastWarning
-                ? 'Terdeteksi ' + reason + '. Sisa toleransi: 0! Pelanggaran berikutnya langsung auto-submit.'
-                : 'Terdeteksi ' + reason + '. Sisa toleransi: ' + remaining + ' peringatan lagi.';
-            var detailHtml = isLastWarning
-                ? '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
-                    + '<p style="margin:0 0 8px;">Sistem mendeteksi Anda <strong>' + safeReason + '</strong>.</p>'
-                    + '<p style="margin:0;color:#b9141b;font-weight:700;">Sisa batas peringatan: 0. Jika terdeteksi pelanggaran 1 kali lagi, jawaban langsung dikirim otomatis!</p>'
-                    + '</div>'
-                : '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
-                    + '<p style="margin:0 0 8px;">Sistem mendeteksi Anda <strong>' + safeReason + '</strong>.</p>'
-                    + '<p style="margin:0;">Sisa batas peringatan Anda: <strong>' + remaining + ' peringatan lagi</strong> (dari maksimal ' + maxViolations + '). ' + nextLimitText + '</p>'
-                    + '</div>';
+            var safeReason = escapeText(displayReason);
+            var modalTitle = isEn
+                ? (isLastWarning ? 'Final Warning! (' + count + ' / ' + maxViolations + ')' : 'Violation Warning (' + count + ' / ' + maxViolations + ')')
+                : (isLastWarning ? 'Peringatan Terakhir! (' + count + ' / ' + maxViolations + ')' : 'Peringatan Pelanggaran (' + count + ' / ' + maxViolations + ')');
+            var nextLimitText = isEn
+                ? ('Violation #' + (maxViolations + 1) + ' will immediately auto-submit your ' + evalLabelText + ' answers.')
+                : ('Pelanggaran ke-' + (maxViolations + 1) + ' akan langsung mengirim jawaban ' + evalLabelText + ' secara otomatis (auto-submit).');
+            var desktopBody = isEn
+                ? (isLastWarning ? 'Detected: ' + displayReason + '. Warnings left: 0! Next violation auto-submits.' : 'Detected: ' + displayReason + '. Warnings left: ' + remaining + '.')
+                : (isLastWarning ? 'Terdeteksi ' + reason + '. Sisa toleransi: 0! Pelanggaran berikutnya langsung auto-submit.' : 'Terdeteksi ' + reason + '. Sisa toleransi: ' + remaining + ' peringatan lagi.');
+            var detailHtml = isEn
+                ? (isLastWarning
+                    ? '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                        + '<p style="margin:0 0 8px;">The system detected you <strong>' + safeReason + '</strong>.</p>'
+                        + '<p style="margin:0;color:#b9141b;font-weight:700;">Remaining warning allowance: 0. One more violation will immediately auto-submit your answers!</p>'
+                        + '</div>'
+                    : '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                        + '<p style="margin:0 0 8px;">The system detected you <strong>' + safeReason + '</strong>.</p>'
+                        + '<p style="margin:0;">Remaining warnings: <strong>' + remaining + ' left</strong> (out of ' + maxViolations + '). ' + nextLimitText + '</p>'
+                        + '</div>')
+                : (isLastWarning
+                    ? '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                        + '<p style="margin:0 0 8px;">Sistem mendeteksi Anda <strong>' + safeReason + '</strong>.</p>'
+                        + '<p style="margin:0;color:#b9141b;font-weight:700;">Sisa batas peringatan: 0. Jika terdeteksi pelanggaran 1 kali lagi, jawaban langsung dikirim otomatis!</p>'
+                        + '</div>'
+                    : '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                        + '<p style="margin:0 0 8px;">Sistem mendeteksi Anda <strong>' + safeReason + '</strong>.</p>'
+                        + '<p style="margin:0;">Sisa batas peringatan Anda: <strong>' + remaining + ' peringatan lagi</strong> (dari maksimal ' + maxViolations + '). ' + nextLimitText + '</p>'
+                        + '</div>');
             modalOpenAt = Date.now();
             playWarningBeep();
             startTitleAlert(count);
@@ -207,7 +240,7 @@
                     icon: 'warning',
                     title: modalTitle,
                     html: detailHtml,
-                    confirmButtonText: 'Saya Mengerti, Kembali Mengerjakan',
+                    confirmButtonText: isEn ? 'I Understand, Return to Exam' : 'Saya Mengerti, Kembali Mengerjakan',
                     confirmButtonColor: '#d71920',
                     allowOutsideClick: false,
                     allowEscapeKey: false
@@ -216,7 +249,9 @@
                     violationCooldownUntil = Date.now() + 700;
                 });
             } else if (!document.hidden) {
-                window.alert(modalTitle + '\n' + reason + '\nSisa peringatan: ' + remaining + '. ' + nextLimitText);
+                window.alert(isEn
+                    ? (modalTitle + '\n' + displayReason + '\nWarnings left: ' + remaining + '. ' + nextLimitText)
+                    : (modalTitle + '\n' + reason + '\nSisa peringatan: ' + remaining + '. ' + nextLimitText));
                 stopTitleAlert();
                 violationCooldownUntil = Date.now() + 700;
             }
@@ -234,9 +269,12 @@
             if (nextCount > maxViolations) {
                 stopTitleAlert();
                 playWarningBeep();
+                var isEn = isEnLocale();
                 sendBrowserDesktopNotification(
-                    '🚨 ' + evalLabelText + ' Dikirim Otomatis',
-                    'Batas peringatan (' + maxViolations + 'x) terlampaui karena ' + reason + '. Jawaban langsung dikirim otomatis.'
+                    isEn ? ('🚨 ' + evalLabelText + ' Auto-Submitted') : ('🚨 ' + evalLabelText + ' Dikirim Otomatis'),
+                    isEn
+                        ? ('Warning limit (' + maxViolations + 'x) exceeded due to ' + translateViolationReason(reason) + '. Your answers have been automatically submitted.')
+                        : ('Batas peringatan (' + maxViolations + 'x) terlampaui karena ' + reason + '. Jawaban langsung dikirim otomatis.')
                 );
                 triggerAutoSubmit();
                 return;

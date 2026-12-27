@@ -1,4 +1,5 @@
 <?php
+
 // Streams an authenticated student's certificate/award file from the backend API without exposing raw JWTs.
 class DX_LMS_T_Student_Certificate_File extends DX_LMS_M_Controller
 {
@@ -78,4 +79,3 @@ class DX_LMS_T_Student_Certificate_File extends DX_LMS_M_Controller
         exit();
     }
 }
-

@@ -6,6 +6,15 @@ import SearchInput from './SearchInput';
 import useDebouncedValue from '../hooks/useDebouncedValue';
 
 // Modal-backed searchable select that keeps its form value in a hidden native input.
+// Formats accessible select label preserving visible text first for WCAG Label in Name compliance.
+function formatSelectAriaLabel(ariaLabel, visibleText) {
+  if (!ariaLabel) return undefined;
+  const label = String(ariaLabel).trim();
+  const text = String(visibleText || '').trim();
+  if (!text || label.toLowerCase().includes(text.toLowerCase())) return label;
+  return `${text} — ${label}`;
+}
+
 export default function SearchableSelect({
   options = [],
   value = '',
@@ -42,14 +51,14 @@ export default function SearchableSelect({
 
   return (
     <>
-      <input type="hidden" name={name} value={currentValue ?? ''} required={required} />
+      {name ? <input type="hidden" name={name} value={currentValue ?? ''} required={required} /> : null}
       <button
         {...inputProps}
         id={id}
         type="button"
         data-dls-action-ignore="true"
         disabled={disabled}
-        aria-label={ariaLabel}
+        aria-label={formatSelectAriaLabel(ariaLabel, selected?.label || placeholder)}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={(event) => {

@@ -2,7 +2,8 @@ require('../helpers/security-test-helpers');
 const assert = require('node:assert/strict');
 const { test } = require('@jest/globals');
 
-test('enrollments_decision job handler approves enrollment and sends notification safely', async () => {
+// Verifies enrollments_decision job handler approves enrollment and sends.
+test('enrollments_decision job handler approves enrollment and sends', async () => {
   let enrollmentDecided = false;
   let notificationInserted = false;
 

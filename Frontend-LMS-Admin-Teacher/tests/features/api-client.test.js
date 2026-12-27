@@ -4,7 +4,8 @@ import { API_BASE, fetchApi } from '../../src/api/client.js';
 
 const response = (status = 200) => new Response('{}', { status, headers: { 'Content-Type': 'application/json' } });
 
-test('GET retries transient network failures and then returns the response', async () => {
+// Verifies GET retries transient network failures and then returns.
+test('GET retries transient network failures and then returns', async () => {
   const originalFetch = globalThis.fetch;
   let attempts = 0;
   globalThis.fetch = async url => {
@@ -23,6 +24,7 @@ test('GET retries transient network failures and then returns the response', asy
   }
 });
 
+// Verifies write requests are never retried after a network failure.
 test('write requests are never retried after a network failure', async () => {
   const originalFetch = globalThis.fetch;
   let attempts = 0;
@@ -39,6 +41,7 @@ test('write requests are never retried after a network failure', async () => {
   }
 });
 
+// Verifies GET retries temporary gateway responses up to the configured limit.
 test('GET retries temporary gateway responses up to the configured limit', async () => {
   const originalFetch = globalThis.fetch;
   let attempts = 0;
@@ -56,6 +59,7 @@ test('GET retries temporary gateway responses up to the configured limit', async
   }
 });
 
+// Verifies request timeout returns a readable connection message.
 test('request timeout returns a readable connection message', async () => {
   const originalFetch = globalThis.fetch;
   let attempts = 0;

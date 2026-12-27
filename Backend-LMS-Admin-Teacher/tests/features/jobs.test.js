@@ -1,3 +1,4 @@
+// Jobs route tests: queue endpoints, SSE, certificates multipart upload, and user job handler branches.
 const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -64,7 +65,8 @@ async function withRouter(mountPath, router, tokenPayload, fn) {
   }
 }
 
-test('jobs routes handle POST queues, teacher scope, SSE stream, events, stop, resume, and delete', async () => {
+// Jobs routes validate POST bodies, stream events, and handle stop/resume/delete with 200/409/404 outcomes.
+test('jobs routes handle POST queues, teacher scope, and edge cases', async () => {
   const origReq = pool.request;
   const origCreate = adminJobs.createJob;
   const origStop = adminJobs.stopJob;
@@ -104,14 +106,22 @@ test('jobs routes handle POST queues, teacher scope, SSE stream, events, stop, r
       assert.equal((await fetch(`${base}/notifications`, { method: 'POST', headers, body: '{}' })).status, 400);
       assert.equal((await fetch(`${base}/notifications`, { method: 'POST', headers, body: JSON.stringify({ items: [{ title: 'T', message: 'M' }] }) })).status, 202);
       assert.equal((await fetch(`${base}/records/delete`, { method: 'POST', headers, body: '{}' })).status, 400);
-      assert.equal((await fetch(`${base}/records/delete`, { method: 'POST', headers, body: JSON.stringify({ items: [{ kind: 'quiz', courseCode: 'C1', label: 'Quiz 1' }] }) })).status, 202);
+      assert.equal((await fetch(`${base}/records/delete`, { method: 'POST', headers, body: JSON.stringify({ items: [{ kind: 'quiz', courseCode: 'C1', label: 'Quiz 1' }, { kind: 'course', courseId: 5, courseCode: 'DX-01', label: 'Course 1' }] }) })).status, 202);
 
-      // Users job validation branches + valid upsert
+      // Users job validation branches + full import fields + duplicate NPK guard + valid upsert
       assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'upsert', npk: '400001' }] }) })).status, 400);
       assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'delete', npk: '400001' }] }) })).status, 400);
       assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'email', npk: '400001', fullname: 'Dina', email: 'd@denso.co.id', role: 'student', status: 'inactive' }] }) })).status, 400);
       assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'email', npk: '400001', fullname: 'Dina', email: 'd@denso.co.id', role: 'student', status: 'active', password: 'short' }] }) })).status, 400);
-      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'upsert', npk: '400001', fullname: 'Dina', email: 'd@denso.co.id', role: 'student', status: 'active', sendEmail: true, password: 'PasswordKuat123!' }] }) })).status, 202);
+      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [
+        { action: 'upsert', npk: '400001', fullname: 'Dina', email: 'd1@denso.co.id', role: 'student', status: 'active', password: 'PasswordKuat123!' },
+        { action: 'upsert', npk: '400001', fullname: 'Dina 2', email: 'd2@denso.co.id', role: 'student', status: 'active', password: 'PasswordKuat123!' }
+      ] }) })).status, 400);
+      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{
+        action: 'upsert', npk: '400001', fullname: 'Dina', email: 'd@denso.co.id', role: 'student', status: 'active',
+        department: 'IT', position: 'Engineer', phoneNumber: '081234', birthDate: '2000-01-01', birthPlace: 'Bekasi', plant: 'Bekasi',
+        sendEmail: true, password: 'PasswordKuat123!'
+      }] }) })).status, 202);
 
       // Events + SSE stream + stop + resume + delete + completed clear
       assert.equal((await fetch(`${base}/bad/events`, { headers })).status, 400);
@@ -148,7 +158,8 @@ test('jobs routes handle POST queues, teacher scope, SSE stream, events, stop, r
   }
 });
 
-test('certificates multipart POST, eligibility guards, inline file serving, and deletion work cleanly', async () => {
+// Certificates accept multipart PDF uploads, enforce eligibility, and serve files inline as attachments.
+test('certificates multipart POST, eligibility guards, and edge cases', async () => {
   const origReq = pool.request;
   const origStuPool = studentAuth.getStudentManagementPool;
   fs.mkdirSync(uploadDirectory, { recursive: true });
@@ -156,10 +167,10 @@ test('certificates multipart POST, eligibility guards, inline file serving, and 
   const fullSamplePath = path.join(uploadDirectory, sampleDiskPdf);
   fs.writeFileSync(fullSamplePath, Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n'));
 
-  let currentUser = { employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 };
-  let studentFound = true;
+  const currentUser = { employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 };
+  const studentFound = true;
   let eligibleOk = true;
-  let courseOwner = '300001';
+  const courseOwner = '300001';
 
   pool.request = () => ({
     input() { return this; },
@@ -234,7 +245,8 @@ test('certificates multipart POST, eligibility guards, inline file serving, and 
   }
 });
 
-test('user-job-handler covers email, deactivate, delete FK fallback, reviewer transfer, and upsert branches', async () => {
+// User job handler covers email, deactivate, delete-with-history fallback, reviewer transfer, and upsert branches.
+test('user-job-handler covers email, deactivate, and edge cases', async () => {
   const origReq = pool.request;
   const origTx = sql.Transaction;
   const origSqlReq = sql.Request;
@@ -250,7 +262,7 @@ test('user-job-handler covers email, deactivate, delete FK fallback, reviewer tr
   registerUserJobHandler((type, fn) => { handlers[type] = fn; });
 
   let dbRole = 'teacher';
-  let adminTotal = 2;
+  const adminTotal = 2;
   let hasPendingReview = false;
   let throwFkOnDelete = false;
 

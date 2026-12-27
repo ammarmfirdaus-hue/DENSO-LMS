@@ -64,7 +64,8 @@ async function withRouter(mountPath, router, tokenPayload, fn) {
   }
 }
 
-test('courses sessions-materials, mutations, and review routes handle CRUD, uploads, locks, and lifecycle transitions', async () => {
+// Verifies courses sessions-materials, mutations, and edge cases.
+test('courses sessions-materials, mutations, and edge cases', async () => {
   const origReq = pool.request;
   const origTx = sql.Transaction;
   const origSqlReq = sql.Request;

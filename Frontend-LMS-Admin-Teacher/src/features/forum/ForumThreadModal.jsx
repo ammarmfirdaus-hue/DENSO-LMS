@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, MessagesSquare, Send, X } from 'lucide-react';
 import Modal from '../../components/Modal';
 import Button from '../../components/Button';
+import showAlert from '../../utils/alert';
 import { FIELD_CLASS, TEXTAREA_CLASS, sessionKey } from './forum-utils';
+
+// Upper bound for forum thread attachment images before upload.
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 // Modal composer for publishing a new discussion thread inside the active course session.
 export default function ForumThreadModal({ isOpen, onClose, session, busy, onSubmit }) {
@@ -126,6 +130,12 @@ export default function ForumThreadModal({ isOpen, onClose, session, busy, onSub
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (previewUrl) URL.revokeObjectURL(previewUrl);
+                  if (file && file.size > MAX_IMAGE_BYTES) {
+                    void showAlert.warning('Gambar Terlalu Besar', 'Ukuran maksimal gambar lampiran forum adalah 5 MB.');
+                    e.target.value = '';
+                    setPreviewUrl('');
+                    return;
+                  }
                   setPreviewUrl(file ? URL.createObjectURL(file) : '');
                 }}
                 className="sr-only"

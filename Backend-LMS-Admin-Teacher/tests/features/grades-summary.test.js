@@ -1,3 +1,4 @@
+// Grades summary tests: mocked-DB routes for grade CRUD, notify, materials, and session category limits.
 const express = require('express');
 const http = require('node:http');
 
@@ -80,7 +81,8 @@ async function withServer(fn) {
 
 beforeEach(() => jest.clearAllMocks());
 
-test('grades summary GET, PATCH, DELETE, notify, and materials cover telemetry & validation paths', async () => {
+// Grade list, PATCH, notify, materials summary, and DELETE all succeed against mocked snapshot data.
+test('grades summary GET, PATCH, and edge cases', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('student_progress_snapshots p') && q.includes('TOP 500')) {
       return {
@@ -154,7 +156,8 @@ test('grades summary GET, PATCH, DELETE, notify, and materials cover telemetry &
   });
 });
 
-test('courses sessions-materials create/update limits & validations return proper status codes', async () => {
+// Session create/update enforces category limits and validates the course code, returning 400/409/201 as appropriate.
+test('courses sessions-materials create/update limits & validations', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('SELECT COUNT(*) AS cnt FROM dbo.course_sessions')) return { recordset: [{ cnt: 1 }] };
     if (q.includes('SELECT course_id, title FROM dbo.course_sessions')) return { recordset: [{ course_id: 5, title: 'Sesi 1' }] };

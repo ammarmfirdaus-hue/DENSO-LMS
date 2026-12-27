@@ -1,3 +1,4 @@
+// Shared helpers for security tests: isolated test environment, a mock Express response, and a middleware invocation harness.
 require('dotenv').config();
 
 // Keep security tests isolated from local and production credentials.
@@ -13,6 +14,7 @@ Object.assign(process.env, {
   DB_PASSWORD: 'test-only-password'
 });
 
+// Minimal Express-like response stub that captures statusCode and the JSON body.
 function mockResponse() {
   return {
     statusCode: 200,
@@ -22,6 +24,7 @@ function mockResponse() {
   };
 }
 
+// Runs a middleware against a stub req/res and reports whether next() was called.
 function invokeMiddleware(middleware, req) {
   const res = mockResponse();
   let nextCalled = false;

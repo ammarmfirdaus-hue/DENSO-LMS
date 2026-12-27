@@ -42,7 +42,8 @@ afterAll(() => {
   if (previousBitmap === undefined) delete globalThis.createImageBitmap; else globalThis.createImageBitmap = previousBitmap;
 });
 
-test('compresses large static photos to a capped WebP while preserving usable quality', async () => {
+// Verifies compresses large static photos to a capped WebP while preserving.
+test('compresses large static photos to a capped WebP while preserving', async () => {
   const trace = installCanvas();
   const source = new File([Buffer.alloc(1_500_000)], 'work-area.jpg', { type: 'image/jpeg', lastModified: 1000 });
   const result = await compressForumImage(source);
@@ -55,6 +56,7 @@ test('compresses large static photos to a capped WebP while preserving usable qu
   assert.equal(trace.quality, 0.88);
 });
 
+// Verifies leaves small images and GIF animation untouched.
 test('leaves small images and GIF animation untouched', async () => {
   const trace = installCanvas({ width: 500, height: 250 });
   const small = new File([Buffer.alloc(20_000)], 'small.png', { type: 'image/png' });
@@ -64,7 +66,8 @@ test('leaves small images and GIF animation untouched', async () => {
   assert.equal(trace.calls, 0);
 });
 
-test('leaves animated WebP unchanged and only uses compressed output when smaller', async () => {
+// Verifies leaves animated WebP unchanged and only uses compressed output.
+test('leaves animated WebP unchanged and only uses compressed output', async () => {
   installCanvas();
   const animatedBytes = Buffer.alloc(24);
   animatedBytes.write('RIFF', 0); animatedBytes.writeUInt32LE(16, 4); animatedBytes.write('WEBP', 8);
@@ -77,6 +80,7 @@ test('leaves animated WebP unchanged and only uses compressed output when smalle
   assert.equal(await compressForumImage(source), source);
 });
 
+// Verifies falls back to original when browser encoding fails.
 test('falls back to original when browser encoding fails', async () => {
   installCanvas({ fail: true });
   const source = new File([Buffer.alloc(500_000)], 'fallback.png', { type: 'image/png' });

@@ -1,4 +1,5 @@
 <?php
+
 // Renders completion summary, scores, and feedback for a finished course.
 class DX_LMS_T_Student_Riwayat_Detail extends DX_LMS_M_Controller
 {

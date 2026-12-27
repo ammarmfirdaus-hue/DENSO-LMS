@@ -1,9 +1,11 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Security tests: opaque public route IDs — internal IDs must not be guessable, sequential, or tamperable.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 const { encodePublicId, decodePublicId } = require('../../src/services/public-route-id');
 
-test('public route IDs are opaque, random per issuance, and tamper resistant', () => {
+// The same entity encodes differently each time, decodes only for its own type, and tampered or plaintext IDs decode to null.
+test('public route IDs are opaque, random per issuance, and edge cases', () => {
   const first = encodePublicId('course', 42);
   const second = encodePublicId('course', 42);
   assert.notEqual(first, second);

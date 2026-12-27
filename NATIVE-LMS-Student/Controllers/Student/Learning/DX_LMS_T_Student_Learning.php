@@ -1,4 +1,5 @@
 <?php
+
 // Interactive material viewer managing sequential locking, reading-time tracking, and prev/next navigation.
 class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
 {
@@ -12,8 +13,10 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
         $rawSessionId = $_GET['session_id'] ?? '';
         $sessionId = resolveSessionId($rawSessionId);
         $materialIndexRaw = $_GET['material_index'] ?? '0';
-        if (!is_string($id) || $id === '' || !is_string($sessionId) || $sessionId === ''
-            || !is_string($materialIndexRaw) || !ctype_digit($materialIndexRaw)) {
+        if (
+            !is_string($id) || $id === '' || !is_string($sessionId) || $sessionId === ''
+            || !is_string($materialIndexRaw) || !ctype_digit($materialIndexRaw)
+        ) {
             redirectTo('?route=/student/courses');
         }
         $materialIndex = (int) $materialIndexRaw;
@@ -61,7 +64,9 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
             }
             try {
                 $saved = apiCompleteStudentMaterial($id, (int) ($currentMaterial['material_id'] ?? 0), (int) ($_SESSION['student_id'] ?? 0));
-                if (!$saved) throw new RuntimeException('Materi ini tidak dapat ditandai selesai. Muat ulang course lalu coba lagi.');
+                if (!$saved) {
+                    throw new RuntimeException('Materi ini tidak dapat ditandai selesai. Muat ulang course lalu coba lagi.');
+                }
                 redirectTo('?route=/student/learning&id=' . $encodedCourseId . '&session_id=' . $encodedSessionId . '&material_index=' . $materialIndex . '&completed=1', 303);
             } catch (DlsTestJsonExitException $testExit) {
                 throw $testExit;

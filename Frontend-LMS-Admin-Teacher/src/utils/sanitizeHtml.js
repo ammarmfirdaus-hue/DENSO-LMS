@@ -24,7 +24,7 @@ function isSafeUrl(tag, rawValue) {
   const trimmed = String(rawValue || '').trim();
   if (!trimmed) return false;
   if (trimmed.startsWith('/') || trimmed.startsWith('#') || trimmed.startsWith('?')) return true;
-  const compact = trimmed.replace(/[\u0000-\u0020\s]+/g, '').toLowerCase();
+  const compact = trimmed.replace(/[\s\p{Cc}]+/gu, '').toLowerCase();
   if (compact.startsWith('http://') || compact.startsWith('https://')) return true;
   if (tag === 'a' && compact.startsWith('mailto:')) return true;
   if (tag === 'img' && /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i.test(compact)) return true;

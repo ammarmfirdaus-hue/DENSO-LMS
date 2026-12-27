@@ -1,3 +1,4 @@
+// End-to-end integration test exercising core student portal browser scripts together in a shared JSDOM session.
 import { test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -27,7 +28,8 @@ function attachDomGlobals(win) {
   });
 }
 
-test('Student portal browser JS suite executes interactive UI flows cleanly', async () => {
+// Verifies i18n, user guide, support chat, notifications SSE, course detail, forum, form persistence, quiz protection, and WebAuthn flows.
+test('Student portal browser JS suite executes interactive UI flows', async () => {
   const timers = [];
   const origSetInterval = globalThis.setInterval;
   const origSetTimeout = globalThis.setTimeout;

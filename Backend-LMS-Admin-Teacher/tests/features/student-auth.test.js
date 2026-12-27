@@ -1,12 +1,16 @@
+// Auth service tests: employee login with dummy-hash timing protection, student fallback login, and SSO cookie attribute computation.
+
 const bcrypt = require('bcryptjs');
 
+// Verifies login behavior and cookie security attributes for the SSO flow.
 describe('services/auth.js cookie security & dummy-hash fallback', () => {
   afterEach(() => {
     jest.resetModules();
     jest.restoreAllMocks();
   });
 
-  test('login verifies employee credentials and rejects inactive/invalid password with dummy hash', async () => {
+  // Valid credentials return a token and user payload; unknown users get null without leaking existence via timing.
+  test('login verifies employee credentials and rejects inactive/invalid', async () => {
     jest.resetModules();
     const validHash = bcrypt.hashSync('Secret123!', 4);
     const queryMock = jest
@@ -61,6 +65,7 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
     expect(miss).toBeNull();
   });
 
+  // When student auth is enabled, login falls through to the student provider and returns a student-role session.
   test('login falls back to student account when STUDENT_AUTH_ENABLED=true', async () => {
     jest.resetModules();
     const queryMock = jest.fn().mockResolvedValueOnce({ recordset: [] });
@@ -103,7 +108,8 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
     });
   });
 
-  test('setSsoCookie and clearSsoCookie compute maxAge, SameSite=none on cross-site HTTPS, and domain attributes', () => {
+  // Cross-site HTTPS requests get SameSite=None cookies; remember-me extends maxAge; clearCookie mirrors domain and secure flags.
+  test('setSsoCookie and clearSsoCookie compute maxAge and edge cases', () => {
     jest.resetModules();
     jest.doMock('../../src/config/database', () => ({
       sql: { NVarChar: (len) => `NVarChar(${len})` },

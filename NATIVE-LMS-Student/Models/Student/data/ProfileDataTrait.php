@@ -1,4 +1,5 @@
 <?php
+
 // Student employee profile, career timeline, job grade mappings, and demo login history helpers.
 trait StudentProfileDataTrait
 {
@@ -56,7 +57,9 @@ trait StudentProfileDataTrait
     // Returns demo career timeline records when running outside a live student session.
     public static function getCareerHistory(): array
     {
-        if (!empty($_SESSION['student_id'])) return [];
+        if (!empty($_SESSION['student_id'])) {
+            return [];
+        }
         return [
             ['position' => 'Leader', 'golongan' => 'Gol 2', 'department' => 'Produksi', 'division' => 'Manufacturing', 'section' => 'Assembly Line A', 'start_date' => '2024-01-10', 'end_date' => null, 'type' => 'promosi', 'description' => 'Promosi dari Leader Gol 1 ke Leader Gol 2 atas pencapaian target produksi.'],
             ['position' => 'Leader', 'golongan' => 'Gol 1', 'department' => 'Produksi', 'division' => 'Manufacturing', 'section' => 'Assembly Line A', 'start_date' => '2022-06-01', 'end_date' => '2024-01-09', 'type' => 'promosi', 'description' => 'Promosi dari Operator Gol 3 ke Leader berdasarkan evaluasi kinerja tahunan.'],
@@ -93,7 +96,9 @@ trait StudentProfileDataTrait
     // Returns demo login history entries when no live student session is active.
     public static function getLoginHistory(): array
     {
-        if (!empty($_SESSION['student_id'])) return [];
+        if (!empty($_SESSION['student_id'])) {
+            return [];
+        }
         return [
             ['device' => 'Chrome — Windows 11', 'ip' => 'internal-device', 'time' => '2026-06-26 07:32', 'location' => 'Plant 1 — Bekasi', 'current' => true],
             ['device' => 'Safari — iPhone 14', 'ip' => 'mobile-network', 'time' => '2026-06-25 18:15', 'location' => 'Mobile Network', 'current' => false],
@@ -103,4 +108,3 @@ trait StudentProfileDataTrait
         ];
     }
 }
-

@@ -1,13 +1,12 @@
 <?php
 /**
- * Tampilan Bantuan - Employee Account Center
+ * Help center view: FAQ search, category quick links, FAQ accordion,
+ * usage guides, and the live-chat support entry point.
  *
- * Halaman bantuan yang berisi: pencarian FAQ, kategori bantuan,
- * FAQ accordion, panduan penggunaan, dan kontak admin.
- 
  * @var mixed $stats
  */
-$active_tab = 'profil'; ?>
+$active_tab = 'profil';
+?>
 <!DOCTYPE html>
 <html lang="id">
 
@@ -46,7 +45,7 @@ $active_tab = 'profil'; ?>
 </head>
 
 <body class="dls-app-shell bg-background text-on-background min-h-screen flex flex-col font-body-md antialiased pt-safe">
-    <!-- TopAppBar -->
+    <!-- Top app bar -->
     <?php
     $header_title = 'Bantuan';
     $show_back = true;
@@ -55,11 +54,11 @@ $active_tab = 'profil'; ?>
     include APP_ROOT . '/includes/components/DX_LMS_M_Header.php';
     ?>
 
-    <!-- Main Content -->
+    <!-- Main content -->
     <main class="dls-main flex-1 px-container-margin py-5 flex flex-col gap-5 pb-32 mt-14 lg:ml-[240px] lg:w-[calc(100%-240px)]">
         <div class="w-full max-w-none flex flex-col gap-5">
 
-            <!-- ===== HEADER ===== -->
+            <!-- Header with FAQ search -->
             <section class="bg-white dark:bg-[#1a1a1a] rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] p-5 sm:p-6">
                 <div class="flex items-center gap-3 mb-3">
                     <span class="material-symbols-outlined text-[26px] text-[#666d75] dark:text-slate-400 shrink-0" aria-hidden="true">support_agent</span>
@@ -76,7 +75,7 @@ $active_tab = 'profil'; ?>
                 </div>
             </section>
 
-            <!-- ===== SECTION 2: KATEGORI BANTUAN (QUICK LINKS) ===== -->
+            <!-- Category quick links -->
             <section>
                 <h2 class="text-xs font-semibold uppercase tracking-wider text-[#666d75] dark:text-slate-400 mb-3 px-1">Kategori Bantuan</h2>
                 <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
@@ -89,19 +88,17 @@ $active_tab = 'profil'; ?>
                         ['icon' => 'forum', 'label' => 'Forum Diskusi'],
                         ['icon' => 'settings', 'label' => 'Pengaturan'],
                     ];
-                    foreach ($categories as $cat): ?>
-                    <button type="button" class="faq-category flex flex-col items-center gap-1.5 p-3 bg-white dark:bg-[#1a1a1a] rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] hover:border-[#d71920] transition-colors cursor-pointer" data-category="<?= strtolower(
-                        str_replace(' ', '_', $cat['label']),
-                    ) ?>">
-                        <span class="material-symbols-outlined text-[22px] text-[#666d75] dark:text-slate-400" aria-hidden="true"><?= $cat['icon'] ?></span>
-                        <span class="text-xs text-[#25292e] dark:text-slate-200 font-medium text-center leading-tight"><?= $cat['label'] ?></span>
+                    foreach ($categories as $cat):
+                        ?>
+                    <button type="button" class="faq-category flex flex-col items-center gap-1.5 p-3 bg-white dark:bg-[#1a1a1a] rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] hover:border-[#d71920] transition-colors cursor-pointer" data-category="<?= e(strtolower(str_replace(' ', '_', $cat['label']))) ?>">
+                        <span class="material-symbols-outlined text-[22px] text-[#666d75] dark:text-slate-400" aria-hidden="true"><?= e($cat['icon']) ?></span>
+                        <span class="text-xs text-[#25292e] dark:text-slate-200 font-medium text-center leading-tight"><?= e($cat['label']) ?></span>
                     </button>
-                    <?php endforeach;
-                    ?>
+                    <?php endforeach; ?>
                 </div>
             </section>
 
-            <!-- ===== SECTION 3: FAQ (ACCORDION) ===== -->
+            <!-- FAQ accordion -->
             <section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
                 <div class="p-4 border-b border-outline-variant/20 flex items-center gap-2">
                     <span class="material-symbols-outlined text-primary text-[14px]" style="font-variation-settings:'FILL' 1;">quiz</span>
@@ -109,6 +106,7 @@ $active_tab = 'profil'; ?>
                 </div>
                 <div class="faq-list">
                     <?php
+                    // Static FAQ rows: question, rich-text answer, and category slug.
                     $faqRows = [
                         ['Bagaimana cara memulai course baru?', 'Buka menu <strong>Course</strong>, pilih course yang tersedia, lalu buka sesi dan materi yang ingin dipelajari. Kemajuan course ditampilkan pada halaman Course.', 'memulai_course'],
                         ['Bagaimana cara mengubah password?', 'Akun peserta memakai login terpusat DENSO. Perubahan password dilakukan melalui portal identitas perusahaan atau dengan bantuan Admin LMS.', 'akun_&_keamanan'],
@@ -121,24 +119,24 @@ $active_tab = 'profil'; ?>
                         ['Apakah data Nama dan NPK bisa diubah sendiri?', 'Tidak. Data <strong>Nama</strong> dan <strong>NPK</strong> adalah data master yang dikelola oleh Admin HR. Jika terdapat kesalahan, silakan ajukan perubahan melalui menu Bantuan atau hubungi Admin secara langsung.', 'akun_&_keamanan'],
                         ['Bagaimana cara melihat riwayat belajar?', 'Tekan menu <strong>Riwayat</strong> di navigasi bawah. Di sana Anda dapat melihat semua course yang sudah selesai, termasuk skor, tanggal selesai, dan detail sesi yang telah dipelajari.', 'memulai_course'],
                     ];
-                    foreach ($faqRows as [$faqQuestion, $faqAnswer, $faqCategory]): ?>
-                    <div class="faq-item border-b border-outline-variant/15 last:border-b-0" data-category="<?= $faqCategory ?>">
+                    foreach ($faqRows as [$faqQuestion, $faqAnswer, $faqCategory]):
+                        ?>
+                    <div class="faq-item border-b border-outline-variant/15 last:border-b-0" data-category="<?= e($faqCategory) ?>">
                         <button type="button" class="faq-toggle w-full flex items-center justify-between p-4 text-left hover:bg-surface-container/20 transition-colors group" onclick="toggleFaq(this)">
-                            <span class="text-[14px] text-on-surface font-semibold pr-4 group-hover:text-primary transition-colors"><?= $faqQuestion ?></span>
+                            <span class="text-[14px] text-on-surface font-semibold pr-4 group-hover:text-primary transition-colors"><?= e(function_exists('__') ? __($faqQuestion) : $faqQuestion) ?></span>
                             <span class="material-symbols-outlined text-on-surface-variant/60 faq-chevron shrink-0 text-[14px]">expand_more</span>
                         </button>
                         <div class="faq-answer">
                             <div class="px-4 pb-4 text-[14px] text-on-surface-variant leading-relaxed">
-                                <?= $faqAnswer ?>
+                                <?= function_exists('__') ? __($faqAnswer) : $faqAnswer ?>
                             </div>
                         </div>
                     </div>
-                    <?php endforeach;
-                    ?>
+                    <?php endforeach; ?>
                 </div>
             </section>
 
-            <!-- ===== SECTION 4: PANDUAN PENGGUNAAN ===== -->
+            <!-- Usage guides -->
             <section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
                 <div class="p-4 border-b border-outline-variant/20 flex items-center gap-2">
                     <span class="material-symbols-outlined text-primary text-[14px]" style="font-variation-settings:'FILL' 1;">menu_book</span>
@@ -150,8 +148,7 @@ $active_tab = 'profil'; ?>
                         [
                             'icon' => 'auto_stories',
                             'title' => 'Panduan Lengkap LMS',
-                            'desc' =>
-                                'Pelajari semua fitur dan alur penggunaan Learning Management System secara menyeluruh.',
+                            'desc' => 'Pelajari semua fitur dan alur penggunaan Learning Management System secara menyeluruh.',
                         ],
                         [
                             'icon' => 'play_circle',
@@ -169,21 +166,21 @@ $active_tab = 'profil'; ?>
                             'desc' => 'Berdiskusi, bertanya, dan berbagi pengetahuan dengan sesama peserta learning.',
                         ],
                     ];
-                    foreach ($guides as $g): ?>
+                    foreach ($guides as $g):
+                        ?>
                     <div role="button" tabindex="0" data-guide-title="<?= e($g['title']) ?>" data-guide-desc="<?= e($g['desc']) ?>" class="guide-card-item flex items-start gap-3 p-3.5 bg-[#f8f7f5] dark:bg-[#121212] rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] hover:border-[#d71920] transition-colors cursor-pointer group">
-                        <span class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-slate-400 group-hover:text-[#d71920] shrink-0 mt-0.5" aria-hidden="true"><?= $g['icon'] ?></span>
+                        <span class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-slate-400 group-hover:text-[#d71920] shrink-0 mt-0.5" aria-hidden="true"><?= e($g['icon']) ?></span>
                         <div class="flex-1 min-w-0">
-                            <p class="text-sm text-[#25292e] dark:text-slate-100 font-semibold group-hover:text-[#d71920] transition-colors"><?= $g['title'] ?></p>
-                            <p class="text-xs text-[#666d75] dark:text-slate-400 mt-0.5 leading-relaxed"><?= $g['desc'] ?></p>
+                            <p class="text-sm text-[#25292e] dark:text-slate-100 font-semibold group-hover:text-[#d71920] transition-colors"><?= e($g['title']) ?></p>
+                            <p class="text-xs text-[#666d75] dark:text-slate-400 mt-0.5 leading-relaxed"><?= e($g['desc']) ?></p>
                         </div>
                         <span class="material-symbols-outlined text-[#94a3b8] group-hover:text-[#d71920] transition-colors shrink-0 mt-0.5">chevron_right</span>
                     </div>
-                    <?php endforeach;
-                    ?>
+                    <?php endforeach; ?>
                 </div>
             </section>
 
-            <!-- ===== SECTION 5: LIVE CHAT ADMIN ===== -->
+            <!-- Live chat support entry -->
             <section class="bg-white dark:bg-[#1a1a1a] rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div class="flex items-start gap-3">
                     <span class="material-symbols-outlined text-[24px] text-[#d71920] shrink-0 mt-0.5" aria-hidden="true">chat</span>
@@ -202,20 +199,19 @@ $active_tab = 'profil'; ?>
                 </button>
             </section>
 
-        </div><!-- /max-w-3xl -->
+        </div>
     </main>
 
-    <!-- Bottom Nav -->
+    <!-- Bottom navigation -->
     <?php include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php'; ?>
 
     <script>
-        /** Komponen antarmuka tanya-jawab yang dapat diperluas. */
+        // Toggles one FAQ item while closing the others (accordion behavior).
         function toggleFaq(btn) {
             const item = btn.closest('.faq-item');
             const answer = item.querySelector('.faq-answer');
             const chevron = btn.querySelector('.faq-chevron');
 
-            /** Menutup jendela informasi lainnya yang sedang terbuka. */
             document.querySelectorAll('.faq-item').forEach(fi => {
                 if (fi !== item) {
                     fi.querySelector('.faq-answer')?.classList.remove('open');
@@ -227,7 +223,7 @@ $active_tab = 'profil'; ?>
             chevron.classList.toggle('open');
         }
 
-        /** Fitur penelusuran spesifik untuk topik panduan (FAQ). */
+        // Filters FAQ items by the search box text.
         document.getElementById('faqSearch')?.addEventListener('input', function() {
             const query = this.value.toLowerCase().trim();
             document.querySelectorAll('.faq-item').forEach(item => {
@@ -236,12 +232,11 @@ $active_tab = 'profil'; ?>
             });
         });
 
-        /** Mekanisme untuk menyaring direktori berdasarkan pengelompokan kategori. */
+        // Filters FAQ items by the selected category chip and highlights it.
         document.querySelectorAll('.faq-category').forEach(btn => {
             btn.addEventListener('click', function() {
                 const cat = this.dataset.category;
 
-                /** Merubah mode antarmuka elemen aktif. */
                 document.querySelectorAll('.faq-category').forEach(b => b.classList.remove('ring-2', 'ring-primary'));
                 this.classList.add('ring-2', 'ring-primary');
 
@@ -249,7 +244,6 @@ $active_tab = 'profil'; ?>
                     item.style.display = (item.dataset.category === cat) ? '' : 'none';
                 });
 
-                /** Mengarahkan kursor halaman secara otomatis ke segmen informasi. */
                 document.querySelector('.faq-list')?.scrollIntoView({
                     behavior: 'smooth',
                     block: 'nearest'
@@ -257,6 +251,7 @@ $active_tab = 'profil'; ?>
             });
         });
 
+        // Opens the shared info modal for a guide card when clicked.
         document.querySelectorAll('.guide-card-item').forEach(function(card) {
             card.addEventListener('click', function() {
                 var title = this.getAttribute('data-guide-title') || 'Panduan Penggunaan';

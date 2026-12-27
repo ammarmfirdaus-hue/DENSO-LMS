@@ -169,6 +169,7 @@ describe('routes/courses/mutations cover, trainer, and delete', () => {
     jest.restoreAllMocks();
   });
 
+  // validates, uploads, and removes course cover thumbnail.
   test('validates, uploads, and removes course cover thumbnail', async () => {
     const { server, baseUrl } = await startServer('admin');
     try {
@@ -196,6 +197,7 @@ describe('routes/courses/mutations cover, trainer, and delete', () => {
     }
   });
 
+  // Updates course trainer and handles permanent admin deletion.
   test('updates course trainer and handles permanent admin deletion', async () => {
     const { server, baseUrl } = await startServer('admin');
     try {
@@ -227,6 +229,7 @@ describe('routes/courses/mutations cover, trainer, and delete', () => {
     }
   });
 
+  // Blocks non-admin course deletion.
   test('blocks non-admin course deletion', async () => {
     const { server, baseUrl } = await startServer('teacher');
     try {

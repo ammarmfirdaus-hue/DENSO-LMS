@@ -73,8 +73,8 @@ export function formatActivityDate(value) {
 export function exportActivityExcel(filtered) {
   const exportedAt = new Date();
   const exportTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' }).format(exportedAt);
-  const failedCount = filtered.filter((it) => String(it.status || '').toLowerCase() === 'failed').length;
-  const completedCount = filtered.filter((it) => String(it.status || '').toLowerCase() === 'completed').length;
+  const failedCount = filtered.filter((it) => String(it.item_status || it.status || '').toLowerCase() === 'failed').length;
+  const completedCount = filtered.filter((it) => String(it.item_status || it.status || '').toLowerCase() === 'completed').length;
 
   downloadStyledXlsx(`log-aktivitas-denso-lms-${exportedAt.toISOString().slice(0, 10)}.xlsx`, {
     sheetName: 'Log Aktivitas',
@@ -96,8 +96,8 @@ export function exportActivityExcel(filtered) {
       formatActivityDate(item.created_at),
       formatActivityTypeLabel(item.activity_type),
       formatNpkAndName(item.actor_npk || item.employee_npk, item.actor_name),
-      String(item.status || 'INFO').toUpperCase(),
-      String(item.source || 'ACTIVITY').toUpperCase(),
+      String(item.item_status || item.status || 'INFO').toUpperCase(),
+      String(item.activity_source || item.source || 'ACTIVITY').toUpperCase(),
       item.description || item.message || item.item_label || '-',
     ]),
     exportedAt,

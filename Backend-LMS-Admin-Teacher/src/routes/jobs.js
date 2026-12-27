@@ -26,11 +26,20 @@ router.get('/', requirePermission('activity.view'), async (req, res, next) => {
   try {
     const request = addOwner(pool.request(), req);
     const result = await request.query(`SELECT TOP (30) job_id,job_type,status,created_by,created_by_role,total_items,processed_items,
-      success_count,failure_count,current_item,created_at,updated_at,finished_at FROM dbo.lms_admin_jobs WITH (NOLOCK)
+      success_count,failure_count,current_item,created_at,updated_at,finished_at,
+      CASE WHEN finished_at IS NOT NULL THEN DATEDIFF(second,finished_at,SYSUTCDATETIME())*1000 ELSE NULL END AS idle_ms
+      FROM dbo.lms_admin_jobs WITH (NOLOCK)
       WHERE 1=1${accessClause(req)} ORDER BY job_id DESC`);
     res.json({ jobs: result.recordset });
   } catch (error) { next(error); }
 });
+
+const birthDateValueSchema = z.preprocess(
+  (v) => (v === null || v === undefined ? undefined : String(v).trim()),
+  z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal lahir harus YYYY-MM-DD.')])
+).optional().nullable();
+
+const optionalText = (max) => z.string().trim().max(max).optional().nullable();
 
 const inputSchema = z.object({
   items: z.array(z.object({
@@ -41,7 +50,17 @@ const inputSchema = z.object({
     email: z.string().trim().email().max(254).optional(),
     role: z.enum(['student', 'admin', 'teacher', 'reviewer']).optional(),
     status: z.enum(['active', 'inactive']).optional(),
-    password: z.string().max(200).optional().default(''),
+    password: z.preprocess(
+      (v) => (v === null || v === undefined ? '' : String(v).trim()),
+      z.string().max(200)
+    ).optional().default(''),
+    department: optionalText(100),
+    position: optionalText(100),
+    phoneNumber: optionalText(30),
+    birthDate: birthDateValueSchema,
+    birthPlace: optionalText(120),
+    plant: optionalText(80),
+    targetReviewerNpk: z.string().trim().min(1).max(50).optional(),
     sendEmail: z.boolean().optional().default(false)
   }).strict()).min(1).max(5000)
 }).strict();
@@ -50,6 +69,7 @@ const recordDeleteSchema = z.object({
   items: z.array(z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('grade'), npk: z.string().trim().min(1).max(50), courseCode: z.string().trim().min(1).max(30), label: z.string().trim().min(1).max(300) }).strict(),
     z.object({ kind: z.literal('quiz'), courseCode: z.string().trim().min(1).max(30), label: z.string().trim().min(1).max(300) }).strict(),
+    z.object({ kind: z.literal('course'), courseId: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER), courseCode: z.string().trim().min(1).max(30).optional(), label: z.string().trim().min(1).max(300) }).strict(),
     z.object({ kind: z.enum(['material_submission', 'published_material']), id: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER), label: z.string().trim().min(1).max(300) }).strict()
   ])).min(1).max(5000)
 }).strict();
@@ -88,7 +108,7 @@ router.post('/enrollments', requirePermission('enrollments.decide'), async (req,
       label: item.label || `Permintaan #${item.requestId} (${item.action === 'approved' ? 'Setujui' : 'Tolak'})`
     }));
     const jobId = await createJob({ ownerNpk: req.user.sub, ownerRole: req.user.role, type: 'enrollments_decision', items });
-    res.status(202).json({ jobId, status: 'queued', total: items.length });
+    res.status(202).json({ jobId, jobType: 'enrollments_decision', status: 'queued', total: items.length });
   } catch (error) { next(error); }
 });
 
@@ -101,7 +121,7 @@ router.post('/notifications', requirePermission('notifications.send'), async (re
       label: item.label || `${item.fullname || item.npk || item.role}: ${item.title.slice(0, 40)}`
     }));
     const jobId = await createJob({ ownerNpk: req.user.sub, ownerRole: req.user.role, type: 'notifications_broadcast', items });
-    res.status(202).json({ jobId, status: 'queued', total: items.length });
+    res.status(202).json({ jobId, jobType: 'notifications_broadcast', status: 'queued', total: items.length });
   } catch (error) { next(error); }
 });
 
@@ -110,7 +130,7 @@ router.post('/records/delete', requirePermission('users.manage', 'materials.dele
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_JOB', message: 'Data penghapusan massal tidak valid.' } });
   try {
     const jobId = await createJob({ ownerNpk: req.user.sub, ownerRole: req.user.role, type: 'records_delete', items: parsed.data.items });
-    res.status(202).json({ jobId, status: 'queued', total: parsed.data.items.length });
+    res.status(202).json({ jobId, jobType: 'records_delete', status: 'queued', total: parsed.data.items.length });
   } catch (error) { next(error); }
 });
 
@@ -128,7 +148,16 @@ router.post('/users', requirePermission('users.manage'), async (req, res, next) 
         }
       }
     }
+    const seenNpks = new Set();
     for (const item of items) {
+      const normNpk = item.npk.toLowerCase();
+      if (seenNpks.has(normNpk)) {
+        return res.status(400).json({ error: { code: 'DUPLICATE_NPK_IN_BATCH', message: `NPK ${item.npk} muncul lebih dari satu kali dalam satu antrean.` } });
+      }
+      seenNpks.add(normNpk);
+      if (item.password && item.password.length < 12) {
+        return res.status(400).json({ error: { code: 'INVALID_USER_ITEM', message: `Kata sandi untuk ${item.npk} minimal 12 karakter.` } });
+      }
       if (item.action === 'upsert' && (!item.fullname || !item.email || !item.role || !item.status)) {
         return res.status(400).json({ error: { code: 'INVALID_USER_ITEM', message: 'Nama, email, role, dan status wajib untuk perubahan akun.' } });
       }
@@ -149,7 +178,7 @@ router.post('/users', requirePermission('users.manage'), async (req, res, next) 
       }
     }
     const jobId = await createJob({ ownerNpk: req.user.sub, ownerRole: req.user.role, type: 'users', items });
-    res.status(202).json({ jobId, status: 'queued', total: items.length });
+    res.status(202).json({ jobId, jobType: 'users', status: 'queued', total: items.length });
   } catch (error) { next(error); }
 });
 
@@ -158,7 +187,8 @@ router.get('/:id/events', async (req, res, next) => {
   if (!jobId.success) return res.status(400).json({ error: { code: 'INVALID_JOB_ID', message: 'ID job tidak valid.' } });
   try {
     const owner = addOwner(pool.request().input('id', sql.BigInt, jobId.data), req);
-    const job = await owner.query(`SELECT job_id,status,total_items,processed_items,success_count,failure_count,current_item,updated_at
+    const job = await owner.query(`SELECT job_id,status,total_items,processed_items,success_count,failure_count,current_item,updated_at,job_type,created_at,finished_at,
+      CASE WHEN finished_at IS NOT NULL THEN DATEDIFF(second,finished_at,SYSUTCDATETIME())*1000 ELSE NULL END AS idle_ms
       FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE job_id=@id${accessClause(req)}`);
     if (!job.recordset.length) return res.status(404).json({ error: { code: 'JOB_NOT_FOUND', message: 'Job tidak ditemukan.' } });
     const after = parseEventCursor(req);
@@ -195,7 +225,9 @@ router.get('/:id/stream', async (req, res, next) => {
       polling = true;
       try {
         const status = await pool.request().input('id', sql.BigInt, jobId.data)
-          .query(`SELECT status,total_items,processed_items,success_count,failure_count,current_item,updated_at FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE job_id=@id`);
+          .query(`SELECT status,total_items,processed_items,success_count,failure_count,current_item,updated_at,job_type,created_at,finished_at,
+            CASE WHEN finished_at IS NOT NULL THEN DATEDIFF(second,finished_at,SYSUTCDATETIME())*1000 ELSE NULL END AS idle_ms
+            FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE job_id=@id`);
         const events = await pool.request().input('id', sql.BigInt, jobId.data).input('after', sql.BigInt, after)
           .query(`SELECT event_id,item_no,item_label,item_status,message,created_at FROM dbo.lms_admin_job_events WITH (NOLOCK) WHERE job_id=@id AND event_id>@after ORDER BY event_id`);
         if (!status.recordset.length) { res.write('event: gone\ndata: {}\n\n'); res.end(); cleanup(); return; }

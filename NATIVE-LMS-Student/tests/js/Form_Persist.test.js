@@ -1,3 +1,4 @@
+// Tests for scoped form draft persistence, search clear bindings, and SSE-driven notification badge updates.
 import { jest, test, expect } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -22,7 +23,8 @@ function attachDom(dom) {
   return win;
 }
 
-test('DX_LMS_M_Form_Persist.js handles opt-in fields, radio groups, edit dialog exclusion, search clear, and API helpers', async () => {
+// Verifies opt-in scope restoration, search clear/Escape shortcuts, and public clearElement/clearForm/clearScope helpers.
+test('DX_LMS_M_Form_Persist.js handles opt-in fields and edge cases', async () => {
   const dom = new JSDOM(`<!doctype html><html><body>
     <div class="sn-toolbar">
       <input id="courseSearchInput" type="search" placeholder="Cari course" value="LOTO" />
@@ -79,7 +81,8 @@ test('DX_LMS_M_Form_Persist.js handles opt-in fields, radio groups, edit dialog 
   }
 });
 
-test('DX_LMS_M_Notifications_Badge.js handles SSE popup modals, toasts, muted prefs, focus refresh, and stream errors', async () => {
+// Verifies SSE popup modal rendering, Escape dismissal, muted category filtering, live toasts, and stream error closing.
+test('DX_LMS_M_Notifications_Badge.js handles SSE popup modals, toasts', async () => {
   const dom = new JSDOM(`<!doctype html><html><body>
     <meta name="dls-api-base" content="http://127.0.0.1:3001/api/v1" />
     <a href="?route=/student/notifikasi"><span data-notification-count hidden>0</span></a>

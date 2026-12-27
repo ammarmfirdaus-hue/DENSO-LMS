@@ -1,0 +1,46 @@
+# ============================================================================
+# DENSO-LMS — docker-compose override for horizontal Backend scaling
+# ----------------------------------------------------------------------------
+# Base compose (docker-compose.yml) runs one backend container. This override
+# scales the backend into multiple stateless replicas behind an nginx LB.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.scale.yml up -d
+#
+# Notes:
+#   - Keep critical shared state out of per-process memory across replicas
+#     (see docs/ARCHITECTURE.md -> distributed cache section).
+#   - nginx (`denso-lb`) load-balances traffic across all backend replicas.
+# ============================================================================
+services:
+  # nginx reverse proxy and static frontend server
+  denso-lb:
+    image: nginx:1.27-alpine
+    container_name: denso-lms-lb
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/denso-lms.conf:/etc/nginx/conf.d/denso-lms.conf:ro
+      - ../Frontend-LMS-Admin-Teacher/dist:/var/www/denso-lms/frontend/dist:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  backend:
+    # Increase stateless backend replicas based on available CPU cores.
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+    # When running via Docker Compose, point nginx upstream `denso_backend` to:
+    #   server backend:3001;
+    # Docker DNS resolves `backend` across replicas in round-robin order.
+
+  student:
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M

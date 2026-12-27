@@ -1,3 +1,4 @@
+// Tests for locked embedded video players, complete quiz runner validation/submit, and desktop sidebar navigation.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -29,7 +30,8 @@ function attachDom(dom) {
   return win;
 }
 
-test('DX_LMS_T_Learning_Video.js covers [data-dls-locked-embed] YouTube, Vimeo, and postMessage fallback', async () => {
+// Verifies YouTube/Vimeo SDK control bindings, seek guard on Vimeo seeking, and postMessage fallback.
+test('DX_LMS_T_Learning_Video.js covers [data-dls-locked-embed] YouTube', async () => {
   const origSetInterval = globalThis.setInterval;
   const origSetTimeout = globalThis.setTimeout;
   const timers = [];
@@ -105,7 +107,8 @@ test('DX_LMS_T_Learning_Video.js covers [data-dls-locked-embed] YouTube, Vimeo, 
   }
 });
 
-test('DX_LMS_T_Quiz_Runner.js covers complete #courseQuizForm submit confirm & alert fallback', async () => {
+// Verifies unanswered quiz alert/Swal fallbacks and answered #courseQuizForm confirmation submission.
+test('DX_LMS_T_Quiz_Runner.js covers complete #courseQuizForm submit', async () => {
   const origSetTimeout = globalThis.setTimeout;
   const msgs = [];
   const dom = new JSDOM(`<!doctype html><html><body>
@@ -146,7 +149,8 @@ test('DX_LMS_T_Quiz_Runner.js covers complete #courseQuizForm submit confirm & a
   }
 });
 
-test('DX_LMS_M_Student_Nav.js covers desktop pinned/peek sidebar, edge hover, search match, and profile menu click close', async () => {
+// Verifies desktop pinned/peek sidebar hover, toggle buttons, menu search filtering, and outside profile click close.
+test('DX_LMS_M_Student_Nav.js covers desktop pinned/peek sidebar, edge', async () => {
   const origSetTimeout = globalThis.setTimeout;
   const dom = new JSDOM(`<!doctype html><html><body>
     <aside id="bottomNavBar">

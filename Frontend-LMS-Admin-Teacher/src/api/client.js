@@ -179,7 +179,12 @@ export async function api(path, options = {}) {
   const createdJobId = Number(body?.jobId || body?.job_id || body?.job?.job_id || 0);
   if (createdJobId > 0 && typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('dls_job_created', {
-      detail: { jobId: createdJobId, job: body?.job || null }
+      detail: {
+        jobId: createdJobId,
+        jobType: body?.jobType || body?.job?.job_type || null,
+        total: Number(body?.total || body?.job?.total_items || 0),
+        job: body?.job || null
+      }
     }));
   }
   return body;

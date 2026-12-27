@@ -1,9 +1,10 @@
 /** @jest-environment jsdom */
+// Tests for notification badge toast accumulation, 99+ cap formatting, category modals, and SSE error handling.
 const path = require('node:path');
 
 const badgeScript = path.resolve(__dirname, '../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
 
-describe('DX_LMS_M_Notifications_Badge toast accumulation, category modals, and sound', () => {
+describe('DX_LMS_M_Notifications_Badge toast accumulation and edge cases', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
@@ -19,7 +20,8 @@ describe('DX_LMS_M_Notifications_Badge toast accumulation, category modals, and 
     jest.restoreAllMocks();
   });
 
-  test('renders multi-notification toast, 99+ badge, category modals with images, and dismisses cleanly', async () => {
+  // Verifies multi-notification toast stacking, 99+ unread badge cap, image modals, Escape/button dismissal, and SSE stream closure.
+  test('renders multi-notification toast, 99+ badge, and edge cases', async () => {
     let esInstance;
     const closeSpy = jest.fn();
     window.EventSource = class MockES {
@@ -92,7 +94,7 @@ describe('DX_LMS_M_Notifications_Badge toast accumulation, category modals, and 
     expect(document.body.textContent).toContain('Notifikasi baru · 2');
     jest.advanceTimersByTime(7100);
 
-    // 2. Assessment popup modal with 'Nilai' history button + image + Escape close
+    // 2. Assessment popup modal with 'Grades' history button + image + Escape close
     queueIdx = 2;
     esInstance.listeners.notification({ data: JSON.stringify({ type: 'notification_created' }) });
     await flush();

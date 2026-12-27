@@ -26,13 +26,14 @@ async function invokeHttp(app, method, urlPath, body, headers = {}) {
   }
 }
 
-describe('forum likes/uploads & certificates POST validation/eligibility/webp', () => {
+describe('forum likes/uploads & certificates POST', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.resetModules();
   });
 
-  test('forum /likes toggles thread/reply likes atomically and /uploads serves authorized attachments', async () => {
+  // Verifies forum /likes toggles thread/reply likes atomically and /uploads.
+  test('forum /likes toggles thread/reply likes atomically and /uploads', async () => {
     jest.resetModules();
     const publishForumEventMock = jest.fn();
     let threadRow = [{ thread_id: 10, course_code: 'C01', session_code: 'S1', status: 'visible' }];
@@ -107,7 +108,8 @@ describe('forum likes/uploads & certificates POST validation/eligibility/webp', 
     expect(missUpload.status).toBe(404);
   });
 
-  test('certificates POST validates file presence, signature, WebP conversion, ownership, and 100% completion eligibility', async () => {
+  // Verifies certificates POST validates file presence and edge cases.
+  test('certificates POST validates file presence and edge cases', async () => {
     jest.resetModules();
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dls-cert-post-'));
     const tmpPng = path.join(tmpDir, 'award.png');

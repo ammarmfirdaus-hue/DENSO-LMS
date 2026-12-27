@@ -14,8 +14,8 @@ function getQuizStore() {
     user: env.STUDENT_DB_USER,
     password: env.STUDENT_DB_PASSWORD,
     waitForConnections: true,
-    connectionLimit: 3,
-    queueLimit: 20,
+    connectionLimit: 25,
+    queueLimit: 0,
     charset: 'utf8mb4',
     decimalNumbers: true,
     timezone: 'Z'

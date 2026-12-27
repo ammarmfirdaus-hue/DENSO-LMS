@@ -283,7 +283,7 @@ export default function ForumCourseDetail({
           {loading || threadPage.listLoading ? (
             <ListSkeleton variant="rows" count={4} />
           ) : filteredThreads.length ? (
-            <div className="dls-card-surface divide-y divide-outline/60 overflow-hidden rounded-xl dark:divide-[#2e2e2e]">
+            <div className="dls-card-surface divide-y divide-outline/60 overflow-x-clip rounded-xl dark:divide-[#2e2e2e]">
               {threadPage.pagedItems.map((thread) => (
                 <ForumThreadRow
                   key={thread.thread_id}

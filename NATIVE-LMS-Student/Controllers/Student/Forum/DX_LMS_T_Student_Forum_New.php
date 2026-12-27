@@ -1,4 +1,5 @@
 <?php
+
 // Renders the new forum thread creation form for a validated course session.
 class DX_LMS_T_Student_Forum_New extends DX_LMS_M_Controller
 {
@@ -9,9 +10,11 @@ class DX_LMS_T_Student_Forum_New extends DX_LMS_M_Controller
         $courseId = resolveCourseId($rawCourseId) ?? '';
         $sessionId = resolveSessionId($_GET['session_id'] ?? '') ?? '';
         $categoryType = $_GET['category_type'] ?? 'materi';
-        if (!is_string($courseId) || $courseId === '' || !preg_match('/^[A-Za-z0-9_-]{1,80}$/', $courseId)
+        if (
+            !is_string($courseId) || $courseId === '' || !preg_match('/^[A-Za-z0-9_-]{1,80}$/', $courseId)
             || !is_string($sessionId) || $sessionId === ''
-            || !is_string($categoryType) || !in_array($categoryType, ['materi', 'quiz', 'final_assessment'], true)) {
+            || !is_string($categoryType) || !in_array($categoryType, ['materi', 'quiz', 'final_assessment'], true)
+        ) {
             redirectTo('?route=/student/courses', 303);
         }
         $course = DX_LMS_M_Student_Data::getCourseById($courseId);
@@ -20,7 +23,10 @@ class DX_LMS_T_Student_Forum_New extends DX_LMS_M_Controller
         }
         $session = null;
         foreach (($course['sessions'] ?? []) as $candidate) {
-            if ((string) ($candidate['id'] ?? '') === $sessionId) { $session = $candidate; break; }
+            if ((string) ($candidate['id'] ?? '') === $sessionId) {
+                $session = $candidate;
+                break;
+            }
         }
         if (!$session) {
             redirectTo('?route=/student/forum/category&course_id=' . rawurlencode(publicCourseId($courseId))

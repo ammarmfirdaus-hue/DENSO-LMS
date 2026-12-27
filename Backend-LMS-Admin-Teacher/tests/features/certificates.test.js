@@ -93,7 +93,8 @@ async function withServer(fn) {
 
 beforeEach(() => jest.clearAllMocks());
 
-test('certificates routes handle eligibility, upload PDF signature validation, file ACL, and delete', async () => {
+// Verifies certificates routes handle eligibility and edge cases.
+test('certificates routes handle eligibility and edge cases', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('employee_npk=@npk')) return { recordset: [{ employee_npk: '30001' }] };
     if (q.includes('SELECT certificate_id')) return { recordset: [{ certificate_id: 9, student_npk: '30001', course_code: 'CRS-1', file_path: 'cert_9.pdf', assigned_trainer_npk: '2001', created_by: '1001' }] };
@@ -133,7 +134,8 @@ test('certificates routes handle eligibility, upload PDF signature validation, f
   });
 });
 
-test('forum management, thread lifecycle, replies, status updates, and likes cover route branches', async () => {
+// Verifies forum management, thread lifecycle, and edge cases.
+test('forum management, thread lifecycle, and edge cases', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('forum_sessions')) return { recordset: [{ session_id: 1, course_code: 'CRS-1', session_code: 'S1', is_open: 1, created_by: '1001', assigned_trainer_npk: '2001' }] };
     if (q.includes('INSERT INTO dbo.forum_threads')) return { recordset: [{ thread_id: 55 }] };

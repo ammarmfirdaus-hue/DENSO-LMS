@@ -12,9 +12,9 @@ $courses = array_map(static function (array $course): array {
     $course['public_id'] = publicCourseId((string) ($course['id'] ?? ''));
     return $course;
 }, $courses ?? []);
-    $page_title = 'Filter Course - LMS';
-    include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php';
-    ?>
+$page_title = 'Filter Course - LMS';
+include APP_ROOT . '/includes/components/DX_LMS_M_Tailwind_Head.php';
+?>
 </head>
 
 <body class="dls-app-shell bg-surface text-on-surface font-body-md antialiased min-h-screen flex flex-col pt-safe">
@@ -50,7 +50,7 @@ $courses = array_map(static function (array $course): array {
                 <!-- Filter Chips -->
                 <div class="filter-chip-list flex flex-wrap gap-[6px] pb-[6px] relative" role="group" aria-label="Filter kategori course">
                     <button type="button" class="filter-chip" data-filter="Semua" aria-pressed="true">Semua</button>
-                    <?php foreach ($categories as $cat): ?>
+                    <?php foreach ($categories as $cat) : ?>
                     <button type="button" class="filter-chip" data-filter="<?= e($cat) ?>" aria-pressed="false"><?= e($cat) ?></button>
                     <?php endforeach; ?>
                 </div>
@@ -70,7 +70,7 @@ $courses = array_map(static function (array $course): array {
 
         <!-- Hasil Course Skeleton (Header & Filter Chips tetap tampil) -->
         <section id="dlsFiltersCardsSkeleton" data-dls-content-skeleton aria-hidden="true" class="filter-course-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-[6px] pb-[24px]">
-            <?php for ($sk = 0; $sk < 4; $sk++): ?>
+            <?php for ($sk = 0; $sk < 4; $sk++) : ?>
             <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
                 <div class="dls-skel-box h-36 w-full rounded-none"></div>
                 <div class="space-y-3 p-4">
@@ -84,22 +84,24 @@ $courses = array_map(static function (array $course): array {
 
         <!-- Hasil Course dinamis -->
         <section id="course-results" data-dls-content-target class="filter-course-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-[18px] pt-[6px] content-start pb-[24px]" aria-live="polite" aria-label="Daftar course">
-            <?php foreach ($courses as $course): ?>
-            <?php
+            <?php foreach ($courses as $course) : ?>
+                <?php
                 $courseIcon = $course['thumbnail_icon'] ?? 'school';
                 $progress = max(0, min(100, (int) ($course['progress'] ?? 0)));
                 $isInProgress = ($course['status'] ?? '') === 'sedang_dipelajari';
                 $isCompleted = ($course['status'] ?? '') === 'selesai';
-            ?>
+                ?>
             <article class="filter-course-card course-card fd-card flex flex-col overflow-hidden" data-filters="<?= e(json_encode($course['filters'] ?? [], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP)) ?>" data-course-status="<?= e($course['status']) ?>" data-progress="<?= $progress ?>">
                 <a class="course-card-cover <?= !empty($course['thumbnail']) ? 'dls-lazy-host ' : '' ?>group relative flex items-center justify-center overflow-hidden" href="?route=/student/course/detail&id=<?= urlencode($course['public_id']) ?>" aria-label="Buka course <?= e($course['title']) ?>">
-                    <?php if (!empty($course['thumbnail'])): ?>
+                    <?php if (!empty($course['thumbnail'])) : ?>
                     <img alt="<?= e($course['title']) ?>" class="dls-lazy-img w-full h-full object-cover" decoding="async" data-fallback-next="1" data-fallback-display="inline-flex" data-src="<?= e($course['thumbnail']) ?>">
                     <?php endif; ?>
                     <span class="fd-cover-icon-badge transition-transform duration-200 group-hover:scale-110" style="display:<?= empty($course['thumbnail']) ? 'inline-flex' : 'none' ?>">
                         <span class="material-symbols-outlined" style="font-size:32px; font-variation-settings: 'FILL' 1;"><?= e($courseIcon) ?></span>
                     </span>
-                    <?php if (!$isCompleted): ?><span class="fd-chip fd-chip-promo absolute top-[12px] left-[12px] text-[11px]">Wajib</span><?php endif; ?>
+                    <?php if (!$isCompleted) :
+                        ?><span class="fd-chip fd-chip-promo absolute top-[12px] left-[12px] text-[11px]">Wajib</span><?php
+                    endif; ?>
                     <span class="fd-chip absolute bottom-[12px] right-[12px] bg-white/95 text-[#171717] shadow-sm">
                         <span class="material-symbols-outlined text-[#EA580C]" style="font-size:15px;">menu_book</span>
                         <span class="font-medium"><?= (int) $course['modules_count'] ?> Modul</span>
@@ -112,9 +114,11 @@ $courses = array_map(static function (array $course): array {
                         </span>
                         <span class="fd-mono text-[13px] font-semibold text-[#171717]"><?= $progress ?>%</span>
                     </div>
-                    <h3 class="fd-h3 line-clamp-2 text-[#171717]"><?= e($course['title']) ?></h3>
-                    <p class="mt-[6px] line-clamp-2 flex-1 text-[14px] leading-[22px] text-[#525252]"><?= e($course['description']) ?></p>
-                    <div class="mt-[12px] flex flex-wrap gap-[6px]"><?php foreach ($course['filters'] ?? [] as $filter): ?><span class="rounded-[6px] bg-[#F5F5F5] px-2 py-0.5 text-[11px] font-medium text-[#525252]"><?= e($filter) ?></span><?php endforeach; ?></div>
+                    <h3 class="fd-h3 line-clamp-2 text-[#171717]" data-no-i18n="true"><?= e($course['title']) ?></h3>
+                    <p class="mt-[6px] line-clamp-2 flex-1 text-[14px] leading-[22px] text-[#525252]" data-no-i18n="true"><?= e($course['description']) ?></p>
+                    <div class="mt-[12px] flex flex-wrap gap-[6px]"><?php foreach ($course['filters'] ?? [] as $filter) :
+                        ?><span class="rounded-[6px] bg-[#F5F5F5] px-2 py-0.5 text-[11px] font-medium text-[#525252]"><?= e($filter) ?></span><?php
+                                                                    endforeach; ?></div>
                     <div class="mt-[12px]">
                         <div class="h-[6px] w-full overflow-hidden rounded-full bg-[#F5F5F5]"><span class="block h-full rounded-full <?= $isCompleted ? 'bg-[#16A34A]' : 'bg-[#d71920]' ?>" style="width: <?= $progress ?>%"></span></div>
                     </div>

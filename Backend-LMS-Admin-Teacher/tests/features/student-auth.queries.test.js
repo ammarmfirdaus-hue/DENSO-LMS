@@ -1,3 +1,5 @@
+// Student auth service tests: activity logs, account CRUD, teacher promotion, and shadow account provisioning with mocked MySQL.
+
 const mockEnv = {
   NODE_ENV: 'test',
   STUDENT_AUTH_ENABLED: 'true',
@@ -14,6 +16,7 @@ let mockConnExecute = jest.fn();
 let mockConnObj;
 let studentAuth;
 
+// Covers recipient listing, account lifecycle, and promotion guards for the student-auth service.
 describe('services/student-auth recipients, promotion, and shadow accounts', () => {
   beforeAll(() => {
     jest.resetModules();
@@ -50,7 +53,8 @@ describe('services/student-auth recipients, promotion, and shadow accounts', () 
     await studentAuth?.closeStudentAuthPool();
   });
 
-  test('lists activity logs, recipients, and creates or deletes student accounts', async () => {
+  // Listing, creation, and deletion succeed, while FK conflicts surface as USER_HAS_HISTORY and disabled auth returns 503.
+  test('lists activity logs, recipients, and edge cases', async () => {
     mockPoolQuery.mockResolvedValueOnce([[{ activity_id: 1, employee_npk: 'STU01' }]]);
     expect(await studentAuth.listStudentActivityLogs(250)).toHaveLength(1);
 
@@ -81,7 +85,8 @@ describe('services/student-auth recipients, promotion, and shadow accounts', () 
     ).rejects.toMatchObject({ status: 503 });
   });
 
-  test('promotes student account and provisions teacher shadow accounts with conflict guards', async () => {
+  // Promotion is idempotent on conflicts, and shadow accounts are created or reused with proper conflict errors.
+  test('promotes student account and provisions teacher shadow accounts', async () => {
     mockPoolExecute.mockResolvedValueOnce([[{ student_id: 5, npk: 'STU05' }]]);
     expect((await studentAuth.getStudentAccountForPromotion('STU05')).student_id).toBe(5);
 
@@ -106,6 +111,7 @@ describe('services/student-auth recipients, promotion, and shadow accounts', () 
     expect(await studentAuth.ensureTeacherShadowAccount({ npk: 'T91', fullname: 'E' })).toBe(91);
   });
 
+  // Disabling STUDENT_AUTH_ENABLED makes every service call fail fast with 503.
   test('throws 503 when STUDENT_AUTH_ENABLED is false', async () => {
     const freshMockEnv = { ...mockEnv, STUDENT_AUTH_ENABLED: 'false' };
     jest.resetModules();

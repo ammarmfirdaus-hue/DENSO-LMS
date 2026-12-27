@@ -104,13 +104,24 @@
     }
 
     document.getElementById('dlsEpThemeToggle')?.addEventListener('click', function () {
-        if (typeof window.dlsToggleTheme === 'function') {
+        if (window.DLS_Theme && typeof window.DLS_Theme.toggle === 'function') {
+            window.DLS_Theme.toggle();
+        } else if (typeof window.dlsToggleTheme === 'function') {
             window.dlsToggleTheme();
         } else {
             var nextDark = !document.documentElement.classList.contains('dark');
             document.documentElement.classList.toggle('dark', nextDark);
+            document.documentElement.classList.toggle('light', !nextDark);
             document.documentElement.setAttribute('data-theme', nextDark ? 'dark' : 'light');
-            try { localStorage.setItem('dls_theme', nextDark ? 'dark' : 'light'); } catch (e) {}
+            document.documentElement.setAttribute('data-swal2-theme', nextDark ? 'dark' : 'light');
+            document.documentElement.style.colorScheme = nextDark ? 'dark' : 'light';
+            try {
+                localStorage.setItem('dls_theme', nextDark ? 'dark' : 'light');
+                localStorage.setItem('theme', nextDark ? 'dark' : 'light');
+                localStorage.setItem('dls_theme_explicit', '1');
+                localStorage.setItem('dls_theme_light_init', '1');
+            } catch (e) {}
+            window.dispatchEvent(new CustomEvent('dls_theme_change', { detail: { theme: nextDark ? 'dark' : 'light' } }));
         }
         syncThemeUi();
     });

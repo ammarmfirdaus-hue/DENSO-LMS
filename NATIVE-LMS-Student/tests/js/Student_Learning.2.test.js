@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for student learning curriculum drawer/timer shortcuts and notification client expand/collapse pagination.
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -28,7 +29,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_T_Student_Learning handles curriculum drawer, reading timer countdown, eval gate Swal, and arrow shortcuts', async () => {
+// Verifies mobile curriculum search, Escape/resize drawer closing, arrow key lesson links, and reading timer heartbeat fetches.
+test('DX_LMS_T_Student_Learning handles curriculum drawer and edge cases', async () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
   Object.defineProperty(document, 'hidden', { configurable: true, value: false });
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
@@ -98,7 +100,8 @@ test('DX_LMS_T_Student_Learning handles curriculum drawer, reading timer countdo
   expect(globalThis.fetch).toHaveBeenCalled();
 });
 
-test('DX_LMS_M_Notifications_Client covers toggleAllBtn expand/collapse, pagination next/prev, prefs filtering, and renderCard callbacks', async () => {
+// Verifies preference-based notification filtering, expand/collapse-all toggling, and next/prev pagination.
+test('DX_LMS_M_Notifications_Client covers toggleAllBtn expand/collapse', async () => {
   const notifs = Array.from({ length: 18 }, (_, i) => ({
     notification_id: i + 1,
     title: `Notif ${i + 1}`,

@@ -88,7 +88,8 @@ async function startServer() {
   return { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
 }
 
-test('forum thread/reply/like lifecycle, certificates issue/download/delete, review workflow, and session materials CRUD', async () => {
+// Verifies forum thread/reply/like lifecycle and edge cases.
+test('forum thread/reply/like lifecycle and edge cases', async () => {
   const admin = signToken({
     sub: '100001', role: 'admin', name: 'Admin LMS',
     permissions: ['forum.view', 'forum.moderate', 'forum.participate', 'courses.view', 'courses.create', 'courses.manage_sessions', 'materials.submit', 'materials.send_to_reviewer', 'materials.review', 'materials.publish']
@@ -213,7 +214,8 @@ test('forum thread/reply/like lifecycle, certificates issue/download/delete, rev
   }
 });
 
-test('user-job-handler covers email reset, deactivate, delete, last-admin guard, and student history fallback', async () => {
+// Verifies user-job-handler covers email reset, deactivate, and edge cases.
+test('user-job-handler covers email reset, deactivate, and edge cases', async () => {
   const handlers = {};
   registerUserJobHandler((type, fn) => { handlers[type] = fn; });
   const runUser = handlers.users;

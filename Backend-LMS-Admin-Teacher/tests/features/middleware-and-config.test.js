@@ -18,7 +18,8 @@ const env = require('../../src/config/env');
 const { invokeMiddleware } = require('../helpers/security-test-helpers');
 const { EventEmitter } = require('node:events');
 
-test('trusted-origin expands localhost/127.0.0.1 variants and validates Origin headers', () => {
+// Verifies trusted-origin expands localhost/127.0.0.1 variants and validates.
+test('trusted-origin expands localhost/127.0.0.1 variants and validates', () => {
   const expanded = expandAllowedOrigins(['http://127.0.0.1:5173', 'http://localhost:8082', 'not-a-url']);
   assert.ok(expanded.includes('http://127.0.0.1:5173'));
   assert.ok(expanded.includes('http://localhost:5173'));
@@ -31,7 +32,8 @@ test('trusted-origin expands localhost/127.0.0.1 variants and validates Origin h
   assert.equal(isAllowedOrigin({ get: () => ':::invalid' }, ['http://127.0.0.1:5173']), false);
 });
 
-test('rate-limit buildLimiter enforces limit and returns structured 429 JSON', async () => {
+// Verifies rate-limit buildLimiter enforces limit and returns structured 429.
+test('rate-limit buildLimiter enforces limit and returns structured 429', async () => {
   const express = require('express');
   const http = require('node:http');
   const app = express();
@@ -55,7 +57,8 @@ test('rate-limit buildLimiter enforces limit and returns structured 429 JSON', a
   }
 });
 
-test('app-logger infers actions, redacts secrets, emits levels, and logs HTTP finishes', () => {
+// Verifies app-logger infers actions, redacts secrets, and edge cases.
+test('app-logger infers actions, redacts secrets, and edge cases', () => {
   assert.deepEqual(inferActionAndResource('POST', '/api/v1/auth/login'), {
     action: 'LOGIN',
     resource: 'AUTH',
@@ -114,7 +117,8 @@ test('app-logger infers actions, redacts secrets, emits levels, and logs HTTP fi
   }
 });
 
-test('system-settings normalizes API base URLs and persists/loads with mocked pool', async () => {
+// Verifies system-settings normalizes API base URLs and persists/loads.
+test('system-settings normalizes API base URLs and persists/loads', async () => {
   assert.equal(normalizeApiBase('http://127.0.0.1:3001///'), 'http://127.0.0.1:3001/api/v1');
   assert.equal(normalizeApiBase('https://api.example.com/api/v1/'), 'https://api.example.com/api/v1');
   assert.throws(() => normalizeApiBase('ftp://example.com'), /HTTP\(S\)/);
@@ -145,6 +149,7 @@ test('system-settings normalizes API base URLs and persists/loads with mocked po
   assert.ok(sql.NVarChar);
 });
 
+// Verifies quiz-store lazily creates and closes pool cleanly.
 test('quiz-store lazily creates and closes pool cleanly', async () => {
   await closeQuizStore();
   const p = getQuizStore();
@@ -154,7 +159,8 @@ test('quiz-store lazily creates and closes pool cleanly', async () => {
   await closeQuizStore();
 });
 
-test('auth middleware handles cookie token extraction and missing token rejection', async () => {
+// Verifies auth middleware handles cookie token extraction and missing token.
+test('auth middleware handles cookie token extraction and missing token', async () => {
   const res = {
     statusCode: 200,
     body: null,

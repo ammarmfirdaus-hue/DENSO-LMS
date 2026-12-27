@@ -56,9 +56,9 @@ export function parseNotificationMessage(rawText) {
       flushBullets();
       continue;
     }
-    if (/^[•\-\*]\s+/.test(line)) {
+    if (/^[•\-*]\s+/.test(line)) {
       flushParagraph();
-      currentBullets.push(line.replace(/^[•\-\*]\s+/, '').trim());
+      currentBullets.push(line.replace(/^[•\-*]\s+/, '').trim());
     } else {
       flushBullets();
       currentParagraph.push(line);

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 // Submits a course access request atomically; deduplicates pending requests via pending_key.
@@ -19,7 +20,9 @@ function apiRequestStudentCourseAccess(string $courseCode, int $studentId, strin
         $courseQuery = $connection->prepare("SELECT course_id FROM courses WHERE course_code=:code AND status='active' LIMIT 1 FOR UPDATE");
         $courseQuery->execute(['code' => $courseCode]);
         $course = $courseQuery->fetch();
-        if (!$course) throw new RuntimeException('Course tidak tersedia atau sudah tidak aktif.');
+        if (!$course) {
+            throw new RuntimeException('Course tidak tersedia atau sudah tidak aktif.');
+        }
         $enrollmentQuery = $connection->prepare('SELECT enrollment_status FROM course_enrollments WHERE student_id=:student_id AND course_id=:course_id LIMIT 1 FOR UPDATE');
         $enrollmentQuery->execute(['student_id' => $studentId, 'course_id' => $course['course_id']]);
         $enrollment = $enrollmentQuery->fetch();
@@ -40,7 +43,9 @@ function apiRequestStudentCourseAccess(string $courseCode, int $studentId, strin
         $connection->commit();
         return ['status' => 'pending', 'already_pending' => false];
     } catch (Throwable $error) {
-        if ($connection->inTransaction()) $connection->rollBack();
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
         if ($error instanceof PDOException && (string) ($error->errorInfo[1] ?? '') === '1062') {
             return ['status' => 'pending', 'already_pending' => true];
         }
@@ -58,7 +63,9 @@ function resolveEnrolledCourseMaterial(PDO $connection, string $courseCode, int 
       WHERE c.course_code=:course_code AND c.status='active' LIMIT 1");
     $courseQuery->execute(['student_id' => $studentId, 'course_code' => $courseCode]);
     $course = $courseQuery->fetch();
-    if (!$course) return null;
+    if (!$course) {
+        return null;
+    }
 
     $materialQuery = $connection->prepare("SELECT m.material_id, COALESCE(m.min_read_minutes, 1) AS min_read_minutes
       FROM course_materials m
@@ -89,9 +96,9 @@ function apiTouchMaterialReading(string $courseCode, int $materialId, int $stude
         $minReadMinutes = max(0, $resolved['min_read_minutes']);
         $requiredSeconds = $minReadMinutes * 60;
 
-        $lockQuery = $connection->prepare("SELECT progress_status, COALESCE(reading_seconds, 0) AS reading_seconds, last_active_at,
+        $lockQuery = $connection->prepare('SELECT progress_status, COALESCE(reading_seconds, 0) AS reading_seconds, last_active_at,
             CASE WHEN last_active_at IS NULL THEN 0 ELSE GREATEST(0, LEAST(20, TIMESTAMPDIFF(SECOND, last_active_at, UTC_TIMESTAMP()))) END AS delta_seconds
-          FROM material_progress WHERE student_id=:student_id AND material_id=:material_id FOR UPDATE");
+          FROM material_progress WHERE student_id=:student_id AND material_id=:material_id FOR UPDATE');
         $lockQuery->execute(['student_id' => $studentId, 'material_id' => $materialId]);
         $existing = $lockQuery->fetch();
 
@@ -121,7 +128,9 @@ function apiTouchMaterialReading(string $courseCode, int $materialId, int $stude
         $connection->commit();
         return ['reading_seconds' => $nextSeconds, 'required_seconds' => $requiredSeconds, 'min_read_minutes' => $minReadMinutes, 'completed' => false];
     } catch (Throwable $error) {
-        if ($connection->inTransaction()) $connection->rollBack();
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
         throw $error;
     }
 }
@@ -129,19 +138,24 @@ function apiTouchMaterialReading(string $courseCode, int $materialId, int $stude
 // Marks a material completed once min_read_minutes is satisfied, then recalculates course progress.
 function apiCompleteStudentMaterial(string $courseCode, int $materialId, int $studentId): bool
 {
-    if ($studentId < 1 || $materialId < 1) return false;
+    if ($studentId < 1 || $materialId < 1) {
+        return false;
+    }
     $connection = db();
     $connection->beginTransaction();
     try {
         $resolved = resolveEnrolledCourseMaterial($connection, $courseCode, $materialId, $studentId);
-        if (!$resolved) { $connection->rollBack(); return false; }
+        if (!$resolved) {
+            $connection->rollBack();
+            return false;
+        }
 
         $minReadMinutes = $resolved['min_read_minutes'];
         $requiredSeconds = max(0, $minReadMinutes) * 60;
         if ($requiredSeconds > 0) {
-            $progQuery = $connection->prepare("SELECT progress_status, COALESCE(reading_seconds, 0) AS reading_seconds, last_active_at,
+            $progQuery = $connection->prepare('SELECT progress_status, COALESCE(reading_seconds, 0) AS reading_seconds, last_active_at,
                 CASE WHEN last_active_at IS NULL THEN 0 ELSE GREATEST(0, LEAST(20, TIMESTAMPDIFF(SECOND, last_active_at, UTC_TIMESTAMP()))) END AS delta_seconds
-              FROM material_progress WHERE student_id=:student_id AND material_id=:material_id FOR UPDATE");
+              FROM material_progress WHERE student_id=:student_id AND material_id=:material_id FOR UPDATE');
             $progQuery->execute(['student_id' => $studentId, 'material_id' => $materialId]);
             $prog = $progQuery->fetch();
             $accumulated = $prog ? ((int) $prog['reading_seconds'] + ($prog['last_active_at'] !== null ? (int) $prog['delta_seconds'] : 0)) : 0;
@@ -177,7 +191,9 @@ function apiCompleteStudentMaterial(string $courseCode, int $materialId, int $st
         $connection->commit();
         return true;
     } catch (Throwable $error) {
-        if ($connection->inTransaction()) $connection->rollBack();
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
         throw $error;
     }
 }
@@ -185,7 +201,9 @@ function apiCompleteStudentMaterial(string $courseCode, int $materialId, int $st
 // Promotes enrollment to 'completed' (progress=100) once all active materials and non-empty quizzes are done.
 function apiSyncStudentEnrollmentCompletion(PDO $connection, int $studentId, int $courseId): bool
 {
-    if ($studentId < 1 || $courseId < 1) return false;
+    if ($studentId < 1 || $courseId < 1) {
+        return false;
+    }
     $matQ = $connection->prepare("SELECT COUNT(m.material_id) AS total_mats, SUM(CASE WHEN mp.progress_status = 'completed' THEN 1 ELSE 0 END) AS done_mats
       FROM course_sessions cs JOIN course_materials m ON m.session_id = cs.session_id AND m.is_active = 1
       LEFT JOIN material_progress mp ON mp.material_id = m.material_id AND mp.student_id = :student_id
@@ -193,7 +211,9 @@ function apiSyncStudentEnrollmentCompletion(PDO $connection, int $studentId, int
     $matQ->execute(['student_id' => $studentId, 'course_id' => $courseId]);
     $mat = $matQ->fetch() ?: ['total_mats' => 0, 'done_mats' => 0];
     $totalMats = (int) ($mat['total_mats'] ?? 0);
-    if ($totalMats > 0 && (int) ($mat['done_mats'] ?? 0) < $totalMats) return false;
+    if ($totalMats > 0 && (int) ($mat['done_mats'] ?? 0) < $totalMats) {
+        return false;
+    }
 
     $quizQ = $connection->prepare("SELECT COUNT(q.quiz_id) AS total_quizzes, SUM(CASE WHEN a.attempt_id IS NOT NULL THEN 1 ELSE 0 END) AS done_quizzes
       FROM course_quizzes q LEFT JOIN course_quiz_attempts a ON a.quiz_id = q.quiz_id AND a.student_id = :student_id
@@ -201,8 +221,12 @@ function apiSyncStudentEnrollmentCompletion(PDO $connection, int $studentId, int
     $quizQ->execute(['student_id' => $studentId, 'course_id' => $courseId]);
     $qz = $quizQ->fetch() ?: ['total_quizzes' => 0, 'done_quizzes' => 0];
     $totalQuizzes = (int) ($qz['total_quizzes'] ?? 0);
-    if ($totalQuizzes > 0 && (int) ($qz['done_quizzes'] ?? 0) < $totalQuizzes) return false;
-    if ($totalMats === 0 && $totalQuizzes === 0) return false;
+    if ($totalQuizzes > 0 && (int) ($qz['done_quizzes'] ?? 0) < $totalQuizzes) {
+        return false;
+    }
+    if ($totalMats === 0 && $totalQuizzes === 0) {
+        return false;
+    }
 
     $connection->prepare("UPDATE course_enrollments SET enrollment_status = 'completed', progress = 100, completed_at = COALESCE(completed_at, UTC_TIMESTAMP()) WHERE student_id = :student_id AND course_id = :course_id AND enrollment_status <> 'completed'")
         ->execute(['student_id' => $studentId, 'course_id' => $courseId]);
@@ -212,20 +236,25 @@ function apiSyncStudentEnrollmentCompletion(PDO $connection, int $studentId, int
 // Immediately enrolls a student in an optional, open-scope course.
 function apiInstantEnrollOptionalCourse(string $courseCode, int $studentId): array
 {
-    if ($studentId < 1) throw new RuntimeException('Sesi Student tidak valid.');
+    if ($studentId < 1) {
+        throw new RuntimeException('Sesi Student tidak valid.');
+    }
     $connection = db();
     $courseQuery = $connection->prepare("SELECT course_id, category, enrollment_scope FROM courses WHERE course_code=:code AND status='active' LIMIT 1");
     $courseQuery->execute(['code' => $courseCode]);
     $course = $courseQuery->fetch();
-    if (!$course) throw new RuntimeException('Course tidak ditemukan atau belum aktif.');
+    if (!$course) {
+        throw new RuntimeException('Course tidak ditemukan atau belum aktif.');
+    }
     $category = strtolower(trim((string) ($course['category'] ?? '')));
     $isOptionalAll = in_array($category, ['pilihan', 'opsional', 'optional'], true)
         && in_array(strtolower(trim((string) ($course['enrollment_scope'] ?? 'all'))), ['', 'all'], true);
-    if (!$isOptionalAll) throw new RuntimeException('Anda tidak terdaftar pada course wajib atau terbatas ini.');
+    if (!$isOptionalAll) {
+        throw new RuntimeException('Anda tidak terdaftar pada course wajib atau terbatas ini.');
+    }
     $connection->prepare("INSERT INTO course_enrollments (course_id, student_id, enrollment_status, progress, created_at, updated_at)
       VALUES (:course_id, :student_id, 'active', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP())
       ON DUPLICATE KEY UPDATE enrollment_status = IF(enrollment_status = 'completed', 'completed', 'active'), updated_at = UTC_TIMESTAMP()")
         ->execute(['course_id' => (int) $course['course_id'], 'student_id' => $studentId]);
     return ['course_code' => $courseCode, 'enrolled' => true];
 }
-

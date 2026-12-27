@@ -1,19 +1,25 @@
-import { useEffect } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { BellRing, BookOpen, ClipboardCheck, MessageSquare, Settings, Megaphone, X } from 'lucide-react';
 import { resolveNotificationImageUrl } from '../api/client';
+import { useLang } from '../utils/i18n';
+import { registerModalLayer } from '../utils/modalStack';
 
-// Portal modal for broadcast/important realtime notifications with Escape-to-close support.
-export default function ModalNotif({ isOpen, notification, onClose }) {
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    function handleKeyDown(e) {
-      if (e.key === 'Escape') onClose?.();
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+// Portal modal for broadcast/important realtime notifications with responsive mobile sheet & stacked Escape support.
+export default function ModalNotif({ isOpen, notification, onClose, queueRemaining = 0 }) {
+  const modalId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const [zIndex, setZIndex] = useState(90);
+  const { locale } = useLang();
+
+  useLayoutEffect(() => {
+    if (!isOpen || !notification) return undefined;
+    const layer = registerModalLayer(modalId, () => onCloseRef.current?.(), 90);
+    setZIndex(layer.zIndex);
+    return () => layer.cleanup();
+  }, [isOpen, notification, modalId]);
 
   if (!isOpen || !notification) return null;
 
@@ -29,7 +35,7 @@ export default function ModalNotif({ isOpen, notification, onClose }) {
   const activeCategory = categoryMeta[notification.category] || categoryMeta.announcement;
   const IconComp = isImportant ? BellRing : activeCategory.Icon;
   const dateFormatted = notification.created_at
-    ? new Date(notification.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+    ? new Date(notification.created_at).toLocaleString(locale === 'en' ? 'en-US' : 'id-ID', { dateStyle: 'medium', timeStyle: 'short' })
     : 'Baru saja';
 
   const imageUrl = resolveNotificationImageUrl(notification.image_url);
@@ -39,14 +45,21 @@ export default function ModalNotif({ isOpen, notification, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-notif-title"
-      className="dls-modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-8 md:p-10"
+      style={{ zIndex }}
+      className="dls-modal-backdrop fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-6 md:p-10"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="dls-modal-panel relative flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden sm:max-h-[85dvh]">
+      <div
+        className="dls-modal-panel relative my-0 flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl rounded-b-none sm:max-h-[85dvh] sm:rounded-[14px]"
+      >
+        <div
+          className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300/80 sm:hidden dark:bg-slate-700"
+          aria-hidden="true"
+        />
         {/* Clean White Header with Hairline Divider */}
-        <div className="flex items-start justify-between gap-4 border-b border-[#EBECEF] px-6 py-4 sm:px-7 sm:py-5 dark:border-[#2e2e2e]">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#EBECEF] px-4 py-3 sm:px-7 sm:py-5 dark:border-[#2e2e2e]">
           <div className="flex min-w-0 items-start gap-3">
             <span
               className={`grid size-9 shrink-0 place-items-center rounded-[10px] ${
@@ -67,9 +80,16 @@ export default function ModalNotif({ isOpen, notification, onClose }) {
                     Penting
                   </span>
                 )}
+                {queueRemaining > 0 && (
+                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                    {`+${queueRemaining} lagi`}
+                  </span>
+                )}
               </div>
               <p className="mt-1 truncate text-[12px] text-[#8C939F] dark:text-[#8f8f8f]">
-                {notification.sender_name ? `Dari ${notification.sender_name} · ` : ''}
+                {notification.sender_name ? (
+                  <>Dari <span data-no-i18n="true">{notification.sender_name}</span> · </>
+                ) : null}
                 {dateFormatted}
               </p>
             </div>
@@ -80,17 +100,18 @@ export default function ModalNotif({ isOpen, notification, onClose }) {
             data-dls-action-ignore="true"
             onClick={onClose}
             aria-label="Tutup modal notifikasi"
-            className="-mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white"
+            className="-mr-1 -mt-0.5 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] sm:size-8 sm:rounded-lg dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white"
           >
             <X className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5 sm:px-7 sm:py-6">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-7 sm:py-6">
           <h3
             id="modal-notif-title"
-            className="break-words text-[18px] font-semibold leading-snug tracking-[-0.015em] text-[#1E2329] sm:text-[19px] dark:text-[#ededed]"
+            data-no-i18n="true"
+            className="break-words text-[17px] font-semibold leading-snug tracking-[-0.015em] text-[#1E2329] sm:text-[19px] dark:text-[#ededed]"
           >
             {notification.title}
           </h3>
@@ -100,19 +121,22 @@ export default function ModalNotif({ isOpen, notification, onClose }) {
               <img
                 src={imageUrl}
                 alt={notification.title}
-                className="max-h-80 w-full object-contain"
+                className="max-h-72 w-full object-contain sm:max-h-80"
                 loading="lazy"
               />
             </div>
           )}
 
-          <div className="whitespace-pre-wrap break-words rounded-[10px] border border-[#EBECEF] bg-[#FAFBFD] p-4 text-[13.5px] leading-relaxed text-[#2B2F36] dark:border-[#2e2e2e] dark:bg-[#242424]/50 dark:text-[#dedede]">
+          <div
+            data-no-i18n="true"
+            className="whitespace-pre-wrap break-words rounded-[10px] border border-[#EBECEF] bg-[#FAFBFD] p-3.5 text-[13.5px] leading-relaxed text-[#2B2F36] sm:p-4 dark:border-[#2e2e2e] dark:bg-[#242424]/50 dark:text-[#dedede]"
+          >
             {notification.message}
           </div>
         </div>
 
         {/* Hairline Footer */}
-        <div className="flex flex-col-reverse items-center justify-between gap-3 border-t border-[#EBECEF] bg-[#FAFBFD]/80 px-6 py-4 sm:flex-row sm:px-7 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/80">
+        <div className="flex shrink-0 flex-col-reverse items-center justify-between gap-2.5 border-t border-[#EBECEF] bg-[#FAFBFD]/90 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:gap-3 sm:px-7 sm:py-4 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/90">
           <Link
             to="/notifications"
             onClick={onClose}

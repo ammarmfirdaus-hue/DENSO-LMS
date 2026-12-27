@@ -3,7 +3,7 @@
  * Tampilan Pengaturan Akun - DENSO Learning Student Portal.
  * Preferensi notifikasi tersimpan ke database MySQL dan langsung menyaring
  * notifikasi inbox, badge belum dibaca, dan popup real-time.
- 
+
  * @var mixed $profile
  * @var mixed $loginHistory
  * @var mixed $notificationPrefs
@@ -126,9 +126,9 @@ $notifPrefs = [
                     <span id="notifPrefStatus" role="status" aria-live="polite" class="text-xs font-medium text-[#666d75] dark:text-[#8f8f8f]">Tersimpan otomatis</span>
                 </div>
                 <div class="divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]" id="notifPrefsList" data-csrf="<?= e(csrfToken()) ?>">
-                    <?php foreach ($notifPrefs as $np):
+                    <?php foreach ($notifPrefs as $np) :
                         $isOn = !empty($prefs[$np['id']]);
-                    ?>
+                        ?>
                     <div class="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424]">
                         <div class="flex items-start gap-3.5 min-w-0 flex-1">
                             <span class="material-symbols-outlined text-[20px] text-[#666d75] dark:text-[#8f8f8f] shrink-0 mt-0.5" aria-hidden="true"><?= e($np['icon']) ?></span>

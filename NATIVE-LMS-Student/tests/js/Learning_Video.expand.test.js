@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for locked learning video fullscreen expand toggle and Escape dismissal.
 const path = require('node:path');
 
 const videoScript = path.resolve(__dirname, '../../public/assets/js/pages/DX_LMS_T_Learning_Video.js');
@@ -9,7 +10,8 @@ describe('DX_LMS_T_Learning_Video expand toggle and fullscreen escape', () => {
     document.documentElement.style.overflow = '';
   });
 
-  test('toggles modal/fullscreen state, handles fullscreenchange, and dismisses with Escape', async () => {
+  // Verifies video modal expand toggle, fullscreenchange listener reset, and Escape key dismissal.
+  test('toggles modal/fullscreen state and edge cases', async () => {
     document.body.innerHTML = `
       <div id="vidWrap" data-dls-locked-video="1">
         <video></video>

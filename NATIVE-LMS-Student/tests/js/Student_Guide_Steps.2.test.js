@@ -1,3 +1,4 @@
+// Tests for forum thread view/utilities, notification card rendering, and user guide tour initialization.
 import { test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -16,7 +17,8 @@ function attachGlobals(win) {
   Object.defineProperty(globalThis, 'navigator', { value: win.navigator, configurable: true, writable: true });
 }
 
-test('Forum thread view, forum utils, notifications card view, and user guide tour execute cleanly', async () => {
+// Verifies user guide menu launch, structured notification card actions, and forum thread reply sorting/lightbox/formBody serialization.
+test('Forum thread view, forum utils, and edge cases', async () => {
   const origTimeout = globalThis.setTimeout;
   const dom = new JSDOM(`<!DOCTYPE html><html><body>
     <main><section><h3>Beranda</h3><div id="heroEl">Hero</div></section></main>

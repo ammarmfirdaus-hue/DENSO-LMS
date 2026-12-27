@@ -160,14 +160,22 @@ export default function CreateUserPage() {
     if (!validRows.length) return;
     setBusy(true); setError('');
     try {
-      const emailed = validRows.filter((row) => row.sendEmail);
-      const direct = validRows.filter((row) => !row.sendEmail);
-      for (const row of direct) {
-        const { line, issue, sendEmail: ignored, ...values } = row;
-        await api(row.role === 'reviewer' ? '/reviewers' : '/users', { method: 'POST', body: JSON.stringify(values) });
-      }
-      if (emailed.length) await api('/jobs/users', { method: 'POST', body: JSON.stringify({ items: emailed.map(({ line, issue, ...values }) => ({ ...values, action: 'upsert', status: 'active', label: `${values.fullname} (${values.npk})` })) }) });
-      void showAlert.success('Impor Selesai', `${direct.length + emailed.length} akun diproses${importRows.length > validRows.length ? `; ${importRows.length - validRows.length} baris dilewati karena tidak valid` : ''}.`);
+      const result = await api('/jobs/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: validRows.map(({ line, issue, ...values }) => ({
+            ...values,
+            action: 'upsert',
+            status: 'active',
+            label: `${values.fullname} (${values.npk})`
+          }))
+        })
+      });
+      const skippedCount = importRows.length - validRows.length;
+      void showAlert.success(
+        'Impor Masuk Antrean',
+        `Antrean #${result?.jobId || '-'} berjalan untuk ${validRows.length} akun secara real-time${skippedCount > 0 ? `; ${skippedCount} baris dilewati karena tidak valid` : ''}.`
+      );
       setImportRows([]); setImportName(''); void navigate('/users#users-list');
     } catch (e) { setError(e.message || 'Impor pengguna gagal diproses.'); void showAlert.error('Impor Gagal', e.message || 'Silakan periksa data dan coba lagi.'); }
     finally { setBusy(false); }

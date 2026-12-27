@@ -39,7 +39,8 @@ function waitFor(predicate, timeoutMs = 2000) {
   });
 }
 
-test('worker waits for interrupted-job recovery before claiming queued jobs', async () => {
+// Verifies worker waits for interrupted-job recovery before claiming queued.
+test('worker waits for interrupted-job recovery before claiming queued', async () => {
   let releaseRecovery;
   recovery = {
     started: false,

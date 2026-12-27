@@ -1,4 +1,5 @@
 <?php
+
 // Renders a single forum thread view; replies are hydrated client-side via DX_LMS_M_Forum_Client.js.
 class DX_LMS_T_Student_Forum_Thread extends DX_LMS_M_Controller
 {

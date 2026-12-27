@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 if (PHP_SAPI !== 'cli') {
@@ -25,4 +26,3 @@ $stmt = db()->prepare(
 );
 $stmt->execute(['npk' => $npk, 'name' => $name, 'email' => $email, 'hash' => $hash]);
 echo "Student account provisioned for {$npk}.\n";
-

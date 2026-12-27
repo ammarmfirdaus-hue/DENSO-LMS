@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Unit tests for edit profile modal interactions, client-side validation, and API error handling.
 const path = require('node:path');
 
 const modalScript = path.resolve(__dirname, '../../public/assets/js/DX_LMS_M_Edit_Profile_Modal.js');
@@ -54,7 +55,8 @@ describe('DX_LMS_M_Edit_Profile_Modal interactions and error branches', () => {
     mountModalDom();
   });
 
-  test('switches tabs, toggles theme fallback, validates required fields, and handles fetch failures', async () => {
+  // Verifies tab switching, fallback dark mode toggle, department-position filtering, validation messages, and fetch failure handling.
+  test('switches tabs, toggles theme fallback, and edge cases', async () => {
     global.fetch = jest.fn()
       .mockResolvedValueOnce({ status: 422, json: async () => ({ ok: false, message: 'Email sudah dipakai' }) })
       .mockRejectedValueOnce(new Error('Network fail'));

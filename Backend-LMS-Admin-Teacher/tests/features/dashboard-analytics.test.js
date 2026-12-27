@@ -6,6 +6,7 @@ const {
   parseMaterialTypes
 } = require('../../src/services/dashboard-analytics-helpers');
 
+// Verifies normalizeDaysWindow restricts timeframe to supported chart windows.
 test('normalizeDaysWindow restricts timeframe to supported chart windows', () => {
   assert.equal(normalizeDaysWindow('7'), 7);
   assert.equal(normalizeDaysWindow(14), 14);
@@ -14,7 +15,8 @@ test('normalizeDaysWindow restricts timeframe to supported chart windows', () =>
   assert.equal(normalizeDaysWindow('invalid'), 7);
 });
 
-test('buildDateWindow produces ordered contiguous UTC date buckets with Indonesian labels', () => {
+// Verifies buildDateWindow produces ordered contiguous UTC date buckets.
+test('buildDateWindow produces ordered contiguous UTC date buckets', () => {
   const anchor = new Date('2026-11-12T08:30:00Z');
   const window7 = buildDateWindow(7, anchor);
   assert.equal(window7.length, 7);
@@ -29,7 +31,8 @@ test('buildDateWindow produces ordered contiguous UTC date buckets with Indonesi
   assert.equal(window14[0].label, '30 Okt');
 });
 
-test('parseMaterialTypes aggregates counts and preserves core display categories', () => {
+// Verifies parseMaterialTypes aggregates counts and preserves core display.
+test('parseMaterialTypes aggregates counts and preserves core display', () => {
   const result = parseMaterialTypes([
     { material_type: 'text', total: 14 },
     { material_type: 'video', total: 7 },

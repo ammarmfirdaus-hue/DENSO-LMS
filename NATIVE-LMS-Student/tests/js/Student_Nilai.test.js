@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for student grades modal/chart rendering and student dashboard filters, week picker, and stat modals.
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -26,7 +27,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_T_Student_Nilai renders detail modal evaluations, Chart dark/light theme observer, and grade filters', () => {
+// Verifies Chart.js initialization, evaluation detail modal population/empty state, and status/search filtering.
+test('DX_LMS_T_Student_Nilai renders detail modal evaluations, Chart', () => {
   const destroyFn = jest.fn();
   window.Chart = jest.fn(() => ({ destroy: destroyFn }));
 
@@ -82,7 +84,7 @@ test('DX_LMS_T_Student_Nilai renders detail modal evaluations, Chart dark/light 
   document.getElementById('gradeDetailCloseBtn').click();
   expect(document.getElementById('gradeDetailModal').classList.contains('is-open')).toBe(false);
 
-  // Filter status + search
+  // Status filter + search
   document.getElementById('gradesStatusFilter').value = 'remedial';
   document.getElementById('gradesStatusFilter').dispatchEvent(new Event('change'));
   document.getElementById('gradesSearchInput').value = 'ergonomi';
@@ -90,7 +92,8 @@ test('DX_LMS_T_Student_Nilai renders detail modal evaluations, Chart dark/light 
   expect(document.getElementById('gradesEmptyRow').classList.contains('hidden')).toBe(true);
 });
 
-test('DX_LMS_T_Student_Dashboard covers status filter tabs, search/reset, week picker, and stat modals', () => {
+// Verifies dashboard status/search filter reset, week picker day selection, and stat detail modal states.
+test('DX_LMS_T_Student_Dashboard covers status filter tabs', () => {
   document.body.innerHTML = `
     <script id="dlsDashboardConfig" type="application/json">${JSON.stringify({
       summary: { activeCount: 2, completedCount: 1, doneModules: 4, totalModules: 6, overallPct: 67, avgScore: '89', certCount: 1 },

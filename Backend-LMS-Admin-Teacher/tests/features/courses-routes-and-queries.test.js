@@ -41,7 +41,8 @@ async function withCoursesServer(router, user, fn) {
   }
 }
 
-test('courses query & mutation routes handle /next-code, /reviewer/queue, list pagination, create guards, and overview', async () => {
+// Verifies courses query & mutation routes handle /next-code and edge cases.
+test('courses query & mutation routes handle /next-code and edge cases', async () => {
   const origReq = pool.request;
   const origTx = sql.Transaction;
   const origSqlReq = sql.Request;

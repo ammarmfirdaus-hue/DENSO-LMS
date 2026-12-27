@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Helper unit tests: course helpers, notification/backup job handlers, and avatar service lifecycle.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
@@ -17,7 +18,8 @@ const {
 } = require('../../src/services/avatar');
 const { encodePublicId } = require('../../src/services/public-route-id');
 
-test('courses helpers validate URLs, route IDs, thumbnails, and edit locks', async () => {
+// Course helpers validate YouTube URLs, route IDs, thumbnail paths, review sessions, and edit locks.
+test('courses helpers validate URLs, route IDs, and edge cases', async () => {
   assert.equal(courseHelpers.isYouTubeUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), true);
   assert.equal(courseHelpers.isYouTubeUrl('https://youtu.be/dQw4w9WgXcQ'), true);
   assert.equal(courseHelpers.isYouTubeUrl('http://youtube.com/watch?v=1'), false);
@@ -78,7 +80,8 @@ test('courses helpers validate URLs, route IDs, thumbnails, and edit locks', asy
   }
 });
 
-test('notification-job-handler inserts notifications and email outbox rows', async () => {
+// Notification handler rejects empty content and inserts notification plus email outbox rows.
+test('notification-job-handler inserts notifications and email outbox', async () => {
   const handlers = {};
   registerNotificationJobHandler((name, fn) => { handlers[name] = fn; });
   assert.equal(typeof handlers.notifications_broadcast, 'function');
@@ -118,7 +121,8 @@ test('notification-job-handler inserts notifications and email outbox rows', asy
   }
 });
 
-test('backup-job-handler validates datasets and restores rows inside a transaction', async () => {
+// Backup restore validates datasets, rejects bad row structure, and MERGEs encrypted rows in a transaction.
+test('backup-job-handler validates datasets and restores rows inside', async () => {
   const handlers = {};
   registerBackupJobHandler((name, fn) => { handlers[name] = fn; });
 
@@ -166,7 +170,8 @@ test('backup-job-handler validates datasets and restores rows inside a transacti
   }
 });
 
-test('avatar service guards path traversal and handles save/delete lifecycle cleanly', async () => {
+// Avatar service blocks traversal paths, rejects non-images, and saves/deletes WebP files cleanly.
+test('avatar service guards path traversal and handles save/delete', async () => {
   const uuid = '123e4567-e89b-12d3-a456-426614174000';
   assert.ok(resolveAvatarFilePath(`/auth/avatars/${uuid}.webp`));
   assert.equal(resolveAvatarFilePath('/auth/avatars/../../etc/passwd'), null);

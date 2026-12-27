@@ -1,10 +1,10 @@
 <?php
 /**
  * Tampilan Daftar Pelatihan Siswa (DLS Student Courses View).
- * 
- * Menampilkan antarmuka katalog pelatihan yang sedang diikuti atau 
+ *
+ * Menampilkan antarmuka katalog pelatihan yang sedang diikuti atau
  * tersedia untuk dipelajari oleh siswa.
- 
+
  * @var string $page_mode
  * @var string $base_path
  * @var mixed $stats
@@ -42,8 +42,8 @@
         <?php
         $topbar_title = $isCatalogPage ? 'Katalog Kursus' : 'My Course';
         $topbar_subtitle = $isCatalogPage
-            ? 'Daftar seluruh course yang tersedia untuk dipelajari.'
-            : 'Daftar course wajib dan course pilihan yang sedang Anda pelajari.';
+        ? 'Daftar seluruh course yang tersedia untuk dipelajari.'
+        : 'Daftar course wajib dan course pilihan yang sedang Anda pelajari.';
         $topbar_search_id = 'searchInput';
         $topbar_search_placeholder = 'Cari judul course...';
         include APP_ROOT . '/includes/components/DX_LMS_M_Workspace_Topbar.php';
@@ -51,7 +51,7 @@
 
         <?php
         $scheduleSource = array_values(
-            array_filter($all_courses ?? $courses, static fn($sc) => !empty($sc['has_access']))
+            array_filter($all_courses ?? $courses, static fn ($sc) => !empty($sc['has_access']))
         );
         $scheduleItems = [];
         foreach ($scheduleSource as $sc) {
@@ -68,7 +68,7 @@
             }
             $sessions = is_array($sc['sessions'] ?? null) ? $sc['sessions'] : [];
             $totalSessions = (int) ($sc['modules_count'] ?? count($sessions));
-            $completedSessions = count(array_filter($sessions, static fn($s) => ($s['status'] ?? '') === 'selesai'));
+            $completedSessions = count(array_filter($sessions, static fn ($s) => ($s['status'] ?? '') === 'selesai'));
             $quizInfo = is_array($sc['quiz'] ?? null) ? $sc['quiz'] : [];
             $scheduleItems[] = [
                 'id' => (string) ($sc['id'] ?? ''),
@@ -95,11 +95,11 @@
                 <h2 class="hidden lg:block text-xl font-bold tracking-tight text-[#25292e] dark:text-slate-100"><?= $isCatalogPage ? 'Katalog Course' : 'My Courses' ?></h2>
                 <p class="text-sm text-[#666d75] dark:text-slate-400">
                     <?= $isCatalogPage
-                        ? 'Pilih course tambahan untuk memperluas keterampilanmu (' . count($courses) . ' tersedia).'
-                        : 'Fokus selesaikan course wajib dan pilihan yang sedang berjalan (' . count($courses) . ' aktif).' ?>
+                    ? 'Pilih course tambahan untuk memperluas keterampilanmu (' . count($courses) . ' tersedia).'
+                    : 'Fokus selesaikan course wajib dan pilihan yang sedang berjalan (' . count($courses) . ' aktif).' ?>
                 </p>
             </div>
-            <?php if (!$isCatalogPage): ?>
+            <?php if (!$isCatalogPage) : ?>
             <button
                 type="button"
                 id="btnOpenCourseSchedule"
@@ -115,14 +115,14 @@
 
         <!-- Clean Flat Filter & Search Toolbar -->
         <section data-dls-no-skeleton class="dls-course-list-heading flex flex-col gap-3 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-3.5 sm:flex-row sm:items-center sm:justify-between">
-            <?php if (!$isCatalogPage): ?>
+            <?php if (!$isCatalogPage) : ?>
             <div id="chip-container" class="flex flex-wrap items-center gap-1.5">
                 <button type="button" class="filter-chip is-active" data-filter="Semua" aria-pressed="true">Semua</button>
-                <?php foreach ($filters as $f): ?>
+                <?php foreach ($filters as $f) : ?>
                 <button type="button" class="filter-chip" data-filter="<?= e($f) ?>" aria-pressed="false"><?= e($f) ?></button>
                 <?php endforeach; ?>
             </div>
-            <?php else: ?>
+            <?php else : ?>
             <p class="text-xs font-medium text-[#666d75] dark:text-slate-400">Menampilkan <strong class="text-[#25292e] dark:text-white"><?= count($courses) ?></strong> course tersedia</p>
             <?php endif; ?>
             <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -132,7 +132,7 @@
                 </label>
                 <select id="courseSortSelect" aria-label="Urutkan course" class="h-9 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] px-2.5 text-xs font-semibold text-[#25292e] dark:text-[#ededed] cursor-pointer">
                     <option value="default">Urutkan</option>
-                    <?php if (!$isCatalogPage): ?>
+                    <?php if (!$isCatalogPage) : ?>
                     <option value="progress_desc">Progres Tertinggi</option>
                     <option value="progress_asc">Progres Terendah</option>
                     <?php endif; ?>
@@ -151,7 +151,7 @@
 
         <!-- Content-Only Loading Skeleton (header & filter chips remain visible) -->
         <section id="dlsCourseCardsSkeleton" data-dls-content-skeleton aria-hidden="true" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-[6px]">
-            <?php for ($sk = 0; $sk < 6; $sk++): ?>
+            <?php for ($sk = 0; $sk < 6; $sk++) : ?>
             <div class="dls-skel-card overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
                 <div class="dls-skel-box h-36 w-full rounded-none"></div>
                 <div class="space-y-3 p-4">
@@ -171,21 +171,21 @@
         <section id="course-results" data-api-course-list data-dls-content-target class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-[6px]">
             <?php
             $card_context = $isCatalogPage ? 'catalog' : 'course';
-            foreach ($courses as $c):
+            foreach ($courses as $c) :
                 include APP_ROOT . '/includes/components/DX_LMS_M_Course_Card.php';
             endforeach;
             ?>
-            <?php if (count($courses) === 0): ?>
+            <?php if (count($courses) === 0) : ?>
             <div class="col-span-full flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-6 py-12 text-center">
                 <span class="material-symbols-outlined mb-3 block text-[44px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">menu_book</span>
                 <h2 class="text-[18px] font-bold text-[#25292e] dark:text-[#ededed]">Belum ada course tersedia</h2>
                 <p class="mt-2 text-[14px] leading-relaxed text-[#666d75] dark:text-[#8f8f8f]">
                     <?= $isCatalogPage
-                        ? 'Course pilihan yang dapat didaftarkan belum tersedia. Silakan kembali lagi setelah Admin/Teacher memublikasikan course.'
-                        : 'Course yang sedang dipelajari belum tersedia.' ?>
+                    ? 'Course pilihan yang dapat didaftarkan belum tersedia. Silakan kembali lagi setelah Admin/Teacher memublikasikan course.'
+                    : 'Course yang sedang dipelajari belum tersedia.' ?>
                 </p>
             </div>
-            <?php else: ?>
+            <?php else : ?>
             <div id="courseFilterEmpty" class="hidden col-span-full [&:not(.hidden)]:flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-6 py-12 text-center">
                 <span class="material-symbols-outlined mb-3 block text-[40px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">search_off</span>
                 <h2 class="text-[16px] font-bold text-[#25292e] dark:text-[#ededed]">Tidak ada course yang cocok dengan kriteria filter.</h2>
@@ -205,11 +205,11 @@
     $active_tab = $active_tab ?? ($isCatalogPage ? 'catalog' : 'course');
     include APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php';
     ?>
-    <?php if (!$isCatalogPage): ?>
-    <?php include APP_ROOT . '/Views/Student/Courses/partials/DX_LMS_M_Course_Schedule_Modal.php'; ?>
-    <?php
-    $schedJsUrl = ($base_path ?? '') . 'assets/js/pages/DX_LMS_M_Course_Schedule.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/DX_LMS_M_Course_Schedule.js');
-    ?>
+    <?php if (!$isCatalogPage) : ?>
+        <?php include APP_ROOT . '/Views/Student/Courses/partials/DX_LMS_M_Course_Schedule_Modal.php'; ?>
+        <?php
+        $schedJsUrl = ($base_path ?? '') . 'assets/js/pages/DX_LMS_M_Course_Schedule.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/DX_LMS_M_Course_Schedule.js');
+        ?>
     <script src="<?= htmlspecialchars($schedJsUrl, ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php endif; ?>
     <?php $courseJsUrl = ($base_path ?? '') . 'assets/js/pages/DX_LMS_M_Student_Course.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/DX_LMS_M_Student_Course.js'); ?>

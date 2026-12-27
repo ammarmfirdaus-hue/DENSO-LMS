@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -115,9 +116,13 @@ final class Lang
     public static function safeRedirectTarget(mixed $raw): string
     {
         $fallback = (defined('APP_BASE_PATH') ? APP_BASE_PATH : '') . '/?route=/student';
-        if (!is_string($raw)) return $fallback;
+        if (!is_string($raw)) {
+            return $fallback;
+        }
         $target = trim($raw);
-        if ($target === '' || strlen($target) > 500) return $fallback;
+        if ($target === '' || strlen($target) > 500) {
+            return $fallback;
+        }
         if (str_starts_with($target, '//') || preg_match('/^[a-zA-Z][a-zA-Z0-9+.\-]*:/', $target)) {
             return $fallback;
         }
@@ -175,4 +180,3 @@ if (!function_exists('_e')) {
         return htmlspecialchars(Lang::get($key, $replace), ENT_QUOTES, 'UTF-8');
     }
 }
-

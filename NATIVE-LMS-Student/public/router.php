@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 // PHP built-in server front router: dev reload stamp, /api proxy, hardened static serving, and MVC fallback.
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';

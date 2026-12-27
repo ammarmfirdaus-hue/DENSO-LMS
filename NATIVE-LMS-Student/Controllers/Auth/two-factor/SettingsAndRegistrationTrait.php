@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 // Account 2FA settings, Email OTP enrollment, and WebAuthn device registration handlers.
@@ -32,7 +33,9 @@ trait TwoFactorSettingsAndRegistrationTrait
         $devices = $stmt->fetchAll();
 
         $method = (string) ($row['two_factor_method'] ?? 'none');
-        if (empty($row['two_factor_enabled'])) $method = 'none';
+        if (empty($row['two_factor_enabled'])) {
+            $method = 'none';
+        }
 
         jsonResponse([
             'enabled' => !empty($row['two_factor_enabled']),
@@ -58,7 +61,9 @@ trait TwoFactorSettingsAndRegistrationTrait
         }
         $pdo = db();
         $row = $this->loadStudent2faRow($studentId);
-        if (!$row) jsonResponse(['error' => 'Akun tidak ditemukan.'], 404);
+        if (!$row) {
+            jsonResponse(['error' => 'Akun tidak ditemukan.'], 404);
+        }
 
         if ($method === 'none') {
             $pdo->prepare("UPDATE student_accounts SET two_factor_enabled = 0, two_factor_method = 'none' WHERE student_id = :id")
@@ -137,12 +142,14 @@ trait TwoFactorSettingsAndRegistrationTrait
     {
         $studentId = $this->requireTwoFactorSettingsPost();
         $row = $this->loadStudent2faRow($studentId);
-        if (!$row) jsonResponse(['error' => 'Akun tidak ditemukan.'], 404);
+        if (!$row) {
+            jsonResponse(['error' => 'Akun tidak ditemukan.'], 404);
+        }
 
         $existingStmt = db()->prepare('SELECT credential_id FROM student_webauthn_credentials WHERE student_id = :id');
         $existingStmt->execute(['id' => $studentId]);
         $exclude = array_map(
-            static fn($r) => ['type' => 'public-key', 'id' => (string) $r['credential_id']],
+            static fn ($r) => ['type' => 'public-key', 'id' => (string) $r['credential_id']],
             $existingStmt->fetchAll()
         );
 
@@ -259,4 +266,3 @@ trait TwoFactorSettingsAndRegistrationTrait
         jsonResponse(['ok' => true, 'remaining' => $remaining]);
     }
 }
-

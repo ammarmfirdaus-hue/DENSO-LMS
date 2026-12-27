@@ -56,7 +56,8 @@ async function startMountedApp(mountPath, router) {
   return { server, base: `http://127.0.0.1:${server.address().port}${mountPath}` };
 }
 
-test('forum, quizzes, auth, and support-chat routes handle REST workflows, SSE streams, and file guards', async () => {
+// Verifies forum, quizzes, and edge cases.
+test('forum, quizzes, and edge cases', async () => {
   const origReq = pool.request;
   const origTx = sql.Transaction;
   const origSqlReq = sql.Request;

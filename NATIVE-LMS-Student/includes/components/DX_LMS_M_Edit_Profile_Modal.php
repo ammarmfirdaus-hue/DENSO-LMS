@@ -3,7 +3,7 @@
  * Modal Popup Edit Profil Siswa (Desain Minimalis Modern).
  * Menggunakan CSS terisolasi (self-contained) agar tampil presisi di mode terang & gelap
  * tanpa bergantung pada rebuild DX_LMS_M_Tailwind_Output.css.
- 
+
  * @var mixed $profile
  * @var mixed $orgDepartments
  * @var mixed $orgPositions
@@ -69,16 +69,35 @@ if ($epInitials === '') {
 $epDepartments = isset($orgDepartments) && is_array($orgDepartments) ? $orgDepartments : [];
 $epPositions = isset($orgPositions) && is_array($orgPositions) ? $orgPositions : [];
 if (empty($epDepartments) && function_exists('db')) {
-    try {
-        $epPdo = db();
-        $epDepartments = $epPdo->query("SELECT department_id, name FROM departments WHERE is_active = 1 ORDER BY name ASC")->fetchAll() ?: [];
-        $epPositions = $epPdo->query("SELECT p.position_id, p.department_id, d.name AS department_name, p.name
-            FROM positions p
-            LEFT JOIN departments d ON d.department_id = p.department_id
-            WHERE p.is_active = 1 AND (p.department_id IS NULL OR d.is_active = 1)
-            ORDER BY p.name ASC")->fetchAll() ?: [];
-    } catch (Throwable $e) {
-        // Fallback aman jika tabel org units tidak tersedia
+    static $cachedOrgDepartments = null;
+    static $cachedOrgPositions = null;
+    $orgCacheFile = sys_get_temp_dir() . '/dls_student_org_units_cache.json';
+    if ($cachedOrgDepartments === null && is_file($orgCacheFile) && (time() - (int) @filemtime($orgCacheFile)) < 60) {
+        $decodedOrg = json_decode((string) @file_get_contents($orgCacheFile), true);
+        if (is_array($decodedOrg) && isset($decodedOrg['departments'], $decodedOrg['positions'])) {
+            $cachedOrgDepartments = $decodedOrg['departments'];
+            $cachedOrgPositions = $decodedOrg['positions'];
+        }
+    }
+    if ($cachedOrgDepartments !== null && $cachedOrgPositions !== null) {
+        $epDepartments = $cachedOrgDepartments;
+        $epPositions = $cachedOrgPositions;
+    } else {
+        try {
+            $epPdo = db();
+            $epDepartments = $epPdo->query('SELECT department_id, name FROM departments WHERE is_active = 1 ORDER BY name ASC')->fetchAll() ?: [];
+            $epPositions = $epPdo->query('SELECT p.position_id, p.department_id, d.name AS department_name, p.name
+                FROM positions p
+                LEFT JOIN departments d ON d.department_id = p.department_id
+                WHERE p.is_active = 1 AND (p.department_id IS NULL OR d.is_active = 1)
+                ORDER BY p.name ASC')->fetchAll() ?: [];
+            $cachedOrgDepartments = $epDepartments;
+            $cachedOrgPositions = $epPositions;
+            @file_put_contents($orgCacheFile, json_encode(['departments' => $epDepartments, 'positions' => $epPositions]), LOCK_EX);
+        } catch (Throwable $e) {
+            $epDepartments = [];
+            $epPositions = [];
+        }
     }
 }
 $epDeptNames = array_column($epDepartments, 'name');
@@ -162,7 +181,7 @@ $epAssetPrefix = isset($base_path) ? (string) $base_path : '';
                         <div class="dls-ep-phone-box">
                             <div class="dls-ep-phone-prefix">
                                 <select id="dlsEpPhoneCode" aria-label="Kode negara" class="dls-ep-phone-code">
-                                    <?php foreach ($epCodes as $code): ?>
+                                    <?php foreach ($epCodes as $code) : ?>
                                     <option value="<?= e($code) ?>" <?= $epPhoneCode === $code ? 'selected' : '' ?>><?= e($code) ?></option>
                                     <?php endforeach; ?>
                                 </select>
@@ -203,10 +222,10 @@ $epAssetPrefix = isset($base_path) ? (string) $base_path : '';
                         <div class="dls-ep-select-wrap">
                             <select id="dlsEpDepartment" name="department" required class="dls-ep-select">
                                 <option value="">— Pilih Departemen —</option>
-                                <?php if ($epDept !== '' && !in_array($epDept, $epDeptNames, true)): ?>
+                                <?php if ($epDept !== '' && !in_array($epDept, $epDeptNames, true)) : ?>
                                 <option value="<?= e($epDept) ?>" selected><?= e($epDept) ?></option>
                                 <?php endif; ?>
-                                <?php foreach ($epDepartments as $deptRow): ?>
+                                <?php foreach ($epDepartments as $deptRow) : ?>
                                 <option value="<?= e((string) $deptRow['name']) ?>" <?= $epDept === (string) $deptRow['name'] ? 'selected' : '' ?>>
                                     <?= e((string) $deptRow['name']) ?>
                                 </option>
@@ -221,10 +240,10 @@ $epAssetPrefix = isset($base_path) ? (string) $base_path : '';
                         <div class="dls-ep-select-wrap">
                             <select id="dlsEpPosition" name="position" required class="dls-ep-select">
                                 <option value="">— Pilih Jabatan / Posisi —</option>
-                                <?php if ($epPos !== '' && !in_array($epPos, $epPosNames, true)): ?>
+                                <?php if ($epPos !== '' && !in_array($epPos, $epPosNames, true)) : ?>
                                 <option value="<?= e($epPos) ?>" selected><?= e($epPos) ?></option>
                                 <?php endif; ?>
-                                <?php foreach ($epPositions as $posRow): ?>
+                                <?php foreach ($epPositions as $posRow) : ?>
                                 <option value="<?= e((string) $posRow['name']) ?>"
                                         data-dept="<?= e((string) ($posRow['department_name'] ?? '')) ?>"
                                         <?= $epPos === (string) $posRow['name'] ? 'selected' : '' ?>>
@@ -248,7 +267,7 @@ $epAssetPrefix = isset($base_path) ? (string) $base_path : '';
                         <div class="dls-ep-select-wrap">
                             <select id="dlsEpPlant" name="plant" class="dls-ep-select">
                                 <option value="">— Pilih Plant —</option>
-                                <?php foreach (['Bekasi', 'Fajar', 'Sunter'] as $plOpt): ?>
+                                <?php foreach (['Bekasi', 'Fajar', 'Sunter'] as $plOpt) : ?>
                                 <option value="<?= e($plOpt) ?>" <?= ((string) ($epProfile['plant'] ?? '')) === $plOpt ? 'selected' : '' ?>><?= e($plOpt) ?></option>
                                 <?php endforeach; ?>
                             </select>

@@ -7,8 +7,8 @@ $guardCoursePublicId = (string) ($course['public_id'] ?? publicCourseId((string)
 $guardCourseTitle = (string) ($course['title'] ?? 'Course');
 $guardCourseIsLive = !empty($course['is_live']);
 $guardCourseCompleted = (($course['status'] ?? '') === 'selesai');
-if ($guardCourseIsLive && !$guardCourseCompleted && $guardCoursePublicId !== ''):
-?>
+if ($guardCourseIsLive && !$guardCourseCompleted && $guardCoursePublicId !== '') :
+    ?>
 <script>
 (function () {
     'use strict';

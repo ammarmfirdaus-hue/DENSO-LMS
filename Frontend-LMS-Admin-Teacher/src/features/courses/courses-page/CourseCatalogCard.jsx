@@ -48,6 +48,8 @@ export default function CourseCatalogCard({
   canAssignTrainer,
   isAdmin,
   busy,
+  selected = false,
+  onToggleSelect,
   onAssignTrainer,
   onDeleteCourse,
 }) {
@@ -75,15 +77,27 @@ export default function CourseCatalogCard({
             : 'Draft · Belum diajukan ke Reviewer';
 
   return (
-    <article className="dls-card-surface dls-card-interactive group flex flex-col overflow-hidden rounded-xl">
+    <article className={`dls-card-surface dls-card-interactive group flex flex-col overflow-hidden rounded-xl ${selected ? 'ring-2 ring-primary/70 border-primary/60' : ''}`}>
       <CourseCoverThumbnail course={course} />
 
       <div className="flex flex-1 flex-col p-5">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="shrink-0 rounded-md border border-outline/40 bg-surface-low px-2.5 py-0.5 font-mono text-xs font-bold text-on-surface-variant dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]">
-              {course.course_code}
-            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              {isAdmin && onToggleSelect && (
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  disabled={busy}
+                  onChange={() => onToggleSelect(course.course_id)}
+                  aria-label={`Pilih course ${course.title}`}
+                  className="size-4 cursor-pointer rounded border-outline accent-[#DC2626]"
+                />
+              )}
+              <span className="shrink-0 rounded-md border border-outline/40 bg-surface-low px-2.5 py-0.5 font-mono text-xs font-bold text-on-surface-variant dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]">
+                {course.course_code}
+              </span>
+            </div>
             <StatusBadge status={course.category} label={getCourseCategoryLabel(course.category)} />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">

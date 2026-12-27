@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -12,11 +13,15 @@ function envValue(string $key, ?string $default = null): ?string
         if (is_file($envFile)) {
             foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
                 $line = trim($line);
-                if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) continue;
+                if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+                    continue;
+                }
                 [$name, $value] = explode('=', $line, 2);
                 $name = trim($name);
                 $value = trim(trim($value), "\"'");
-                if (getenv($name) === false) putenv($name . '=' . $value);
+                if (getenv($name) === false) {
+                    putenv($name . '=' . $value);
+                }
             }
         }
         $loaded = true;
@@ -33,22 +38,26 @@ function envValue(string $key, ?string $default = null): ?string
 function resolveConfiguredApiUrl(string $bootstrapUrl): string
 {
     $normalize = static function (string $value): ?string {
+
         $value = trim($value);
         $parts = parse_url($value);
-        if (!is_array($parts)
+        if (
+            !is_array($parts)
             || !in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
             || empty($parts['host'])
             || isset($parts['user']) || isset($parts['pass'])
-            || isset($parts['query']) || isset($parts['fragment'])) {
+            || isset($parts['query']) || isset($parts['fragment'])
+        ) {
             return null;
         }
         $path = rtrim((string) ($parts['path'] ?? ''), '/');
         $base = $parts['scheme'] . '://' . $parts['host'];
-        if (isset($parts['port'])) $base .= ':' . $parts['port'];
+        if (isset($parts['port'])) {
+            $base .= ':' . $parts['port'];
+        }
         $base .= $path;
         return str_ends_with($path, '/api/v1') ? $base : $base . '/api/v1';
     };
-
     $fallback = $normalize($bootstrapUrl) ?? 'http://127.0.0.1:3001/api/v1';
     $cacheFile = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR
         . 'dls_student_api_' . hash('sha256', APP_ROOT) . '.json';
@@ -58,8 +67,12 @@ function resolveConfiguredApiUrl(string $bootstrapUrl): string
         if (is_array($cacheData) && isset($cacheData['url'], $cacheData['savedAt'])) {
             $cacheAge = time() - (int) $cacheData['savedAt'];
             $cached = $normalize((string) $cacheData['url']);
-            if ($cached !== null && $cacheAge >= 0 && $cacheAge < 60) return $cached;
-            if ($cacheAge < 0 || $cacheAge >= 86400) $cached = null;
+            if ($cached !== null && $cacheAge >= 0 && $cacheAge < 60) {
+                return $cached;
+            }
+            if ($cacheAge < 0 || $cacheAge >= 86400) {
+                $cached = null;
+            }
         }
     }
 
@@ -92,7 +105,9 @@ function resolveConfiguredApiUrl(string $bootstrapUrl): string
     return $cached ?? $fallback;
 }
 
-if (!defined('APP_ROOT')) define('APP_ROOT', dirname(__DIR__));
+if (!defined('APP_ROOT')) {
+    define('APP_ROOT', dirname(__DIR__));
+}
 define('APP_ENV', envValue('APP_ENV', 'development'));
 define('APP_URL', envValue('APP_URL', 'http://127.0.0.1:8082'));
 define('APP_BASE_PATH', rtrim((string) (parse_url(APP_URL, PHP_URL_PATH) ?? ''), '/'));
@@ -110,7 +125,6 @@ define('SSO_JWT_AUDIENCE', (string) envValue('SSO_JWT_AUDIENCE', 'dls-admin-teac
 define('SSO_COOKIE_NAME', (string) envValue('SSO_COOKIE_NAME', 'dls_sso'));
 define('SSO_COOKIE_DOMAIN', (string) envValue('SSO_COOKIE_DOMAIN', ''));
 define('SSO_FRONTEND_URL', rtrim((string) envValue('SSO_FRONTEND_URL', 'http://127.0.0.1:5173'), '/'));
-
 // Fail fast in production if secrets, DB password, HTTPS URLs, or cookie domain are unsafe.
 if (APP_ENV === 'production') {
     if (strlen(DB_PASSWORD) < 20) {

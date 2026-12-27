@@ -15,7 +15,7 @@ import {
   writeChatDrafts,
 } from './supportChatCache';
 
-// Admin live support chat workspace with SSE streaming, 8s background polling, draft persistence, and 15-min message cache TTL.
+// Admin live support chat workspace with SSE streaming, 8s background polling, draft persistence, and a 6-hour message cache TTL.
 export default function DX_LMS_M_Support_Chat() {
   const [conversations, setConversations] = useState([]);
   const [selectedStudentId, setSelectedStudentId] = useState(() => readChatDrafts().selectedStudentId || null);
@@ -211,6 +211,8 @@ export default function DX_LMS_M_Support_Chat() {
         });
         loadConversations();
       }
+    } catch (error) {
+      void showAlert.error('Gagal Mengirim Pesan', error.message || 'Pesan tidak dapat dikirim. Coba kembali.');
     } finally {
       setSending(false);
     }
@@ -289,7 +291,7 @@ export default function DX_LMS_M_Support_Chat() {
         {/* Conversation List */}
         <aside className="dls-card-surface flex h-[540px] flex-col overflow-hidden rounded-xl">
           <div className="border-b border-slate-100 px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-[#2e2e2e]">
-            Percakapan ({conversations.length})
+            {`Percakapan (${conversations.length})`}
           </div>
           <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-[#2e2e2e]">
             {loadingConvos && <p className="p-4 text-xs text-slate-500">Memuat percakapan...</p>}
@@ -311,9 +313,9 @@ export default function DX_LMS_M_Support_Chat() {
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{c.student_name}</p>
+                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white" data-no-i18n="true">{c.student_name}</p>
                     <p className="text-[11px] font-mono text-slate-600 dark:text-slate-400">NPK {c.student_npk}</p>
-                    <p className="mt-1 truncate text-xs text-slate-600 dark:text-[#b8b8b8]">{c.last_message}</p>
+                    <p className="mt-1 truncate text-xs text-slate-600 dark:text-[#b8b8b8]" data-no-i18n="true">{c.last_message}</p>
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <span className="text-[10px] text-slate-600 dark:text-slate-400">{formatClock(c.last_message_at)}</span>
@@ -339,7 +341,7 @@ export default function DX_LMS_M_Support_Chat() {
                     <UserCheck className="size-4" />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{activeConversation.student_name}</p>
+                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white" data-no-i18n="true">{activeConversation.student_name}</p>
                     <p className="text-[11px] text-slate-500">NPK {activeConversation.student_npk}</p>
                   </div>
                 </div>
@@ -364,6 +366,7 @@ export default function DX_LMS_M_Support_Chat() {
                   return (
                     <div key={m.message_id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                       <div
+                        data-no-i18n="true"
                         className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed break-words shadow-xs ${
                           isMe
                             ? 'rounded-br-sm bg-red-600 text-white'
@@ -373,7 +376,7 @@ export default function DX_LMS_M_Support_Chat() {
                         {m.message_text}
                       </div>
                       <span className="mt-1 px-1 text-[10px] text-slate-600 dark:text-slate-400">
-                        {m.sender_name} · {formatClock(m.created_at)}
+                        <span data-no-i18n="true">{m.sender_name}</span> · {formatClock(m.created_at)}
                       </span>
                     </div>
                   );

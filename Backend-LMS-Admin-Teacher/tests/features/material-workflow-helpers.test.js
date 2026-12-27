@@ -1,3 +1,4 @@
+// Material workflow helper tests: review mail deliverability, review routes, and upload magic-byte checks.
 const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
@@ -28,13 +29,15 @@ async function invokeHttp(app, method, urlPath, body, headers = {}) {
   }
 }
 
+// Review mail, review routes, and file signature validation units.
 describe('review-mail, review routes, and material-upload magic bytes', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.resetModules();
   });
 
-  test('validateEmailDeliverability and sendReviewInvitation handle syntax, reserved domains, MX, and SMTP states', async () => {
+  // Email validation flags bad syntax and missing MX; invitations report delivered/rejected SMTP states.
+test('validateEmailDeliverability and sendReviewInvitation handle', async () => {
     jest.resetModules();
     const resolveMxMock = jest.fn();
     const verifyMock = jest.fn();
@@ -123,7 +126,8 @@ describe('review-mail, review routes, and material-upload magic bytes', () => {
     expect(rejectedReport.status).toBe('rejected');
   });
 
-  test('review routes cover send-review, consume link, reviewer queue, detail, file, and decision', async () => {
+  // Review routes send invitations, consume short links, list/decide submissions, and serve files.
+test('review routes cover send-review, consume link, and edge cases', async () => {
     jest.resetModules();
     const sendReviewInvitationMock = jest.fn(async () => ({ delivered: true }));
     const sendStoredFileMock = jest.fn((res) => res.status(200).send('PDF-BYTES'));
@@ -248,7 +252,8 @@ describe('review-mail, review routes, and material-upload magic bytes', () => {
     expect(okDec.status).toBe(200);
   });
 
-  test('material-upload verifies leading magic bytes across supported formats', async () => {
+  // Magic-byte check accepts common document/image/video formats and rejects MZ executables.
+test('material-upload verifies leading magic bytes across supported', async () => {
     jest.resetModules();
     const { hasExpectedFileSignature } = require('../../src/middleware/material-upload');
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dls-magic-'));

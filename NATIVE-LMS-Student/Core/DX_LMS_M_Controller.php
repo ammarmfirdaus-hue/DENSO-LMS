@@ -1,4 +1,5 @@
 <?php
+
 // Base MVC controller providing view rendering and model loading across module folders.
 class DX_LMS_M_Controller
 {
@@ -18,7 +19,7 @@ class DX_LMS_M_Controller
             require $viewFile;
             return;
         }
-        error_log("View not found: " . (is_string($view) ? $view : 'invalid'));
+        error_log('View not found: ' . (is_string($view) ? $view : 'invalid'));
         if (function_exists('renderStudentErrorPage')) {
             renderStudentErrorPage(500);
         }

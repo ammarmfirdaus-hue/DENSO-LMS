@@ -1,9 +1,10 @@
 <?php
+
 /**
  * Schedule & Calendar modal partial for the Student Courses workspace.
  *
  * Expected variables: $scheduleItems (array)
- 
+
  * @var mixed $scheduleItems
  */
 ?>
@@ -58,7 +59,8 @@
             <div id="scheduleCalendarView">
                 <div class="sched-cal-wrap">
                     <div class="sched-weekdays">
-                        <div>MIN</div><div>SEN</div><div>SEL</div><div>RAB</div><div>KAM</div><div>JUM</div><div>SAB</div>
+                        <?php $wdLabels = (class_exists('Lang') && Lang::locale() === 'en') ? ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] : ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
+                        foreach ($wdLabels as $wdLbl) : ?><div><?= $wdLbl ?></div><?php endforeach; ?>
                     </div>
                     <div id="scheduleCalendarGrid"></div>
                 </div>

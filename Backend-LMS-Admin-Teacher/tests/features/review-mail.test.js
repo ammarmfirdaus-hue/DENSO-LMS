@@ -36,7 +36,8 @@ function signToken(payload) {
   })}`;
 }
 
-test('config/env validates strict production rules and exits on missing HTTPS or short DB passwords', () => {
+// Verifies config/env validates strict production rules and exits on missing.
+test('config/env validates strict production rules and exits on missing', () => {
   const prevEnv = { ...process.env };
   const exitSpy = jest.spyOn(process, 'exit').mockImplementation(() => { throw new Error('ENV_EXIT'); });
   const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -54,7 +55,8 @@ test('config/env validates strict production rules and exits on missing HTTPS or
   }
 });
 
-test('review-mail validates syntax, placeholder domains, MX lookup, and SMTP send outcomes', async () => {
+// Verifies review-mail validates syntax, placeholder domains, and edge cases.
+test('review-mail validates syntax, placeholder domains, and edge cases', async () => {
   const badSyntax = await validateEmailDeliverability('not-an-email');
   expect(badSyntax.status).toBe('syntax_invalid');
 
@@ -114,7 +116,8 @@ test('review-mail validates syntax, placeholder domains, MX lookup, and SMTP sen
   }
 });
 
-test('server middleware, quizzes API, and support-chat API cover core HTTP flows and guards', async () => {
+// Verifies server middleware, quizzes API, and edge cases.
+test('server middleware, quizzes API, and edge cases', async () => {
   const admin = signToken({ sub: '100001', role: 'admin', name: 'Admin LMS', permissions: ['quizzes.view', 'quizzes.manage', 'courses.create'] });
   const student = signToken({ sub: '400001', role: 'student', student_id: 1, name: 'Dina' });
 

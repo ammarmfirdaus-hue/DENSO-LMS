@@ -1,15 +1,17 @@
 /** @jest-environment jsdom */
+// Tests for image preview lightbox gallery navigation, zoom/rotation shortcuts, and modal dismissal.
 const path = require('node:path');
 
 const previewScript = path.resolve(__dirname, '../../public/assets/js/DX_LMS_M_Image_Preview.js');
 
-describe('DX_LMS_M_Image_Preview gallery navigation, keyboard shortcuts, zoom, and dismissal', () => {
+describe('DX_LMS_M_Image_Preview gallery navigation and edge cases', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     document.head.innerHTML = '';
   });
 
-  test('opens gallery on loaded image click, navigates/zooms/rotates via buttons and keys, and closes cleanly', () => {
+  // Verifies gallery modal opening on image click, keyboard/button navigation, zoom toggles, stage click close, and direct API calls.
+  test('opens gallery on loaded image click and edge cases', () => {
     document.body.innerHTML = `
       <main>
         <img id="img1" src="/uploads/forum/a.webp" alt="Diagram A" />

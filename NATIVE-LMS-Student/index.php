@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
@@ -37,7 +38,19 @@ if (str_contains($apiOrigin, '://127.0.0.1')) {
     $apiOriginsList[] = str_replace('://localhost', '://127.0.0.1', $apiOrigin);
 }
 $apiOriginsCsp = implode(' ', array_unique($apiOriginsList));
-header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' {$apiOriginsCsp}; img-src 'self' data: blob: {$apiOriginsCsp} https://*.google.com https://*.googleapis.com; media-src 'self' data: blob: {$apiOriginsCsp}; frame-src 'self' blob: {$apiOriginsCsp} https://maps.google.com https://www.google.com https://youtube.com https://www.youtube.com https://youtube-nocookie.com https://www.youtube-nocookie.com https://youtu.be https://www.youtu.be https://vimeo.com https://www.vimeo.com https://player.vimeo.com");
+$frontendParts = parse_url(defined('SSO_FRONTEND_URL') ? SSO_FRONTEND_URL : '');
+$frontendOriginsList = [];
+if (isset($frontendParts['scheme'], $frontendParts['host'])) {
+    $feOrigin = $frontendParts['scheme'] . '://' . $frontendParts['host'] . (isset($frontendParts['port']) ? ':' . $frontendParts['port'] : '');
+    $frontendOriginsList[] = $feOrigin;
+    if (str_contains($feOrigin, '://127.0.0.1')) {
+        $frontendOriginsList[] = str_replace('://127.0.0.1', '://localhost', $feOrigin);
+    } elseif (str_contains($feOrigin, '://localhost')) {
+        $frontendOriginsList[] = str_replace('://localhost', '://127.0.0.1', $feOrigin);
+    }
+}
+$formActionCsp = trim("'self' " . implode(' ', array_unique($frontendOriginsList)));
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action {$formActionCsp}; connect-src 'self' {$apiOriginsCsp}; img-src 'self' data: blob: {$apiOriginsCsp} https://*.google.com https://*.googleapis.com; media-src 'self' data: blob: {$apiOriginsCsp}; frame-src 'self' blob: {$apiOriginsCsp} https://maps.google.com https://www.google.com https://youtube.com https://www.youtube.com https://youtube-nocookie.com https://www.youtube-nocookie.com https://youtu.be https://www.youtu.be https://vimeo.com https://www.vimeo.com https://player.vimeo.com");
 if (APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')) {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }
@@ -66,7 +79,9 @@ $router->add('/api/student/2fa/register-verify', 'DX_LMS_M_TwoFactor@registerVer
 $router->add('/api/student/2fa/toggle', 'DX_LMS_M_TwoFactor@toggle');
 $router->add('/api/student/2fa/delete', 'DX_LMS_M_TwoFactor@deleteDevice');
 $routes = studentRouteCatalog();
-foreach ($routes as $path => $action) $router->add($path, $action);
+foreach ($routes as $path => $action) {
+    $router->add($path, $action);
+}
 
 $route = $_GET['route'] ?? '/';
 if ($route === '/lang/switch') {
@@ -76,5 +91,7 @@ if ($route === '/lang/switch') {
 if (!is_string($route) || $route === '' || strlen($route) > 160 || !preg_match('/^\/[a-zA-Z0-9_\-\/]*$/', $route)) {
     renderStudentErrorPage(404);
 }
-if (isset($routes[$route])) requireStudent();
+if (isset($routes[$route])) {
+    requireStudent();
+}
 $router->dispatch($route);

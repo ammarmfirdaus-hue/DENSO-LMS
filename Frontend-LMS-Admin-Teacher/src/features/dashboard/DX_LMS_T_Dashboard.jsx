@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import {
   BookOpen,
@@ -6,7 +6,6 @@ import {
   Layers,
   Award,
   ArrowRight,
-  RefreshCw,
   FileCheck2,
   UserPlus,
   PlusCircle,
@@ -62,7 +61,10 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
 
   // Loads analytics, summary fallback, recent courses, and activity in parallel without failing the whole view if one endpoint errors.
+  // loadSeqRef discards stale responses when the time window changes mid-flight.
+  const loadSeqRef = useRef(0);
   const loadDashboard = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++loadSeqRef.current;
     if (silent) setRefreshing(true);
     else setLoading(true);
 
@@ -73,6 +75,9 @@ export default function DashboardPage() {
         api('/dashboard/courses?limit=8'),
         api('/dashboard/activity?limit=12')
       ]);
+
+      // Ignore responses from superseded loads so newer data never gets overwritten.
+      if (seq !== loadSeqRef.current) return;
 
       if (analyticsRes.status === 'fulfilled') {
         setAnalytics(analyticsRes.value);
@@ -212,6 +217,7 @@ export default function DashboardPage() {
                   key={opt.value}
                   type="button"
                   data-dls-action-ignore="true"
+                  aria-pressed={days === opt.value}
                   onClick={() => setDays(opt.value)}
                   className={`h-9 sm:h-8 cursor-pointer rounded-md px-3 text-xs font-semibold transition ${
                     days === opt.value
@@ -402,6 +408,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 data-dls-action-ignore="true"
+                aria-pressed={distTab === 'progress'}
                 onClick={() => setDistTab('progress')}
                 className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                   distTab === 'progress' ? 'bg-white text-on-surface shadow-2xs dark:bg-[#242424]' : 'text-muted hover:text-on-surface'
@@ -412,6 +419,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 data-dls-action-ignore="true"
+                aria-pressed={distTab === 'formats'}
                 onClick={() => setDistTab('formats')}
                 className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                   distTab === 'formats' ? 'bg-white text-on-surface shadow-2xs dark:bg-[#242424]' : 'text-muted hover:text-on-surface'

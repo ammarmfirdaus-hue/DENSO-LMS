@@ -1,3 +1,5 @@
+// Enrollment job handler and user query route tests: approval validation, notifications, and list/detail endpoints.
+
 const express = require('express');
 const http = require('node:http');
 
@@ -16,13 +18,15 @@ async function invokeHttp(app, method, urlPath, headers = {}) {
   }
 }
 
+// Covers enrollment decision jobs and the users query router.
 describe('services/enrollment-job-handler and routes/users/queries', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.resetModules();
   });
 
-  test('enrollment-job-handler enforces admin role, requestId, rejection note, and sends notifications', async () => {
+  // Non-admin roles, invalid request IDs, and short rejection notes all throw; valid approvals and rejections publish notifications.
+  test('enrollment-job-handler enforces admin role and edge cases', async () => {
     jest.resetModules();
     const handlers = {};
     const decideMock = jest.fn(async ({ action }) => ({
@@ -57,7 +61,8 @@ describe('services/enrollment-job-handler and routes/users/queries', () => {
     expect(okReject).toContain('ditolak');
   });
 
-  test('users/queries lists sorted employee + student accounts and loads student vs employee detail + teacher 403 guard', async () => {
+  // User list merges employees and students sorted; detail endpoints compute stats; teachers get 403 on employee detail; missing users 404.
+  test('users/queries lists sorted employee + student accounts and loads', async () => {
     jest.resetModules();
     let stuRows = [{ student_id: 7, employee_npk: 'STU01', fullname: 'Andi', email: 'a@d.id', role: 'student', status: 'active', department: 'IT', position: 'Staff', phone_number: '081', created_at: '2026-10-01T00:00:00Z' }];
     let empRows = [{ employee_npk: 'REV01', fullname: 'Rev', email: 'r@d.id', role: 'reviewer', status: 'active', department: 'HRD', position: 'Mgr', phone_number: '082', created_at: '2026-10-02T00:00:00Z' }];

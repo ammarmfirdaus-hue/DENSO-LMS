@@ -35,7 +35,7 @@ async function cleanupInactiveSupportChats() {
 // Runs once on startup and then every minute; unref allows graceful process shutdown.
 function startSupportChatCleanup() {
   const run = () => cleanupInactiveSupportChats().catch((error) => {
-    console.error('[support-chat-cleanup] Cleanup gagal:', error.message);
+    console.error('[support-chat-cleanup] Cleanup failed:', error.message);
   });
   void run();
   const timer = setInterval(run, CLEANUP_INTERVAL_MS);

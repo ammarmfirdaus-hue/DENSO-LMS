@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Users and notifications route tests: full CRUD lifecycle, notification broadcast, SSE stream, and push subscriptions.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -72,7 +73,8 @@ async function withApp(path, router, user, fn) {
   }
 }
 
-test('users query and mutation routes handle list, detail, create, update, and delete flows', async () => {
+// List, detail, create, update, and delete work for both students and employees; self-deactivation and self-deletion return 409.
+test('users query and mutation routes handle list and edge cases', async () => {
   const origReq = pool.request;
   const origTx = sql.Transaction;
   const origSqlReq = sql.Request;
@@ -147,7 +149,8 @@ test('users query and mutation routes handle list, detail, create, update, and d
   }
 });
 
-test('notifications crud, send, and stream routes cover unread, members, read-all, read, delete, broadcast, and vapid', async () => {
+// Notification unread counts, member lists, read/delete endpoints, broadcasts, SSE events, and push subscribe/unsubscribe all respond correctly.
+test('notifications crud, send, and edge cases', async () => {
   const origReq = pool.request;
   const origTx = sql.Transaction;
   const origSqlReq = sql.Request;

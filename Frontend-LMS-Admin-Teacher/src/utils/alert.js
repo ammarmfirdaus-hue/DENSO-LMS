@@ -1,4 +1,22 @@
 import Swal from 'sweetalert2';
+import { translateRaw } from './i18n/translator';
+
+function isEnLocale() {
+  return typeof document !== 'undefined' && document.documentElement?.getAttribute('lang') === 'en';
+}
+
+function trAlert(value) {
+  if (!value || typeof value !== 'string' || !isEnLocale()) return value;
+  const direct = translateRaw(value);
+  if (direct !== null) return direct;
+  if (value.includes('\n')) {
+    return value
+      .split('\n')
+      .map((line) => translateRaw(line) || line)
+      .join('\n');
+  }
+  return value;
+}
 
 // Branded SweetAlert2 wrapper providing consistent dialogs, prompts, and loading states.
 const dlsSwal = Swal.mixin({
@@ -22,9 +40,9 @@ export const showAlert = {
   success: (title, text = '') => {
     return dlsSwal.fire({
       icon: 'success',
-      title: title || 'Berhasil!',
-      text,
-      confirmButtonText: 'Selesai',
+      title: trAlert(title || 'Berhasil!'),
+      text: trAlert(text),
+      confirmButtonText: trAlert('Selesai'),
       iconColor: '#10b981',
     });
   },
@@ -34,9 +52,9 @@ export const showAlert = {
     const message = typeof text === 'string' ? text : text?.message || 'Terjadi kesalahan sistem.';
     return dlsSwal.fire({
       icon: 'error',
-      title: title || 'Gagal!',
-      text: message,
-      confirmButtonText: 'Mengerti',
+      title: trAlert(title || 'Gagal!'),
+      text: trAlert(message),
+      confirmButtonText: trAlert('Mengerti'),
       iconColor: '#ef4444',
     });
   },
@@ -45,9 +63,9 @@ export const showAlert = {
   warning: (title, text = '') => {
     return dlsSwal.fire({
       icon: 'warning',
-      title: title || 'Perhatian!',
-      text,
-      confirmButtonText: 'Mengerti',
+      title: trAlert(title || 'Perhatian!'),
+      text: trAlert(text),
+      confirmButtonText: trAlert('Mengerti'),
       iconColor: '#f59e0b',
     });
   },
@@ -56,9 +74,9 @@ export const showAlert = {
   info: (title, text = '') => {
     return dlsSwal.fire({
       icon: 'info',
-      title: title || 'Informasi',
-      text,
-      confirmButtonText: 'Baik',
+      title: trAlert(title || 'Informasi'),
+      text: trAlert(text),
+      confirmButtonText: trAlert('Baik'),
       iconColor: '#3b82f6',
     });
   },
@@ -74,11 +92,11 @@ export const showAlert = {
   } = {}) => {
     const result = await dlsSwal.fire({
       icon,
-      title,
-      text,
+      title: trAlert(title),
+      text: trAlert(text),
       showCancelButton: true,
-      confirmButtonText: confirmText,
-      cancelButtonText: cancelText,
+      confirmButtonText: trAlert(confirmText),
+      cancelButtonText: trAlert(cancelText),
       reverseButtons: true,
       iconColor: danger ? '#dc2626' : '#d71920',
       customClass: {
@@ -111,19 +129,19 @@ export const showAlert = {
   } = {}) => {
     const result = await dlsSwal.fire({
       icon: danger ? 'warning' : 'info',
-      title,
-      text,
+      title: trAlert(title),
+      text: trAlert(text),
       input: inputType,
       inputValue,
-      inputPlaceholder,
+      inputPlaceholder: trAlert(inputPlaceholder),
       showCancelButton: true,
-      confirmButtonText: confirmText,
-      cancelButtonText: cancelText,
+      confirmButtonText: trAlert(confirmText),
+      cancelButtonText: trAlert(cancelText),
       reverseButtons: true,
       iconColor: danger ? '#dc2626' : '#d71920',
       inputValidator: (value) => {
         if (!value || !value.trim()) {
-          return 'Kolom ini wajib diisi!';
+          return trAlert('Kolom ini wajib diisi!');
         }
       },
       customClass: {
@@ -151,8 +169,8 @@ export const showAlert = {
   // Blocking loading modal shown while requests are in flight; close with showAlert.close().
   loading: (title = 'Memproses...', text = 'Mohon tunggu sebentar.') => {
     void dlsSwal.fire({
-      title,
-      text,
+      title: trAlert(title),
+      text: trAlert(text),
       allowOutsideClick: false,
       allowEscapeKey: false,
       showConfirmButton: false,

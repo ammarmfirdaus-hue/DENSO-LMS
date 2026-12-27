@@ -1,3 +1,4 @@
+// Tests for ExamBro proctoring detection (countdown, DevTools, split-screen) and forum attachment image compression.
 import { test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -22,7 +23,8 @@ function setGlobals(win) {
   Object.defineProperty(globalThis, 'navigator', { value: win.navigator, configurable: true, writable: true });
 }
 
-test('ExamBro expired countdown, devtools/splitscreen detection, Notification onclick, and ForumUtils image compression', async () => {
+// Verifies expired countdown handling, DevTools/split-screen resize detection, notification clicks, role badges, and WebP compression.
+test('ExamBro expired countdown and edge cases', async () => {
   const timers = [];
   const origInterval = globalThis.setInterval;
   const origTimeout = globalThis.setTimeout;

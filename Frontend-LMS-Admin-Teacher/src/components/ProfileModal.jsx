@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
+import { registerModalLayer } from '../utils/modalStack';
 import { api } from '../api/client';
 import showAlert from '../utils/alert';
 import { compressImageToWebP } from '../utils/compress-forum-image';
@@ -38,12 +39,18 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
 
   useEffect(() => { setAvatarPath(user?.avatar_path || null); }, [user?.avatar_path]);
 
-  useEffect(() => {
-    if (requiredMode) return undefined;
-    const onKeyDown = (e) => { if (e.key === 'Escape') onClose?.(); };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [requiredMode, onClose]);
+  const modalId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const [zIndex, setZIndex] = useState(50);
+
+  useLayoutEffect(() => {
+    const layer = registerModalLayer(modalId, () => {
+      if (!requiredMode) onCloseRef.current?.();
+    }, 50);
+    setZIndex(layer.zIndex);
+    return () => layer.cleanup();
+  }, [modalId, requiredMode]);
 
   const fullname = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
   const composedPhone = composePhoneNumber(phoneCode, phoneLocal);
@@ -128,11 +135,13 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
       aria-modal="true"
       aria-label="Edit Profil Akun"
       data-no-persist="true"
-      className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10"
+      style={{ zIndex }}
+      className="dls-modal-backdrop fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-6 md:p-10"
       onClick={(e) => { if (!requiredMode && e.target === e.currentTarget) onClose?.(); }}
     >
-      <div className="dls-modal-panel relative flex max-h-[88dvh] w-full max-w-[460px] flex-col overflow-hidden !rounded-[12px] sm:max-h-[85dvh]">
-        <div className="flex items-center justify-between gap-2 border-b border-[#EBECEF] px-6 dark:border-[#2e2e2e] sm:px-7">
+      <div className="dls-modal-panel relative my-0 flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-2xl rounded-b-none sm:max-h-[85dvh] sm:rounded-[12px]">
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300/80 sm:hidden dark:bg-slate-700" aria-hidden="true" />
+        <div className="flex items-center justify-between gap-2 border-b border-[#EBECEF] px-4 dark:border-[#2e2e2e] sm:px-7">
           <div className="flex items-center gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6">
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id;
@@ -156,13 +165,13 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
             })}
           </div>
           {!requiredMode && (
-            <button type="button" data-dls-action-ignore="true" onClick={onClose} aria-label="Tutup modal" className="-mr-1.5 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#6B7280] transition hover:bg-slate-100 hover:text-[#111827] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white">
+            <button type="button" data-dls-action-ignore="true" onClick={onClose} aria-label="Tutup modal" className="-mr-1.5 inline-flex size-10 sm:size-7 shrink-0 cursor-pointer items-center justify-center rounded-xl sm:rounded-md text-[#6B7280] transition hover:bg-slate-100 hover:text-[#111827] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white">
               <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <form onSubmit={handleSave} className="flex flex-1 flex-col overflow-y-auto px-6 pb-6 pt-5 sm:px-7 sm:pb-7">
+        <form onSubmit={handleSave} className="flex flex-1 flex-col overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pb-7 sm:pt-5">
           {requiredMode && (
             <div className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-[12px] font-medium text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />

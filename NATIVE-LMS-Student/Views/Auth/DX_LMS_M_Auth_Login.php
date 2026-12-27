@@ -6,7 +6,7 @@
  * untuk memverifikasi identitas pengguna sebelum mengakses sistem.
  *
  * Ref: login_screen_clean_header
- 
+
  * @var string $csrf_token
  */
 
@@ -47,9 +47,9 @@ $skip_heavy_plugins = true;
                         <!-- Logo -->
                         <img src="<?= e($base_path) ?>assets/img/icon/denso-vector-logo-dark.png" alt="Logo DENSO" width="64" height="64" class="size-16 shrink-0 object-contain">
                         <!-- Title -->
-                        <h2 class="font-sans text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-tight">
+                        <p class="font-sans text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-tight">
                             Learning Management System
-                        </h2>
+                        </p>
                     </div>
 
                     <!-- Description (Justified) -->
@@ -115,40 +115,40 @@ $skip_heavy_plugins = true;
                 <?php
                 $loginErrorCode = isset($_GET['error']) && is_string($_GET['error']) ? trim($_GET['error']) : '';
                 $inlineAlertMap = [
-                    '1' => [
-                        'class' => 'bg-[#FEE2E2] dark:bg-red-950/40 text-[#EF4444] dark:text-red-400 border border-red-200 dark:border-red-900/50',
-                        'icon' => 'error',
-                        'message' => 'NPK/email atau password salah.'
-                    ],
-                    'invalid' => [
-                        'class' => 'bg-[#FEF3C7] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-300 border border-amber-200 dark:border-amber-900/50',
-                        'icon' => 'warning',
-                        'message' => 'Harap isi kolom NPK/email dan kata sandi dengan format yang benar.'
-                    ],
-                    'rate' => [
-                        'class' => 'bg-[#FEF3C7] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-300 border border-amber-200 dark:border-amber-900/50',
-                        'icon' => 'warning',
-                        'message' => 'Terlalu banyak percobaan masuk. Silakan tunggu 15 menit.'
-                    ],
-                    'sso' => [
-                        'class' => 'bg-[#FEE2E2] dark:bg-red-950/40 text-[#EF4444] dark:text-red-400 border border-red-200 dark:border-red-900/50',
-                        'icon' => 'error',
-                        'message' => 'Layanan masuk tunggal tidak tersedia. Coba lagi beberapa saat.'
-                    ],
-                    'timeout' => [
-                        'class' => 'bg-[#E0F2FE] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-300 border border-sky-200 dark:border-sky-900/50',
-                        'icon' => 'info',
-                        'message' => 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.'
-                    ],
-                    'unauthorized' => [
-                        'class' => 'bg-[#E0F2FE] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-300 border border-sky-200 dark:border-sky-900/50',
-                        'icon' => 'info',
-                        'message' => 'Silakan masuk menggunakan akun siswa Anda untuk melanjutkan.'
-                    ],
+                '1' => [
+                'class' => 'bg-[#FEE2E2] dark:bg-red-950/40 text-[#EF4444] dark:text-red-400 border border-red-200 dark:border-red-900/50',
+                'icon' => 'error',
+                'message' => 'NPK/email atau password salah.'
+                ],
+                'invalid' => [
+                'class' => 'bg-[#FEF3C7] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-300 border border-amber-200 dark:border-amber-900/50',
+                'icon' => 'warning',
+                'message' => 'Harap isi kolom NPK/email dan kata sandi dengan format yang benar.'
+                ],
+                'rate' => [
+                'class' => 'bg-[#FEF3C7] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-300 border border-amber-200 dark:border-amber-900/50',
+                'icon' => 'warning',
+                'message' => 'Terlalu banyak percobaan masuk. Silakan tunggu 15 menit.'
+                ],
+                'sso' => [
+                'class' => 'bg-[#FEE2E2] dark:bg-red-950/40 text-[#EF4444] dark:text-red-400 border border-red-200 dark:border-red-900/50',
+                'icon' => 'error',
+                'message' => 'Layanan masuk tunggal tidak tersedia. Coba lagi beberapa saat.'
+                ],
+                'timeout' => [
+                'class' => 'bg-[#E0F2FE] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-300 border border-sky-200 dark:border-sky-900/50',
+                'icon' => 'info',
+                'message' => 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.'
+                ],
+                'unauthorized' => [
+                'class' => 'bg-[#E0F2FE] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-300 border border-sky-200 dark:border-sky-900/50',
+                'icon' => 'info',
+                'message' => 'Silakan masuk menggunakan akun siswa Anda untuk melanjutkan.'
+                ],
                 ];
                 $inlineAlert = $inlineAlertMap[$loginErrorCode] ?? null;
                 ?>
-                <?php if ($inlineAlert !== null): ?>
+                <?php if ($inlineAlert !== null) : ?>
                 <div class="flex items-center gap-[12px] rounded-[12px] p-[12px] <?= $inlineAlert['class'] ?>">
                     <span class="material-symbols-outlined shrink-0 text-[20px]" style="font-size:20px;"><?= $inlineAlert['icon'] ?></span>
                     <span class="text-[13px] font-medium leading-[18px]"><?= e($inlineAlert['message']) ?></span>
@@ -239,23 +239,23 @@ $skip_heavy_plugins = true;
     $authModalPayload = null;
     if (isset($_GET['logged_out'])) {
         $authModalPayload = [
-            'type' => 'success', 'title' => 'Anda Berhasil Logout',
-            'text' => 'Sesi pembelajaran Anda telah diakhiri dengan aman. Silakan masuk kembali kapan saja.',
-            'confirmText' => 'Oke, Mengerti', 'footer' => 'Terima kasih telah belajar di DENSO Learning Portal'
+        'type' => 'success', 'title' => 'Anda Berhasil Logout',
+        'text' => 'Sesi pembelajaran Anda telah diakhiri dengan aman. Silakan masuk kembali kapan saja.',
+        'confirmText' => 'Oke, Mengerti', 'footer' => 'Terima kasih telah belajar di DENSO Learning Portal'
         ];
     } elseif (isset($_GET['error']) && is_string($_GET['error']) && trim($_GET['error']) !== '') {
         $errorMap = [
-            '1' => ['type' => 'error', 'title' => 'NPK atau Kata Sandi Salah', 'text' => 'Kombinasi NPK/email dan kata sandi tidak cocok. Periksa kembali penulisan huruf besar/kecil Anda.', 'confirmText' => 'Coba Lagi', 'footer' => 'Pastikan Caps Lock tidak aktif sebelum mengetik kata sandi'],
-            'invalid' => ['type' => 'warning', 'title' => 'Data Login Belum Lengkap', 'text' => 'Harap isi kolom NPK/email dan kata sandi dengan format yang benar.', 'confirmText' => 'Perbaiki Input'],
-            'rate' => ['type' => 'warning', 'title' => 'Terlalu Banyak Percobaan Masuk', 'text' => 'Demi keamanan akun, akses login dibatasi sementara selama 15 menit setelah beberapa kali percobaan gagal.', 'confirmText' => 'Saya Mengerti', 'footer' => 'Silakan tunggu 15 menit atau hubungi Admin LMS'],
-            'sso' => ['type' => 'error', 'title' => 'Layanan Autentikasi Sibuk', 'text' => 'Layanan masuk tunggal (SSO) sedang tidak dapat dihubungi. Mohon coba beberapa saat lagi.', 'confirmText' => 'Tutup'],
-            'timeout' => ['type' => 'info', 'title' => 'Sesi Berakhir Otomatis', 'text' => 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali untuk melanjutkan belajar.', 'confirmText' => 'Masuk Kembali'],
-            'unauthorized' => ['type' => 'info', 'title' => 'Perlu Masuk Terlebih Dahulu', 'text' => 'Silakan masuk menggunakan akun siswa Anda untuk mengakses halaman tersebut.', 'confirmText' => 'Baik']
+        '1' => ['type' => 'error', 'title' => 'NPK atau Kata Sandi Salah', 'text' => 'Kombinasi NPK/email dan kata sandi tidak cocok. Periksa kembali penulisan huruf besar/kecil Anda.', 'confirmText' => 'Coba Lagi', 'footer' => 'Pastikan Caps Lock tidak aktif sebelum mengetik kata sandi'],
+        'invalid' => ['type' => 'warning', 'title' => 'Data Login Belum Lengkap', 'text' => 'Harap isi kolom NPK/email dan kata sandi dengan format yang benar.', 'confirmText' => 'Perbaiki Input'],
+        'rate' => ['type' => 'warning', 'title' => 'Terlalu Banyak Percobaan Masuk', 'text' => 'Demi keamanan akun, akses login dibatasi sementara selama 15 menit setelah beberapa kali percobaan gagal.', 'confirmText' => 'Saya Mengerti', 'footer' => 'Silakan tunggu 15 menit atau hubungi Admin LMS'],
+        'sso' => ['type' => 'error', 'title' => 'Layanan Autentikasi Sibuk', 'text' => 'Layanan masuk tunggal (SSO) sedang tidak dapat dihubungi. Mohon coba beberapa saat lagi.', 'confirmText' => 'Tutup'],
+        'timeout' => ['type' => 'info', 'title' => 'Sesi Berakhir Otomatis', 'text' => 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali untuk melanjutkan belajar.', 'confirmText' => 'Masuk Kembali'],
+        'unauthorized' => ['type' => 'info', 'title' => 'Perlu Masuk Terlebih Dahulu', 'text' => 'Silakan masuk menggunakan akun siswa Anda untuk mengakses halaman tersebut.', 'confirmText' => 'Baik']
         ];
         $authModalPayload = $errorMap[trim($_GET['error'])] ?? null;
     }
-    if ($authModalPayload !== null):
-    ?>
+    if ($authModalPayload !== null) :
+        ?>
     <script type="application/json" id="dlsAuthModalPayload"><?= json_encode($authModalPayload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
     <?php endif; ?>
     <script src="<?= htmlspecialchars($base_path . 'assets/js/pages/DX_LMS_M_Auth_Login.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/DX_LMS_M_Auth_Login.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>

@@ -1,3 +1,4 @@
+// Grades edge tests: answer-file proxy guards for filename format, ownership, and pool availability.
 const { test, describe, expect, afterEach } = require('@jest/globals');
 const http = require('node:http');
 const express = require('express');
@@ -23,12 +24,14 @@ function makeToken(payload) {
   })}`;
 }
 
+// Guards the GET /answer-file route across auth, ownership, and data-source failures.
 describe('grades/quiz-answers file proxy and question score guards', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  test('enforces filename format, teacher ownership, and 404/403 guards on answer-file route', async () => {
+  // Invalid filenames 404; missing student pool, unknown question course, and non-owner teachers return 403/404.
+test('enforces filename format, teacher ownership, and edge cases', async () => {
     let teacherOwnsCourse = false;
     let questionCourseFound = true;
     let poolAvailable = true;

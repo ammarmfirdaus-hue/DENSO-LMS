@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 // Global request hardening middleware: security headers, input guards, and rate limits.
@@ -37,9 +38,8 @@ final class DX_LMS_M_Request_Middleware
     {
         $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
         if ($contentLength > 8 * 1024 * 1024) {
-            http_response_code(413);
             header('Retry-After: 60');
-            exit('Ukuran request terlalu besar.');
+            renderStudentErrorPage(413, 'Request Terlalu Besar', 'Ukuran data yang dikirim melebihi batas 8 MB. Kurangi ukuran lalu coba lagi.');
         }
         $origin = trim((string) ($_SERVER['HTTP_ORIGIN'] ?? ''));
         if ($origin !== '') {
@@ -62,25 +62,20 @@ final class DX_LMS_M_Request_Middleware
                 }
             }
             if (!in_array($origin, array_unique($allowed), true)) {
-                http_response_code(403);
-                exit('Origin tidak diizinkan.');
+                renderStudentErrorPage(403, 'Akses Ditolak', 'Origin permintaan ini tidak berada dalam daftar yang diizinkan.');
             }
         }
         if (self::containsControlByte($_GET) || self::containsControlByte($_POST)) {
-            http_response_code(400);
-            exit('Input request tidak valid.');
+            renderStudentErrorPage(400, 'Permintaan Tidak Valid', 'Input request mengandung karakter yang tidak valid.');
         }
         if (self::hasPathTraversal($_GET) || self::hasPathTraversal($_POST)) {
-            http_response_code(400);
-            exit('Request mencurigakan diblokir.');
+            renderStudentErrorPage(400, 'Permintaan Tidak Valid', 'Request mencurigakan diblokir oleh sistem keamanan.');
         }
         if (self::hasScriptInjection($_GET)) {
-            http_response_code(400);
-            exit('Karakter berbahaya terdeteksi.');
+            renderStudentErrorPage(400, 'Permintaan Tidak Valid', 'Karakter berbahaya terdeteksi pada input request.');
         }
         if (self::hasSqlInjection($_GET)) {
-            http_response_code(400);
-            exit('Pola query tidak diizinkan.');
+            renderStudentErrorPage(400, 'Permintaan Tidak Valid', 'Pola query tidak diizinkan pada input request.');
         }
     }
 
@@ -88,7 +83,11 @@ final class DX_LMS_M_Request_Middleware
     private static function hasPathTraversal(mixed $value): bool
     {
         if (is_array($value)) {
-            foreach ($value as $item) if (self::hasPathTraversal($item)) return true;
+            foreach ($value as $item) {
+                if (self::hasPathTraversal($item)) {
+                    return true;
+                }
+            }
             return false;
         }
         return is_string($value) && (
@@ -101,7 +100,11 @@ final class DX_LMS_M_Request_Middleware
     private static function hasScriptInjection(mixed $value): bool
     {
         if (is_array($value)) {
-            foreach ($value as $item) if (self::hasScriptInjection($item)) return true;
+            foreach ($value as $item) {
+                if (self::hasScriptInjection($item)) {
+                    return true;
+                }
+            }
             return false;
         }
         return is_string($value) && preg_match('/<\s*script|javascript:|data:text\/html|<\s*iframe|<\s*object/i', $value) === 1;
@@ -111,7 +114,11 @@ final class DX_LMS_M_Request_Middleware
     private static function hasSqlInjection(mixed $value): bool
     {
         if (is_array($value)) {
-            foreach ($value as $item) if (self::hasSqlInjection($item)) return true;
+            foreach ($value as $item) {
+                if (self::hasSqlInjection($item)) {
+                    return true;
+                }
+            }
             return false;
         }
         return is_string($value) && preg_match('/(?:\bunion\s+select\b|\binformation_schema\b|\bwaitfor\s+delay\b|\bbenchmark\(|\bpg_sleep\(|--\s*$|\/\*.*?\*\/)/i', $value) === 1;
@@ -121,7 +128,11 @@ final class DX_LMS_M_Request_Middleware
     private static function containsControlByte(mixed $value): bool
     {
         if (is_array($value)) {
-            foreach ($value as $item) if (self::containsControlByte($item)) return true;
+            foreach ($value as $item) {
+                if (self::containsControlByte($item)) {
+                    return true;
+                }
+            }
             return false;
         }
         return is_string($value) && preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $value) === 1;
@@ -139,11 +150,12 @@ final class DX_LMS_M_Request_Middleware
         }
         $bucket['count']++;
         $buckets[$ip] = $bucket;
-        if ($bucket['count'] <= self::IP_MAX_REQUESTS) return;
+        if ($bucket['count'] <= self::IP_MAX_REQUESTS) {
+            return;
+        }
         $retryAfter = max(1, self::IP_WINDOW_SECONDS - ($now - (int) $bucket['started_at']));
-        http_response_code(429);
         header('Retry-After: ' . $retryAfter);
-        exit('Terlalu banyak permintaan. Silakan coba lagi nanti.');
+        renderStudentErrorPage(429, 'Terlalu Banyak Permintaan', 'Terlalu banyak permintaan dari jaringan Anda. Silakan coba lagi nanti.');
     }
 
     // Session-scoped fixed-window rate limiter (180 requests / 60s) with JSON/HTML 429 output.
@@ -157,7 +169,9 @@ final class DX_LMS_M_Request_Middleware
 
         $window['count'] = (int) $window['count'] + 1;
         $_SESSION['_request_limit'] = $window;
-        if ($window['count'] <= self::MAX_REQUESTS) return;
+        if ($window['count'] <= self::MAX_REQUESTS) {
+            return;
+        }
 
         $retryAfter = max(1, self::WINDOW_SECONDS - ($now - (int) $window['started_at']));
         http_response_code(429);
@@ -169,8 +183,6 @@ final class DX_LMS_M_Request_Middleware
             jsonResponse(['error' => ['code' => 'RATE_LIMITED', 'message' => 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.']], 429);
         }
 
-        header('Content-Type: text/html; charset=utf-8');
-        echo '<!doctype html><html lang="id"><meta charset="utf-8"><title>Terlalu banyak permintaan</title><body><main><h1>Terlalu banyak permintaan</h1><p>Silakan tunggu sebentar sebelum melanjutkan.</p></main></body></html>';
-        exit;
+        renderStudentErrorPage(429, 'Terlalu Banyak Permintaan', 'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Silakan tunggu sebentar sebelum melanjutkan.');
     }
 }

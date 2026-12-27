@@ -33,48 +33,48 @@ findstr /C:"change-this-password" "%STUDENT%\.env" >nul && goto :configure_env
 findstr /R /C:"^DB_USER=." "%BACKEND%\.env" >nul || goto :configure_sql_auth
 findstr /R /C:"^DB_PASSWORD=." "%BACKEND%\.env" >nul || goto :configure_sql_auth
 
-echo Menjalankan DENSO-LMS Unified Development Runtime Manager di terminal ini...
-echo Tekan Ctrl+C kapan saja untuk menghentikan runtime yang dikelola.
+echo Starting DENSO-LMS Unified Development Runtime Manager in this terminal...
+echo Press Ctrl+C at any time to stop managed runtimes.
 echo.
 
 node "%ROOT%runtime-manager\manager.js" %*
 exit /b %errorlevel%
 
 :configure_env
-echo Konfigurasi .env baru dibuat atau masih berisi nilai contoh.
-echo Edit kredensial dan secret pada file berikut sebelum menjalankan runtime:
+echo .env configuration was newly created or still uses sample placeholders.
+echo Edit credentials and secrets in these files before starting runtimes:
 echo   %BACKEND%\.env
 echo   %STUDENT%\.env
-echo Pastikan SQL Server dan MySQL sudah aktif, database/schema sudah dibuat,
-echo dan akun database sesuai dengan konfigurasi .env.
-echo Setelah selesai, jalankan start-all-server.bat lagi.
+echo Ensure SQL Server and MySQL are running, schemas are created,
+echo and database credentials match your .env configuration.
+echo Then run Start-All-Server.bat again.
 pause
 exit /b 1
 
 :configure_sql_auth
-echo Backend .env belum memiliki DB_USER dan DB_PASSWORD SQL Server yang terisi.
-echo Isi keduanya sesuai login SQL Server, lalu jalankan start-all-server.bat lagi.
-echo DB_PASSWORD boleh kosong hanya jika login SQL Server Anda memang tanpa password.
+echo Backend .env is missing SQL Server DB_USER or DB_PASSWORD.
+echo Set both to match your SQL Server login, then run Start-All-Server.bat again.
+echo DB_PASSWORD may remain empty only if your SQL Server login uses no password.
 pause
 exit /b 1
 
 :missing_node
-echo Node.js belum ditemukan di PATH. Install Node.js 20 atau lebih baru.
+echo Node.js was not found in PATH. Install Node.js 20 or newer.
 pause
 exit /b 1
 :missing_npm
-echo npm belum ditemukan di PATH. Periksa instalasi Node.js.
+echo npm was not found in PATH. Verify your Node.js installation.
 pause
 exit /b 1
 :missing_php
-echo PHP belum ditemukan di PATH. Install PHP CLI lalu tambahkan ke PATH.
+echo PHP was not found in PATH. Install PHP CLI and add it to PATH.
 pause
 exit /b 1
 :missing_backend_deps
-echo Dependency backend belum terpasang. Jalankan: cd Backend-LMS-Admin-Teacher ^&^& npm install
+echo Backend dependencies are missing. Run: cd Backend-LMS-Admin-Teacher ^&^& npm install
 pause
 exit /b 1
 :missing_frontend_deps
-echo Dependency frontend belum terpasang. Jalankan: cd Frontend-LMS-Admin-Teacher ^&^& npm install
+echo Frontend dependencies are missing. Run: cd Frontend-LMS-Admin-Teacher ^&^& npm install
 pause
 exit /b 1

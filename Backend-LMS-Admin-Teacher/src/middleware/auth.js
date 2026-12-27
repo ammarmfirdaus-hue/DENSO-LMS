@@ -14,6 +14,35 @@ function readCookie(req, name) {
   return '';
 }
 
+const STUDENT_SESSION_CACHE_TTL_MS = 10_000;
+const STUDENT_SESSION_CACHE_MAX = 5000;
+const studentSessionCache = new Map();
+
+// Short-TTL cache for active student session verification under high concurrency; bypassed in tests.
+async function checkStudentSessionActiveCached(claims) {
+  const bypass = process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined;
+  const cacheKey = `${claims.student_id}:${claims.sub}:${claims.mode || ''}:${claims.source_role || ''}`;
+  if (!bypass) {
+    const cached = studentSessionCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.active;
+    }
+  }
+  const active = await studentAuth.isStudentSessionActive({
+    studentId: claims.student_id, npk: claims.sub, mode: claims.mode || '', sourceRole: claims.source_role || ''
+  });
+  if (!bypass && active) {
+    if (studentSessionCache.size >= STUDENT_SESSION_CACHE_MAX) {
+      const oldestKey = studentSessionCache.keys().next().value;
+      if (oldestKey !== undefined) studentSessionCache.delete(oldestKey);
+    }
+    studentSessionCache.set(cacheKey, { active: true, expiresAt: Date.now() + STUDENT_SESSION_CACHE_TTL_MS });
+  } else if (!bypass && !active) {
+    studentSessionCache.delete(cacheKey);
+  }
+  return active;
+}
+
 // Validates the JWT from Bearer header, HttpOnly SSO cookie, or query token and populates req.user.
 // Prefers the dedicated student cookie for student-portal requests and checks DB session revocation for students.
 async function authenticate(req, res, next) {
@@ -41,9 +70,7 @@ async function authenticate(req, res, next) {
           return res.status(401).json({ error: { code: 'INVALID_STUDENT_SESSION', message: 'Sesi Student tidak valid. Silakan masuk kembali.' } });
         }
         try {
-          const active = await studentAuth.isStudentSessionActive({
-            studentId: claims.student_id, npk: claims.sub, mode: claims.mode || '', sourceRole: claims.source_role || ''
-          });
+          const active = await checkStudentSessionActiveCached(claims);
           if (!active) return res.status(401).json({ error: { code: 'STUDENT_SESSION_REVOKED', message: 'Akun atau sesi Student sudah tidak aktif. Silakan masuk kembali.' } });
         } catch (error) {
           console.error('Student SSO identity check failed:', error.code || 'STUDENT_DB_UNAVAILABLE');

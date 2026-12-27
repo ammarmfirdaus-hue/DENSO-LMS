@@ -5,7 +5,7 @@
  * Halaman lengkap yang menampilkan: informasi pribadi, informasi pekerjaan,
  * riwayat karir (timeline), learning summary, dan keamanan akun.
  * Field master (Nama, NPK, Jabatan, dll.) bersifat read-only.
- 
+
  * @var mixed $profile
  * @var mixed $careerHistory
  * @var mixed $golonganMap
@@ -112,17 +112,17 @@ if (!function_exists('formatMonthYear')) {
 
         <!-- Fluid full-width container across all screens -->
         <div class="w-full max-w-none flex flex-col gap-5">
-            <?php if (($_GET['complete_profile'] ?? '') === '1'): ?>
+            <?php if (($_GET['complete_profile'] ?? '') === '1') : ?>
             <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-900">
                 <strong>Lengkapi Profil Wajib:</strong> Data profil Anda (Nama, Email, Departemen, atau Jabatan) masih ada yang kosong. Silakan lengkapi di bawah ini sebelum melanjutkan.
             </div>
             <?php endif; ?>
-            <?php if (!empty($profileError)): ?>
+            <?php if (!empty($profileError)) : ?>
             <div class="rounded-xl border border-red-300 bg-red-50 p-4 text-sm font-medium text-red-800">
                 <?= e((string) $profileError) ?>
             </div>
             <?php endif; ?>
-            <?php if (!empty($profileSaved)): ?>
+            <?php if (!empty($profileSaved)) : ?>
             <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
                 Profil dan foto profil berhasil diperbarui.
             </div>
@@ -138,9 +138,9 @@ if (!function_exists('formatMonthYear')) {
                     <?php $hasPhoto = trim((string) ($p['photo_url'] ?? '')) !== ''; ?>
                     <div class="relative mb-4">
                         <div class="size-24 rounded-full overflow-hidden border-[3px] border-surface-container-high shadow-lg bg-primary/10 flex items-center justify-center">
-                            <?php if ($hasPhoto): ?>
+                            <?php if ($hasPhoto) : ?>
                             <img alt="<?= e($p['name'] ?? '') ?>" width="96" height="96" class="w-full h-full object-cover" src="<?= e($p['photo_url']) ?>">
-                            <?php else: ?>
+                            <?php else : ?>
                             <span class="text-2xl font-bold text-primary"><?= e(strtoupper(substr((string) ($p['name'] ?? 'S'), 0, 1))) ?></span>
                             <?php endif; ?>
                         </div>
@@ -195,10 +195,10 @@ if (!function_exists('formatMonthYear')) {
                         <label for="studentDepartmentSelect" class="block text-xs font-semibold text-on-surface-variant mb-1">Departemen <span class="text-red-600">*</span></label>
                         <select id="studentDepartmentSelect" name="department" required class="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface outline-none focus:border-primary">
                             <option value="">— Pilih Departemen —</option>
-                            <?php if ($currentDept !== '' && !in_array($currentDept, $deptNames, true)): ?>
+                            <?php if ($currentDept !== '' && !in_array($currentDept, $deptNames, true)) : ?>
                             <option value="<?= e($currentDept) ?>" selected><?= e($currentDept) ?></option>
                             <?php endif; ?>
-                            <?php foreach ($orgDepartments ?? [] as $deptRow): ?>
+                            <?php foreach ($orgDepartments ?? [] as $deptRow) : ?>
                             <option value="<?= e((string) $deptRow['name']) ?>" <?= $currentDept === (string) $deptRow['name'] ? 'selected' : '' ?>>
                                 <?= e((string) $deptRow['name']) ?>
                             </option>
@@ -211,11 +211,11 @@ if (!function_exists('formatMonthYear')) {
                             <option value="">— Pilih Jabatan / Posisi —</option>
                             <?php
                             $posNames = array_column($posItems, 'name');
-                            if ($currentPos !== '' && !in_array($currentPos, $posNames, true)):
-                            ?>
+                            if ($currentPos !== '' && !in_array($currentPos, $posNames, true)) :
+                                ?>
                             <option value="<?= e($currentPos) ?>" selected><?= e($currentPos) ?></option>
                             <?php endif; ?>
-                            <?php foreach ($posItems as $posRow): ?>
+                            <?php foreach ($posItems as $posRow) : ?>
                             <option value="<?= e((string) $posRow['name']) ?>"
                                     data-dept="<?= e((string) ($posRow['department_name'] ?? '')) ?>"
                                     <?= $currentPos === (string) $posRow['name'] ? 'selected' : '' ?>>
@@ -285,7 +285,7 @@ if (!function_exists('formatMonthYear')) {
                             'locked' => true,
                         ],
                     ];
-                    foreach ($personalFields as $f): ?>
+                    foreach ($personalFields as $f) : ?>
                     <div class="flex items-start gap-3">
                         <div class="size-9 rounded-lg bg-surface-container flex items-center justify-center shrink-0 mt-0.5">
                             <span class="material-symbols-outlined text-[18px] text-on-surface-variant" style="font-variation-settings:'FILL' 0;"><?= $f[
@@ -298,7 +298,7 @@ if (!function_exists('formatMonthYear')) {
                             ] ?></p>
                             <div class="flex items-center gap-2">
                                 <p class="text-on-surface font-semibold text-[14px] truncate"><?= e($f['value']) ?></p>
-                                <?php if ($f['locked']): ?>
+                                <?php if ($f['locked']) : ?>
                                 <span class="material-symbols-outlined text-[14px] text-on-surface-variant/40" title="Dikelola oleh Admin" style="font-variation-settings:'FILL' 1;">lock</span>
                                 <?php endif; ?>
                             </div>
@@ -328,21 +328,21 @@ if (!function_exists('formatMonthYear')) {
                 <div class="p-4 flex flex-col gap-4">
                     <?php
                     $jobFields = [
-                        ['label' => 'Jabatan', 'value' => $p['position'] ?? '', 'icon' => 'work'],
-                        [
-                            'label' => 'Golongan',
-                            'value' => ($p['golongan'] ?? '') . ' - ' . ($p['golongan_label'] ?? ''),
-                            'icon' => 'military_tech',
-                        ],
-                        ['label' => 'Departemen', 'value' => $p['department'] ?? '', 'icon' => 'apartment'],
-                        [
-                            'label' => 'Atasan Langsung',
-                            'value' => $p['direct_supervisor'] ?? '',
-                            'icon' => 'supervisor_account',
-                        ],
-                        ['label' => 'Lokasi Kerja', 'value' => $p['work_location'] ?? '', 'icon' => 'location_on'],
+                    ['label' => 'Jabatan', 'value' => $p['position'] ?? '', 'icon' => 'work'],
+                    [
+                    'label' => 'Golongan',
+                    'value' => ($p['golongan'] ?? '') . ' - ' . ($p['golongan_label'] ?? ''),
+                    'icon' => 'military_tech',
+                    ],
+                    ['label' => 'Departemen', 'value' => $p['department'] ?? '', 'icon' => 'apartment'],
+                    [
+                    'label' => 'Atasan Langsung',
+                    'value' => $p['direct_supervisor'] ?? '',
+                    'icon' => 'supervisor_account',
+                    ],
+                    ['label' => 'Lokasi Kerja', 'value' => $p['work_location'] ?? '', 'icon' => 'location_on'],
                     ];
-                    foreach ($jobFields as $f): ?>
+                    foreach ($jobFields as $f) : ?>
                     <div class="flex items-start gap-3">
                         <div class="size-9 rounded-lg bg-surface-container flex items-center justify-center shrink-0 mt-0.5">
                             <span class="material-symbols-outlined text-[18px] text-on-surface-variant" style="font-variation-settings:'FILL' 0;"><?= $f[
@@ -379,26 +379,26 @@ if (!function_exists('formatMonthYear')) {
                     <div class="grid grid-cols-3 gap-3 mb-4">
                         <?php
                         $learnItems = [
-                            [
-                                'icon' => 'auto_stories',
-                                'label' => 'Aktif',
-                                'value' => $ls['active_count'] ?? 0,
-                                'color' => 'text-primary',
-                            ],
-                            [
-                                'icon' => 'task_alt',
-                                'label' => 'Selesai',
-                                'value' => $ls['completed_count'] ?? 0,
-                                'color' => 'text-tertiary',
-                            ],
-                            [
-                                'icon' => 'analytics',
-                                'label' => 'Skor',
-                                'value' => ($ls['avg_score'] ?? 0) . '%',
-                                'color' => 'text-secondary',
-                            ],
+                        [
+                        'icon' => 'auto_stories',
+                        'label' => 'Aktif',
+                        'value' => $ls['active_count'] ?? 0,
+                        'color' => 'text-primary',
+                        ],
+                        [
+                        'icon' => 'task_alt',
+                        'label' => 'Selesai',
+                        'value' => $ls['completed_count'] ?? 0,
+                        'color' => 'text-tertiary',
+                        ],
+                        [
+                        'icon' => 'analytics',
+                        'label' => 'Skor',
+                        'value' => ($ls['avg_score'] ?? 0) . '%',
+                        'color' => 'text-secondary',
+                        ],
                         ];
-                        foreach ($learnItems as $li): ?>
+                        foreach ($learnItems as $li) : ?>
                         <div class="text-center p-3 bg-surface-container/40 rounded-xl">
                             <span class="material-symbols-outlined text-[24px] <?= $li[
                                 'color'
@@ -410,12 +410,12 @@ if (!function_exists('formatMonthYear')) {
                         ?>
                     </div>
 
-                    <?php if (($ls['mandatory_incomplete'] ?? 0) > 0): ?>
+                    <?php if (($ls['mandatory_incomplete'] ?? 0) > 0) : ?>
                     <div class="flex items-center gap-3 bg-error/[0.04] border border-error/15 rounded-xl p-3">
                         <span class="material-symbols-outlined text-error text-[20px]" style="font-variation-settings:'FILL' 1;">warning</span>
                         <div class="flex-1">
                             <p class="text-[13px] text-on-surface font-semibold"><?= $ls[
-                                'mandatory_incomplete'
+                            'mandatory_incomplete'
                             ] ?> Course Wajib Belum Selesai</p>
                             <p class="text-[11px] text-on-surface-variant">Segera selesaikan untuk memenuhi target pembelajaran Anda.</p>
                         </div>
@@ -426,7 +426,7 @@ if (!function_exists('formatMonthYear')) {
                     <div class="flex items-center gap-2 mt-3 text-[12px] text-on-surface-variant">
                         <span class="material-symbols-outlined text-[16px]">schedule</span>
                         Total Jam Belajar: <span class="font-semibold text-on-surface"><?= $ls['total_study_hours'] ??
-                            0 ?> jam</span>
+                        0 ?> jam</span>
                     </div>
                 </div>
             </section>

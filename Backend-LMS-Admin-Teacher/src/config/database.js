@@ -13,7 +13,7 @@ const pool = new sql.ConnectionPool({
     trustServerCertificate: env.DB_TRUST_SERVER_CERTIFICATE === 'true',
     enableArithAbort: true
   },
-  pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
+  pool: { max: Math.max(10, Number(process.env.DB_POOL_MAX) || 30), min: 2, idleTimeoutMillis: 30000 },
   connectionTimeout: 10000,
   requestTimeout: 15000
 });

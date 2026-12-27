@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -256,7 +257,9 @@ class DlsWebAuthn
 
     private static function asn1Len(int $len): string
     {
-        if ($len < 0x80) return chr($len);
+        if ($len < 0x80) {
+            return chr($len);
+        }
         $bin = ltrim(pack('N', $len), "\x00");
         return chr(0x80 | strlen($bin)) . $bin;
     }
@@ -287,27 +290,22 @@ class DlsWebAuthn
         $info = $initial & 0x1F;
 
         $readLen = static function (int $add) use ($data, &$offset, $len): int {
-            if ($add < 24) return $add;
-            if ($add === 24) {
-                if ($offset + 1 > $len) throw new RuntimeException('CBOR uint8 terpotong.');
-                return ord($data[$offset++]);
+            if ($add < 24) {
+                return $add;
             }
-            if ($add === 25) {
-                if ($offset + 2 > $len) throw new RuntimeException('CBOR uint16 terpotong.');
-                $val = unpack('n', substr($data, $offset, 2))[1];
-                $offset += 2;
-                return $val;
-            }
-            if ($add === 26) {
-                if ($offset + 4 > $len) throw new RuntimeException('CBOR uint32 terpotong.');
-                $val = unpack('N', substr($data, $offset, 4))[1];
-                $offset += 4;
-                return $val;
-            }
-            if ($add === 27) {
-                if ($offset + 8 > $len) throw new RuntimeException('CBOR uint64 terpotong.');
-                $val = unpack('J', substr($data, $offset, 8))[1];
-                $offset += 8;
+            $specs = [
+                24 => [1, 'C', 'uint8'],
+                25 => [2, 'n', 'uint16'],
+                26 => [4, 'N', 'uint32'],
+                27 => [8, 'J', 'uint64'],
+            ];
+            if (isset($specs[$add])) {
+                [$size, $format, $label] = $specs[$add];
+                if ($offset + $size > $len) {
+                    throw new RuntimeException('CBOR ' . $label . ' terpotong.');
+                }
+                $val = unpack($format, substr($data, $offset, $size))[1];
+                $offset += $size;
                 return $val;
             }
             throw new RuntimeException('Encoding panjang CBOR tidak didukung.');
@@ -318,14 +316,18 @@ class DlsWebAuthn
             1 => -1 - $readLen($info),
             2 => (static function () use ($data, &$offset, $info, $readLen, $len): string {
                 $n = $readLen($info);
-                if ($offset + $n > $len) throw new RuntimeException('CBOR bstr terpotong.');
+                if ($offset + $n > $len) {
+                    throw new RuntimeException('CBOR bstr terpotong.');
+                }
                 $out = substr($data, $offset, $n);
                 $offset += $n;
                 return $out;
             })(),
             3 => (static function () use ($data, &$offset, $info, $readLen, $len): string {
                 $n = $readLen($info);
-                if ($offset + $n > $len) throw new RuntimeException('CBOR tstr terpotong.');
+                if ($offset + $n > $len) {
+                    throw new RuntimeException('CBOR tstr terpotong.');
+                }
                 $out = substr($data, $offset, $n);
                 $offset += $n;
                 return $out;
@@ -333,7 +335,9 @@ class DlsWebAuthn
             4 => (static function () use ($data, &$offset, $info, $readLen): array {
                 $n = $readLen($info);
                 $arr = [];
-                for ($i = 0; $i < $n; $i++) $arr[] = self::cborDecode($data, $offset);
+                for ($i = 0; $i < $n; $i++) {
+                    $arr[] = self::cborDecode($data, $offset);
+                }
                 return $arr;
             })(),
             5 => (static function () use ($data, &$offset, $info, $readLen): array {
@@ -440,7 +444,9 @@ class DlsWebAuthn
                 'max_attempts' => self::MAX_ATTEMPTS_PER_WINDOW,
             ];
         } catch (Throwable $e) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
     }
@@ -457,4 +463,3 @@ class DlsWebAuthn
         )->execute(['id' => $studentId]);
     }
 }
-

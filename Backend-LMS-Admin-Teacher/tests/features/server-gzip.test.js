@@ -46,7 +46,8 @@ jest.mock('../../src/routes/jobs', () => require('express').Router());
 const app = require('../../src/server');
 
 describe('server gzip compression and health endpoint', () => {
-  test('serves /health and compresses large payloads when Accept-Encoding includes gzip', async () => {
+  // Verifies serves /health and compresses large payloads when Accept-Encoding.
+  test('serves /health and compresses large payloads when Accept-Encoding', async () => {
     const server = http.createServer(app);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address();

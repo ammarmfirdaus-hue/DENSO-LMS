@@ -1,3 +1,4 @@
+// Tests for support chat cache/positioning helpers, notification badge SSE toasts, and forum thread reply submission.
 import { test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -16,7 +17,8 @@ function attach(win) {
   Object.defineProperty(globalThis, 'navigator', { value: win.navigator, configurable: true, writable: true });
 }
 
-test('SupportChatHelpers, NotificationsBadge SSE/Toast, and ForumClient thread view execute cleanly', async () => {
+// Verifies support chat cache TTL eviction, responsive popover positioning, live notification toast controls, and forum reply submit.
+test('SupportChatHelpers, NotificationsBadge SSE/Toast, and edge cases', async () => {
   const timers = [];
   const origInterval = globalThis.setInterval;
   const origTimeout = globalThis.setTimeout;

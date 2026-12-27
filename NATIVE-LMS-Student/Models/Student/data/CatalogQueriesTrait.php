@@ -1,4 +1,5 @@
 <?php
+
 // Live/demo course catalog, notification, notice, forum thread, and summary stats queries.
 trait StudentCatalogQueriesTrait
 {
@@ -6,7 +7,9 @@ trait StudentCatalogQueriesTrait
     private static function currentStudentStats(): ?array
     {
         $studentId = (int) ($_SESSION['student_id'] ?? 0);
-        if ($studentId < 1) return null;
+        if ($studentId < 1) {
+            return null;
+        }
         require_once dirname(__DIR__, 3) . '/includes/Database.php';
         $statement = db()->prepare("SELECT 
             SUM(CASE WHEN enrollment_status='active' THEN 1 ELSE 0 END) AS active_count,
@@ -35,12 +38,21 @@ trait StudentCatalogQueriesTrait
     // Returns courses from live MySQL for authenticated students, or deterministic demo courses otherwise.
     public static function getCourses(): array
     {
+        static $requestCache = [];
         self::initData();
         $studentId = (int) ($_SESSION['student_id'] ?? 0);
         if ($studentId > 0) {
+            $canMemoize = PHP_SAPI === 'cli-server' && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET';
+            if ($canMemoize && isset($requestCache[$studentId])) {
+                return $requestCache[$studentId];
+            }
             try {
                 require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
-                return publishedStudentCourses($studentId);
+                $list = publishedStudentCourses($studentId);
+                if ($canMemoize) {
+                    $requestCache[$studentId] = $list;
+                }
+                return $list;
             } catch (Throwable $error) {
                 error_log('Live course lookup failed: ' . $error->getMessage());
                 return [];
@@ -51,12 +63,12 @@ trait StudentCatalogQueriesTrait
 
     public static function getActiveCourses(): array
     {
-        return array_values(array_filter(self::getCourses(), static fn($c) => $c['status'] === 'sedang_dipelajari'));
+        return array_values(array_filter(self::getCourses(), static fn ($c) => $c['status'] === 'sedang_dipelajari'));
     }
 
     public static function getCompletedCourses(): array
     {
-        return array_values(array_filter(self::getCourses(), static fn($c) => $c['status'] === 'selesai'));
+        return array_values(array_filter(self::getCourses(), static fn ($c) => $c['status'] === 'selesai'));
     }
 
     // Fetches a single course by code from live MySQL (optionally recording opened_at) or demo cache.
@@ -74,7 +86,9 @@ trait StudentCatalogQueriesTrait
             }
         }
         foreach (self::$courses as $c) {
-            if ($c['id'] === $id) return $c;
+            if ($c['id'] === $id) {
+                return $c;
+            }
         }
         return null;
     }
@@ -82,20 +96,26 @@ trait StudentCatalogQueriesTrait
     public static function getNotices(): array
     {
         self::initData();
-        if (!empty($_SESSION['student_id'])) return [];
+        if (!empty($_SESSION['student_id'])) {
+            return [];
+        }
         return self::$notices;
     }
 
     public static function getForumThreads(): array
     {
         self::initData();
-        if (!empty($_SESSION['student_id'])) return [];
+        if (!empty($_SESSION['student_id'])) {
+            return [];
+        }
         return self::$forums;
     }
 
     public static function getNotifications(): array
     {
-        if (!empty($_SESSION['student_id'])) return [];
+        if (!empty($_SESSION['student_id'])) {
+            return [];
+        }
         return [
             self::makeNotif('N-1', 'Final Assessment Tersedia', 'Final assessment untuk course ini telah dibuka. Segera kerjakan sebelum batas waktu.', '10 menit yang lalu', false, 'penting', 'assessment', 'hari_ini', 'Dasar-dasar K3 Produksi', 'Buka Assessment', '?route=/student/quiz'),
             self::makeNotif('N-2', 'Pengumuman Sistem', 'Akan ada pemeliharaan server pada pukul 22:00 WIB selama kurang lebih 2 jam. Harap simpan semua pekerjaan Anda.', '1 jam yang lalu', true, 'normal', 'system', 'hari_ini', 'Maintenance Server', '', ''),
@@ -136,9 +156,9 @@ trait StudentCatalogQueriesTrait
         }
         $active = self::getActiveCourses();
         $completed = self::getCompletedCourses();
-        $scores = array_filter(array_column($completed, 'quiz_score'), static fn($s) => $s !== null);
+        $scores = array_filter(array_column($completed, 'quiz_score'), static fn ($s) => $s !== null);
         $avgScore = count($scores) > 0 ? array_sum($scores) / count($scores) : 0;
-        $unreadNotifs = count(array_filter(self::getNotifications(), static fn($n) => !$n['is_read']));
+        $unreadNotifs = count(array_filter(self::getNotifications(), static fn ($n) => !$n['is_read']));
         $activeCount = count($active);
         $completedCount = count($completed);
         $roundedAvg = round($avgScore);
@@ -155,4 +175,3 @@ trait StudentCatalogQueriesTrait
         ];
     }
 }
-

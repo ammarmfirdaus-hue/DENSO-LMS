@@ -1,3 +1,5 @@
+// User mutation route tests: student-to-teacher promotion, avatar scope guards, and reviewer/last-admin protections.
+
 const http = require('node:http');
 const express = require('express');
 
@@ -102,7 +104,8 @@ jest.mock('../../src/routes/users/helpers', () => ({
 
 const { registerUserMutationRoutes } = require('../../src/routes/users/mutations');
 
-describe('users/mutations student promotion, reviewer guards, and avatar routes', () => {
+// Exercises promotion flows and role-based guards on the users mutation router.
+describe('users/mutations student promotion, reviewer guards, and edge cases', () => {
   let server;
   let baseUrl;
   let mockReqUser = { sub: 'ADM01', role: 'admin' };
@@ -134,7 +137,8 @@ describe('users/mutations student promotion, reviewer guards, and avatar routes'
     mockStudentPromoTarget = { fullname: 'Siswa Satu', email: 's1@denso.test', password_hash: 'hash', department: 'IT', position_name: 'Staff', phone_number: '081', avatar_path: null };
   });
 
-  test('promotes student account to teacher and handles conflict / missing password / 404', async () => {
+  // Missing students 404; sendEmail without password 400s; shadow conflicts 409; successful promotion returns promotedFrom.
+  test('promotes student account to teacher and handles conflict / missing', async () => {
     // Missing student -> 404
     mockStudentPromoTarget = null;
     expect((await fetch(`${baseUrl}/STU01`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'teacher' }) })).status).toBe(404);
@@ -158,6 +162,7 @@ describe('users/mutations student promotion, reviewer guards, and avatar routes'
     expect((await okRes.json()).promotedFrom).toBe('student');
   });
 
+  // Teachers can only manage avatars on student accounts; reviewers with pending reviews need a target reviewer.
   test('enforces teacher avatar scope and reviewer/last-admin guards', async () => {
     // Avatar upload/delete forbidden for teacher on non-student account
     mockReqUser = { sub: 'T01', role: 'teacher' };

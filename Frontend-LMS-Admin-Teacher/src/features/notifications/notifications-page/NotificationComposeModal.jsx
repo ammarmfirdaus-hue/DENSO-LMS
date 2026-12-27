@@ -120,6 +120,7 @@ export default function NotificationComposeModal({
             <div className="flex gap-2">
               <button
                 type="button"
+                aria-pressed={targetMode === 'role'}
                 onClick={() => setTargetMode('role')}
                 className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
                   targetMode === 'role'
@@ -131,6 +132,7 @@ export default function NotificationComposeModal({
               </button>
               <button
                 type="button"
+                aria-pressed={targetMode === 'members'}
                 onClick={() => setTargetMode('members')}
                 className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
                   targetMode === 'members'
@@ -162,12 +164,13 @@ export default function NotificationComposeModal({
               <div className="space-y-2 rounded-lg border border-outline/60 bg-surface-lowest p-3 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/50">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="relative flex-1 min-w-[200px]">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
                     <input
                       type="text"
                       value={memberSearch}
                       onChange={(e) => setMemberSearch(e.target.value)}
                       placeholder="Cari nama, NPK, atau divisi..."
+                      aria-label="Cari anggota penerima"
                       className="h-8 w-full rounded-md border border-outline bg-white pl-8 pr-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#242424]"
                     />
                   </div>
@@ -218,6 +221,7 @@ export default function NotificationComposeModal({
                             <button
                               type="button"
                               title="Lihat detail anggota"
+                              aria-label={`Lihat detail anggota ${member.name || member.npk}`}
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();

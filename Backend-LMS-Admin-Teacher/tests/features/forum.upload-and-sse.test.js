@@ -29,7 +29,8 @@ describe('forum SSE stream and limit guards', () => {
     jest.restoreAllMocks();
   });
 
-  test('streams SSE ready/forum events and rejects invalid or >3 concurrent streams', async () => {
+  // Verifies streams SSE ready/forum events and rejects invalid or >3.
+  test('streams SSE ready/forum events and rejects invalid or >3', async () => {
     let accessible = false;
     jest.spyOn(studentAuth, 'studentHasCourseAccess').mockImplementation(async () => accessible);
     jest.spyOn(studentAuth, 'studentHasSessionAccess').mockImplementation(async () => accessible);

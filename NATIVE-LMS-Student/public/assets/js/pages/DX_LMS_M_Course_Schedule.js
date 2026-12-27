@@ -37,7 +37,10 @@
 
         if (!modal || !openBtn) return;
 
-        var MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        var isEn = !!(window.DLS_I18N && window.DLS_I18N.locale === 'en');
+        var MONTHS_ID = isEn
+            ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+            : ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         var BAR_COLORS = ['#4f46e5', '#0d9488', '#d97706', '#d71920', '#d71920', '#059669', '#7c3aed'];
         var now = new Date();
         var todayIso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
@@ -56,7 +59,7 @@
             var parts = String(iso).split('-').map(Number);
             if (parts.length !== 3 || parts.some(Number.isNaN)) return iso;
             var d = new Date(parts[0], parts[1] - 1, parts[2]);
-            return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+            return d.toLocaleDateString(isEn ? 'en-US' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
         }
 
         function daysDiffFromToday(iso) {
@@ -83,10 +86,10 @@
 
             if (!summaryStrip) return;
             summaryStrip.innerHTML =
-                '<div class="sched-stat-card"><p class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Sedang Berjalan</p><p class="mt-0.5 text-base font-bold text-amber-600">' + activeCount + ' Course</p></div>' +
-                '<div class="sched-stat-card"><p class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Belum Dimulai</p><p class="mt-0.5 text-base font-bold">' + pendingCount + ' Course</p></div>' +
-                '<div class="sched-stat-card"><p class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Selesai</p><p class="mt-0.5 text-base font-bold text-emerald-600">' + doneCount + ' Course</p></div>' +
-                '<div class="sched-stat-card"><p class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Deadline Terdekat</p><p class="mt-0.5 truncate text-xs font-bold text-[#d71920]">' + (upcoming ? esc(formatIdDate(upcoming.deadline)) : 'Tidak ada') + '</p></div>';
+                '<div class="sched-stat-card"><p class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">' + (isEn ? 'In Progress' : 'Sedang Berjalan') + '</p><p class="mt-0.5 text-base font-bold text-amber-600">' + activeCount + (isEn ? ' Courses' : ' Course') + '</p></div>' +
+                '<div class="sched-stat-card"><p class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">' + (isEn ? 'Not Started' : 'Belum Dimulai') + '</p><p class="mt-0.5 text-base font-bold">' + pendingCount + (isEn ? ' Courses' : ' Course') + '</p></div>' +
+                '<div class="sched-stat-card"><p class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">' + (isEn ? 'Completed' : 'Selesai') + '</p><p class="mt-0.5 text-base font-bold text-emerald-600">' + doneCount + (isEn ? ' Courses' : ' Course') + '</p></div>' +
+                '<div class="sched-stat-card"><p class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">' + (isEn ? 'Nearest Deadline' : 'Deadline Terdekat') + '</p><p class="mt-0.5 truncate text-xs font-bold text-[#d71920]">' + (upcoming ? esc(formatIdDate(upcoming.deadline)) : (isEn ? 'None' : 'Tidak ada')) + '</p></div>';
         }
 
         function renderCalendar() {
@@ -217,12 +220,12 @@
                 var diff = daysDiffFromToday(c.deadline);
                 var deadlineBadge = '';
                 if (c.status === 'selesai') {
-                    deadlineBadge = '<span style="border-radius:9999px;background:rgba(16,185,129,0.12);padding:2px 8px;font-size:10.5px;font-weight:600;color:#059669;">Tuntas</span>';
+                    deadlineBadge = '<span style="border-radius:9999px;background:rgba(16,185,129,0.12);padding:2px 8px;font-size:10.5px;font-weight:600;color:#059669;">' + (isEn ? 'Done' : 'Tuntas') + '</span>';
                 } else if (diff !== null) {
-                    if (diff < 0) deadlineBadge = '<span style="border-radius:9999px;background:rgba(225,29,72,0.1);padding:2px 8px;font-size:10.5px;font-weight:600;color:#b9141b;">Lewat ' + Math.abs(diff) + ' hr</span>';
-                    else if (diff === 0) deadlineBadge = '<span style="border-radius:9999px;background:rgba(225,29,72,0.12);padding:2px 8px;font-size:10.5px;font-weight:600;color:#b9141b;">Hari Ini</span>';
-                    else if (diff <= 7) deadlineBadge = '<span style="border-radius:9999px;background:rgba(217,119,6,0.12);padding:2px 8px;font-size:10.5px;font-weight:600;color:#b45309;">H-' + diff + '</span>';
-                    else deadlineBadge = '<span style="border-radius:9999px;background:rgba(148,163,184,0.14);padding:2px 8px;font-size:10.5px;font-weight:600;color:#64748b;">H-' + diff + '</span>';
+                    if (diff < 0) deadlineBadge = '<span style="border-radius:9999px;background:rgba(225,29,72,0.1);padding:2px 8px;font-size:10.5px;font-weight:600;color:#b9141b;">' + (isEn ? (Math.abs(diff) + 'd overdue') : ('Lewat ' + Math.abs(diff) + ' hr')) + '</span>';
+                    else if (diff === 0) deadlineBadge = '<span style="border-radius:9999px;background:rgba(225,29,72,0.12);padding:2px 8px;font-size:10.5px;font-weight:600;color:#b9141b;">' + (isEn ? 'Today' : 'Hari Ini') + '</span>';
+                    else if (diff <= 7) deadlineBadge = '<span style="border-radius:9999px;background:rgba(217,119,6,0.12);padding:2px 8px;font-size:10.5px;font-weight:600;color:#b45309;">' + (isEn ? ('D-' + diff) : ('H-' + diff)) + '</span>';
+                    else deadlineBadge = '<span style="border-radius:9999px;background:rgba(148,163,184,0.14);padding:2px 8px;font-size:10.5px;font-weight:600;color:#64748b;">' + (isEn ? ('D-' + diff) : ('H-' + diff)) + '</span>';
                 }
 
                 var statusBadge = c.status === 'selesai'

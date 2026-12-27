@@ -30,12 +30,12 @@ export function resolveVideoEmbed(rawContent) {
     const parsed = new URL(candidate);
     const host = parsed.hostname.toLowerCase();
 
-    if (host.includes('youtu.be')) {
+    if (host === 'youtu.be') {
       const id = parsed.pathname.split('/').filter(Boolean)[0];
       return id ? { provider: 'YouTube', embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0`, externalUrl: candidate } : null;
     }
 
-    if (host.includes('youtube.com') || host.includes('youtube-nocookie.com')) {
+    if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'youtube-nocookie.com' || host === 'www.youtube-nocookie.com') {
       let id = parsed.searchParams.get('v');
       if (!id) {
         const parts = parsed.pathname.split('/').filter(Boolean);
@@ -46,7 +46,7 @@ export function resolveVideoEmbed(rawContent) {
       return id ? { provider: 'YouTube', embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0`, externalUrl: candidate } : null;
     }
 
-    if (host.includes('vimeo.com')) {
+    if (host === 'vimeo.com' || host === 'www.vimeo.com') {
       const parts = parsed.pathname.split('/').filter(Boolean);
       const id = parts.find((part) => /^\d+$/.test(part));
       return id ? { provider: 'Vimeo', embedUrl: `https://player.vimeo.com/video/${id}`, externalUrl: candidate } : null;

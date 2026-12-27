@@ -1,8 +1,9 @@
 <?php
+
 /**
  * Footer Resmi Student Portal — Menyamai struktur Footer Admin DENSO
  * (PT DENSO MANUFACTURING INDONESIA + Navigasi + Bantuan + Live Chat + Peta Lokasi).
- 
+
  * @var string $base_path
  */
 $footer_base_path = (string) ($base_path ?? '');
@@ -130,14 +131,26 @@ $current_year = date('Y');
                 </button>
             </div>
 
-            <div class="relative overflow-hidden rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#e8eef5] dark:bg-[#242424]" style="height:176px;">
-                <iframe
-                    id="dlsStudentMapIframe"
-                    title="Peta Lokasi Anda"
-                    loading="lazy"
-                    referrerpolicy="no-referrer-when-downgrade"
-                    src="https://maps.google.com/maps?q=-6.2088,106.8456&amp;hl=id&amp;z=14&amp;ie=UTF8&amp;iwloc=&amp;output=embed"
-                    class="h-full w-full border-0"></iframe>
+            <div id="dlsStudentMapWrap" class="relative overflow-hidden rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#e8eef5] dark:bg-[#242424]" style="height:176px;">
+                <div id="dlsStudentMapPlaceholder" class="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center bg-gradient-to-br from-[#eef3f8] to-[#dfe7f0] dark:from-[#1f242c] dark:to-[#171a20]">
+                    <span class="material-symbols-outlined text-[28px] text-[#d71920]" aria-hidden="true">location_on</span>
+                    <p class="text-[11.5px] font-semibold text-[#25292e] dark:text-slate-100">Jakarta, Indonesia (-6.2088, 106.8456)</p>
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <button type="button"
+                                onclick="window.dlsStudentLoadMap && window.dlsStudentLoadMap()"
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#d71920] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#b9141b]">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">map</span>
+                            <span>Muat Peta Interaktif</span>
+                        </button>
+                        <a href="https://www.google.com/maps/search/?api=1&amp;query=-6.2088,106.8456"
+                           id="dlsStudentMapExternalLink"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="inline-flex items-center gap-1 rounded-md border border-[#cfd5dc] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] px-2.5 py-1 text-[11px] font-semibold text-[#25292e] dark:text-slate-200 hover:border-[#d71920] hover:text-[#d71920]">
+                            <span>Buka Maps</span>
+                        </a>
+                    </div>
+                </div>
             </div>
 
             <div class="mt-2 flex items-center justify-between gap-2">
@@ -167,10 +180,35 @@ $current_year = date('Y');
 <script>
 (function() {
     var zoom = 14, lat = -6.2088, lng = 106.8456;
-    function updateMap() {
-        var iframe = document.getElementById('dlsStudentMapIframe');
-        if (iframe) iframe.src = 'https://maps.google.com/maps?q=' + lat + ',' + lng + '&hl=id&z=' + zoom + '&ie=UTF8&iwloc=&output=embed';
+    function buildEmbedUrl() {
+        return 'https://maps.google.com/maps?q=' + lat + ',' + lng + '&hl=id&z=' + zoom + '&ie=UTF8&iwloc=&output=embed';
     }
+    function ensureIframe() {
+        var wrap = document.getElementById('dlsStudentMapWrap');
+        if (!wrap) return null;
+        var iframe = document.getElementById('dlsStudentMapIframe');
+        if (!iframe) {
+            var ph = document.getElementById('dlsStudentMapPlaceholder');
+            if (ph) ph.remove();
+            iframe = document.createElement('iframe');
+            iframe.id = 'dlsStudentMapIframe';
+            iframe.title = 'Peta Lokasi Anda';
+            iframe.loading = 'lazy';
+            iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+            iframe.className = 'h-full w-full border-0';
+            wrap.appendChild(iframe);
+        }
+        return iframe;
+    }
+    function updateMap() {
+        var ext = document.getElementById('dlsStudentMapExternalLink');
+        if (ext) ext.href = 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+        var iframe = ensureIframe();
+        if (iframe) iframe.src = buildEmbedUrl();
+    }
+    window.dlsStudentLoadMap = function() {
+        updateMap();
+    };
     window.dlsStudentZoomMap = function(delta) {
         zoom = Math.min(19, Math.max(10, zoom + delta));
         updateMap();

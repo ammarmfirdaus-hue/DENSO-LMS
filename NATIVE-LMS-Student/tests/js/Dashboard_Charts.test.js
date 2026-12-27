@@ -1,3 +1,4 @@
+// Tests for WebAuthn helper flows, lazy image loading, dashboard charts, user guide tour, and support chat widget.
 import { jest, test, afterEach } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -26,7 +27,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('dls-webauthn registers and verifies assertions and reports sensor failures for lockout tracking', async () => {
+// Verifies WebAuthn registration and login assertion verification plus sensor failure rejection handling.
+test('dls-webauthn registers and verifies assertions and reports sensor', async () => {
   const win = mountDom('<div></div>');
   Object.defineProperty(globalThis, 'navigator', {
     value: {
@@ -77,7 +79,8 @@ test('dls-webauthn registers and verifies assertions and reports sensor failures
   await assert.rejects(() => win.DLSWebAuthn.verifyFingerprintLogin('csrf-1'));
 });
 
-test('DX_LMS_M_Lazy_Images and DX_LMS_T_Dashboard_Charts handle IntersectionObserver and theme re-renders', () => {
+// Verifies IntersectionObserver image loading state and dashboard Chart.js re-rendering on sort and theme changes.
+test('DX_LMS_M_Lazy_Images and DX_LMS_T_Dashboard_Charts handle', () => {
   const win = mountDom(`
     <span class="dls-lazy-host"><img class="dls-lazy-img" data-src="/img/a.png" /></span>
     <button data-chart-sort="progress">Progress</button>
@@ -113,7 +116,8 @@ test('DX_LMS_M_Lazy_Images and DX_LMS_T_Dashboard_Charts handle IntersectionObse
   assert.ok(destroyFn.mock.calls.length >= 2);
 });
 
-test('DX_LMS_M_Student_User_Guide and DX_LMS_M_Support_Chat_Widget initialize tours and chat flows', async () => {
+// Verifies user guide tour initialization and support chat widget message syncing, quick topics, SSE updates, and closing.
+test('DX_LMS_M_Student_User_Guide and DX_LMS_M_Support_Chat_Widget', async () => {
   const win = mountDom(`
     <a id="nav-beranda">Home</a>
     <a id="nav-course">Course</a>

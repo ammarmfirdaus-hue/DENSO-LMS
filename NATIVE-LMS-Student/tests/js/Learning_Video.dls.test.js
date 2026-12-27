@@ -1,3 +1,4 @@
+// Tests for client-side i18n translation, quiz copy/shortcut protection, locked video guards, and locked forum state.
 import { jest, test, afterEach } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -27,7 +28,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('dls-i18n translates DOM subtrees, attributes, dynamic patterns, and __ helper', () => {
+// Verifies DOM subtree/attribute translation, dynamic regex pluralization patterns, skipped tags, and the __ helper.
+test('dls-i18n translates DOM subtrees, attributes, and edge cases', () => {
   const win = mountDom(`
     <div id="wrap">
       <button title="Simpan" aria-label="Simpan">SIMPAN</button>
@@ -86,7 +88,8 @@ test('dls-i18n translates DOM subtrees, attributes, dynamic patterns, and __ hel
   assert.match(win.document.getElementById('wrap').textContent, /Locked \(5m\)/);
 });
 
-test('DX_LMS_M_Quiz_Protection emits violation events for shortcuts, contextmenu, copy, and print', () => {
+// Verifies violation events fire on context menu, non-editable copy, DevTools/print shortcuts, and PrintScreen while allowing essay copy.
+test('DX_LMS_M_Quiz_Protection emits violation events for shortcuts', () => {
   const win = mountDom('<div id="qWrap"><textarea id="essay"></textarea><p id="qText">Soal 1</p></div>');
   win.document.body.classList.add('dls-quiz-protected');
   Object.defineProperty(globalThis, 'navigator', {
@@ -126,7 +129,8 @@ test('DX_LMS_M_Quiz_Protection emits violation events for shortcuts, contextmenu
   assert.ok(violations.includes('print_attempt'));
 });
 
-test('DX_LMS_T_Learning_Video and DX_LMS_M_Forum_Client handle video playback guards and SSE forum updates', async () => {
+// Verifies video seek/rate guards, modal fullscreen Escape toggle, and locked forum form input disabling.
+test('DX_LMS_T_Learning_Video and DX_LMS_M_Forum_Client handle video', async () => {
   const win = mountDom(`
     <div data-dls-locked-video>
       <video src="/video.mp4"></video>

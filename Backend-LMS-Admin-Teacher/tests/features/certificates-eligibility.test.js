@@ -5,7 +5,8 @@ require('../helpers/security-test-helpers');
 const { pool } = require('../../src/config/database');
 const studentAuth = require('../../src/services/student-auth');
 
-test('certificates-eligibility builds grouped eligible students for admin and scoped teachers', async () => {
+// Verifies certificates-eligibility builds grouped eligible students.
+test('certificates-eligibility builds grouped eligible students', async () => {
   const origReq = pool.request;
   const origStuPool = studentAuth.getStudentManagementPool;
   try { delete require.cache[require.resolve('../../src/routes/certificates-eligibility')]; } catch {}
@@ -80,7 +81,8 @@ test('certificates-eligibility builds grouped eligible students for admin and sc
   }
 });
 
-test('course-enrollments handles recommendations, request decisions, audience auto-enrollment, and student sync', async () => {
+// Verifies course-enrollments handles recommendations and edge cases.
+test('course-enrollments handles recommendations and edge cases', async () => {
   const origStuPool = studentAuth.getStudentManagementPool;
   try { delete require.cache[require.resolve('../../src/services/course-enrollments')]; } catch {}
 

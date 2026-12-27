@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for support chat widget message syncing, 401/unconfigured API notices, SSE events, and polling fallback.
 const helpersPath = '../../public/assets/js/DX_LMS_M_Support_Chat_Helpers.js';
 const widgetPath = '../../public/assets/js/DX_LMS_M_Support_Chat_Widget.js';
 
@@ -37,6 +38,7 @@ describe('DX_LMS_M_Support_Chat_Widget sync and send handling', () => {
     jest.clearAllMocks();
   });
 
+  // Verifies 401 auth notice on initial sync, POST message rendering, SSE presence updates, and minimize/Escape handling.
   test('renders 401 notice then sends messages and handles API replies', async () => {
     buildWidgetDom('http://127.0.0.1:3001/api/v1');
     let msgGetCount = 0;
@@ -93,7 +95,8 @@ describe('DX_LMS_M_Support_Chat_Widget sync and send handling', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   });
 
-  test('warns when apiBase is empty and falls back to polling without EventSource', async () => {
+  // Verifies unconfigured apiBase shows a configuration warning and operates without EventSource.
+  test('warns when apiBase is empty and falls back to polling without', async () => {
     buildWidgetDom('');
     delete window.EventSource;
 

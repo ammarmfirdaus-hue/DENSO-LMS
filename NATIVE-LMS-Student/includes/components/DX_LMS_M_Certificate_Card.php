@@ -1,10 +1,12 @@
 <?php
+
 /**
  * Shared clean corporate flat card for Student Certificates, Awards, and Official Documents.
  *
  * Expected variable:
  * - $cert (array): certificate row from backend GET /api/v1/certificates
  */
+
 $cert = is_array($cert ?? null) ? $cert : [];
 $certId = (int) ($cert['certificate_id'] ?? 0);
 $certType = strtolower((string) ($cert['award_type'] ?? 'certificate'));
@@ -47,13 +49,13 @@ $certDesc = trim((string) ($cert['description'] ?? ''));
        target="_blank"
        rel="noopener noreferrer"
        class="relative flex h-36 w-full items-center justify-center overflow-hidden border-b border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212]">
-        <?php if ($certIsImg && $certId > 0): ?>
+        <?php if ($certIsImg && $certId > 0) : ?>
         <img src="<?= e($certFileUrl) ?>"
              alt="<?= e($certTitle) ?>"
              loading="lazy"
              decoding="async"
              class="h-full w-full object-cover transition duration-300 hover:scale-[1.03]">
-        <?php else: ?>
+        <?php else : ?>
         <div class="flex flex-col items-center justify-center px-4 text-center">
             <span class="grid size-12 place-items-center rounded-xl border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] text-[#d71920] dark:text-[#ff5f63]">
                 <span class="material-symbols-outlined text-[26px]" aria-hidden="true"><?= $certTypeMeta['icon'] ?></span>
@@ -77,12 +79,12 @@ $certDesc = trim((string) ($cert['description'] ?? ''));
             </span>
         </div>
 
-        <h3 class="mt-2.5 line-clamp-2 text-[15px] font-bold leading-snug text-[#25292e] dark:text-[#ededed]">
+        <h3 class="mt-2.5 line-clamp-2 text-[15px] font-bold leading-snug text-[#25292e] dark:text-[#ededed]" data-no-i18n="true">
             <?= e($certTitle) ?>
         </h3>
 
-        <?php if ($certCourse !== ''): ?>
-        <p class="mt-1 truncate text-xs font-medium text-[#475569] dark:text-[#b8b8b8]">
+        <?php if ($certCourse !== '') : ?>
+        <p class="mt-1 truncate text-xs font-medium text-[#475569] dark:text-[#b8b8b8]" data-no-i18n="true">
             <?= e($certCourse) ?>
         </p>
         <?php endif; ?>
@@ -96,7 +98,7 @@ $certDesc = trim((string) ($cert['description'] ?? ''));
                 <span class="material-symbols-outlined text-[14px]" aria-hidden="true">attach_file</span>
                 <span><?= e($certSize) ?></span>
             </span>
-            <?php if ($certNo !== ''): ?>
+            <?php if ($certNo !== '') : ?>
             <span class="font-mono font-semibold text-[#475569] dark:text-[#b8b8b8]">
                 No: <?= e($certNo) ?>
             </span>
@@ -104,11 +106,11 @@ $certDesc = trim((string) ($cert['description'] ?? ''));
         </div>
 
         <p class="mt-1.5 text-[11px] text-[#666d75] dark:text-[#8f8f8f]">
-            Diterbitkan oleh <strong class="font-semibold text-[#25292e] dark:text-[#ededed]"><?= e($certIssuer) ?></strong>
+            <span>Diterbitkan oleh</span> <strong class="font-semibold text-[#25292e] dark:text-[#ededed]" data-no-i18n="true"><?= e($certIssuer) ?></strong>
         </p>
 
-        <?php if ($certDesc !== ''): ?>
-        <p class="mt-2.5 line-clamp-2 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] px-3 py-2 text-[11.5px] leading-relaxed text-[#475569] dark:text-[#b8b8b8]">
+        <?php if ($certDesc !== '') : ?>
+        <p class="mt-2.5 line-clamp-2 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] px-3 py-2 text-[11.5px] leading-relaxed text-[#475569] dark:text-[#b8b8b8]" data-no-i18n="true">
             <?= e($certDesc) ?>
         </p>
         <?php endif; ?>

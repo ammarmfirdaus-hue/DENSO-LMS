@@ -16,6 +16,19 @@ import { hasPermission } from '../utils/access-control';
 import { LangSwitcher, useLang } from '../utils/i18n';
 import LiveToastStack from './app-layout/LiveToastStack';
 import {
+  DEFAULT_ACTIVITY_TOAST_DURATION_MS,
+  DEFAULT_NOTIF_TOAST_DURATION_MS,
+  dismissPersistedActivityToast,
+  dismissPersistedNotifToast,
+  dismissPopupNotification,
+  enqueuePopupNotification,
+  loadPersistedNotifState,
+  resolveNotifUserScope,
+  subscribeNotifSync,
+  upsertPersistedActivityToast,
+  upsertPersistedNotifToast,
+} from '../utils/notificationPersistence';
+import {
   ensureWebPushSubscription,
   getBrowserNotificationPermission,
   hasAskedBrowserNotificationPermission,
@@ -67,14 +80,89 @@ export default function AppLayout({ user: initialUser, onLogout }) {
     return () => window.removeEventListener('dls_profile_updated', handleProfileUpdated);
   }, []);
 
+  const userScope = resolveNotifUserScope(user);
+  const initialNotifStateRef = useRef(null);
+  if (initialNotifStateRef.current === null) {
+    initialNotifStateRef.current = loadPersistedNotifState(userScope);
+  }
   const [notificationCount, setNotificationCount] = useState(0);
-  const [notificationToast, setNotificationToast] = useState(null);
-  const [modalNotification, setModalNotification] = useState(null);
-  const [notificationToastWide, setNotificationToastWide] = useState(false);
-  const [activityToast, setActivityToast] = useState(null);
-  const [activityToastWide, setActivityToastWide] = useState(false);
+  const [notificationToast, setNotificationToast] = useState(initialNotifStateRef.current.activeNotifToast);
+  const [modalNotification, setModalNotification] = useState(initialNotifStateRef.current.activeModal?.notification || null);
+  const [modalQueueRemaining, setModalQueueRemaining] = useState(initialNotifStateRef.current.modalQueue.length);
+  const [notificationToastWide, setNotificationToastWide] = useState(Boolean(initialNotifStateRef.current.activeNotifToast?.wide));
+  const [activityToast, setActivityToast] = useState(initialNotifStateRef.current.activeActivityToast);
+  const [activityToastWide, setActivityToastWide] = useState(Boolean(initialNotifStateRef.current.activeActivityToast?.wide));
   const notificationToastTimer = useRef(null);
   const toastTimer = useRef(null);
+  const closingNotifIdsRef = useRef(new Set());
+
+  const syncNotifReactState = (nextState) => {
+    setModalNotification(nextState.activeModal?.notification || null);
+    setModalQueueRemaining(Array.isArray(nextState.modalQueue) ? nextState.modalQueue.length : 0);
+    setNotificationToast(nextState.activeNotifToast || null);
+    setActivityToast(nextState.activeActivityToast || null);
+  };
+
+  useEffect(() => {
+    const restored = loadPersistedNotifState(userScope);
+    syncNotifReactState(restored);
+
+    const unsubscribe = subscribeNotifSync(userScope, (evt) => {
+      if (evt.type === 'dismiss_popup') {
+        const synced = loadPersistedNotifState(userScope);
+        syncNotifReactState(synced);
+      }
+    });
+    const onDetailModalClosed = (e) => {
+      const closedId = e?.detail?.notificationId;
+      if (closedId != null) {
+        const next = dismissPopupNotification(userScope, closedId);
+        syncNotifReactState(next);
+      }
+    };
+    window.addEventListener('dls_notif_modal_closed', onDetailModalClosed);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('dls_notif_modal_closed', onDetailModalClosed);
+    };
+  }, [userScope]);
+
+  // Schedule auto-dismiss according to remaining persisted duration so refreshes preserve elapsed time.
+  useEffect(() => {
+    window.clearTimeout(notificationToastTimer.current);
+    if (!notificationToast) return undefined;
+    const remaining = notificationToast.expiresAt
+      ? Math.max(0, Number(notificationToast.expiresAt) - Date.now())
+      : DEFAULT_NOTIF_TOAST_DURATION_MS;
+    if (remaining <= 0) {
+      const next = dismissPersistedNotifToast(userScope);
+      setNotificationToast(next.activeNotifToast);
+      return undefined;
+    }
+    notificationToastTimer.current = window.setTimeout(() => {
+      const next = dismissPersistedNotifToast(userScope);
+      setNotificationToast(next.activeNotifToast);
+    }, remaining);
+    return () => window.clearTimeout(notificationToastTimer.current);
+  }, [notificationToast, userScope]);
+
+  useEffect(() => {
+    window.clearTimeout(toastTimer.current);
+    if (!activityToast) return undefined;
+    const remaining = activityToast.expiresAt
+      ? Math.max(0, Number(activityToast.expiresAt) - Date.now())
+      : DEFAULT_ACTIVITY_TOAST_DURATION_MS;
+    if (remaining <= 0) {
+      const next = dismissPersistedActivityToast(userScope);
+      setActivityToast(next.activeActivityToast);
+      return undefined;
+    }
+    toastTimer.current = window.setTimeout(() => {
+      const next = dismissPersistedActivityToast(userScope);
+      setActivityToast(next.activeActivityToast);
+    }, remaining);
+    return () => window.clearTimeout(toastTimer.current);
+  }, [activityToast, userScope]);
 
   const pageTitle = pathname === '/courses/new' || pathname === '/courses/create'
     ? 'Buat Course Baru'
@@ -82,7 +170,13 @@ export default function AppLayout({ user: initialUser, onLogout }) {
       ? 'Detail Course'
       : (ROUTE_TITLES.find(([prefix]) => prefix === pathname)?.[1] || 'Dashboard');
 
-  useEffect(() => { document.title = `${pageTitle} | DENSO LMS`; }, [pageTitle]);
+  useEffect(() => {
+    document.title = `${pageTitle} | DENSO LMS`;
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) {
+      canonical.setAttribute('href', `${window.location.origin}${pathname}`);
+    }
+  }, [pageTitle, pathname]);
 
   async function enterStudentMode() {
     try {
@@ -107,16 +201,20 @@ export default function AppLayout({ user: initialUser, onLogout }) {
   }
 
   const handleCloseModalNotification = async () => {
-    if (modalNotification) {
-      const notifId = modalNotification.notification_id;
-      sessionStorage.setItem(`dls_dismissed_popup_${notifId}`, '1');
+    if (!modalNotification) return;
+    const notifId = modalNotification.notification_id;
+    const nextState = dismissPopupNotification(userScope, notifId);
+    syncNotifReactState(nextState);
+
+    if (notifId != null && !closingNotifIdsRef.current.has(String(notifId))) {
+      closingNotifIdsRef.current.add(String(notifId));
       try {
         await api(`/notifications/${notifId}/read`, { method: 'POST', body: '{}' });
         setNotificationCount((count) => Math.max(0, count - 1));
         window.dispatchEvent(new CustomEvent('dls_notifications_changed', { detail: { type: 'notification_read' } }));
       } catch {}
+      closingNotifIdsRef.current.delete(String(notifId));
     }
-    setModalNotification(null);
   };
 
   useEffect(() => {
@@ -166,8 +264,9 @@ export default function AppLayout({ user: initialUser, onLogout }) {
         const notification = result.notifications?.[0];
         if (!mounted || !notification) return;
         if (latestNotificationId === null) latestNotificationId = notification.notification_id ?? null;
-        if (!notification.is_read && notification.show_popup && !sessionStorage.getItem(`dls_dismissed_popup_${notification.notification_id}`)) {
-          setModalNotification(notification);
+        if (!notification.is_read && notification.show_popup) {
+          const next = enqueuePopupNotification(userScope, notification);
+          syncNotifReactState(next);
         }
       } catch {}
     };
@@ -190,11 +289,11 @@ export default function AppLayout({ user: initialUser, onLogout }) {
           });
         }
         if (notification.show_popup) {
-          setModalNotification(notification);
+          const next = enqueuePopupNotification(userScope, notification);
+          syncNotifReactState(next);
         } else {
-          setNotificationToast((previous) => ({ notification, count: previous ? previous.count + 1 : 1 }));
-          window.clearTimeout(notificationToastTimer.current);
-          notificationToastTimer.current = window.setTimeout(() => setNotificationToast(null), 7000);
+          const next = upsertPersistedNotifToast(userScope, notification, DEFAULT_NOTIF_TOAST_DURATION_MS);
+          syncNotifReactState(next);
         }
       } catch {}
     };
@@ -259,9 +358,8 @@ export default function AppLayout({ user: initialUser, onLogout }) {
       let activity;
       try { activity = JSON.parse(event.data); } catch { return; }
       window.dispatchEvent(new CustomEvent('dls_activity_changed', { detail: activity }));
-      setActivityToast((previous) => ({ activity, count: previous ? previous.count + 1 : 1 }));
-      window.clearTimeout(toastTimer.current);
-      toastTimer.current = window.setTimeout(() => setActivityToast(null), 6000);
+      const next = upsertPersistedActivityToast(userScope, activity, DEFAULT_ACTIVITY_TOAST_DURATION_MS);
+      syncNotifReactState(next);
     };
     events.addEventListener('activity', handleActivity);
     events.onerror = () => { actSseErrors += 1; if (actSseErrors >= 3) events.close(); };
@@ -334,8 +432,28 @@ export default function AppLayout({ user: initialUser, onLogout }) {
       </div>
 
       <ScrollToTopButton />
-      <LiveToastStack notificationToast={notificationToast} notificationToastWide={notificationToastWide} setNotificationToastWide={setNotificationToastWide} onCloseNotificationToast={() => setNotificationToast(null)} activityToast={activityToast} activityToastWide={activityToastWide} setActivityToastWide={setActivityToastWide} onCloseActivityToast={() => setActivityToast(null)} />
-      <ModalNotif isOpen={Boolean(modalNotification)} notification={modalNotification} onClose={handleCloseModalNotification} />
+      <LiveToastStack
+        notificationToast={notificationToast}
+        notificationToastWide={notificationToastWide}
+        setNotificationToastWide={setNotificationToastWide}
+        onCloseNotificationToast={() => {
+          const next = dismissPersistedNotifToast(userScope);
+          syncNotifReactState(next);
+        }}
+        activityToast={activityToast}
+        activityToastWide={activityToastWide}
+        setActivityToastWide={setActivityToastWide}
+        onCloseActivityToast={() => {
+          const next = dismissPersistedActivityToast(userScope);
+          syncNotifReactState(next);
+        }}
+      />
+      <ModalNotif
+        isOpen={Boolean(modalNotification)}
+        notification={modalNotification}
+        queueRemaining={modalQueueRemaining}
+        onClose={handleCloseModalNotification}
+      />
       {canViewActivity && <JobsCenter role={user?.role} />}
       {user && user.profileComplete === false && <ProfileModal user={user} requiredMode={true} onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))} />}
     </div>

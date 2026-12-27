@@ -1,3 +1,4 @@
+// Tests for mobile table horizontal scroll hints, lazy image loading/fallbacks, and edit profile modal submission.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -26,7 +27,8 @@ function setupDom(html, opts = {}) {
   return win;
 }
 
-test('DX_LMS_M_Table_Scroll_Hint adds edge shadow, nudge pill, and scroll listeners on overflowing mobile tables', async () => {
+// Verifies scroll-right attribute detection, nudge timer/raf execution, and touch/scroll/resize listener handling.
+test('DX_LMS_M_Table_Scroll_Hint adds edge shadow and edge cases', async () => {
   const timers = [];
   const origSetTimeout = globalThis.setTimeout;
   const origRaf = globalThis.requestAnimationFrame;
@@ -64,7 +66,8 @@ test('DX_LMS_M_Table_Scroll_Hint adds edge shadow, nudge pill, and scroll listen
   globalThis.cancelAnimationFrame = origCancelRaf;
 });
 
-test('DX_LMS_M_Lazy_Images observes and loads queued and session-cached images with error fallbacks', async () => {
+// Verifies IntersectionObserver image loading, session cache awareness, and fallback element reveal on error.
+test('DX_LMS_M_Lazy_Images observes and loads queued and session-cached', async () => {
   let ioCallback = null;
   globalThis.IntersectionObserver = class {
     constructor(cb) { ioCallback = cb; }
@@ -97,7 +100,8 @@ test('DX_LMS_M_Lazy_Images observes and loads queued and session-cached images w
   assert.equal(win.document.getElementById('fb').classList.contains('hidden'), false);
 });
 
-test('DX_LMS_M_Edit_Profile_Modal switches tabs, filters positions, toggles theme, validates, and submits AJAX', async () => {
+// Verifies edit profile tab switching, dark theme toggle, department-filtered positions, validation, and AJAX form submission.
+test('DX_LMS_M_Edit_Profile_Modal switches tabs and edge cases', async () => {
   const origFetch = globalThis.fetch;
   globalThis.fetch = async () => ({
     ok: true,

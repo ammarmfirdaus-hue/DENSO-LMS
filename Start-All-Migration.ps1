@@ -17,24 +17,24 @@ $migrateScript = Join-Path $root 'database\migrate.js'
 $backendEnvPath = Join-Path $backend '.env'
 $studentEnvPath = Join-Path $student '.env'
 
-# 1. Validasi runtime yang dibutuhkan
+# 1. Validate required runtimes
 if (-not (Get-Command 'node' -ErrorAction SilentlyContinue)) {
-    throw 'Node.js tidak ditemukan di PATH. Pasang Node.js 20+ lalu jalankan ulang.'
+    throw 'Node.js not found in PATH. Install Node.js 20+ and try again.'
 }
 
 if (-not (Test-Path (Join-Path $backend 'node_modules'))) {
-    throw 'Dependency backend belum terpasang. Jalankan npm install di Backend-LMS-Admin-Teacher.'
+    throw 'Backend dependencies missing. Run npm install inside Backend-LMS-Admin-Teacher.'
 }
 
 if (-not (Test-Path $migrateScript)) {
-    throw "Script migrasi tidak ditemukan di '$migrateScript'."
+    throw "Migration script not found at '$migrateScript'."
 }
 
 if (-not (Test-Path $backendEnvPath)) {
-    throw 'File konfigurasi backend tidak ditemukan. Buat Backend-LMS-Admin-Teacher\.env terlebih dahulu.'
+    throw 'Backend config missing. Create Backend-LMS-Admin-Teacher\.env first.'
 }
 
-# 2. Helper untuk membaca file .env
+# 2. Helper to parse .env values
 function Read-DotEnvValue([string]$Path, [string]$Key) {
     if (-not (Test-Path $Path)) { return '' }
     $line = Get-Content -LiteralPath $Path | Where-Object { $_ -match "^\s*$([regex]::Escape($Key))\s*=" } | Select-Object -Last 1
@@ -43,7 +43,7 @@ function Read-DotEnvValue([string]$Path, [string]$Key) {
     return $value.Trim('"', "'")
 }
 
-# 3. Baca konfigurasi database
+# 3. Read database configuration
 $adminServer = Read-DotEnvValue $backendEnvPath 'DB_SERVER'
 $adminPort = Read-DotEnvValue $backendEnvPath 'DB_PORT'
 $adminDatabase = Read-DotEnvValue $backendEnvPath 'DB_NAME'
@@ -76,26 +76,26 @@ if (Test-Path $studentEnvPath) {
     if (-not $studentPort) { $studentPort = '3306' }
 }
 
-# 4. Validasi konsistensi konfigurasi target
+# 4. Validate target configuration consistency
 if ($Target -in @('all', 'admin')) {
     if (-not $adminDatabase) {
-        throw 'Isi DB_NAME pada Backend-LMS-Admin-Teacher/.env sebelum menjalankan migrasi SQL Server.'
+        throw 'Set DB_NAME in Backend-LMS-Admin-Teacher/.env before running SQL Server migrations.'
     }
 }
 
 if ($Target -in @('all', 'student')) {
     if (Test-Path $studentEnvPath) {
         if ($backendStudentDatabase -ne $studentDatabase) {
-            throw "Target MySQL tidak sama: Backend STUDENT_DB_NAME='$backendStudentDatabase', Student DB_NAME='$studentDatabase'. Samakan konfigurasi agar migrasi menulis ke database yang sama."
+            throw "MySQL database mismatch: Backend STUDENT_DB_NAME='$backendStudentDatabase', Student DB_NAME='$studentDatabase'."
         }
         $isHostEquivalent = (($backendStudentHost -in @('localhost', '127.0.0.1')) -and ($studentHost -in @('localhost', '127.0.0.1'))) -or ($backendStudentHost -eq $studentHost)
         if ($backendStudentPort -ne $studentPort -or -not $isHostEquivalent) {
-            throw "Koneksi MySQL tidak sama: backend memakai $backendStudentHost`:$backendStudentPort sedangkan Student memakai $studentHost`:$studentPort. Samakan kedua konfigurasi .env."
+            throw "MySQL connection mismatch: backend uses $backendStudentHost`:$backendStudentPort while Student uses $studentHost`:$studentPort."
         }
     }
 }
 
-# 5. Cek database production untuk keamanan
+# 5. Guard against accidental production migration
 $isProduction = $false
 $targetDbs = @()
 if ($Target -in @('all', 'admin')) { $targetDbs += $adminDatabase }
@@ -104,15 +104,15 @@ if ($Target -in @('all', 'student')) { $targetDbs += $backendStudentDatabase }
 foreach ($db in $targetDbs) {
     if ($db -match '(?i)(^|[_-])(prod|production|live)([_-]|$)') {
         $isProduction = $true
-        Write-Warning "Target database '$db' terindikasi sebagai lingkungan PRODUCTION."
+        Write-Warning "Target database '$db' looks like a PRODUCTION environment."
     }
 }
 
-# 6. Tampilkan ringkasan koneksi
+# 6. Print connection summary
 Write-Host '==================================================' -ForegroundColor Cyan
 Write-Host '          DENSO LMS DATABASE MIGRATION            ' -ForegroundColor Cyan
 Write-Host '==================================================' -ForegroundColor Cyan
-Write-Host "Mode Eksekusi : $($Action.ToUpper())" -ForegroundColor Yellow
+Write-Host "Action Mode   : $($Action.ToUpper())" -ForegroundColor Yellow
 Write-Host "Target Schema : $($Target.ToUpper())" -ForegroundColor Yellow
 
 if ($Target -in @('all', 'admin')) {
@@ -123,57 +123,56 @@ if ($Target -in @('all', 'student')) {
 }
 Write-Host '--------------------------------------------------' -ForegroundColor DarkGray
 
-# 7. Tampilkan status migrasi saat ini
-Write-Host "Memeriksa status migrasi saat ini ($Target)...`n" -ForegroundColor Cyan
+# 7. Show current migration status
+Write-Host "Checking current migration status ($Target)...`n" -ForegroundColor Cyan
 Push-Location $root
 try {
     & node $migrateScript status $Target
     if ($LASTEXITCODE -ne 0) {
-        throw "Gagal membaca status migrasi untuk target '$Target'. Periksa koneksi database dan kredensial .env."
+        throw "Failed to read migration status for target '$Target'. Check database connectivity and .env credentials."
     }
 }
 finally {
     Pop-Location
 }
 
-# Jika pengguna hanya meminta status, hentikan di sini
 if ($Action -eq 'status') {
-    Write-Host "`nPemeriksaan status selesai." -ForegroundColor Green
+    Write-Host "`nStatus check completed." -ForegroundColor Green
     return
 }
 
-# 8. Konfirmasi pengguna sebelum menjalankan migrasi up
+# 8. Confirm before applying migrations
 Write-Host ''
 if (-not $Force) {
     if ($isProduction) {
-        $confirm = Read-Host "PERINGATAN: Database production terdeteksi! Ketik 'MIGRATE PRODUCTION' untuk melanjutkan"
+        $confirm = Read-Host "WARNING: Production database detected! Type 'MIGRATE PRODUCTION' to continue"
         if ($confirm -cne 'MIGRATE PRODUCTION') {
-            throw 'Migrasi production dibatalkan oleh pengguna.'
+            throw 'Production migration cancelled.'
         }
     } else {
-        $confirm = Read-Host "Ketik 'MIGRATE' untuk menjalankan migrasi $Target (atau Enter/Ctrl+C untuk batal)"
+        $confirm = Read-Host "Type 'MIGRATE' to run $Target migrations (or Enter/Ctrl+C to cancel)"
         if ($confirm -cne 'MIGRATE') {
-            throw 'Migrasi dibatalkan oleh pengguna.'
+            throw 'Migration cancelled.'
         }
     }
 }
 
-# 9. Eksekusi migrasi up
-Write-Host "`nMenjalankan migrasi database ($Target)..." -ForegroundColor Cyan
+# 9. Run migrations
+Write-Host "`nRunning database migrations ($Target)..." -ForegroundColor Cyan
 Push-Location $root
 try {
     & node $migrateScript up $Target
     if ($LASTEXITCODE -ne 0) {
-        throw "Migrasi database untuk target '$Target' gagal. Periksa error di atas dan pastikan hak akses DDL terpenuhi."
+        throw "Database migration failed for target '$Target'. Review errors above and verify DDL privileges."
     }
 }
 finally {
     Pop-Location
 }
 
-# 10. Tampilkan status akhir setelah migrasi
+# 10. Print final status
 Write-Host "`n--------------------------------------------------" -ForegroundColor DarkGray
-Write-Host "Status akhir migrasi ($Target):" -ForegroundColor Cyan
+Write-Host "Final migration status ($Target):" -ForegroundColor Cyan
 Push-Location $root
 try {
     & node $migrateScript status $Target
@@ -183,6 +182,6 @@ finally {
 }
 
 Write-Host "`n==================================================" -ForegroundColor Green
-Write-Host " Migrasi skema database berhasil diselesaikan!    " -ForegroundColor Green
-Write-Host " Semua riwayat tersimpan di tabel schema_migrations." -ForegroundColor Green
+Write-Host " Database schema migration completed!             " -ForegroundColor Green
+Write-Host " History recorded in schema_migrations.           " -ForegroundColor Green
 Write-Host "==================================================" -ForegroundColor Green

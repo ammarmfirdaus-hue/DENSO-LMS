@@ -3,7 +3,7 @@
  * Topbar Workspace Desktop di dalam kanvas tengah (#F4F6FA).
  * Menampilkan sapaan/judul halaman di kiri, serta kolom search interaktif (dengan dropdown suggestion)
  * dan tombol notifikasi merah tetap di pojok kanan atas tanpa background kontainer.
- 
+
  * @var string $topbar_title
  * @var string $topbar_subtitle
  * @var bool $topbar_show_search
@@ -27,12 +27,12 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
 ?>
 <div class="dls-workspace-topbar hidden lg:flex <?= $wtShowSearch ? 'has-search' : 'no-search' ?>">
     <div class="min-w-0">
-        <h1 class="text-[22px] font-bold tracking-tight text-[#181824] dark:text-white leading-tight"><?= htmlspecialchars((string) $wtTitle, ENT_QUOTES, 'UTF-8') ?></h1>
+        <p class="text-[22px] font-bold tracking-tight text-[#181824] dark:text-white leading-tight"><?= htmlspecialchars((string) $wtTitle, ENT_QUOTES, 'UTF-8') ?></p>
         <p class="mt-0.5 text-[13px] text-[#64748B]"><?= htmlspecialchars((string) $wtSubtitle, ENT_QUOTES, 'UTF-8') ?></p>
     </div>
 
     <div id="dlsWorkspaceFloatingTools" class="dls-workspace-floating-tools hidden items-center gap-2.5 shrink-0" style="display:none !important;" aria-hidden="true">
-        <?php if ($wtCanReturnTeacher): ?>
+        <?php if ($wtCanReturnTeacher) : ?>
         <form method="POST" action="?route=/auth/teacher-mode" class="inline-flex">
             <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
             <button type="submit" class="inline-flex h-[42px] items-center gap-1.5 rounded-[14px] border border-red-200 bg-white px-3.5 text-[12px] font-bold text-[#d71920] shadow-sm transition hover:bg-[#fff1f2] cursor-pointer">
@@ -42,7 +42,7 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
         </form>
         <?php endif; ?>
 
-        <?php if ($wtShowSearch): ?>
+        <?php if ($wtShowSearch) : ?>
         <div class="dls-workspace-search" id="dlsTopbarSearchWrap">
             <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[19px] text-[#d71920]" aria-hidden="true">search</span>
             <input type="search"

@@ -83,7 +83,7 @@ const DEFAULT_ROLE_DEFINITIONS = {
     display_name: 'Reviewer Materi',
     description: 'Peninjau independen yang memeriksa kelayakan materi pembelajaran. Admin dapat membuka akses Portal Staff tambahan sesuai kebutuhan.',
     portal_target: 'reviewer',
-    can_access_staff_portal: false
+    can_access_staff_portal: true
   },
   student: {
     role_key: 'student',

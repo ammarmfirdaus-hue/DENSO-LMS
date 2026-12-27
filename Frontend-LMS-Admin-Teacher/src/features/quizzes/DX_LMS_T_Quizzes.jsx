@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { BookOpen, CheckCircle2, FileEdit, Trash2, Users } from 'lucide-react';
 import { api } from '../../api/client';
@@ -35,7 +35,11 @@ export default function QuizzesPage() {
   const [viewingQuizDetails, setViewingQuizDetails] = useState(null);
   const [loadingQuizDetails, setLoadingQuizDetails] = useState(false);
 
+  // Discards stale quiz-detail responses when the user clicks cards rapidly.
+  const quizDetailSeqRef = useRef(0);
+
   async function openQuizDetail(course) {
+    const seq = ++quizDetailSeqRef.current;
     setViewingQuizCourse(course);
     if (!course.quiz) {
       setViewingQuizDetails(null);
@@ -44,15 +48,18 @@ export default function QuizzesPage() {
     setLoadingQuizDetails(true);
     try {
       const res = await api(`/quizzes/${encodeURIComponent(course.course_code)}`);
+      if (seq !== quizDetailSeqRef.current) return;
       setViewingQuizDetails(res.quiz || null);
     } catch {
+      if (seq !== quizDetailSeqRef.current) return;
       setViewingQuizDetails(course.quiz);
     } finally {
-      setLoadingQuizDetails(false);
+      if (seq === quizDetailSeqRef.current) setLoadingQuizDetails(false);
     }
   }
 
-  async function load() {
+  // Fetches the course/quiz list once and re-fetches when background jobs settle.
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const result = await api('/quizzes');
@@ -64,14 +71,14 @@ export default function QuizzesPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
     window.addEventListener('dls_job_settled', load);
     return () => window.removeEventListener('dls_job_settled', load);
-  }, []);
+  }, [load]);
 
   const filtered = useMemo(
     () =>
@@ -183,12 +190,13 @@ export default function QuizzesPage() {
     if (
       editor.questions.some(
         (question) =>
+          !String(question.text || '').trim() ||
           question.options.filter((option) => option.trim()).length < 2 ||
           question.correctOption >= question.options.length ||
           !question.options[question.correctOption]?.trim()
       )
     ) {
-      const msg = 'Setiap pertanyaan perlu minimal dua opsi dan satu jawaban benar.';
+      const msg = 'Setiap pertanyaan perlu teks pertanyaan, minimal dua opsi, dan satu jawaban benar.';
       setError(msg);
       void showAlert.warning('Quiz Belum Lengkap', msg);
       return;

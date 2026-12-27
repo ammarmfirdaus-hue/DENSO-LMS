@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Grades summary and material upload tests: teacher grade listing and PNG-to-WebP submission flow.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -37,7 +38,8 @@ async function withServer(prefix, router, user, fn) {
   }
 }
 
-test('grades summary covers GET /grades for teacher/admin and /:npk/:code/materials missing/valid', async () => {
+// GET /grades and /:npk/:code/materials respond for a teacher with mocked enrollment and material rows.
+test('grades summary covers GET /grades for teacher/admin', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   studentAuth.getStudentManagementPool = () => ({
     async execute(sqlText) {
@@ -80,7 +82,8 @@ test('grades summary covers GET /grades for teacher/admin and /:npk/:code/materi
   }
 });
 
-test('material-workflow covers PNG image upload converted to WebP and published PUT validation', async () => {
+// Uploading a PNG material converts it to WebP and accepts the published submission.
+test('material-workflow covers PNG image upload converted to WebP', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   imageConverter.convertImageBufferToWebP = async () => ({ buffer: Buffer.from('RIFF\x00\x00\x00\x00WEBP'), extension: '.webp' });
   pool.request = () => ({

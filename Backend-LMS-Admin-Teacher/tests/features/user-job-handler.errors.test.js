@@ -1,3 +1,5 @@
+// Integration tests for server error paths (CORS, certificates, forum, quizzes) and user job handler FK fallbacks.
+
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -49,7 +51,8 @@ function signToken(payload) {
   })}`;
 }
 
-test('server gzip, CORS, malformed URLs, certificates, forum, and quizzes error paths are enforced', async () => {
+// Disallowed CORS origins, oversized URLs, invalid certificate uploads, locked forum threads, and quiz conflicts all return proper errors.
+test('server gzip, CORS, and edge cases', async () => {
   const admin = signToken({
     sub: '100001', role: 'admin', name: 'Admin LMS',
     permissions: ['forum.view', 'forum.moderate', 'forum.participate', 'quizzes.view', 'quizzes.manage', 'courses.view']
@@ -147,7 +150,8 @@ test('server gzip, CORS, malformed URLs, certificates, forum, and quizzes error 
   }
 });
 
-test('user-job-handler covers FK 547 fallback, student history fallback, and employee create upsert', async () => {
+// Student deletes fall back to deactivation on history; last admin is protected; new student and employee upserts succeed.
+test('user-job-handler covers FK 547 fallback and edge cases', async () => {
   const handlers = {};
   registerUserJobHandler((type, fn) => { handlers[type] = fn; });
   const runUser = handlers.users;

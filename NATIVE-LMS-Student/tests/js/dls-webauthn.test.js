@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Unit tests for the DLSWebAuthn helper covering support checks, JSON requests, registration, and login verification.
 describe('dls-webauthn flows', () => {
   beforeEach(() => {
     jest.resetModules();
@@ -12,7 +13,8 @@ describe('dls-webauthn flows', () => {
     global.fetch = jest.fn();
   });
 
-  test('isSupported reflects browser WebAuthn and navigator.credentials availability', () => {
+  // Verifies browser capability detection requires both PublicKeyCredential and navigator.credentials.
+  test('isSupported reflects browser WebAuthn and navigator.credentials', () => {
     require('../../public/assets/js/dls-webauthn.js');
     expect(window.DLSWebAuthn.isSupported()).toBe(false);
 
@@ -26,7 +28,8 @@ describe('dls-webauthn flows', () => {
     expect(window.DLSWebAuthn.isSupported()).toBe(true);
   });
 
-  test('postJson parses JSON body and surfaces non-ok responses without throwing', async () => {
+  // Verifies JSON POST requests return structured status and handle non-OK or malformed responses gracefully.
+  test('postJson parses JSON body and surfaces non-ok responses without', async () => {
     require('../../public/assets/js/dls-webauthn.js');
     global.fetch.mockResolvedValueOnce({
       ok: false,
@@ -47,7 +50,8 @@ describe('dls-webauthn flows', () => {
     expect(res500).toEqual({ status: 500, ok: false, data: {} });
   });
 
-  test('registerFingerprint completes end-to-end attestation and handles cancellation', async () => {
+  // Verifies credential creation submits attestation data and rejects when the user cancels.
+  test('registerFingerprint completes end-to-end attestation and handles', async () => {
     window.PublicKeyCredential = function PublicKeyCredential() {};
     const createMock = jest.fn();
     Object.defineProperty(global.navigator, 'credentials', {
@@ -101,7 +105,8 @@ describe('dls-webauthn flows', () => {
     );
   });
 
-  test('verifyFingerprintLogin sends signed assertion and reports failed biometric verification', async () => {
+  // Verifies assertion signing succeeds and reports sensor cancellation errors to the verification endpoint.
+  test('verifyFingerprintLogin sends signed assertion and reports failed', async () => {
     window.PublicKeyCredential = function PublicKeyCredential() {};
     const getMock = jest.fn();
     Object.defineProperty(global.navigator, 'credentials', {

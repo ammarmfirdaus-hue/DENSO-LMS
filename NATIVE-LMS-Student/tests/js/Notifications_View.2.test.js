@@ -1,3 +1,4 @@
+// Tests for notifications view rendering/filtering/pagination and student user guide tour initialization.
 import { jest, test } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -24,7 +25,8 @@ function setupDom(html, url = 'http://127.0.0.1:8082/?route=/student/notifikasi'
   return win;
 }
 
-test('DX_LMS_M_Notifications_Client filters, paginates, expands, and marks notifications read', async () => {
+// Verifies notification card rendering, keyword search filtering, pagination, toggle-all, and mark-all-read calls.
+test('DX_LMS_M_Notifications_Client filters, paginates, and edge cases', async () => {
   const origFetch = globalThis.dlsFetch;
   const origEventSource = globalThis.EventSource;
   const sampleNotifs = Array.from({ length: 18 }, (_, i) => ({
@@ -99,7 +101,8 @@ test('DX_LMS_M_Notifications_Client filters, paginates, expands, and marks notif
   globalThis.EventSource = origEventSource;
 });
 
-test('DX_LMS_M_Student_User_Guide builds section tour steps and renders floating bubble interactions', () => {
+// Verifies student user guide tour registration and floating guide button interaction on DOMContentLoaded.
+test('DX_LMS_M_Student_User_Guide builds section tour steps and renders', () => {
   const win = setupDom(`<!doctype html><html><body>
     <header>
       <div id="guide-placeholder"></div>

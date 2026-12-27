@@ -1,6 +1,7 @@
 import StatusBadge from '../../components/StatusBadge';
+import UserAvatar from '../../components/UserAvatar';
 
-export function AuthorAvatar({ name, role, size = 'md' }) {
+export function AuthorAvatar({ name, role, size = 'md', avatar = null }) {
   const tone =
     role === 'admin'
       ? 'bg-red-50 text-primary border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/60'
@@ -11,6 +12,19 @@ export function AuthorAvatar({ name, role, size = 'md' }) {
           : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#dedede] dark:border-[#3f3f3f]';
 
   const sizeClass = size === 'sm' ? 'size-7 text-xs' : 'size-9 text-sm';
+
+  if (String(avatar || '').trim()) {
+    return (
+      <UserAvatar
+        name={name}
+        avatarPath={avatar}
+        sizeClass={size === 'sm' ? 'size-7' : 'size-9'}
+        roundedClass="rounded-full"
+        textClass={size === 'sm' ? 'text-xs font-bold' : 'text-sm font-bold'}
+        fallbackClass={`${tone} border`}
+      />
+    );
+  }
 
   return (
     <span

@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for the edit profile modal, forum client SSE/view flows, and mobile table scroll hint behavior.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -33,7 +34,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Edit_Profile_Modal handles tabs, department->position filtering, theme switch, validation, and AJAX submit', async () => {
+// Verifies edit profile modal tabs, theme toggle, department filtering, validation errors, and AJAX submission.
+test('DX_LMS_M_Edit_Profile_Modal handles tabs and edge cases', async () => {
   document.body.innerHTML = `
     <div id="dlsEditProfileModal" data-open="false">
       <button type="button" id="dlsEpCloseBtn">X</button>
@@ -107,7 +109,8 @@ test('DX_LMS_M_Edit_Profile_Modal handles tabs, department->position filtering, 
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 });
 
-test('DX_LMS_M_Forum_Client handles category/thread/new views, likes, SSE reconnect, and locked state', async () => {
+// Verifies forum client category/new views, like requests, SSE error reconnection limits, and character counters.
+test('DX_LMS_M_Forum_Client handles category/thread/new views, likes', async () => {
   window.DLS_FORUM_API_BASE = 'http://127.0.0.1:3001/api';
   window.DLS = { error: jest.fn(), success: jest.fn(async () => {}), toast: jest.fn() };
   const makeEl = (tag, cls, txt) => {
@@ -194,7 +197,8 @@ test('DX_LMS_M_Forum_Client handles category/thread/new views, likes, SSE reconn
   assert.equal(document.querySelector('[data-title-counter]').textContent, '10 / 200');
 });
 
-test('DX_LMS_M_Table_Scroll_Hint animates scrollable wrap and cancels cleanly on user interaction', () => {
+// Verifies scrollable table hint setup and cancellation on user touch, scroll, or window resize.
+test('DX_LMS_M_Table_Scroll_Hint animates scrollable wrap and cancels', () => {
   window.matchMedia = jest.fn(() => ({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() }));
   jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
     cb(16);

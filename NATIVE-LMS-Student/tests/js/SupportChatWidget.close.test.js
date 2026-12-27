@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for support chat widget close confirmation, Escape/outside-click dismissal, and 6-hour cache expiry.
 const helpersPath = '../../public/assets/js/DX_LMS_M_Support_Chat_Helpers.js';
 const widgetPath = '../../public/assets/js/DX_LMS_M_Support_Chat_Widget.js';
 
@@ -43,7 +44,8 @@ describe('DX_LMS_M_Support_Chat_Widget close, topics, and expiry timers', () => 
     jest.useRealTimers();
   });
 
-  test('closes immediately when empty, confirms reset when messages exist, and handles Escape/outside click', async () => {
+  // Verifies immediate close on empty chat, Escape/outside/minimize dismissal, and confirmation reset when drafts or errors exist.
+  test('closes immediately when empty and edge cases', async () => {
     buildWidgetDom('http://127.0.0.1:3001/api/v1');
     const confirmMock = jest.fn((onYes) => onYes());
 
@@ -105,7 +107,8 @@ describe('DX_LMS_M_Support_Chat_Widget close, topics, and expiry timers', () => 
     expect(chatBox.style.display).toBe('none');
   });
 
-  test('expires stale 6-hour chat cache on periodic timer tick and handles offline send catch', async () => {
+  // Verifies 15s interval clears expired 6-hour cache and offline send failures render a disconnect notice.
+  test('expires stale 6-hour chat cache on periodic timer tick and handles', async () => {
     buildWidgetDom('http://127.0.0.1:3001/api/v1');
     const staleAt = Date.now() - (6 * 60 * 60 * 1000 + 2000);
     localStorage.setItem(

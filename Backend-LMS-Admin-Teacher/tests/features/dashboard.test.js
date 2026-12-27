@@ -123,7 +123,8 @@ afterAll(async () => {
 });
 beforeEach(() => { jest.clearAllMocks(); });
 
-test('grades/release grades post_test & module quiz attempts with questionResults + bulk-release', async () => {
+// Verifies grades/release grades post_test & module quiz attempts.
+test('grades/release grades post_test & module quiz attempts', async () => {
   mockReq.query.mockResolvedValue({ recordset: [{ course_id: 10, course_code: 'DX-01', title: 'LOTO' }] });
   mockStudentPool.execute.mockImplementation(async (sqlStr) => {
     if (sqlStr.includes('WHERE a.attempt_id = ?')) {
@@ -168,7 +169,8 @@ test('grades/release grades post_test & module quiz attempts with questionResult
   expect(rBulk.status).toBe(200);
 });
 
-test('dashboard summary/activity/SSE and courses queries list/sessions/detail/participants cover analytics & telemetry paths', async () => {
+// Verifies dashboard summary/activity/SSE and courses queries.
+test('dashboard summary/activity/SSE and courses queries', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('SELECT course_id, course_code, title FROM dbo.courses WHERE course_id')) {
       return { recordset: [{ course_id: 1, course_code: 'DX-01', title: 'LOTO' }] };

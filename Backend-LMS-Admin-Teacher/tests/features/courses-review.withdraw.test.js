@@ -78,7 +78,8 @@ async function withReviewApp(fn) {
 }
 
 describe('courses/review routes', () => {
-  test('withdraws pending_review, pending_admin, published, and draft courses cleanly', async () => {
+  // Withdraws pending_review, pending_admin, and edge cases.
+  test('withdraws pending_review, pending_admin, and edge cases', async () => {
     const origReq = pool.request;
     const origStuPool = studentAuth.getStudentManagementPool;
     const origSync = studentSync.syncStudentNow;
@@ -179,7 +180,8 @@ describe('courses/review routes', () => {
     }
   });
 
-  test('covers verify-reviewer-email, request-revision, publish guards, review-decision, and review-overview', async () => {
+  // covers verify-reviewer-email, request-revision, and edge cases.
+  test('covers verify-reviewer-email, request-revision, and edge cases', async () => {
     const origReq = pool.request;
     const origValidate = reviewMail.validateEmailDeliverability;
     const origSync = studentSync.syncStudentNow;

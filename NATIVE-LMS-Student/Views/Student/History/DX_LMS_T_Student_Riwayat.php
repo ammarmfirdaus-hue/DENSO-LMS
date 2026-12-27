@@ -4,7 +4,7 @@
  *
  * Menyajikan rekam jejak pelatihan yang telah diselesaikan oleh siswa
  * beserta pencapaian nilainya.
- 
+
  * @var mixed $stats
  * @var mixed $completedCourses
  * @var mixed $certificates
@@ -95,7 +95,7 @@ $active_tab = 'riwayat'; ?>
                 </label>
             </div>
         </section>
-        <?php if (!empty($quickResumeCourse)): ?>
+        <?php if (!empty($quickResumeCourse)) : ?>
         <!-- Lanjutkan Aktivitas -->
         <section class="px-container-margin mb-6 space-y-2.5">
             <div class="flex items-center justify-between">
@@ -124,7 +124,7 @@ $active_tab = 'riwayat'; ?>
 
         <!-- Course List Skeleton (Header & Stats Card tetap tampil) -->
         <section id="dlsRiwayatCardsSkeleton" data-dls-content-skeleton aria-hidden="true" class="px-container-margin grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-2">
-            <?php for ($sk = 0; $sk < 3; $sk++): ?>
+            <?php for ($sk = 0; $sk < 3; $sk++) : ?>
             <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
                 <div class="dls-skel-box h-36 w-full rounded-none"></div>
                 <div class="space-y-3 p-4">
@@ -140,17 +140,17 @@ $active_tab = 'riwayat'; ?>
         <section id="course-results" data-dls-content-target class="px-container-margin grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[18px] pt-2">
             <?php
             $card_context = 'riwayat';
-            foreach ($completedCourses as $c):
+            foreach ($completedCourses as $c) :
                 include APP_ROOT . '/includes/components/DX_LMS_M_Course_Card.php';
             endforeach;
             ?>
-            <?php if (empty($completedCourses)): ?>
+            <?php if (empty($completedCourses)) : ?>
             <div class="col-span-full flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-6 py-12 text-center">
                 <span class="material-symbols-outlined mb-3 block text-[40px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">history_edu</span>
                 <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Belum ada riwayat course selesai.</p>
                 <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Course yang telah Anda selesaikan akan tampil di sini.</p>
             </div>
-            <?php else: ?>
+            <?php else : ?>
             <div id="riwayatFilterEmpty" class="hidden col-span-full [&:not(.hidden)]:flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-6 py-12 text-center">
                 <span class="material-symbols-outlined mb-3 block text-[40px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">search_off</span>
                 <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Tidak ada riwayat course yang cocok dengan kriteria pencarian.</p>
@@ -183,13 +183,13 @@ $active_tab = 'riwayat'; ?>
                 </span>
             </div>
 
-            <?php if (!empty($certificates)): ?>
+            <?php if (!empty($certificates)) : ?>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <?php foreach ($certificates as $cert):
+                <?php foreach ($certificates as $cert) :
                     include APP_ROOT . '/includes/components/DX_LMS_M_Certificate_Card.php';
                 endforeach; ?>
             </div>
-            <?php else: ?>
+            <?php else : ?>
             <div class="rounded-xl border border-dashed border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] p-8 text-center">
                 <span class="mx-auto grid size-12 place-items-center rounded-xl bg-[#f8f7f5] dark:bg-[#242424] text-[#666d75] dark:text-[#8f8f8f]">
                     <span class="material-symbols-outlined text-[26px]" aria-hidden="true">workspace_premium</span>

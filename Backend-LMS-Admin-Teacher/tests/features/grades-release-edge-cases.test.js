@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Grade release edge cases: empty selection, missing course/DB, attempt 404s, and user mutation guards.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -60,7 +61,8 @@ function restoreAll() {
   for (const m of MODS) delete require.cache[require.resolve(m)];
 }
 
-test('grades release covers selected empty 400, 404 course, 503 no db, attemptId no rows, single attempt patch & batch release-attempts branches', async () => {
+// Covers /release 400/404/503 branches, single-attempt PATCH, and bulk-release missing/invalid-weight cases.
+test('grades release covers selected empty 400 and edge cases', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   let poolCourses = [];
   let stuMode = 'none';
@@ -128,7 +130,8 @@ test('grades release covers selected empty 400, 404 course, 503 no db, attemptId
   }
 });
 
-test('users mutations covers sendEmail guards, promotion conflict, reviewer pending work, FK 547 & avatar scope', async () => {
+// Users mutations: sendEmail guards, promotion conflicts, reviewer pending work, FK 547, and teacher scope checks.
+test('users mutations covers sendEmail guards and edge cases', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   accountMail.sendAccountCredentials = async () => ({ sent: true });
   studentAuth.getStudentManagementPool = () => ({ async execute() { return [[{ student_id: 1 }]]; } });

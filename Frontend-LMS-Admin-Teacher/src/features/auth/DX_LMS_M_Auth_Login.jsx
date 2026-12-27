@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import showAlert from '../../utils/alert';
 import { LangSwitcher } from '../../utils/i18n';
 
 // Portal login screen with remembered NPK persistence and password visibility toggle.
@@ -18,11 +17,31 @@ export default function LoginPage({ onLogin }) {
 
   useEffect(() => {
     document.title = 'Login - Learning Management System';
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) {
+      canonical.setAttribute('href', `${window.location.origin}/login`);
+    }
   }, []);
+
+  // Validates credentials client-side before hitting the API; shows the first error inline.
+  function validateCredentials(npkValue, passwordValue) {
+    const npk = npkValue.trim();
+    if (!npk) return 'NPK atau email wajib diisi.';
+    if (npk.length > 100) return 'NPK atau email maksimal 100 karakter.';
+    if (!/^[a-zA-Z0-9._@+\-]+$/.test(npk)) return 'NPK atau email hanya boleh berisi huruf, angka, dan karakter . _ @ + -';
+    if (!passwordValue) return 'Kata sandi wajib diisi.';
+    if (passwordValue.length > 128) return 'Kata sandi maksimal 128 karakter.';
+    return '';
+  }
 
   // Persists NPK in localStorage when "remember me" is checked before delegating auth to parent.
   async function submit(event) {
     event.preventDefault();
+    const validationError = validateCredentials(npk, password);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
     setError('');
     setBusy(true);
     try {
@@ -37,7 +56,7 @@ export default function LoginPage({ onLogin }) {
     } catch (loginError) {
       const msg = loginError.message || 'NPK/email atau kata sandi salah. Silakan periksa kembali kredensial Anda.';
       setError(msg);
-      void showAlert.error('Gagal Masuk', msg);
+      void import('../../utils/alert').then((m) => m.default.error('Gagal Masuk', msg));
     } finally {
       setBusy(false);
     }
@@ -45,10 +64,10 @@ export default function LoginPage({ onLogin }) {
 
   function handleContactAdmin(e) {
     e.preventDefault();
-    void showAlert.info(
+    void import('../../utils/alert').then((m) => m.default.info(
       'Bantuan Akses LMS',
       'Pembuatan akun dan hak akses dikelola terpusat oleh Admin LMS DENSO. Hubungi tim LMS untuk bantuan aktivasi.'
-    );
+    ));
   }
 
   return (
@@ -86,9 +105,9 @@ export default function LoginPage({ onLogin }) {
                 className="size-16 shrink-0 object-contain"
               />
               {/* Title */}
-              <h2 className="font-sans text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-tight">
+              <p className="font-sans text-2xl lg:text-[28px] font-bold text-white tracking-tight leading-tight">
                 Learning Management System
-              </h2>
+              </p>
             </div>
 
             {/* Description (Justified) */}
@@ -192,7 +211,7 @@ export default function LoginPage({ onLogin }) {
         {/* Login Form */}
         <form className="w-full max-w-sm space-y-4" onSubmit={submit}>
           {error && (
-            <div className="flex items-center gap-[12px] rounded-[12px] bg-[#FEE2E2] dark:bg-red-950/40 p-[12px] text-[#EF4444] dark:text-red-400 border border-red-200 dark:border-red-900/50">
+            <div role="alert" className="flex items-center gap-[12px] rounded-[12px] bg-[#FEE2E2] dark:bg-red-950/40 p-[12px] text-[#EF4444] dark:text-red-400 border border-red-200 dark:border-red-900/50">
               <span className="material-symbol shrink-0 text-[20px]">error</span>
               <span className="text-[13px] font-medium leading-[18px]">{error}</span>
             </div>
@@ -211,6 +230,7 @@ export default function LoginPage({ onLogin }) {
                 id="login-npk"
                 type="text"
                 required
+                maxLength="100"
                 autoComplete="username"
                 value={npk}
                 onChange={event => setNpk(event.target.value)}
@@ -233,6 +253,7 @@ export default function LoginPage({ onLogin }) {
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 required
+                maxLength="128"
                 autoComplete="current-password"
                 value={password}
                 onChange={event => setPassword(event.target.value)}

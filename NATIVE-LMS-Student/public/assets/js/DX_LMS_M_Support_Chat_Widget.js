@@ -379,7 +379,7 @@
 
     if (minimizeBtn) {
       minimizeBtn.addEventListener('click', function () {
-        // Perkecil: sembunyikan jendela, tetap simpan draf, riwayat tampilan, & koneksi realtime.
+        // Minimize: hide the window while keeping draft, view history, and realtime connection.
         setOpenState(false);
       });
     }

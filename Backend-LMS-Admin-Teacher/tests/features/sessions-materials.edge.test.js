@@ -40,7 +40,8 @@ async function withCoursesApp(fn) {
 }
 
 describe('courses/sessions-materials edge validation and lock guards', () => {
-  test('validates material upload inputs, reorder locks/rollback, and PUT/DELETE material guards', async () => {
+  // validates material upload inputs and edge cases.
+  test('validates material upload inputs and edge cases', async () => {
     const origReq = pool.request;
     const origTxBegin = sql.Transaction.prototype.begin;
     const origTxCommit = sql.Transaction.prototype.commit;

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 return [
@@ -304,4 +305,3 @@ return [
         ['400015', 'DX-6SIG-009', 'approved', 'Pengembangan kompetensi internal HRD terkait pemecahan masalah berbasis data.'],
     ],
 ];
-

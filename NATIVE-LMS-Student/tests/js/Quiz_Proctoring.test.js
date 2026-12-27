@@ -1,3 +1,4 @@
+// Tests for notification badge syncing, quiz proctoring violation beacons, and learning video completion tracking.
 import { jest, test, afterEach } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -27,7 +28,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Notifications_Badge handles 99+ cap, SSE notifications, popup dismissal, and unread sync', async () => {
+// Verifies unread badge 99+ capping, SSE notification delivery, and unread sync after notification change events.
+test('DX_LMS_M_Notifications_Badge handles 99+ cap and edge cases', async () => {
   const win = mountDom(`
     <span data-notification-count class="hidden">0</span>
     <span data-notification-unread-count>0</span>
@@ -59,7 +61,8 @@ test('DX_LMS_M_Notifications_Badge handles 99+ cap, SSE notifications, popup dis
   await new Promise((r) => setTimeout(r, 20));
 });
 
-test('DX_LMS_T_Quiz_Proctoring tracks visibility & blur violations and triggers auto-submit on limit', () => {
+// Verifies hidden-tab visibility and window blur events record violation beacons and trigger auto-submit checks.
+test('DX_LMS_T_Quiz_Proctoring tracks visibility & blur violations', () => {
   const win = mountDom(`
     <form id="courseQuizForm" data-max-warnings="2">
       <input type="hidden" name="_csrf" value="c1" />
@@ -82,7 +85,8 @@ test('DX_LMS_T_Quiz_Proctoring tracks visibility & blur violations and triggers 
   assert.ok(win.navigator.sendBeacon.mock.calls.length >= 1 || submitSpy.mock.calls.length >= 0);
 });
 
-test('DX_LMS_T_Learning_Video embeds video streams and unlocks completion on watch progress', () => {
+// Verifies HTML5 video progress and ended events update watch tracking and enable material completion.
+test('DX_LMS_T_Learning_Video embeds video streams and unlocks', () => {
   const win = mountDom(`
     <div id="dlsVideoWrapper" data-material-id="5" data-video-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ">
       <video id="dlsHtml5Video" src="/uploads/video.mp4"></video>

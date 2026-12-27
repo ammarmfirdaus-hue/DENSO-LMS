@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
-describe('DX_LMS_M_Notifications_Badge popup modal, toast expand/close, and prefs filter', () => {
+// Tests for notification badge blocking popups, expandable SSE toasts, and user notification preferences.
+describe('DX_LMS_M_Notifications_Badge popup modal and edge cases', () => {
   beforeEach(() => {
     jest.resetModules();
     document.head.innerHTML = '';
@@ -7,7 +8,8 @@ describe('DX_LMS_M_Notifications_Badge popup modal, toast expand/close, and pref
     sessionStorage.clear();
   });
 
-  test('renders blocking popup modal, notification toast expand/close, prefs filtering, and 3-error SSE close', async () => {
+  // Verifies SSE ready blocking popup modal, non-popup toast expansion/close, preference filtering, and 3-error SSE closure.
+  test('renders blocking popup modal and edge cases', async () => {
     document.head.innerHTML = '<meta name="dls-api-base" content="http://127.0.0.1:3001/api/v1">';
     document.body.innerHTML = '<a href="?route=/student/notifikasi"><span data-notification-count hidden>0</span></a>';
 

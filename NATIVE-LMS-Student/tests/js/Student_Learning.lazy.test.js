@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+// Tests for lazy image loading/caching, edit profile modal tabs/validation/submission, and learning reading timer.
 describe('lazy-images, edit-profile-modal, and learning timer', () => {
   beforeEach(() => {
     jest.resetModules();
@@ -8,7 +9,8 @@ describe('lazy-images, edit-profile-modal, and learning timer', () => {
     global.fetch = jest.fn();
   });
 
-  test('DX_LMS_M_Lazy_Images observes and loads images, caches session URLs, and handles fallback on error', () => {
+  // Verifies IntersectionObserver image loading, session URL cache reuse, and error fallback element display.
+  test('DX_LMS_M_Lazy_Images observes and loads images and edge cases', () => {
     jest.useFakeTimers();
     let ioCallback;
     global.IntersectionObserver = class {
@@ -52,7 +54,8 @@ describe('lazy-images, edit-profile-modal, and learning timer', () => {
     expect(img3.getAttribute('src')).toBe('/uploads/cover1.jpg');
   });
 
-  test('DX_LMS_M_Edit_Profile_Modal handles tabs, theme toggle, position filter, validation, and form submit', async () => {
+  // Verifies modal tab switching, dark theme toggle, department-filtered positions, validation error display, and AJAX submission.
+  test('DX_LMS_M_Edit_Profile_Modal handles tabs and edge cases', async () => {
     document.body.innerHTML = `
       <div id="dlsEditProfileModal" data-open="false">
         <button data-ep-tab="profile">Profile</button>
@@ -123,7 +126,8 @@ describe('lazy-images, edit-profile-modal, and learning timer', () => {
     expect(document.getElementById('dlsEditProfileModal').getAttribute('data-open')).toBe('false');
   });
 
-  test('DX_LMS_T_Student_Learning runs active reading timer and eval gate confirmation', () => {
+  // Verifies completed toast notification, active reading countdown advancement, and evaluation start confirmation modal.
+  test('DX_LMS_T_Student_Learning runs active reading timer and eval gate', () => {
     jest.useFakeTimers();
     document.body.innerHTML = `
       <div id="learningProgressSummary"></div>

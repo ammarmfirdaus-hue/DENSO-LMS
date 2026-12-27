@@ -1,3 +1,4 @@
+// Tests for student user guide tours, quiz runner stepping/submission, learning curriculum timer, and support chat helpers.
 import { jest, test, afterEach } from '@jest/globals';
 import assert from 'node:assert/strict';
 
@@ -29,7 +30,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('DX_LMS_M_Student_User_Guide opens tour menu, inspects sections, and runs Driver.js steps across routes', () => {
+// Verifies clicking the guide trigger opens the tour menu and starts a Driver.js tour for the active route.
+test('DX_LMS_M_Student_User_Guide opens tour menu and edge cases', () => {
   const win = mountDom(`
     <header>
       <button id="tour-student-guide-btn">?</button>
@@ -56,7 +58,8 @@ test('DX_LMS_M_Student_User_Guide opens tour menu, inspects sections, and runs D
   assert.ok(win.document.getElementById('tour-student-guide-btn'));
 });
 
-test('DX_LMS_T_Quiz_Runner steps through questions, clears answers, warns incomplete, and confirms submission', async () => {
+// Verifies prev/next step indicators, incomplete submission warnings, and per-question answer clearing.
+test('DX_LMS_T_Quiz_Runner steps through questions and edge cases', async () => {
   const win = mountDom(`
     <div id="ebTopbar"></div>
     <script id="dlsQuizConfig" type="application/json">{"draftKey":"dls_q_1","evalLabel":"Post Test"}</script>
@@ -110,7 +113,8 @@ test('DX_LMS_T_Quiz_Runner steps through questions, clears answers, warns incomp
   assert.equal(radio.checked, false);
 });
 
-test('DX_LMS_T_Student_Learning manages curriculum search, drawer toggle, and reading countdown timer', () => {
+// Verifies curriculum drawer opening/filtering and reading countdown completion unlocking the mark-complete button.
+test('DX_LMS_T_Student_Learning manages curriculum search and edge cases', () => {
   jest.useFakeTimers();
   const win = mountDom(`
     <script id="dlsLearningConfig" type="application/json">{"needsTimerGate":true,"requiredSeconds":3,"initialReadingSeconds":0,"csrfToken":"c1","coursePublicId":"pub1","materialId":9}</script>
@@ -145,7 +149,8 @@ test('DX_LMS_T_Student_Learning manages curriculum search, drawer toggle, and re
   assert.equal(win.document.getElementById('markCompleteBtn').disabled, false);
 });
 
-test('DX_LMS_M_Support_Chat_Helpers caches, positions chatbox across desktop and mobile, and creates rows', () => {
+// Verifies support chat localStorage caching, viewport-aware box positioning, and message row DOM creation.
+test('DX_LMS_M_Support_Chat_Helpers caches and edge cases', () => {
   const win = mountDom(`<button id="toggle"></button><div id="box"></div>`);
   win.HTMLElement.prototype.getBoundingClientRect = () => ({ left: 500, right: 544, top: 600, width: 44, height: 44 });
 

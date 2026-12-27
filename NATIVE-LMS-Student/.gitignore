@@ -5,7 +5,9 @@
 vendor/
 node_modules/
 .phpunit.cache/
+.phpunit.result.cache
 coverage/
+coverage-clover.xml
 *.log
 error_log
 uploads/

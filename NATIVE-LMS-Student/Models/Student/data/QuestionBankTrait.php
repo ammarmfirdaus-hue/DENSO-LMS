@@ -1,4 +1,5 @@
 <?php
+
 // Offline question bank fixtures for demo assessment rendering.
 trait StudentQuestionBankTrait
 {
@@ -51,4 +52,3 @@ trait StudentQuestionBankTrait
         return $bank;
     }
 }
-

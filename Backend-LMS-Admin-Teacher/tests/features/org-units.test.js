@@ -19,7 +19,8 @@ function startTestServer() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-test('org-units routes list, create, update, and delete departments, plants, and positions', async () => {
+// Verifies org-units routes list, create, and edge cases.
+test('org-units routes list, create, and edge cases', async () => {
   const adminToken = issueToken({ sub: '100001', role: 'admin', name: 'Admin' }, '1h');
   const headers = {
     Authorization: `Bearer ${adminToken}`,

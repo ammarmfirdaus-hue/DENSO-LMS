@@ -1,4 +1,5 @@
-const { test, afterAll, beforeAll } = require('@jest/globals');
+// Material workflow route tests: submission lifecycle, review, publish, and published CRUD with mocked DB.
+const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
@@ -42,7 +43,8 @@ async function withServer(user, fn) {
   }
 }
 
-test('material-workflow submission, review, publish, and published CRUD routes execute all states cleanly', async () => {
+// Full workflow: submissions validate content, admin reject/update, send-review (503 on mail failure), reviewer decision, publish, delete, and 404/409 on missing items.
+test('material-workflow submission, review, and edge cases', async () => {
   const origReq = pool.request;
   const origTx = sql.Transaction;
   const origSqlReq = sql.Request;

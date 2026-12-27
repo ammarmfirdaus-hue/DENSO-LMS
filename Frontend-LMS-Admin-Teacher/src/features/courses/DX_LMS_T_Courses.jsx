@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
-import { BookOpen, Download, FileCheck2, Layers, Plus, ShieldCheck } from 'lucide-react';
+import { BookOpen, Download, FileCheck2, Layers, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
@@ -28,7 +28,9 @@ export default function CoursesPage() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [selectedCourses, setSelectedCourses] = useState(() => new Set());
   const [courseSearch, setCourseSearch] = useState('');
+  const deferredCourseSearch = useDeferredValue(courseSearch);
   const [, setSearchParams] = useSearchParams();
   const [category, setCategory] = useQueryParamState('category', 'all');
   const [reviewStatusFilter, setReviewStatusFilter] = useQueryParamState('reviewStatus', 'all');
@@ -59,10 +61,10 @@ export default function CoursesPage() {
           reviewMatch &&
           `${course.course_code} ${course.title} ${course.description || ''} ${course.assigned_trainer_name || ''} ${course.reviewer_name || ''}`
             .toLowerCase()
-            .includes(courseSearch.trim().toLowerCase())
+            .includes(deferredCourseSearch.trim().toLowerCase())
         );
       }),
-    [courses, category, reviewStatusFilter, courseSearch]
+    [courses, category, reviewStatusFilter, deferredCourseSearch]
   );
 
   const coursePage = usePagination(filteredCourses, 9);
@@ -96,6 +98,72 @@ export default function CoursesPage() {
   }
 
   useEffect(() => { void load(); }, []);
+
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener('dls_job_settled', refresh);
+    return () => window.removeEventListener('dls_job_settled', refresh);
+  }, []);
+
+  const selectedFilteredCourses = useMemo(
+    () => filteredCourses.filter((c) => selectedCourses.has(String(c.course_id))),
+    [filteredCourses, selectedCourses]
+  );
+
+  function toggleCourseSelect(courseId) {
+    const key = String(courseId);
+    setSelectedCourses((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function toggleSelectAllFiltered() {
+    setSelectedCourses((prev) => {
+      const next = new Set(prev);
+      const allSelected = filteredCourses.length > 0 && filteredCourses.every((c) => next.has(String(c.course_id)));
+      filteredCourses.forEach((c) => (allSelected ? next.delete(String(c.course_id)) : next.add(String(c.course_id))));
+      return next;
+    });
+  }
+
+  async function deleteSelectedCourses() {
+    if (!isAdmin || !selectedFilteredCourses.length) return;
+    const count = selectedFilteredCourses.length;
+    const confirmed = await showAlert.confirm({
+      title: `Hapus ${count} Course Permanen?`,
+      text: `${count} course terpilih beserta seluruh sesi, materi, quiz, forum, dan progres terkait akan diproses dalam antrean hapus di latar belakang.`,
+      confirmText: `Proses ${count} Course`,
+      cancelText: 'Batal',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await api('/jobs/records/delete', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: selectedFilteredCourses.map((c) => ({
+            kind: 'course',
+            courseId: c.course_id,
+            courseCode: c.course_code,
+            label: `${c.title} (${c.course_code})`,
+          })),
+        }),
+      });
+      setSelectedCourses(new Set());
+      void showAlert.success(
+        'Penghapusan Masuk Antrean',
+        `Antrean #${result?.jobId || '-'} memproses penghapusan ${result?.total || count} course secara bertahap dan real-time.`
+      );
+    } catch (e) {
+      setError(e.message);
+      void showAlert.error('Gagal Membuat Antrean Hapus', e.message);
+    } finally { setBusy(false); }
+  }
 
   async function assignTrainer(course) {
     setBusy(true); setError('');
@@ -181,7 +249,27 @@ export default function CoursesPage() {
             <h2 className="text-lg font-bold text-on-surface">Katalog Course</h2>
             <p className="text-xs text-muted">Menampilkan {filteredCourses.length} dari {courses.length} course yang tersedia.</p>
           </div>
+          {isAdmin && filteredCourses.length > 0 && (
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              disabled={busy}
+              onClick={toggleSelectAllFiltered}
+              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary disabled:opacity-50 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
+            >
+              {selectedFilteredCourses.length === filteredCourses.length && filteredCourses.length > 0 ? 'Batal Pilih Semua' : `Pilih Semua (${filteredCourses.length})`}
+            </button>
+          )}
         </div>
+
+        {isAdmin && selectedFilteredCourses.length > 0 && (
+          <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/90 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-red-900/70 dark:bg-red-950/35">
+            <p className="text-sm font-medium text-red-900 dark:text-red-200">{selectedFilteredCourses.length} course dipilih untuk dihapus lewat antrean.</p>
+            <Button type="button" variant="danger" size="sm" icon={<Trash2 className="size-4" />} disabled={busy} onClick={deleteSelectedCourses} className="w-full sm:w-auto">
+              Hapus Terpilih ({selectedFilteredCourses.length})
+            </Button>
+          </div>
+        )}
 
         <div className="flex w-full items-center gap-1.5 overflow-x-auto pb-1 hide-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
           {[
@@ -250,6 +338,8 @@ export default function CoursesPage() {
                 canAssignTrainer={canAssignTrainer}
                 isAdmin={isAdmin}
                 busy={busy}
+                selected={selectedCourses.has(String(course.course_id))}
+                onToggleSelect={toggleCourseSelect}
                 onAssignTrainer={assignTrainer}
                 onDeleteCourse={deleteCourse}
               />

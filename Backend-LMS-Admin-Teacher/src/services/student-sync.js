@@ -183,7 +183,7 @@ async function startStudentSync() {
   // In local development, MySQL installations sometimes use a dedicated
   // passwordless account. Production rejects this in config/env.js.
   studentPool = mysql.createPool({ host: env.STUDENT_DB_HOST, port: env.STUDENT_DB_PORT, database: env.STUDENT_DB_NAME,
-    user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD, connectionLimit: 4, charset: 'utf8mb4', decimalNumbers: true, timezone: 'Z' });
+    user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD, connectionLimit: 8, queueLimit: 0, charset: 'utf8mb4', decimalNumbers: true, timezone: 'Z' });
   try {
     await studentPool.query('SELECT 1');
   } catch (error) {

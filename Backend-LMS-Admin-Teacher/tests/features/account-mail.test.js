@@ -15,7 +15,8 @@ jest.mock('../../src/config/env', () => ({
 }));
 const { sendAccountCredentials } = require('../../src/services/account-mail');
 
-test('account email contains the usable password in both plain text and HTML', async () => {
+// Verifies account email contains the usable password in both plain text.
+test('account email contains the usable password in both plain text', async () => {
   lastMessage = null;
   const password = 'Temp<Password>&123!';
 
@@ -27,6 +28,7 @@ test('account email contains the usable password in both plain text and HTML', a
   assert.doesNotMatch(lastMessage.text, /Gunakan kata sandi yang sebelumnya/);
 });
 
+// Verifies account email refuses to send without an actual password.
 test('account email refuses to send without an actual password', async () => {
   await assert.rejects(sendAccountCredentials({ to: 'student@example.test', fullname: 'QA User', npk: 'DLS-QA-1', role: 'student' }), {
     code: 'EMAIL_PASSWORD_REQUIRED'
