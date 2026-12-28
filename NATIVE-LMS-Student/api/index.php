@@ -15,7 +15,7 @@ header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; bas
 if (APP_ENV === 'production') {
     header('Strict-Transport-Security: max-age=31536000');
 }
-DX_LMS_M_Request_Middleware::handle();
+DxLmsMRequestMiddleware::handle();
 requireStudent();
 
 try {

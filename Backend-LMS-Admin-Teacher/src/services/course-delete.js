@@ -8,9 +8,64 @@ const {
   resolveStoredThumbnailPath
 } = require('../routes/courses/helpers');
 
+async function purgeMysqlCourseRecords(courseCode) {
+  const mysqlPool = getQuizStore();
+  const mysqlConn = await mysqlPool.getConnection();
+  try {
+    await mysqlConn.beginTransaction();
+    const [mCourses] = await mysqlConn.query('SELECT course_id FROM courses WHERE course_code=?', [courseCode]);
+    if (mCourses.length) {
+      const mIds = mCourses.map((mc) => mc.course_id);
+      const coursePh = mIds.map(() => '?').join(',');
+      const [mQuizzes] = await mysqlConn.query(`SELECT quiz_id FROM course_quizzes WHERE course_id IN (${coursePh})`, mIds);
+      if (mQuizzes.length) {
+        const qIds = mQuizzes.map((q) => q.quiz_id);
+        const ph = qIds.map(() => '?').join(',');
+        await mysqlConn.query(`DELETE FROM course_quiz_attempt_sessions WHERE quiz_id IN (${ph})`, qIds).catch(() => {});
+        await mysqlConn.query(`DELETE FROM course_quiz_attempts WHERE quiz_id IN (${ph})`, qIds);
+        await mysqlConn.query(`DELETE FROM course_quiz_questions WHERE quiz_id IN (${ph})`, qIds);
+        await mysqlConn.query(`DELETE FROM course_quizzes WHERE course_id IN (${coursePh})`, mIds);
+      }
+      await mysqlConn.query(
+        `DELETE mp FROM material_progress mp
+         JOIN course_materials m ON m.material_id=mp.material_id
+         JOIN course_sessions s ON s.session_id=m.session_id
+         WHERE s.course_id IN (${coursePh})`,
+        mIds
+      );
+      await mysqlConn.query(
+        `DELETE m FROM course_materials m
+         JOIN course_sessions s ON s.session_id=m.session_id
+         WHERE s.course_id IN (${coursePh})`,
+        mIds
+      );
+      await mysqlConn.query(`DELETE FROM course_sessions WHERE course_id IN (${coursePh})`, mIds);
+      await mysqlConn.query(`DELETE FROM course_enrollments WHERE course_id IN (${coursePh})`, mIds);
+      await mysqlConn.query(`DELETE FROM course_enrollment_requests WHERE course_id IN (${coursePh})`, mIds);
+      await mysqlConn.query(`DELETE FROM courses WHERE course_id IN (${coursePh})`, mIds);
+    }
+    await mysqlConn.commit();
+  } catch (mysqlErr) {
+    await mysqlConn.rollback().catch(() => {});
+    throw mysqlErr;
+  } finally {
+    mysqlConn.release();
+  }
+}
+
+function unlinkDeletedCourseFiles(thumbnailPath, filePathsToDelete) {
+  if (thumbnailPath) {
+    const coverOnDisk = resolveStoredThumbnailPath(thumbnailPath);
+    if (coverOnDisk && fsSync.existsSync(coverOnDisk)) fs.unlink(coverOnDisk).catch(() => {});
+  }
+  for (const fp of filePathsToDelete) {
+    const onDisk = materialFileOnDisk(fp);
+    if (onDisk && fsSync.existsSync(onDisk)) fs.unlink(onDisk).catch(() => {});
+  }
+}
+
 // Permanently deletes a course and all linked records across MySQL, SQL Server, and disk uploads.
 async function deleteCoursePermanently(courseId, actorNpk) {
-  let mysqlConn = null;
   let mssqlTx = null;
   try {
     const courseRes = await pool.request()
@@ -35,48 +90,7 @@ async function deleteCoursePermanently(courseId, actorNpk) {
         WHERE s.course_id=@cid AND ms.file_path IS NOT NULL`);
     const filePathsToDelete = materialFilesRes.recordset.map((r) => r.file_path).filter(Boolean);
 
-    const mysqlPool = getQuizStore();
-    mysqlConn = await mysqlPool.getConnection();
-    await mysqlConn.beginTransaction();
-    try {
-      const [mCourses] = await mysqlConn.query('SELECT course_id FROM courses WHERE course_code=?', [course.course_code]);
-      for (const mc of mCourses) {
-        const mCid = mc.course_id;
-        const [mQuizzes] = await mysqlConn.query('SELECT quiz_id FROM course_quizzes WHERE course_id=?', [mCid]);
-        if (mQuizzes.length) {
-          const qIds = mQuizzes.map((q) => q.quiz_id);
-          const ph = qIds.map(() => '?').join(',');
-          await mysqlConn.query(`DELETE FROM course_quiz_attempt_sessions WHERE quiz_id IN (${ph})`, qIds).catch(() => {});
-          await mysqlConn.query(`DELETE FROM course_quiz_attempts WHERE quiz_id IN (${ph})`, qIds);
-          await mysqlConn.query(`DELETE FROM course_quiz_questions WHERE quiz_id IN (${ph})`, qIds);
-          await mysqlConn.query('DELETE FROM course_quizzes WHERE course_id=?', [mCid]);
-        }
-        await mysqlConn.query(
-          `DELETE mp FROM material_progress mp
-           JOIN course_materials m ON m.material_id=mp.material_id
-           JOIN course_sessions s ON s.session_id=m.session_id
-           WHERE s.course_id=?`,
-          [mCid]
-        );
-        await mysqlConn.query(
-          `DELETE m FROM course_materials m
-           JOIN course_sessions s ON s.session_id=m.session_id
-           WHERE s.course_id=?`,
-          [mCid]
-        );
-        await mysqlConn.query('DELETE FROM course_sessions WHERE course_id=?', [mCid]);
-        await mysqlConn.query('DELETE FROM course_enrollments WHERE course_id=?', [mCid]);
-        await mysqlConn.query('DELETE FROM course_enrollment_requests WHERE course_id=?', [mCid]);
-        await mysqlConn.query('DELETE FROM courses WHERE course_id=?', [mCid]);
-      }
-      await mysqlConn.commit();
-    } catch (mysqlErr) {
-      await mysqlConn.rollback().catch(() => {});
-      throw mysqlErr;
-    } finally {
-      mysqlConn.release();
-      mysqlConn = null;
-    }
+    await purgeMysqlCourseRecords(course.course_code);
 
     mssqlTx = new sql.Transaction(pool);
     await mssqlTx.begin();
@@ -114,14 +128,7 @@ async function deleteCoursePermanently(courseId, actorNpk) {
       throw mssqlErr;
     }
 
-    if (course.thumbnail_path) {
-      const coverOnDisk = resolveStoredThumbnailPath(course.thumbnail_path);
-      if (coverOnDisk && fsSync.existsSync(coverOnDisk)) fs.unlink(coverOnDisk).catch(() => {});
-    }
-    for (const fp of filePathsToDelete) {
-      const onDisk = materialFileOnDisk(fp);
-      if (onDisk && fsSync.existsSync(onDisk)) fs.unlink(onDisk).catch(() => {});
-    }
+    unlinkDeletedCourseFiles(course.thumbnail_path, filePathsToDelete);
 
     await pool.request()
       .input('actor', sql.VarChar(50), actorNpk)
@@ -133,10 +140,6 @@ async function deleteCoursePermanently(courseId, actorNpk) {
     resetLearnerStatsCache();
     return { deleted: true, course_code: course.course_code, title: course.title };
   } catch (error) {
-    if (mysqlConn) {
-      await mysqlConn.rollback().catch(() => {});
-      mysqlConn.release();
-    }
     if (mssqlTx) await mssqlTx.rollback().catch(() => {});
     throw error;
   }

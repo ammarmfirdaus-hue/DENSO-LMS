@@ -1,3 +1,5 @@
+import PropTypes from 'prop-types';
+
 // Renders the hierarchical |__> branch connector and arrowhead around a session item row.
 export default function SessionTreeBranch({ hasNext = false, centered = false, children }) {
   return (
@@ -24,4 +26,10 @@ export default function SessionTreeBranch({ hasNext = false, centered = false, c
     </div>
   );
 }
+
+SessionTreeBranch.propTypes = {
+  hasNext: PropTypes.bool,
+  centered: PropTypes.bool,
+  children: PropTypes.node,
+};
 

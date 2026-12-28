@@ -96,7 +96,7 @@ function record(phase, res) {
   m.latencies.push(res.latencyMs);
   statusCounts.set(res.status, (statusCounts.get(res.status) || 0) + 1);
   if (phase === 'login' && res.status === 303) {
-    const reason = String(res.headers.location || '').match(/error=([^&]+)/)?.[1];
+    const reason = /error=([^&]+)/.exec(String(res.headers.location || ''))?.[1];
     if (reason) loginErrorReasons.set(reason, (loginErrorReasons.get(reason) || 0) + 1);
   }
 }
@@ -136,17 +136,57 @@ function applyCookies(current, res) {
   return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
 }
 
+async function executeExamStep(cookie, sessionCsrf) {
+  const quizPage = await request('GET', `/?route=/student/quiz&id=${courseCode}&type=quiz`, { headers: { Cookie: cookie } });
+  record('browse', quizPage);
+  let nextCookie = applyCookies(cookie, quizPage);
+  if (quizPage.status !== 200 || !quizPage.body.includes('answers[')) {
+    return { cookie: nextCookie, sessionCsrf };
+  }
+  const qSession = quizPage.body.match(/name="_quiz_session" value="([^"]+)"/)?.[1] || '';
+  const qIds = [...quizPage.body.matchAll(/name="answers\[(\d+)\]"/g)].map((m) => m[1]);
+  const pageCsrf = csrfOf(quizPage.body);
+  const nextCsrf = pageCsrf || sessionCsrf;
+  const fields = { _csrf: nextCsrf, _quiz_session: qSession };
+  for (const qid of (qIds.length ? qIds : ['1', '2', '3'])) fields[`answers[${qid}]`] = '0';
+  const submit = await request('POST', `/?route=/student/quiz&id=${courseCode}&type=quiz`, {
+    body: new URLSearchParams(fields).toString(),
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Cookie: nextCookie,
+      Origin: CONFIG.portal
+    }
+  });
+  record('exam', submit);
+  nextCookie = applyCookies(nextCookie, submit);
+  return { cookie: nextCookie, sessionCsrf: nextCsrf };
+}
+
+async function runStudentLoop(deadline, state, examToggle = 0) {
+  if (Date.now() >= deadline) return state;
+  const doExam = examToggle % 3 === 0; // ~1 in 3 actions is a quiz submission
+  const nextToggle = examToggle + 1;
+  let nextState;
+  if (doExam) {
+    nextState = await executeExamStep(state.cookie, state.sessionCsrf);
+  } else {
+    const page = await request('GET', nextToggle % 2 === 0 ? '/?route=/student' : '/?route=/student/courses', { headers: { Cookie: state.cookie } });
+    record('browse', page);
+    nextState = { cookie: applyCookies(state.cookie, page), sessionCsrf: state.sessionCsrf };
+  }
+  if (CONFIG.thinkMs > 0) await sleep(CONFIG.thinkMs);
+  return runStudentLoop(deadline, nextState, nextToggle);
+}
+
 // --- Virtual student -------------------------------------------------------
 async function virtualStudent(id, deadline) {
   const npk = students[id % students.length];
   let cookie = '';
-  let sessionCsrf = '';
 
   // Phase 1: login storm.
   const loginPage = await request('GET', '/?route=/login');
   cookie = applyCookies(cookie, loginPage);
   const token = csrfOf(loginPage.body);
-  sessionCsrf = token;
   const loginRes = await request('POST', '/?route=/auth/process', {
     body: new URLSearchParams({ _csrf: token, npk, password }).toString(),
     headers: {
@@ -162,53 +202,18 @@ async function virtualStudent(id, deadline) {
   cookie = applyCookies(cookie, loginRes);
 
   // Phase 2/3: browse + exam loop until the deadline.
-  let examToggle = 0;
-  while (Date.now() < deadline) {
-    const doExam = examToggle % 3 === 0; // ~1 in 3 actions is a quiz submission
-    examToggle += 1;
-    if (doExam) {
-      const quizPage = await request('GET', `/?route=/student/quiz&id=${courseCode}&type=quiz`, { headers: { Cookie: cookie } });
-      record('browse', quizPage);
-      cookie = applyCookies(cookie, quizPage);
-      // Only submit when the page actually renders the answer form; a
-      // completed quiz shows the read-only review page (no form, no CSRF).
-      if (quizPage.status === 200 && quizPage.body.includes('answers[')) {
-        const qSession = quizPage.body.match(/name="_quiz_session" value="([^"]+)"/)?.[1] || '';
-        const qIds = [...quizPage.body.matchAll(/name="answers\[(\d+)\]"/g)].map((m) => m[1]);
-        // Adopt the fresh post-login CSRF token from the rendered form; the
-        // login-page token is stale because createStudentSession() resets it.
-        const pageCsrf = csrfOf(quizPage.body);
-        if (pageCsrf) sessionCsrf = pageCsrf;
-        const fields = { _csrf: sessionCsrf, _quiz_session: qSession };
-        for (const qid of (qIds.length ? qIds : ['1', '2', '3'])) fields[`answers[${qid}]`] = '0';
-        const submit = await request('POST', `/?route=/student/quiz&id=${courseCode}&type=quiz`, {
-          body: new URLSearchParams(fields).toString(),
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            Cookie: cookie,
-            Origin: CONFIG.portal
-          }
-        });
-        record('exam', submit);
-        cookie = applyCookies(cookie, submit);
-      }
-    } else {
-      const page = await request('GET', examToggle % 2 === 0 ? '/?route=/student' : '/?route=/student/courses', { headers: { Cookie: cookie } });
-      record('browse', page);
-      cookie = applyCookies(cookie, page);
-    }
-    if (CONFIG.thinkMs > 0) await sleep(CONFIG.thinkMs);
-  }
+  await runStudentLoop(deadline, { cookie, sessionCsrf: token }, 0);
 }
 
 // --- Runner ----------------------------------------------------------------
 async function main() {
+  const rampSuffix = CONFIG.rampSec ? `, staggered over ${CONFIG.rampSec}s ramp` : '';
   console.log('════════════════════════════════════════════════════════');
   console.log(' DENSO-LMS Student Portal Load Simulator');
   console.log('════════════════════════════════════════════════════════');
   console.log(` Target   : ${CONFIG.portal}`);
   console.log(` VUs      : ${CONFIG.vus} concurrent students`);
-  console.log(` Duration : ${CONFIG.durationSec}s per student${CONFIG.rampSec ? `, staggered over ${CONFIG.rampSec}s ramp` : ''}`);
+  console.log(` Duration : ${CONFIG.durationSec}s per student${rampSuffix}`);
   console.log(` Accounts : ${students.length} seeded NPKs (LOAD-xxxx)`);
   console.log('────────────────────────────────────────────────────────');
 
@@ -256,4 +261,9 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((err) => { console.error('Load test error:', err); process.exit(1); });
+try {
+  await main();
+} catch (err) {
+  console.error('Load test error:', err);
+  process.exit(1);
+}

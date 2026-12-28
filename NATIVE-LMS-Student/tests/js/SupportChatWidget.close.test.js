@@ -129,7 +129,7 @@ describe('DX_LMS_M_Support_Chat_Widget close, topics, and expiry timers', () => 
 
     // Periodic 15s timer cleans expired session cache
     jest.advanceTimersByTime(16000);
-    expect(document.getElementById('dlsSupportMessageList').children.length).toBe(0);
+    expect(document.getElementById('dlsSupportMessageList').children).toHaveLength(0);
 
     // Submit while network throws -> shows offline notice
     const input = document.getElementById('dlsSupportInput');

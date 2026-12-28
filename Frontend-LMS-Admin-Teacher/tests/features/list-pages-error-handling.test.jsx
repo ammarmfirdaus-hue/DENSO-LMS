@@ -103,44 +103,32 @@ describe('Comprehensive alert/catch/validation branches part 1', () => {
     await waitFor(() => expect(mock_apiProxy).toHaveBeenCalled());
   });
 
+function submitAndExerciseTabActions(inputValue) {
+  const inp = document.querySelector('input[type="text"], input:not([type])');
+  if (inp) fireEvent.change(inp, { target: { value: inputValue } });
+  const form = document.querySelector('form');
+  if (form) fireEvent.submit(form);
+  for (const btn of screen.getAllByRole('button')) {
+    const lbl = (btn.title || '') + ' ' + (btn.getAttribute('aria-label') || '');
+    if (/Nonaktifkan|Aktifkan|Hapus/i.test(lbl)) fireEvent.click(btn);
+  }
+}
+
   // Verifies exercises OrgUnitsModal & PlantUnitsTab write errors across all.
   it('exercises OrgUnitsModal & PlantUnitsTab write errors across all', async () => {
     mock_state.failMethods = new Set(['POST', 'PATCH', 'DELETE']);
     render(<OrgUnitsModal isOpen onClose={jest.fn()} onUpdated={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText('Produksi')).toBeTruthy());
-
-    const deptInp = document.querySelector('input[type="text"]');
-    if (deptInp) fireEvent.change(deptInp, { target: { value: 'Dept Error' } });
-    const f1 = document.querySelector('form');
-    if (f1) fireEvent.submit(f1);
-
-    for (const btn of screen.getAllByRole('button')) {
-      const lbl = (btn.title || '') + ' ' + (btn.getAttribute('aria-label') || '');
-      if (/Nonaktifkan|Aktifkan|Hapus/i.test(lbl)) fireEvent.click(btn);
-    }
+    expect(await screen.findByText('Produksi')).toBeTruthy();
+    submitAndExerciseTabActions('Dept Error');
 
     const posTab = screen.getAllByRole('button').find((b) => /Jabatan/i.test(b.textContent || ''));
     if (posTab) fireEvent.click(posTab);
-    await waitFor(() => expect(screen.getByText('Operator')).toBeTruthy());
-    const posInp = document.querySelector('input[type="text"]');
-    if (posInp) fireEvent.change(posInp, { target: { value: 'Pos Error' } });
-    const f2 = document.querySelector('form');
-    if (f2) fireEvent.submit(f2);
-    for (const btn of screen.getAllByRole('button')) {
-      const lbl = (btn.title || '') + ' ' + (btn.getAttribute('aria-label') || '');
-      if (/Nonaktifkan|Aktifkan|Hapus/i.test(lbl)) fireEvent.click(btn);
-    }
+    expect(await screen.findByText('Operator')).toBeTruthy();
+    submitAndExerciseTabActions('Pos Error');
 
     cleanup();
     render(<PlantUnitsTab plants={[{ plant_id: 1, name: 'Plant 1', is_active: true }]} busy={false} setBusy={jest.fn()} notifyUpdated={jest.fn()} />);
-    const plantInp = document.querySelector('input[type="text"], input:not([type])');
-    if (plantInp) fireEvent.change(plantInp, { target: { value: 'Plant Fail' } });
-    const pf = document.querySelector('form');
-    if (pf) fireEvent.submit(pf);
-    for (const btn of screen.getAllByRole('button')) {
-      const lbl = (btn.title || '') + ' ' + (btn.getAttribute('aria-label') || '');
-      if (/Nonaktifkan|Aktifkan|Hapus/i.test(lbl)) fireEvent.click(btn);
-    }
+    submitAndExerciseTabActions('Plant Fail');
     await waitFor(() => expect(mock_apiProxy).toHaveBeenCalled());
   });
 

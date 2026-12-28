@@ -3,6 +3,8 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 
+const DINA_NAME = 'Dina Rahmawati';
+
 const adminUser = {
   npk: '100001',
   name: 'Hendra Wijaya',
@@ -30,7 +32,7 @@ const mock_apiMock = jest.fn(async (url) => {
   if (url.startsWith('/users')) {
     return {
       users: [
-        { employee_npk: '400001', fullname: 'Dina Rahmawati', email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', plant: 'Plant 1 Sunter' },
+        { employee_npk: '400001', fullname: DINA_NAME, email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', plant: 'Plant 1 Sunter' },
         { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0 }
       ]
     };
@@ -86,7 +88,7 @@ const mock_apiMock = jest.fn(async (url) => {
   if (url.startsWith('/grades')) {
     const item = {
       student_npk: '400001',
-      student_name: 'Dina Rahmawati',
+      student_name: DINA_NAME,
       department: 'Produksi',
       course_code: 'DX-01',
       course_title: 'Safety',
@@ -106,7 +108,7 @@ const mock_apiMock = jest.fn(async (url) => {
       items: [{
         student_id: 1,
         student_npk: '400001',
-        student_name: 'Dina Rahmawati',
+        student_name: DINA_NAME,
         department: 'Produksi',
         completed_courses_count: 1,
         certificates_count: 0,
@@ -222,7 +224,7 @@ describe('feature pages and modals', () => {
   // Verifies exercises UsersPage filters, Create modal, and OrgUnits button.
   it('exercises UsersPage filters, Create modal, and OrgUnits button', async () => {
     renderWithOutlet(<UsersPage />);
-    await waitFor(() => expect(screen.getByText('Dina Rahmawati')).toBeTruthy());
+    expect(await screen.findByText(DINA_NAME)).toBeTruthy();
     for (const input of document.querySelectorAll('input[type="search"], input[placeholder*="Cari"]')) {
       fireEvent.change(input, { target: { value: 'Dina' } });
     }
@@ -232,7 +234,7 @@ describe('feature pages and modals', () => {
   // Verifies exercises ReviewersPage, EnrollmentsPage, and edge cases.
   it('exercises ReviewersPage, EnrollmentsPage, and edge cases', async () => {
     renderWithOutlet(<ReviewersPage />);
-    await waitFor(() => expect(screen.getByText('Rini Reviewer')).toBeTruthy());
+    expect(await screen.findByText('Rini Reviewer')).toBeTruthy();
     clickButtonsMatching(/Tambah Reviewer|Aktif/i);
 
     cleanup();
@@ -254,12 +256,12 @@ describe('feature pages and modals', () => {
 
     cleanup();
     renderWithOutlet(<CoursesPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
+    expect(await screen.findByText('Safety LOTO')).toBeTruthy();
     clickButtonsMatching(/Mandatory|Opsional|Semua/i);
 
     cleanup();
     renderWithOutlet(<GradesPage />);
-    await waitFor(() => expect(screen.getByText('Dina Rahmawati')).toBeTruthy());
+    expect(await screen.findByText(DINA_NAME)).toBeTruthy();
     clickButtonsMatching(/Rilis Nilai|Ekspor|Semua/i);
 
     cleanup();
@@ -274,15 +276,15 @@ describe('feature pages and modals', () => {
   // Verifies exercises RoleAccess, Activity, and edge cases.
   it('exercises RoleAccess, Activity, and edge cases', async () => {
     renderWithOutlet(<RoleAccessPage />);
-    await waitFor(() => expect(screen.getByText('Lihat Course')).toBeTruthy());
+    expect(await screen.findByText('Lihat Course')).toBeTruthy();
     const permSearch = document.querySelector('input[type="search"], input[placeholder*="Cari"]');
     if (permSearch) fireEvent.change(permSearch, { target: { value: 'Course' } });
 
     cleanup();
     renderWithOutlet(<ActivityPage />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Tampilkan Isi' })).toBeTruthy());
+    expect(await screen.findByRole('button', { name: 'Tampilkan Isi' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Tampilkan Isi' }));
-    await waitFor(() => expect(screen.getByText('Admin login')).toBeTruthy());
+    expect(await screen.findByText('Admin login')).toBeTruthy();
 
     cleanup();
     renderWithOutlet(<CreateCoursePage />);
@@ -305,7 +307,7 @@ describe('feature pages and modals', () => {
         onSuccess={jest.fn()}
       />
     );
-    await waitFor(() => expect(screen.getByText(/Simpan & Selesai/i)).toBeTruthy());
+    expect(await screen.findByText(/Simpan & Selesai/i)).toBeTruthy();
     const titleInput = document.querySelector('input[placeholder*="Contoh:"]');
     if (titleInput) fireEvent.change(titleInput, { target: { value: 'Materi Uji' } });
     const editorArea = document.querySelector('textarea[aria-label="Editor"]');
@@ -323,6 +325,6 @@ describe('feature pages and modals', () => {
         </Routes>
       </MemoryRouter>
     );
-    await waitFor(() => expect(screen.getByText('Konten')).toBeTruthy());
+    expect(await screen.findByText('Konten')).toBeTruthy();
   });
 });

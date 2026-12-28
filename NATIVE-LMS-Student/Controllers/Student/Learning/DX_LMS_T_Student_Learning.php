@@ -1,17 +1,135 @@
 <?php
 
 // Interactive material viewer managing sequential locking, reading-time tracking, and prev/next navigation.
-class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
+class DxLmsTStudentLearning extends DxLmsMController
 {
+    private const SESSION_ID_PARAM = '&session_id=';
+    private const ROUTE_COURSE_DETAIL = '?route=/student/course/detail&id=';
+    private const ROUTE_RIWAYAT_DETAIL = '?route=/student/riwayat/detail&id=';
+    private const STUDENT_API_PATH = '/includes/StudentApi.php';
+
+    private function buildLearningMaterialUrl(string $encodedCourseId, string $encodedSessionId, int $materialIndex): string
+    {
+        return '?route=/student/learning&id=' . $encodedCourseId . self::SESSION_ID_PARAM . $encodedSessionId . '&material_index=' . $materialIndex;
+    }
+
+    private function findCourseSessionById(array $sessions, string $sessionId): array
+    {
+        foreach ($sessions as $index => $session) {
+            if ($session['id'] === $sessionId) {
+                return [$session, $index];
+            }
+        }
+        return [null, -1];
+    }
+
+    private function handleMaterialCompletionPost(string $id, array $currentMaterial, bool $isLiveCourse, string $encodedCourseId, string $encodedSessionId, int $materialIndex): string
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            return '';
+        }
+        if (!$isLiveCourse || !verifyCsrf()) {
+            http_response_code(403);
+            exit('Permintaan tidak valid. Muat ulang halaman lalu coba kembali.');
+        }
+        require_once APP_ROOT . self::STUDENT_API_PATH;
+        $pubStatus = apiGetCoursePublishStatus($id);
+        if ($pubStatus['found'] && !$pubStatus['published']) {
+            $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
+            redirectTo('?route=/student/courses&course_unpublished=1' . $titleParam, 303);
+        }
+        try {
+            $saved = apiCompleteStudentMaterial($id, (int) ($currentMaterial['material_id'] ?? 0), (int) ($_SESSION['student_id'] ?? 0));
+            if (!$saved) {
+                throw new DlsValidationException('Materi ini tidak dapat ditandai selesai. Muat ulang course lalu coba lagi.');
+            }
+            redirectTo($this->buildLearningMaterialUrl($encodedCourseId, $encodedSessionId, $materialIndex) . '&completed=1', 303);
+        } catch (DlsTestJsonExitException $testExit) {
+            throw $testExit;
+        } catch (InvalidArgumentException $validationError) {
+            return $validationError->getMessage();
+        } catch (Throwable $error) {
+            error_log('Student material completion failed: ' . $error->getMessage());
+            return 'Materi belum dapat disimpan. Coba lagi sebentar.';
+        }
+    }
+
+    private function fetchInitialReadingState(string $id, array $currentMaterial, bool $isLiveCourse, bool $materialIsCompleted, bool $isCompleted): array
+    {
+        $readingState = [
+            'reading_seconds' => (int) ($currentMaterial['reading_seconds'] ?? 0),
+            'required_seconds' => (int) ($currentMaterial['required_seconds'] ?? 60),
+            'min_read_minutes' => (int) ($currentMaterial['min_read_minutes'] ?? 1),
+            'completed' => $materialIsCompleted,
+        ];
+        $materialId = (int) ($currentMaterial['material_id'] ?? 0);
+        if ($isLiveCourse && !$materialIsCompleted && !$isCompleted && $materialId > 0) {
+            try {
+                require_once APP_ROOT . self::STUDENT_API_PATH;
+                $readingState = apiTouchMaterialReading($id, $materialId, (int) ($_SESSION['student_id'] ?? 0), false, false);
+            } catch (Throwable $error) {
+                error_log('Material reading start failed: ' . $error->getMessage());
+            }
+        }
+        return $readingState;
+    }
+
+    private function flattenLiveMaterialSequence(array $sessions, string $activeSessionId, int $activeMaterialIndex): array
+    {
+        $courseSequence = [];
+        $courseMaterialIndex = -1;
+        foreach ($sessions as $sequenceSession) {
+            foreach (array_keys($sequenceSession['materials']) as $seqMatIdx) {
+                $courseSequence[] = ['session_id' => (string) $sequenceSession['id'], 'material_index' => $seqMatIdx];
+                if ((string) $sequenceSession['id'] === $activeSessionId && $seqMatIdx === $activeMaterialIndex) {
+                    $courseMaterialIndex = count($courseSequence) - 1;
+                }
+            }
+        }
+        return [$courseSequence, $courseMaterialIndex];
+    }
+
+    private function resolveMaterialNavigationUrls(array $course, string $sessionId, int $materialIndex, array $currentSession, bool $isLiveCourse, bool $isCompleted): array
+    {
+        $encodedCourseId = rawurlencode((string) $course['public_id']);
+        $encodedSessionId = rawurlencode(publicSessionId($sessionId));
+        $courseReturnUrl = $isCompleted
+            ? self::ROUTE_RIWAYAT_DETAIL . $encodedCourseId . '&tab=materi'
+            : self::ROUTE_COURSE_DETAIL . $encodedCourseId;
+
+        if (!$isLiveCourse) {
+            $prevUrl = $materialIndex > 0
+                ? $this->buildLearningMaterialUrl($encodedCourseId, $encodedSessionId, $materialIndex - 1)
+                : $courseReturnUrl;
+            $nextUrl = isset($currentSession['materials'][$materialIndex + 1])
+                ? $this->buildLearningMaterialUrl($encodedCourseId, $encodedSessionId, $materialIndex + 1)
+                : $courseReturnUrl;
+            return [$prevUrl, $nextUrl, [], -1, false];
+        }
+
+        [$courseSequence, $courseMaterialIndex] = $this->flattenLiveMaterialSequence($course['sessions'], $sessionId, $materialIndex);
+        $prevUrl = $courseReturnUrl;
+        if ($courseMaterialIndex > 0) {
+            $prevItem = $courseSequence[$courseMaterialIndex - 1];
+            $prevUrl = $this->buildLearningMaterialUrl($encodedCourseId, rawurlencode(publicSessionId($prevItem['session_id'])), $prevItem['material_index']);
+        }
+        $nextUrl = $courseReturnUrl;
+        $isNextDifferentModule = false;
+        if ($courseMaterialIndex >= 0 && isset($courseSequence[$courseMaterialIndex + 1])) {
+            $nextItem = $courseSequence[$courseMaterialIndex + 1];
+            $isNextDifferentModule = $nextItem['session_id'] !== $sessionId;
+            $nextUrl = $this->buildLearningMaterialUrl($encodedCourseId, rawurlencode(publicSessionId($nextItem['session_id'])), $nextItem['material_index']);
+        }
+        return [$prevUrl, $nextUrl, $courseSequence, $courseMaterialIndex, $isNextDifferentModule];
+    }
+
     // Renders a single material, enforces sequential locks, handles completion POSTs, and computes prev/next links.
     public function index()
     {
         startAppSession();
 
-        $publicCourseId = $_GET['id'] ?? '';
-        $id = resolveCourseId($publicCourseId);
-        $rawSessionId = $_GET['session_id'] ?? '';
-        $sessionId = resolveSessionId($rawSessionId);
+        $id = resolveCourseId($_GET['id'] ?? '');
+        $sessionId = resolveSessionId($_GET['session_id'] ?? '');
         $materialIndexRaw = $_GET['material_index'] ?? '0';
         if (
             !is_string($id) || $id === '' || !is_string($sessionId) || $sessionId === ''
@@ -20,159 +138,48 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
             redirectTo('?route=/student/courses');
         }
         $materialIndex = (int) $materialIndexRaw;
-        $course = $this->loadAccessibleCourseOrRedirect((string) $id);
+        $course = $this->loadAccessibleCourseOrRedirect($id);
 
-        // Locate the requested session within the course.
-        $currentSession = null;
-        $sessionIndex = -1;
-        foreach ($course['sessions'] as $index => $session) {
-            if ($session['id'] === $sessionId) {
-                $currentSession = $session;
-                $sessionIndex = $index;
-                break;
-            }
-        }
-
+        [$currentSession, $sessionIndex] = $this->findCourseSessionById($course['sessions'], $sessionId);
         if (!$currentSession || !isset($currentSession['materials'][$materialIndex])) {
-            if ($course['status'] === 'selesai') {
-                redirectTo('?route=/student/riwayat/detail&id=' . rawurlencode((string) $course['public_id']));
-            }
-            redirectTo('?route=/student/course/detail&id=' . rawurlencode((string) $course['public_id']));
+            $fallbackBase = $course['status'] === 'selesai' ? self::ROUTE_RIWAYAT_DETAIL : self::ROUTE_COURSE_DETAIL;
+            redirectTo($fallbackBase . rawurlencode((string) $course['public_id']));
         }
 
         $currentMaterial = $currentSession['materials'][$materialIndex];
         if (($currentMaterial['status'] ?? '') === 'terkunci') {
-            redirectTo('?route=/student/course/detail&id=' . rawurlencode((string) $course['public_id']) . '&tab=materi', 303);
+            redirectTo(self::ROUTE_COURSE_DETAIL . rawurlencode((string) $course['public_id']) . '&tab=materi', 303);
         }
         $isCompleted = $course['status'] === 'selesai';
         $encodedCourseId = rawurlencode((string) $course['public_id']);
         $encodedSessionId = rawurlencode(publicSessionId($sessionId));
         $isLiveCourse = !empty($course['is_live']);
         $materialIsCompleted = ($currentMaterial['status'] ?? '') === 'selesai';
-        $completionError = '';
 
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            if (!$isLiveCourse || !verifyCsrf()) {
-                http_response_code(403);
-                exit('Permintaan tidak valid. Muat ulang halaman lalu coba kembali.');
-            }
-            require_once APP_ROOT . '/includes/StudentApi.php';
-            $pubStatus = apiGetCoursePublishStatus((string) $id);
-            if ($pubStatus['found'] && !$pubStatus['published']) {
-                $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';
-                redirectTo('?route=/student/courses&course_unpublished=1' . $titleParam, 303);
-            }
-            try {
-                $saved = apiCompleteStudentMaterial($id, (int) ($currentMaterial['material_id'] ?? 0), (int) ($_SESSION['student_id'] ?? 0));
-                if (!$saved) {
-                    throw new RuntimeException('Materi ini tidak dapat ditandai selesai. Muat ulang course lalu coba lagi.');
-                }
-                redirectTo('?route=/student/learning&id=' . $encodedCourseId . '&session_id=' . $encodedSessionId . '&material_index=' . $materialIndex . '&completed=1', 303);
-            } catch (DlsTestJsonExitException $testExit) {
-                throw $testExit;
-            } catch (InvalidArgumentException $validationError) {
-                $completionError = $validationError->getMessage();
-            } catch (Throwable $error) {
-                error_log('Student material completion failed: ' . $error->getMessage());
-                $completionError = 'Materi belum dapat disimpan. Coba lagi sebentar.';
-            }
-        }
+        $completionError = $this->handleMaterialCompletionPost($id, $currentMaterial, $isLiveCourse, $encodedCourseId, $encodedSessionId, $materialIndex);
+        $readingState = $this->fetchInitialReadingState($id, $currentMaterial, $isLiveCourse, $materialIsCompleted, $isCompleted);
+        [$prevUrl, $nextUrl, $courseSequence, $courseMaterialIndex, $isNextDifferentModule] = $this->resolveMaterialNavigationUrls(
+            $course,
+            $sessionId,
+            $materialIndex,
+            $currentSession,
+            $isLiveCourse,
+            $isCompleted
+        );
 
-        $readingState = [
-            'reading_seconds' => (int) ($currentMaterial['reading_seconds'] ?? 0),
-            'required_seconds' => (int) ($currentMaterial['required_seconds'] ?? 60),
-            'min_read_minutes' => (int) ($currentMaterial['min_read_minutes'] ?? 1),
-            'completed' => $materialIsCompleted,
-        ];
-        if ($isLiveCourse && !$materialIsCompleted && !$isCompleted && (int) ($currentMaterial['material_id'] ?? 0) > 0) {
-            try {
-                require_once APP_ROOT . '/includes/StudentApi.php';
-                $readingState = apiTouchMaterialReading(
-                    (string) $id,
-                    (int) ($currentMaterial['material_id'] ?? 0),
-                    (int) ($_SESSION['student_id'] ?? 0),
-                    false,
-                    false
-                );
-            } catch (Throwable $error) {
-                error_log('Material reading start failed: ' . $error->getMessage());
-            }
-        }
-
-        // Compute the previous material URL.
-        $prevUrl = '';
-        if ($materialIndex > 0) {
-            $prevUrl =
-                "?route=/student/learning&id={$encodedCourseId}&session_id={$encodedSessionId}&material_index=" . ($materialIndex - 1);
-        } else {
-            if ($isCompleted) {
-                // Completed courses return to the history detail view.
-                $prevUrl = "?route=/student/riwayat/detail&id={$encodedCourseId}&tab=materi";
-            } else {
-                $prevUrl = '?route=/student/course/detail&id=' . $encodedCourseId;
-            }
-        }
-
-        $courseSequence = [];
-        $courseMaterialIndex = -1;
-        if ($isLiveCourse) {
-            foreach ($course['sessions'] as $sequenceSession) {
-                foreach ($sequenceSession['materials'] as $sequenceMaterialIndex => $sequenceMaterial) {
-                    $courseSequence[] = [
-                        'session_id' => (string) $sequenceSession['id'],
-                        'material_index' => $sequenceMaterialIndex,
-                    ];
-                    if ((string) $sequenceSession['id'] === (string) $sessionId && $sequenceMaterialIndex === $materialIndex) {
-                        $courseMaterialIndex = count($courseSequence) - 1;
-                    }
-                }
-            }
-            if ($courseMaterialIndex >= 0) {
-                if ($courseMaterialIndex === 0) {
-                    $prevUrl = $isCompleted
-                        ? '?route=/student/riwayat/detail&id=' . $encodedCourseId . '&tab=materi'
-                        : '?route=/student/course/detail&id=' . $encodedCourseId;
-                } else {
-                    $previousMaterial = $courseSequence[$courseMaterialIndex - 1];
-                    $prevUrl = '?route=/student/learning&id=' . $encodedCourseId . '&session_id=' . rawurlencode(publicSessionId($previousMaterial['session_id'])) . '&material_index=' . $previousMaterial['material_index'];
-                }
-            }
-        }
-
-        // Compute the next material URL (crossing session boundaries for live courses).
-        $nextUrl = '';
-        $isNextDifferentModule = false;
-        if ($isLiveCourse && $courseMaterialIndex >= 0 && isset($courseSequence[$courseMaterialIndex + 1])) {
-            $nextMaterial = $courseSequence[$courseMaterialIndex + 1];
-            $isNextDifferentModule = (string) $nextMaterial['session_id'] !== (string) $sessionId;
-            $nextUrl = '?route=/student/learning&id=' . $encodedCourseId . '&session_id=' . rawurlencode(publicSessionId($nextMaterial['session_id'])) . '&material_index=' . $nextMaterial['material_index'];
-        } elseif ($isLiveCourse && $courseMaterialIndex >= 0) {
-            $nextUrl = $isCompleted
-                ? "?route=/student/riwayat/detail&id={$encodedCourseId}&tab=materi"
-                : '?route=/student/course/detail&id=' . $encodedCourseId;
-        } elseif (isset($currentSession['materials'][$materialIndex + 1])) {
-            $nextUrl =
-                "?route=/student/learning&id={$encodedCourseId}&session_id={$encodedSessionId}&material_index=" . ($materialIndex + 1);
-        } else {
-            if ($isCompleted) {
-                // Completed courses return to the history detail view.
-                $nextUrl = "?route=/student/riwayat/detail&id={$encodedCourseId}&tab=materi";
-            } else {
-                $nextUrl = '?route=/student/course/detail&id=' . $encodedCourseId;
-            }
-        }
-
+        $sessionMatCount = count($currentSession['materials']);
+        $hasLiveSeq = $isLiveCourse && $courseMaterialIndex >= 0;
         $data = [
             'course' => $course,
             'session' => $currentSession,
             'sessionNumber' => $sessionIndex + 1,
             'material' => $currentMaterial,
             'materialIndex' => $materialIndex,
-            'totalMaterials' => count($currentSession['materials']),
-            'displayMaterialIndex' => $isLiveCourse && $courseMaterialIndex >= 0 ? $courseMaterialIndex + 1 : $materialIndex + 1,
-            'totalCourseMaterials' => $isLiveCourse ? count($courseSequence) : count($currentSession['materials']),
-            'isFirstCourseMaterial' => $isLiveCourse && $courseMaterialIndex >= 0 ? $courseMaterialIndex === 0 : $materialIndex === 0,
-            'isLastCourseMaterial' => $isLiveCourse && $courseMaterialIndex >= 0 ? $courseMaterialIndex === count($courseSequence) - 1 : $materialIndex === count($currentSession['materials']) - 1,
+            'totalMaterials' => $sessionMatCount,
+            'displayMaterialIndex' => $hasLiveSeq ? ($courseMaterialIndex + 1) : ($materialIndex + 1),
+            'totalCourseMaterials' => $isLiveCourse ? count($courseSequence) : $sessionMatCount,
+            'isFirstCourseMaterial' => $hasLiveSeq ? ($courseMaterialIndex === 0) : ($materialIndex === 0),
+            'isLastCourseMaterial' => $hasLiveSeq ? ($courseMaterialIndex === count($courseSequence) - 1) : ($materialIndex === $sessionMatCount - 1),
             'isNextDifferentModule' => $isNextDifferentModule,
             'isLiveCourse' => $isLiveCourse,
             'materialIsCompleted' => $materialIsCompleted,
@@ -205,7 +212,7 @@ class DX_LMS_T_Student_Learning extends DX_LMS_M_Controller
         }
 
         try {
-            require_once APP_ROOT . '/includes/StudentApi.php';
+            require_once APP_ROOT . self::STUDENT_API_PATH;
             $pubStatus = apiGetCoursePublishStatus((string) $id);
             if ($pubStatus['found'] && !$pubStatus['published']) {
                 jsonResponse([

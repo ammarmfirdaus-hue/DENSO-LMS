@@ -184,5 +184,9 @@ file_put_contents($manifestPath, json_encode($manifest, JSON_PRETTY_PRINT) . PHP
 
 fwrite(STDOUT, sprintf(
     'Seeded %d load-test students into course %s (quiz_id=%d). Manifest: %s%s',
-    $count, $courseCode, (int) $quizId, $manifestPath, PHP_EOL
+    $count,
+    $courseCode,
+    (int) $quizId,
+    $manifestPath,
+    PHP_EOL
 ));

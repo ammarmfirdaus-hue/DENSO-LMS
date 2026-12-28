@@ -201,7 +201,7 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
     position: relative; display: inline-flex; align-items: center; justify-content: center;
     width: 36px; height: 36px; border-radius: 10px;
     border: 1px solid var(--se-border); background: var(--se-surface); color: var(--se-ink-secondary);
-    cursor: pointer; text-decoration: none; transition: all 0.15s ease;
+    cursor: pointer; text-decoration: none; transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 .se-icon-btn:hover { border-color: var(--se-primary-border); background: var(--se-primary-soft); color: var(--se-primary); }
 .se-icon-btn .material-symbols-outlined { font-size: 19px; }
@@ -400,7 +400,7 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
 .dls-workspace-search-item:hover { background: var(--se-primary-soft); color: var(--se-primary); }
 .dls-skel-box { background: var(--se-surface-subtle); animation: sePulse 1.2s ease-in-out infinite; }
 @keyframes sePulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
-.material-symbols-outlined { font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal; line-height: 1; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; white-space: nowrap; -webkit-font-smoothing: antialiased; }
+.material-symbols-outlined { font-family: 'Material Symbols Outlined', sans-serif; font-weight: normal; font-style: normal; line-height: 1; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; white-space: nowrap; -webkit-font-smoothing: antialiased; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--se-primary); box-shadow: 0 0 0 3px var(--se-primary-ring); }
 #dlsSupportChatFab { background: var(--se-primary) !important; color: #fff !important; }
 /* ==========================================================================

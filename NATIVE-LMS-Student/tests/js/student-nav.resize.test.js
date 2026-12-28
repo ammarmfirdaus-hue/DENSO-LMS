@@ -23,7 +23,7 @@ async function withDom(html, url, fn) {
   const intervals = [];
   const timeouts = [];
   const trackInt = (base) => (cb, ms, ...a) => { const id = base(cb, ms, ...a); id?.unref?.(); intervals.push(id); return id; };
-  const trackTo = (cb, ms, ...a) => { const id = origGlobSetTo(cb, ms, ...a); if (Number(ms) >= 1000) id?.unref?.(); timeouts.push(id); return id; };
+  const trackTo = (cb, ms, ...a) => { const id = origGlobSetTo(cb, ms, ...a); if (Number(ms) >= 1000) { id?.unref?.(); } timeouts.push(id); return id; };
   win.setInterval = trackInt(win.setInterval.bind(win));
   win.setTimeout = trackTo;
 

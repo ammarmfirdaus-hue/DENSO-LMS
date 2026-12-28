@@ -1,8 +1,33 @@
+import PropTypes from 'prop-types';
 import { ArrowRightLeft, CheckCircle2, Edit3, Mail, Trash2, UserX } from 'lucide-react';
 import Button from '../../../components/Button';
 import StatusBadge from '../../../components/StatusBadge';
 import UserAvatar from '../../../components/UserAvatar';
 import { ROLE_COLOR_STYLES } from './utils';
+
+function ReviewerCountCell({ isReviewer, hasActiveReviews, totalReviews, activeReviews }) {
+  if (!isReviewer) return <span className="text-xs text-muted">—</span>;
+  if (hasActiveReviews) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+        {totalReviews || 0}
+        <span className="text-[10px] font-normal">({activeReviews} aktif)</span>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center rounded-full bg-surface-low px-2 py-0.5 text-xs font-semibold text-secondary dark:bg-[#242424] dark:text-[#b8b8b8]">
+      {totalReviews || 0}
+    </span>
+  );
+}
+
+ReviewerCountCell.propTypes = {
+  isReviewer: PropTypes.bool,
+  hasActiveReviews: PropTypes.bool,
+  totalReviews: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  activeReviews: PropTypes.number,
+};
 
 // Single row inside UsersPage table supporting selection, quick view, and role-aware actions.
 export default function UserTableRow({
@@ -24,6 +49,10 @@ export default function UserTableRow({
   const activeReviews = Number(user.active_reviews || 0);
   const hasActiveReviews = isReviewer && activeReviews > 0;
   const style = ROLE_COLOR_STYLES[user.role] || ROLE_COLOR_STYLES.student;
+  const roleLabelFallback = user.role === 'student' ? 'Student' : 'Umum';
+  const deptLabel = user.department || roleLabelFallback;
+  const posSuffix = user.position ? ` · ${user.position}` : '';
+  const deptTooltip = `${deptLabel}${posSuffix}`;
 
   return (
     <tr
@@ -67,12 +96,9 @@ export default function UserTableRow({
       <td className="max-w-[240px] !px-2.5 py-3 align-middle">
         <div className="space-y-1">
           <StatusBadge status={user.role} />
-          <div
-            className="truncate text-xs text-muted"
-            title={`${user.department || (user.role === 'student' ? 'Student' : 'Umum')}${user.position ? ` · ${user.position}` : ''}`}
-          >
-            {user.department || (user.role === 'student' ? 'Student' : 'Umum')}
-            {user.position ? ` · ${user.position}` : ''}
+          <div className="truncate text-xs text-muted" title={deptTooltip}>
+            {deptLabel}
+            {posSuffix}
           </div>
         </div>
       </td>
@@ -98,20 +124,12 @@ export default function UserTableRow({
       </td>
 
       <td className="!px-2.5 py-3 text-center align-middle">
-        {isReviewer ? (
-          hasActiveReviews ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
-              {user.total_reviews || 0}
-              <span className="text-[10px] font-normal">({activeReviews} aktif)</span>
-            </span>
-          ) : (
-            <span className="inline-flex items-center rounded-full bg-surface-low px-2 py-0.5 text-xs font-semibold text-secondary dark:bg-[#242424] dark:text-[#b8b8b8]">
-              {user.total_reviews || 0}
-            </span>
-          )
-        ) : (
-          <span className="text-xs text-muted">—</span>
-        )}
+        <ReviewerCountCell
+          isReviewer={isReviewer}
+          hasActiveReviews={hasActiveReviews}
+          totalReviews={user.total_reviews}
+          activeReviews={activeReviews}
+        />
       </td>
 
       <td className="whitespace-nowrap !px-3 py-3 text-center align-middle">
@@ -198,4 +216,19 @@ export default function UserTableRow({
     </tr>
   );
 }
+
+UserTableRow.propTypes = {
+  user: PropTypes.object.isRequired,
+  currentUserNpk: PropTypes.string,
+  busy: PropTypes.bool,
+  isSelected: PropTypes.bool,
+  onToggleSelect: PropTypes.func.isRequired,
+  onView: PropTypes.func.isRequired,
+  onEdit: PropTypes.func.isRequired,
+  onEmail: PropTypes.func.isRequired,
+  onReactivate: PropTypes.func.isRequired,
+  onTransfer: PropTypes.func.isRequired,
+  onDeactivate: PropTypes.func.isRequired,
+  onDelete: PropTypes.func.isRequired,
+};
 

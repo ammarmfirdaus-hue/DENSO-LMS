@@ -37,7 +37,8 @@ function canSendToMembers(senderRole, targetMembers) {
 }
 
 function audienceLabel(role) {
-  return role === 'student' ? 'Student' : role === 'teacher' ? 'Teacher' : 'Admin';
+  const labels = { student: 'Student', teacher: 'Teacher', admin: 'Admin' };
+  return labels[role] || 'Admin';
 }
 
 // Deduplicates and validates recipient emails (case-insensitive) up to max entries.

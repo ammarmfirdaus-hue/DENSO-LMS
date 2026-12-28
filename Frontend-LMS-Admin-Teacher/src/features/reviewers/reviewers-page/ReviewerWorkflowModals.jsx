@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Pencil } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
@@ -17,6 +18,14 @@ export function ReviewerTransferModal({ transferTarget, reviewers, busy, onClose
     />
   );
 }
+
+ReviewerTransferModal.propTypes = {
+  transferTarget: PropTypes.object,
+  reviewers: PropTypes.array.isRequired,
+  busy: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  onSubmit: PropTypes.func.isRequired,
+};
 
 // Read-only detail modal displaying reviewer profile info and review workload summary.
 export function ReviewerDetailModal({ viewingReviewer, onClose, onEdit }) {
@@ -83,4 +92,20 @@ export function ReviewerDetailModal({ viewingReviewer, onClose, onEdit }) {
     </Modal>
   );
 }
+
+ReviewerDetailModal.propTypes = {
+  viewingReviewer: PropTypes.shape({
+    fullname: PropTypes.string,
+    status: PropTypes.string,
+    employee_npk: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    position: PropTypes.string,
+    department: PropTypes.string,
+    email: PropTypes.string,
+    phone_number: PropTypes.string,
+    active_reviews: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    total_reviews: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  }),
+  onClose: PropTypes.func.isRequired,
+  onEdit: PropTypes.func.isRequired,
+};
 

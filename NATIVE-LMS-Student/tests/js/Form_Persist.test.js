@@ -100,7 +100,7 @@ test('DX_LMS_M_Notifications_Badge.js handles SSE popup modals, toasts', async (
   win.DLS_NOTIF_PREFS = { notif_forum: false };
   win.dlsShouldShowNotification = (n) => n.category !== 'forum';
   win.dlsGetCrossOriginToken = async () => 'tok-123';
-  win.dlsFetch = async (url, opts = {}) => {
+  win.dlsFetch = async (url, _opts = {}) => {
     const u = String(url);
     if (u.includes('/read')) return { ok: true, json: async () => ({ ok: true }) };
     if (u.includes('/notifications?limit=200')) {
@@ -130,7 +130,7 @@ test('DX_LMS_M_Notifications_Badge.js handles SSE popup modals, toasts', async (
     require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
     await new Promise((r) => setTimeout(r, 30));
 
-    expect(sseInstances.length).toBe(1);
+    expect(sseInstances).toHaveLength(1);
     const sse = sseInstances[0];
     expect(sse.url).toContain('token=tok-123');
 

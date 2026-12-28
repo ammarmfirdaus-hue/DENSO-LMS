@@ -210,7 +210,7 @@ test('courses mutations & sessions-materials cover create and edge cases', async
     const fdBadUrl = new FormData();
     fdBadUrl.append('title', 'Bad URL');
     fdBadUrl.append('type', 'link');
-    fdBadUrl.append('content', 'http://insecure.local');
+    fdBadUrl.append('content', 'http://localhost/insecure');
     expect((await fetch(`${baseUrl}/api/v1/courses/sessions/77/materials`, { method: 'POST', headers: { Authorization: adminToken() }, body: fdBadUrl })).status).toBe(400);
 
     expect((await reqJson(baseUrl, 'DELETE', '/api/v1/courses/sessions/77', { token: adminToken() })).status).toBe(200);

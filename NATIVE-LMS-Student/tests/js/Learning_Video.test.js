@@ -1,7 +1,6 @@
 /** @jest-environment jsdom */
 // Tests for locked learning video players, SSE notification badge modals/toasts, and ExamBro quiz proctoring.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');

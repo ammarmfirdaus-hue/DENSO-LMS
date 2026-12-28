@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Loader2 } from 'lucide-react';
 
 function extractButtonText(node) {
@@ -123,15 +124,12 @@ export default function Button({
       {...props}
       onClick={handleClick}
     >
-      {effectiveLoading ? (
-        <Loader2 className="size-4 animate-spin" />
-      ) : icon ? (
-        typeof icon === 'string' ? (
-          <span className="material-symbol text-[18px] leading-none">{icon}</span>
-        ) : (
-          <span className="inline-flex shrink-0 items-center">{icon}</span>
-        )
-      ) : null}
+      {effectiveLoading && <Loader2 className="size-4 animate-spin" />}
+      {!effectiveLoading && icon && (
+        typeof icon === 'string'
+          ? <span className="material-symbol text-[18px] leading-none">{icon}</span>
+          : <span className="inline-flex shrink-0 items-center">{icon}</span>
+      )}
 
       {children && <span>{children}</span>}
 
@@ -145,3 +143,18 @@ export default function Button({
     </button>
   );
 }
+
+Button.propTypes = {
+  variant: PropTypes.string,
+  size: PropTypes.string,
+  loading: PropTypes.bool,
+  icon: PropTypes.node,
+  iconRight: PropTypes.node,
+  disabled: PropTypes.bool,
+  onClick: PropTypes.func,
+  className: PropTypes.string,
+  children: PropTypes.node,
+  type: PropTypes.string,
+  'aria-label': PropTypes.string,
+  title: PropTypes.string,
+};

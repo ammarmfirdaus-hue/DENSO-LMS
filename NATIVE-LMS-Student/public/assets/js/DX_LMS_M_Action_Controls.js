@@ -3,36 +3,36 @@
     'use strict';
 
     var actionIcons = [
-        [/hapus|delete|remove|nonaktifkan|keluar|logout/i, 'delete'],
-        [/edit|ubah|perbarui|update/i, 'edit'],
-        [/tambah|buat|create|add|baru/i, 'add'],
-        [/simpan|save|perbarui akun/i, 'save'],
-        [/kirim|send|publikasi|ajukan/i, 'send'],
-        [/export|ekspor|download|unduh/i, 'download'],
-        [/upload|unggah|pilih berkas/i, 'upload'],
-        [/cari|search/i, 'search'],
-        [/filter/i, 'filter_list'],
-        [/tutup|close|batal|cancel/i, 'close'],
-        [/masuk|login/i, 'login'],
-        [/lihat|buka|detail|preview|pratinjau/i, 'visibility'],
-        [/notifikasi|notification/i, 'notifications'],
-        [/forum|diskusi|balas|reply/i, 'forum'],
-        [/course|kursus|materi|pelajaran/i, 'menu_book'],
-        [/nilai|grade|skor/i, 'grade'],
-        [/lebih|selengkapnya|tampilkan semua|sembunyikan/i, 'expand_more'],
-        [/quiz|ujian|asesmen|assessment/i, 'quiz'],
-        [/tandai.*dibaca|selesai|setuju|approved|lulus/i, 'check_circle'],
-        [/password|kata sandi|tampilkan password/i, 'visibility'],
-        [/sebelumnya|kembali|back/i, 'arrow_back'],
-        [/berikutnya|lanjut|next/i, 'arrow_forward'],
-        [/profil|pengguna|akun|user/i, 'person']
+        { pattern: /hapus|delete|remove|nonaktifkan|keluar|logout/i, icon: 'delete' },
+        { pattern: /edit|ubah|perbarui|update/i, icon: 'edit' },
+        { pattern: /tambah|buat|create|add|baru/i, icon: 'add' },
+        { pattern: /simpan|save|perbarui akun/i, icon: 'save' },
+        { pattern: /kirim|send|publikasi|ajukan/i, icon: 'send' },
+        { pattern: /export|ekspor|download|unduh/i, icon: 'download' },
+        { pattern: /upload|unggah|pilih berkas/i, icon: 'upload' },
+        { pattern: /cari|search/i, icon: 'search' },
+        { pattern: /filter/i, icon: 'filter_list' },
+        { pattern: /tutup|close|batal|cancel/i, icon: 'close' },
+        { pattern: /masuk|login/i, icon: 'login' },
+        { pattern: /lihat|buka|detail|preview|pratinjau/i, icon: 'visibility' },
+        { pattern: /notifikasi|notification/i, icon: 'notifications' },
+        { pattern: /forum|diskusi|balas|reply/i, icon: 'forum' },
+        { pattern: /course|kursus|materi|pelajaran/i, icon: 'menu_book' },
+        { pattern: /nilai|grade|skor/i, icon: 'grade' },
+        { pattern: /lebih|selengkapnya|tampilkan semua|sembunyikan/i, icon: 'expand_more' },
+        { pattern: /quiz|ujian|asesmen|assessment/i, icon: 'quiz' },
+        { pattern: /tandai.*dibaca|selesai|setuju|approved|lulus/i, icon: 'check_circle' },
+        { pattern: /password|kata sandi|tampilkan password/i, icon: 'visibility' },
+        { pattern: /sebelumnya|kembali|back/i, icon: 'arrow_back' },
+        { pattern: /berikutnya|lanjut|next/i, icon: 'arrow_forward' },
+        { pattern: /profil|pengguna|akun|user/i, icon: 'person' }
     ];
     var actionSelector = 'button,a[role="button"],input[type="submit"],input[type="button"]';
 
     // Matches control text against Indonesian/English keywords to pick an icon name.
     function iconFor(label) {
-        for (var i = 0; i < actionIcons.length; i++) {
-            if (actionIcons[i][0].test(label)) return actionIcons[i][1];
+        for (var entry of actionIcons) {
+            if (entry.pattern.test(label)) return entry.icon;
         }
         return '';
     }
@@ -57,9 +57,34 @@
                 var isIcon = node.matches('svg,img,.material-symbol,.material-symbols-outlined,.material-icons')
                     || node.querySelector('svg,img,.material-symbol,.material-symbols-outlined,.material-icons');
                 if (!isIcon && node.textContent.trim()) node.classList.add('sr-only');
+            } else {
+                // Ignore comment and non-text/element nodes.
             }
         });
         control.classList.add('dls-action-icon-only');
+    }
+
+    function ensureButtonIcon(control, label) {
+        var hasIcon = control.querySelector('svg,img,.material-symbol,.material-symbols-outlined,.material-icons');
+        if (hasIcon || !label || control.tagName === 'INPUT') return;
+        var iconName = iconFor(label);
+        if (!iconName) return;
+        var icon = document.createElement('span');
+        icon.className = 'material-symbols-outlined dls-action-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = iconName;
+        control.prepend(icon);
+    }
+
+    function applySolidFallback(control) {
+        var match = /rgba?\(([^)]+)\)/.exec(getComputedStyle(control).backgroundColor);
+        var channels = match ? match[1].split(',').map(Number) : null;
+        var alpha = channels?.length === 4 ? channels[3] : 1;
+        if (channels && alpha >= 0.85) return;
+        var text = /rgba?\(([^)]+)\)/.exec(getComputedStyle(control).color);
+        var rgb = text ? text[1].split(',').map(Number) : [];
+        var lightText = rgb.length >= 3 && rgb.slice(0, 3).every(function (value) { return value > 220; });
+        control.classList.add(lightText ? 'dls-action-solid-primary' : 'dls-action-solid-neutral');
     }
 
     // Prepends an icon (if missing), collapses row actions without counts, and ensures solid fallback styles.
@@ -72,31 +97,13 @@
         var visibleText = (control.innerText || control.value || '').replace(/\s+/g, ' ').trim();
         var label = [control.getAttribute('aria-label'), control.getAttribute('title'), visibleText]
             .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-        var hasIcon = control.querySelector('svg,img,.material-symbol,.material-symbols-outlined,.material-icons');
-        if (!hasIcon && label && control.tagName !== 'INPUT') {
-            var iconName = iconFor(label);
-            if (iconName) {
-                var icon = document.createElement('span');
-                icon.className = 'material-symbols-outlined dls-action-icon';
-                icon.setAttribute('aria-hidden', 'true');
-                icon.textContent = iconName;
-                control.prepend(icon);
-            }
-        }
+        ensureButtonIcon(control, label);
         maybeCollapseToIconOnly(control, visibleText);
-        var match = getComputedStyle(control).backgroundColor.match(/rgba?\(([^)]+)\)/);
-        var channels = match ? match[1].split(',').map(Number) : null;
-        var alpha = channels && channels.length === 4 ? channels[3] : 1;
-        if (!channels || alpha < 0.85) {
-            var text = getComputedStyle(control).color.match(/rgba?\(([^)]+)\)/);
-            var rgb = text ? text[1].split(',').map(Number) : [];
-            var lightText = rgb.length >= 3 && rgb.slice(0, 3).every(function (value) { return value > 220; });
-            control.classList.add(lightText ? 'dls-action-solid-primary' : 'dls-action-solid-neutral');
-        }
+        applySolidFallback(control);
     }
 
     function isActionVisible(control) {
-        for (var element = control; element && element.nodeType === Node.ELEMENT_NODE; element = element.parentElement) {
+        for (var element = control; element?.nodeType === Node.ELEMENT_NODE; element = element.parentElement) {
             var style = getComputedStyle(element);
             if (element.hidden || style.display === 'none' || style.visibility === 'hidden') return false;
         }
@@ -105,7 +112,7 @@
 
     // Keeps icon-only groups inline; uses a 2x2 grid only for 4 labeled action controls.
     function updateActionGroup(group) {
-        if (!group || group.nodeType !== Node.ELEMENT_NODE) return;
+        if (group?.nodeType !== Node.ELEMENT_NODE) return;
 
         var controls = Array.prototype.slice.call(group.children);
         var containsOnlyActions = controls.length > 0 && controls.every(function (control) {
@@ -123,7 +130,7 @@
     function scan(root) {
         root = root || document;
         var controls = Array.prototype.slice.call(root.querySelectorAll(actionSelector));
-        if (root.matches && root.matches(actionSelector)) controls.unshift(root);
+        if (root.matches?.(actionSelector)) controls.unshift(root);
         controls.forEach(decorate);
         controls.forEach(function (control) { updateActionGroup(control.parentElement); });
     }

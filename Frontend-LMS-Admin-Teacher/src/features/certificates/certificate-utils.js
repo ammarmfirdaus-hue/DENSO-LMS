@@ -54,6 +54,6 @@ export function isImageFile(item) {
 export function isPdfFile(item) {
   const mime = String(item?.mime_type || '').toLowerCase();
   const name = String(item?.original_filename || item?.name || '').toLowerCase();
-  return mime === 'application/pdf' || /\.pdf$/.test(name);
+  return mime === 'application/pdf' || name.endsWith('.pdf');
 }
 

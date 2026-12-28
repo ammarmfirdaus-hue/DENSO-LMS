@@ -4,6 +4,8 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 import { SUITE_ADMIN_USER, createMockApi } from '../helpers/suiteApiMocks.js';
 
+const DIALOG_FORM_SEL = 'dialog form';
+
 const { mock_state, mock_apiProxy } = ({
   mock_state: { failMethods: new Set(), customFetchOk: true, apiFn: async () => ({}) },
   mock_apiProxy: jest.fn((...args) => mock_state.apiFn(...args))
@@ -74,8 +76,8 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
     wrapOutlet(<CertificatesPage session={SUITE_ADMIN_USER} />);
     await new Promise((r) => setTimeout(r, 250));
     fireEvent.click(screen.getAllByRole('button').find((b) => /Kirim Sertifikat/i.test(b.textContent || '')));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const cForm = document.querySelector('[role="dialog"] form');
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+    const cForm = document.querySelector(DIALOG_FORM_SEL);
     const selStu = cForm.querySelector('select');
     if (selStu) fireEvent.change(selStu, { target: { value: '1' } });
     const cTitle = cForm.querySelector('input[name="title"], input[placeholder*="Sertifikat"]');
@@ -95,7 +97,7 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
     cleanup();
     mock_state.customFetchOk = false;
     render(<StudentQuizAnswersModal isOpen courseRow={{ student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: 'Safety' }} onClose={jest.fn()} onScoreSaved={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText(/Post Test Safety/i)).toBeTruthy());
+    expect(await screen.findByText(/Post Test Safety/i)).toBeTruthy();
     const pubBtn = screen.getAllByRole('button').find((b) => /Publikasikan/i.test(b.textContent || ''));
     if (pubBtn) fireEvent.click(pubBtn);
     const benarBtn = screen.getAllByRole('button').find((b) => /^Benar$/i.test((b.textContent || '').trim()));
@@ -109,7 +111,7 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
 
     cleanup();
     render(<StudentOverallGradingModal isOpen studentRow={{ student_npk: '400001', student_name: 'Dina', department: 'Produksi' }} onClose={jest.fn()} onPublished={jest.fn()} />);
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
     window.dispatchEvent(new Event('dls_grades_changed'));
     const ovForm = document.querySelector('form');
     if (ovForm) {
@@ -121,7 +123,7 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
 
     cleanup();
     render(<ProfileModal isOpen user={{ ...SUITE_ADMIN_USER, avatar_path: '/uploads/old.webp' }} onClose={jest.fn()} onUserUpdated={jest.fn()} />);
-    await waitFor(() => expect(screen.getByRole('dialog', { name: /Edit Profil Akun/i })).toBeTruthy());
+    expect(await screen.findByRole('dialog', { name: /Edit Profil Akun/i })).toBeTruthy();
     const pFile = document.querySelector('input[type="file"]');
     if (pFile) {
       fireEvent.change(pFile, { target: { files: [new File(['img'], 'av.png', { type: 'image/png' })] } });
@@ -143,15 +145,15 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
   // covers ForumPage thread creation, reply, and edge cases.
   it('covers ForumPage thread creation, reply, and edge cases', async () => {
     wrapOutlet(<ForumPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
+    expect(await screen.findByText('Safety LOTO')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: /Masuk Forum/i })[0]);
-    await waitFor(() => expect(screen.getByText('Tanya LOTO')).toBeTruthy());
+    expect(await screen.findByText('Tanya LOTO')).toBeTruthy();
 
     const newTopBtn = screen.getAllByRole('button').find((b) => /Buat Topik|Topik Baru/i.test(b.textContent || ''));
     if (newTopBtn) {
       fireEvent.click(newTopBtn);
-      await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-      const nf = document.querySelector('[role="dialog"] form');
+      await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+      const nf = document.querySelector(DIALOG_FORM_SEL);
       const nt = nf.querySelector('input[name="title"]');
       const nb = nf.querySelector('textarea[name="body"]');
       if (nt) fireEvent.change(nt, { target: { value: 'Topik LOTO' } });
@@ -163,7 +165,7 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
     }
 
     fireEvent.click(screen.getByText('Tanya LOTO'));
-    await waitFor(() => expect(screen.getByText('Pakai gembok merah')).toBeTruthy());
+    expect(await screen.findByText('Pakai gembok merah')).toBeTruthy();
     for (const f of document.querySelectorAll('form')) {
       const ta = f.querySelector('textarea[name="body"]');
       if (ta) {
@@ -183,11 +185,11 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
 
     cleanup();
     wrapOutlet(<QuizzesPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
+    expect(await screen.findByText('Safety LOTO')).toBeTruthy();
     const editBtn = screen.getAllByRole('button').find((b) => /^(Edit Quiz|Buat Quiz)$/i.test((b.textContent || '').trim()));
     if (editBtn) fireEvent.click(editBtn);
-    await waitFor(() => expect(document.querySelector('form[role="dialog"]')).toBeTruthy());
-    const qForm = document.querySelector('form[role="dialog"]');
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+    const qForm = document.querySelector(DIALOG_FORM_SEL);
     fireEvent.submit(qForm);
     mock_state.failMethods = new Set(['PUT', 'POST']);
     fireEvent.submit(qForm);

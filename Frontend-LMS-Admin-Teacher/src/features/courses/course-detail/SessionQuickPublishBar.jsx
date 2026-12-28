@@ -1,7 +1,18 @@
+import PropTypes from 'prop-types';
 import { CheckCircle2, Send } from 'lucide-react';
 import showAlert from '../../../utils/alert';
 import { hasPermission } from '../../../utils/access-control';
 import Button from '../../../components/Button';
+
+function resolveQuickPublishHint({ isAdmin, courseReviewStatus }) {
+  if (isAdmin) {
+    return 'Sebagai Admin, Anda dapat mengirim ke Reviewer terlebih dahulu atau langsung mempublikasikan ke Student.';
+  }
+  if (courseReviewStatus === 'approved') {
+    return 'Course sudah disetujui Reviewer dan siap dipublikasikan ke Student.';
+  }
+  return 'Kirim ke Reviewer untuk mendapatkan persetujuan sebelum dipublikasikan ke Student.';
+}
 
 // Quick action banner below the session list to send the course for review or publish directly.
 export default function SessionQuickPublishBar({
@@ -44,11 +55,7 @@ export default function SessionQuickPublishBar({
             ? ` · ${draftSessionCount} sesi Draft (disembunyikan dari Reviewer & Student)`
             : ''}
           .{' '}
-          {isAdmin
-            ? 'Sebagai Admin, Anda dapat mengirim ke Reviewer terlebih dahulu atau langsung mempublikasikan ke Student.'
-            : courseReviewStatus === 'approved'
-              ? 'Course sudah disetujui Reviewer dan siap dipublikasikan ke Student.'
-              : 'Kirim ke Reviewer untuk mendapatkan persetujuan sebelum dipublikasikan ke Student.'}
+          {resolveQuickPublishHint({ isAdmin, courseReviewStatus })}
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -103,4 +110,18 @@ export default function SessionQuickPublishBar({
     </div>
   );
 }
+
+SessionQuickPublishBar.propTypes = {
+  course: PropTypes.object.isRequired,
+  sessions: PropTypes.array.isRequired,
+  isCoursePublished: PropTypes.bool,
+  isAdmin: PropTypes.bool,
+  user: PropTypes.object,
+  busy: PropTypes.bool,
+  canSendToReviewer: PropTypes.bool,
+  canPublishMaterial: PropTypes.bool,
+  courseReviewStatus: PropTypes.string.isRequired,
+  setActiveTab: PropTypes.func.isRequired,
+  publishEntireCourse: PropTypes.func.isRequired,
+};
 

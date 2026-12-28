@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 
 // Reusable organization & contact fields shared across Create User and Create Reviewer modals.
 export default function UserOrgContactFields({
@@ -106,4 +107,14 @@ export default function UserOrgContactFields({
     </>
   );
 }
+
+UserOrgContactFields.propTypes = {
+  departmentValue: PropTypes.string,
+  onDepartmentChange: PropTypes.func.isRequired,
+  departments: PropTypes.array.isRequired,
+  positions: PropTypes.array.isRequired,
+  plants: PropTypes.array.isRequired,
+  fieldClass: PropTypes.string.isRequired,
+  sendEmailLabel: PropTypes.string.isRequired,
+};
 

@@ -2,7 +2,7 @@
 (function() {
     var card = document.getElementById('twoFactorCard');
     if (card && window.DLSWebAuthn) {
-        var csrf = card.getAttribute('data-csrf') || '';
+        var csrf = card.dataset.csrf || '';
         var msgEl = document.getElementById('twoFactorStatusMsg');
         var badgeEl = document.getElementById('twoFactorActiveBadge');
         var webPanel = document.getElementById('twoFactorWebauthnPanel');
@@ -32,7 +32,7 @@
         function syncTabsUI(tab) {
             selectedTab = tab;
             tabBtns.forEach(function(b) {
-                var active = b.getAttribute('data-2fa-method') === tab;
+                var active = b.dataset['2faMethod'] === tab;
                 b.className = 'twofa-tab rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer ' + (active
                     ? 'bg-white text-[#25292e] shadow-xs dark:bg-[#2a2a2a] dark:text-[#ededed]'
                     : 'text-[#666d75] hover:text-[#25292e] dark:text-[#8f8f8f] dark:hover:text-[#ededed]');
@@ -77,7 +77,7 @@
                 info.appendChild(meta);
                 var del = document.createElement('button');
                 del.type = 'button';
-                del.setAttribute('data-dls-action-ignore', 'true');
+                del.dataset.dlsActionIgnore = 'true';
                 del.className = 'shrink-0 rounded-md border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:hover:bg-red-950/30 cursor-pointer';
                 del.textContent = 'Hapus';
                 del.addEventListener('click', async function() {
@@ -87,7 +87,7 @@
                         showMsg('Perangkat sidik jari dihapus.', false);
                         void load2faStatus();
                     } else {
-                        showMsg((res.data && res.data.error) || 'Gagal menghapus perangkat.', true);
+                        showMsg(res.data?.error || 'Gagal menghapus perangkat.', true);
                         del.disabled = false;
                     }
                 });
@@ -106,12 +106,14 @@
                 maskedEmailEl.textContent = data.masked_email || 'Email belum terdaftar';
                 renderDevices(data.devices || []);
                 syncTabsUI(currentMethod);
-            } catch (e) {}
+            } catch {
+                // Ignore transient status fetch failures on settings page load.
+            }
         }
 
         tabBtns.forEach(function(b) {
             b.addEventListener('click', async function() {
-                var target = b.getAttribute('data-2fa-method');
+                var target = b.dataset['2faMethod'];
                 syncTabsUI(target);
                 if (target === 'none' && currentMethod !== 'none') {
                     var res = await window.DLSWebAuthn.postJson('?route=/api/student/2fa/set-method', { method: 'none' }, csrf);
@@ -121,7 +123,7 @@
                         showMsg(res.data.message || '2FA dinonaktifkan.', false);
                         syncTabsUI('none');
                     } else {
-                        showMsg((res.data && res.data.error) || 'Gagal menonaktifkan 2FA.', true);
+                        showMsg(res.data?.error || 'Gagal menonaktifkan 2FA.', true);
                     }
                 } else if (target === 'webauthn' && currentMethod !== 'webauthn' && deviceCount > 0) {
                     var r = await window.DLSWebAuthn.postJson('?route=/api/student/2fa/set-method', { method: 'webauthn' }, csrf);
@@ -131,8 +133,10 @@
                         showMsg(r.data.message || '2FA Sidik Jari diaktifkan.', false);
                         syncTabsUI('webauthn');
                     } else {
-                        showMsg((r.data && r.data.error) || 'Gagal mengaktifkan 2FA Sidik Jari.', true);
+                        showMsg(r.data?.error || 'Gagal mengaktifkan 2FA Sidik Jari.', true);
                     }
+                } else {
+                    // Email OTP activation is triggered explicitly via the OTP confirmation button.
                 }
             });
         });
@@ -146,7 +150,7 @@
                 showMsg(data.message || 'Sidik jari berhasil didaftarkan.', false);
                 void load2faStatus();
             } catch (err) {
-                showMsg((err && err.message) || 'Pendaftaran sidik jari gagal.', true);
+                showMsg(err?.message || 'Pendaftaran sidik jari gagal.', true);
             } finally {
                 regBtn.disabled = false;
             }
@@ -158,7 +162,7 @@
             try {
                 var res = await window.DLSWebAuthn.postJson('?route=/api/student/2fa/set-method', { method: 'email_otp' }, csrf);
                 if (!res.ok) {
-                    showMsg((res.data && res.data.error) || 'Gagal mengirim OTP verifikasi.', true);
+                    showMsg(res.data?.error || 'Gagal mengirim OTP verifikasi.', true);
                 } else {
                     confirmBox.classList.remove('hidden');
                     setupOtpInput.value = '';
@@ -186,7 +190,7 @@
                 showMsg(res.data.message || '2FA OTP Email diaktifkan.', false);
                 syncTabsUI('email_otp');
             } else {
-                showMsg((res.data && res.data.error) || 'Kode OTP salah.', true);
+                showMsg(res.data?.error || 'Kode OTP salah.', true);
             }
             btnConfirmOtp.disabled = false;
         });
@@ -214,7 +218,7 @@
     var list = document.getElementById('notifPrefsList');
     var statusEl = document.getElementById('notifPrefStatus');
     if (!list) return;
-    var prefCsrf = list.getAttribute('data-csrf') || '';
+    var prefCsrf = list.dataset.csrf || '';
 
     function setStatus(text, isError) {
         if (!statusEl) return;
@@ -229,8 +233,8 @@
 
     list.querySelectorAll('button[data-pref-key]').forEach(function(btn) {
         btn.addEventListener('click', function() {
-            var key = btn.getAttribute('data-pref-key');
-            var label = btn.getAttribute('data-pref-label') || key;
+            var key = btn.dataset.prefKey;
+            var label = btn.dataset.prefLabel || key;
             var prev = btn.classList.contains('active');
             var next = !prev;
 
@@ -254,12 +258,12 @@
             })
                 .then(function(res) {
                     return res.json().then(function(data) {
-                        if (!res.ok || !data || !data.ok) throw new Error((data && data.message) || 'Gagal menyimpan');
+                        if (!res.ok || !data?.ok) throw new Error(data?.message || 'Gagal menyimpan');
                         return data;
                     });
                 })
                 .then(function(data) {
-                    window.DLS_NOTIF_PREFS = Object.assign({}, window.DLS_NOTIF_PREFS || {}, data.preferences || {});
+                    window.DLS_NOTIF_PREFS = { ...window.DLS_NOTIF_PREFS, ...data.preferences };
                     setStatus('Tersimpan');
                     if (window.DLS && typeof window.DLS.toast === 'function') {
                         window.DLS.toast(label + (next ? ' diaktifkan' : ' dinonaktifkan'), 'success');

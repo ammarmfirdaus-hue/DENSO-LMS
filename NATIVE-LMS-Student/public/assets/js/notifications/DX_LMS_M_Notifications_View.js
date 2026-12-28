@@ -20,7 +20,7 @@
 
   // Splits notification body text into paragraph and bullet-list blocks plus a single-line preview snippet.
   function parseNotificationMessage(rawText) {
-    const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+    const lines = String(rawText || '').replaceAll('\r\n', '\n').split('\n');
     const blocks = [];
     let textBuf = [];
     let bulletBuf = [];
@@ -215,19 +215,13 @@
     return outer;
   }
 
-  // Builds an expandable accordion card for a single notification item.
-  function renderCard(item, { read, isExpanded, apiBase, onToggle, onMarkRead, onDelete }) {
-    const { blocks, snippet } = parseNotificationMessage(item.message || '');
+  function resolveNotificationImageUrl(apiBase, rawUrl) {
+    if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+    const prefix = rawUrl.startsWith('/') ? '' : '/';
+    return `${apiBase}${prefix}${rawUrl}`;
+  }
 
-    const card = make(
-      'article',
-      `overflow-hidden rounded-2xl border transition-colors ${
-        read
-          ? 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
-          : 'border-red-200/90 border-l-4 border-l-[#DC2626] bg-red-50/25 dark:border-red-900/60 dark:border-l-[#DC2626] dark:bg-red-950/15'
-      } shadow-xs`
-    );
-
+  function buildCardHeader(item, { read, isExpanded, snippet, onToggle, onMarkRead }) {
     const headerRow = make(
       'div',
       'flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
@@ -336,87 +330,105 @@
         onToggle();
       }
     });
-    card.append(headerRow);
+    return headerRow;
+  }
 
-    if (isExpanded) {
-      const detailPanel = make(
-        'div',
-        'space-y-3 border-t border-slate-100 bg-slate-50/50 px-4 pb-4 pt-3.5 sm:pl-[64px] dark:border-slate-800 dark:bg-slate-950/30'
+  function buildCardDetailPanel(item, { read, blocks, apiBase, onMarkRead, onDelete }) {
+    const detailPanel = make(
+      'div',
+      'space-y-3 border-t border-slate-100 bg-slate-50/50 px-4 pb-4 pt-3.5 sm:pl-[64px] dark:border-slate-800 dark:bg-slate-950/30'
+    );
+
+    for (const block of blocks) {
+      if (block.type === 'text') {
+        detailPanel.append(
+          make(
+            'p',
+            'whitespace-pre-line break-words text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-300',
+            block.value
+          )
+        );
+      } else if (block.type === 'bullets') {
+        const listWrap = make('div', 'space-y-1.5');
+        block.items.forEach((bText) => listWrap.append(renderStructuredBullet(bText)));
+        detailPanel.append(listWrap);
+      } else {
+        // Ignore unrecognized message block types.
+      }
+    }
+
+    if (item.image_url) {
+      const imgWrap = make('div', 'max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900');
+      const img = document.createElement('img');
+      img.src = resolveNotificationImageUrl(apiBase, item.image_url);
+      img.alt = item.title || 'Lampiran notifikasi';
+      img.className = 'max-h-56 w-full object-contain';
+      img.loading = 'lazy';
+      imgWrap.append(img);
+      detailPanel.append(imgWrap);
+    }
+
+    const footer = make('div', 'flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800');
+    const leftActions = make('div', 'flex flex-wrap items-center gap-2');
+    leftActions.dataset.dlsActionIgnore = 'true';
+
+    const shortcut = resolveShortcut(item);
+    if (shortcut) {
+      const link = make(
+        'a',
+        'inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#DC2626] px-3 text-xs font-bold !text-white shadow-2xs transition hover:bg-[#B91C1C] hover:!text-white'
       );
+      link.href = shortcut.href;
+      link.append(iconEl(shortcut.icon, 'text-[15px] !text-white'), make('span', '', shortcut.label));
+      leftActions.append(link);
+    }
 
-      for (const block of blocks) {
-        if (block.type === 'text') {
-          detailPanel.append(
-            make(
-              'p',
-              'whitespace-pre-line break-words text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-300',
-              block.value
-            )
-          );
-        } else if (block.type === 'bullets') {
-          const listWrap = make('div', 'space-y-1.5');
-          block.items.forEach((bText) => listWrap.append(renderStructuredBullet(bText)));
-          detailPanel.append(listWrap);
-        }
-      }
-
-      if (item.image_url) {
-        const imgWrap = make('div', 'max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900');
-        const img = document.createElement('img');
-        const rawUrl = item.image_url;
-        img.src = /^https?:\/\//i.test(rawUrl)
-          ? rawUrl
-          : `${apiBase}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
-        img.alt = item.title || 'Lampiran notifikasi';
-        img.className = 'max-h-56 w-full object-contain';
-        img.loading = 'lazy';
-        imgWrap.append(img);
-        detailPanel.append(imgWrap);
-      }
-
-      const footer = make('div', 'flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800');
-      const leftActions = make('div', 'flex flex-wrap items-center gap-2');
-      leftActions.dataset.dlsActionIgnore = 'true';
-
-      const shortcut = resolveShortcut(item);
-      if (shortcut) {
-        const link = make(
-          'a',
-          'inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#DC2626] px-3 text-xs font-bold !text-white shadow-2xs transition hover:bg-[#B91C1C] hover:!text-white'
-        );
-        link.href = shortcut.href;
-        link.append(iconEl(shortcut.icon, 'text-[15px] !text-white'), make('span', '', shortcut.label));
-        leftActions.append(link);
-      }
-
-      if (!read) {
-        const readButton = make(
-          'button',
-          'inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-[#DC2626] transition hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300'
-        );
-        readButton.type = 'button';
-        readButton.dataset.dlsActionIgnore = 'true';
-        readButton.append(iconEl('done', 'text-[15px]'), make('span', '', 'Tandai dibaca'));
-        readButton.addEventListener('click', () => { void onMarkRead(item.notification_id); });
-        leftActions.append(readButton);
-      }
-
-      const rightActions = make('div', 'flex items-center gap-2');
-      rightActions.dataset.dlsActionIgnore = 'true';
-      const deleteButton = make(
+    if (!read) {
+      const readButton = make(
         'button',
-        'inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-[#DC2626] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:border-red-900/60 dark:hover:text-red-300'
+        'inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-[#DC2626] transition hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300'
       );
-      deleteButton.type = 'button';
-      deleteButton.dataset.dlsActionIgnore = 'true';
-      deleteButton.setAttribute('aria-label', `Hapus notifikasi ${item.title || ''}`.trim());
-      deleteButton.append(iconEl('delete_outline', 'text-[15px]'), make('span', '', 'Hapus'));
-      deleteButton.addEventListener('click', () => { void onDelete(item.notification_id); });
-      rightActions.append(deleteButton);
+      readButton.type = 'button';
+      readButton.dataset.dlsActionIgnore = 'true';
+      readButton.append(iconEl('done', 'text-[15px]'), make('span', '', 'Tandai dibaca'));
+      readButton.addEventListener('click', () => { void onMarkRead(item.notification_id); });
+      leftActions.append(readButton);
+    }
 
-      footer.append(leftActions, rightActions);
-      detailPanel.append(footer);
-      card.append(detailPanel);
+    const rightActions = make('div', 'flex items-center gap-2');
+    rightActions.dataset.dlsActionIgnore = 'true';
+    const deleteButton = make(
+      'button',
+      'inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-[#DC2626] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:border-red-900/60 dark:hover:text-red-300'
+    );
+    deleteButton.type = 'button';
+    deleteButton.dataset.dlsActionIgnore = 'true';
+    deleteButton.setAttribute('aria-label', `Hapus notifikasi ${item.title || ''}`.trim());
+    deleteButton.append(iconEl('delete_outline', 'text-[15px]'), make('span', '', 'Hapus'));
+    deleteButton.addEventListener('click', () => { void onDelete(item.notification_id); });
+    rightActions.append(deleteButton);
+
+    footer.append(leftActions, rightActions);
+    detailPanel.append(footer);
+    return detailPanel;
+  }
+
+  // Builds an expandable accordion card for a single notification item.
+  function renderCard(item, { read, isExpanded, apiBase, onToggle, onMarkRead, onDelete }) {
+    const { blocks, snippet } = parseNotificationMessage(item.message || '');
+
+    const card = make(
+      'article',
+      `overflow-hidden rounded-2xl border transition-colors ${
+        read
+          ? 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+          : 'border-red-200/90 border-l-4 border-l-[#DC2626] bg-red-50/25 dark:border-red-900/60 dark:border-l-[#DC2626] dark:bg-red-950/15'
+      } shadow-xs`
+    );
+
+    card.append(buildCardHeader(item, { read, isExpanded, snippet, onToggle, onMarkRead }));
+    if (isExpanded) {
+      card.append(buildCardDetailPanel(item, { read, blocks, apiBase, onMarkRead, onDelete }));
     }
 
     return makeSwipeableCard(

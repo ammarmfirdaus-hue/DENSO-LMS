@@ -34,7 +34,8 @@ class MockEventSource {
     MockEventSource.instances.push(this);
   }
   addEventListener(name, fn) {
-    (this.listeners[name] = this.listeners[name] || []).push(fn);
+    if (!this.listeners[name]) this.listeners[name] = [];
+    this.listeners[name].push(fn);
   }
   emit(name, payload) {
     (this.listeners[name] || []).forEach((fn) => fn({ data: JSON.stringify(payload) }));

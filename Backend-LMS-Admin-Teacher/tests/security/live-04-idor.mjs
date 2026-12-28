@@ -7,10 +7,12 @@ import { ACCOUNTS, api, login, createReport } from '../helpers/live-security.hel
 const report = createReport('live-04-idor');
 
 const tokens = {};
-for (const [role, acc] of Object.entries(ACCOUNTS)) {
-  const session = await login(acc.npk, acc.password, role === 'student' ? 'student' : 'staff');
-  tokens[role] = session.token;
-}
+await Promise.all(
+  Object.entries(ACCOUNTS).map(async ([role, acc]) => {
+    const session = await login(acc.npk, acc.password, role === 'student' ? 'student' : 'staff');
+    tokens[role] = session.token;
+  })
+);
 report.info('sessions', Object.keys(tokens).join(', '));
 
 const matrix = [
@@ -23,15 +25,16 @@ const matrix = [
   ['/auth/me', 'GET', ['admin', 'teacher', 'reviewer', 'student']]
 ];
 
-for (const [path, method, allowed] of matrix) {
-  for (const role of ['admin', 'teacher', 'reviewer', 'student']) {
+const matrixTasks = matrix.flatMap(([path, method, allowed]) =>
+  ['admin', 'teacher', 'reviewer', 'student'].map(async (role) => {
     const res = await api(path, { method, token: tokens[role] });
     const expectedOk = allowed.includes(role);
     const pass = expectedOk ? res.status === 200 : [401, 403].includes(res.status);
     report.check(`${role} ${method} ${path}`, pass,
       `HTTP ${res.status} (expected ${expectedOk ? '200' : '401/403'})`);
-  }
-}
+  })
+);
+await Promise.all(matrixTasks);
 
 const studentCerts = await api('/certificates', { token: tokens.student });
 report.check('student sees own certificates only', studentCerts.status === 200,

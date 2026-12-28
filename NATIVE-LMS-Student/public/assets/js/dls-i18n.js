@@ -2,7 +2,7 @@
   'use strict';
 
   var cfg = window.DLS_I18N;
-  if (!cfg || cfg.locale !== 'en' || !cfg.dict) return;
+  if (cfg?.locale !== 'en' || !cfg.dict) return;
 
   var dict = cfg.dict;
   var lookup = new Map();
@@ -54,9 +54,9 @@
   var ATTRS = ['placeholder', 'title', 'aria-label'];
 
   function isSkippedContext(el) {
-    if (!el || el.nodeType !== 1) return true;
-    if (el.classList && el.classList.contains('material-symbols-outlined')) return true;
-    if (el.closest && el.closest('[data-no-i18n="true"], [contenteditable="true"], .tox-tinymce')) return true;
+    if (el?.nodeType !== 1) return true;
+    if (el.classList?.contains('material-symbols-outlined')) return true;
+    if (el.closest?.('[data-no-i18n="true"], [contenteditable="true"], .tox-tinymce')) return true;
     return false;
   }
 
@@ -70,6 +70,167 @@
     return !!SKIP_ATTR_TAGS[el.tagName];
   }
 
+  var DOT_SEP = ' · ';
+  var MONTH_EN = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' };
+  var UNIT_EN = { data: 'entries', sesi: 'sessions', course: 'courses', notifikasi: 'notifications', pengguna: 'users' };
+
+  function fmtEnDate(s) {
+    return s.replace(/\bMei\b/g, 'May').replace(/\bAgu\b/g, 'Aug').replace(/\bOkt\b/g, 'Oct').replace(/\bDes\b/g, 'Dec');
+  }
+
+  function pluralWord(n, singular, plural) {
+    return Number(n) === 1 ? singular : plural;
+  }
+
+  function roleCategoryEn(word) {
+    return word.toLowerCase() === 'wajib' ? 'Mandatory' : 'Optional';
+  }
+
+  function translatePostTestDetail(detail) {
+    return detail
+      .replace(/\bKKM\s+(\d+)/gi, 'Pass $1')
+      .replace(/Menunggu Penilaian/i, 'Pending Grading')
+      .replace(/Nilai:\s*/i, 'Score: ')
+      .replace(/Belum Dikerjakan/i, 'Not Attempted')
+      .replace(/Lulus/i, 'Passed');
+  }
+
+  // Ordered dynamic Indonesian pattern rules: [regex, formatter(match, trimmed)].
+  var DYNAMIC_TEXT_RULES = [
+    [/^Halo,\s?([^\n]{1,120})$/i, function (m) { return 'Hello, ' + m[1].trim(); }],
+    [/^(\d+)\s*\/\s*hal$/i, function (m) { return m[1] + ' / page'; }],
+    [/^(\d+)\s+Dokumen$/i, function (m) { return m[1] + pluralWord(m[1], ' Document', ' Documents'); }],
+    [/^(\d+)\/(\d+)\s+modul\s+selesai$/i, function (m) { return m[1] + '/' + m[2] + ' modules completed'; }],
+    [/^(\d+)\/(\d+)\s+modul\s*·\s*(\d+%)$/i, function (m) { return m[1] + '/' + m[2] + ' modules' + DOT_SEP + m[3]; }],
+    [/^(Today:|Hari Ini:)\s*(\d+)\s+(Course Aktif|Active Courses)\s*·\s*(\d+\/\d+)\s+modul\s+selesai\.?$/i, function (m) {
+      return 'Today: ' + m[2] + ' Active Courses' + DOT_SEP + m[4] + ' modules completed.';
+    }],
+    [/^(Wajib|Pilihan)\s*·\s*(\d+\/\d+)\s+modul\s+selesai$/i, function (m) {
+      return roleCategoryEn(m[1]) + DOT_SEP + m[2] + ' modules completed';
+    }],
+    [/^([A-Z0-9-]+)\s*·\s*(Wajib|Pilihan)$/i, function (m) {
+      return m[1] + DOT_SEP + roleCategoryEn(m[2]);
+    }],
+    [/^KKM\s+(\d+)$/i, function (m) { return 'Pass ' + m[1]; }],
+    [/^(\d{1,2})\s+(Mei|Agu|Okt|Des)\s+(\d{4})(.*)$/i, function (m) {
+      return m[1] + ' ' + (MONTH_EN[m[2].toLowerCase()] || m[2]) + ' ' + m[3] + m[4];
+    }],
+    [/^(Mei|Agu|Okt|Des)\s+(\d{4})$/i, function (m) {
+      return (MONTH_EN[m[1].toLowerCase()] || m[1]) + ' ' + m[2];
+    }],
+    [/^KKM:\s?(\d+)\s?·\s?Dikirim:\s?([^·\n]{1,80}) · Dipublikasi:\s?([^\n]{1,80})$/i, function (m) {
+      return 'Pass: ' + m[1] + ' · Submitted: ' + fmtEnDate(m[2].trim()) + ' · Released: ' + fmtEnDate(m[3].trim());
+    }],
+    [/^KKM:\s*(\d+)$/i, function (m) { return 'Pass: ' + m[1]; }],
+    [/^Menampilkan\s+(\S{1,40})\s+dari\s+(\d{1,12})\s+(data|sesi|course|notifikasi|pengguna)$/i, function (m) {
+      return 'Showing ' + m[1] + ' of ' + m[2] + ' ' + (UNIT_EN[m[3].toLowerCase()] || m[3]);
+    }],
+    [/^Menampilkan\s+(\d+)\s+course\s+tersedia$/i, function (m) { return 'Showing ' + m[1] + ' available courses'; }],
+    [/^Menampilkan\s+(\d+)\s+course\s+yang\s+Anda\s+ikuti$/i, function (m) {
+      return 'Showing ' + m[1] + ' courses you are enrolled in';
+    }],
+    [/^Pilih\s+course\s+tambahan\s+untuk\s+memperluas\s+keterampilanmu\s*\((\d+)\s+tersedia\)\.?$/i, function (m) {
+      return 'Choose elective courses to expand your skills (' + m[1] + ' available).';
+    }],
+    [/^Fokus\s+selesaikan\s+course\s+wajib\s+dan\s+pilihan\s+yang\s+sedang\s+berjalan\s*\((\d+)\s+aktif\)\.?$/i, function (m) {
+      return 'Focus on completing your ongoing mandatory and elective courses (' + m[1] + ' active).';
+    }],
+    [/^(\d+)\s+dari\s+(\d+)\s+modul\s+selesai$/i, function (m) { return m[1] + ' of ' + m[2] + ' modules completed'; }],
+    [/^(\d+)\s+dari\s+(\d+)\s+materi\s+selesai$/i, function (m) { return m[1] + ' of ' + m[2] + ' lessons completed'; }],
+    [/^(\d+)\s+Course\s+Aktif$/i, function (m) { return m[1] + ' Active Courses'; }],
+    [/^(\d+)\s+modul\s+tersedia$/i, function (m) { return m[1] + ' modules available'; }],
+    [/^(\d+)\s+Modul$/i, function (m) { return m[1] + ' Modules'; }],
+    [/^(\d+)\s+Course$/i, function (m) { return m[1] + pluralWord(m[1], ' Course', ' Courses'); }],
+    [/^(\d+)\s+course\s+yang\s+Anda\s+ikuti$/i, function (m) { return m[1] + ' courses you are enrolled in'; }],
+    [/^\+(\d+)\s+course\s+lainnya$/i, function (m) { return '+' + m[1] + ' more courses'; }],
+    [/^(\d+)\/(\d+)\s+modul$/i, function (m) { return m[1] + '/' + m[2] + ' modules'; }],
+    [/^(\d+)\/(\d+)\s+materi$/i, function (m) { return m[1] + '/' + m[2] + ' lessons'; }],
+    [/^Materi\s*\((\d+)\/(\d+)\)$/i, function (m) { return 'Lessons (' + m[1] + '/' + m[2] + ')'; }],
+    [/^(\d+)\s+sesi$/i, function (m) { return m[1] + ' sessions'; }],
+    [/^Sesi\s+(\d+)$/i, function (m) { return 'Session ' + m[1]; }],
+    [/^Sesi\s+(\d+) · ([^\n]{1,160})$/i, function (m) { return 'Session ' + m[1] + DOT_SEP + m[2]; }],
+    [/^(\d+)\s+Soal\s*·\s*KKM\s*(\d+)$/i, function (m) { return m[1] + ' Questions · Pass ' + m[2]; }],
+    [/^(?:·|&middot;)?\s*(\d+\/\d+)\s+modul\s+selesai\.?$/i, function (m, trimmed) {
+      return (trimmed.startsWith('·') ? '· ' : '') + m[1] + ' modules completed.';
+    }],
+    [/^(\d+)\s+Soal · ([^\n]{1,160})$/i, function (m) {
+      return m[1] + ' Questions' + DOT_SEP + translatePostTestDetail(m[2]);
+    }],
+    [/^(\d+)\s+Soal/i, function (_m, trimmed) { return trimmed.replace(/Soal/i, 'Questions'); }],
+    [/^(\d+)\s+baru$/i, function (m) { return m[1] + ' new'; }],
+    [/^(\d+)\s+tersedia$/i, function (m) { return m[1] + ' available'; }],
+    [/^(\d+)\s+aktif$/i, function (m) { return m[1] + ' active'; }],
+    [/^(\d+)\s+percobaan\s+tersisa$/i, function (m) { return m[1] + ' attempts left'; }],
+    [/^Percobaan\s+(\d+)$/i, function (m) { return 'Attempt ' + m[1]; }],
+    [/^Terlalu\s+banyak\s+percobaan\s+gagal\s*\(Level\s+(\d+)\)\.\s*Coba\s+lagi\s+dalam$/i, function (m) {
+      return 'Too many failed attempts (Level ' + m[1] + '). Try again in';
+    }],
+    [/^Post\s+Test:\s{0,4}([^\n]{1,160})$/i, function (m) {
+      return 'Post Test: ' + m[1].replace(/Terkunci/i, 'Locked').replace(/Selesai/i, 'Completed').replace(/Siap/i, 'Ready');
+    }],
+    [/^Progres\s+saat\s+ini:\s*(\d+%?)$/i, function (m) { return 'Current progress: ' + m[1]; }],
+    [/^Progres\s+tercapai:\s*(\d+%?)$/i, function (m) { return 'Achieved progress: ' + m[1]; }],
+    [/^Progres\s+saat\s+ini\s+(\d+%)\s*·\s*(\d+)\s+Modul$/i, function (m) {
+      return 'Current progress ' + m[1] + DOT_SEP + m[2] + ' Modules';
+    }],
+    [/^Lulus\s+Post\s+Test\s*\(Min\.\s*(Nilai|Skor)\s*(\d+)\)$/i, function (m) {
+      return 'Pass Post Test (Min. Score ' + m[2] + ')';
+    }],
+    [/^Evaluasi\s+Course\s*\(Min\.\s*(Nilai|Skor)\s*(\d+)\)$/i, function (m) {
+      return 'Course Evaluation (Min. Score ' + m[2] + ')';
+    }],
+    [/^·\s*Menunggu\s+Penilaian$/i, function () { return '· Pending Grading'; }],
+    [/^·\s?Nilai: ([^\n]{1,80})$/i, function (m) { return '· Score: ' + m[1]; }],
+    [/^Nilai:\s{0,4}([^\n]{1,160})$/i, function (m) { return 'Score: ' + m[1]; }],
+    [/^Skor Anda: ([^\n]{1,80})$/i, function (m) { return 'Your Score: ' + m[1]; }],
+    [/^([^\n·]{1,120})\s*·\s*Akses\s+Course$/i, function (m) { return m[1] + ' · Course Access'; }],
+    [/^Buka\s+course\s+([^\n]{1,160})$/i, function (m) { return 'Open course ' + m[1]; }],
+    [/^Jadwal pada ([^\n]{1,120})$/i, function (m) { return 'Schedule on ' + m[1]; }],
+    [/^Detail progres: ([^\n]{1,160})$/i, function (m) { return 'Progress detail: ' + m[1]; }],
+    [/^(\d+)\s+Diskusi$/i, function (m) { return m[1] + pluralWord(m[1], ' Discussion', ' Discussions'); }],
+    [/^(\d+)\s+Balasan$/i, function (m) { return m[1] + pluralWord(m[1], ' Reply', ' Replies'); }],
+    [/^Balasan\s*\((\d+)\)$/i, function (m) { return 'Replies (' + m[1] + ')'; }],
+    [/^(\d+)\s+Suka$/i, function (m) { return m[1] + pluralWord(m[1], ' Like', ' Likes'); }],
+    [/^Tulis Balasan sebagai ([^\n]{1,120})$/i, function (m) { return 'Write a Reply as ' + m[1]; }],
+    [/^Notifikasi\s+baru\s*·\s*(\d+)$/i, function (m) { return 'New notifications' + DOT_SEP + m[1]; }],
+    [/^Notifikasi,\s*(\d+)\s+belum\s+dibaca$/i, function (m) { return 'Notifications, ' + m[1] + ' unread'; }],
+    [/^(\d+)\s+notifikasi$/i, function (m) { return m[1] + pluralWord(m[1], ' notification', ' notifications'); }],
+    [/^Dari ([^·\n]{1,120}) · ([^\n]{0,120})$/i, function (m) {
+      return 'From ' + m[1].trim() + (m[2] ? DOT_SEP + m[2].trim() : '');
+    }],
+    [/^Hapus notifikasi(?: ([^\n]{1,120}))?$/i, function (m) {
+      return 'Delete notification' + (m[1] ? ' ' + m[1] : '');
+    }],
+    [/^([^·\n]{1,160}) · (\d+)\s+disembunyikan\s+oleh\s+Preferensi$/i, function (m) {
+      var leftTr = translateTextValue(m[1].trim()) || m[1].trim();
+      return leftTr + DOT_SEP + m[2] + ' hidden by Preferences';
+    }],
+    [/^Menampilkan\s+(\d+)\s+sesi$/i, function (m) { return 'Showing ' + m[1] + ' sessions'; }],
+    [/^Tampilkan\s+Semua\s*\((\d+)\s+lainnya\)$/i, function (m) { return 'Show All (' + m[1] + ' more)'; }],
+    [/^Tampilkan\s+Semua\s*\((\d+)\)$/i, function (m) { return 'Show All (' + m[1] + ')'; }],
+    [/^Halaman\s+(\d+)\s+dari\s+(\d+)$/i, function (m) { return 'Page ' + m[1] + ' of ' + m[2]; }],
+    [/^Soal\s+(\d+)\s+dari\s+(\d+)$/i, function (m) { return 'Question ' + m[1] + ' of ' + m[2]; }],
+    [/^Pertanyaan\s+(\d+)$/i, function (m) { return 'Question ' + m[1]; }],
+    [/^Gambar\s+soal\s+(\d+)$/i, function (m) { return 'Question image ' + m[1]; }],
+    [/^Jawaban\s+essay\s+soal\s+(\S+)$/i, function (m) { return 'Essay answer for question ' + m[1]; }],
+    [/^(\d+)%\s+selesai$/i, function (m) { return m[1] + '% completed'; }],
+    [/^(\d+)\s+menit\s+baca$/i, function (m) { return m[1] + ' min read'; }],
+    [/^(\d+)\s+mnt$/i, function (m) { return m[1] + ' min'; }],
+    [/^Keluar\s+dari\s+([^\n]{1,160})$/i, function (m) { return 'Sign out of ' + m[1]; }],
+    [/^Kirim\s+Ulang\s*\((\d+)s\)$/i, function (m) { return 'Resend (' + m[1] + 's)'; }],
+    [/^Dikunci\s*\((.+)\)$/i, function (m) { return 'Locked (' + m[1] + ')'; }],
+    [/^([^·\n]{1,160}) · Dikirim ([^\n]{1,80}) · KKM (\d+)$/i, function (m) {
+      return m[1].trim() + ' · Submitted ' + m[2].trim() + ' · Pass ' + m[3];
+    }],
+    [/^Masih\s+ada\s+(\d+)\s+soal\s+yang\s+belum\s+dijawab\s*\(nomor:\s?([^)\n]{1,80})\)\.\s+Sistem\s+mengarahkan\s+Anda\s+ke\s+Soal\s*#(\d+)\.?$/i, function (m) {
+      return 'There are still ' + m[1] + ' unanswered questions (numbers: ' + m[2] + '). Redirecting you to Question #' + m[3] + '.';
+    }],
+    [/^Gagal\s+mengirim\s+pesan\s*\((\d+)\)\.?$/i, function (m) { return 'Failed to send message (' + m[1] + ').'; }],
+    [/^DENSO\s+Learning\s+Management\s+System\s*·\s*Kode\s+Status\s+HTTP\s+(\d+)$/i, function (m) {
+      return 'DENSO Learning Management System · HTTP Status Code ' + m[1];
+    }]
+  ];
+
   function translateTextValue(raw) {
     if (!raw) return null;
     var trimmed = raw.trim();
@@ -79,282 +240,16 @@
       return raw.replace(trimmed, direct);
     }
     // Common dynamic Indonesian patterns (fast regex fallback).
-    var m;
-    if ((m = trimmed.match(/^Halo,\s?([^\n]{1,120})$/i))) {
-      return raw.replace(trimmed, 'Hello, ' + m[1].trim());
-    }
-    if ((m = trimmed.match(/^(\d+)\s*\/\s*hal$/i))) {
-      return raw.replace(trimmed, m[1] + ' / page');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+Dokumen$/i))) {
-      return raw.replace(trimmed, m[1] + (Number(m[1]) === 1 ? ' Document' : ' Documents'));
-    }
-    if ((m = trimmed.match(/^(\d+)\/(\d+)\s+modul\s+selesai$/i))) {
-      return raw.replace(trimmed, m[1] + '/' + m[2] + ' modules completed');
-    }
-    if ((m = trimmed.match(/^(\d+)\/(\d+)\s+modul\s*·\s*(\d+%)$/i))) {
-      return raw.replace(trimmed, m[1] + '/' + m[2] + ' modules · ' + m[3]);
-    }
-    if ((m = trimmed.match(/^(Today:|Hari Ini:)\s*(\d+)\s+(Course Aktif|Active Courses)\s*·\s*(\d+\/\d+)\s+modul\s+selesai\.?$/i))) {
-      return raw.replace(trimmed, 'Today: ' + m[2] + ' Active Courses · ' + m[4] + ' modules completed.');
-    }
-    if ((m = trimmed.match(/^(Wajib|Pilihan)\s*·\s*(\d+\/\d+)\s+modul\s+selesai$/i))) {
-      return raw.replace(trimmed, (m[1].toLowerCase() === 'wajib' ? 'Mandatory' : 'Optional') + ' · ' + m[2] + ' modules completed');
-    }
-    if ((m = trimmed.match(/^([A-Z0-9-]+)\s*·\s*(Wajib|Pilihan)$/i))) {
-      return raw.replace(trimmed, m[1] + ' · ' + (m[2].toLowerCase() === 'wajib' ? 'Mandatory' : 'Optional'));
-    }
-    if ((m = trimmed.match(/^KKM\s+(\d+)$/i))) {
-      return raw.replace(trimmed, 'Pass ' + m[1]);
-    }
-    if ((m = trimmed.match(/^(\d{1,2})\s+(Mei|Agu|Okt|Des)\s+(\d{4})(.*)$/i))) {
-      var monMap = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' };
-      return raw.replace(trimmed, m[1] + ' ' + (monMap[m[2].toLowerCase()] || m[2]) + ' ' + m[3] + m[4]);
-    }
-    if ((m = trimmed.match(/^(Mei|Agu|Okt|Des)\s+(\d{4})$/i))) {
-      var monMap2 = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' };
-      return raw.replace(trimmed, (monMap2[m[1].toLowerCase()] || m[1]) + ' ' + m[2]);
-    }
-    if ((m = trimmed.match(/^KKM:\s?(\d+)\s?·\s?Dikirim:\s?([^·\n]{1,80}) · Dipublikasi:\s?([^\n]{1,80})$/i))) {
-      var fmtEnDate = function (s) {
-        return s.replace(/\bMei\b/g, 'May').replace(/\bAgu\b/g, 'Aug').replace(/\bOkt\b/g, 'Oct').replace(/\bDes\b/g, 'Dec');
-      };
-      return raw.replace(trimmed, 'Pass: ' + m[1] + ' · Submitted: ' + fmtEnDate(m[2].trim()) + ' · Released: ' + fmtEnDate(m[3].trim()));
-    }
-    if ((m = trimmed.match(/^KKM:\s*(\d+)$/i))) {
-      return raw.replace(trimmed, 'Pass: ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Menampilkan\s+(\S{1,40})\s+dari\s+(\d{1,12})\s+(data|sesi|course|notifikasi|pengguna)$/i))) {
-      var unitMap = { data: 'entries', sesi: 'sessions', course: 'courses', notifikasi: 'notifications', pengguna: 'users' };
-      return raw.replace(trimmed, 'Showing ' + m[1] + ' of ' + m[2] + ' ' + (unitMap[m[3].toLowerCase()] || m[3]));
-    }
-    if ((m = trimmed.match(/^Menampilkan\s+(\d+)\s+course\s+tersedia$/i))) {
-      return raw.replace(trimmed, 'Showing ' + m[1] + ' available courses');
-    }
-    if ((m = trimmed.match(/^Menampilkan\s+(\d+)\s+course\s+yang\s+Anda\s+ikuti$/i))) {
-      return raw.replace(trimmed, 'Showing ' + m[1] + ' courses you are enrolled in');
-    }
-    if ((m = trimmed.match(/^Pilih\s+course\s+tambahan\s+untuk\s+memperluas\s+keterampilanmu\s*\((\d+)\s+tersedia\)\.?$/i))) {
-      return raw.replace(trimmed, 'Choose elective courses to expand your skills (' + m[1] + ' available).');
-    }
-    if ((m = trimmed.match(/^Fokus\s+selesaikan\s+course\s+wajib\s+dan\s+pilihan\s+yang\s+sedang\s+berjalan\s*\((\d+)\s+aktif\)\.?$/i))) {
-      return raw.replace(trimmed, 'Focus on completing your ongoing mandatory and elective courses (' + m[1] + ' active).');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+dari\s+(\d+)\s+modul\s+selesai$/i))) {
-      return raw.replace(trimmed, m[1] + ' of ' + m[2] + ' modules completed');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+dari\s+(\d+)\s+materi\s+selesai$/i))) {
-      return raw.replace(trimmed, m[1] + ' of ' + m[2] + ' lessons completed');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+Course\s+Aktif$/i))) {
-      return raw.replace(trimmed, m[1] + ' Active Courses');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+modul\s+tersedia$/i))) {
-      return raw.replace(trimmed, m[1] + ' modules available');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+Modul$/i))) {
-      return raw.replace(trimmed, m[1] + ' Modules');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+Course$/i))) {
-      return raw.replace(trimmed, m[1] + (Number(m[1]) === 1 ? ' Course' : ' Courses'));
-    }
-    if ((m = trimmed.match(/^(\d+)\s+course\s+yang\s+Anda\s+ikuti$/i))) {
-      return raw.replace(trimmed, m[1] + ' courses you are enrolled in');
-    }
-    if ((m = trimmed.match(/^\+(\d+)\s+course\s+lainnya$/i))) {
-      return raw.replace(trimmed, '+' + m[1] + ' more courses');
-    }
-    if ((m = trimmed.match(/^(\d+)\/(\d+)\s+modul$/i))) {
-      return raw.replace(trimmed, m[1] + '/' + m[2] + ' modules');
-    }
-    if ((m = trimmed.match(/^(\d+)\/(\d+)\s+materi$/i))) {
-      return raw.replace(trimmed, m[1] + '/' + m[2] + ' lessons');
-    }
-    if ((m = trimmed.match(/^Materi\s*\((\d+)\/(\d+)\)$/i))) {
-      return raw.replace(trimmed, 'Lessons (' + m[1] + '/' + m[2] + ')');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+sesi$/i))) {
-      return raw.replace(trimmed, m[1] + ' sessions');
-    }
-    if ((m = trimmed.match(/^Sesi\s+(\d+)$/i))) {
-      return raw.replace(trimmed, 'Session ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Sesi\s+(\d+) · ([^\n]{1,160})$/i))) {
-      return raw.replace(trimmed, 'Session ' + m[1] + ' · ' + m[2]);
-    }
-    if ((m = trimmed.match(/^(\d+)\s+Soal\s*·\s*KKM\s*(\d+)$/i))) {
-      return raw.replace(trimmed, m[1] + ' Questions · Pass ' + m[2]);
-    }
-    if ((m = trimmed.match(/^(?:·|&middot;)?\s*(\d+\/\d+)\s+modul\s+selesai\.?$/i))) {
-      return raw.replace(trimmed, (trimmed.startsWith('·') ? '· ' : '') + m[1] + ' modules completed.');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+Soal · ([^\n]{1,160})$/i))) {
-      var ptStatus = m[2]
-        .replace(/\bKKM\s+(\d+)/gi, 'Pass $1')
-        .replace(/Menunggu Penilaian/i, 'Pending Grading')
-        .replace(/Nilai:\s*/i, 'Score: ')
-        .replace(/Belum Dikerjakan/i, 'Not Attempted')
-        .replace(/Lulus/i, 'Passed');
-      return raw.replace(trimmed, m[1] + ' Questions · ' + ptStatus);
-    }
-    if ((m = trimmed.match(/^(\d+)\s+Soal/i))) {
-      return raw.replace(trimmed, trimmed.replace(/Soal/i, 'Questions'));
-    }
-    if ((m = trimmed.match(/^(\d+)\s+baru$/i))) {
-      return raw.replace(trimmed, m[1] + ' new');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+tersedia$/i))) {
-      return raw.replace(trimmed, m[1] + ' available');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+aktif$/i))) {
-      return raw.replace(trimmed, m[1] + ' active');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+percobaan\s+tersisa$/i))) {
-      return raw.replace(trimmed, m[1] + ' attempts left');
-    }
-    if ((m = trimmed.match(/^Percobaan\s+(\d+)$/i))) {
-      return raw.replace(trimmed, 'Attempt ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Terlalu\s+banyak\s+percobaan\s+gagal\s*\(Level\s+(\d+)\)\.\s*Coba\s+lagi\s+dalam$/i))) {
-      return raw.replace(trimmed, 'Too many failed attempts (Level ' + m[1] + '). Try again in');
-    }
-    if ((m = trimmed.match(/^Post\s+Test:\s{0,4}([^\n]{1,160})$/i))) {
-      return raw.replace(trimmed, 'Post Test: ' + m[1].replace(/Terkunci/i, 'Locked').replace(/Selesai/i, 'Completed').replace(/Siap/i, 'Ready'));
-    }
-    if ((m = trimmed.match(/^Progres\s+saat\s+ini:\s*(\d+%?)$/i))) {
-      return raw.replace(trimmed, 'Current progress: ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Progres\s+tercapai:\s*(\d+%?)$/i))) {
-      return raw.replace(trimmed, 'Achieved progress: ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Progres\s+saat\s+ini\s+(\d+%)\s*·\s*(\d+)\s+Modul$/i))) {
-      return raw.replace(trimmed, 'Current progress ' + m[1] + ' · ' + m[2] + ' Modules');
-    }
-    if ((m = trimmed.match(/^Lulus\s+Post\s+Test\s*\(Min\.\s*(Nilai|Skor)\s*(\d+)\)$/i))) {
-      return raw.replace(trimmed, 'Pass Post Test (Min. Score ' + m[2] + ')');
-    }
-    if ((m = trimmed.match(/^Evaluasi\s+Course\s*\(Min\.\s*(Nilai|Skor)\s*(\d+)\)$/i))) {
-      return raw.replace(trimmed, 'Course Evaluation (Min. Score ' + m[2] + ')');
-    }
-    if ((m = trimmed.match(/^·\s*Menunggu\s+Penilaian$/i))) {
-      return raw.replace(trimmed, '· Pending Grading');
-    }
-    if ((m = trimmed.match(/^·\s?Nilai: ([^\n]{1,80})$/i))) {
-      return raw.replace(trimmed, '· Score: ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Nilai:\s{0,4}([^\n]{1,160})$/i))) {
-      return raw.replace(trimmed, 'Score: ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Skor Anda: ([^\n]{1,80})$/i))) {
-      return raw.replace(trimmed, 'Your Score: ' + m[1]);
-    }
-    if ((m = trimmed.match(/^([^\n·]{1,120})\s*·\s*Akses\s+Course$/i))) {
-      return raw.replace(trimmed, m[1] + ' · Course Access');
-    }
-    if ((m = trimmed.match(/^Buka\s+course\s+([^\n]{1,160})$/i))) {
-      return raw.replace(trimmed, 'Open course ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Jadwal pada ([^\n]{1,120})$/i))) {
-      return raw.replace(trimmed, 'Schedule on ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Detail progres: ([^\n]{1,160})$/i))) {
-      return raw.replace(trimmed, 'Progress detail: ' + m[1]);
-    }
-    if ((m = trimmed.match(/^(\d+)\s+Diskusi$/i))) {
-      return raw.replace(trimmed, m[1] + (Number(m[1]) === 1 ? ' Discussion' : ' Discussions'));
-    }
-    if ((m = trimmed.match(/^(\d+)\s+Balasan$/i))) {
-      return raw.replace(trimmed, m[1] + (Number(m[1]) === 1 ? ' Reply' : ' Replies'));
-    }
-    if ((m = trimmed.match(/^Balasan\s*\((\d+)\)$/i))) {
-      return raw.replace(trimmed, 'Replies (' + m[1] + ')');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+Suka$/i))) {
-      return raw.replace(trimmed, m[1] + (Number(m[1]) === 1 ? ' Like' : ' Likes'));
-    }
-    if ((m = trimmed.match(/^Tulis Balasan sebagai ([^\n]{1,120})$/i))) {
-      return raw.replace(trimmed, 'Write a Reply as ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Notifikasi\s+baru\s*·\s*(\d+)$/i))) {
-      return raw.replace(trimmed, 'New notifications · ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Notifikasi,\s*(\d+)\s+belum\s+dibaca$/i))) {
-      return raw.replace(trimmed, 'Notifications, ' + m[1] + ' unread');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+notifikasi$/i))) {
-      return raw.replace(trimmed, m[1] + (Number(m[1]) === 1 ? ' notification' : ' notifications'));
-    }
-    if ((m = trimmed.match(/^Dari ([^·\n]{1,120}) · ([^\n]{0,120})$/i))) {
-      return raw.replace(trimmed, 'From ' + m[1].trim() + (m[2] ? ' · ' + m[2].trim() : ''));
-    }
-    if ((m = trimmed.match(/^Hapus notifikasi(?: ([^\n]{1,120}))?$/i))) {
-      return raw.replace(trimmed, 'Delete notification' + (m[1] ? ' ' + m[1] : ''));
-    }
-    if ((m = trimmed.match(/^([^·\n]{1,160}) · (\d+)\s+disembunyikan\s+oleh\s+Preferensi$/i))) {
-      var leftTr = translateTextValue(m[1].trim()) || m[1].trim();
-      return raw.replace(trimmed, leftTr + ' · ' + m[2] + ' hidden by Preferences');
-    }
-    if ((m = trimmed.match(/^Menampilkan\s+(\d+)\s+sesi$/i))) {
-      return raw.replace(trimmed, 'Showing ' + m[1] + ' sessions');
-    }
-    if ((m = trimmed.match(/^Tampilkan\s+Semua\s*\((\d+)\s+lainnya\)$/i))) {
-      return raw.replace(trimmed, 'Show All (' + m[1] + ' more)');
-    }
-    if ((m = trimmed.match(/^Tampilkan\s+Semua\s*\((\d+)\)$/i))) {
-      return raw.replace(trimmed, 'Show All (' + m[1] + ')');
-    }
-    if ((m = trimmed.match(/^Halaman\s+(\d+)\s+dari\s+(\d+)$/i))) {
-      return raw.replace(trimmed, 'Page ' + m[1] + ' of ' + m[2]);
-    }
-    if ((m = trimmed.match(/^Soal\s+(\d+)\s+dari\s+(\d+)$/i))) {
-      return raw.replace(trimmed, 'Question ' + m[1] + ' of ' + m[2]);
-    }
-    if ((m = trimmed.match(/^Pertanyaan\s+(\d+)$/i))) {
-      return raw.replace(trimmed, 'Question ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Gambar\s+soal\s+(\d+)$/i))) {
-      return raw.replace(trimmed, 'Question image ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Jawaban\s+essay\s+soal\s+(\S+)$/i))) {
-      return raw.replace(trimmed, 'Essay answer for question ' + m[1]);
-    }
-    if ((m = trimmed.match(/^(\d+)%\s+selesai$/i))) {
-      return raw.replace(trimmed, m[1] + '% completed');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+menit\s+baca$/i))) {
-      return raw.replace(trimmed, m[1] + ' min read');
-    }
-    if ((m = trimmed.match(/^(\d+)\s+mnt$/i))) {
-      return raw.replace(trimmed, m[1] + ' min');
-    }
-    if ((m = trimmed.match(/^Keluar\s+dari\s+([^\n]{1,160})$/i))) {
-      return raw.replace(trimmed, 'Sign out of ' + m[1]);
-    }
-    if ((m = trimmed.match(/^Kirim\s+Ulang\s*\((\d+)s\)$/i))) {
-      return raw.replace(trimmed, 'Resend (' + m[1] + 's)');
-    }
-    if ((m = trimmed.match(/^Dikunci\s*\((.+)\)$/i))) {
-      return raw.replace(trimmed, 'Locked (' + m[1] + ')');
-    }
-    if ((m = trimmed.match(/^([^·\n]{1,160}) · Dikirim ([^\n]{1,80}) · KKM (\d+)$/i))) {
-      return raw.replace(trimmed, m[1].trim() + ' · Submitted ' + m[2].trim() + ' · Pass ' + m[3]);
-    }
-    if ((m = trimmed.match(/^Masih\s+ada\s+(\d+)\s+soal\s+yang\s+belum\s+dijawab\s*\(nomor:\s?([^)\n]{1,80})\)\.\s+Sistem\s+mengarahkan\s+Anda\s+ke\s+Soal\s*#(\d+)\.?$/i))) {
-      return raw.replace(trimmed, 'There are still ' + m[1] + ' unanswered questions (numbers: ' + m[2] + '). Redirecting you to Question #' + m[3] + '.');
-    }
-    if ((m = trimmed.match(/^Gagal\s+mengirim\s+pesan\s*\((\d+)\)\.?$/i))) {
-      return raw.replace(trimmed, 'Failed to send message (' + m[1] + ').');
-    }
-    if ((m = trimmed.match(/^DENSO\s+Learning\s+Management\s+System\s*·\s*Kode\s+Status\s+HTTP\s+(\d+)$/i))) {
-      return raw.replace(trimmed, 'DENSO Learning Management System · HTTP Status Code ' + m[1]);
+    for (var rule of DYNAMIC_TEXT_RULES) {
+      var m = rule[0].exec(trimmed);
+      if (m) return raw.replace(trimmed, rule[1](m, trimmed));
     }
     return null;
   }
 
   function translateElementAttrs(el) {
     if (shouldSkipElementAttrs(el)) return;
-    for (var i = 0; i < ATTRS.length; i++) {
-      var attr = ATTRS[i];
+    for (var attr of ATTRS) {
       if (!el.hasAttribute(attr)) continue;
       var val = el.getAttribute(attr);
       var tr = translateTextValue(val);
@@ -362,67 +257,69 @@
     }
   }
 
+  function translateTextNode(node) {
+    if (!node.parentElement || shouldSkipElement(node.parentElement)) return;
+    var next = translateTextValue(node.nodeValue);
+    if (next !== null) node.nodeValue = next;
+  }
+
   function translateSubtree(root) {
     if (!root) return;
     if (root.nodeType === 3) {
-      if (root.parentElement && !shouldSkipElement(root.parentElement)) {
-        var next = translateTextValue(root.nodeValue);
-        if (next !== null) root.nodeValue = next;
-      }
+      translateTextNode(root);
       return;
     }
     if (root.nodeType !== 1 || shouldSkipElement(root)) return;
     translateElementAttrs(root);
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null);
-    var node;
-    while ((node = walker.nextNode())) {
+    var node = walker.nextNode();
+    while (node) {
       if (node.nodeType === 1) {
         translateElementAttrs(node);
-      } else if (node.nodeType === 3 && node.parentElement && !shouldSkipElement(node.parentElement)) {
-        var replaced = translateTextValue(node.nodeValue);
-        if (replaced !== null) node.nodeValue = replaced;
+      } else {
+        translateTextNode(node);
       }
+      node = walker.nextNode();
     }
   }
 
   function boot() {
     if (document.title) {
       document.title = document.title
-        .replace(/Detail Course/g, 'Course Detail')
-        .replace(/Course Saya/g, 'My Courses')
-        .replace(/Katalog Course/g, 'Course Catalog')
-        .replace(/Akses Course/g, 'Course Access')
-        .replace(/Detail Riwayat/g, 'History Detail')
-        .replace(/Riwayat Belajar/g, 'Learning History')
-        .replace(/Forum Diskusi/g, 'Discussion Forum')
-        .replace(/Diskusi Baru/g, 'New Discussion')
+        .replaceAll('Detail Course', 'Course Detail')
+        .replaceAll('Course Saya', 'My Courses')
+        .replaceAll('Katalog Course', 'Course Catalog')
+        .replaceAll('Akses Course', 'Course Access')
+        .replaceAll('Detail Riwayat', 'History Detail')
+        .replaceAll('Riwayat Belajar', 'Learning History')
+        .replaceAll('Forum Diskusi', 'Discussion Forum')
+        .replaceAll('Diskusi Baru', 'New Discussion')
         .replace(/^Diskusi\b/g, 'Discussion')
-        .replace(/Nilai Saya/g, 'My Grades')
-        .replace(/Profil Saya/g, 'My Profile')
-        .replace(/Pengaturan/g, 'Settings')
-        .replace(/Notifikasi/g, 'Notifications')
+        .replaceAll('Nilai Saya', 'My Grades')
+        .replaceAll('Profil Saya', 'My Profile')
+        .replaceAll('Pengaturan', 'Settings')
+        .replaceAll('Notifikasi', 'Notifications')
         .replace(/\bRiwayat\b/g, 'History')
         .replace(/\bNilai\b/g, 'Grades')
         .replace(/\bProfil\b/g, 'Profile')
-        .replace(/Pusat Bantuan/g, 'Help Center')
+        .replaceAll('Pusat Bantuan', 'Help Center')
         .replace(/\bBantuan\b/g, 'Help')
-        .replace(/Konfirmasi Keluar/g, 'Sign Out Confirmation')
-        .replace(/Verifikasi Dua Langkah/g, 'Two-Factor Verification')
-        .replace(/Portal Student/g, 'Student Portal');
+        .replaceAll('Konfirmasi Keluar', 'Sign Out Confirmation')
+        .replaceAll('Verifikasi Dua Langkah', 'Two-Factor Verification')
+        .replaceAll('Portal Student', 'Student Portal');
     }
     translateSubtree(document.body);
 
     var queued = false;
     var pendingNodes = [];
     var observer = new MutationObserver(function (mutations) {
-      for (var i = 0; i < mutations.length; i++) {
-        var mut = mutations[i];
+      for (var mut of mutations) {
         if (mut.type === 'characterData' && mut.target) {
           pendingNodes.push(mut.target);
         }
         var added = mut.addedNodes;
-        for (var j = 0; j < added.length; j++) {
-          pendingNodes.push(added[j]);
+        for (var addedNode of added) {
+          pendingNodes.push(addedNode);
         }
       }
       if (!queued && pendingNodes.length) {
@@ -432,7 +329,7 @@
           var batch = pendingNodes;
           pendingNodes = [];
           queued = false;
-          for (var k = 0; k < batch.length; k++) translateSubtree(batch[k]);
+          for (var node of batch) translateSubtree(node);
           observer.observe(document.body, { childList: true, subtree: true, characterData: true });
         });
       }

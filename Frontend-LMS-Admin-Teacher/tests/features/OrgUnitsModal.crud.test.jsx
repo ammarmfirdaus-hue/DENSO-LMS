@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const mockApi = jest.fn();
@@ -47,17 +47,17 @@ describe('OrgUnitsModal position, department, and error paths', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => expect(screen.getByText('Engineering')).toBeTruthy());
+    expect(await screen.findByText('Engineering')).toBeTruthy();
 
     // Switch to positions tab
     fireEvent.click(screen.getByRole('button', { name: /Jabatan \/ Posisi/i }));
-    await waitFor(() => expect(screen.getByText('Technician')).toBeTruthy());
+    expect(await screen.findByText('Technician')).toBeTruthy();
 
     // Edit position & save
     fireEvent.click(screen.getByTitle('Edit'));
     const editInput = document.querySelector('div[data-no-persist="true"] input[type="text"]');
     fireEvent.change(editInput, { target: { value: 'Senior Technician' } });
-    await act(async () => { fireEvent.click(screen.getByTitle('Simpan')); });
+    fireEvent.click(screen.getByTitle('Simpan'));
     await waitFor(() =>
       expect(mockApi).toHaveBeenCalledWith(
         '/org-units/positions/10',
@@ -66,7 +66,7 @@ describe('OrgUnitsModal position, department, and error paths', () => {
     );
 
     // Toggle status
-    await act(async () => { fireEvent.click(screen.getByText('Nonaktifkan')); });
+    fireEvent.click(screen.getByText('Nonaktifkan'));
     await waitFor(() =>
       expect(mockApi).toHaveBeenCalledWith(
         '/org-units/positions/10',
@@ -76,7 +76,7 @@ describe('OrgUnitsModal position, department, and error paths', () => {
 
     // Delete error triggers showAlert.error
     mockApi.mockRejectedValueOnce(new Error('Dipakai pengguna'));
-    await act(async () => { fireEvent.click(screen.getByTitle('Hapus')); });
+    fireEvent.click(screen.getByTitle('Hapus'));
     await waitFor(() => expect(mockError).toHaveBeenCalledWith('Gagal Menghapus Jabatan', 'Dipakai pengguna'));
   });
 });

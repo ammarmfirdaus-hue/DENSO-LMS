@@ -35,7 +35,7 @@ final class StudentProfilSettingsTest extends TestCase
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Profile/DX_LMS_M_Student_Profil.php';
 
-        $ctrl = new DX_LMS_M_Student_Profil();
+        $ctrl = new DxLmsMStudentProfil();
 
         // 1. Render main profile hub + settings view (GET)
         ob_start();

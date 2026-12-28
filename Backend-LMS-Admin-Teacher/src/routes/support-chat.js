@@ -36,11 +36,13 @@ const trustedWriteOrigin = createTrustedOriginGuard('Permintaan chat ditolak.');
 
 // Strip ASCII control characters from chat text and trim to 1,000 chars.
 function sanitizeMessageText(raw) {
-  return String(raw || '')
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-    .trim()
-    .slice(0, 1000);
+  let cleaned = '';
+  for (const ch of String(raw || '')) {
+    const code = ch.codePointAt(0);
+    if ((code <= 0x1F && code !== 0x09 && code !== 0x0A && code !== 0x0D) || code === 0x7F) continue;
+    cleaned += ch;
+  }
+  return cleaned.trim().slice(0, 1000);
 }
 
 // Returns admins seen within PRESENCE_TTL_SECONDS, cached for 5s to keep polling/ready events cheap.

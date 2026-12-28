@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { BookOpen, Download, FileCheck2, Layers, Plus, ShieldCheck, Trash2 } from 'lucide-react';
@@ -15,6 +16,51 @@ import { useQueryParamState } from '../../utils/useQueryParamState';
 import { useQueueRefresh } from '../../utils/useQueueRefresh';
 import CourseCatalogCard from './courses-page/CourseCatalogCard';
 import { exportCoursesExcel } from './courses-page/exportCoursesExcel';
+
+function CoursesCatalogContent({ listLoading, coursesLength, pagedItems, cardProps }) {
+  if (listLoading) return <ListSkeleton variant="cards" count={6} />;
+  if (pagedItems.length) {
+    return (
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {pagedItems.map((course) => (
+          <CourseCatalogCard
+            key={course.course_id}
+            course={course}
+            trainers={cardProps.trainers}
+            assignments={cardProps.assignments}
+            setAssignments={cardProps.setAssignments}
+            canAssignTrainer={cardProps.canAssignTrainer}
+            isAdmin={cardProps.isAdmin}
+            busy={cardProps.busy}
+            selected={cardProps.selectedCourses.has(String(course.course_id))}
+            onToggleSelect={cardProps.toggleCourseSelect}
+            onAssignTrainer={cardProps.assignTrainer}
+            onDeleteCourse={cardProps.deleteCourse}
+          />
+        ))}
+      </div>
+    );
+  }
+  const emptyTitle = coursesLength
+    ? 'Tidak ada course yang cocok dengan pencarian atau filter kategori.'
+    : 'Belum ada course yang terdaftar untuk akun ini.';
+  return (
+    <Card className="w-full border-dashed text-center">
+      <div className="flex w-full flex-col items-center justify-center py-8 text-center text-muted">
+        <BookOpen className="mb-3 size-10 opacity-40" />
+        <p className="text-sm font-medium text-on-surface">{emptyTitle}</p>
+        <p className="mt-1 text-xs text-muted">Coba ubah kata kunci pencarian atau pilih kategori lain.</p>
+      </div>
+    </Card>
+  );
+}
+
+CoursesCatalogContent.propTypes = {
+  listLoading: PropTypes.bool,
+  coursesLength: PropTypes.number.isRequired,
+  pagedItems: PropTypes.array.isRequired,
+  cardProps: PropTypes.object.isRequired,
+};
 
 // Course catalog management page with review-status filtering, trainer assignment, and admin deletion.
 export default function CoursesPage() {
@@ -82,25 +128,27 @@ export default function CoursesPage() {
 
   const loadSeqRef = useRef(0);
 
+  const applyCoursesResult = useCallback((courseResult, trainerResult) => {
+    const nextCourses = courseResult.courses || [];
+    setCourses(nextCourses);
+    const validIds = new Set(nextCourses.map((c) => String(c.course_id)));
+    setSelectedCourses((prev) => {
+      const next = new Set([...prev].filter((cid) => validIds.has(cid)));
+      return next.size === prev.size ? prev : next;
+    });
+    if (trainerResult) setTrainers(trainerResult.trainers || []);
+    setError('');
+  }, []);
+
   const load = useCallback(async ({ silent = false } = {}) => {
     const seq = ++loadSeqRef.current;
     if (!silent) setLoading(true);
     try {
       const courseResult = await api('/dashboard/courses');
       if (seq !== loadSeqRef.current) return;
-      const nextCourses = courseResult.courses || [];
-      setCourses(nextCourses);
-      const validIds = new Set(nextCourses.map((c) => String(c.course_id)));
-      setSelectedCourses((prev) => {
-        const next = new Set([...prev].filter((cid) => validIds.has(cid)));
-        return next.size === prev.size ? prev : next;
-      });
-      if (canAssignTrainer) {
-        const trainerResult = await api('/material-workflow/trainers');
-        if (seq !== loadSeqRef.current) return;
-        setTrainers(trainerResult.trainers || []);
-      }
-      setError('');
+      const trainerResult = canAssignTrainer ? await api('/material-workflow/trainers') : null;
+      if (seq !== loadSeqRef.current) return;
+      applyCoursesResult(courseResult, trainerResult);
     } catch (e) {
       if (seq !== loadSeqRef.current) return;
       if (!silent) {
@@ -110,9 +158,28 @@ export default function CoursesPage() {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [canAssignTrainer]);
+  }, [canAssignTrainer, applyCoursesResult]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const seq = ++loadSeqRef.current;
+    let active = true;
+    void (async () => {
+      try {
+        const courseResult = await api('/dashboard/courses');
+        if (!active || seq !== loadSeqRef.current) return;
+        const trainerResult = canAssignTrainer ? await api('/material-workflow/trainers') : null;
+        if (!active || seq !== loadSeqRef.current) return;
+        applyCoursesResult(courseResult, trainerResult);
+      } catch (e) {
+        if (!active || seq !== loadSeqRef.current) return;
+        setError(e.message);
+        void showAlert.error('Gagal Memuat Daftar Course', e.message);
+      } finally {
+        if (active && seq === loadSeqRef.current) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [canAssignTrainer, applyCoursesResult]);
 
   useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
 
@@ -245,7 +312,7 @@ export default function CoursesPage() {
       />
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
-      {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</div>}
+      {notice && <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</output>}
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Total Course" to="/courses#courses-list" value={summary.total} icon={<BookOpen className="size-5" />} tone="secondary" subtext="Seluruh course aktif di katalog" loading={loading} />
@@ -335,38 +402,23 @@ export default function CoursesPage() {
           ]}
         />
 
-        {loading || coursePage.listLoading ? (
-          <ListSkeleton variant="cards" count={6} />
-        ) : filteredCourses.length ? (
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {coursePage.pagedItems.map((course) => (
-              <CourseCatalogCard
-                key={course.course_id}
-                course={course}
-                trainers={trainers}
-                assignments={assignments}
-                setAssignments={setAssignments}
-                canAssignTrainer={canAssignTrainer}
-                isAdmin={isAdmin}
-                busy={busy}
-                selected={selectedCourses.has(String(course.course_id))}
-                onToggleSelect={toggleCourseSelect}
-                onAssignTrainer={assignTrainer}
-                onDeleteCourse={deleteCourse}
-              />
-            ))}
-          </div>
-        ) : (
-          <Card className="w-full border-dashed text-center">
-            <div className="flex w-full flex-col items-center justify-center py-8 text-center text-muted">
-              <BookOpen className="mb-3 size-10 opacity-40" />
-              <p className="text-sm font-medium text-on-surface">
-                {courses.length ? 'Tidak ada course yang cocok dengan pencarian atau filter kategori.' : 'Belum ada course yang terdaftar untuk akun ini.'}
-              </p>
-              <p className="mt-1 text-xs text-muted">Coba ubah kata kunci pencarian atau pilih kategori lain.</p>
-            </div>
-          </Card>
-        )}
+        <CoursesCatalogContent
+          listLoading={loading || coursePage.listLoading}
+          coursesLength={courses.length}
+          pagedItems={filteredCourses.length ? coursePage.pagedItems : []}
+          cardProps={{
+            trainers,
+            assignments,
+            setAssignments,
+            canAssignTrainer,
+            isAdmin,
+            busy,
+            selectedCourses,
+            toggleCourseSelect,
+            assignTrainer,
+            deleteCourse,
+          }}
+        />
 
         <Card noPadding className="overflow-hidden">
           <Pagination {...coursePage} onPageChange={coursePage.setPage} onPageSizeChange={coursePage.setPageSize} pageSizes={[9, 18, 36, 72]} />

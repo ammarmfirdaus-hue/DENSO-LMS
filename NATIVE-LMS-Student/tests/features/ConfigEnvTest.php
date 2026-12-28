@@ -61,25 +61,25 @@ final class ConfigEnvTest extends TestCase
         require_once APP_ROOT . '/Core/DX_LMS_M_Request_Middleware.php';
 
         $_SERVER['HTTP_ORIGIN'] = APP_URL;
-        DX_LMS_M_Request_Middleware::handle();
+        DxLmsMRequestMiddleware::handle();
         $this->assertArrayHasKey('_request_limit', $_SESSION);
 
-        $traversal = new ReflectionMethod(DX_LMS_M_Request_Middleware::class, 'hasPathTraversal');
+        $traversal = new ReflectionMethod(DxLmsMRequestMiddleware::class, 'hasPathTraversal');
         $traversal->setAccessible(true);
         $this->assertTrue($traversal->invoke(null, ['a' => '../../etc/passwd']));
         $this->assertFalse($traversal->invoke(null, 'safe-slug'));
 
-        $script = new ReflectionMethod(DX_LMS_M_Request_Middleware::class, 'hasScriptInjection');
+        $script = new ReflectionMethod(DxLmsMRequestMiddleware::class, 'hasScriptInjection');
         $script->setAccessible(true);
         $this->assertTrue($script->invoke(null, ['q' => '<script>alert(1)</script>']));
         $this->assertFalse($script->invoke(null, 'normal text'));
 
-        $sqli = new ReflectionMethod(DX_LMS_M_Request_Middleware::class, 'hasSqlInjection');
+        $sqli = new ReflectionMethod(DxLmsMRequestMiddleware::class, 'hasSqlInjection');
         $sqli->setAccessible(true);
         $this->assertTrue($sqli->invoke(null, ['q' => '1 UNION SELECT password']));
         $this->assertFalse($sqli->invoke(null, 'LOTO Safety'));
 
-        $ctrlByte = new ReflectionMethod(DX_LMS_M_Request_Middleware::class, 'containsControlByte');
+        $ctrlByte = new ReflectionMethod(DxLmsMRequestMiddleware::class, 'containsControlByte');
         $ctrlByte->setAccessible(true);
         $this->assertTrue($ctrlByte->invoke(null, ["bad\x01value"]));
         $this->assertFalse($ctrlByte->invoke(null, "clean\nline"));

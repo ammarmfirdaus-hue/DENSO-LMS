@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
@@ -74,6 +75,14 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale }) {
     </div>
   );
 }
+
+PdfPageCanvas.propTypes = {
+  pdfDoc: PropTypes.shape({
+    getPage: PropTypes.func.isRequired,
+  }).isRequired,
+  pageNumber: PropTypes.number.isRequired,
+  scale: PropTypes.number.isRequired,
+};
 
 // Canvas-based PDF viewer that fetches with credentials and renders every page inline with zoom controls.
 export default function PdfCanvasViewer({ fileUrl, fileName }) {
@@ -222,4 +231,9 @@ export default function PdfCanvasViewer({ fileUrl, fileName }) {
     </div>
   );
 }
+
+PdfCanvasViewer.propTypes = {
+  fileUrl: PropTypes.string.isRequired,
+  fileName: PropTypes.string,
+};
 

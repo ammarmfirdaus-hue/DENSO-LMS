@@ -15,4 +15,3 @@ final class OutputEscapingSecurityTest extends TestCase
         $this->assertFalse(str_contains($escaped, '<svg'));
     }
 }
-

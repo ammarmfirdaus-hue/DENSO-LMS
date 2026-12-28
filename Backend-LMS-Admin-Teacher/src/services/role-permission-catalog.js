@@ -60,6 +60,9 @@ const PERMISSION_CATALOG = [
 const PERMISSION_KEYS = PERMISSION_CATALOG.map(item => item.key);
 const PERMISSION_KEY_SET = new Set(PERMISSION_KEYS);
 
+const FORUM_VIEW_PERM = 'forum.view';
+const NOTIFICATIONS_VIEW_PERM = 'notifications.view';
+
 const ROLE_KEYS = ['admin', 'teacher', 'reviewer', 'student'];
 
 // Default metadata for the four built-in system roles.
@@ -115,19 +118,19 @@ const DEFAULT_ROLE_PERMISSIONS = {
     'users.manage',
     'enrollments.view',
     'enrollments.recommend',
-    'forum.view',
+    FORUM_VIEW_PERM,
     'forum.participate',
     'forum.moderate',
-    'notifications.view',
+    NOTIFICATIONS_VIEW_PERM,
     'notifications.send'
   ],
   reviewer: [
     'materials.review'
   ],
   student: [
-    'forum.view',
+    FORUM_VIEW_PERM,
     'forum.participate',
-    'notifications.view'
+    NOTIFICATIONS_VIEW_PERM
   ]
 };
 
@@ -157,9 +160,9 @@ const ROLE_PRESETS = {
         'materials.review',
         'quizzes.view',
         'grades.view',
-        'forum.view',
+        FORUM_VIEW_PERM,
         'forum.participate',
-        'notifications.view'
+        NOTIFICATIONS_VIEW_PERM
       ]
     })
   },
@@ -207,8 +210,8 @@ const ROLE_PRESETS = {
         'users.view',
         'enrollments.view',
         'reviewers.view',
-        'forum.view',
-        'notifications.view'
+        FORUM_VIEW_PERM,
+        NOTIFICATIONS_VIEW_PERM
       ]
     })
   }

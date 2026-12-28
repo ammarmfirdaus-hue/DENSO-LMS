@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const mockApi = jest.fn();
@@ -26,6 +27,12 @@ function Harness({ initialScope = 'specific', initialNpks = [], initialBulkText 
     </div>
   );
 }
+
+Harness.propTypes = {
+  initialScope: PropTypes.string,
+  initialNpks: PropTypes.array,
+  initialBulkText: PropTypes.string,
+};
 
 describe('TargetStudentSelector suggestions, cleanup, and edge cases', () => {
   beforeEach(() => {

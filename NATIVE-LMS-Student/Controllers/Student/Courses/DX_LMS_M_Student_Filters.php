@@ -1,7 +1,7 @@
 <?php
 
 // Displays the course category filter view for active (incomplete) courses.
-class DX_LMS_M_Student_Filters extends DX_LMS_M_Controller
+class DxLmsMStudentFilters extends DxLmsMController
 {
     // Collects unique filter tags across incomplete courses and renders the filter page.
     public function index()
@@ -11,7 +11,7 @@ class DX_LMS_M_Student_Filters extends DX_LMS_M_Controller
             redirectTo('?route=/login');
         }
 
-        $allCourses = DX_LMS_M_Student_Data::getCourses();
+        $allCourses = DxLmsMStudentData::getCourses();
         $activeCourses = array_values(
             array_filter($allCourses, function ($c) {
                 return $c['status'] !== 'selesai';

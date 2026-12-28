@@ -33,36 +33,27 @@ test('org-units routes list, create, and edge cases', async () => {
     currentName: 'Produksi',
     deleted: true
   };
+  function resolveOrgUnitQuery(q) {
+    const rules = [
+      [q.includes('FROM dbo.departments') && q.includes('ORDER BY'), () => [{ department_id: 1, name: 'Produksi', is_active: 1 }]],
+      [q.includes('FROM dbo.positions p'), () => [{ position_id: 2, department_id: 1, department_name: 'Produksi', name: 'Operator', is_active: 1 }]],
+      [q.includes('FROM dbo.plants') && q.includes('ORDER BY'), () => [{ plant_id: 3, name: 'Plant 1 Sunter', is_active: 1 }]],
+      [q.includes('WHERE name=@name'), () => (mockState.dup ? [{ id: 99 }] : [])],
+      [q.includes('SELECT * FROM dbo.'), () => (mockState.exists ? [{ department_id: 1, plant_id: 3, position_id: 2, department_id_val: 1, name: mockState.currentName, is_active: 1 }] : [])],
+      [q.includes('INSERT INTO dbo.'), () => [{ department_id: 10, plant_id: 11, position_id: 12, name: 'New Unit', is_active: 1 }]],
+      [q.includes('UPDATE dbo.') && q.includes('OUTPUT INSERTED'), () => [{ department_id: 1, plant_id: 3, position_id: 2, name: 'Renamed', is_active: 0 }]],
+      [q.includes('DELETE FROM dbo.'), () => (mockState.deleted ? [{ id: 1 }] : [])]
+    ];
+    const match = rules.find(([ok]) => ok);
+    return { recordset: match ? match[1]() : [] };
+  }
+
   const origReq = pool.request;
   pool.request = () => {
     const chain = {
       input() { return chain; },
       async query(q) {
-        if (q.includes('FROM dbo.departments') && q.includes('ORDER BY')) {
-          return { recordset: [{ department_id: 1, name: 'Produksi', is_active: 1 }] };
-        }
-        if (q.includes('FROM dbo.positions p')) {
-          return { recordset: [{ position_id: 2, department_id: 1, department_name: 'Produksi', name: 'Operator', is_active: 1 }] };
-        }
-        if (q.includes('FROM dbo.plants') && q.includes('ORDER BY')) {
-          return { recordset: [{ plant_id: 3, name: 'Plant 1 Sunter', is_active: 1 }] };
-        }
-        if (q.includes('WHERE name=@name')) {
-          return { recordset: mockState.dup ? [{ id: 99 }] : [] };
-        }
-        if (q.includes('SELECT * FROM dbo.')) {
-          return { recordset: mockState.exists ? [{ department_id: 1, plant_id: 3, position_id: 2, department_id_val: 1, name: mockState.currentName, is_active: 1 }] : [] };
-        }
-        if (q.includes('INSERT INTO dbo.')) {
-          return { recordset: [{ department_id: 10, plant_id: 11, position_id: 12, name: 'New Unit', is_active: 1 }] };
-        }
-        if (q.includes('UPDATE dbo.') && q.includes('OUTPUT INSERTED')) {
-          return { recordset: [{ department_id: 1, plant_id: 3, position_id: 2, name: 'Renamed', is_active: 0 }] };
-        }
-        if (q.includes('DELETE FROM dbo.')) {
-          return { recordset: mockState.deleted ? [{ id: 1 }] : [] };
-        }
-        return { recordset: [] };
+        return resolveOrgUnitQuery(q);
       }
     };
     return chain;

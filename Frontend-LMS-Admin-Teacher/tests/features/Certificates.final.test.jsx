@@ -23,6 +23,28 @@ const adminUser = {
 };
 
 let failMethods = new Set();
+const SAFETY_TITLE = 'Safety LOTO';
+
+function matchFinalSubRoutes(url) {
+  if (url.startsWith('/quizzes/DX-01')) {
+    return { quiz: { quiz_id: 88, title: 'Post Test Safety', description: 'Evaluasi', passing_score: 75, max_tab_violations: 3, status: 'published', questions: [{ text: 'Q1', options: ['Ya', 'Tidak'], correct_option: 0 }] } };
+  }
+  if (url.startsWith('/quizzes')) {
+    return { courses: [{ course_code: 'DX-01', course_id: 1, title: SAFETY_TITLE, category: 'Wajib', quiz: { quiz_id: 88, title: 'Post Test Safety', status: 'published', question_count: 1, attempt_count: 1, passing_score: 75 } }] };
+  }
+  if (url.startsWith('/grades/release-grades')) return { releasedAttempts: 1, releasedCourses: 1, releasedStudents: 1 };
+  if (url.startsWith('/grades/400001/all-quiz-attempts')) {
+    return {
+      attempts: [{ attempt_id: 55, course_code: 'DX-01', course_title: SAFETY_TITLE, category: 'Wajib', course_progress: 100, quiz_title: 'Post Test Safety', exam_label: 'Post Test', score: 90, passing_score: 75, score_released: true, ungraded_manual_count: 0, invalid_weight: false, submitted_at: '2026-12-22T10:00:00Z' }]
+    };
+  }
+  if (url.startsWith('/grades')) {
+    return { grades: [{ student_npk: '400001', student_name: 'Dina Rahmawati', department: 'Produksi', position: 'Operator', course_code: 'DX-01', course_title: SAFETY_TITLE, course_category: 'Wajib', progress_percent: 100, quiz_score: 90, passing_score: 75, score_released: false, completed_flag: true }] };
+  }
+  if (url.startsWith('/settings/backup/restore/history')) return { jobs: [] };
+  if (url.startsWith('/settings/backup')) return { users: 10 };
+  return null;
+}
 
 const mock_apiMock = jest.fn(async (url, opts = {}) => {
   const method = String(opts?.method || 'GET').toUpperCase();
@@ -49,7 +71,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
       items: [{
         student_id: 1, student_npk: '400001', student_name: 'Dina Rahmawati', department: 'Produksi',
         position: 'Operator', completed_courses_count: 1, certificates_count: 0, pending_courses_count: 1,
-        courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }]
+        courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }]
       }]
     };
   }
@@ -61,24 +83,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
       users: [{ employee_npk: '400001', fullname: 'Dina Rahmawati', role: 'student' }]
     };
   }
-  if (url.startsWith('/quizzes/DX-01')) {
-    return { quiz: { quiz_id: 88, title: 'Post Test Safety', description: 'Evaluasi', passing_score: 75, max_tab_violations: 3, status: 'published', questions: [{ text: 'Q1', options: ['Ya', 'Tidak'], correct_option: 0 }] } };
-  }
-  if (url.startsWith('/quizzes')) {
-    return { courses: [{ course_code: 'DX-01', course_id: 1, title: 'Safety LOTO', category: 'Wajib', quiz: { quiz_id: 88, title: 'Post Test Safety', status: 'published', question_count: 1, attempt_count: 1, passing_score: 75 } }] };
-  }
-  if (url.startsWith('/grades/release-grades')) return { releasedAttempts: 1, releasedCourses: 1, releasedStudents: 1 };
-  if (url.startsWith('/grades/400001/all-quiz-attempts')) {
-    return {
-      attempts: [{ attempt_id: 55, course_code: 'DX-01', course_title: 'Safety LOTO', category: 'Wajib', course_progress: 100, quiz_title: 'Post Test Safety', exam_label: 'Post Test', score: 90, passing_score: 75, score_released: true, ungraded_manual_count: 0, invalid_weight: false, submitted_at: '2026-12-22T10:00:00Z' }]
-    };
-  }
-  if (url.startsWith('/grades')) {
-    return { grades: [{ student_npk: '400001', student_name: 'Dina Rahmawati', department: 'Produksi', position: 'Operator', course_code: 'DX-01', course_title: 'Safety LOTO', course_category: 'Wajib', progress_percent: 100, quiz_score: 90, passing_score: 75, score_released: false, completed_flag: true }] };
-  }
-  if (url.startsWith('/settings/backup/restore/history')) return { jobs: [] };
-  if (url.startsWith('/settings/backup')) return { users: 10 };
-  return { ok: true };
+  return matchFinalSubRoutes(url) || { ok: true };
 });
 
 jest.mock('../../src/api/client', () => {

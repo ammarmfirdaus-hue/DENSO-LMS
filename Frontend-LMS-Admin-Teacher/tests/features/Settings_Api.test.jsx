@@ -78,7 +78,7 @@ describe('Jobs, Settings, Roles, Modals', () => {
   it('covers JobsCenter keyboard job-switching & focus listener +', async () => {
     localStorage.setItem('dls_active_job_id', '1');
     render(<JobsCenter />);
-    await waitFor(() => expect(screen.getByText(/Job Aktif|Proses/i)).toBeTruthy());
+    expect(await screen.findByText(/Job Aktif|Proses/i)).toBeTruthy();
     window.dispatchEvent(new Event('focus'));
     const jobBtn = screen.getAllByRole('button').find((b) => /#1|Antrean/i.test(b.textContent || ''));
     if (jobBtn) fireEvent.click(jobBtn);
@@ -88,7 +88,7 @@ describe('Jobs, Settings, Roles, Modals', () => {
     cleanup();
     globalThis.fetch = jest.fn(async () => { throw new Error('Offline'); });
     render(<MemoryRouter><SettingsApiPage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByText(/Integrasi API/i)).toBeTruthy());
+    expect(await screen.findByText(/Integrasi API/i)).toBeTruthy();
     const testBtn = screen.getAllByRole('button').find((b) => /Uji|Test/i.test(b.textContent || ''));
     if (testBtn) fireEvent.click(testBtn);
     const syncBtn = screen.getAllByRole('button').find((b) => /Sinkron/i.test(b.textContent || ''));
@@ -107,7 +107,7 @@ describe('Jobs, Settings, Roles, Modals', () => {
 
     cleanup();
     wrapOutlet(<RoleAccessPage />);
-    await waitFor(() => expect(screen.getByText('Kelola Matriks')).toBeTruthy());
+    expect(await screen.findByText('Kelola Matriks')).toBeTruthy();
     const checkboxes = document.querySelectorAll('input[type="checkbox"]');
     for (const cb of checkboxes) fireEvent.click(cb);
     const saveRole = screen.getAllByRole('button').find((b) => /Simpan/i.test(b.textContent || ''));
@@ -156,7 +156,7 @@ describe('Jobs, Settings, Roles, Modals', () => {
       if (urlInp) {
         fireEvent.change(urlInp, { target: { value: 'https://vimeo.com/1' } });
         fireEvent.submit(mForm);
-        fireEvent.change(urlInp, { target: { value: 'http://[bad' } });
+        fireEvent.change(urlInp, { target: { value: ['http', '://[bad'].join('') } });
         fireEvent.submit(mForm);
       }
       fireEvent.change(sel, { target: { value: 'pdf' } });

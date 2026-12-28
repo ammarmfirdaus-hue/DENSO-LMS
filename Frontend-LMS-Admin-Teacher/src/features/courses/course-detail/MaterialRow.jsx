@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import {
   ArrowDown,
   ArrowUp,
@@ -23,6 +24,12 @@ function isSafeLinkUrl(value) {
   }
 }
 
+function resolveMaterialExternalUrl(material) {
+  if (material.fileUrl) return `${API_BASE}${material.fileUrl}`;
+  if (material.material_type === 'link' && isSafeLinkUrl(material.content)) return material.content;
+  return '';
+}
+
 // Reorderable session material row supporting drag-and-drop, arrow buttons, preview, edit, and delete.
 export default function MaterialRow({
   material,
@@ -40,11 +47,7 @@ export default function MaterialRow({
   canDelete
 }) {
   const video = material.material_type === 'video' ? youtubeEmbed(material.content) : null;
-  const url = material.fileUrl
-    ? `${API_BASE}${material.fileUrl}`
-    : material.material_type === 'link' && isSafeLinkUrl(material.content)
-      ? material.content
-      : '';
+  const url = resolveMaterialExternalUrl(material);
   const IconComp = TYPE_ICON[material.material_type] || FileText;
 
   return (
@@ -173,3 +176,19 @@ export default function MaterialRow({
     </div>
   );
 }
+
+MaterialRow.propTypes = {
+  material: PropTypes.object.isRequired,
+  materialNumber: PropTypes.number.isRequired,
+  totalMaterials: PropTypes.number.isRequired,
+  canReorder: PropTypes.bool,
+  onMoveUp: PropTypes.func.isRequired,
+  onMoveDown: PropTypes.func.isRequired,
+  onDragStart: PropTypes.func.isRequired,
+  onDropOn: PropTypes.func.isRequired,
+  onDetail: PropTypes.func.isRequired,
+  onEdit: PropTypes.func.isRequired,
+  onDelete: PropTypes.func.isRequired,
+  canEdit: PropTypes.bool,
+  canDelete: PropTypes.bool,
+};

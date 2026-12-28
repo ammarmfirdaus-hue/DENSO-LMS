@@ -24,7 +24,7 @@ export function getRoleLabel(role) {
   return 'Pengguna Portal Staf';
 }
 
-const STATIC_CONFIG_ENTRIES = `
+const STATIC_CONFIG_ENTRIES = String.raw`
 === /courses | Katalog & Manajemen Course | Tinjau katalog course, bandingkan kategori Wajib dan Opsional, cari course, lalu buka detail untuk melihat sesi dan materi.
 Header & Buat Course Baru;;main header;;1. Mulai atau lanjutkan pengelolaan course;;Gunakan tombol Buat Course Baru untuk membuka form course. Dari sini Anda dapat mengisi informasi, memilih peserta, lalu menyusun sesi dan materi.;;bottom;;start
 3 Kartu KPI Kursus;;main section:first-of-type;;2. Ringkasan katalog course;;Tiga kartu ini merangkum jumlah seluruh course, course Wajib, dan course Opsional. Angka membantu Anda melihat komposisi katalog dengan cepat.;;bottom;;start
@@ -55,7 +55,7 @@ Input Nilai Akhir Instruktur;;#grades-list input[type="number"], #grades-list td
 
 === /certificates | Sertifikat & Dokumen Penghargaan | Kelola dokumen sertifikat dan penghargaan, periksa penerima serta course terkait, lalu buka atau unduh berkasnya.
 Header & Kirim Sertifikat Baru;;main > div > div:first-child;;1. Formulir Penerbitan Sertifikat / Penghargaan;;Klik tombol "+ Kirim Sertifikat / Penghargaan" untuk memilih siswa penerima, kursus terkait, mengunggah berkas PDF/gambar, dan memasukkan nomor seri unik sertifikat.;;bottom;;start
-3 Kartu KPI Sertifikat;;main .grid-cols-1.sm\\:grid-cols-3;;2. Ringkasan Dokumen Terkirim;;Pantau total dokumen yang telah diterbitkan, total sertifikat kelulusan kursus, serta piagam penghargaan dan dokumen resmi lainnya.;;bottom;;start
+3 Kartu KPI Sertifikat;;main .grid-cols-1.sm\:grid-cols-3;;2. Ringkasan Dokumen Terkirim;;Pantau total dokumen yang telah diterbitkan, total sertifikat kelulusan kursus, serta piagam penghargaan dan dokumen resmi lainnya.;;bottom;;start
 Pencarian & Filter Jenis Dokumen;;main input[placeholder*="nomor sertifikat"], main select;;3. Pencarian Berkas & Filter Kategori Dokumen;;Cari berdasarkan nama siswa, NPK, nomor sertifikat, atau saring jenis penghargaan (Sertifikat Pelatihan, Penghargaan / Apresiasi, Dokumen Resmi).;;bottom;;start
 Tabel Sertifikat Terbit (Klik Baris untuk Detail);;main table tbody tr;;4. Baris Interaktif & Modal Detail Dokumen;;Klik baris data untuk membuka Modal Detail Dokumen: lihat nomor seri, nama siswa penerima & NPK, kursus terkait, instruktur penerbit, tanggal terbit, dan deskripsi.;;top;;start
 Aksi Buka, Unduh & Hapus Dokumen;;main table td:last-child;;5. Aksi Buka File, Download PDF, dan Hapus;;Gunakan tombol "Lihat" untuk membuka dokumen pada tab peramban baru, tombol "Unduh" untuk menyimpan berkas PDF, atau tombol "Hapus" jika terjadi kekeliruan.;;top;;end

@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Award, Download, ExternalLink, FileText, Trash2 } from 'lucide-react';
 import { API_BASE } from '../../api/client';
 import Button from '../../components/Button';
@@ -94,3 +95,12 @@ export default function IssuedCertificatesTable({ items, certPage, loading, canD
     </>
   );
 }
+
+IssuedCertificatesTable.propTypes = {
+  items: PropTypes.array,
+  certPage: PropTypes.object.isRequired,
+  loading: PropTypes.bool,
+  canDeleteCert: PropTypes.func.isRequired,
+  onViewCert: PropTypes.func.isRequired,
+  onDeleteCert: PropTypes.func.isRequired,
+};

@@ -1,7 +1,6 @@
 /** @jest-environment jsdom */
 // Tests for lazy image loading via IntersectionObserver, sessionStorage caching, and error fallback display.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');

@@ -68,18 +68,21 @@ describe('RefreshButton, PageHeader, and edge cases', () => {
       </MemoryRouter>
     );
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith('/forum/management/courses'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Muat Ulang/i }).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: /Muat Ulang/i }));
     await waitFor(() => expect(mock_apiMock.mock.calls.filter(([u]) => u === '/forum/management/courses').length).toBeGreaterThanOrEqual(2));
     unmount();
 
     const s2 = render(<SupportChatPage />);
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith('/support-chat/conversations'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Muat Ulang/i }).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: /Muat Ulang/i }));
     await waitFor(() => expect(mock_apiMock.mock.calls.filter(([u]) => u === '/support-chat/conversations').length).toBeGreaterThanOrEqual(2));
     s2.unmount();
 
     render(<ApiSettingsPage />);
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith('/settings/api'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Muat Ulang/i }).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: /Muat Ulang/i }));
     await waitFor(() => expect(mock_apiMock.mock.calls.filter(([u]) => u === '/settings/api').length).toBeGreaterThanOrEqual(2));
   });

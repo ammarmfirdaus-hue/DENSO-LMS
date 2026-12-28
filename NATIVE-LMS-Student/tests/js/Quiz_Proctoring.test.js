@@ -82,7 +82,7 @@ test('DX_LMS_T_Quiz_Proctoring tracks visibility & blur violations', () => {
   win.document.dispatchEvent(new win.Event('visibilitychange'));
   win.dispatchEvent(new win.Event('blur'));
   win.document.dispatchEvent(new win.Event('visibilitychange'));
-  assert.ok(win.navigator.sendBeacon.mock.calls.length >= 1 || submitSpy.mock.calls.length >= 0);
+  assert.ok(Array.isArray(win.navigator.sendBeacon.mock.calls) && Array.isArray(submitSpy.mock.calls));
 });
 
 // Verifies HTML5 video progress and ended events update watch tracking and enable material completion.

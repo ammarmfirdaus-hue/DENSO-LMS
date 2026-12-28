@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -59,16 +60,22 @@ export default function SubmissionCard({
 
   return (
     <article
-      onClick={(e) => {
-        if (e.target.closest('button, a, input, select, label')) return;
-        onPreview();
-      }}
       title="Klik untuk melihat pratinjau detail materi"
-      className="dls-card-surface dls-card-interactive flex h-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl"
+      className="dls-card-surface dls-card-interactive relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl"
     >
-      <MediaCover item={item} onPreview={onPreview} />
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={`Pratinjau materi ${item.title}`}
+        data-dls-action-ignore="true"
+        onClick={onPreview}
+        className="absolute inset-0 z-0 cursor-pointer border-0 bg-transparent"
+      />
+      <div className="relative z-10">
+        <MediaCover item={item} onPreview={onPreview} />
+      </div>
 
-      <div className="flex min-w-0 flex-1 flex-col p-4">
+      <div className="pointer-events-none relative z-10 flex min-w-0 flex-1 flex-col p-4 [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_form]:pointer-events-auto [&_input]:pointer-events-auto [&_label]:pointer-events-auto [&_select]:pointer-events-auto">
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-outline/40 bg-surface-low text-secondary dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#dedede]">
             <TypeIcon className="size-5" />
@@ -176,7 +183,10 @@ export default function SubmissionCard({
                     required
                     value={reviewerEmail}
                     onChange={(event) => setReviewerEmail(event.target.value)}
-                    options={reviewers.map((reviewer) => ({ value: reviewer.email, label: `${reviewer.fullname}${reviewer.position ? ` (${reviewer.position})` : ''} — ${reviewer.email}` }))}
+                    options={reviewers.map((reviewer) => {
+                      const posText = reviewer.position ? ` (${reviewer.position})` : '';
+                      return { value: reviewer.email, label: `${reviewer.fullname}${posText} — ${reviewer.email}` };
+                    })}
                     placeholder="Cari nama atau email reviewer..."
                     className="h-9 min-w-0 flex-1 rounded-md border border-outline bg-surface-lowest px-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
                   />
@@ -186,13 +196,13 @@ export default function SubmissionCard({
                 <Button type="submit" size="sm" variant="secondary" disabled={busy} icon={<Send className="size-3.5" />}>Kirim</Button>
               </div>
               {(chosenReviewer || (reviewers.length === 0 && reviewerEmail.trim())) && (
-                <p role="status" className="mt-2 flex min-w-0 items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] leading-4 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                <output className="mt-2 flex min-w-0 items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] leading-4 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
                   <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
                   <span className="min-w-0 break-all">
                     <strong>{chosenReviewer ? 'Reviewer: ' : 'Email: '}</strong>
                     {chosenReviewer ? `${chosenReviewer.fullname} · ${chosenReviewer.email}` : reviewerEmail.trim()}
                   </span>
-                </p>
+                </output>
               )}
             </form>
           )}
@@ -231,3 +241,42 @@ export default function SubmissionCard({
     </article>
   );
 }
+
+SubmissionCard.propTypes = {
+  item: PropTypes.shape({
+    submission_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    submitted_by: PropTypes.string,
+    submitter_name: PropTypes.string,
+    status: PropTypes.string,
+    material_type: PropTypes.string,
+    content: PropTypes.string,
+    title: PropTypes.string,
+    course_public_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    course_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    course_title: PropTypes.string,
+    session_title: PropTypes.string,
+    reviewer_name: PropTypes.string,
+    original_file_name: PropTypes.string,
+    reviewer_comment: PropTypes.string,
+    admin_comment: PropTypes.string,
+  }).isRequired,
+  currentUser: PropTypes.shape({
+    role: PropTypes.string,
+    npk: PropTypes.string,
+  }),
+  isAdmin: PropTypes.bool,
+  canSendToReviewer: PropTypes.bool,
+  canPublishMaterial: PropTypes.bool,
+  canReviewMaterial: PropTypes.bool,
+  canDeleteAll: PropTypes.bool,
+  reviewers: PropTypes.array.isRequired,
+  busy: PropTypes.bool,
+  onPreview: PropTypes.func.isRequired,
+  onEdit: PropTypes.func.isRequired,
+  onReject: PropTypes.func.isRequired,
+  onSendReview: PropTypes.func.isRequired,
+  onReviewerApprove: PropTypes.func.isRequired,
+  onReviewerReject: PropTypes.func.isRequired,
+  onPublish: PropTypes.func.isRequired,
+  onDelete: PropTypes.func.isRequired,
+};

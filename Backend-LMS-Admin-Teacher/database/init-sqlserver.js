@@ -23,11 +23,24 @@ function readComposeSaDefault() {
 }
 
 function sqlServerBatches(source) {
-  return source.split(/^\s*GO\s*(?:--.*)?$/im).map(part => part.trim()).filter(Boolean);
+  const batches = [];
+  let current = [];
+  for (const line of source.split(/\r?\n/)) {
+    if (/^[ \t]*GO[ \t]*(?:--[^\r\n]*)?$/i.test(line)) {
+      const chunk = current.join('\n').trim();
+      if (chunk) batches.push(chunk);
+      current = [];
+    } else {
+      current.push(line);
+    }
+  }
+  const tail = current.join('\n').trim();
+  if (tail) batches.push(tail);
+  return batches;
 }
 
 function escapeSqlLiteral(val) {
-  return String(val ?? '').replace(/'/g, "''");
+  return String(val ?? '').replaceAll("'", "''");
 }
 
 async function main() {
@@ -52,11 +65,11 @@ async function main() {
 
   const template = fs.readFileSync(path.join(root, 'init-sqlserver.sql'), 'utf8').replace(/^\uFEFF/, '');
   const rendered = template
-    .replace(/\$\(DB_NAME\)/g, dbName)
-    .replace(/\$\(APP_USER\)/g, escapeSqlLiteral(appUser))
-    .replace(/\$\(APP_PASSWORD\)/g, escapeSqlLiteral(appPassword))
-    .replace(/\$\(MIGRATOR_USER\)/g, escapeSqlLiteral(migratorUser))
-    .replace(/\$\(MIGRATOR_PASSWORD\)/g, escapeSqlLiteral(migratorPassword));
+    .replaceAll('$(DB_NAME)', dbName)
+    .replaceAll('$(APP_USER)', escapeSqlLiteral(appUser))
+    .replaceAll('$(APP_PASSWORD)', escapeSqlLiteral(appPassword))
+    .replaceAll('$(MIGRATOR_USER)', escapeSqlLiteral(migratorUser))
+    .replaceAll('$(MIGRATOR_PASSWORD)', escapeSqlLiteral(migratorPassword));
 
   const pool = new sql.ConnectionPool({
     server,

@@ -112,21 +112,26 @@ final class Lang
         return $line;
     }
 
+    /** @param array<string, scalar> $replace */
+    public static function esc(string $key, array $replace = []): string
+    {
+        return htmlspecialchars(self::get($key, $replace), ENT_QUOTES, 'UTF-8');
+    }
+
     /** Returns safe same-origin redirect target after switching language. */
     public static function safeRedirectTarget(mixed $raw): string
     {
         $fallback = (defined('APP_BASE_PATH') ? APP_BASE_PATH : '') . '/?route=/student';
-        if (!is_string($raw)) {
-            return $fallback;
+        $resolved = $fallback;
+        if (is_string($raw)) {
+            $target = trim($raw);
+            $validLength = $target !== '' && strlen($target) <= 500;
+            $safePrefix = !str_starts_with($target, '//') && !preg_match('/^[a-zA-Z][a-zA-Z0-9+.\-]*:/', $target);
+            if ($validLength && $safePrefix && str_starts_with($target, '/')) {
+                $resolved = $target;
+            }
         }
-        $target = trim($raw);
-        if ($target === '' || strlen($target) > 500) {
-            return $fallback;
-        }
-        if (str_starts_with($target, '//') || preg_match('/^[a-zA-Z][a-zA-Z0-9+.\-]*:/', $target)) {
-            return $fallback;
-        }
-        return str_starts_with($target, '/') ? $target : $fallback;
+        return $resolved;
     }
 
     public static function handleSwitchRequest(): never
@@ -154,29 +159,32 @@ final class Lang
         $currentUri = (string) ($_SERVER['REQUEST_URI'] ?? '/?route=/student');
         $idUrl = '?route=/lang/switch&lang=id&redirect=' . rawurlencode($currentUri);
         $enUrl = '?route=/lang/switch&lang=en&redirect=' . rawurlencode($currentUri);
-        $flagId = '<svg viewBox="0 0 24 16" width="20" height="14" aria-hidden="true" style="border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,0.12);display:block;"><rect width="24" height="8" y="0" fill="#CE1126"/><rect width="24" height="8" y="8" fill="#FFFFFF"/></svg>';
-        $flagEn = '<svg viewBox="0 0 24 16" width="20" height="14" aria-hidden="true" style="border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,0.12);display:block;"><rect width="24" height="16" fill="#012169"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#FFFFFF" stroke-width="3"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#C8102E" stroke-width="1.6"/><path d="M12,0 L12,16 M0,8 L24,8" stroke="#FFFFFF" stroke-width="5"/><path d="M12,0 L12,16 M0,8 L24,8" stroke="#C8102E" stroke-width="3"/></svg>';
+        $flagId = '<svg viewBox="0 0 24 16" width="20" height="14" aria-hidden="true" '
+            . 'style="border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,0.12);display:block;">'
+            . '<rect width="24" height="8" y="0" fill="#CE1126"/>'
+            . '<rect width="24" height="8" y="8" fill="#FFFFFF"/></svg>';
+        $flagEn = '<svg viewBox="0 0 24 16" width="20" height="14" aria-hidden="true" '
+            . 'style="border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,0.12);display:block;">'
+            . '<rect width="24" height="16" fill="#012169"/>'
+            . '<path d="M0,0 L24,16 M24,0 L0,16" stroke="#FFFFFF" stroke-width="3"/>'
+            . '<path d="M0,0 L24,16 M24,0 L0,16" stroke="#C8102E" stroke-width="1.6"/>'
+            . '<path d="M12,0 L12,16 M0,8 L24,8" stroke="#FFFFFF" stroke-width="5"/>'
+            . '<path d="M12,0 L12,16 M0,8 L24,8" stroke="#C8102E" stroke-width="3"/></svg>';
         $activeCls = 'bg-white dark:bg-[#2a2a2a] opacity-100 shadow-xs ring-1 ring-[#d71920]/40';
         $idleCls = 'opacity-45 hover:opacity-90 hover:bg-black/5 dark:hover:bg-white/10';
-        return '<div class="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-[#f8f7f5] dark:bg-[#1a1a1a] p-0.5 ' . htmlspecialchars($extraClass, ENT_QUOTES, 'UTF-8') . '" role="group" aria-label="Language" data-no-i18n="true">'
-            . '<a href="' . htmlspecialchars($idUrl, ENT_QUOTES, 'UTF-8') . '" data-dls-lang="id" aria-label="Bahasa Indonesia"' . ($loc === 'id' ? ' aria-current="true"' : '') . ' class="inline-flex h-6 w-7 items-center justify-center rounded-md transition ' . ($loc === 'id' ? $activeCls : $idleCls) . '" title="Bahasa Indonesia">' . $flagId . '</a>'
-            . '<a href="' . htmlspecialchars($enUrl, ENT_QUOTES, 'UTF-8') . '" data-dls-lang="en" aria-label="English"' . ($loc === 'en' ? ' aria-current="true"' : '') . ' class="inline-flex h-6 w-7 items-center justify-center rounded-md transition ' . ($loc === 'en' ? $activeCls : $idleCls) . '" title="English">' . $flagEn . '</a>'
+        $groupCls = 'inline-flex shrink-0 items-center gap-0.5 rounded-lg border '
+            . 'border-[#e2dfda] dark:border-[#3f3f3f] bg-[#f8f7f5] dark:bg-[#1a1a1a] p-0.5 ';
+        $btnBase = 'inline-flex h-6 w-7 items-center justify-center rounded-md transition ';
+        $idCurrent = $loc === 'id' ? ' aria-current="true"' : '';
+        $enCurrent = $loc === 'en' ? ' aria-current="true"' : '';
+        return '<div class="' . $groupCls . htmlspecialchars($extraClass, ENT_QUOTES, 'UTF-8')
+            . '" role="group" aria-label="Language" data-no-i18n="true">'
+            . '<a href="' . htmlspecialchars($idUrl, ENT_QUOTES, 'UTF-8') . '" data-dls-lang="id" '
+            . 'aria-label="Bahasa Indonesia"' . $idCurrent . ' class="' . $btnBase
+            . ($loc === 'id' ? $activeCls : $idleCls) . '" title="Bahasa Indonesia">' . $flagId . '</a>'
+            . '<a href="' . htmlspecialchars($enUrl, ENT_QUOTES, 'UTF-8') . '" data-dls-lang="en" '
+            . 'aria-label="English"' . $enCurrent . ' class="' . $btnBase
+            . ($loc === 'en' ? $activeCls : $idleCls) . '" title="English">' . $flagEn . '</a>'
             . '</div>';
-    }
-}
-
-if (!function_exists('__')) {
-    /** @param array<string, scalar> $replace */
-    function __(string $key, array $replace = []): string
-    {
-        return Lang::get($key, $replace);
-    }
-}
-
-if (!function_exists('_e')) {
-    /** @param array<string, scalar> $replace */
-    function _e(string $key, array $replace = []): string
-    {
-        return htmlspecialchars(Lang::get($key, $replace), ENT_QUOTES, 'UTF-8');
     }
 }

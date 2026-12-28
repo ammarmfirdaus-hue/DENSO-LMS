@@ -15,6 +15,8 @@ const { sanitizeRichHtml } = require('../utils/html-sanitize');
 
 const router = express.Router();
 router.use(authenticate);
+const FORUM_VIEW_PERM = 'forum.view';
+const STAFF_ONLY_MSG = 'Akses hanya untuk staf portal.';
 const uploadDirectory = path.resolve(__dirname, '../../uploads/forum');
 const activeForumStreams = new Map();
 const courseCodeSchema = z.string().trim().min(2).max(30);
@@ -143,27 +145,34 @@ async function attachAuthorAvatars(rows) {
         `SELECT npk, avatar_path FROM student_accounts WHERE npk IN (${npks.map(() => '?').join(',')}) AND avatar_path IS NOT NULL AND avatar_path <> ''`,
         npks
       );
-      stuRows.forEach((row) => studentAvatars.set(String(row.npk), row.avatar_path));
+      for (const row of stuRows) {
+        studentAvatars.set(String(row.npk), row.avatar_path);
+      }
     } catch { /* avatar lookup is best-effort */ }
   }
   const empRequest = pool.request();
-  npks.forEach((npk, index) => empRequest.input(`npk${index}`, sql.VarChar(50), npk));
+  for (const [index, npk] of npks.entries()) {
+    empRequest.input(`npk${index}`, sql.VarChar(50), npk);
+  }
+  const empPlaceholders = npks.map((_, index) => `@npk${index}`).join(',');
   const empResult = await empRequest.query(
-    `SELECT employee_npk, avatar_path FROM dbo.employee_accounts WHERE employee_npk IN (${npks.map((_, index) => `@npk${index}`).join(',')}) AND avatar_path IS NOT NULL AND avatar_path <> ''`
+    `SELECT employee_npk, avatar_path FROM dbo.employee_accounts WHERE employee_npk IN (${empPlaceholders}) AND avatar_path IS NOT NULL AND avatar_path <> ''`
   );
-  empResult.recordset.forEach((row) => employeeAvatars.set(String(row.employee_npk), row.avatar_path));
-  list.forEach((row) => {
+  for (const row of empResult.recordset) {
+    employeeAvatars.set(String(row.employee_npk), row.avatar_path);
+  }
+  for (const row of list) {
     const key = String(row.author_npk || '');
     const isStudent = row.author_role === 'student';
     const preferred = isStudent ? studentAvatars : employeeAvatars;
     const fallback = isStudent ? employeeAvatars : studentAvatars;
     row.author_avatar = preferred.get(key) || fallback.get(key) || null;
-  });
+  }
   return list;
 }
 
 // Streams real-time forum updates over SSE (max 3 concurrent streams per user, expires with JWT).
-router.get('/events', requirePermission('forum.view'), async (req, res) => {
+router.get('/events', requirePermission(FORUM_VIEW_PERM), async (req, res) => {
   const parsed = z.object({ courseCode: courseCodeSchema, sessionCode: sessionCodeSchema }).safeParse(req.query);
   if (!parsed.success || !(await canAccessSession(req, parsed.data.courseCode, parsed.data.sessionCode))) {
     return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sesi forum tidak ditemukan.' } });
@@ -201,8 +210,8 @@ router.get('/events', requirePermission('forum.view'), async (req, res) => {
   });
 });
 
-router.get('/management/courses', requirePermission('forum.view'), async (req, res, next) => {
-  if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Akses hanya untuk staf portal.' } });
+router.get('/management/courses', requirePermission(FORUM_VIEW_PERM), async (req, res, next) => {
+  if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: STAFF_ONLY_MSG } });
   try {
     const result = await pool.request().input('npk', sql.VarChar(50), req.user.sub)
       .input('role', sql.VarChar(20), roleOf(req))
@@ -239,8 +248,8 @@ router.get('/management/courses', requirePermission('forum.view'), async (req, r
   } catch (error) { next(error); }
 });
 
-router.get('/management/threads', requirePermission('forum.view'), async (req, res, next) => {
-  if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Akses hanya untuk staf portal.' } });
+router.get('/management/threads', requirePermission(FORUM_VIEW_PERM), async (req, res, next) => {
+  if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: STAFF_ONLY_MSG } });
   const parsed = z.object({ courseCode: courseCodeSchema, sessionCode: sessionCodeSchema }).safeParse(req.query);
   if (!parsed.success) return inputError(res, 'Pilih course dan sesi terlebih dahulu.');
   try {
@@ -252,7 +261,7 @@ router.get('/management/threads', requirePermission('forum.view'), async (req, r
   } catch (error) { next(error); }
 });
 
-router.get('/courses/:courseCode/sessions/:sessionCode', requirePermission('forum.view'), sessionInput, async (req, res, next) => {
+router.get('/courses/:courseCode/sessions/:sessionCode', requirePermission(FORUM_VIEW_PERM), sessionInput, async (req, res, next) => {
   try {
     const { courseCode, sessionCode } = req.forumContext;
     if (!(await canAccessSession(req, courseCode, sessionCode))) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sesi forum tidak ditemukan.' } });
@@ -267,7 +276,7 @@ router.get('/courses/:courseCode/sessions/:sessionCode', requirePermission('foru
 });
 
 router.patch('/management/sessions/:courseCode/:sessionCode', trustedWriteOrigin, requirePermission('forum.moderate'), sessionInput, async (req, res, next) => {
-  if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Akses hanya untuk staf portal.' } });
+  if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: STAFF_ONLY_MSG } });
   const parsed = z.object({ isOpen: z.boolean() }).safeParse(req.body);
   if (!parsed.success) return inputError(res, 'Status forum tidak valid.');
   try {
@@ -289,7 +298,7 @@ router.patch('/management/sessions/:courseCode/:sessionCode', trustedWriteOrigin
 });
 
 router.post('/management/threads', trustedWriteOrigin, requirePermission('forum.participate'), forumUploadLimiter, forumImageUpload.single('image'), async (req, res, next) => {
-  if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Akses hanya untuk staf portal.' } });
+  if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: STAFF_ONLY_MSG } });
   const input = z.object({ courseCode: courseCodeSchema, sessionCode: sessionCodeSchema, title: z.string().trim().min(3).max(200).transform(sanitizeRichHtml), body: z.string().trim().min(1).max(2000).transform(sanitizeRichHtml) }).safeParse(req.body);
   if (!input.success) return inputError(res, 'Judul dan isi topik wajib diisi.');
   let imagePath;
@@ -306,7 +315,10 @@ router.post('/management/threads', trustedWriteOrigin, requirePermission('forum.
         OUTPUT INSERTED.thread_id VALUES(@npk,@name,@role,@course,@session,@title,@body,@image,'visible')`);
     publishForumEvent({ courseCode, sessionCode, type: 'thread_created', threadId: result.recordset[0].thread_id });
     res.status(201).json({ thread_id: result.recordset[0].thread_id });
-  } catch (error) { if (imagePath) await fs.unlink(path.join(uploadDirectory, path.basename(imagePath))).catch(() => {}); next(error); }
+  } catch (error) {
+    if (imagePath) await fs.unlink(path.join(uploadDirectory, path.basename(imagePath))).catch(() => {});
+    next(error);
+  }
 });
 
 router.post('/courses/:courseCode/sessions/:sessionCode/threads', trustedWriteOrigin, requirePermission('forum.participate'), sessionInput, forumUploadLimiter, forumImageUpload.single('image'), async (req, res, next) => {
@@ -330,11 +342,14 @@ router.post('/courses/:courseCode/sessions/:sessionCode/threads', trustedWriteOr
         OUTPUT INSERTED.thread_id VALUES(@npk,@name,@role,@course,@session,@title,@body,@image,'visible')`);
     publishForumEvent({ courseCode, sessionCode, type: 'thread_created', threadId: result.recordset[0].thread_id });
     res.status(201).json({ thread_id: result.recordset[0].thread_id });
-  } catch (error) { if (imagePath) await fs.unlink(path.join(uploadDirectory, path.basename(imagePath))).catch(() => {}); next(error); }
+  } catch (error) {
+    if (imagePath) await fs.unlink(path.join(uploadDirectory, path.basename(imagePath))).catch(() => {});
+    next(error);
+  }
 });
 
 router.patch('/:id/status', trustedWriteOrigin, requirePermission('forum.moderate'), async (req, res, next) => {
-  if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Akses hanya untuk staf portal.' } });
+  if (!isEmployee(req)) return res.status(403).json({ error: { code: 'FORBIDDEN', message: STAFF_ONLY_MSG } });
   const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
   const parsed = z.object({ status: z.enum(['visible', 'hidden', 'locked']) }).safeParse(req.body);
   if (!id.success || !parsed.success) return inputError(res, 'ID atau status topik tidak valid.');
@@ -348,7 +363,7 @@ router.patch('/:id/status', trustedWriteOrigin, requirePermission('forum.moderat
   } catch (error) { next(error); }
 });
 
-router.get('/threads/:id', requirePermission('forum.view'), async (req, res, next) => {
+router.get('/threads/:id', requirePermission(FORUM_VIEW_PERM), async (req, res, next) => {
   const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
   if (!id.success) return inputError(res, 'ID diskusi tidak valid.');
   try {
@@ -391,7 +406,10 @@ router.post('/threads/:id/replies', trustedWriteOrigin, requirePermission('forum
         VALUES(@id,@npk,@name,@role,@body,@image)`);
     publishForumEvent({ courseCode: thread.course_code, sessionCode: thread.session_code, type: 'reply_created', threadId: id.data });
     res.status(201).json({ created: true });
-  } catch (error) { if (imagePath) await fs.unlink(path.join(uploadDirectory, path.basename(imagePath))).catch(() => {}); next(error); }
+  } catch (error) {
+    if (imagePath) await fs.unlink(path.join(uploadDirectory, path.basename(imagePath))).catch(() => {});
+    next(error);
+  }
 });
 
 // Toggles a like on a thread or reply atomically (UPDLOCK/HOLDLOCK) and returns the updated state/count.
@@ -427,7 +445,7 @@ router.post('/likes', trustedWriteOrigin, requirePermission('forum.participate')
 });
 
 // Serves forum attachment images after verifying the caller has access to the owning thread/session.
-router.get('/uploads/:filename', requirePermission('forum.view'), async (req, res, next) => {
+router.get('/uploads/:filename', requirePermission(FORUM_VIEW_PERM), async (req, res, next) => {
   const filename = z.string().regex(/^[0-9a-f-]{36}\.(jpg|png|gif|webp)$/i).safeParse(req.params.filename);
   if (!filename.success) return res.sendStatus(404);
   try {
@@ -448,7 +466,10 @@ router.get('/uploads/:filename', requirePermission('forum.view'), async (req, re
     });
     res.type(path.extname(filePath));
     res.sendFile(filePath, error => { if (error && !res.headersSent) next(error); });
-  } catch (error) { if (error.code === 'ENOENT') return res.sendStatus(404); next(error); }
+  } catch (error) {
+    if (error.code === 'ENOENT') return res.sendStatus(404);
+    next(error);
+  }
 });
 
 module.exports = router;

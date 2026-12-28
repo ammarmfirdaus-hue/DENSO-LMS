@@ -31,19 +31,36 @@ function isSafeUrl(tag, rawValue) {
   return false;
 }
 
+function sanitizeElementAttributes(child, tag) {
+  const perTag = TAG_ATTRS[tag];
+  for (const attr of Array.from(child.attributes)) {
+    const name = attr.name.toLowerCase();
+    if (name.startsWith('on') || (!GLOBAL_ATTRS.has(name) && !perTag?.has(name))) {
+      child.removeAttribute(attr.name);
+      continue;
+    }
+    if ((name === 'href' || name === 'src') && !isSafeUrl(tag, attr.value)) {
+      child.removeAttribute(attr.name);
+    }
+  }
+  if (tag === 'a' && String(child.getAttribute('target') || '').toLowerCase() === '_blank') {
+    child.setAttribute('rel', 'noopener noreferrer');
+  }
+}
+
 // Recursively strips blocked tags, unwraps unknown tags, drops event handlers/disallowed attrs,
 // and enforces rel="noopener noreferrer" on target="_blank" links.
 function cleanNodeTree(parent, doc) {
   const children = Array.from(parent.childNodes);
   for (const child of children) {
     if (child.nodeType === 8) {
-      parent.removeChild(child);
+      child.remove();
       continue;
     }
     if (child.nodeType !== 1) continue;
     const tag = child.tagName.toLowerCase();
     if (BLOCKED_TAGS.has(tag)) {
-      parent.removeChild(child);
+      child.remove();
       continue;
     }
     if (!ALLOWED_TAGS.has(tag)) {
@@ -51,23 +68,10 @@ function cleanNodeTree(parent, doc) {
       while (child.firstChild) {
         parent.insertBefore(child.firstChild, child);
       }
-      parent.removeChild(child);
+      child.remove();
       continue;
     }
-    const perTag = TAG_ATTRS[tag];
-    for (const attr of Array.from(child.attributes)) {
-      const name = attr.name.toLowerCase();
-      if (name.startsWith('on') || (!GLOBAL_ATTRS.has(name) && !(perTag && perTag.has(name)))) {
-        child.removeAttribute(attr.name);
-        continue;
-      }
-      if ((name === 'href' || name === 'src') && !isSafeUrl(tag, attr.value)) {
-        child.removeAttribute(attr.name);
-      }
-    }
-    if (tag === 'a' && String(child.getAttribute('target') || '').toLowerCase() === '_blank') {
-      child.setAttribute('rel', 'noopener noreferrer');
-    }
+    sanitizeElementAttributes(child, tag);
     cleanNodeTree(child, doc);
   }
 }

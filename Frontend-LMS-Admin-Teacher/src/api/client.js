@@ -32,22 +32,23 @@ try {
 export const API_BASE = activeApiBase;
 export function getApiBase() { return activeApiBase; }
 
-// Converts a relative course thumbnail path into a full URL for <img> tags.
-export function resolveCourseThumbnailUrl(thumbnailPath, apiBase = activeApiBase) {
-  const value = String(thumbnailPath || '').trim();
+function resolveAssetUrl(assetPath, apiBase = activeApiBase) {
+  const value = String(assetPath || '').trim();
   if (!value) return null;
   if (/^https?:\/\//i.test(value)) return value;
   const base = stripTrailingSlashes(apiBase);
-  return `${base}${value.startsWith('/') ? value : `/${value}`}`;
+  const normalizedPath = value.startsWith('/') ? value : `/${value}`;
+  return `${base}${normalizedPath}`;
+}
+
+// Converts a relative course thumbnail path into a full URL for <img> tags.
+export function resolveCourseThumbnailUrl(thumbnailPath, apiBase = activeApiBase) {
+  return resolveAssetUrl(thumbnailPath, apiBase);
 }
 
 // Converts a relative notification image path into a full URL for <img> tags.
 export function resolveNotificationImageUrl(imagePath, apiBase = activeApiBase) {
-  const value = String(imagePath || '').trim();
-  if (!value) return null;
-  if (/^https?:\/\//i.test(value)) return value;
-  const base = stripTrailingSlashes(apiBase);
-  return `${base}${value.startsWith('/') ? value : `/${value}`}`;
+  return resolveAssetUrl(imagePath, apiBase);
 }
 
 // Updates the active API base URL in memory and persists it in localStorage when available.
@@ -79,6 +80,40 @@ try { window.sessionStorage.removeItem(TOKEN_KEY); } catch { /* Cookie SSO works
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function computeRetryLimit(retryableMethod, retries) {
+  if (!retryableMethod) return 0;
+  return Number.isInteger(retries) ? Math.max(0, retries) : 2;
+}
+
+async function runSingleFetchAttempt(path, requestOptions, timeoutMs, externalSignal) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const forwardAbort = () => controller.abort(externalSignal.reason);
+  if (externalSignal?.aborted) forwardAbort();
+  else externalSignal?.addEventListener('abort', forwardAbort, { once: true });
+
+  try {
+    return await fetch(`${API_BASE}${path}`, { ...requestOptions, signal: controller.signal });
+  } catch (error) {
+    if (externalSignal?.aborted) throw error;
+    if (timedOut || error?.name === 'AbortError') {
+      throw new Error('Server LMS tidak merespons dalam batas waktu. Periksa koneksi lalu coba kembali.', { cause: error });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    externalSignal?.removeEventListener('abort', forwardAbort);
+  }
+}
+
+function isRetryableNetworkError(error, retryableMethod, attempt, retryLimit) {
+  return retryableMethod && error instanceof TypeError && attempt < retryLimit;
+}
+
 /**
  * Fetch API with a bounded timeout and retries for safe reads only.
  * Writes are never retried, so transient network errors cannot duplicate them.
@@ -86,53 +121,32 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 export async function fetchApi(path, options = {}) {
   const { timeoutMs = 20000, retries, ...requestOptions } = options;
   const method = String(requestOptions.method || 'GET').toUpperCase();
-  const retryLimit = Number.isInteger(retries) ? Math.max(0, retries) : (method === 'GET' ? 2 : 0);
   const retryableMethod = method === 'GET' || method === 'HEAD';
-  let lastError;
+  const retryLimit = computeRetryLimit(retryableMethod, retries);
 
-  for (let attempt = 0; attempt <= (retryableMethod ? retryLimit : 0); attempt += 1) {
-    const controller = new AbortController();
-    const externalSignal = requestOptions.signal;
-    let timedOut = false;
-    const timeout = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, timeoutMs);
-    const forwardAbort = () => controller.abort(externalSignal.reason);
-    if (externalSignal?.aborted) forwardAbort();
-    else externalSignal?.addEventListener('abort', forwardAbort, { once: true });
-
+  const attemptRequest = async (attempt) => {
     try {
-      const response = await fetch(`${API_BASE}${path}`, { ...requestOptions, signal: controller.signal });
-      if (retryableMethod && attempt < retryLimit && [502, 503, 504].includes(response.status)) {
-        response.body?.cancel().catch(() => {});
-        await wait(250 * (attempt + 1));
-        continue;
+      const response = await runSingleFetchAttempt(path, requestOptions, timeoutMs, requestOptions.signal);
+      if (!retryableMethod || attempt >= retryLimit || ![502, 503, 504].includes(response.status)) {
+        return response;
       }
-      return response;
+      response.body?.cancel().catch(() => {});
+      await wait(250 * (attempt + 1));
+      return attemptRequest(attempt + 1);
     } catch (error) {
-      if (externalSignal?.aborted) throw error;
-      lastError = error;
-      const retryableFailure = error instanceof TypeError;
-      if (retryableMethod && retryableFailure && attempt < retryLimit) {
+      if (requestOptions.signal?.aborted) throw error;
+      if (isRetryableNetworkError(error, retryableMethod, attempt, retryLimit)) {
         await wait(250 * (attempt + 1));
-        continue;
-      }
-
-      if (timedOut || error?.name === 'AbortError') {
-        throw new Error('Server LMS tidak merespons dalam batas waktu. Periksa koneksi lalu coba kembali.', { cause: error });
+        return attemptRequest(attempt + 1);
       }
       if (error instanceof TypeError) {
         throw new Error('Tidak dapat terhubung ke server LMS. Pastikan Backend LMS aktif lalu muat ulang halaman.', { cause: error });
       }
       throw error;
-    } finally {
-      clearTimeout(timeout);
-      externalSignal?.removeEventListener('abort', forwardAbort);
     }
-  }
+  };
 
-  throw new Error('Tidak dapat terhubung ke server LMS. Pastikan Backend LMS aktif lalu muat ulang halaman.', { cause: lastError });
+  return attemptRequest(0);
 }
 
 // Legacy in-memory token holder; sessions rely on HttpOnly SSO cookies so set() is a no-op.

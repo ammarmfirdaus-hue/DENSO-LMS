@@ -51,7 +51,8 @@ function makeMockIdb(initialFiles = {}) {
           req.onsuccess?.({ target: { result: null } });
           return;
         }
-        const k = entries[idx++];
+        const k = entries[idx];
+        idx += 1;
         req.onsuccess?.({ target: { result: { key: k, delete: () => storeData.delete(k), continue: next } } });
       };
       setTimeout(next, 0);

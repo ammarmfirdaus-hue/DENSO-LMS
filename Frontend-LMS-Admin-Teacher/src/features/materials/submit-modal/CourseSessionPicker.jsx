@@ -1,8 +1,65 @@
+import PropTypes from 'prop-types';
 import Button from '../../../components/Button';
 import SearchableSelect from '../../../components/SearchableSelect';
 
 export const MATERIAL_FIELD_CLASS =
   'h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-xs font-medium text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-50 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]';
+
+function renderSessionInputField({
+  selectedCourseId,
+  showNewSessionInput,
+  selectedSessionId,
+  setSelectedSessionId,
+  loadingSessions,
+  busy,
+  sessions,
+  newSessionTitle,
+  setNewSessionTitle,
+  creatingSession,
+  onCreateSession,
+  setShowNewSessionInput,
+}) {
+  if (!selectedCourseId) {
+    return (
+      <div className="flex h-10 items-center rounded-md border border-dashed border-outline bg-surface-lowest px-3 text-xs text-muted dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
+        Pilih course terlebih dahulu
+      </div>
+    );
+  }
+  if (!showNewSessionInput) {
+    return (
+      <SearchableSelect
+        title="Pilih Sesi Pembelajaran"
+        value={selectedSessionId}
+        onChange={(e) => setSelectedSessionId(e.target.value)}
+        disabled={loadingSessions || busy}
+        options={sessions.map((s) => ({ value: String(s.session_id), label: s.title }))}
+        placeholder={loadingSessions ? 'Memuat sesi...' : 'Cari sesi pembelajaran...'}
+        className={MATERIAL_FIELD_CLASS}
+      />
+    );
+  }
+  return (
+    <div className="flex gap-2">
+      <input
+        type="text"
+        placeholder="Nama sesi baru, misal: Sesi 1 - Pengantar Kualitas"
+        value={newSessionTitle}
+        onChange={(e) => setNewSessionTitle(e.target.value)}
+        maxLength={200}
+        className={MATERIAL_FIELD_CLASS}
+      />
+      <Button type="button" size="sm" variant="secondary" disabled={creatingSession || !newSessionTitle.trim()} loading={creatingSession} onClick={onCreateSession}>
+        Simpan Sesi
+      </Button>
+      {sessions.length > 0 && (
+        <Button type="button" size="sm" variant="outline" onClick={() => setShowNewSessionInput(false)}>
+          Batal
+        </Button>
+      )}
+    </div>
+  );
+}
 
 // Renders either the locked direct-course banner or cascading Course + Session selector / quick session creator.
 export default function CourseSessionPicker({
@@ -70,43 +127,44 @@ export default function CourseSessionPicker({
             )}
           </div>
 
-          {!selectedCourseId ? (
-            <div className="flex h-10 items-center rounded-md border border-dashed border-outline bg-surface-lowest px-3 text-xs text-muted dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
-              Pilih course terlebih dahulu
-            </div>
-          ) : !showNewSessionInput ? (
-            <SearchableSelect
-              title="Pilih Sesi Pembelajaran"
-              value={selectedSessionId}
-              onChange={(e) => setSelectedSessionId(e.target.value)}
-              disabled={loadingSessions || busy}
-              options={sessions.map((s) => ({ value: String(s.session_id), label: s.title }))}
-              placeholder={loadingSessions ? 'Memuat sesi...' : 'Cari sesi pembelajaran...'}
-              className={MATERIAL_FIELD_CLASS}
-            />
-          ) : (
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Nama sesi baru, misal: Sesi 1 - Pengantar Kualitas"
-                value={newSessionTitle}
-                onChange={(e) => setNewSessionTitle(e.target.value)}
-                maxLength={200}
-                className={MATERIAL_FIELD_CLASS}
-              />
-              <Button type="button" size="sm" variant="secondary" disabled={creatingSession || !newSessionTitle.trim()} loading={creatingSession} onClick={onCreateSession}>
-                Simpan Sesi
-              </Button>
-              {sessions.length > 0 && (
-                <Button type="button" size="sm" variant="outline" onClick={() => setShowNewSessionInput(false)}>
-                  Batal
-                </Button>
-              )}
-            </div>
-          )}
+          {renderSessionInputField({
+            selectedCourseId,
+            showNewSessionInput,
+            selectedSessionId,
+            setSelectedSessionId,
+            loadingSessions,
+            busy,
+            sessions,
+            newSessionTitle,
+            setNewSessionTitle,
+            creatingSession,
+            onCreateSession,
+            setShowNewSessionInput,
+          })}
         </div>
       </div>
     </div>
   );
 }
+
+CourseSessionPicker.propTypes = {
+  directCourseMode: PropTypes.bool,
+  initialCourseTitle: PropTypes.string,
+  initialSessionTitle: PropTypes.string,
+  selectedCourseId: PropTypes.string.isRequired,
+  setSelectedCourseId: PropTypes.func.isRequired,
+  selectedSessionId: PropTypes.string.isRequired,
+  setSelectedSessionId: PropTypes.func.isRequired,
+  courses: PropTypes.array.isRequired,
+  sessions: PropTypes.array.isRequired,
+  loadingCourses: PropTypes.bool,
+  loadingSessions: PropTypes.bool,
+  busy: PropTypes.bool,
+  showNewSessionInput: PropTypes.bool,
+  setShowNewSessionInput: PropTypes.func.isRequired,
+  newSessionTitle: PropTypes.string.isRequired,
+  setNewSessionTitle: PropTypes.func.isRequired,
+  creatingSession: PropTypes.bool,
+  onCreateSession: PropTypes.func.isRequired,
+};
 

@@ -46,7 +46,7 @@ html.dls-login-page.dark #loginForm .dls-login-input-icon,
 html.dls-login-page.dark #loginForm #togglePassword,
 html.dls-login-page.dark #loginForm #togglePassword .material-symbols-outlined { color: #64748b !important; }
 html.dls-login-page h1,
-html.dls-login-page h2 { font-family: var(--font-sans) !important; letter-spacing: -0.025em !important; }
+html.dls-login-page h2 { font-family: var(--font-sans) !important; letter-spacing: -0.025em; }
 html.dls-login-page #loginForm input[type="text"],
 html.dls-login-page #loginForm input[type="password"] {
     height: 46px !important; min-height: 46px !important; background-color: #ffffff !important;

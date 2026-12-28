@@ -76,6 +76,27 @@ export function normalizeQuizQuestions(rawQuestions = []) {
     .filter(Boolean);
 }
 
+function findInvalidScoreQuizzes(activeSessions, modQuizzes, detail, hasPostTest) {
+  const invalidScoreQuizzes = [];
+  for (const s of activeSessions) {
+    const qz = modQuizzes[String(s.session_id)];
+    const questions = qz?.questions || [];
+    if (!questions.length) continue;
+    const sumPts = Math.round(questions.reduce((acc, q) => acc + Number(q.points ?? 0), 0) * 100) / 100;
+    if (Math.abs(sumPts - 100) > 0.01) {
+      const kindLabel = String(s.session_category || '').toLowerCase() === 'pretest' ? 'Pretest' : 'Quiz Modul';
+      invalidScoreQuizzes.push(`${kindLabel} "${s.title}" (saat ini ${sumPts}/100)`);
+    }
+  }
+  if (hasPostTest) {
+    const ptPts = Math.round((detail.quiz.questions || []).reduce((acc, q) => acc + Number(q.points ?? 0), 0) * 100) / 100;
+    if (Math.abs(ptPts - 100) > 0.01) {
+      invalidScoreQuizzes.push(`Post Test (saat ini ${ptPts}/100)`);
+    }
+  }
+  return invalidScoreQuizzes;
+}
+
 // Checks publish/review prerequisites: assigned teacher, active pretest, module material, post-test, and exact 100-point totals.
 export function computeContentCompleteness(detail) {
   const hasTeacher = Boolean(String(detail?.course?.assigned_trainer_npk || '').trim());
@@ -92,23 +113,7 @@ export function computeContentCompleteness(detail) {
   const hasPostTest = (detail?.quiz?.questions || []).length > 0;
 
   // Require every active quiz (Pretest, filled Module Quizzes, and Post Test) to sum to exactly 100 points.
-  const invalidScoreQuizzes = [];
-  for (const s of activeSessions) {
-    const qz = modQuizzes[String(s.session_id)];
-    if (qz && (qz.questions || []).length > 0) {
-      const sumPts = Math.round((qz.questions || []).reduce((acc, q) => acc + Number(q.points ?? 0), 0) * 100) / 100;
-      if (Math.abs(sumPts - 100) > 0.01) {
-        const kindLabel = String(s.session_category || '').toLowerCase() === 'pretest' ? 'Pretest' : 'Quiz Modul';
-        invalidScoreQuizzes.push(`${kindLabel} "${s.title}" (saat ini ${sumPts}/100)`);
-      }
-    }
-  }
-  if (hasPostTest) {
-    const ptPts = Math.round((detail.quiz.questions || []).reduce((acc, q) => acc + Number(q.points ?? 0), 0) * 100) / 100;
-    if (Math.abs(ptPts - 100) > 0.01) {
-      invalidScoreQuizzes.push(`Post Test (saat ini ${ptPts}/100)`);
-    }
-  }
+  const invalidScoreQuizzes = findInvalidScoreQuizzes(activeSessions, modQuizzes, detail, hasPostTest);
   const scoresExact100 = hasPretest && hasPostTest && invalidScoreQuizzes.length === 0;
 
   const missing = [];

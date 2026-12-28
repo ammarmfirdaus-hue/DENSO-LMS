@@ -2,6 +2,8 @@ const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
 
+const USERS_API_PATH = '/api/v1/users';
+
 const { expandAllowedOrigins, isAllowedOrigin } = require('../../src/middleware/trusted-origin');
 const { buildLimiter } = require('../../src/middleware/rate-limit');
 const {
@@ -18,18 +20,21 @@ const env = require('../../src/config/env');
 const { invokeMiddleware } = require('../helpers/security-test-helpers');
 const { EventEmitter } = require('node:events');
 
+const TEST_ORIGIN = 'http://127.0.0.1:5173';
+const SAMPLE_USER_PATH = '/api/v1/users/1';
+
 // Verifies trusted-origin expands localhost/127.0.0.1 variants and validates.
 test('trusted-origin expands localhost/127.0.0.1 variants and validates', () => {
-  const expanded = expandAllowedOrigins(['http://127.0.0.1:5173', 'http://localhost:8082', 'not-a-url']);
-  assert.ok(expanded.includes('http://127.0.0.1:5173'));
+  const expanded = expandAllowedOrigins([TEST_ORIGIN, 'http://localhost:8082', 'not-a-url']);
+  assert.ok(expanded.includes(TEST_ORIGIN));
   assert.ok(expanded.includes('http://localhost:5173'));
   assert.ok(expanded.includes('http://localhost:8082'));
   assert.ok(expanded.includes('http://127.0.0.1:8082'));
 
-  assert.equal(isAllowedOrigin({ get: () => 'http://localhost:5173' }, ['http://127.0.0.1:5173']), true);
-  assert.equal(isAllowedOrigin({ get: () => 'https://evil.example' }, ['http://127.0.0.1:5173']), false);
-  assert.equal(isAllowedOrigin({ get: () => '' }, ['http://127.0.0.1:5173']), false);
-  assert.equal(isAllowedOrigin({ get: () => ':::invalid' }, ['http://127.0.0.1:5173']), false);
+  assert.equal(isAllowedOrigin({ get: () => 'http://localhost:5173' }, [TEST_ORIGIN]), true);
+  assert.equal(isAllowedOrigin({ get: () => 'https://evil.example' }, [TEST_ORIGIN]), false);
+  assert.equal(isAllowedOrigin({ get: () => '' }, [TEST_ORIGIN]), false);
+  assert.equal(isAllowedOrigin({ get: () => ':::invalid' }, [TEST_ORIGIN]), false);
 });
 
 // Verifies rate-limit buildLimiter enforces limit and returns structured 429.
@@ -66,9 +71,9 @@ test('app-logger infers actions, redacts secrets, and edge cases', () => {
   });
   assert.equal(inferActionAndResource('POST', '/api/v1/users/upload').action, 'UPLOAD');
   assert.equal(inferActionAndResource('GET', '/api/v1/grades/export?a=1').action, 'DOWNLOAD');
-  assert.equal(inferActionAndResource('POST', '/api/v1/users').action, 'CREATE');
-  assert.equal(inferActionAndResource('PATCH', '/api/v1/users/1').action, 'UPDATE');
-  assert.equal(inferActionAndResource('DELETE', '/api/v1/users/1').action, 'DELETE');
+  assert.equal(inferActionAndResource('POST', USERS_API_PATH).action, 'CREATE');
+  assert.equal(inferActionAndResource('PATCH', SAMPLE_USER_PATH).action, 'UPDATE');
+  assert.equal(inferActionAndResource('DELETE', SAMPLE_USER_PATH).action, 'DELETE');
   assert.equal(inferActionAndResource('GET', '/api/v1/unknown').resource, 'API');
 
   const logs = [];
@@ -100,9 +105,9 @@ test('app-logger infers actions, redacts secrets, and edge cases', () => {
     };
     fire('GET', '/health', 200);
     fire('GET', '/api/v1/jobs', 304);
-    fire('GET', '/api/v1/users', 200);
-    fire('POST', '/api/v1/users', 400);
-    fire('POST', '/api/v1/users', 500);
+    fire('GET', USERS_API_PATH, 200);
+    fire('POST', USERS_API_PATH, 400);
+    fire('POST', USERS_API_PATH, 500);
     assert.ok(logs.some(([, l]) => l.includes('GET /api/v1/users -> 200')));
     assert.ok(logs.some(([t, l]) => t === 'warn' && l.includes('-> 400')));
     assert.ok(logs.some(([t, l]) => t === 'error' && l.includes('-> 500')));
@@ -171,7 +176,7 @@ test('auth middleware handles cookie token extraction and missing token', async 
   await authenticate({
     headers: {},
     query: {},
-    path: '/api/v1/users',
+    path: USERS_API_PATH,
     get: () => ''
   }, res, () => { nextCalled = true; });
   assert.equal(nextCalled, false);

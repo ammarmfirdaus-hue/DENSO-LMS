@@ -11,16 +11,16 @@
     var installedKey = 'dls_pwa_installed_v1';
 
     function isStandalone() {
-        return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+        return window.matchMedia?.('(display-mode: standalone)').matches
             || window.navigator.standalone === true;
     }
 
     function readStorage(key) {
-        try { return localStorage.getItem(key); } catch (error) { return null; }
+        try { return localStorage.getItem(key); } catch { return null; }
     }
 
     function writeStorage(key, value) {
-        try { localStorage.setItem(key, value); } catch (error) { /* Private browsing may block storage. */ }
+        try { localStorage.setItem(key, value); } catch { /* Private browsing may block storage. */ }
     }
 
     function isPromptSuppressed() {
@@ -54,11 +54,11 @@
     function createModal() {
         if (modal) return modal;
 
-        var isEn = !!(window.DLS_I18N && window.DLS_I18N.locale === 'en');
+        var isEn = window.DLS_I18N?.locale === 'en';
         modal = document.createElement('div');
         modal.className = 'dls-pwa-backdrop';
         modal.hidden = true;
-        modal.setAttribute('data-open', 'false');
+        modal.dataset.open = 'false';
         modal.innerHTML = [
             '<section class="dls-pwa-dialog" role="dialog" aria-modal="true" aria-labelledby="dls-pwa-title" aria-describedby="dls-pwa-copy" tabindex="-1">',
             '<img class="dls-pwa-icon" src="assets/img/icon/dls-student-pwa-192.png" alt="">',
@@ -86,6 +86,8 @@
                     event.preventDefault(); controls[controls.length - 1].focus();
                 } else if (!event.shiftKey && document.activeElement === controls[controls.length - 1]) {
                     event.preventDefault(); controls[0].focus();
+                } else {
+                    // Keep default Tab order for intermediate buttons.
                 }
             }
         });
@@ -116,7 +118,7 @@
         deferredInstallPrompt = null;
         promptEvent.prompt();
         promptEvent.userChoice.then(function (choice) {
-            if (choice && choice.outcome === 'accepted') {
+            if (choice?.outcome === 'accepted') {
                 writeStorage(installedKey, '1');
                 closeModal(false);
             } else {

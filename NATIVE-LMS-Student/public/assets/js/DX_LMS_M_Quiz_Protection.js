@@ -10,11 +10,13 @@
       document.dispatchEvent(new CustomEvent('dls:quiz-violation', {
         detail: { type: type, reason: reason }
       }));
-    } catch (_) {}
+    } catch {
+      // Ignore event dispatch errors on unsupported contexts.
+    }
   }
 
   function isEditableElement(target) {
-    if (!target || !target.tagName) return false;
+    if (!target?.tagName) return false;
     var tag = target.tagName.toUpperCase();
     return tag === 'INPUT' || tag === 'TEXTAREA';
   }
@@ -46,11 +48,29 @@
     }, true);
   });
 
+  var RESTRICTED_SHORTCUT_LABELS = {
+    p: 'mencetak halaman',
+    s: 'menyimpan halaman',
+    u: 'melihat kode sumber halaman'
+  };
+
+  function isDevtoolsShortcut(key, ctrlOrCmd, event) {
+    if (key === 'f12') return true;
+    if (ctrlOrCmd && event.shiftKey && ['i', 'j', 'c', 'k'].includes(key)) return true;
+    return Boolean(event.metaKey && event.altKey && ['i', 'j', 'c'].includes(key));
+  }
+
+  function clearClipboardIfAvailable() {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText('').catch(function () {});
+    }
+  }
+
   document.addEventListener('keydown', function (event) {
     var key = String(event.key || '').toLowerCase();
     var ctrlOrCmd = Boolean(event.ctrlKey || event.metaKey);
 
-    if (key === 'f12' || (ctrlOrCmd && event.shiftKey && ['i', 'j', 'c', 'k'].includes(key)) || (event.metaKey && event.altKey && ['i', 'j', 'c'].includes(key))) {
+    if (isDevtoolsShortcut(key, ctrlOrCmd, event)) {
       block(event);
       emitViolation('devtools_shortcut', 'menekan pintasan Developer Tools / Inspect Element');
       return;
@@ -62,10 +82,9 @@
       return;
     }
 
-    if (ctrlOrCmd && ['u', 's', 'p'].includes(key)) {
+    if (ctrlOrCmd && RESTRICTED_SHORTCUT_LABELS[key]) {
       block(event);
-      var actionLabel = key === 'p' ? 'mencetak halaman' : (key === 's' ? 'menyimpan halaman' : 'melihat kode sumber halaman');
-      emitViolation('restricted_shortcut', 'menekan pintasan terlarang (' + actionLabel + ')');
+      emitViolation('restricted_shortcut', 'menekan pintasan terlarang (' + RESTRICTED_SHORTCUT_LABELS[key] + ')');
       return;
     }
 
@@ -77,9 +96,7 @@
 
     if (key === 'printscreen') {
       block(event);
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText('').catch(function () {});
-      }
+      clearClipboardIfAvailable();
       emitViolation('screenshot_key', 'menekan tombol tangkapan layar (PrintScreen)');
     }
   }, true);

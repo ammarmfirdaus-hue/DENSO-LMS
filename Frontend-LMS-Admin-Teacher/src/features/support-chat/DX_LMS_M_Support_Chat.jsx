@@ -95,13 +95,34 @@ export default function DX_LMS_M_Support_Chat() {
   }, []);
 
   useEffect(() => {
-    loadConversations();
-  }, [loadConversations]);
+    let active = true;
+    void (async () => {
+      try {
+        const res = await api('/support-chat/conversations');
+        if (!active) return;
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        setConversations(rows);
+        if (!selectedRef.current && rows.length > 0) {
+          setSelectedStudentId(rows[0].student_id);
+        }
+      } catch {
+        /* Ignore transient conversation polling errors */
+      } finally {
+        if (active) setLoadingConvos(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
-    if (selectedStudentId) {
-      loadMessages(selectedStudentId);
-    }
+    if (!selectedStudentId) return undefined;
+    let active = true;
+    void (async () => {
+      await Promise.resolve();
+      if (!active) return;
+      await loadMessages(selectedStudentId);
+    })();
+    return () => { active = false; };
   }, [selectedStudentId, loadMessages]);
 
   useEffect(() => {

@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Save } from 'lucide-react';
 import Button from '../../../components/Button';
 import Card from '../../../components/Card';
@@ -91,3 +92,25 @@ export function PostTestTabCard({
     </section>
   );
 }
+
+EnrollmentTabCard.propTypes = {
+  storageKey: PropTypes.string,
+  enrollmentScope: PropTypes.string.isRequired,
+  setEnrollmentScope: PropTypes.func.isRequired,
+  targetStudentNpks: PropTypes.array.isRequired,
+  setTargetStudentNpks: PropTypes.func.isRequired,
+  isCourseEditLocked: PropTypes.bool,
+  busy: PropTypes.bool,
+  editLockTitle: PropTypes.string,
+  saveEnrollmentTarget: PropTypes.func.isRequired,
+};
+
+PostTestTabCard.propTypes = {
+  hasExistingQuiz: PropTypes.bool,
+  postTest: PropTypes.object.isRequired,
+  setPostTest: PropTypes.func.isRequired,
+  isCourseEditLocked: PropTypes.bool,
+  busy: PropTypes.bool,
+  editLockTitle: PropTypes.string,
+  savePostTest: PropTypes.func.isRequired,
+};

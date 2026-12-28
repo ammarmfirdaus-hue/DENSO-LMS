@@ -48,7 +48,7 @@ const trustedWriteOrigin = createTrustedOriginGuard('Asal permintaan tidak diper
 // Strips characters unsafe for Content-Disposition filenames and caps length at 180 chars.
 function sanitizeFilename(name) {
   return String(name || 'dokumen')
-    .replace(/[^\w.\-() ]+/g, '_')
+    .replaceAll(/[^\w.\-() ]+/g, '_')
     .slice(0, 180) || 'dokumen';
 }
 
@@ -89,31 +89,33 @@ router.get('/students', allowRoles('admin', 'teacher'), async (req, res, next) =
   }
 });
 
+function applyCertificateRoleScope(request, clauses, req) {
+  const role = String(req.user?.role || '').toLowerCase();
+  if (role === 'student') {
+    const studentId = Number(req.user?.student_id || 0);
+    if (!Number.isInteger(studentId) || studentId <= 0) return false;
+    request.input('student_id', sql.BigInt, studentId);
+    clauses.push('sc.student_id = @student_id');
+    return true;
+  }
+  if (role === 'teacher') {
+    request.input('teacher_npk', sql.VarChar(50), String(req.user?.sub || ''));
+    clauses.push('(sc.issued_by_npk = @teacher_npk OR c.created_by = @teacher_npk OR c.assigned_trainer_npk = @teacher_npk)');
+  }
+  const filterStudentId = Number(req.query.student_id || 0);
+  if (req.query.student_id && Number.isInteger(filterStudentId) && filterStudentId > 0) {
+    request.input('student_id', sql.BigInt, filterStudentId);
+    clauses.push('sc.student_id = @student_id');
+  }
+  return true;
+}
+
 router.get('/', allowRoles('admin', 'teacher', 'student'), async (req, res, next) => {
   try {
-    const role = String(req.user?.role || '').toLowerCase();
     const request = pool.request();
     const clauses = [];
-
-    if (role === 'student') {
-      const studentId = Number(req.user?.student_id || 0);
-      if (!Number.isInteger(studentId) || studentId <= 0) {
-        return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Identitas student tidak valid.' } });
-      }
-      request.input('student_id', sql.BigInt, studentId);
-      clauses.push('sc.student_id = @student_id');
-    } else {
-      if (role === 'teacher') {
-        request.input('teacher_npk', sql.VarChar(50), String(req.user?.sub || ''));
-        clauses.push('(sc.issued_by_npk = @teacher_npk OR c.created_by = @teacher_npk OR c.assigned_trainer_npk = @teacher_npk)');
-      }
-      if (req.query.student_id) {
-        const filterStudentId = Number(req.query.student_id);
-        if (Number.isInteger(filterStudentId) && filterStudentId > 0) {
-          request.input('student_id', sql.BigInt, filterStudentId);
-          clauses.push('sc.student_id = @student_id');
-        }
-      }
+    if (!applyCertificateRoleScope(request, clauses, req)) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Identitas student tidak valid.' } });
     }
 
     if (req.query.award_type && allowedTypes.has(String(req.query.award_type))) {
@@ -153,35 +155,89 @@ router.get('/', allowRoles('admin', 'teacher', 'student'), async (req, res, next
   }
 });
 
+async function prepareCertificateUploadFile(file) {
+  if (!file) return { status: 400, code: 'VALIDATION_ERROR', message: 'Dokumen sertifikat/penghargaan wajib diunggah.' };
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (!allowedExtensions.has(ext)) {
+    cleanFile(file);
+    return { status: 400, code: 'INVALID_FILE', message: 'Format file harus PDF, PNG, JPG, WEBP, atau dokumen Office.' };
+  }
+  if (!(await hasExpectedFileSignature(file.path, ext))) {
+    cleanFile(file);
+    return { status: 400, code: 'INVALID_FILE_SIGNATURE', message: 'Isi file tidak sesuai dengan ekstensi dokumen yang diizinkan.' };
+  }
+  if (['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
+    const webpConversion = await convertDiskImageToWebP(file.path);
+    if (webpConversion) {
+      file.path = webpConversion.filePath;
+      file.filename = webpConversion.filename;
+      file.mimetype = webpConversion.mimeType;
+      file.size = webpConversion.size;
+    }
+  }
+  return null;
+}
+
+async function resolveCertificateCourse(courseId, user) {
+  if (!courseId) return { courseTitle: null, courseCode: null };
+  const courseRes = await pool.request()
+    .input('course_id', sql.BigInt, courseId)
+    .query('SELECT course_id, course_code, title, created_by, assigned_trainer_npk FROM dbo.courses WHERE course_id = @course_id');
+  const courseRow = courseRes.recordset[0];
+  if (!courseRow) return { error: { status: 404, code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } };
+  if (String(user?.role || '').toLowerCase() === 'teacher') {
+    const actor = String(user?.sub || '');
+    if (String(courseRow.created_by || '') !== actor && String(courseRow.assigned_trainer_npk || '') !== actor) {
+      return { error: { status: 403, code: 'FORBIDDEN', message: 'Anda tidak berhak menerbitkan sertifikat untuk course ini.' } };
+    }
+  }
+  return { courseTitle: courseRow.title, courseCode: courseRow.course_code };
+}
+
+async function notifyCertificateRecipient({ studentNpk, awardType, title, courseTitle, issuerNpk, issuerName, actorRole }) {
+  const labelMap = { award: 'Penghargaan', document: 'Dokumen' };
+  const typeLabel = labelMap[awardType] || 'Sertifikat';
+  const courseClause = courseTitle ? ` untuk course ${courseTitle}` : '';
+  const notifTitle = `${typeLabel} Baru: ${title}`;
+  const notifMessage = `Anda menerima ${typeLabel.toLowerCase()} "${title}"${courseClause} dari ${issuerName}. Buka menu Riwayat untuk melihat dan mengunduh dokumen.`;
+  try {
+    await pool.request()
+      .input('audience_role', sql.VarChar(20), 'student')
+      .input('recipient_npk', sql.VarChar(50), String(studentNpk))
+      .input('category', sql.VarChar(30), 'course')
+      .input('priority', sql.VarChar(20), 'important')
+      .input('title', sql.NVarChar(180), notifTitle.slice(0, 180))
+      .input('message', sql.NVarChar(2000), notifMessage.slice(0, 2000))
+      .input('sender_npk', sql.VarChar(50), issuerNpk)
+      .input('sender_role', sql.VarChar(20), String(actorRole || 'staff'))
+      .input('sender_name', sql.NVarChar(150), issuerName)
+      .query(`
+        INSERT INTO dbo.lms_notifications (
+          audience_role, recipient_npk, title, message, category, priority,
+          sender_npk, sender_role, sender_name, email_requested, show_popup
+        )
+        VALUES (
+          @audience_role, @recipient_npk, @title, @message, @category, @priority,
+          @sender_npk, @sender_role, @sender_name, 0, 1
+        )
+      `);
+    publishNotificationEvent({
+      roles: ['student'],
+      recipientNpk: String(studentNpk),
+      type: 'notification_created',
+      showPopup: true
+    });
+  } catch (_notifErr) {
+    // Non-blocking notification failure
+  }
+}
+
 // Issues a certificate/award/document: verifies magic bytes, converts images to WebP, saves DB record,
 // and dispatches a best-effort popup notification to the recipient student.
 router.post('/', trustedWriteOrigin, allowRoles('admin', 'teacher'), uploadLimiter, materialUpload.single('file'), async (req, res, next) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dokumen sertifikat/penghargaan wajib diunggah.' } });
-    }
-
-    const ext = path.extname(req.file.originalname || '').toLowerCase();
-    if (!allowedExtensions.has(ext)) {
-      cleanFile(req.file);
-      return res.status(400).json({ error: { code: 'INVALID_FILE', message: 'Format file harus PDF, PNG, JPG, WEBP, atau dokumen Office.' } });
-    }
-
-    const sigCategory = ext === '.pdf' ? 'pdf' : (['.png', '.jpg', '.jpeg', '.webp'].includes(ext) ? 'image' : 'document');
-    if (!(await hasExpectedFileSignature(req.file.path, ext))) {
-      cleanFile(req.file);
-      return res.status(400).json({ error: { code: 'INVALID_FILE_SIGNATURE', message: 'Isi file tidak sesuai dengan ekstensi dokumen yang diizinkan.' } });
-    }
-
-    if (sigCategory === 'image') {
-      const webpConversion = await convertDiskImageToWebP(req.file.path);
-      if (webpConversion) {
-        req.file.path = webpConversion.filePath;
-        req.file.filename = webpConversion.filename;
-        req.file.mimetype = webpConversion.mimeType;
-        req.file.size = webpConversion.size;
-      }
-    }
+    const fileError = await prepareCertificateUploadFile(req.file);
+    if (fileError) return res.status(fileError.status).json({ error: { code: fileError.code, message: fileError.message } });
 
     const parsed = certificateBodySchema.safeParse(req.body || {});
     if (!parsed.success) {
@@ -203,31 +259,15 @@ router.post('/', trustedWriteOrigin, allowRoles('admin', 'teacher'), uploadLimit
       return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Student tidak ditemukan.' } });
     }
 
-    let courseTitle = null;
-    let courseCode = null;
-    if (course_id) {
-      const courseRes = await pool.request()
-        .input('course_id', sql.BigInt, course_id)
-        .query('SELECT course_id, course_code, title, created_by, assigned_trainer_npk FROM dbo.courses WHERE course_id = @course_id');
-      const courseRow = courseRes.recordset[0];
-      if (!courseRow) {
-        cleanFile(req.file);
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
-      }
-      if (String(req.user?.role || '').toLowerCase() === 'teacher') {
-        const actor = String(req.user?.sub || '');
-        if (String(courseRow.created_by || '') !== actor && String(courseRow.assigned_trainer_npk || '') !== actor) {
-          cleanFile(req.file);
-          return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak menerbitkan sertifikat untuk course ini.' } });
-        }
-      }
-      courseTitle = courseRow.title;
-      courseCode = courseRow.course_code;
+    const courseCtx = await resolveCertificateCourse(course_id, req.user);
+    if (courseCtx.error) {
+      cleanFile(req.file);
+      return res.status(courseCtx.error.status).json({ error: { code: courseCtx.error.code, message: courseCtx.error.message } });
     }
+    const { courseTitle, courseCode } = courseCtx;
 
     // Enforce 100% course completion eligibility before issuing any certificate/award/document.
-    const eligible = await checkStudentCompletionEligibility(student.student_id, courseCode);
-    if (!eligible) {
+    if (!(await checkStudentCompletionEligibility(student.student_id, courseCode))) {
       cleanFile(req.file);
       return res.status(400).json({
         error: {
@@ -274,40 +314,15 @@ router.post('/', trustedWriteOrigin, allowRoles('admin', 'teacher'), uploadLimit
         )
       `);
 
-    const typeLabel = award_type === 'award' ? 'Penghargaan' : (award_type === 'document' ? 'Dokumen' : 'Sertifikat');
-    try {
-      const notifTitle = `${typeLabel} Baru: ${title}`;
-      const notifMessage = `Anda menerima ${typeLabel.toLowerCase()} "${title}"${courseTitle ? ` untuk course ${courseTitle}` : ''} dari ${issuerName}. Buka menu Riwayat untuk melihat dan mengunduh dokumen.`;
-
-      await pool.request()
-        .input('audience_role', sql.VarChar(20), 'student')
-        .input('recipient_npk', sql.VarChar(50), String(student.employee_npk))
-        .input('category', sql.VarChar(30), 'course')
-        .input('priority', sql.VarChar(20), 'important')
-        .input('title', sql.NVarChar(180), notifTitle.slice(0, 180))
-        .input('message', sql.NVarChar(2000), notifMessage.slice(0, 2000))
-        .input('sender_npk', sql.VarChar(50), issuerNpk)
-        .input('sender_role', sql.VarChar(20), String(req.user?.role || 'staff'))
-        .input('sender_name', sql.NVarChar(150), issuerName)
-        .query(`
-          INSERT INTO dbo.lms_notifications (
-            audience_role, recipient_npk, title, message, category, priority,
-            sender_npk, sender_role, sender_name, email_requested, show_popup
-          )
-          VALUES (
-            @audience_role, @recipient_npk, @title, @message, @category, @priority,
-            @sender_npk, @sender_role, @sender_name, 0, 1
-          )
-        `);
-      publishNotificationEvent({
-        roles: ['student'],
-        recipientNpk: String(student.employee_npk),
-        type: 'notification_created',
-        showPopup: true
-      });
-    } catch (_notifErr) {
-      // Non-blocking notification failure
-    }
+    await notifyCertificateRecipient({
+      studentNpk: student.employee_npk,
+      awardType: award_type,
+      title,
+      courseTitle,
+      issuerNpk,
+      issuerName,
+      actorRole: req.user?.role
+    });
 
     return res.status(201).json({ data: inserted.recordset[0] });
   } catch (err) {
@@ -346,7 +361,10 @@ router.get('/:id/file', allowRoles('admin', 'teacher', 'student'), async (req, r
       return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak mengakses sertifikat course lain.' } });
     }
     const fullPath = fileOnDisk(row.file_path);
-    if (!fullPath || !fs.existsSync(fullPath)) {
+    const hasFile = fullPath
+      ? await fs.promises.access(fullPath, fs.constants.R_OK).then(() => true, () => false)
+      : false;
+    if (!hasFile) {
       return res.status(404).json({ error: { code: 'FILE_MISSING', message: 'File dokumen tidak tersedia di server.' } });
     }
     const disposition = String(req.query.download || '') === '1' ? 'attachment' : 'inline';

@@ -123,7 +123,7 @@ test('DX_LMS_T_Quiz_Runner.js covers complete #courseQuizForm submit', async () 
   const w = attachDom(dom);
   w.HTMLElement.prototype.scrollIntoView = () => {};
   w.scrollTo = () => {};
-  w.Swal = undefined;
+  w.Swal = null;
   w.alert = (m) => msgs.push(m);
   w.DLS = { confirm: async () => true, warning: () => {}, error: () => {}, info: () => {} };
   let sub = 0;

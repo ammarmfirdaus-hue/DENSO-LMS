@@ -11,7 +11,8 @@
         if (!el) return {};
         try {
             return JSON.parse(el.textContent || '{}') || {};
-        } catch (_) {
+        } catch {
+            /* Invalid inline config JSON */
             return {};
         }
     }
@@ -29,7 +30,9 @@
                 if (dropdown.parentNode !== document.body) {
                     document.body.appendChild(dropdown);
                 }
-            } else if (sidebarSlot && dropdown.parentNode !== sidebarSlot) {
+                return;
+            }
+            if (sidebarSlot && dropdown.parentNode !== sidebarSlot) {
                 sidebarSlot.appendChild(dropdown);
             }
         }
@@ -138,8 +141,7 @@
             if (document.hidden || document.visibilityState === 'hidden') return false;
             if (typeof document.hasFocus === 'function' && !document.hasFocus()) {
                 var activeTag = document.activeElement && document.activeElement.tagName;
-                if (activeTag === 'IFRAME') return true;
-                return false;
+                return activeTag === 'IFRAME';
             }
             return true;
         }
@@ -267,8 +269,13 @@
         }
 
         document.addEventListener('visibilitychange', function () {
-            if (document.hidden || document.visibilityState === 'hidden') pauseReadingTimer();
-            else if (isPageCurrentlyActive()) resumeReadingTimer();
+            if (document.hidden || document.visibilityState === 'hidden') {
+                pauseReadingTimer();
+            } else if (isPageCurrentlyActive()) {
+                resumeReadingTimer();
+            } else {
+                /* Wait for explicit window focus */
+            }
         });
         window.addEventListener('blur', function () {
             window.setTimeout(function () {
@@ -308,6 +315,96 @@
         }
     }
 
+    function buildProctorRuleLine(isEn, maxWarnings) {
+        if (isEn) {
+            return maxWarnings > 0
+                ? '<li>Maximum violation tolerance is <strong>' + maxWarnings + ' warnings</strong>. On violation #<strong>' + (maxWarnings + 1) + '</strong>, <strong>your answers will be automatically submitted</strong>.</li>'
+                : '<li>Zero warning tolerance (0×): any focus loss or prohibited action will <strong>automatically submit your answers immediately</strong>.</li>';
+        }
+        return maxWarnings > 0
+            ? '<li>Toleransi pelanggaran maksimal <strong>' + maxWarnings + ' kali peringatan</strong>. Pada pelanggaran ke-<strong>' + (maxWarnings + 1) + '</strong>, <strong>jawaban akan langsung dikirim (auto-submit) secara otomatis</strong>.</li>'
+            : '<li>Tanpa toleransi peringatan (0×): setiap pelanggaran fokus atau aktivitas terlarang <strong>langsung mengirim jawaban (auto-submit) secara otomatis</strong>.</li>';
+    }
+
+    function buildProctorModalHtml(isEn, evalType, maxWarnings) {
+        var ruleViolationLine = buildProctorRuleLine(isEn, maxWarnings);
+        if (isEn) {
+            return '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                + '<p style="margin-bottom:8px;">Please review the strict proctoring rules before starting <strong>' + evalType + '</strong>:</p>'
+                + '<ul style="padding-left:18px;margin:0;list-style:disc;">'
+                + '<li>This assessment can only be attempted <strong>once</strong> and question order is randomized per learner.</li>'
+                + '<li><strong>Do not switch tabs, open other windows/apps, use split-screen, open duplicate exam tabs, open Developer Tools / Inspect, print/screenshot, or copy questions.</strong></li>'
+                + ruleViolationLine
+                + '<li>All violations are logged directly on the server. Ensure your internet connection is stable before starting.</li>'
+                + '</ul></div>';
+        }
+        return '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+            + '<p style="margin-bottom:8px;">Mohon perhatikan aturan pengawasan ketat sebelum memulai <strong>' + evalType + '</strong>:</p>'
+            + '<ul style="padding-left:18px;margin:0;list-style:disc;">'
+            + '<li>Evaluasi hanya dapat dikerjakan <strong>1 kali</strong> dan seluruh urutan soal diacak per peserta.</li>'
+            + '<li><strong>Dilarang berpindah tab, membuka jendela/aplikasi lain, split-screen, membuka tab evaluasi ganda, Developer Tools / Inspect, Print/Screenshot, maupun menyalin soal.</strong></li>'
+            + ruleViolationLine
+            + '<li>Seluruh pelanggaran dicatat langsung oleh server. Pastikan koneksi internet stabil sebelum memulai.</li>'
+            + '</ul></div>';
+    }
+
+    function navigateWithNotificationPrompt(targetUrl) {
+        if ('Notification' in window && window.Notification.permission === 'default') {
+            try {
+                Promise.resolve(window.Notification.requestPermission()).finally(function () {
+                    window.location.href = targetUrl;
+                });
+                return;
+            } catch {
+                /* Permission API unavailable; proceed directly */
+            }
+        }
+        window.location.href = targetUrl;
+    }
+
+    function readEvalLinkMeta(link) {
+        var isEn = !!(window.DLS_I18N && window.DLS_I18N.locale === 'en');
+        var evalType = link.getAttribute('data-eval-type') || (isEn ? 'Assessment' : 'Evaluasi');
+        var parsedMax = Number.parseInt(link.getAttribute('data-max-warnings') || '3', 10);
+        return {
+            isEn: isEn,
+            evalType: evalType,
+            maxWarnings: Number.isFinite(parsedMax) && parsedMax >= 0 ? parsedMax : 3
+        };
+    }
+
+    function handleEvalStartClick(e) {
+        var link = e.target?.closest?.('a[data-eval-start-link="true"]');
+        if (!link) return;
+        e.preventDefault();
+        var targetUrl = link.getAttribute('href');
+        if (!targetUrl) return;
+        var meta = readEvalLinkMeta(link);
+
+        if (window.Swal) {
+            void window.Swal.fire({
+                icon: 'warning',
+                title: (meta.isEn ? 'Notice Before Starting ' : 'Perhatian Sebelum Memulai ') + meta.evalType,
+                html: buildProctorModalHtml(meta.isEn, meta.evalType, meta.maxWarnings),
+                showCancelButton: true,
+                confirmButtonText: (meta.isEn ? 'Yes, I Understand & Start ' : 'Ya, Saya Mengerti & Mulai ') + meta.evalType,
+                cancelButtonText: meta.isEn ? 'Cancel' : 'Batal',
+                confirmButtonColor: '#d71920',
+                cancelButtonColor: '#64748B',
+                reverseButtons: true
+            }).then(function (result) {
+                if (result.isConfirmed) navigateWithNotificationPrompt(targetUrl);
+            });
+            return;
+        }
+        var confirmMsg = meta.isEn
+            ? ('Notice: ' + meta.evalType + ' can only be taken once (violation warning limit: ' + meta.maxWarnings + 'x). Continue to start?')
+            : ('Perhatian: ' + meta.evalType + ' hanya dapat dikerjakan 1 kali (batas peringatan pelanggaran: ' + meta.maxWarnings + 'x). Lanjutkan memulai?');
+        if (window.confirm(confirmMsg)) {
+            window.location.href = targetUrl;
+        }
+    }
+
     function initEvalGateAndShortcuts(cfg) {
         function onDlsReady(fn) {
             if (window.DLS) fn(window.DLS);
@@ -325,74 +422,15 @@
                     var url = new URL(window.location.href);
                     url.searchParams.delete('completed');
                     window.history.replaceState({}, '', url.toString());
-                } catch (_) {}
+                } catch {
+                    /* Ignore history replacement errors */
+                }
             });
+        } else {
+            /* No completion status feedback pending */
         }
 
-        document.addEventListener('click', function (e) {
-            var link = e.target && e.target.closest ? e.target.closest('a[data-eval-start-link="true"]') : null;
-            if (!link) return;
-            e.preventDefault();
-            var targetUrl = link.getAttribute('href');
-            if (!targetUrl) return;
-            var isEn = !!(window.DLS_I18N && window.DLS_I18N.locale === 'en');
-            var evalType = link.getAttribute('data-eval-type') || (isEn ? 'Assessment' : 'Evaluasi');
-            var parsedMax = Number.parseInt(link.getAttribute('data-max-warnings') || '3', 10);
-            var maxWarnings = Number.isFinite(parsedMax) && parsedMax >= 0 ? parsedMax : 3;
-            var ruleViolationLine = isEn
-                ? (maxWarnings > 0
-                    ? '<li>Maximum violation tolerance is <strong>' + maxWarnings + ' warnings</strong>. On violation #<strong>' + (maxWarnings + 1) + '</strong>, <strong>your answers will be automatically submitted</strong>.</li>'
-                    : '<li>Zero warning tolerance (0×): any focus loss or prohibited action will <strong>automatically submit your answers immediately</strong>.</li>')
-                : (maxWarnings > 0
-                    ? '<li>Toleransi pelanggaran maksimal <strong>' + maxWarnings + ' kali peringatan</strong>. Pada pelanggaran ke-<strong>' + (maxWarnings + 1) + '</strong>, <strong>jawaban akan langsung dikirim (auto-submit) secara otomatis</strong>.</li>'
-                    : '<li>Tanpa toleransi peringatan (0×): setiap pelanggaran fokus atau aktivitas terlarang <strong>langsung mengirim jawaban (auto-submit) secara otomatis</strong>.</li>');
-
-            if (window.Swal) {
-                void window.Swal.fire({
-                    icon: 'warning',
-                    title: (isEn ? 'Notice Before Starting ' : 'Perhatian Sebelum Memulai ') + evalType,
-                    html: isEn
-                        ? ('<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
-                            + '<p style="margin-bottom:8px;">Please review the strict proctoring rules before starting <strong>' + evalType + '</strong>:</p>'
-                            + '<ul style="padding-left:18px;margin:0;list-style:disc;">'
-                            + '<li>This assessment can only be attempted <strong>once</strong> and question order is randomized per learner.</li>'
-                            + '<li><strong>Do not switch tabs, open other windows/apps, use split-screen, open duplicate exam tabs, open Developer Tools / Inspect, print/screenshot, or copy questions.</strong></li>'
-                            + ruleViolationLine
-                            + '<li>All violations are logged directly on the server. Ensure your internet connection is stable before starting.</li>'
-                            + '</ul></div>')
-                        : ('<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
-                            + '<p style="margin-bottom:8px;">Mohon perhatikan aturan pengawasan ketat sebelum memulai <strong>' + evalType + '</strong>:</p>'
-                            + '<ul style="padding-left:18px;margin:0;list-style:disc;">'
-                            + '<li>Evaluasi hanya dapat dikerjakan <strong>1 kali</strong> dan seluruh urutan soal diacak per peserta.</li>'
-                            + '<li><strong>Dilarang berpindah tab, membuka jendela/aplikasi lain, split-screen, membuka tab evaluasi ganda, Developer Tools / Inspect, Print/Screenshot, maupun menyalin soal.</strong></li>'
-                            + ruleViolationLine
-                            + '<li>Seluruh pelanggaran dicatat langsung oleh server. Pastikan koneksi internet stabil sebelum memulai.</li>'
-                            + '</ul></div>'),
-                    showCancelButton: true,
-                    confirmButtonText: (isEn ? 'Yes, I Understand & Start ' : 'Ya, Saya Mengerti & Mulai ') + evalType,
-                    cancelButtonText: isEn ? 'Cancel' : 'Batal',
-                    confirmButtonColor: '#d71920',
-                    cancelButtonColor: '#64748B',
-                    reverseButtons: true
-                }).then(function (result) {
-                    if (result.isConfirmed) {
-                        if ('Notification' in window && window.Notification.permission === 'default') {
-                            try {
-                                Promise.resolve(window.Notification.requestPermission()).finally(function () {
-                                    window.location.href = targetUrl;
-                                });
-                                return;
-                            } catch (_) {}
-                        }
-                        window.location.href = targetUrl;
-                    }
-                });
-            } else if (window.confirm(isEn
-                ? ('Notice: ' + evalType + ' can only be taken once (violation warning limit: ' + maxWarnings + 'x). Continue to start?')
-                : ('Perhatian: ' + evalType + ' hanya dapat dikerjakan 1 kali (batas peringatan pelanggaran: ' + maxWarnings + 'x). Lanjutkan memulai?'))) {
-                window.location.href = targetUrl;
-            }
-        });
+        document.addEventListener('click', handleEvalStartClick);
 
         document.addEventListener('keydown', function (e) {
             var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
@@ -401,7 +439,9 @@
             if (e.key === 'ArrowLeft') {
                 var prevEl = document.getElementById('prevLessonLink');
                 if (prevEl) prevEl.click();
-            } else if (e.key === 'ArrowRight') {
+                return;
+            }
+            if (e.key === 'ArrowRight') {
                 var nextEl = document.getElementById('nextLessonLink');
                 if (nextEl) nextEl.click();
             }

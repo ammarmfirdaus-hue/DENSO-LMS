@@ -1,7 +1,7 @@
 <?php
 
 // Displays the authenticated student's personal course and evaluation grades.
-class DX_LMS_T_Student_Nilai extends DX_LMS_M_Controller
+class DxLmsTStudentNilai extends DxLmsMController
 {
     public function index(): void
     {
@@ -20,7 +20,7 @@ class DX_LMS_T_Student_Nilai extends DX_LMS_M_Controller
             'active_tab' => 'nilai',
             'grades' => $grades,
             'grade_error' => $gradeError,
-            'stats' => DX_LMS_M_Student_Data::getStats(),
+            'stats' => DxLmsMStudentData::getStats(),
         ]);
     }
 }

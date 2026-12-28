@@ -54,7 +54,7 @@ test('DX_LMS_M_Notifications_Client fetches, filters, and edge cases', async () 
 
   let capturedCardOpts = null;
   win.DlsNotifView = {
-    make: (tag, cls, txt = '') => { const n = win.document.createElement(tag); if (cls) n.className = cls; n.textContent = txt; return n; },
+    make: (tag, cls, txt = '') => { const n = win.document.createElement(tag); if (cls) { n.className = cls; } n.textContent = txt; return n; },
     renderCard: (item, opts) => { capturedCardOpts = opts; const d = win.document.createElement('div'); d.textContent = item.title; return d; }
   };
   win.DLS = { toast: jest.fn(), error: jest.fn(), confirm: jest.fn(async () => true) };
@@ -74,7 +74,7 @@ test('DX_LMS_M_Notifications_Client fetches, filters, and edge cases', async () 
     await capturedCardOpts.onDelete(1);
   }
   assert.equal(win.dlsFetch.mock.calls.some(([u, o]) => String(u).includes('/read') && o?.method === 'POST'), true);
-  assert.equal(win.dlsFetch.mock.calls.some(([u, o]) => o?.method === 'DELETE'), true);
+  assert.equal(win.dlsFetch.mock.calls.some(([_u, o]) => o?.method === 'DELETE'), true);
 });
 
 // Verifies grade table pagination, grade detail modal rendering/closing, and Chart.js re-initialization on theme change.

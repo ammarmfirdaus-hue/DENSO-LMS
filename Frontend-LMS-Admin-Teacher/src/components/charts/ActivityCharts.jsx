@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import PropTypes from 'prop-types';
 import { Line } from 'react-chartjs-2';
 import { useLang } from '../../utils/i18n';
 import { EmptyChartState, useChartTheme } from './chartTheme';
@@ -56,7 +57,12 @@ export function KpiSparklineChart({ values = [], labels = [], color = '#d71920',
           bodyFont: { size: 11, weight: '700' },
           padding: 8,
           displayColors: false,
-          callbacks: { label: (ctx) => `${ctx.parsed.y}${unit ? ` ${unit}` : ''}` },
+          callbacks: {
+            label: (ctx) => {
+              const unitSuffix = unit ? ` ${unit}` : '';
+              return `${ctx.parsed.y}${unitSuffix}`;
+            },
+          },
         },
       },
       scales: {
@@ -153,4 +159,16 @@ export function ActivityTrendChart({ trends = [] }) {
 
   return <Line data={data} options={options} />;
 }
+
+KpiSparklineChart.propTypes = {
+  values: PropTypes.array,
+  labels: PropTypes.array,
+  color: PropTypes.string,
+  fill: PropTypes.string,
+  unit: PropTypes.string,
+};
+
+ActivityTrendChart.propTypes = {
+  trends: PropTypes.array,
+};
 

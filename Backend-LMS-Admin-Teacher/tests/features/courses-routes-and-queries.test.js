@@ -57,44 +57,28 @@ test('courses query & mutation routes handle /next-code and edge cases', async (
   let currentUser = { employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 };
   let trainerValid = true;
   const reviewerValid = true;
+  const COURSE_QUERY_STUBS = [
+    ['SELECT course_code FROM dbo.courses', () => [{ course_code: 'DX-CRS-002' }, { course_code: 'DX-K3-001' }]],
+    ['FROM dbo.course_review_links', () => [{ course_id: 10, course_code: 'DX-K3-001', title: 'Safety LOTO', review_status: 'pending_review', reviewer_npk: '200001', created_by_name: 'Hendra', session_count: 2, material_count: 4 }]],
+    ['target_student_count', () => [{ course_id: 10, course_code: 'DX-K3-001', title: 'Safety LOTO', category: 'Wajib', status: 'active', review_status: 'published', session_count: 2, material_count: 4, target_student_count: 0 }]],
+    ['SELECT 1 AS allowed FROM dbo.courses', () => [{ allowed: 1 }]],
+    ['SELECT course_id, course_code, title FROM dbo.courses', () => [{ course_id: 10, course_code: 'DX-K3-001', title: 'Safety LOTO' }]],
+    ['WHERE c.course_id=@id', () => [{ course_id: 10, course_code: 'DX-K3-001', title: 'Safety LOTO', category: 'Wajib', status: 'active', review_status: 'published', enrollment_scope: 'all', created_by: '100001', assigned_trainer_npk: '300001', created_at: new Date(), updated_at: new Date() }]],
+    ['FROM dbo.course_sessions', () => [{ session_id: 1, title: 'Modul 1', session_category: 'modul', sort_order: 1, status: 'active' }]],
+    ['FROM dbo.course_materials', () => [{ material_id: 11, session_id: 1, title: 'PDF LOTO', material_type: 'pdf', min_read_minutes: 2, file_path: null, sort_order: 1 }]],
+    ['FROM dbo.course_target_students', () => [{ student_npk: '400001' }]]
+  ];
+
   pool.request = () => ({
     input() { return this; },
     async query(q) {
       const s = String(q);
       if (s.includes('session_version')) return { recordset: [currentUser] };
-      if (s.includes('SELECT course_code FROM dbo.courses')) {
-        return { recordset: [{ course_code: 'DX-CRS-002' }, { course_code: 'DX-K3-001' }] };
+      for (const [needle, build] of COURSE_QUERY_STUBS) {
+        if (s.includes(needle)) return { recordset: build() };
       }
-      if (s.includes('FROM dbo.course_review_links')) {
-        return { recordset: [{ course_id: 10, course_code: 'DX-K3-001', title: 'Safety LOTO', review_status: 'pending_review', reviewer_npk: '200001', created_by_name: 'Hendra', session_count: 2, material_count: 4 }] };
-      }
-      if (s.includes('target_student_count')) {
-        return { recordset: [{ course_id: 10, course_code: 'DX-K3-001', title: 'Safety LOTO', category: 'Wajib', status: 'active', review_status: 'published', session_count: 2, material_count: 4, target_student_count: 0 }] };
-      }
-      if (s.includes('SELECT 1 AS allowed FROM dbo.courses')) {
-        return { recordset: [{ allowed: 1 }] };
-      }
-      if (s.includes('SELECT course_id, course_code, title FROM dbo.courses')) {
-        return { recordset: [{ course_id: 10, course_code: 'DX-K3-001', title: 'Safety LOTO' }] };
-      }
-      if (s.includes('WHERE c.course_id=@id')) {
-        return { recordset: [{ course_id: 10, course_code: 'DX-K3-001', title: 'Safety LOTO', category: 'Wajib', status: 'active', review_status: 'published', enrollment_scope: 'all', created_by: '100001', assigned_trainer_npk: '300001', created_at: new Date(), updated_at: new Date() }] };
-      }
-      if (s.includes('FROM dbo.course_sessions')) {
-        return { recordset: [{ session_id: 1, title: 'Modul 1', session_category: 'modul', sort_order: 1, status: 'active' }] };
-      }
-      if (s.includes('FROM dbo.course_materials')) {
-        return { recordset: [{ material_id: 11, session_id: 1, title: 'PDF LOTO', material_type: 'pdf', min_read_minutes: 2, file_path: null, sort_order: 1 }] };
-      }
-      if (s.includes('FROM dbo.course_target_students')) {
-        return { recordset: [{ student_npk: '400001' }] };
-      }
-      if (s.includes('lms_role_permissions') || s.includes('lms_role_definitions')) return { recordset: [] };
       if (s.includes("role='teacher'")) return { recordset: trainerValid ? [{ valid: 1 }] : [] };
       if (s.includes("role='reviewer'")) return { recordset: reviewerValid ? [{ employee_npk: '200001', fullname: 'Rini', email: 'rini@denso.co.id' }] : [] };
-      if (s.includes('FROM dbo.material_submissions')) return { recordset: [] };
-      if (s.includes('FROM dbo.course_quizzes')) return { recordset: [] };
-      if (s.includes('FROM dbo.review_email_logs')) return { recordset: [] };
       return { recordset: [] };
     }
   });

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const mockApi = jest.fn();
@@ -55,14 +55,14 @@ describe('EditMaterialModal validation and file handling', () => {
     const form = document.querySelector('form');
 
     // Empty YouTube URL warning
-    await act(async () => { fireEvent.submit(form); });
+    fireEvent.submit(form);
     expect(mockWarning).toHaveBeenCalledWith('Tautan YouTube Diperlukan', expect.any(String));
 
     // Normalizes URL without scheme and submits
     const urlInput = document.querySelector('input[type="url"], input[name="content"]');
     if (urlInput) {
       fireEvent.change(urlInput, { target: { value: 'youtube.com/watch?v=abc' } });
-      await act(async () => { fireEvent.submit(form); });
+      fireEvent.submit(form);
       await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     }
 
@@ -76,7 +76,7 @@ describe('EditMaterialModal validation and file handling', () => {
         fireEvent.change(fileInput, { target: { files: [pdf] } });
       }
       mockApi.mockRejectedValueOnce(new Error('Upload gagal'));
-      await act(async () => { fireEvent.submit(form); });
+      fireEvent.submit(form);
       await waitFor(() => expect(mockError).toHaveBeenCalledWith('Gagal Menyimpan Perubahan', 'Upload gagal'));
     }
   });

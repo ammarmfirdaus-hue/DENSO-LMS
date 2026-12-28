@@ -7,7 +7,7 @@ const origTextMap = new WeakMap();
 const origAttrMap = new WeakMap();
 
 function isSkippedContext(el) {
-  if (!el || el.nodeType !== 1) return true;
+  if (el?.nodeType !== 1) return true;
   if (el.closest?.('[data-no-i18n="true"], [contenteditable="true"], .tox-tinymce')) return true;
   return false;
 }
@@ -21,7 +21,7 @@ function shouldSkipAttrs(el) {
 }
 
 function applyTextNode(node, locale) {
-  if (!node || !node.parentElement || shouldSkip(node.parentElement)) return;
+  if (!node?.parentElement || shouldSkip(node.parentElement)) return;
   const current = node.nodeValue || '';
   if (!current.trim()) return;
 
@@ -38,24 +38,30 @@ function applyTextNode(node, locale) {
   }
 }
 
+function applyEnglishAttrs(el, saved) {
+  let nextSaved = saved;
+  for (const attr of ATTRS) {
+    if (!el.hasAttribute(attr)) continue;
+    const val = el.getAttribute(attr);
+    const next = translateRaw(val);
+    if (next === null || next === val) continue;
+    if (!nextSaved) {
+      nextSaved = {};
+      origAttrMap.set(el, nextSaved);
+    }
+    if (!(attr in nextSaved)) nextSaved[attr] = val;
+    el.setAttribute(attr, next);
+  }
+}
+
 function applyElementAttrs(el, locale) {
   if (shouldSkipAttrs(el)) return;
-  let saved = origAttrMap.get(el);
+  const saved = origAttrMap.get(el);
   if (locale === 'en') {
-    for (const attr of ATTRS) {
-      if (!el.hasAttribute(attr)) continue;
-      const val = el.getAttribute(attr);
-      const next = translateRaw(val);
-      if (next !== null && next !== val) {
-        if (!saved) {
-          saved = {};
-          origAttrMap.set(el, saved);
-        }
-        if (!(attr in saved)) saved[attr] = val;
-        el.setAttribute(attr, next);
-      }
-    }
-  } else if (saved) {
+    applyEnglishAttrs(el, saved);
+    return;
+  }
+  if (saved) {
     for (const [attr, origVal] of Object.entries(saved)) el.setAttribute(attr, origVal);
     origAttrMap.delete(el);
   }
@@ -79,7 +85,9 @@ export function applyDomTreeLocale(root, locale) {
 
 export function syncDocumentTitle(locale) {
   if (locale !== 'en' || !document.title) return;
-  const sep = document.title.includes(' | ') ? ' | ' : (document.title.includes(' - ') ? ' - ' : null);
+  let sep = null;
+  if (document.title.includes(' | ')) sep = ' | ';
+  else if (document.title.includes(' - ')) sep = ' - ';
   if (!sep) {
     const single = lookupDict(document.title.trim()) || translateRaw(document.title.trim());
     if (single && single !== document.title) document.title = single;

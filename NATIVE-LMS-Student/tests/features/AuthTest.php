@@ -52,7 +52,7 @@ final class AuthTest extends TestCase
     // Verifies active student redirect on login and POST/GET logout redirects with logged_out=1.
     public function testAuthLoginRedirectAndLogoutMethods(): void
     {
-        $ctrl = new DX_LMS_M_Auth();
+        $ctrl = new DxLmsMAuth();
 
         // Active authenticated session calling login() redirects cleanly to /student
         $redir = $this->captureRedirect(static fn () => $ctrl->login());
@@ -74,7 +74,7 @@ final class AuthTest extends TestCase
     // Verifies empty credentials, null-byte password rejection, and locked IP rate-limit redirects.
     public function testAuthProcessLoginValidatesNpkPasswordAndRateLimits(): void
     {
-        $ctrl = new DX_LMS_M_Auth();
+        $ctrl = new DxLmsMAuth();
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_POST['_csrf'] = $_SESSION['csrf_token'];
 
@@ -108,7 +108,7 @@ final class AuthTest extends TestCase
     // Verifies missing/invalid course/session/quiz ID redirects and invalid profile email validation feedback.
     public function testLearningQuizProfileAndCourseDetailRedirectGuards(): void
     {
-        $learn = new DX_LMS_T_Student_Learning();
+        $learn = new DxLmsTStudentLearning();
         $_GET = ['id' => ''];
         $r1 = $this->captureRedirect(static fn () => $learn->index());
         $this->assertStringContainsString('/student/courses', (string) ($r1->payload['redirect'] ?? ''));
@@ -117,13 +117,13 @@ final class AuthTest extends TestCase
         $r2 = $this->captureRedirect(static fn () => $learn->index());
         $this->assertStringContainsString('/student/course/detail', (string) ($r2->payload['redirect'] ?? ''));
 
-        $quiz = new DX_LMS_T_Student_Quiz();
+        $quiz = new DxLmsTStudentQuiz();
         $_GET = ['id' => 'DX-K3-001', 'type' => 'invalid_type'];
         $r3 = $this->captureRedirect(static fn () => $quiz->index());
         $this->assertStringContainsString('/student/courses', (string) ($r3->payload['redirect'] ?? ''));
 
         // Profile detail validation error branch (missing email) & AJAX error branch
-        $profil = new DX_LMS_M_Student_Profil();
+        $profil = new DxLmsMStudentProfil();
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_POST = ['_csrf' => $_SESSION['csrf_token'], 'fullname' => 'Dina', 'email' => 'not-an-email', 'department' => 'Produksi', 'position' => 'Operator'];
         ob_start();
@@ -132,12 +132,12 @@ final class AuthTest extends TestCase
         $this->assertNotEmpty($profErrHtml);
 
         // CourseDetail invalid id & RiwayatDetail invalid id redirect safely
-        $cd = new DX_LMS_M_Student_Course_Detail();
+        $cd = new DxLmsMStudentCourseDetail();
         $_GET = ['id' => 'UNKNOWN-999'];
         $r4 = $this->captureRedirect(static fn () => $cd->index());
         $this->assertStringContainsString('/student/courses', (string) ($r4->payload['redirect'] ?? ''));
 
-        $rd = new DX_LMS_T_Student_Riwayat_Detail();
+        $rd = new DxLmsTStudentRiwayatDetail();
         $_GET = ['id' => 'UNKNOWN-999'];
         $r5 = $this->captureRedirect(static fn () => $rd->index());
         $this->assertStringContainsString('/student/riwayat', (string) ($r5->payload['redirect'] ?? ''));

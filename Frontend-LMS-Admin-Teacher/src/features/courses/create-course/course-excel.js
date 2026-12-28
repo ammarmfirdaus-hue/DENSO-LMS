@@ -10,38 +10,58 @@ const sheets = [
   { name: 'Panduan', headers: ['PANDUAN PENGISIAN TEMPLATE COURSE'], widths: [110], rows: [['Isi data pada sheet Course, Sesi, Materi, dan Soal; hapus atau ubah baris contoh.'], ['Nama sesi pada sheet Materi dan Soal harus sama persis dengan kolom JUDUL SESI di sheet Sesi.'], ['Kategori sesi: pretest, modul, posttest. Setiap course maksimal satu pretest dan satu posttest.'], ['Tipe materi: text, link, video, pdf, image, document, audio. Lampiran file harus diunggah manual setelah impor; isi spreadsheet tidak dapat membawa file.'], ['Sampul course: pilih file gambar melalui kontrol Unggah Sampul di form setelah data Excel dimuat. Format JPG, PNG, GIF, atau WebP; maksimal 5 MB.'], ['Tipe soal: pg, essay, file_upload. Total skor setiap quiz harus tepat 100. Kunci PG memakai huruf A sampai F.'], ['Kategori course: Wajib atau Pilihan. Scope peserta: all atau specific; untuk specific, isi NPK peserta dipisah koma.'], ['Status sesi: active atau draft. Quiz aktif: Ya atau Tidak. Status quiz: published atau draft.'], ['Impor hanya mengisi draft form. Periksa kembali seluruh data lalu gunakan tombol simpan course.']] }
 ];
 
+const CENTER_COLS_BY_SHEET = {
+  Course: new Set([0, 2, 3, 4, 6]),
+  Sesi: new Set([0, 1, 3, 4, 7, 8, 9]),
+  Materi: new Set([1, 3, 4]),
+  Soal: new Set([1, 3, 10]),
+};
+
+function buildSheetRowCellsXml(values, rowNum, centerColumns) {
+  return values.map((v, i) => {
+    const style = centerColumns.has(i) ? 3 : 2;
+    const cellRef = `${columnName(i)}${rowNum}`;
+    return typeof v === 'number' ? numberCell(cellRef, v, style) : textCell(cellRef, v, style);
+  }).join('');
+}
+
+function buildSheetValidationsXml(sheetName) {
+  if (sheetName === 'Sesi') {
+    return '<dataValidations count="4"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="B2:B501"><formula1>"pretest,modul,posttest"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="D2:D501"><formula1>"active,draft"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="E2:E501"><formula1>"Ya,Tidak"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="J2:J501"><formula1>"published,draft"</formula1></dataValidation></dataValidations>';
+  }
+  if (sheetName === 'Soal') {
+    return '<dataValidations count="2"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="B2:B501"><formula1>"pg,essay,file_upload"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="K2:K501"><formula1>"A,B,C,D,E,F"</formula1></dataValidation></dataValidations>';
+  }
+  if (sheetName === 'Course') {
+    const lists = [
+      ['C2:C501', '"Wajib,Pilihan"'],
+      ['D2:D501', 'DivisionOptions'],
+      ['E2:E501', 'TrainerOptions'],
+      ['G2:G501', '"all,specific"']
+    ];
+    const items = lists.map(([range, formula]) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${range}"><formula1>${xmlEscape(formula)}</formula1></dataValidation>`).join('');
+    return `<dataValidations count="${lists.length}">${items}</dataValidation>`;
+  }
+  return '';
+}
+
 function worksheetXml(sheet, _options = {}) {
   const rows = [];
   const head = sheet.headers.map((h, i) => textCell(`${columnName(i)}1`, h, 1)).join('');
   rows.push(`<row r="1" ht="36" customHeight="1">${head}</row>`);
+  const centerColumns = CENTER_COLS_BY_SHEET[sheet.name] || new Set();
+  const rowHeight = sheet.name === 'Panduan' ? 38 : 34;
   sheet.rows.forEach((values, idx) => {
     const n = idx + 2;
-    const centerColumns = sheet.name === 'Course' ? new Set([0, 2, 3, 4, 6])
-      : sheet.name === 'Sesi' ? new Set([0, 1, 3, 4, 7, 8, 9])
-        : sheet.name === 'Materi' ? new Set([1, 3, 4])
-          : sheet.name === 'Soal' ? new Set([1, 3, 10])
-            : new Set();
-    const cells = values.map((v, i) => {
-      const style = centerColumns.has(i) ? 3 : 2;
-      return typeof v === 'number' ? numberCell(`${columnName(i)}${n}`, v, style) : textCell(`${columnName(i)}${n}`, v, style);
-    }).join('');
-    rows.push(`<row r="${n}" ht="${sheet.name === 'Panduan' ? 38 : 34}" customHeight="1">${cells}</row>`);
+    const cells = buildSheetRowCellsXml(values, n, centerColumns);
+    rows.push(`<row r="${n}" ht="${rowHeight}" customHeight="1">${cells}</row>`);
   });
   const lastCol = columnName(sheet.headers.length - 1);
   const last = sheet.rows.length + 1;
-  const validations = sheet.name === 'Sesi'
-    ? `<dataValidations count="4"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="B2:B501"><formula1>"pretest,modul,posttest"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="D2:D501"><formula1>"active,draft"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="E2:E501"><formula1>"Ya,Tidak"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="J2:J501"><formula1>"published,draft"</formula1></dataValidation></dataValidations>`
-    : sheet.name === 'Soal' ? `<dataValidations count="2"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="B2:B501"><formula1>"pg,essay,file_upload"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="K2:K501"><formula1>"A,B,C,D,E,F"</formula1></dataValidation></dataValidations>`
-      : sheet.name === 'Course' ? (() => {
-        const lists = [
-          ['C2:C501', '"Wajib,Pilihan"'],
-          ['D2:D501', 'DivisionOptions'],
-          ['E2:E501', 'TrainerOptions'],
-          ['G2:G501', '"all,specific"']
-        ];
-        return `<dataValidations count="${lists.length}">${lists.map(([range, formula]) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${range}"><formula1>${xmlEscape(formula)}</formula1></dataValidation>`).join('')}</dataValidations>`;
-      })() : '';
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${lastCol}${last}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${sheet.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData>${sheet.name === 'Panduan' ? '' : `<autoFilter ref="A1:${lastCol}${last}"/>`}${validations}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/></worksheet>`;
+  const validations = buildSheetValidationsXml(sheet.name);
+  const colDefs = sheet.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+  const autoFilterXml = sheet.name === 'Panduan' ? '' : `<autoFilter ref="A1:${lastCol}${last}"/>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${lastCol}${last}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${colDefs}</cols><sheetData>${rows.join('')}</sheetData>${autoFilterXml}${validations}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/></worksheet>`;
 }
 
 export function downloadCourseTemplateXlsx({ departments = [], trainers = [] } = {}) {
@@ -129,9 +149,9 @@ export function parseCourseWorkbook(matrices) {
     if (!Number.isFinite(q.points) || q.points <= 0 || q.points > 100) errors.push(`Sheet Soal baris ${idx + 2}: skor harus lebih dari 0 sampai 100.`);
     if (type === 'pg') {
       q.options = row.slice(4, 10).map((x) => String(x || '').trim());
-      while (q.options.length && !q.options[q.options.length - 1]) q.options.pop();
+      while (q.options.length && !q.options.at(-1)) q.options.pop();
       const letter = val(row, 10).toUpperCase();
-      q.correctOption = letter ? letter.charCodeAt(0) - 65 : -1;
+      q.correctOption = letter ? letter.codePointAt(0) - 65 : -1;
       if (q.options.length < 2 || q.options.some((x) => !x)) errors.push(`Sheet Soal baris ${idx + 2}: isi opsi PG berurutan mulai A, minimal 2 opsi.`);
       if (q.correctOption < 0 || q.correctOption >= q.options.length) errors.push(`Sheet Soal baris ${idx + 2}: kunci PG harus menunjuk opsi yang terisi.`);
     }

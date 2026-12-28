@@ -63,15 +63,42 @@ export default function ReviewersPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    const seq = ++loadSeqRef.current;
+    void (async () => {
+      try {
+        const result = await api('/reviewers');
+        if (!active || seq !== loadSeqRef.current) return;
+        const nextReviewers = Array.isArray(result?.reviewers) ? result.reviewers : [];
+        setReviewers(nextReviewers);
+        const validNpks = new Set(nextReviewers.map((r) => String(r.employee_npk)));
+        setSelectedReviewers((prev) => {
+          const next = new Set([...prev].filter((npk) => validNpks.has(npk)));
+          return next.size === prev.size ? prev : next;
+        });
+        setError('');
+      } catch (e) {
+        if (!active || seq !== loadSeqRef.current) return;
+        setError(e.message || 'Gagal memuat daftar reviewer.');
+        setReviewers([]);
+        void showAlert.error('Gagal Memuat Daftar Reviewer', e.message);
+      } finally {
+        if (active && seq === loadSeqRef.current) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.get('action') === 'create' || location.hash === '#create-reviewer') {
-      setShowCreateModal(true);
+      const timer = setTimeout(() => setShowCreateModal(true), 0);
+      return () => clearTimeout(timer);
     }
+    return undefined;
   }, [location.search, location.hash]);
 
   const filteredReviewers = useMemo(() => {
@@ -374,7 +401,7 @@ export default function ReviewersPage() {
       </section>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200">{error}</div>}
-      {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</div>}
+      {notice && <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</output>}
 
       <Card
         id="reviewers-list"

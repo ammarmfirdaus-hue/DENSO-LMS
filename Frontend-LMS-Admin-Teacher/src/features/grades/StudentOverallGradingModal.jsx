@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Send } from 'lucide-react';
 import Button from '../../components/Button';
 import Modal from '../../components/Modal';
@@ -7,9 +8,36 @@ import { useOverallGradingState } from './overall-grading/useOverallGradingState
 
 const FORM_ID = 'student-overall-grading-form';
 
+const SUMMARY_TONE_CLASSES = {
+  primary: 'text-primary dark:text-red-400',
+  amber: 'text-amber-600 dark:text-amber-400',
+  neutral: 'text-on-surface',
+};
+
+function resolveValidationBadgeProps(validation, selectedCount) {
+  if (validation.blockingError) {
+    return {
+      className: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300',
+      isError: true,
+      label: validation.blockingError,
+    };
+  }
+  if (validation.allAlreadyReleased) {
+    return {
+      className: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300',
+      isError: false,
+      label: `${selectedCount} ujian terpilih (sudah rilis)`,
+    };
+  }
+  return {
+    className: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300',
+    isError: false,
+    label: `${selectedCount} ujian siap dipublikasikan`,
+  };
+}
+
 function SummaryTile({ label, value, tone = 'neutral' }) {
-  const valueClass =
-    tone === 'primary' ? 'text-primary dark:text-red-400' : tone === 'amber' ? 'text-amber-600 dark:text-amber-400' : 'text-on-surface';
+  const valueClass = SUMMARY_TONE_CLASSES[tone] || SUMMARY_TONE_CLASSES.neutral;
   return (
     <div className="rounded-xl border border-outline/60 bg-surface-low/50 px-3.5 py-2.5 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
       <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-muted">{label}</span>
@@ -18,9 +46,24 @@ function SummaryTile({ label, value, tone = 'neutral' }) {
   );
 }
 
+SummaryTile.propTypes = {
+  label: PropTypes.string.isRequired,
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+  tone: PropTypes.string,
+};
+
 // Master-detail cross-course grading modal with sticky footer validation and bulk score release.
+function formatOverallStudentSubtitle(studentRow) {
+  if (!studentRow) return '';
+  const name = studentRow.student_name || studentRow.student_npk;
+  const dept = studentRow.department ? ` · ${studentRow.department}` : '';
+  return `${name} (${studentRow.student_npk})${dept}`;
+}
+
 export default function StudentOverallGradingModal({ studentRow, canEditGrades, refreshNonce = 0, onClose, onOpenQuizAnswers, onPublished }) {
   const s = useOverallGradingState({ studentRow, canEditGrades, refreshNonce, onOpenQuizAnswers, onPublished });
+  const badgeMeta = resolveValidationBadgeProps(s.validation, s.selectedAttempts.length);
+  const subtitle = formatOverallStudentSubtitle(studentRow);
 
   return (
     <Modal
@@ -29,29 +72,17 @@ export default function StudentOverallGradingModal({ studentRow, canEditGrades, 
       icon={<ClipboardCheck className="size-4.5" />}
       eyebrow="Penilaian & Publikasi"
       title="Nilai Keseluruhan"
-      subtitle={studentRow ? `${studentRow.student_name || studentRow.student_npk} (${studentRow.student_npk})${studentRow.department ? ` · ${studentRow.department}` : ''}` : ''}
+      subtitle={subtitle}
       maxWidth="6xl"
       footer={
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
             {canEditGrades && (
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${
-                  s.validation.blockingError
-                    ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300'
-                    : s.validation.allAlreadyReleased
-                      ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300'
-                      : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
-                }`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${badgeMeta.className}`}
               >
-                {s.validation.blockingError ? <AlertTriangle className="size-3.5 shrink-0" /> : <CheckCircle2 className="size-3.5 shrink-0" />}
-                <span className="truncate">
-                  {s.validation.blockingError
-                    ? s.validation.blockingError
-                    : s.validation.allAlreadyReleased
-                      ? `${s.selectedAttempts.length} ujian terpilih (sudah rilis)`
-                      : `${s.selectedAttempts.length} ujian siap dipublikasikan`}
-                </span>
+                {badgeMeta.isError ? <AlertTriangle className="size-3.5 shrink-0" /> : <CheckCircle2 className="size-3.5 shrink-0" />}
+                <span className="truncate">{badgeMeta.label}</span>
               </span>
             )}
           </div>
@@ -129,3 +160,16 @@ export default function StudentOverallGradingModal({ studentRow, canEditGrades, 
     </Modal>
   );
 }
+
+StudentOverallGradingModal.propTypes = {
+  studentRow: PropTypes.shape({
+    student_name: PropTypes.string,
+    student_npk: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    department: PropTypes.string,
+  }),
+  canEditGrades: PropTypes.bool,
+  refreshNonce: PropTypes.number,
+  onClose: PropTypes.func.isRequired,
+  onOpenQuizAnswers: PropTypes.func,
+  onPublished: PropTypes.func,
+};

@@ -37,84 +37,77 @@ function decodeBase64Url(string $value): ?string
     return $decoded === false ? null : $decoded;
 }
 
+// Validates JWT claims structure, timing window, role, and teacher-student preview invariants.
+function hasValidSsoTokenClaims(array $claims): bool
+{
+    $now = time();
+    $exp = (int) ($claims['exp'] ?? 0);
+    $iat = (int) ($claims['iat'] ?? 0);
+    $audience = $claims['aud'] ?? null;
+    $audienceValid = is_string($audience)
+        ? hash_equals(SSO_JWT_AUDIENCE, $audience)
+        : (is_array($audience) && in_array(SSO_JWT_AUDIENCE, $audience, true));
+    $baseValid = $audienceValid
+        && isset($claims['iss']) && hash_equals(SSO_JWT_ISSUER, (string) $claims['iss'])
+        && $exp > $now
+        && !($iat > 0 && ($iat > $now + 60 || $exp <= $iat))
+        && !(isset($claims['nbf']) && (int) $claims['nbf'] > $now + 60)
+        && !empty($claims['sub'])
+        && in_array(($claims['role'] ?? ''), ['admin', 'teacher', 'reviewer', 'student'], true)
+        && (($claims['role'] ?? '') !== 'student' || (int) ($claims['student_id'] ?? 0) >= 1);
+    if (!$baseValid) {
+        return false;
+    }
+    if (!isset($claims['mode']) && !isset($claims['source_role'])) {
+        return true;
+    }
+    return ($claims['mode'] ?? '') === 'teacher_student'
+        && ($claims['source_role'] ?? '') === 'teacher'
+        && ($claims['role'] ?? '') === 'student';
+}
+
 // Verifies HS256 signature, issuer, audience, expiry, and role claims of a backend SSO JWT.
 function verifySsoToken(string $token): ?array
 {
-    if (SSO_JWT_SECRET === '' || strlen(SSO_JWT_SECRET) < 32) {
-        return null;
-    }
     $parts = explode('.', $token);
-    if (count($parts) !== 3) {
+    if (SSO_JWT_SECRET === '' || strlen(SSO_JWT_SECRET) < 32 || count($parts) !== 3) {
         return null;
     }
     [$encodedHeader, $encodedPayload, $encodedSignature] = $parts;
     $headerJson = decodeBase64Url($encodedHeader);
     $payloadJson = decodeBase64Url($encodedPayload);
     $signature = decodeBase64Url($encodedSignature);
-    if ($headerJson === null || $payloadJson === null || $signature === null) {
-        return null;
-    }
-    $header = json_decode($headerJson, true);
-    $claims = json_decode($payloadJson, true);
-    if (!is_array($header) || ($header['alg'] ?? null) !== 'HS256' || !is_array($claims)) {
-        return null;
-    }
-    if (isset($header['typ']) && strtoupper((string) $header['typ']) !== 'JWT') {
+    $header = $headerJson !== null ? json_decode($headerJson, true) : null;
+    $claims = $payloadJson !== null ? json_decode($payloadJson, true) : null;
+    $algOk = is_array($header) && ($header['alg'] ?? null) === 'HS256'
+        && (!isset($header['typ']) || strtoupper((string) $header['typ']) === 'JWT');
+    if (!$algOk || $signature === null || !is_array($claims)) {
         return null;
     }
     $expected = hash_hmac('sha256', $encodedHeader . '.' . $encodedPayload, SSO_JWT_SECRET, true);
-    if (!hash_equals($expected, $signature)) {
-        return null;
-    }
-    $now = time();
-    $exp = (int) ($claims['exp'] ?? 0);
-    $iat = (int) ($claims['iat'] ?? 0);
-    $audience = $claims['aud'] ?? null;
-    $audienceValid = is_string($audience) ? hash_equals(SSO_JWT_AUDIENCE, $audience)
-        : (is_array($audience) && in_array(SSO_JWT_AUDIENCE, $audience, true));
-    if (
-        !$audienceValid || !isset($claims['iss']) || !hash_equals(SSO_JWT_ISSUER, (string) $claims['iss'])
-        || $exp <= $now || ($iat > 0 && $iat > $now + 60) || ($iat > 0 && $exp <= $iat)
-        || (isset($claims['nbf']) && (int) $claims['nbf'] > $now + 60)
-        || empty($claims['sub']) || !in_array(($claims['role'] ?? ''), ['admin', 'teacher', 'reviewer', 'student'], true)
-        || (($claims['role'] ?? '') === 'student' && (int) ($claims['student_id'] ?? 0) < 1)
-    ) {
-        return null;
-    }
-    if (isset($claims['mode']) || isset($claims['source_role'])) {
-        if (
-            ($claims['mode'] ?? '') !== 'teacher_student' || ($claims['source_role'] ?? '') !== 'teacher'
-            || ($claims['role'] ?? '') !== 'student'
-        ) {
-            return null;
-        }
-    }
-    return $claims;
+    return hash_equals($expected, $signature) && hasValidSsoTokenClaims($claims) ? $claims : null;
 }
 
 // Confirms the JWT role/mode still matches an active student_accounts row in MySQL.
 function ssoStudentAccountState(array $claims): ?array
 {
-    if (($claims['role'] ?? '') !== 'student' || (int) ($claims['student_id'] ?? 0) < 1 || empty($claims['sub'])) {
-        return null;
-    }
-    require_once __DIR__ . '/Database.php';
-    try {
-        $query = db()->prepare('SELECT student_id,npk,account_type,status FROM student_accounts WHERE student_id=:id AND npk=:npk LIMIT 1');
-        $query->execute(['id' => (int) $claims['student_id'], 'npk' => (string) $claims['sub']]);
-        $row = $query->fetch();
-        if (!$row || $row['status'] !== 'active') {
+    $account = null;
+    if (($claims['role'] ?? '') === 'student' && (int) ($claims['student_id'] ?? 0) >= 1 && !empty($claims['sub'])) {
+        require_once __DIR__ . '/Database.php';
+        try {
+            $query = db()->prepare('SELECT student_id,npk,account_type,status FROM student_accounts WHERE student_id=:id AND npk=:npk LIMIT 1');
+            $query->execute(['id' => (int) $claims['student_id'], 'npk' => (string) $claims['sub']]);
+            $row = $query->fetch();
+            $expectedType = ($claims['mode'] ?? '') === 'teacher_student' ? 'teacher_shadow' : 'student';
+            if ($row && $row['status'] === 'active' && ($row['account_type'] ?? 'student') === $expectedType) {
+                $account = $row;
+            }
+        } catch (Throwable $error) {
+            error_log('SSO Student account check failed: ' . $error->getMessage());
             return null;
         }
-        $expectedType = ($claims['mode'] ?? '') === 'teacher_student' ? 'teacher_shadow' : 'student';
-        if (($row['account_type'] ?? 'student') !== $expectedType) {
-            return null;
-        }
-        return $row;
-    } catch (Throwable $error) {
-        error_log('SSO Student account check failed: ' . $error->getMessage());
-        return null;
     }
+    return $account;
 }
 
 function isSsoStudentIdentityActive(array $claims): bool
@@ -153,7 +146,11 @@ function setSsoBrowserCookie(string $token, bool $rememberMe = false): void
     }
     $claims = verifySsoToken($token);
     $isTeacherMode = ($claims['mode'] ?? '') === 'teacher_student';
-    $maxAge = $isTeacherMode ? 1800 : ($rememberMe ? 30 * 86400 : 28800);
+    if ($isTeacherMode) {
+        $maxAge = 1800;
+    } else {
+        $maxAge = $rememberMe ? 30 * 86400 : 28800;
+    }
     $options = [
         'expires' => time() + $maxAge,
         'path' => '/',
@@ -246,6 +243,42 @@ function createStudentSession(array $claims, bool $rememberMe = false): void
     $_SESSION['_session_created'] = time();
 }
 
+// Checks if a previously student-bound session was promoted to teacher_shadow.
+function isPromotedTeacherShadowSession(?array $claims, ?array $identity): bool
+{
+    if (
+        $identity !== null || !$claims || ($claims['role'] ?? '') !== 'student'
+        || ($claims['mode'] ?? '') === 'teacher_student' || (int) ($claims['student_id'] ?? 0) <= 0
+    ) {
+        return false;
+    }
+    try {
+        require_once __DIR__ . '/Database.php';
+        $query = db()->prepare("SELECT 1 FROM student_accounts WHERE student_id=:id AND npk=:npk AND account_type='teacher_shadow' AND status='active' LIMIT 1");
+        $query->execute(['id' => (int) $claims['student_id'], 'npk' => (string) $claims['sub']]);
+        return (bool) $query->fetchColumn();
+    } catch (Throwable) {
+        return false;
+    }
+}
+
+// Emits 401 JSON or redirects unauthenticated/expired requests to the appropriate route.
+function rejectUnauthorizedStudentRequest(bool $promotedToTeacher, bool $isTimedOut, bool $hadPriorSession): never
+{
+    destroyStudentSessionAndCookies();
+    $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+    if (str_starts_with($requestUri, '/api/') || (defined('APP_BASE_PATH') && APP_BASE_PATH !== '' && str_starts_with($requestUri, APP_BASE_PATH . '/api/'))) {
+        jsonResponse(['error' => ['code' => 'UNAUTHENTICATED', 'message' => 'Silakan masuk kembali.']], 401);
+    }
+    if ($promotedToTeacher) {
+        redirectTo(SSO_FRONTEND_URL, 303);
+    }
+    if ($isTimedOut) {
+        redirectTo(APP_BASE_PATH . '/?route=/login&error=timeout', 303);
+    }
+    redirectTo(APP_BASE_PATH . ($hadPriorSession ? '/?route=/login&error=unauthorized' : '/?route=/login'), 303);
+}
+
 // Auth guard enforcing an active student session matching the SSO cookie and DB account state.
 // Restores PHP session from a valid cookie, handles inactivity timeout, and detects teacher promotion.
 function requireStudent(): void
@@ -260,8 +293,7 @@ function requireStudent(): void
 
     // Hydrate an empty PHP session when a valid student SSO cookie is present.
     if (empty($_SESSION['student_id']) && $claims && ($claims['role'] ?? '') === 'student' && $identity) {
-        $claimRemember = !empty($claims['remember_me']);
-        createStudentSession($claims, $claimRemember);
+        createStudentSession($claims, !empty($claims['remember_me']));
     }
 
     $isRememberMe = !empty($_SESSION['remember_me']);
@@ -269,41 +301,13 @@ function requireStudent(): void
     $absoluteLimit = $isRememberMe ? (30 * 86400) : 28800; // 8h normal max, 30d remember-me max.
     $isTimedOut = (!$isRememberMe && isset($_SESSION['_last_activity']) && ($now - (int) $_SESSION['_last_activity']) > $inactivityLimit)
         || (isset($_SESSION['_session_created']) && ($now - (int) $_SESSION['_session_created']) > $absoluteLimit);
-    $promotedToTeacher = $identity === null && $claims && ($claims['role'] ?? '') === 'student'
-        && ($claims['mode'] ?? '') !== 'teacher_student'
-        && (int) ($claims['student_id'] ?? 0) > 0;
-    if ($promotedToTeacher) {
-        try {
-            require_once __DIR__ . '/Database.php';
-            $query = db()->prepare("SELECT 1 FROM student_accounts WHERE student_id=:id AND npk=:npk AND account_type='teacher_shadow' AND status='active' LIMIT 1");
-            $query->execute(['id' => (int) $claims['student_id'], 'npk' => (string) $claims['sub']]);
-            $promotedToTeacher = (bool) $query->fetchColumn();
-        } catch (Throwable $error) {
-            $promotedToTeacher = false;
-        }
-    }
-    if (
-        empty($_SESSION['student_id']) || ($_SESSION['role'] ?? '') !== 'student'
+    $promotedToTeacher = isPromotedTeacherShadowSession($claims, $identity);
+    $sessionMismatch = empty($_SESSION['student_id']) || ($_SESSION['role'] ?? '') !== 'student'
         || !$claims || ($claims['role'] ?? '') !== 'student'
         || (int) $claims['student_id'] !== (int) $_SESSION['student_id']
-        || (string) ($claims['mode'] ?? '') !== (string) ($_SESSION['sso_mode'] ?? '')
-        || !$identity || $isTimedOut
-    ) {
-        destroyStudentSessionAndCookies();
-        $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
-        if (str_starts_with($requestUri, '/api/') || (defined('APP_BASE_PATH') && APP_BASE_PATH !== '' && str_starts_with($requestUri, APP_BASE_PATH . '/api/'))) {
-            jsonResponse(['error' => ['code' => 'UNAUTHENTICATED', 'message' => 'Silakan masuk kembali.']], 401);
-        }
-        if ($promotedToTeacher) {
-            redirectTo(SSO_FRONTEND_URL, 303);
-        }
-        if ($isTimedOut) {
-            redirectTo(APP_BASE_PATH . '/?route=/login&error=timeout', 303);
-        }
-        if ($hadPriorSession) {
-            redirectTo(APP_BASE_PATH . '/?route=/login&error=unauthorized', 303);
-        }
-        redirectTo(APP_BASE_PATH . '/?route=/login', 303);
+        || (string) ($claims['mode'] ?? '') !== (string) ($_SESSION['sso_mode'] ?? '');
+    if ($sessionMismatch || !$identity || $isTimedOut) {
+        rejectUnauthorizedStudentRequest($promotedToTeacher, $isTimedOut, $hadPriorSession);
     }
     // Periodically rotate session ID every 15 minutes to limit session-fixation window.
     if (!isset($_SESSION['_last_rotated']) || ($now - (int) $_SESSION['_last_rotated']) > 900) {

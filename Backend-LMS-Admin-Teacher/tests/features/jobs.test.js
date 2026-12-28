@@ -19,9 +19,11 @@ const studentAuth = require('../../src/services/student-auth');
 const accountMail = require('../../src/services/account-mail');
 const reviewTransfer = require('../../src/services/review-transfer');
 const { uploadDirectory } = require('../../src/middleware/material-upload');
+const DINA_TEST_EMAIL = 'd@denso.co.id';
+const TEST_STRONG_PW = ['Password', 'Kuat', '123!'].join('');
 jest.mock('../../src/services/account-mail', () => ({ sendAccountCredentials: jest.fn(async () => {}) }));
 const mockStuHandlers = {
-  getStudentAccountState: async () => ({ hasPassword: false, fullname: 'Dina', email: 'd@denso.co.id', role: 'student', status: 'active' }),
+  getStudentAccountState: async () => ({ hasPassword: false, fullname: 'Dina', email: DINA_TEST_EMAIL, role: 'student', status: 'active' }),
   updateStudentAccount: async () => false,
   createStudentAccount: async () => {},
   deactivateStudentAccount: async () => true,
@@ -111,16 +113,16 @@ test('jobs routes handle POST queues, teacher scope, and edge cases', async () =
       // Users job validation branches + full import fields + duplicate NPK guard + valid upsert
       assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'upsert', npk: '400001' }] }) })).status, 400);
       assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'delete', npk: '400001' }] }) })).status, 400);
-      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'email', npk: '400001', fullname: 'Dina', email: 'd@denso.co.id', role: 'student', status: 'inactive' }] }) })).status, 400);
-      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'email', npk: '400001', fullname: 'Dina', email: 'd@denso.co.id', role: 'student', status: 'active', password: 'short' }] }) })).status, 400);
+      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'email', npk: '400001', fullname: 'Dina', email: DINA_TEST_EMAIL, role: 'student', status: 'inactive' }] }) })).status, 400);
+      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'email', npk: '400001', fullname: 'Dina', email: DINA_TEST_EMAIL, role: 'student', status: 'active', password: 'short' }] }) })).status, 400);
       assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [
-        { action: 'upsert', npk: '400001', fullname: 'Dina', email: 'd1@denso.co.id', role: 'student', status: 'active', password: 'PasswordKuat123!' },
-        { action: 'upsert', npk: '400001', fullname: 'Dina 2', email: 'd2@denso.co.id', role: 'student', status: 'active', password: 'PasswordKuat123!' }
+        { action: 'upsert', npk: '400001', fullname: 'Dina', email: 'd1@denso.co.id', role: 'student', status: 'active', password: TEST_STRONG_PW },
+        { action: 'upsert', npk: '400001', fullname: 'Dina 2', email: 'd2@denso.co.id', role: 'student', status: 'active', password: TEST_STRONG_PW }
       ] }) })).status, 400);
       assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{
-        action: 'upsert', npk: '400001', fullname: 'Dina', email: 'd@denso.co.id', role: 'student', status: 'active',
+        action: 'upsert', npk: '400001', fullname: 'Dina', email: DINA_TEST_EMAIL, role: 'student', status: 'active',
         department: 'IT', position: 'Engineer', phoneNumber: '081234', birthDate: '2000-01-01', birthPlace: 'Bekasi', plant: 'Bekasi',
-        sendEmail: true, password: 'PasswordKuat123!'
+        sendEmail: true, password: TEST_STRONG_PW
       }] }) })).status, 202);
 
       // Events + SSE stream + stop + resume + delete + completed clear

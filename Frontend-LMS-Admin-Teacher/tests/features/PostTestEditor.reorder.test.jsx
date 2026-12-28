@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import PropTypes from 'prop-types';
 import React from 'react';
 
 jest.mock('../../src/api/client', () => ({
@@ -31,6 +32,8 @@ function EditorHarness({ initialQuiz }) {
   );
 }
 
+EditorHarness.propTypes = { initialQuiz: PropTypes.object.isRequired };
+
 describe('PostTestEditor reordering, point auto-balance, and edge cases', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -61,7 +64,7 @@ describe('PostTestEditor reordering, point auto-balance, and edge cases', () => 
 
     // Open Add Question modal and save a 3rd PG question -> auto-balances to 33.33,33.33,33.34
     fireEvent.click(screen.getByRole('button', { name: /Tambah Soal/i }));
-    const modalText = document.querySelector('[role="dialog"] textarea');
+    const modalText = document.querySelector('dialog textarea');
     fireEvent.change(modalText, { target: { value: 'Pertanyaan C' } });
     const optInputs = screen.getAllByPlaceholderText(/Ketik jawaban opsi/i);
     optInputs.forEach((inp, idx) => fireEvent.change(inp, { target: { value: `Opsi ${idx}` } }));
@@ -106,9 +109,7 @@ describe('PostTestEditor reordering, point auto-balance, and edge cases', () => 
       hdr,
       ...Array.from({ length: 8 }, (_, idx) => `${idx + 1},pg,,10,A,B,,,,,Z,`)
     ].join('\n');
-    await act(async () => {
-      fireEvent.change(fileInput, { target: { files: [{ name: 'bad.csv', text: async () => badCsv }] } });
-    });
+    fireEvent.change(fileInput, { target: { files: [{ name: 'bad.csv', text: async () => badCsv }] } });
     await waitFor(() => expect(showAlert.error).toHaveBeenCalledWith(expect.stringContaining('Validasi Import Gagal'), expect.stringContaining('error lainnya')));
 
     // 2. Valid 100-pt CSV over existing 0-pt question -> combinedTotal <= 100 -> append when user cancels replace
@@ -117,9 +118,7 @@ describe('PostTestEditor reordering, point auto-balance, and edge cases', () => 
       hdr,
       '1,pg,Soal Import Baru,100,Ya,Tidak,,,,,A,'
     ].join('\n');
-    await act(async () => {
-      fireEvent.change(fileInput, { target: { files: [{ name: 'ok.csv', text: async () => appendCsv }] } });
-    });
+    fireEvent.change(fileInput, { target: { files: [{ name: 'ok.csv', text: async () => appendCsv }] } });
     await waitFor(() => expect(showAlert.success).toHaveBeenCalledWith('Soal Ditambahkan', expect.stringContaining('100 / 100')));
 
     // 3. Valid 100-pt CSV over existing 100 -> exceeds 100 -> replace confirmed
@@ -128,9 +127,7 @@ describe('PostTestEditor reordering, point auto-balance, and edge cases', () => 
       hdr,
       '1,essay,Jelaskan 5S,100,,,,,,,Kunci 5S'
     ].join('\n');
-    await act(async () => {
-      fireEvent.change(fileInput, { target: { files: [{ name: 'replace.csv', text: async () => replaceCsv }] } });
-    });
+    fireEvent.change(fileInput, { target: { files: [{ name: 'replace.csv', text: async () => replaceCsv }] } });
     await waitFor(() => expect(screen.getByTestId('question-order').textContent).toBe('Jelaskan 5S'));
   });
 });

@@ -24,16 +24,18 @@ final class RoutesCatalogFeatureTest extends TestCase
         $routes = studentRouteCatalog();
         $this->assertSame($expectedPaths, array_keys($routes), 'registered Student page paths');
 
-        $router = new DX_LMS_M_Router();
+        $router = new DxLmsMRouter();
         $resolver = new ReflectionMethod($router, 'findControllerFile');
         foreach ($routes as $path => $action) {
             [$controller, $method] = explode('@', $action, 2);
+            $className = DxLmsMRouter::resolveControllerClass($controller);
             $file = $resolver->invoke($router, $controller);
             $this->assertTrue(is_string($file) && is_file($file), $path . ' controller file exists');
             $source = file_get_contents($file);
             $this->assertTrue(is_string($source), $path . ' controller can be read');
-            $this->assertTrue(
-                preg_match('/\bclass\s+' . preg_quote($controller, '/') . '\b[\s\S]*?\bfunction\s+' . preg_quote($method, '/') . '\s*\(/', $source) === 1,
+            $this->assertSame(
+                1,
+                preg_match('/\bclass\s+' . preg_quote($className, '/') . '\b[\s\S]*?\bfunction\s+' . preg_quote($method, '/') . '\s*\(/', $source),
                 $path . ' action exists'
             );
         }
@@ -47,8 +49,9 @@ final class RoutesCatalogFeatureTest extends TestCase
         $navScript = file_get_contents(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_Nav.js');
         $this->assertTrue(is_string($component) && is_string($navScript), 'shared student navigation component and script can be read');
         $navBundle = $component . "\n" . $navScript;
-        $this->assertTrue(
-            preg_match('/<form\s+id="studentNavLogoutForm"[^>]*method="POST"[^>]*action="\?route=\/auth\/logout"/i', $component) === 1,
+        $this->assertSame(
+            1,
+            preg_match('/<form\s+id="studentNavLogoutForm"[^>]*method="POST"[^>]*action="\?route=\/auth\/logout"/i', $component),
             'shared navigation exposes a POST logout form'
         );
         $this->assertTrue(str_contains($component, 'name="_csrf" value="<?= e(csrfToken()) ?>"'), 'shared logout form includes a CSRF token');

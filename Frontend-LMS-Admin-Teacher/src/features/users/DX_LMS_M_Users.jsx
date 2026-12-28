@@ -55,24 +55,35 @@ export default function UsersPage() {
   const [emailTarget, setEmailTarget] = useState(null);
   const [transferTarget, setTransferTarget] = useState(null);
   const [viewingUser, setViewingUser] = useState(null);
-  const [userDetailData, setUserDetailData] = useState(null);
-  const [loadingUserDetail, setLoadingUserDetail] = useState(false);
+  const [detailEntry, setDetailEntry] = useState({ npk: '', data: null });
+  const [detailLoadedNpk, setDetailLoadedNpk] = useState('');
 
   useEffect(() => {
-    if (!viewingUser?.employee_npk) {
-      setUserDetailData(null);
-      return;
-    }
+    const npk = viewingUser?.employee_npk;
+    if (!npk) return undefined;
     let active = true;
-    setLoadingUserDetail(true);
-    api(`/users/${encodeURIComponent(viewingUser.employee_npk)}/detail`)
-      .then((res) => { if (active) setUserDetailData(res || null); })
-      .catch(() => { if (active) setUserDetailData(null); })
-      .finally(() => { if (active) setLoadingUserDetail(false); });
+    api(`/users/${encodeURIComponent(npk)}/detail`)
+      .then((res) => { if (active) setDetailEntry({ npk, data: res || null }); })
+      .catch(() => { if (active) setDetailEntry({ npk, data: null }); })
+      .finally(() => { if (active) setDetailLoadedNpk(npk); });
     return () => { active = false; };
   }, [viewingUser?.employee_npk]);
 
+  const userDetailData = viewingUser?.employee_npk && detailEntry.npk === viewingUser.employee_npk ? detailEntry.data : null;
+  const loadingUserDetail = Boolean(viewingUser?.employee_npk) && detailLoadedNpk !== viewingUser.employee_npk;
+
   const loadSeqRef = useRef(0);
+
+  const applyUsersResult = useCallback((result) => {
+    const nextUsers = Array.isArray(result?.users) ? result.users : [];
+    setUsers(nextUsers);
+    const validNpks = new Set(nextUsers.map((u) => String(u.employee_npk)));
+    setSelectedUsers((prev) => {
+      const next = new Set([...prev].filter((npk) => validNpks.has(npk)));
+      return next.size === prev.size ? prev : next;
+    });
+    setError('');
+  }, []);
 
   const load = useCallback(async ({ silent = false } = {}) => {
     const seq = ++loadSeqRef.current;
@@ -80,14 +91,7 @@ export default function UsersPage() {
     try {
       const result = await api('/users');
       if (seq !== loadSeqRef.current) return;
-      const nextUsers = Array.isArray(result?.users) ? result.users : [];
-      setUsers(nextUsers);
-      const validNpks = new Set(nextUsers.map((u) => String(u.employee_npk)));
-      setSelectedUsers((prev) => {
-        const next = new Set([...prev].filter((npk) => validNpks.has(npk)));
-        return next.size === prev.size ? prev : next;
-      });
-      setError('');
+      applyUsersResult(result);
     } catch (e) {
       if (seq !== loadSeqRef.current) return;
       if (!silent) {
@@ -98,18 +102,45 @@ export default function UsersPage() {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, []);
+  }, [applyUsersResult]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const seq = ++loadSeqRef.current;
+    let active = true;
+    void (async () => {
+      try {
+        const result = await api('/users');
+        if (!active || seq !== loadSeqRef.current) return;
+        applyUsersResult(result);
+      } catch (e) {
+        if (!active || seq !== loadSeqRef.current) return;
+        setError(e.message || 'Gagal memuat daftar pengguna.');
+        setUsers([]);
+        void showAlert.error('Gagal Memuat Pengguna', e.message);
+      } finally {
+        if (active && seq === loadSeqRef.current) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [applyUsersResult]);
 
   useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
 
-  useEffect(() => {
+  const routeCreateAction = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const action = params.get('action');
-    if (action === 'create-reviewer' || location.hash === '#create-reviewer') setShowCreateReviewerModal(true);
-    else if (action === 'create-user' || action === 'create' || location.hash === '#create-user') setShowCreateUserModal(true);
+    if (action === 'create-reviewer' || location.hash === '#create-reviewer') return 'reviewer';
+    if (action === 'create-user' || action === 'create' || location.hash === '#create-user') return 'user';
+    return '';
   }, [location.search, location.hash]);
+
+  const routeActionKey = routeCreateAction ? `${location.search}${location.hash}` : '';
+  const [prevRouteActionKey, setPrevRouteActionKey] = useState('');
+  if (routeActionKey !== prevRouteActionKey) {
+    setPrevRouteActionKey(routeActionKey);
+    if (routeCreateAction === 'reviewer') setShowCreateReviewerModal(true);
+    else if (routeCreateAction === 'user') setShowCreateUserModal(true);
+  }
 
   const summary = useMemo(() => ({
     total: users.length,
@@ -235,7 +266,7 @@ export default function UsersPage() {
       </section>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200">{error}</div>}
-      {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</div>}
+      {notice && <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</output>}
 
       <Card
         id="users-list"

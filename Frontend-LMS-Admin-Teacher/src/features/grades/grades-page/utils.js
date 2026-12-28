@@ -20,7 +20,9 @@ export function formatReadingSeconds(seconds) {
   if (!s) return '0 dtk';
   const m = Math.floor(s / 60);
   const rem = s % 60;
-  return m > 0 ? `${m} mnt ${rem > 0 ? `${rem} dtk` : ''}`.trim() : `${rem} dtk`;
+  if (m <= 0) return `${rem} dtk`;
+  const remPart = rem > 0 ? ` ${rem} dtk` : '';
+  return `${m} mnt${remPart}`.trim();
 }
 
 // Generates and downloads a styled XLSX grade report for the provided enrollment rows.
@@ -60,16 +62,13 @@ export function aggregateStudentSummary(courseList) {
     : null;
   const postTestPassed = list.filter((c) => c.pass_status === 'passed').length;
 
-  const pendingOverallCount = list.reduce(
-    (sum, c) =>
-      sum +
-      Number(
-        c.pending_overall_count !== undefined
-          ? c.pending_overall_count
-          : Math.max(Number(c.pending_release_attempts || 0), Number(c.ungraded_manual_count || 0) > 0 ? 1 : 0)
-      ),
-    0
-  );
+  const pendingOverallCount = list.reduce((sum, c) => {
+    const manualFallback = Number(c.ungraded_manual_count || 0) > 0 ? 1 : 0;
+    const itemPending = c.pending_overall_count !== undefined
+      ? c.pending_overall_count
+      : Math.max(Number(c.pending_release_attempts || 0), manualFallback);
+    return sum + Number(itemPending);
+  }, 0);
 
   const quizRows = list.filter((c) => c.score !== null && c.score !== undefined);
   const avgQuizScore = quizRows.length

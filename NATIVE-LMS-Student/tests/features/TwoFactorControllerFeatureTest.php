@@ -12,7 +12,7 @@ if (!defined('DLS_TEST_THROW_JSON_RESPONSE')) {
 }
 
 // Helper to invoke a DX_LMS_M_TwoFactor JSON endpoint in-process via DlsTestJsonExitException.
-function invokeTwoFactorJson(DX_LMS_M_TwoFactor $ctrl, string $method, array $body = [], string $httpMethod = 'POST'): array
+function invokeTwoFactorJson(DxLmsMTwoFactor $ctrl, string $method, array $body = [], string $httpMethod = 'POST'): array
 {
     $_SERVER['REQUEST_METHOD'] = $httpMethod;
     $GLOBALS['__DLS_TEST_JSON_BODY'] = $body;
@@ -46,7 +46,7 @@ final class TwoFactorControllerFeatureTest extends TestCase
         $_COOKIE[studentSsoCookieName()] = signStudentCookieForTest();
 
         $pdo = db();
-        $ctrl = new DX_LMS_M_TwoFactor();
+        $ctrl = new DxLmsMTwoFactor();
 
         // 1. status() returns masked email & method
         $st = invokeTwoFactorJson($ctrl, 'status', [], 'GET');
@@ -115,7 +115,7 @@ final class TwoFactorControllerFeatureTest extends TestCase
         $_SERVER['HTTP_X_CSRF_TOKEN'] = $_SESSION['csrf_token'];
 
         $pdo = db();
-        $ctrl = new DX_LMS_M_TwoFactor();
+        $ctrl = new DxLmsMTwoFactor();
         DlsWebAuthn::resetLockout($pdo, 1);
 
         // Unauthenticated without pending_2fa -> 401
@@ -173,7 +173,7 @@ final class TwoFactorControllerFeatureTest extends TestCase
         ];
         $opts = invokeTwoFactorJson($ctrl, 'assertOptions', []);
         $this->assertSame(200, $opts['status']);
-        $challenge = (string) ($opts['payload']['publicKey']['challenge'] ?? '');
+        $this->assertNotSame('', (string) ($opts['payload']['publicKey']['challenge'] ?? ''));
 
         // Failure report & bad credential id increment attempts
         $this->assertSame(401, invokeTwoFactorJson($ctrl, 'verifyAssertion', ['failed' => true])['status']);

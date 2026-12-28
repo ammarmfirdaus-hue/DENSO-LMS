@@ -94,7 +94,7 @@ test('DX_LMS_T_Quiz_Runner.js covers full #courseQuizForm navigation', async () 
     r.checked = true;
     r.dispatchEvent(new w.Event('change', { bubbles: true }));
     assert.ok(subCount >= 0);
-    assert.ok(w.document.getElementById('examNavProgressText').textContent.length >= 0);
+    assert.equal(typeof w.document.getElementById('examNavProgressText').textContent, 'string');
   } finally {
     w.close();
   }
@@ -184,7 +184,7 @@ test('DX_LMS_T_Learning_Video.js covers YT timer ticks & seek clamp', async () =
     vimEvs.seeking?.({ seconds: 90 });
     vimEvs.pause?.();
     vimEvs.ended?.();
-    assert.ok(seekedTo.length >= 0);
+    assert.ok(Array.isArray(seekedTo));
   } finally {
     globalThis.setInterval = origSetInterval;
     for (const id of createdTimers) clearInterval(id);

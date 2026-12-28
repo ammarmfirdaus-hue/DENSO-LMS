@@ -1,7 +1,6 @@
 /** @jest-environment jsdom */
 // Tests for student 2FA/notification preference settings and form draft persistence/cleanup.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');

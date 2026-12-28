@@ -86,15 +86,15 @@ final class TwoFactorComponentsFeatureTest extends TestCase
         $error_code = 403;
         $error_title = 'Akses Ditolak';
         $error_message = 'Izin tidak mencukupi.';
-        include APP_ROOT . '/Views/Errors/DX_LMS_M_Error_Page.php';
+        dlsRenderViewFile(APP_ROOT . '/Views/Errors/DX_LMS_M_Error_Page.php', 'DX_LMS_M_Error_Page', compact('error_code', 'error_title', 'error_message'));
         $c = ['id' => 'DX-K3-001', 'title' => 'LOTO', 'category' => 'Wajib', 'progress' => 50, 'status' => 'sedang_dipelajari'];
         $card_context = 'course';
-        include APP_ROOT . '/includes/components/DX_LMS_M_Course_Card.php';
+        dlsRenderComponent('DX_LMS_M_Course_Card', compact('c', 'card_context'));
         $certFileUrl = '/cert/award.webp';
         $cert = ['title' => 'Juara 1 LOTO', 'issued_at' => '2026-12-20', 'mime_type' => 'image/webp', 'original_filename' => 'award.webp', 'file_size' => 2048];
-        include APP_ROOT . '/includes/components/DX_LMS_M_Certificate_Card.php';
+        dlsRenderComponent('DX_LMS_M_Certificate_Card', compact('certFileUrl', 'cert'));
         $base_path = '';
-        include APP_ROOT . '/includes/components/DX_LMS_M_Student_Footer.php';
+        dlsRenderComponent('DX_LMS_M_Student_Footer', compact('base_path'));
         $htmlOut = (string) ob_get_clean();
         $this->assertTrue(str_contains($htmlOut, 'ERROR 403') && str_contains($htmlOut, 'LOTO'));
     }

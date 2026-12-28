@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import { Editor } from '@tinymce/tinymce-react';
 
 const TINYMCE_API_KEY =
@@ -36,3 +37,9 @@ export default function TinyEditor({ value, onChange, height = 400 }) {
     </div>
   );
 }
+
+TinyEditor.propTypes = {
+  value: PropTypes.string,
+  onChange: PropTypes.func,
+  height: PropTypes.number,
+};

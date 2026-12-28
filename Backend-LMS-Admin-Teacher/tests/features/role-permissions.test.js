@@ -18,6 +18,9 @@ const {
 } = require('../../src/services/role-permissions');
 const { requirePermission, requestHasPermission } = require('../../src/middleware/auth');
 
+const DASH_VIEW = 'dashboard.view';
+const MAT_REVIEW = 'materials.review';
+
 async function invokeAsyncMiddleware(middleware, req) {
   let nextCalled = false;
   const res = {
@@ -36,7 +39,7 @@ test('permission catalog covers unique keys across core modules', () => {
   assert.equal(new Set(PERMISSION_KEYS).size, PERMISSION_CATALOG.length);
   assert.deepEqual(ROLE_KEYS, ['admin', 'teacher', 'reviewer', 'student']);
   assert.equal(DEFAULT_ROLE_PERMISSIONS.admin.length, PERMISSION_CATALOG.length);
-  assert.ok(DEFAULT_ROLE_PERMISSIONS.reviewer.includes('materials.review'));
+  assert.ok(DEFAULT_ROLE_PERMISSIONS.reviewer.includes(MAT_REVIEW));
   assert.ok(!DEFAULT_ROLE_PERMISSIONS.reviewer.includes('users.manage'));
 });
 
@@ -47,16 +50,16 @@ test('enforceSystemSafeguards prevents admin lockout', () => {
     display_name: 'Administrator',
     description: 'Admin',
     can_access_staff_portal: false,
-    permissions: new Set(['dashboard.view'])
+    permissions: new Set([DASH_VIEW])
   });
   assert.equal(result.can_access_staff_portal, true);
   assert.equal(result.permissions.has('roles.manage'), true);
-  assert.equal(result.permissions.has('dashboard.view'), true);
+  assert.equal(result.permissions.has(DASH_VIEW), true);
 
   const reviewerResult = enforceSystemSafeguards('reviewer', {
     role_key: 'reviewer',
     can_access_staff_portal: false,
-    permissions: new Set(['materials.review'])
+    permissions: new Set([MAT_REVIEW])
   });
   assert.equal(reviewerResult.can_access_staff_portal, false);
   assert.equal(reviewerResult.permissions.has('roles.manage'), false);
@@ -65,18 +68,18 @@ test('enforceSystemSafeguards prevents admin lockout', () => {
 // Verifies computePermissionDiff detects added and removed keys in catalog.
 test('computePermissionDiff detects added and removed keys in catalog', () => {
   const diff = computePermissionDiff(
-    ['dashboard.view', 'materials.review'],
-    ['dashboard.view', 'courses.view', 'forum.view']
+    [DASH_VIEW, MAT_REVIEW],
+    [DASH_VIEW, 'courses.view', 'forum.view']
   );
   assert.deepEqual(diff.added, ['courses.view', 'forum.view']);
-  assert.deepEqual(diff.removed, ['materials.review']);
+  assert.deepEqual(diff.removed, [MAT_REVIEW]);
 });
 
 // Verifies presets generate valid permission bundles for target roles.
 test('presets generate valid permission bundles for target roles', () => {
   const reviewerExpanded = ROLE_PRESETS.reviewer_executive.resolve('reviewer');
   assert.equal(reviewerExpanded.canAccessStaffPortal, true);
-  assert.ok(reviewerExpanded.permissions.includes('materials.review'));
+  assert.ok(reviewerExpanded.permissions.includes(MAT_REVIEW));
   assert.ok(reviewerExpanded.permissions.includes('courses.view'));
 
   const studentDefault = ROLE_PRESETS.default.resolve('student');

@@ -55,16 +55,22 @@ function cookieSecurityOptions(res) {
 
 // Re-signs claims into a longer-lived HttpOnly SSO cookie (30m for teacher study mode, 8h default, 30d rememberMe).
 function setSsoCookie(res, token, options = {}) {
-  const decoded = jwt.decode(token);
-  const { iat: _iat, exp: _exp, aud: _aud, iss: _iss, ...claims } = decoded || {};
+  const claims = jwt.decode(token) || {};
+  delete claims.iat;
+  delete claims.exp;
+  delete claims.aud;
+  delete claims.iss;
   const teacherStudyMode = claims.mode === 'teacher_student' && claims.source_role === 'teacher';
   const rememberMe = Boolean(options.rememberMe) && !teacherStudyMode;
-  const maxAge = teacherStudyMode
-    ? 30 * 60 * 1000
-    : rememberMe
-      ? 30 * 24 * 60 * 60 * 1000
-      : 8 * 60 * 60 * 1000;
-  const expiresIn = teacherStudyMode ? '30m' : rememberMe ? '30d' : '8h';
+  let maxAge = 8 * 60 * 60 * 1000;
+  let expiresIn = '8h';
+  if (teacherStudyMode) {
+    maxAge = 30 * 60 * 1000;
+    expiresIn = '30m';
+  } else if (rememberMe) {
+    maxAge = 30 * 24 * 60 * 60 * 1000;
+    expiresIn = '30d';
+  }
   const sessionToken = jwt.sign(claims, env.JWT_SECRET, {
     algorithm: 'HS256', expiresIn, issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
   });

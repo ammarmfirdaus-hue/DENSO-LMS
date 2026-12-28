@@ -1,57 +1,57 @@
 <?php
+
 /**
  * Panel Kanan Modern LMS (Profil, Mini Kalender, Jadwal Belajar, Pengingat).
  * Ditampilkan otomatis pada desktop lebar (xl+) di semua halaman menu utama.
-
- * @var string $student_name
- * @var string $student_npk
- * @var mixed $profile
- * @var mixed $courses
  */
-$rpUser = $_SESSION['user'] ?? [];
-$rpName = trim((string) ($rpUser['name'] ?? ($student_name ?? 'Siswa DENSO')));
-$rpNpk = trim((string) ($rpUser['npk'] ?? ($student_npk ?? '-')));
-$rpPhoto = trim((string) ($profile['photo_url'] ?? ($rpUser['photo_url'] ?? '')));
 
-$rpInitials = '';
-foreach (array_slice(explode(' ', $rpName), 0, 2) as $part) {
-    if ($part !== '') {
-        $rpInitials .= strtoupper(substr($part, 0, 1));
+// Builds up to 2 initials from a student display name.
+function dlsRightPanelInitials(string $name): string
+{
+    $initials = '';
+    foreach (array_slice(explode(' ', $name), 0, 2) as $part) {
+        if ($part !== '') {
+            $initials .= strtoupper(substr($part, 0, 1));
+        }
     }
-}
-if ($rpInitials === '') {
-    $rpInitials = 'DS';
+    return $initials !== '' ? $initials : 'DS';
 }
 
-// Fetch up to 2 active/available courses for the Learning Schedule summary.
-$rpCourses = [];
-$rpSourceCourses = (isset($courses) && is_array($courses) && !empty($courses))
-    ? $courses
-    : (class_exists('DX_LMS_M_Student_Data') ? DX_LMS_M_Student_Data::getCourses() : []);
-foreach ($rpSourceCourses as $item) {
-    if (!empty($item['has_access']) && ($item['status'] ?? '') !== 'selesai') {
-        $rpCourses[] = $item;
+// Collects up to 2 unfinished courses for the mini learning schedule card.
+function dlsRightPanelScheduleCourses(mixed $courses): array
+{
+    $fallback = class_exists('DxLmsMStudentData') ? DxLmsMStudentData::getCourses() : [];
+    $source = (is_array($courses) && !empty($courses)) ? $courses : $fallback;
+    $selected = [];
+    foreach ($source as $item) {
+        if (!empty($item['has_access']) && ($item['status'] ?? '') !== 'selesai') {
+            $selected[] = $item;
+        }
+        if (count($selected) >= 2) {
+            break;
+        }
     }
-    if (count($rpCourses) >= 2) {
-        break;
-    }
+    return $selected;
 }
-?>
+
+// Renders the right-panel profile, weekly calendar, and learning schedule widget.
+function dlsRenderRightPanelAside(string $rpName, string $rpNpk, string $rpPhoto, string $rpInitials, array $rpCourses): void
+{
+    ?>
 <aside id="dlsRightPanel" aria-label="Panel Profil dan Jadwal">
-    <!-- Profile Header -->
     <div class="flex items-center justify-between">
         <h2 class="text-[16px] font-bold text-[#181824] dark:text-white">Profil</h2>
-        <button type="button"
-                data-dls-action-ignore="true"
-                onclick="window.dlsOpenEditProfileModal && window.dlsOpenEditProfileModal('profile')"
-                class="inline-flex size-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 transition hover:border-red-200 hover:text-red-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                title="Edit Profil"
-                aria-label="Edit Profil">
+        <button
+            type="button"
+            data-dls-action-ignore="true"
+            onclick="window.dlsOpenEditProfileModal && window.dlsOpenEditProfileModal('profile')"
+            class="inline-flex size-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 transition hover:border-red-200 hover:text-red-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            title="Edit Profil"
+            aria-label="Edit Profil">
             <span class="material-symbols-outlined text-[17px]">edit</span>
         </button>
     </div>
 
-    <!-- Centered Avatar & Identity -->
     <div class="flex flex-col items-center text-center">
         <a href="?route=/student/profil" class="group relative mb-3 block">
             <?php if ($rpPhoto !== '') : ?>
@@ -61,7 +61,8 @@ foreach ($rpSourceCourses as $item) {
                  height="80"
                  decoding="async"
                  class="size-20 rounded-full object-cover ring-4 ring-[#fff1f2] transition group-hover:ring-red-200"
-                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                 data-img-fallback="hide-show-next"
+                 data-fallback-display="flex">
             <div class="hidden size-20 items-center justify-center rounded-full bg-linear-to-br from-[#EF4444] to-[#b9141b] text-xl font-bold text-white ring-4 ring-[#fff1f2]">
                 <?= htmlspecialchars($rpInitials, ENT_QUOTES, 'UTF-8') ?>
             </div>
@@ -76,7 +77,6 @@ foreach ($rpSourceCourses as $item) {
         <p class="mt-0.5 text-[12px] text-[#64748B]">NPK <?= htmlspecialchars($rpNpk, ENT_QUOTES, 'UTF-8') ?></p>
     </div>
 
-    <!-- Mini Calendar Card -->
     <div class="rounded-2xl border border-slate-100 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-slate-800/60" id="dlsMiniCalendar">
         <div class="mb-2.5 flex items-center justify-between">
             <button type="button" id="dlsCalPrev" class="inline-flex size-6 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-red-600 cursor-pointer" aria-label="Minggu sebelumnya">
@@ -90,7 +90,6 @@ foreach ($rpSourceCourses as $item) {
         <div id="dlsCalDays" class="dls-mini-cal-grid"></div>
     </div>
 
-    <!-- Schedule / Jadwal Belajar -->
     <div class="space-y-2.5">
         <div class="flex items-center justify-between">
             <h3 class="text-[14.5px] font-bold text-[#181824] dark:text-white">Jadwal Belajar</h3>
@@ -129,13 +128,12 @@ foreach ($rpSourceCourses as $item) {
                 </div>
                 <div class="h-8 w-[1.5px] shrink-0 rounded-full bg-slate-300"></div>
                 <div class="min-w-0 flex-1">
-                    <p class="truncate text-[12.5px] font-bold text-[#181824] dark:text-white">Riwayat & Sertifikat</p>
+                    <p class="truncate text-[12.5px] font-bold text-[#181824] dark:text-white">Riwayat &amp; Sertifikat</p>
                     <p class="truncate text-[11px] text-[#64748B]">Cek capaian pelatihan Anda</p>
                 </div>
             </a>
         <?php endif; ?>
     </div>
-
 </aside>
 
 <script>
@@ -173,5 +171,20 @@ foreach ($rpSourceCourses as $item) {
     renderWeek();
 })();
 </script>
-<?php include APP_ROOT . '/includes/components/DX_LMS_M_Edit_Profile_Modal.php'; ?>
+    <?php
+}
 
+// Renders the desktop right panel component and ensures the edit profile modal is loaded.
+function dlsRenderComponentDxLmsMRightPanel(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $rpUser = $_SESSION['user'] ?? [];
+    $rpName = trim((string) ($rpUser['name'] ?? ($student_name ?? 'Siswa DENSO')));
+    $rpNpk = trim((string) ($rpUser['npk'] ?? ($student_npk ?? '-')));
+    $rpPhoto = trim((string) ($profile['photo_url'] ?? ($rpUser['photo_url'] ?? '')));
+    $rpInitials = dlsRightPanelInitials($rpName);
+    $rpCourses = dlsRightPanelScheduleCourses($courses ?? null);
+
+    dlsRenderRightPanelAside($rpName, $rpNpk, $rpPhoto, $rpInitials, $rpCourses);
+    dlsRenderComponent('DX_LMS_M_Edit_Profile_Modal', $dlsVars);
+}

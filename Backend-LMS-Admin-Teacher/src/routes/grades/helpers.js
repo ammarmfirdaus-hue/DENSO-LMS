@@ -89,7 +89,7 @@ function collectUngradedBlockers(rows, manualByQuiz, includeStudentName = false)
     if (!reqManualIds.length) continue;
     const parsedQScores = parseJsonMap(r.question_scores);
     const missingCount = reqManualIds.filter((qId) => {
-      const hasVal = parsedQScores && Object.prototype.hasOwnProperty.call(parsedQScores, qId)
+      const hasVal = parsedQScores && Object.hasOwn(parsedQScores, qId)
         && parsedQScores[qId] !== null && parsedQScores[qId] !== '';
       return !hasVal;
     }).length;
@@ -155,9 +155,9 @@ async function notifyStudentGradePublished({ studentPool, studentNpk, courseTitl
 
   const attemptsSummary = allReleased.length ? allReleased : fallbackSummary;
   const lines = (attemptsSummary || []).map((item) => {
-    const label = item.session_category === 'pretest'
-      ? 'Pretest'
-      : (item.quiz_type === 'module_quiz' ? 'Quiz Modul' : 'Post Test');
+    let label = 'Post Test';
+    if (item.session_category === 'pretest') label = 'Pretest';
+    else if (item.quiz_type === 'module_quiz') label = 'Quiz Modul';
     const statusText = Number(item.score) >= Number(item.passing_score ?? 75) ? 'Lulus KKM' : 'Belum Mencapai KKM';
     return `• ${label} (${item.quiz_title}): ${Number(item.score).toFixed(2)} / 100 (${statusText})`;
   });
@@ -209,10 +209,11 @@ async function resolveAuthorizedGradeContext(req, res) {
 function guardReleaseAttemptRows(res, { rows, manualByQuiz, forceResend, includeStudentName, alreadyReleasedMessage }) {
   const ungradedBlockers = collectUngradedBlockers(rows, manualByQuiz, includeStudentName);
   if (ungradedBlockers.length > 0) {
+    const extraCount = ungradedBlockers.length > 3 ? ` (+${ungradedBlockers.length - 3} lainnya)` : '';
     res.status(422).json({
       error: {
         code: 'UNGRADED_MANUAL_QUESTIONS',
-        message: `Publikasi ditahan karena masih ada soal Essay / Upload File yang belum dikoreksi: ${ungradedBlockers.slice(0, 3).join('; ')}${ungradedBlockers.length > 3 ? ` (+${ungradedBlockers.length - 3} lainnya)` : ''}.`
+        message: `Publikasi ditahan karena masih ada soal Essay / Upload File yang belum dikoreksi: ${ungradedBlockers.slice(0, 3).join('; ')}${extraCount}.`
       }
     });
     return false;

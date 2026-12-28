@@ -8,60 +8,61 @@ const nodemailer = require('nodemailer');
 const { pool } = require('../../src/config/database');
 const env = require('../../src/config/env');
 
+function handleSyncJobQuery(sql, params, state) {
+  const rules = [
+    ['INSERT INTO dbo.lms_admin_jobs', () => {
+      state.storedRow = {
+        job_id: 501,
+        job_type: params.type,
+        created_by: params.owner,
+        created_by_role: params.role,
+        payload_ciphertext: params.ciphertext,
+        payload_iv: params.iv,
+        payload_tag: params.tag,
+        processed_items: 0,
+        success_count: 0,
+        failure_count: 0,
+        status: 'queued'
+      };
+      return [{ job_id: 501 }];
+    }],
+    ["UPDATE next_job SET status='running'", () => {
+      if (state.storedRow?.status !== 'queued') return [];
+      state.storedRow.status = 'running';
+      return [state.storedRow];
+    }],
+    ['SELECT status FROM dbo.lms_admin_jobs', () => (state.storedRow ? [{ status: state.storedRow.status }] : [])],
+    ["SET status=CASE WHEN status='queued'", () => {
+      if (!['queued', 'running'].includes(state.storedRow?.status)) return [];
+      state.storedRow.status = 'stopped';
+      return [{ job_id: 501, status: 'stopped' }];
+    }],
+    ["SET status='queued',cancel_requested=0", () => {
+      if (!state.storedRow) return [];
+      state.storedRow.status = 'queued';
+      return [{ job_id: 501 }];
+    }],
+    ['DELETE FROM dbo.lms_admin_jobs', () => {
+      const ok = Boolean(state.storedRow);
+      state.storedRow = null;
+      return ok ? [{ job_id: 501 }] : [];
+    }]
+  ];
+  const hit = rules.find(([needle]) => sql.includes(needle));
+  return { recordset: hit ? hit[1]() : [] };
+}
+
 // Admin jobs encrypt payloads, drain queued items via registered handlers, and support stop, resume, and delete transitions.
 test('admin-jobs encrypts, enqueues, and edge cases', async () => {
   const origReq = pool.request;
   const jobsPath = require.resolve('../../src/services/admin-jobs');
-  let storedRow = null;
 
   try {
+    const syncJobState = { storedRow: null };
     pool.request = () => ({
       input(k, _t, v) { this[k] = v; return this; },
       async query(q) {
-        const s = String(q);
-        if (s.includes('INSERT INTO dbo.lms_admin_jobs')) {
-          storedRow = {
-            job_id: 501,
-            job_type: this.type,
-            created_by: this.owner,
-            created_by_role: this.role,
-            payload_ciphertext: this.ciphertext,
-            payload_iv: this.iv,
-            payload_tag: this.tag,
-            processed_items: 0,
-            success_count: 0,
-            failure_count: 0,
-            status: 'queued'
-          };
-          return { recordset: [{ job_id: 501 }] };
-        }
-        if (s.includes('UPDATE next_job SET status=\'running\'')) {
-          if (storedRow && storedRow.status === 'queued') {
-            storedRow.status = 'running';
-            return { recordset: [storedRow] };
-          }
-          return { recordset: [] };
-        }
-        if (s.includes('SELECT status FROM dbo.lms_admin_jobs')) {
-          return { recordset: storedRow ? [{ status: storedRow.status }] : [] };
-        }
-        if (s.includes("SET status=CASE WHEN status='queued'")) {
-          if (storedRow && ['queued', 'running'].includes(storedRow.status)) {
-            storedRow.status = 'stopped';
-            return { recordset: [{ job_id: 501, status: 'stopped' }] };
-          }
-          return { recordset: [] };
-        }
-        if (s.includes("SET status='queued',cancel_requested=0")) {
-          if (storedRow) { storedRow.status = 'queued'; return { recordset: [{ job_id: 501 }] }; }
-          return { recordset: [] };
-        }
-        if (s.includes('DELETE FROM dbo.lms_admin_jobs')) {
-          const ok = Boolean(storedRow);
-          storedRow = null;
-          return { recordset: ok ? [{ job_id: 501 }] : [] };
-        }
-        return { recordset: [] };
+        return handleSyncJobQuery(String(q), this, syncJobState);
       }
     });
 
@@ -83,11 +84,11 @@ test('admin-jobs encrypts, enqueues, and edge cases', async () => {
     await new Promise((r) => setTimeout(r, 40));
     await stopWorker();
 
-    storedRow = { job_id: 502, status: 'queued', payload_ciphertext: Buffer.from('x') };
+    syncJobState.storedRow = { job_id: 502, status: 'queued', payload_ciphertext: Buffer.from('x') };
     assert.equal(await jobs.stopJob(502, '100001', 1), true);
     assert.equal(await jobs.resumeJob(502, '100001', 1), true);
     assert.equal(await jobs.deleteJob(502, '100001', 1), true);
-    storedRow = { job_id: 503, status: 'completed' };
+    syncJobState.storedRow = { job_id: 503, status: 'completed' };
     assert.equal(await jobs.clearCompletedJobs('100001', 1), 1);
   } finally {
     pool.request = origReq;

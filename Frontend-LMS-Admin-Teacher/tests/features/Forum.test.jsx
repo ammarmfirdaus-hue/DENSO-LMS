@@ -3,6 +3,10 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 
+const DINA_NAME = 'Dina Rahmawati';
+const SAFETY_TITLE = 'Safety LOTO';
+const DIALOG_FORM_SEL = 'dialog form';
+
 const adminUser = {
   npk: '100001',
   name: 'Hendra Wijaya',
@@ -22,6 +26,34 @@ const adminUser = {
 
 let failMethods = new Set();
 let mock_customFetchOk = true;
+
+function matchForumSecondaryMock(url) {
+  if (url.startsWith('/notifications/members')) {
+    return { members: [{ npk: '400001', name: DINA_NAME, role: 'student', department: 'Produksi' }] };
+  }
+  if (url.startsWith('/notifications')) {
+    return {
+      notifications: [{ notification_id: 1, title: 'Info Penting', message: 'Pesan penting', category: 'announcement', priority: 'important', is_read: 0, created_at: '2026-12-22T10:00:00Z', sender_name: 'Hendra' }],
+      unreadCount: 1,
+      recipients: [{ npk: '400001' }]
+    };
+  }
+  if (url.startsWith('/enrollments')) {
+    return {
+      requests: [{ request_id: 1, student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: SAFETY_TITLE, status: 'approved', source: 'student' }],
+      courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }]
+    };
+  }
+  if (url.startsWith('/dashboard/courses') || url.startsWith('/courses')) {
+    return {
+      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1 }],
+      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE },
+      sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [] }]
+    };
+  }
+  return null;
+}
+
 const mock_apiMock = jest.fn(async (url, opts = {}) => {
   const method = String(opts?.method || 'GET').toUpperCase();
   if (failMethods.has(method)) throw new Error(`Error ${method} ${url}`);
@@ -37,21 +69,21 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     return {
       reviewToken: 'rev-tok-99',
       reviewer: { name: 'Rini Reviewer', email: 'rini@denso-lms.co.id' },
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', review_status: 'pending_review', category: 'Wajib' },
+      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, review_status: 'pending_review', category: 'Wajib' },
       sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [{ material_id: 10, title: 'Panduan PDF', material_type: 'pdf', file_path: '/uploads/p.pdf' }] }]
     };
   }
   if (url === '/courses/reviewer/queue') {
-    return { courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', review_status: 'pending_review', category: 'Wajib' }] };
+    return { courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, review_status: 'pending_review', category: 'Wajib' }] };
   }
   if (url.includes('/review-overview')) {
     return {
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', review_status: 'pending_review', category: 'Wajib' },
+      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, review_status: 'pending_review', category: 'Wajib' },
       sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [{ material_id: 10, title: 'Panduan PDF', material_type: 'pdf', file_path: '/uploads/p.pdf' }] }]
     };
   }
   if (url.startsWith('/forum/management/courses')) {
-    return { sessions: [{ session_id: 1, course_code: 'DX-01', course_title: 'Safety LOTO', session_code: '1', session_title: 'Sesi 1', is_open: true, threads_count: 1, unanswered_count: 1 }] };
+    return { sessions: [{ session_id: 1, course_code: 'DX-01', course_title: SAFETY_TITLE, session_code: '1', session_title: 'Sesi 1', is_open: true, threads_count: 1, unanswered_count: 1 }] };
   }
   if (url.startsWith('/forum/management/threads')) {
     return {
@@ -70,10 +102,10 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   if (url.startsWith('/grades')) {
     const item = {
       student_npk: '400001',
-      student_name: 'Dina Rahmawati',
+      student_name: DINA_NAME,
       department: 'Produksi',
       course_code: 'DX-01',
-      course_title: 'Safety LOTO',
+      course_title: SAFETY_TITLE,
       category: 'Wajib',
       progress: 100,
       quiz_score: 90,
@@ -87,7 +119,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   if (url.startsWith('/users')) {
     return {
       users: [
-        { employee_npk: '400001', fullname: 'Dina Rahmawati', email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter' },
+        { employee_npk: '400001', fullname: DINA_NAME, email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter' },
         { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 2 },
         { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0 }
       ]
@@ -101,30 +133,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
       ]
     };
   }
-  if (url.startsWith('/notifications/members')) {
-    return { members: [{ npk: '400001', name: 'Dina Rahmawati', role: 'student', department: 'Produksi' }] };
-  }
-  if (url.startsWith('/notifications')) {
-    return {
-      notifications: [{ notification_id: 1, title: 'Info Penting', message: 'Pesan penting', category: 'announcement', priority: 'important', is_read: 0, created_at: '2026-12-22T10:00:00Z', sender_name: 'Hendra' }],
-      unreadCount: 1,
-      recipients: [{ npk: '400001' }]
-    };
-  }
-  if (url.startsWith('/enrollments')) {
-    return {
-      requests: [{ request_id: 1, student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: 'Safety LOTO', status: 'approved', source: 'student' }],
-      courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }]
-    };
-  }
-  if (url.startsWith('/dashboard/courses') || url.startsWith('/courses')) {
-    return {
-      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1 }],
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO' },
-      sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [] }]
-    };
-  }
-  return { ok: true, message: 'OK', nextCode: 'DX-SAFE-015', releasedAttempts: 1, releasedCourses: 1, releasedStudents: 1, recipients: [{ npk: '400001' }], emailQueued: 1 };
+  return matchForumSecondaryMock(url) || { ok: true, message: 'OK', nextCode: 'DX-SAFE-015', releasedAttempts: 1, releasedCourses: 1, releasedStudents: 1, recipients: [{ npk: '400001' }], emailQueued: 1 };
 });
 
 jest.mock('../../src/api/client', () => {
@@ -197,13 +206,13 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
   // Verifies forumPage covers Close Session, Add Topic, and edge cases.
   it('ForumPage covers Close Session, Add Topic, and edge cases', async () => {
     wrapOutlet(<ForumPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
+    expect(await screen.findByText(SAFETY_TITLE)).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: /Masuk Forum/i })[0]);
-    await waitFor(() => expect(screen.getByText('Tanya LOTO')).toBeTruthy());
+    expect(await screen.findByText('Tanya LOTO')).toBeTruthy();
 
     // Toggle session (success + error)
     fireEvent.click(screen.getByRole('button', { name: /Tutup Sesi/i }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Buka Sesi/i })).toBeTruthy());
+    expect(await screen.findByRole('button', { name: /Buka Sesi/i })).toBeTruthy();
     failMethods = new Set(['PATCH']);
     fireEvent.click(screen.getByRole('button', { name: /Buka Sesi/i }));
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
@@ -211,8 +220,8 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
 
     // Open Add Topic modal & submit (success + error)
     fireEvent.click(screen.getByRole('button', { name: /Tambah Topik/i }));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const nf = document.querySelector('[role="dialog"] form');
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+    const nf = document.querySelector(DIALOG_FORM_SEL);
     fireEvent.change(nf.querySelector('input[name="title"]'), { target: { value: 'Judul Baru' } });
     fireEvent.change(nf.querySelector('textarea[name="body"]'), { target: { value: 'Isi topik baru.' } });
     fireEvent.submit(nf);
@@ -222,10 +231,10 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
 
     // Expand thread via Balasan button + submit reply + Suka + Status change
     fireEvent.click(screen.getByRole('button', { name: /1 Balasan/i }));
-    await waitFor(() => expect(screen.getByText('Pakai gembok merah')).toBeTruthy());
+    expect(await screen.findByText('Pakai gembok merah')).toBeTruthy();
     for (const ta of document.querySelectorAll('textarea[name="body"]')) {
       const f = ta.closest('form');
-      if (f && !f.closest('[role="dialog"]')) {
+      if (f && !f.closest('dialog')) {
         fireEvent.change(ta, { target: { value: 'Balasan pengajar' } });
         fireEvent.submit(f);
         failMethods = new Set(['POST']);
@@ -264,7 +273,7 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
         </Routes>
       </MemoryRouter>
     );
-    await waitFor(() => expect(screen.getByText(/Safety LOTO/i)).toBeTruthy());
+    expect(await screen.findByText(/Safety LOTO/i)).toBeTruthy();
 
     // Click material preview button (triggers fetchApi fail L210)
     const prevBtn = screen.getAllByRole('button').find((b) => /Pratinjau|Lihat/i.test(b.textContent || ''));
@@ -290,16 +299,16 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
   // Verifies gradesPage covers release modal, delete row, and edge cases.
   it('GradesPage covers release modal, delete row, and edge cases', async () => {
     wrapOutlet(<GradesPage />);
-    await waitFor(() => expect(screen.getByText('Dina Rahmawati')).toBeTruthy());
+    expect(await screen.findByText('Dina Rahmawati')).toBeTruthy();
 
     // Open Release Modal -> submit empty -> check course checkbox -> submit success & error
     const rilisBtn = screen.getAllByRole('button').find((b) => /Rilis|Publikasikan Nilai/i.test(b.textContent || ''));
     if (rilisBtn) {
       fireEvent.click(rilisBtn);
-      await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeTruthy());
+      await waitFor(() => expect(document.querySelector('dialog')).toBeTruthy());
       const submitRel = screen.getAllByRole('button').find((b) => /Publikasikan/i.test(b.textContent || ''));
       if (submitRel) fireEvent.click(submitRel);
-      for (const cb of document.querySelectorAll('[role="dialog"] input[type="checkbox"]')) fireEvent.click(cb);
+      for (const cb of document.querySelectorAll('dialog input[type="checkbox"]')) fireEvent.click(cb);
       if (submitRel) {
         fireEvent.click(submitRel);
         failMethods = new Set(['POST']);
@@ -311,9 +320,9 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
     // Close dialogs & open Student Detail to delete row + notify
     cleanup();
     wrapOutlet(<GradesPage />);
-    await waitFor(() => expect(screen.getByText('Dina Rahmawati')).toBeTruthy());
+    expect(await screen.findByText('Dina Rahmawati')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Detail/i }));
-    await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('dialog')).toBeTruthy());
     for (const pat of [/Kirim Pesan|Notifikasi/i, /Hapus Nilai|Hapus/i]) {
       const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')));
       if (btn) fireEvent.click(btn);
@@ -330,12 +339,12 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
   // Verifies createCoursePage + SubmitMaterialModal exercise modal/form.
   it('CreateCoursePage + SubmitMaterialModal exercise modal/form', async () => {
     wrapOutlet(<CreateCoursePage />);
-    await waitFor(() => expect(screen.getByText(/Buat Course/i)).toBeTruthy());
+    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
 
     // Open Add Session -> empty submit -> valid create
     fireEvent.click(screen.getAllByRole('button').find((b) => /Tambah Sesi/i.test(b.textContent || '')));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const sf = document.querySelector('[role="dialog"] form');
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+    const sf = document.querySelector(DIALOG_FORM_SEL);
     fireEvent.submit(sf); // L240 warning
     const stInp = sf.querySelector('input[type="text"]');
     if (stInp) fireEvent.change(stInp, { target: { value: 'Modul Test 1' } });
@@ -344,8 +353,8 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
     // Open Add Material -> trigger text, link, video, pdf validation warnings
     await waitFor(() => expect(screen.queryAllByRole('button').find((b) => /Tambah Konten/i.test(b.textContent || ''))).toBeTruthy());
     fireEvent.click(screen.queryAllByRole('button').find((b) => /Tambah Konten/i.test(b.textContent || '')));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const mf = document.querySelector('[role="dialog"] form');
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+    const mf = document.querySelector(DIALOG_FORM_SEL);
     fireEvent.submit(mf); // L307 missing title
     const mtInp = mf.querySelector('input[type="text"]');
     if (mtInp) fireEvent.change(mtInp, { target: { value: 'Materi Valid' } });
@@ -361,7 +370,7 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
     // Course submit warnings
     cleanup();
     wrapOutlet(<CreateCoursePage />);
-    await waitFor(() => expect(screen.getByText(/Buat Course/i)).toBeTruthy());
+    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
     const codeInp = document.querySelector('input[name="courseCode"], input[placeholder*="DX-"]');
     if (codeInp) fireEvent.change(codeInp, { target: { value: 'DX-99' } });
     fireEvent.submit(document.querySelector('form')); // L580 empty title
@@ -378,7 +387,7 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
         onSuccess={jest.fn()}
       />
     );
-    await waitFor(() => expect(screen.getByText(/Simpan & Selesai/i)).toBeTruthy());
+    expect(await screen.findByText(/Simpan & Selesai/i)).toBeTruthy();
     const mTitle = document.querySelector('input[placeholder*="Contoh:"]');
     if (mTitle) fireEvent.change(mTitle, { target: { value: 'Materi Video YT' } });
     const vidCard = screen.getAllByRole('button').find((b) => /Video/i.test(b.textContent || ''));
@@ -397,10 +406,10 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
   it('Notifications, Users, and edge cases', async () => {
     // Users Create with sendEmail + without sendEmail + Bulk Delete checkbox + Transfer
     wrapOutlet(<UsersPage />);
-    await waitFor(() => expect(screen.getByText('Dina Rahmawati')).toBeTruthy());
+    expect(await screen.findByText('Dina Rahmawati')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button').find((b) => /Tambah Pengguna/i.test(b.textContent || '')));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const uForm = document.querySelector('[role="dialog"] form');
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+    const uForm = document.querySelector(DIALOG_FORM_SEL);
     for (const [name, val] of [['npk', '400099'], ['fullname', 'Sari Test'], ['email', 'sari@denso.co.id'], ['password', 'StrongPass123!']]) {
       const el = uForm.querySelector(`[name="${name}"]`);
       if (el) fireEvent.change(el, { target: { value: val } });
@@ -415,10 +424,10 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
     // Transfer tasks error + replacement
     cleanup();
     wrapOutlet(<UsersPage />);
-    await waitFor(() => expect(screen.getByText('Rini Reviewer')).toBeTruthy());
+    expect(await screen.findByText('Rini Reviewer')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Alihkan tugas Rini Reviewer'));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const trForm = document.querySelector('[role="dialog"] form');
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+    const trForm = document.querySelector(DIALOG_FORM_SEL);
     fireEvent.submit(trForm); // L705 missing replacement
     const trSel = trForm.querySelector('select');
     if (trSel) {
@@ -432,10 +441,10 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
     // Notifications send form & member toggle
     cleanup();
     wrapOutlet(<NotificationsPage />);
-    await waitFor(() => expect(screen.getByText('Info Penting')).toBeTruthy());
+    expect(await screen.findByText('Info Penting')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button').find((b) => /Kirim Notifikasi/i.test(b.textContent || '')));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const nf = document.querySelector('[role="dialog"] form');
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+    const nf = document.querySelector(DIALOG_FORM_SEL);
     const titleN = nf.querySelector('input[name="title"]');
     const bodyN = nf.querySelector('textarea[name="message"], textarea');
     if (titleN) fireEvent.change(titleN, { target: { value: 'Notif Resmi' } });
@@ -445,7 +454,7 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
     // Enrollments bulk form
     cleanup();
     wrapOutlet(<EnrollmentsPage />);
-    await waitFor(() => expect(screen.getByText('Dina')).toBeTruthy());
+    expect(await screen.findByText('Dina')).toBeTruthy();
     const specificOpt = screen.queryAllByRole('button').find((b) => /Specific|Tertentu/i.test(b.textContent || ''));
     if (specificOpt) fireEvent.click(specificOpt);
     const bulkForm = document.querySelector('form');

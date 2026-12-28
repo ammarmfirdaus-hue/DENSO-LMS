@@ -68,7 +68,7 @@ test('SubmitMaterialModal exercises new-session creation and edge cases', async 
     fireEvent.click(screen.getByRole('button', { name: /Simpan & Tambah Lagi/i }));
     await waitFor(() => expect(api).toHaveBeenCalled());
   }
-  expect(titleInput.value.length >= 0).toBe(true);
+  expect(typeof titleInput.value).toBe('string');
 });
 
 // Verifies globalFormPersistence restores saved text/select/etc values.

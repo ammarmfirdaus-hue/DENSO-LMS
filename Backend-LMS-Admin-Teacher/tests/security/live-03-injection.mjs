@@ -111,17 +111,16 @@ report.check('profile update with XSS payload handled', [200, 400].includes(prof
   `HTTP ${profile.status}`);
 
 const admin = await login(ACCOUNTS.admin.npk, ACCOUNTS.admin.password, 'staff');
-let hidden = 0;
-for (const id of createdThreadIds) {
-  if (!id) continue;
-  const res = await api(`/forum/${id}/status`, {
+const validThreadIds = createdThreadIds.filter(Boolean);
+const hideResults = await Promise.all(
+  validThreadIds.map((id) => api(`/forum/${id}/status`, {
     method: 'PATCH',
     token: admin.token,
     body: { status: 'hidden' }
-  });
-  if (res.status === 200) hidden += 1;
-}
-report.info('cleanup', `hid ${hidden}/${createdThreadIds.filter(Boolean).length} test threads via PATCH status`);
+  }))
+);
+const hidden = hideResults.filter((res) => res.status === 200).length;
+report.info('cleanup', `hid ${hidden}/${validThreadIds.length} test threads via PATCH status`);
 
 report.finish();
 process.exit(report.failed ? 1 : 0);

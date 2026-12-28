@@ -63,7 +63,7 @@ final class LearningActionsFeatureTest extends TestCase
         } catch (Throwable $e) {
             $notFoundMsg = $e->getMessage();
         }
-        $this->assertTrue($notFoundMsg !== '', 'expected unknown quiz exception');
+        $this->assertNotSame('', $notFoundMsg, 'expected unknown quiz exception');
 
         $sess = apiStartStudentCourseQuiz('DX-K3-001', 1, 399);
         $this->assertTrue(!empty($sess['session_token']), 'expected quiz session token');
@@ -145,7 +145,7 @@ final class LearningActionsFeatureTest extends TestCase
             ['text', '', false, '', ''],
         ] as [$materialType, $materialUrl, $isVideoEmbed, $materialExtension, $materialFilename]) {
             ob_start();
-            include APP_ROOT . '/Views/Student/Learning/partials/DX_LMS_T_Learning_Content.php';
+            dlsRenderPartial('Student/Learning/partials/DX_LMS_T_Learning_Content', get_defined_vars());
             $this->assertTrue(strlen((string) ob_get_clean()) > 20);
         }
     }

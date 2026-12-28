@@ -1,15 +1,15 @@
 <?php
-/**
- * @var string $page_title
- */
-// Shared page header banner for Student portal views.
 
-$page_eyebrow       = $page_eyebrow ?? null;
-$page_title_heading = $page_title_heading ?? ($page_title ?? 'DENSO Learning');
-$page_description   = $page_description ?? null;
-$page_actions_html  = $page_actions_html ?? null;
-$page_badge_html    = $page_badge_html ?? null;
-?>
+// Renders the shared page header banner for Student portal views.
+function dlsRenderComponentDxLmsMPageHeader(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $page_eyebrow       = $page_eyebrow ?? null;
+    $page_title_heading = $page_title_heading ?? ($page_title ?? 'DENSO Learning');
+    $page_description   = $page_description ?? null;
+    $page_actions_html  = $page_actions_html ?? null;
+    $page_badge_html    = $page_badge_html ?? null;
+    ?>
 <header class="dls-page-banner lms-card mb-[18px] flex min-w-0 flex-col gap-[12px] p-[18px] sm:flex-row sm:items-end sm:justify-between sm:p-[24px]">
     <div class="min-w-0 flex-1">
         <?php if ($page_eyebrow) : ?>
@@ -17,7 +17,7 @@ $page_badge_html    = $page_badge_html ?? null;
                 <?= htmlspecialchars((string) $page_eyebrow, ENT_QUOTES, 'UTF-8') ?>
             </p>
         <?php endif; ?>
-        
+
         <div class="mt-[8px] flex flex-wrap items-center gap-[12px]">
             <h2 class="fd-h1 text-[22px] font-bold leading-[28px] text-[#181824] dark:text-white sm:text-[26px] sm:leading-[32px]">
                 <?= htmlspecialchars((string) $page_title_heading, ENT_QUOTES, 'UTF-8') ?>
@@ -42,4 +42,7 @@ $page_badge_html    = $page_badge_html ?? null;
         </div>
     <?php endif; ?>
 </header>
+    <?php
+}
+
 

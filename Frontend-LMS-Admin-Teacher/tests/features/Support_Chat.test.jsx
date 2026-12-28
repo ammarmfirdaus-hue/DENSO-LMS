@@ -121,15 +121,11 @@ test('PostTestEditor handles field updates and edge cases', async () => {
   expect(quizExcel.exportQuizQuestionsXlsx).toHaveBeenCalled();
 
   const fileInput = container.querySelector('input[type="file"]');
-  await act(async () => {
-    fireEvent.change(fileInput, { target: { files: [{ name: 'bad.xlsx' }] } });
-  });
-  expect(showAlert.error).toHaveBeenCalled();
+  fireEvent.change(fileInput, { target: { files: [{ name: 'bad.xlsx' }] } });
+  await waitFor(() => expect(showAlert.error).toHaveBeenCalled());
 
-  await act(async () => {
-    fireEvent.change(fileInput, { target: { files: [{ name: 'good.xlsx' }] } });
-  });
-  expect(showAlert.confirm).toHaveBeenCalled();
+  fireEvent.change(fileInput, { target: { files: [{ name: 'good.xlsx' }] } });
+  await waitFor(() => expect(showAlert.confirm).toHaveBeenCalled());
 });
 
 // Verifies jobsCenter processes SSE stream events and edge cases.

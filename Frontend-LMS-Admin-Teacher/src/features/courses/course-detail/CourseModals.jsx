@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { CheckCircle2, ClipboardCheck, Layers, Plus, Save } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
@@ -87,6 +88,12 @@ export default function CourseModals({
                   (cat.id === 'posttest' && hasPosttestSession);
                 const active = !isLimitReached && newSessionCategory === cat.id;
                 const Icon = cat.Icon;
+                let cardStyleClass = 'cursor-pointer border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]';
+                if (isLimitReached) {
+                  cardStyleClass = 'cursor-not-allowed border-outline/50 bg-surface-low/60 opacity-60 dark:border-[#2e2e2e] dark:bg-[#242424]/40';
+                } else if (active) {
+                  cardStyleClass = 'cursor-pointer border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30';
+                }
                 return (
                   <button
                     key={cat.id}
@@ -96,13 +103,7 @@ export default function CourseModals({
                     onClick={() => {
                       if (!isLimitReached) setNewSessionCategory(cat.id);
                     }}
-                    className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${
-                      isLimitReached
-                        ? 'cursor-not-allowed border-outline/50 bg-surface-low/60 opacity-60 dark:border-[#2e2e2e] dark:bg-[#242424]/40'
-                        : active
-                          ? 'cursor-pointer border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30'
-                          : 'cursor-pointer border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
-                    }`}
+                    className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${cardStyleClass}`}
                   >
                     <span
                       className={`grid size-9 shrink-0 place-items-center rounded-lg ${
@@ -138,11 +139,10 @@ export default function CourseModals({
               required
               maxLength="200"
               placeholder={
-                newSessionCategory === 'pretest'
-                  ? 'Contoh: Pretest Pemahaman Awal K3'
-                  : newSessionCategory === 'posttest'
-                    ? 'Contoh: Posttest Evaluasi Akhir'
-                    : 'Contoh: Modul 1: Pengenalan Keselamatan Kerja'
+                ({
+                  pretest: 'Contoh: Pretest Pemahaman Awal K3',
+                  posttest: 'Contoh: Posttest Evaluasi Akhir'
+                })[newSessionCategory] || 'Contoh: Modul 1: Pengenalan Keselamatan Kerja'
               }
               className={INPUT_CLASS}
             />
@@ -330,3 +330,38 @@ export default function CourseModals({
     </>
   );
 }
+
+CourseModals.propTypes = {
+  id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  detail: PropTypes.object,
+  busy: PropTypes.bool,
+  showAddSessionModal: PropTypes.bool,
+  setShowAddSessionModal: PropTypes.func.isRequired,
+  addSession: PropTypes.func.isRequired,
+  hasPretestSession: PropTypes.bool,
+  hasPosttestSession: PropTypes.bool,
+  newSessionCategory: PropTypes.string.isRequired,
+  setNewSessionCategory: PropTypes.func.isRequired,
+  newSessionStatus: PropTypes.string.isRequired,
+  setNewSessionStatus: PropTypes.func.isRequired,
+  moduleQuizModalSession: PropTypes.object,
+  setModuleQuizModalSession: PropTypes.func.isRequired,
+  moduleQuizDraft: PropTypes.object,
+  setModuleQuizDraft: PropTypes.func.isRequired,
+  saveModuleQuiz: PropTypes.func.isRequired,
+  submitModalSession: PropTypes.object,
+  setSubmitModalSession: PropTypes.func.isRequired,
+  editingSubmission: PropTypes.object,
+  setEditingSubmission: PropTypes.func.isRequired,
+  selectedDetailMaterial: PropTypes.object,
+  setSelectedDetailMaterial: PropTypes.func.isRequired,
+  deleteFinalMaterial: PropTypes.func.isRequired,
+  canDeleteAny: PropTypes.bool,
+  rejectingSubmission: PropTypes.object,
+  setRejectingSubmission: PropTypes.func.isRequired,
+  rejectComment: PropTypes.string.isRequired,
+  setRejectComment: PropTypes.func.isRequired,
+  handleAdminReject: PropTypes.func.isRequired,
+  setNotice: PropTypes.func.isRequired,
+  load: PropTypes.func.isRequired,
+};

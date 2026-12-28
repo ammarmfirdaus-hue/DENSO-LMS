@@ -37,7 +37,7 @@ export async function loadJwtSecret() {
   const envPath = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../.env');
   try {
     const env = readFileSync(envPath, 'utf8');
-    const match = env.match(/^JWT_SECRET=(.+)$/m);
+    const match = /^JWT_SECRET=(.+)$/m.exec(env);
     if (match) return match[1].trim().replace(/^["']|["']$/g, '');
   } catch { /* fall through */ }
   return process.env.JWT_SECRET || 'test-secret-for-local-security-tests-only-0123456789';
@@ -98,11 +98,13 @@ export function createReport(name) {
     check(label, pass, detail = '') {
       const ok = Boolean(pass);
       results.push({ label, pass: ok, detail });
-      console.log(`  ${ok ? '[PASS]' : '[FAIL]'} ${label}${detail ? ` — ${detail}` : ''}`);
+      const suffix = detail ? ` — ${detail}` : '';
+      console.log(`  ${ok ? '[PASS]' : '[FAIL]'} ${label}${suffix}`);
       return ok;
     },
     info(label, detail = '') {
-      console.log(`  [INFO] ${label}${detail ? ` — ${detail}` : ''}`);
+      const suffix = detail ? ` — ${detail}` : '';
+      console.log(`  [INFO] ${label}${suffix}`);
     },
     get passed() {
       return results.filter(r => r.pass).length;

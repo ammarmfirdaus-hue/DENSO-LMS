@@ -5,6 +5,9 @@ const os = require('node:os');
 const path = require('node:path');
 const express = require('express');
 
+const REVIEWER_TEST_EMAIL = 'rev@denso.co.id';
+const REVIEW_TEST_URL = 'http://localhost/review/1';
+
 async function invokeHttp(app, method, urlPath, body, headers = {}) {
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -76,11 +79,11 @@ test('validateEmailDeliverability and sendReviewInvitation handle', async () => 
     resolveMxMock.mockResolvedValueOnce([{ exchange: 'mx.denso.co.id', priority: 10 }]);
     verifyMock.mockRejectedValueOnce(new Error('SMTP Auth Failed'));
     const noThrow = await sendReviewInvitation({
-      to: 'rev@denso.co.id',
+      to: REVIEWER_TEST_EMAIL,
       reviewerName: 'Rev',
       materialTitle: 'Mat',
       courseTitle: 'Course',
-      reviewUrl: 'http://localhost/review/1',
+      reviewUrl: REVIEW_TEST_URL,
       expiresAt: new Date(),
       throwOnFailure: false
     });
@@ -89,17 +92,17 @@ test('validateEmailDeliverability and sendReviewInvitation handle', async () => 
     resolveMxMock.mockResolvedValueOnce([{ exchange: 'mx.denso.co.id', priority: 10 }]);
     verifyMock.mockResolvedValueOnce(true);
     sendMailMock.mockResolvedValueOnce({
-      accepted: ['rev@denso.co.id'],
+      accepted: [REVIEWER_TEST_EMAIL],
       rejected: [],
       messageId: 'msg-1',
       response: '250 OK'
     });
     const sent = await sendReviewInvitation({
-      to: 'rev@denso.co.id',
+      to: REVIEWER_TEST_EMAIL,
       reviewerName: 'Rev',
       materialTitle: 'Mat <1>',
       courseTitle: 'Course',
-      reviewUrl: 'http://localhost/review/1',
+      reviewUrl: REVIEW_TEST_URL,
       expiresAt: new Date()
     });
     expect(sent.delivered).toBe(true);
@@ -109,15 +112,15 @@ test('validateEmailDeliverability and sendReviewInvitation handle', async () => 
     verifyMock.mockResolvedValueOnce(true);
     sendMailMock.mockResolvedValueOnce({
       accepted: [],
-      rejected: ['rev@denso.co.id'],
+      rejected: [REVIEWER_TEST_EMAIL],
       response: '550 User unknown'
     });
     const rejectedReport = await sendReviewInvitation({
-      to: 'rev@denso.co.id',
+      to: REVIEWER_TEST_EMAIL,
       reviewerName: 'Rev',
       materialTitle: 'Mat',
       courseTitle: 'Course',
-      reviewUrl: 'http://localhost/review/1',
+      reviewUrl: REVIEW_TEST_URL,
       expiresAt: new Date(),
       throwOnFailure: false
     });
@@ -129,7 +132,6 @@ test('review routes cover send-review, consume link, and edge cases', async () =
     jest.resetModules();
     const sendReviewInvitationMock = jest.fn(async () => ({ delivered: true }));
     const sendStoredFileMock = jest.fn((res) => res.status(200).send('PDF-BYTES'));
-    const queries = [];
 
     jest.doMock('../../src/middleware/auth', () => ({
       authenticate: (req, _res, next) => {
@@ -159,7 +161,6 @@ test('review routes cover send-review, consume link, and edge cases', async () =
     class MockReq {
       input() { return this; }
       async query(q) {
-        queries.push(q);
         if (q.includes('CROSS JOIN dbo.employee_accounts ea')) {
           return {
             recordset: [{
@@ -168,7 +169,7 @@ test('review routes cover send-review, consume link, and edge cases', async () =
               status: 'pending_admin',
               employee_npk: 'REV01',
               fullname: 'Reviewer One',
-              email: 'rev@denso.co.id',
+              email: REVIEWER_TEST_EMAIL,
               course_title: 'Basic Safety'
             }]
           };
@@ -216,12 +217,12 @@ test('review routes cover send-review, consume link, and edge cases', async () =
     registerReviewRoutes(router);
     app.use('/', router);
 
-    const sent = await invokeHttp(app, 'POST', '/submissions/5/send-review', { reviewerEmail: 'rev@denso.co.id' });
+    const sent = await invokeHttp(app, 'POST', '/submissions/5/send-review', { reviewerEmail: REVIEWER_TEST_EMAIL });
     expect(sent.status).toBe(200);
     expect(sent.body.sent).toBe(true);
 
     sendReviewInvitationMock.mockRejectedValueOnce(new Error('SMTP down'));
-    const failedSend = await invokeHttp(app, 'POST', '/submissions/5/send-review', { reviewerEmail: 'rev@denso.co.id' });
+    const failedSend = await invokeHttp(app, 'POST', '/submissions/5/send-review', { reviewerEmail: REVIEWER_TEST_EMAIL });
     expect(failedSend.status).toBe(503);
 
     const badToken = await invokeHttp(app, 'POST', '/links/short/consume');

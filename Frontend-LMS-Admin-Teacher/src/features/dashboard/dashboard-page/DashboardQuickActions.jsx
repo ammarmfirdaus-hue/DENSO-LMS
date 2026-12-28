@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
@@ -36,4 +37,8 @@ export default function DashboardQuickActions({ quickActions }) {
     </section>
   );
 }
+
+DashboardQuickActions.propTypes = {
+  quickActions: PropTypes.array,
+};
 

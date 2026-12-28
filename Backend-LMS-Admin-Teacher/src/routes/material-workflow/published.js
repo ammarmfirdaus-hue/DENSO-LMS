@@ -7,6 +7,26 @@ const { syncStudentNow, deleteStudentMaterial } = require('../../services/studen
 const { studentHasCourseAccess } = require('../../services/student-auth');
 const { fileOnDisk, sendStoredFile } = require('./helpers');
 
+async function canUserAccessPublishedFile(req, material) {
+  if (req.user.role === 'student') {
+    const isShadowTeacher = req.user.mode === 'teacher_student' && req.user.source_role === 'teacher';
+    const studentAccountType = isShadowTeacher ? 'teacher_shadow' : 'student';
+    if ((material.review_status || 'draft') !== 'published') return { ok: false, status: 404, code: 'NOT_FOUND', message: 'File materi tidak tersedia.' };
+    const enrolled = await studentHasCourseAccess(Number(req.user.student_id), material.course_code, studentAccountType);
+    return enrolled ? { ok: true } : { ok: false, status: 404, code: 'NOT_FOUND', message: 'File materi tidak tersedia.' };
+  }
+  if (req.user.role === 'teacher') {
+    const actor = String(req.user.sub || '');
+    const ownsCourse = String(material.created_by || '') === actor || String(material.assigned_trainer_npk || '') === actor;
+    if (!ownsCourse && (material.review_status || 'draft') !== 'published') {
+      return { ok: false, status: 403, code: 'FORBIDDEN', message: 'Anda tidak berhak mengakses file materi draf course lain.' };
+    }
+    return { ok: true };
+  }
+  if (['admin', 'reviewer'].includes(req.user.role)) return { ok: true };
+  return { ok: false, status: 404, code: 'NOT_FOUND', message: 'File materi tidak tersedia.' };
+}
+
 // Registers final published material listing, publication from submission, deletion, and file download routes.
 function registerPublishedRoutes(router) {
   router.post('/submissions/:id/publish', authenticate, requirePermission('materials.publish'), async (req, res, next) => {
@@ -116,7 +136,7 @@ function registerPublishedRoutes(router) {
 
       const filePathToDelete = item.file_path || item.sub_file_path;
       const local = filePathToDelete ? fileOnDisk(filePathToDelete) : null;
-      if (local && fs.existsSync(local)) fs.promises.unlink(local).catch(() => {});
+      if (local) fs.promises.unlink(local).catch(() => {});
       await deleteStudentMaterial(materialId.data);
 
       pool.request()
@@ -142,22 +162,10 @@ function registerPublishedRoutes(router) {
           FROM dbo.course_materials m
           JOIN dbo.course_sessions s ON s.session_id=m.session_id JOIN dbo.courses c ON c.course_id=s.course_id
           WHERE m.material_id=@id`);
-      if (!result.recordset[0]) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File materi tidak tersedia.' } });
       const material = result.recordset[0];
-      if (req.user.role === 'student') {
-        const studentAccountType = req.user.mode === 'teacher_student' && req.user.source_role === 'teacher' ? 'teacher_shadow' : 'student';
-        if ((material.review_status || 'draft') !== 'published' || !await studentHasCourseAccess(Number(req.user.student_id), material.course_code, studentAccountType)) {
-          return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File materi tidak tersedia.' } });
-        }
-      } else if (req.user.role === 'teacher') {
-        const actor = String(req.user.sub || '');
-        const ownsCourse = String(material.created_by || '') === actor || String(material.assigned_trainer_npk || '') === actor;
-        if (!ownsCourse && (material.review_status || 'draft') !== 'published') {
-          return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak mengakses file materi draf course lain.' } });
-        }
-      } else if (!['admin', 'reviewer'].includes(req.user.role)) {
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File materi tidak tersedia.' } });
-      }
+      if (!material) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File materi tidak tersedia.' } });
+      const access = await canUserAccessPublishedFile(req, material);
+      if (!access.ok) return res.status(access.status).json({ error: { code: access.code, message: access.message } });
       return sendStoredFile(res, material);
     } catch (error) { next(error); }
   });

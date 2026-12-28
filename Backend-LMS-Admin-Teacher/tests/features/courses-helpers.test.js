@@ -145,7 +145,7 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
     const shortText = await invokeHttp(app, 'POST', '/sessions/21/materials', { title: 'M', type: 'text', content: 'hi' });
     expect(shortText.status).toBe(400);
 
-    const badLink = await invokeHttp(app, 'POST', '/sessions/21/materials', { title: 'Link', type: 'link', content: 'http://insecure.local' });
+    const badLink = await invokeHttp(app, 'POST', '/sessions/21/materials', { title: 'Link', type: 'link', content: 'http://localhost/insecure' });
     expect(badLink.status).toBe(400);
 
     const badVideo = await invokeHttp(app, 'POST', '/sessions/21/materials', { title: 'Vid', type: 'video', content: 'not-youtube' });

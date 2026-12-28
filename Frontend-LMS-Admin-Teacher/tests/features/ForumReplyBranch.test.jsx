@@ -40,7 +40,7 @@ describe('ForumReplyBranch connector', () => {
       </ForumReplyBranch>
     );
     const spans = container.querySelectorAll('span[aria-hidden="true"]');
-    expect(spans.length).toBe(3); // vertical line + corner + arrowhead
+    expect(spans).toHaveLength(3); // vertical line + corner + arrowhead
     expect(container.innerHTML).toContain('border-l-2');
     expect(container.innerHTML).toContain('rounded-bl-lg');
     expect(container.innerHTML).toContain('border-l-[6px]');
@@ -53,7 +53,7 @@ describe('ForumReplyBranch connector', () => {
       </ForumReplyBranch>
     );
     const spans = container.querySelectorAll('span[aria-hidden="true"]');
-    expect(spans.length).toBe(2); // corner + arrowhead only
+    expect(spans).toHaveLength(2); // corner + arrowhead only
   });
 });
 
@@ -78,6 +78,6 @@ describe('ForumThreadRow reply tree', () => {
     expect(screen.getByText('Tambah kartu rambu')).toBeTruthy();
     // One connector group per reply (corner + arrowhead minimum each).
     const connectors = document.querySelectorAll('.rounded-bl-lg');
-    expect(connectors.length).toBe(2);
+    expect(connectors).toHaveLength(2);
   });
 });

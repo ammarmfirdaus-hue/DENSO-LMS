@@ -142,12 +142,12 @@ describe('exportCoursesExcel, SubmissionCard, and edge cases', () => {
 
     const qeView = render(<QuizEditorModal editor={editorState} setEditor={setEditor} busy={false} onClose={jest.fn()} onSave={onSave} />);
     fireEvent.change(screen.getByPlaceholderText(/Evaluasi akhir course/i), { target: { value: 'Quiz Baru' } });
-    fireEvent.submit(screen.getByRole('dialog'));
+    fireEvent.submit(screen.getByRole('dialog').querySelector('form'));
     expect(onSave).toHaveBeenCalled();
     qeView.unmount();
 
     render(<StudentQuizAnswersModal courseRow={{ student_npk: '400001', course_code: 'DX-01', student_name: 'Dina' }} canEditGrades onClose={jest.fn()} onScoreSaved={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText('Post Test LOTO')).toBeTruthy());
+    expect(await screen.findByText('Post Test LOTO')).toBeTruthy();
     const benarBtns = screen.getAllByRole('button', { name: /Tandai Benar|Benar/i });
     if (benarBtns.length) fireEvent.click(benarBtns[0]);
     fireEvent.click(screen.getByRole('button', { name: /Simpan Koreksi/i }));

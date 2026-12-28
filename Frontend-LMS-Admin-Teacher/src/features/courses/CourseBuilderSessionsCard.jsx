@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import {
   AlertCircle,
   ArrowDown,
@@ -39,6 +40,159 @@ function stripHtmlPreview(raw = '') {
   }
   return out.replaceAll(/\s+/g, ' ').trim().slice(0, 140);
 }
+
+function resolveBuilderCatBadgeClass(isPretest, isPosttest) {
+  if (isPretest) {
+    return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200';
+  }
+  if (isPosttest) {
+    return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200';
+  }
+  return 'border-[#cfd8e3] bg-[#e8eef5] text-[#173e67] dark:border-[#2c5282]/50 dark:bg-[#2c5282]/20 dark:text-[#93c5fd]';
+}
+
+function resolveBuilderPreviewText(mat, attachedFile) {
+  if (mat.type === 'text') return stripHtmlPreview(mat.content);
+  if (mat.type === 'link') return mat.content;
+  if (attachedFile) return `File terlampir: ${attachedFile.name}`;
+  return mat.content || '';
+}
+
+function BuilderSessionHeaderControls({ sess, isPretest, isPosttest, isDraftSess, qCount, canDelete, onOpenEditSession, onToggleSessionStatus, onOpenQuizModal, onOpenMaterialModal, onRemoveSession }) {
+  if (isPretest) {
+    return (
+      <>
+        <Button type="button" size="sm" variant="outline" icon={<Pencil className="size-3.5" />} title="Edit judul atau kategori sesi" aria-label={`Edit sesi ${sess.title}`} onClick={() => onOpenEditSession(sess)} className="!w-8 !px-0" />
+        <Button type="button" size="sm" variant="outline" onClick={() => onToggleSessionStatus(sess.key, isDraftSess ? 'active' : 'draft')}>{isDraftSess ? 'Aktifkan' : 'Jadikan Draft'}</Button>
+        <Button type="button" size="sm" variant="primary" icon={<HelpCircle className="size-3.5" />} onClick={() => onOpenQuizModal(sess.key)}>Kelola Soal Pretest ({qCount})</Button>
+        {canDelete && <Button type="button" size="sm" variant="danger" icon={<Trash2 className="size-3.5" />} title="Hapus sesi" aria-label={`Hapus sesi ${sess.title}`} onClick={() => onRemoveSession(sess.key)} className="!w-8 !px-0" />}
+      </>
+    );
+  }
+  if (isPosttest) {
+    return (
+      <>
+        <Button type="button" size="sm" variant="outline" icon={<Pencil className="size-3.5" />} title="Edit judul atau kategori sesi" aria-label={`Edit sesi ${sess.title}`} onClick={() => onOpenEditSession(sess)} className="!w-8 !px-0" />
+        <Button type="button" size="sm" variant="outline" onClick={() => onToggleSessionStatus(sess.key, isDraftSess ? 'active' : 'draft')}>{isDraftSess ? 'Aktifkan' : 'Jadikan Draft'}</Button>
+        <Button type="button" size="sm" variant="primary" icon={<ClipboardCheck className="size-3.5" />} onClick={() => onOpenQuizModal(sess.key)}>Kelola Soal Post Test ({qCount})</Button>
+        {canDelete && <Button type="button" size="sm" variant="danger" icon={<Trash2 className="size-3.5" />} title="Hapus sesi" aria-label={`Hapus sesi ${sess.title}`} onClick={() => onRemoveSession(sess.key)} className="!w-8 !px-0" />}
+      </>
+    );
+  }
+  return (
+    <>
+      <Button type="button" size="sm" variant="outline" icon={<Pencil className="size-3.5" />} title="Edit judul atau kategori sesi" aria-label={`Edit sesi ${sess.title}`} onClick={() => onOpenEditSession(sess)} className="!w-8 !px-0" />
+      <Button type="button" size="sm" variant="outline" onClick={() => onToggleSessionStatus(sess.key, isDraftSess ? 'active' : 'draft')}>{isDraftSess ? 'Aktifkan' : 'Jadikan Draft'}</Button>
+      <Button type="button" size="sm" variant="outline" icon={<ClipboardCheck className="size-3.5" />} onClick={() => onOpenQuizModal(sess.key)}>{qCount > 0 ? `Quiz Modul (${qCount})` : '+ Quiz Modul'}</Button>
+      <Button type="button" size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={() => onOpenMaterialModal(sess.key, null)}>Tambah Konten</Button>
+      {canDelete && <Button type="button" size="sm" variant="danger" icon={<Trash2 className="size-3.5" />} title="Hapus sesi" aria-label={`Hapus sesi ${sess.title}`} onClick={() => onRemoveSession(sess.key)} className="!w-8 !px-0" />}
+    </>
+  );
+}
+
+BuilderSessionHeaderControls.propTypes = {
+  sess: PropTypes.object.isRequired,
+  isPretest: PropTypes.bool,
+  isPosttest: PropTypes.bool,
+  isDraftSess: PropTypes.bool,
+  qCount: PropTypes.number.isRequired,
+  canDelete: PropTypes.bool,
+  onOpenEditSession: PropTypes.func.isRequired,
+  onToggleSessionStatus: PropTypes.func.isRequired,
+  onOpenQuizModal: PropTypes.func.isRequired,
+  onOpenMaterialModal: PropTypes.func.isRequired,
+  onRemoveSession: PropTypes.func.isRequired,
+};
+
+function BuilderSessionBody({ sess, sIdx, courseTitle, isEvalSession, catMeta, isDraftSess, qCount, kkm, mats, materialFiles, onOpenQuizModal, onOpenMaterialModal, onRemoveMaterial, onMoveMaterial }) {
+  if (isEvalSession) {
+    const draftStateText = isDraftSess ? 'draft' : 'aktif';
+    const evalSummaryText = qCount > 0
+      ? `${catMeta.label} ${draftStateText} dengan ${qCount} soal (KKM ${kkm}).`
+      : `Belum ada soal ${catMeta.label}. Klik "Kelola Soal ${catMeta.label}" di atas untuk menambahkan soal atau import Excel.`;
+    return (
+      <SessionTreeBranch centered>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline/55 bg-surface-lowest px-4 py-3.5 text-sm shadow-2xs dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
+          <p className="text-xs text-muted">{evalSummaryText}</p>
+          <Button type="button" size="xs" variant="outline" onClick={() => onOpenQuizModal(sess.key)}>
+            {qCount > 0 ? 'Lihat / Edit Soal' : 'Atur Soal'}
+          </Button>
+        </div>
+      </SessionTreeBranch>
+    );
+  }
+  if (!mats.length) {
+    return (
+      <SessionTreeBranch centered>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-outline/60 bg-surface-lowest px-4 py-3.5 text-xs text-muted dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
+          <p>
+            Belum ada konten materi pada sesi ini. Klik <strong>Tambah Konten</strong> untuk menambahkan teks, video, atau dokumen.
+          </p>
+          <Button type="button" size="xs" variant="outline" icon={<Plus className="size-3.5" />} onClick={() => onOpenMaterialModal(sess.key, null)}>
+            Tambah Konten
+          </Button>
+        </div>
+      </SessionTreeBranch>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      {mats.map((mat, mIdx) => {
+        const attachedFile = materialFiles[mat.key] || null;
+        const previewText = resolveBuilderPreviewText(mat, attachedFile);
+        const IconComp = TYPE_ICON[mat.type] || FileText;
+        const minRead = Number(mat.minReadMinutes ?? 1);
+        const timerText = minRead > 0 ? `${minRead} menit baca` : 'Tanpa timer';
+
+        return (
+          <SessionTreeBranch key={mat.key} hasNext={mIdx < mats.length - 1}>
+            <div className="flex flex-col gap-3 rounded-xl border border-outline/55 bg-surface-lowest px-4 py-3.5 shadow-2xs transition hover:border-primary/35 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#1a1a1a] dark:hover:border-red-900/60">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                {mats.length > 1 && (
+                  <div className="flex flex-col items-center gap-0.5 pt-0.5 text-muted">
+                    <button type="button" disabled={mIdx <= 0} onClick={() => onMoveMaterial(sess.key, mIdx, -1)} title="Naikkan urutan materi" aria-label={`Naikkan urutan ${mat.title}`} className="grid size-6 cursor-pointer place-items-center rounded hover:bg-surface-container disabled:opacity-30"><ArrowUp className="size-3.5" /></button>
+                    <button type="button" disabled={mIdx >= mats.length - 1} onClick={() => onMoveMaterial(sess.key, mIdx, 1)} title="Turunkan urutan materi" aria-label={`Turunkan urutan ${mat.title}`} className="grid size-6 cursor-pointer place-items-center rounded hover:bg-surface-container disabled:opacity-30"><ArrowDown className="size-3.5" /></button>
+                  </div>
+                )}
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-outline/40 bg-surface-low text-secondary dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#dedede]"><IconComp className="size-5" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-medium text-muted">{courseTitle || 'Course Baru'} &rsaquo; Sesi {sIdx + 1}: {sess.title} &rsaquo; Materi {mIdx + 1}</p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                    <h4 className="text-sm font-bold text-on-surface">{mat.title}</h4>
+                    <span className="rounded-md bg-surface-low px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase text-on-surface-variant ring-1 ring-outline/50 dark:bg-[#242424] dark:text-[#b8b8b8]">{mat.type}</span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"><Clock className="size-3" />{timerText}</span>
+                  </div>
+                  {previewText && <p className="mt-1 truncate text-xs text-muted">{previewText}</p>}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center justify-end gap-1.5">
+                <Button type="button" size="sm" variant="info" icon={<Eye className="size-3.5" />} title="Lihat / Edit detail materi" onClick={() => onOpenMaterialModal(sess.key, mat)}>Detail</Button>
+                <Button type="button" size="sm" variant="danger" icon={<Trash2 className="size-3.5" />} title="Hapus materi" aria-label={`Hapus materi ${mat.title}`} onClick={() => onRemoveMaterial(sess.key, mat.key)} className="!w-8 !px-0" />
+              </div>
+            </div>
+          </SessionTreeBranch>
+        );
+      })}
+    </div>
+  );
+}
+
+BuilderSessionBody.propTypes = {
+  sess: PropTypes.object.isRequired,
+  sIdx: PropTypes.number.isRequired,
+  courseTitle: PropTypes.string,
+  isEvalSession: PropTypes.bool,
+  catMeta: PropTypes.object.isRequired,
+  isDraftSess: PropTypes.bool,
+  qCount: PropTypes.number.isRequired,
+  kkm: PropTypes.number.isRequired,
+  mats: PropTypes.array.isRequired,
+  materialFiles: PropTypes.object.isRequired,
+  onOpenQuizModal: PropTypes.func.isRequired,
+  onOpenMaterialModal: PropTypes.func.isRequired,
+  onRemoveMaterial: PropTypes.func.isRequired,
+  onMoveMaterial: PropTypes.func.isRequired,
+};
 
 // Collapsible course-builder session list with |__> tree connectors matching Course Detail UI.
 export default function CourseBuilderSessionsCard({
@@ -181,18 +335,15 @@ export default function CourseBuilderSessionsCard({
             const mats = sess.materials || [];
             const isExpanded = !collapsedKeys.has(sess.key);
             const panelId = `create-session-panel-${sess.key}`;
-            const catBadgeClass = isPretest
-              ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
-              : isPosttest
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
-                : 'border-[#cfd8e3] bg-[#e8eef5] text-[#173e67] dark:border-[#2c5282]/50 dark:bg-[#2c5282]/20 dark:text-[#93c5fd]';
+            const catBadgeClass = resolveBuilderCatBadgeClass(isPretest, isPosttest);
+            const quizSuffix = qCount > 0 ? ` · ${qCount} soal Quiz Modul` : '';
+            const sessionSubLabel = sCat === 'modul' ? `${mats.length} konten materi${quizSuffix}` : `${qCount} soal ${catMeta.label}`;
 
             return (
               <article
                 key={sess.key}
                 className="overflow-hidden rounded-xl border border-outline bg-white shadow-xs transition-colors hover:border-outline/90 dark:border-[#2e2e2e] dark:bg-[#1a1a1a] dark:hover:border-[#3f3f3f]"
               >
-                {/* Clickable header + action bar matching SessionSection */}
                 <div
                   className={`flex flex-col gap-3 px-4 py-3.5 transition-colors sm:px-5 sm:py-4 lg:flex-row lg:items-center lg:justify-between ${
                     isExpanded
@@ -228,18 +379,10 @@ export default function CourseBuilderSessionsCard({
                               : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200'
                           }`}
                         >
-                          {isDraftSess ? (
-                            <EyeOff className="size-3.5" aria-hidden="true" />
-                          ) : (
-                            <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                          )}
+                          {isDraftSess ? <EyeOff className="size-3.5" aria-hidden="true" /> : <CheckCircle2 className="size-3.5" aria-hidden="true" />}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-muted">
-                        {sCat === 'modul'
-                          ? `${mats.length} konten materi${qCount > 0 ? ` · ${qCount} soal Quiz Modul` : ''}`
-                          : `${qCount} soal ${catMeta.label}`}
-                      </p>
+                      <p className="mt-0.5 text-xs text-muted">{sessionSubLabel}</p>
                     </div>
                     <span
                       aria-hidden="true"
@@ -250,81 +393,19 @@ export default function CourseBuilderSessionsCard({
                   </button>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5 lg:pl-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      icon={<Pencil className="size-3.5" />}
-                      title="Edit judul atau kategori sesi"
-                      aria-label={`Edit sesi ${sess.title}`}
-                      onClick={() => onOpenEditSession(sess)}
-                      className="!w-8 !px-0"
+                    <BuilderSessionHeaderControls
+                      sess={sess}
+                      isPretest={isPretest}
+                      isPosttest={isPosttest}
+                      isDraftSess={isDraftSess}
+                      qCount={qCount}
+                      canDelete={sessions.length > 1}
+                      onOpenEditSession={onOpenEditSession}
+                      onToggleSessionStatus={onToggleSessionStatus}
+                      onOpenQuizModal={onOpenQuizModal}
+                      onOpenMaterialModal={onOpenMaterialModal}
+                      onRemoveSession={onRemoveSession}
                     />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => onToggleSessionStatus(sess.key, isDraftSess ? 'active' : 'draft')}
-                    >
-                      {isDraftSess ? 'Aktifkan' : 'Jadikan Draft'}
-                    </Button>
-
-                    {isPretest ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="primary"
-                        icon={<HelpCircle className="size-3.5" />}
-                        onClick={() => onOpenQuizModal(sess.key)}
-                      >
-                        Kelola Soal Pretest ({qCount})
-                      </Button>
-                    ) : isPosttest ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="primary"
-                        icon={<ClipboardCheck className="size-3.5" />}
-                        onClick={() => onOpenQuizModal(sess.key)}
-                      >
-                        Kelola Soal Post Test ({qCount})
-                      </Button>
-                    ) : (
-                      <>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          icon={<ClipboardCheck className="size-3.5" />}
-                          onClick={() => onOpenQuizModal(sess.key)}
-                        >
-                          {qCount > 0 ? `Quiz Modul (${qCount})` : '+ Quiz Modul'}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="primary"
-                          icon={<Plus className="size-3.5" />}
-                          onClick={() => onOpenMaterialModal(sess.key, null)}
-                        >
-                          Tambah Konten
-                        </Button>
-                      </>
-                    )}
-
-                    {sessions.length > 1 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="danger"
-                        icon={<Trash2 className="size-3.5" />}
-                        title="Hapus sesi"
-                        aria-label={`Hapus sesi ${sess.title}`}
-                        onClick={() => onRemoveSession(sess.key)}
-                        className="!w-8 !px-0"
-                      />
-                    )}
-
                     <button
                       type="button"
                       data-dls-action-ignore="true"
@@ -340,142 +421,27 @@ export default function CourseBuilderSessionsCard({
                   </div>
                 </div>
 
-                {/* Collapsible Session Body with |__> tree connector hierarchy */}
                 {isExpanded && (
                   <div
                     id={panelId}
                     className="bg-surface-low/30 px-4 pb-4 pt-3 sm:px-5 sm:pb-5 sm:pt-4 dark:bg-[#141414]/40"
                   >
-                    {isEvalSession ? (
-                      <SessionTreeBranch centered>
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline/55 bg-surface-lowest px-4 py-3.5 text-sm shadow-2xs dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
-                          <p className="text-xs text-muted">
-                            {qCount > 0
-                              ? `${catMeta.label} ${isDraftSess ? 'draft' : 'aktif'} dengan ${qCount} soal (KKM ${kkm}).`
-                              : `Belum ada soal ${catMeta.label}. Klik "Kelola Soal ${catMeta.label}" di atas untuk menambahkan soal atau import Excel.`}
-                          </p>
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="outline"
-                            onClick={() => onOpenQuizModal(sess.key)}
-                          >
-                            {qCount > 0 ? 'Lihat / Edit Soal' : 'Atur Soal'}
-                          </Button>
-                        </div>
-                      </SessionTreeBranch>
-                    ) : mats.length > 0 ? (
-                      <div className="flex flex-col gap-3">
-                        {mats.map((mat, mIdx) => {
-                          const attachedFile = materialFiles[mat.key] || null;
-                          const previewText =
-                            mat.type === 'text'
-                              ? stripHtmlPreview(mat.content)
-                              : mat.type === 'link'
-                                ? mat.content
-                                : attachedFile
-                                  ? `File terlampir: ${attachedFile.name}`
-                                  : mat.content || '';
-                          const IconComp = TYPE_ICON[mat.type] || FileText;
-
-                          return (
-                            <SessionTreeBranch key={mat.key} hasNext={mIdx < mats.length - 1}>
-                              <div className="flex flex-col gap-3 rounded-xl border border-outline/55 bg-surface-lowest px-4 py-3.5 shadow-2xs transition hover:border-primary/35 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#1a1a1a] dark:hover:border-red-900/60">
-                                <div className="flex min-w-0 flex-1 items-start gap-3">
-                                  {mats.length > 1 && (
-                                    <div className="flex flex-col items-center gap-0.5 pt-0.5 text-muted">
-                                      <button
-                                        type="button"
-                                        disabled={mIdx <= 0}
-                                        onClick={() => onMoveMaterial(sess.key, mIdx, -1)}
-                                        title="Naikkan urutan materi"
-                                        aria-label={`Naikkan urutan ${mat.title}`}
-                                        className="grid size-6 cursor-pointer place-items-center rounded hover:bg-surface-container disabled:opacity-30"
-                                      >
-                                        <ArrowUp className="size-3.5" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        disabled={mIdx >= mats.length - 1}
-                                        onClick={() => onMoveMaterial(sess.key, mIdx, 1)}
-                                        title="Turunkan urutan materi"
-                                        aria-label={`Turunkan urutan ${mat.title}`}
-                                        className="grid size-6 cursor-pointer place-items-center rounded hover:bg-surface-container disabled:opacity-30"
-                                      >
-                                        <ArrowDown className="size-3.5" />
-                                      </button>
-                                    </div>
-                                  )}
-                                  <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-outline/40 bg-surface-low text-secondary dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#dedede]">
-                                    <IconComp className="size-5" />
-                                  </span>
-                                  <div className="min-w-0 flex-1">
-                                    <p className="text-[11px] font-medium text-muted">
-                                      {courseTitle || 'Course Baru'} &rsaquo; Sesi {sIdx + 1}: {sess.title} &rsaquo; Materi {mIdx + 1}
-                                    </p>
-                                    <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                                      <h4 className="text-sm font-bold text-on-surface">{mat.title}</h4>
-                                      <span className="rounded-md bg-surface-low px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase text-on-surface-variant ring-1 ring-outline/50 dark:bg-[#242424] dark:text-[#b8b8b8]">
-                                        {mat.type}
-                                      </span>
-                                      <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
-                                        <Clock className="size-3" />
-                                        {Number(mat.minReadMinutes ?? 1) > 0
-                                          ? `${Number(mat.minReadMinutes ?? 1)} menit baca`
-                                          : 'Tanpa timer'}
-                                      </span>
-                                    </div>
-                                    {previewText && (
-                                      <p className="mt-1 truncate text-xs text-muted">{previewText}</p>
-                                    )}
-                                  </div>
-                                </div>
-
-                                <div className="flex shrink-0 items-center justify-end gap-1.5">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="info"
-                                    icon={<Eye className="size-3.5" />}
-                                    title="Lihat / Edit detail materi"
-                                    onClick={() => onOpenMaterialModal(sess.key, mat)}
-                                  >
-                                    Detail
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="danger"
-                                    icon={<Trash2 className="size-3.5" />}
-                                    title="Hapus materi"
-                                    aria-label={`Hapus materi ${mat.title}`}
-                                    onClick={() => onRemoveMaterial(sess.key, mat.key)}
-                                    className="!w-8 !px-0"
-                                  />
-                                </div>
-                              </div>
-                            </SessionTreeBranch>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <SessionTreeBranch centered>
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-outline/60 bg-surface-lowest px-4 py-3.5 text-xs text-muted dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
-                          <p>
-                            Belum ada konten materi pada sesi ini. Klik <strong>Tambah Konten</strong> untuk menambahkan teks, video, atau dokumen.
-                          </p>
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="outline"
-                            icon={<Plus className="size-3.5" />}
-                            onClick={() => onOpenMaterialModal(sess.key, null)}
-                          >
-                            Tambah Konten
-                          </Button>
-                        </div>
-                      </SessionTreeBranch>
-                    )}
+                    <BuilderSessionBody
+                      sess={sess}
+                      sIdx={sIdx}
+                      courseTitle={courseTitle}
+                      isEvalSession={isEvalSession}
+                      catMeta={catMeta}
+                      isDraftSess={isDraftSess}
+                      qCount={qCount}
+                      kkm={kkm}
+                      mats={mats}
+                      materialFiles={materialFiles}
+                      onOpenQuizModal={onOpenQuizModal}
+                      onOpenMaterialModal={onOpenMaterialModal}
+                      onRemoveMaterial={onRemoveMaterial}
+                      onMoveMaterial={onMoveMaterial}
+                    />
                   </div>
                 )}
               </article>
@@ -486,4 +452,22 @@ export default function CourseBuilderSessionsCard({
     </Card>
   );
 }
+
+CourseBuilderSessionsCard.propTypes = {
+  courseTitle: PropTypes.string,
+  sessions: PropTypes.array.isRequired,
+  filledMaterialCount: PropTypes.number.isRequired,
+  contentCompleteness: PropTypes.object.isRequired,
+  sessionCategories: PropTypes.array.isRequired,
+  materialFiles: PropTypes.object.isRequired,
+  normalizeQuizQuestions: PropTypes.func.isRequired,
+  onOpenAddSession: PropTypes.func.isRequired,
+  onOpenEditSession: PropTypes.func.isRequired,
+  onToggleSessionStatus: PropTypes.func.isRequired,
+  onRemoveSession: PropTypes.func.isRequired,
+  onOpenQuizModal: PropTypes.func.isRequired,
+  onOpenMaterialModal: PropTypes.func.isRequired,
+  onRemoveMaterial: PropTypes.func.isRequired,
+  onMoveMaterial: PropTypes.func.isRequired,
+};
 

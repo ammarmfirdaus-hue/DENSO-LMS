@@ -10,10 +10,11 @@ const { snapshotEmployeeBeforeDelete } = require('../services/account-delete');
 const { deleteAccountAvatar } = require('../services/avatar');
 
 const router = express.Router();
+const REVIEWERS_MANAGE_PERM = 'reviewers.manage';
 router.use(authenticate);
 
 // GET /api/v1/reviewers - lists reviewer accounts with total and pending review counts.
-router.get('/', requirePermission('reviewers.view', 'reviewers.manage'), async (req, res, next) => {
+router.get('/', requirePermission('reviewers.view', REVIEWERS_MANAGE_PERM), async (req, res, next) => {
   try {
     const result = await pool.request().query(`
       SELECT 
@@ -47,7 +48,7 @@ router.get('/', requirePermission('reviewers.view', 'reviewers.manage'), async (
 });
 
 // POST /api/v1/reviewers - registers a new reviewer account (Admin only).
-router.post('/', requirePermission('reviewers.manage'), async (req, res, next) => {
+router.post('/', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res, next) => {
   const parsed = reviewerSchema.safeParse(req.body);
   if (!parsed.success) {
     const message = parsed.error.issues?.[0]?.message || 'Data akun reviewer tidak valid.';
@@ -97,7 +98,7 @@ router.post('/', requirePermission('reviewers.manage'), async (req, res, next) =
 });
 
 // PUT /api/v1/reviewers/:npk - updates reviewer profile/status/password; deactivating requires transferring pending tasks.
-router.put('/:npk', requirePermission('reviewers.manage'), async (req, res, next) => {
+router.put('/:npk', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res, next) => {
   const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
   if (!npk.success) {
     return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
@@ -186,7 +187,7 @@ router.put('/:npk', requirePermission('reviewers.manage'), async (req, res, next
 });
 
 // POST /api/v1/reviewers/:npk/transfer-review-tasks - moves active reviews to another reviewer and revokes old links.
-router.post('/:npk/transfer-review-tasks', requirePermission('reviewers.manage'), async (req, res, next) => {
+router.post('/:npk/transfer-review-tasks', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res, next) => {
   const sourceNpk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
   const body = z.object({ targetReviewerNpk: z.string().trim().min(1).max(50) }).safeParse(req.body);
   if (!sourceNpk.success || !body.success) {
@@ -209,7 +210,7 @@ router.post('/:npk/transfer-review-tasks', requirePermission('reviewers.manage')
 });
 
 // Permanently removes the reviewer account while preserving all historical review links, submissions, and activity trails.
-router.delete('/:npk', requirePermission('reviewers.manage'), async (req, res, next) => {
+router.delete('/:npk', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res, next) => {
   const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
   if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
   const targetReviewerNpk = (req.body?.targetReviewerNpk || req.query?.targetReviewerNpk || '').toString().trim();

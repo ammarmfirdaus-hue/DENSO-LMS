@@ -47,66 +47,82 @@
     return tokenPromise;
   };
 
+  function resolveRetryLimit(safeRead, retries) {
+    if (Number.isInteger(retries)) return Math.max(0, retries);
+    return safeRead ? 2 : 0;
+  }
+
+  async function applyCrossOriginAuth(input, requestOptions) {
+    if (!isCrossOriginApiUrl(input)) return;
+    const headers = new Headers(requestOptions.headers || {});
+    if (!headers.has('Authorization')) {
+      const token = await window.dlsGetCrossOriginToken();
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+    }
+    requestOptions.headers = headers;
+  }
+
+  function buildFetchError(error, timedOut) {
+    if (timedOut || error?.name === 'AbortError') {
+      return new Error('Server LMS tidak merespons. Periksa koneksi lalu coba kembali.', { cause: error });
+    }
+    if (error instanceof TypeError) {
+      return new Error('Koneksi ke server LMS terputus. Periksa koneksi internet atau muat ulang halaman.', { cause: error });
+    }
+    return error;
+  }
+
+  async function runAttempt(input, requestOptions, timeoutMs, safeRead, attempt, retryLimit) {
+    const controller = new AbortController();
+    const externalSignal = requestOptions.signal;
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    const forwardAbort = () => controller.abort(externalSignal.reason);
+    if (externalSignal?.aborted) forwardAbort();
+    else externalSignal?.addEventListener('abort', forwardAbort, { once: true });
+
+    try {
+      const response = await fetch(input, { ...requestOptions, signal: controller.signal });
+      if (safeRead && attempt < retryLimit && [502, 503, 504].includes(response.status)) {
+        response.body?.cancel().catch(() => {});
+        await wait(250 * (attempt + 1));
+        return { retry: true };
+      }
+      return { retry: false, response };
+    } catch (error) {
+      if (externalSignal?.aborted) throw error;
+      if (safeRead && error instanceof TypeError && attempt < retryLimit) {
+        await wait(250 * (attempt + 1));
+        return { retry: true, error };
+      }
+      throw buildFetchError(error, timedOut);
+    } finally {
+      window.clearTimeout(timeout);
+      externalSignal?.removeEventListener('abort', forwardAbort);
+    }
+  }
+
   // Retry transient failures for safe reads only. POST/PATCH/DELETE requests
   // are never replayed, because the server may already have completed them.
   window.dlsFetch = async function dlsFetch(input, options = {}) {
     const { timeoutMs = 20000, retries, ...requestOptions } = options;
     const method = String(requestOptions.method || 'GET').toUpperCase();
     const safeRead = method === 'GET' || method === 'HEAD';
-    const retryLimit = Number.isInteger(retries) ? Math.max(0, retries) : (safeRead ? 2 : 0);
+    const retryLimit = resolveRetryLimit(safeRead, retries);
+    const maxAttempts = safeRead ? retryLimit : 0;
     let lastError;
 
     // Attach Bearer token in-memory when Student Portal calls cross-origin Backend API
     // (e.g. dimaserlan.my.id -> trycloudflare.com where cookies are not shared across domains).
-    if (isCrossOriginApiUrl(input)) {
-      const headers = new Headers(requestOptions.headers || {});
-      if (!headers.has('Authorization')) {
-        const token = await window.dlsGetCrossOriginToken();
-        if (token) headers.set('Authorization', `Bearer ${token}`);
-      }
-      requestOptions.headers = headers;
-    }
+    await applyCrossOriginAuth(input, requestOptions);
 
-    for (let attempt = 0; attempt <= (safeRead ? retryLimit : 0); attempt += 1) {
-      const controller = new AbortController();
-      const externalSignal = requestOptions.signal;
-      let timedOut = false;
-      const timeout = window.setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, timeoutMs);
-      const forwardAbort = () => controller.abort(externalSignal.reason);
-      if (externalSignal?.aborted) forwardAbort();
-      else externalSignal?.addEventListener('abort', forwardAbort, { once: true });
-
-      try {
-        const response = await fetch(input, { ...requestOptions, signal: controller.signal });
-        if (safeRead && attempt < retryLimit && [502, 503, 504].includes(response.status)) {
-          response.body?.cancel().catch(() => {});
-          await wait(250 * (attempt + 1));
-          continue;
-        }
-        return response;
-      } catch (error) {
-        if (externalSignal?.aborted) throw error;
-        lastError = error;
-        const retryable = error instanceof TypeError;
-        if (safeRead && retryable && attempt < retryLimit) {
-          await wait(250 * (attempt + 1));
-          continue;
-        }
-
-        if (timedOut || error?.name === 'AbortError') {
-          throw new Error('Server LMS tidak merespons. Periksa koneksi lalu coba kembali.', { cause: error });
-        }
-        if (error instanceof TypeError) {
-          throw new Error('Koneksi ke server LMS terputus. Periksa koneksi internet atau muat ulang halaman.', { cause: error });
-        }
-        throw error;
-      } finally {
-        window.clearTimeout(timeout);
-        externalSignal?.removeEventListener('abort', forwardAbort);
-      }
+    for (let attempt = 0; attempt <= maxAttempts; attempt += 1) {
+      const outcome = await runAttempt(input, requestOptions, timeoutMs, safeRead, attempt, retryLimit);
+      if (!outcome.retry) return outcome.response;
+      if (outcome.error) lastError = outcome.error;
     }
 
     throw new Error('Koneksi ke server LMS terputus. Periksa koneksi internet atau muat ulang halaman.', { cause: lastError });

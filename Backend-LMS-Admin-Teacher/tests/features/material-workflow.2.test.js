@@ -75,6 +75,54 @@ test('material-workflow submission, review, and edge cases', async () => {
     }
   };
 
+  function resolveSubmissionSql(q) {
+    if (q.includes('UPDATE ms') && q.includes("SET ms.status = 'rejected'")) {
+      if (!reviewItemExists || submissionStatus !== 'pending_admin') return { recordset: [{ affected: 0 }] };
+      submissionStatus = 'rejected';
+      return { recordset: [{ affected: 1 }] };
+    }
+    if (q.includes('INSERT INTO dbo.material_submissions')) {
+      return { recordset: [{ submission_id: 12, title: 'Bacaan 1', material_type: 'text', min_read_minutes: 2, status: 'pending_admin' }] };
+    }
+    if (q.includes('FROM dbo.material_submissions ms') && !q.includes('WHERE ms.submission_id=@id') && !q.includes('WHERE ms.submission_id = @id') && !q.includes('WHERE ms.reviewer_npk')) {
+      return { recordset: [{ submission_id: 12, title: 'Bacaan 1', material_type: 'text', status: submissionStatus, course_id: 1 }] };
+    }
+    if (q.includes('WHERE ms.submission_id=@id') && q.includes('SELECT TOP 1')) {
+      return { recordset: [{ submission_id: 12, title: 'Bacaan 1', file_path: null, status: submissionStatus }] };
+    }
+    if ((q.includes('WHERE ms.submission_id = @id') || q.includes('WHERE submission_id = @id')) && !q.includes('JOIN')) {
+      return {
+        recordset: reviewItemExists
+          ? [{ submission_id: 12, session_id: 1, title: 'Bacaan 1', material_type: 'text', content: 'abc', file_path: null, status: submissionStatus, submitted_by: '100001', published_material_id: null }]
+          : []
+      };
+    }
+    if (q.includes('UPDATE dbo.material_submissions') && q.includes('OUTPUT INSERTED.submission_id')) {
+      submissionStatus = 'pending_admin';
+      return { recordset: [{ submission_id: 12, title: 'Bacaan Update', material_type: 'text', status: 'pending_admin' }] };
+    }
+    return null;
+  }
+
+  function resolveCourseMaterialsSql(q) {
+    if (q.includes('WHERE ms.reviewer_npk=@npk') && q.includes('CASE WHEN')) {
+      return { recordset: [{ submission_id: 12, title: 'Bacaan 1', status: 'pending_review' }] };
+    }
+    if (q.includes('WHERE ms.submission_id=@id AND (ms.reviewer_npk=@npk')) {
+      return { recordset: reviewItemExists ? [{ submission_id: 12, title: 'Bacaan 1', file_path: null }] : [] };
+    }
+    if (q.includes('FROM dbo.course_materials m') && q.includes('ORDER BY')) {
+      return { recordset: [{ material_id: 88, title: 'Mat Final', file_path: null, submitted_by: '100001' }] };
+    }
+    if (q.includes('FROM dbo.course_materials m') && q.includes('WHERE m.material_id = @id')) {
+      return { recordset: publishedItemExists ? [{ material_id: 88, title: 'Mat Final', file_path: null, submitted_by: '100001' }] : [] };
+    }
+    if (q.includes('FROM dbo.course_materials m') && q.includes('WHERE m.material_id=@id')) {
+      return { recordset: [] };
+    }
+    return null;
+  }
+
   pool.request = () => ({
     input() { return this; },
     async query(q) {
@@ -83,31 +131,8 @@ test('material-workflow submission, review, and edge cases', async () => {
       }
       if (q.includes("WHERE role='teacher'")) return { recordset: [{ employee_npk: '300001', fullname: 'Raka' }] };
       if (q.includes('SELECT s.session_id FROM dbo.course_sessions s')) return { recordset: [{ session_id: 1 }] };
-      if (q.includes('UPDATE ms') && q.includes("SET ms.status = 'rejected'")) {
-        if (!reviewItemExists || submissionStatus !== 'pending_admin') return { recordset: [{ affected: 0 }] };
-        submissionStatus = 'rejected';
-        return { recordset: [{ affected: 1 }] };
-      }
-      if (q.includes('INSERT INTO dbo.material_submissions')) {
-        return { recordset: [{ submission_id: 12, title: 'Bacaan 1', material_type: 'text', min_read_minutes: 2, status: 'pending_admin' }] };
-      }
-      if (q.includes('FROM dbo.material_submissions ms') && !q.includes('WHERE ms.submission_id=@id') && !q.includes('WHERE ms.submission_id = @id') && !q.includes('WHERE ms.reviewer_npk')) {
-        return { recordset: [{ submission_id: 12, title: 'Bacaan 1', material_type: 'text', status: submissionStatus, course_id: 1 }] };
-      }
-      if (q.includes('WHERE ms.submission_id=@id') && q.includes('SELECT TOP 1')) {
-        return { recordset: [{ submission_id: 12, title: 'Bacaan 1', file_path: null, status: submissionStatus }] };
-      }
-      if ((q.includes('WHERE ms.submission_id = @id') || q.includes('WHERE submission_id = @id')) && !q.includes('JOIN')) {
-        return {
-          recordset: reviewItemExists
-            ? [{ submission_id: 12, session_id: 1, title: 'Bacaan 1', material_type: 'text', content: 'abc', file_path: null, status: submissionStatus, submitted_by: '100001', published_material_id: null }]
-            : []
-        };
-      }
-      if (q.includes('UPDATE dbo.material_submissions') && q.includes('OUTPUT INSERTED.submission_id')) {
-        submissionStatus = 'pending_admin';
-        return { recordset: [{ submission_id: 12, title: 'Bacaan Update', material_type: 'text', status: 'pending_admin' }] };
-      }
+      const subRes = resolveSubmissionSql(q);
+      if (subRes) return subRes;
       if (q.includes('SELECT @@ROWCOUNT AS affected')) return { recordset: [{ affected: reviewItemExists ? 1 : 0 }] };
       if (q.includes('OUTPUT INSERTED.reviewer_npk')) {
         return { recordset: reviewItemExists ? [{ reviewer_npk: '200001' }] : [] };
@@ -115,21 +140,8 @@ test('material-workflow submission, review, and edge cases', async () => {
       if (q.includes("WHERE employee_npk=@npk AND role='reviewer'")) {
         return { recordset: [{ employee_npk: '200001', fullname: 'Rev', role: 'reviewer', status: 'active' }] };
       }
-      if (q.includes('WHERE ms.reviewer_npk=@npk') && q.includes('CASE WHEN')) {
-        return { recordset: [{ submission_id: 12, title: 'Bacaan 1', status: 'pending_review' }] };
-      }
-      if (q.includes('WHERE ms.submission_id=@id AND (ms.reviewer_npk=@npk')) {
-        return { recordset: reviewItemExists ? [{ submission_id: 12, title: 'Bacaan 1', file_path: null }] : [] };
-      }
-      if (q.includes('FROM dbo.course_materials m') && q.includes('ORDER BY')) {
-        return { recordset: [{ material_id: 88, title: 'Mat Final', file_path: null, submitted_by: '100001' }] };
-      }
-      if (q.includes('FROM dbo.course_materials m') && q.includes('WHERE m.material_id = @id')) {
-        return { recordset: publishedItemExists ? [{ material_id: 88, title: 'Mat Final', file_path: null, submitted_by: '100001' }] : [] };
-      }
-      if (q.includes('FROM dbo.course_materials m') && q.includes('WHERE m.material_id=@id')) {
-        return { recordset: [] };
-      }
+      const matRes = resolveCourseMaterialsSql(q);
+      if (matRes) return matRes;
       return { recordset: [] };
     }
   });
@@ -143,7 +155,7 @@ test('material-workflow submission, review, and edge cases', async () => {
         method: 'POST', headers, body: JSON.stringify({ title: 'Teks', type: 'text', content: '' })
       })).status, 400);
       assert.equal((await fetch(`${baseUrl}/sessions/1/submissions`, {
-        method: 'POST', headers, body: JSON.stringify({ title: 'Link', type: 'link', content: 'http://bad.com' })
+        method: 'POST', headers, body: JSON.stringify({ title: 'Link', type: 'link', content: 'http://localhost/bad' })
       })).status, 400);
       assert.equal((await fetch(`${baseUrl}/sessions/1/submissions`, {
         method: 'POST', headers, body: JSON.stringify({ title: 'Vid', type: 'video', content: 'https://evil.com/v' })

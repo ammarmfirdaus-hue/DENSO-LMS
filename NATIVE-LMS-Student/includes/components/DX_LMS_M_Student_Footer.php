@@ -3,24 +3,20 @@
 /**
  * Footer Resmi Student Portal — Menyamai struktur Footer Admin DENSO
  * (PT DENSO MANUFACTURING INDONESIA + Navigasi + Bantuan + Live Chat + Peta Lokasi).
-
- * @var string $base_path
  */
-$footer_base_path = (string) ($base_path ?? '');
-$current_year = date('Y');
-?>
-<footer id="dlsStudentFooter"
-        class="mt-24 sm:mt-32 lg:mt-40 w-full rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 sm:p-6 transition-colors"
-        style="margin-top: clamp(5rem, 10vw, 9rem);"
-        role="contentinfo">
-    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.85fr_0.95fr_1.45fr] items-start">
 
-        <!-- Kolom 1: Identitas DENSO -->
+// Renders the DENSO corporate identity and helpdesk contact column.
+function dlsRenderFooterBrandCol(string $footerBasePath): void
+{
+    $helpdeskBadgeCls = 'inline-flex items-center gap-1.5 rounded-lg border border-[#e2dfda] '
+        . 'dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] px-2.5 py-1 text-[11.5px] '
+        . 'font-medium text-[#25292e] dark:text-slate-200';
+    ?>
         <div class="space-y-3">
             <div class="flex items-center gap-2.5">
-                <img src="<?= htmlspecialchars($footer_base_path . 'assets/img/icon/denso-vector-logo.png', ENT_QUOTES, 'UTF-8') ?>"
+                <img src="<?= htmlspecialchars($footerBasePath . 'assets/img/icon/denso-vector-logo.png', ENT_QUOTES, 'UTF-8') ?>"
                      alt="Logo DENSO" width="32" height="32" class="size-8 shrink-0 object-contain dark:hidden">
-                <img src="<?= htmlspecialchars($footer_base_path . 'assets/img/icon/denso-vector-logo-dark.png', ENT_QUOTES, 'UTF-8') ?>"
+                <img src="<?= htmlspecialchars($footerBasePath . 'assets/img/icon/denso-vector-logo-dark.png', ENT_QUOTES, 'UTF-8') ?>"
                      alt="Logo DENSO" width="32" height="32" class="hidden size-8 shrink-0 object-contain dark:block">
                 <div>
                     <span class="block text-[14px] font-bold leading-tight text-[#25292e] dark:text-white">DENSO Learning Management</span>
@@ -33,7 +29,7 @@ $current_year = date('Y');
             </p>
 
             <div class="space-y-2 pt-0.5">
-                <div class="inline-flex items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] px-2.5 py-1 text-[11.5px] font-medium text-[#25292e] dark:text-slate-200">
+                <div class="<?= $helpdeskBadgeCls ?>">
                     <span class="material-symbols-outlined text-[15px] text-[#d71920]" aria-hidden="true">support_agent</span>
                     <span>Helpdesk: 07:30 – 16:30 WIB</span>
                 </div>
@@ -49,8 +45,15 @@ $current_year = date('Y');
                 </div>
             </div>
         </div>
+    <?php
+}
 
-        <!-- Kolom 2: Navigasi -->
+// Renders the Navigation and Help link columns of the footer.
+function dlsRenderFooterLinksCols(): void
+{
+    $liveChatClick = "if(window.openStudentSupportChat){window.openStudentSupportChat();}"
+        . "else{var b=document.getElementById('dlsSupportToggleBtn');if(b)b.click();}";
+    ?>
         <div>
             <h2 class="mb-3 text-[11px] font-bold uppercase tracking-[0.06em] text-[#25292e] dark:text-slate-100">Navigasi</h2>
             <ul class="m-0 flex list-none flex-col gap-2 p-0 text-[12.5px] text-[#666d75] dark:text-slate-400">
@@ -81,7 +84,6 @@ $current_year = date('Y');
             </ul>
         </div>
 
-        <!-- Kolom 3: Bantuan -->
         <div>
             <h2 class="mb-3 text-[11px] font-bold uppercase tracking-[0.06em] text-[#25292e] dark:text-slate-100">Bantuan</h2>
             <ul class="m-0 flex list-none flex-col gap-2 p-0 text-[12.5px] text-[#666d75] dark:text-slate-400">
@@ -94,7 +96,7 @@ $current_year = date('Y');
                 <li>
                     <button type="button"
                             data-open-support-chat="true"
-                            onclick="if(window.openStudentSupportChat){window.openStudentSupportChat();}else{var b=document.getElementById('dlsSupportToggleBtn');if(b)b.click();}"
+                            onclick="<?= htmlspecialchars($liveChatClick, ENT_QUOTES, 'UTF-8') ?>"
                             class="inline-flex cursor-pointer items-center gap-2 bg-transparent p-0 text-left text-[12.5px] text-[#666d75] dark:text-slate-400 transition hover:text-[#d71920]">
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chat</span>
                         <span>Live Chat Help</span>
@@ -114,8 +116,21 @@ $current_year = date('Y');
                 </li>
             </ul>
         </div>
+    <?php
+}
 
-        <!-- Kolom 4: Lokasi Anda Saat Ini -->
+// Renders the interactive geolocation map column and map controls script.
+function dlsRenderFooterLocationCol(): void
+{
+    $mapWrapCls = 'relative overflow-hidden rounded-lg border border-[#e2dfda] '
+        . 'dark:border-[#2e2e2e] bg-[#e8eef5] dark:bg-[#242424]';
+    $mapPlaceholderCls = 'flex h-full w-full flex-col items-center justify-center gap-2 p-4 '
+        . 'text-center bg-gradient-to-br from-[#eef3f8] to-[#dfe7f0] '
+        . 'dark:from-[#1f242c] dark:to-[#171a20]';
+    $mapZoomCls = 'inline-flex size-6 cursor-pointer items-center justify-center rounded-md border '
+        . 'border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] text-[13px] font-bold '
+        . 'text-[#25292e] dark:text-slate-200 hover:bg-[#fff1f2] hover:text-[#d71920]';
+    ?>
         <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] p-3">
             <div class="mb-2 flex items-center justify-between gap-2">
                 <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#25292e] dark:text-slate-100">
@@ -131,8 +146,8 @@ $current_year = date('Y');
                 </button>
             </div>
 
-            <div id="dlsStudentMapWrap" class="relative overflow-hidden rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#e8eef5] dark:bg-[#242424]" style="height:176px;">
-                <div id="dlsStudentMapPlaceholder" class="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center bg-gradient-to-br from-[#eef3f8] to-[#dfe7f0] dark:from-[#1f242c] dark:to-[#171a20]">
+            <div id="dlsStudentMapWrap" class="<?= $mapWrapCls ?>" style="height:176px;">
+                <div id="dlsStudentMapPlaceholder" class="<?= $mapPlaceholderCls ?>">
                     <span class="material-symbols-outlined text-[28px] text-[#d71920]" aria-hidden="true">location_on</span>
                     <p class="text-[11.5px] font-semibold text-[#25292e] dark:text-slate-100">Jakarta, Indonesia (-6.2088, 106.8456)</p>
                     <div class="flex flex-wrap items-center justify-center gap-2">
@@ -156,27 +171,18 @@ $current_year = date('Y');
             <div class="mt-2 flex items-center justify-between gap-2">
                 <span id="dlsStudentMapStatus" class="truncate text-[10.5px] text-[#666d75] dark:text-slate-400">Lokasi default (Jakarta). Klik Lacak Saya.</span>
                 <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(1)" aria-label="Perbesar peta" class="inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] text-[13px] font-bold text-[#25292e] dark:text-slate-200 hover:bg-[#fff1f2] hover:text-[#d71920]">+</button>
-                    <button type="button" onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(-1)" aria-label="Perkecil peta" class="inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] text-[13px] font-bold text-[#25292e] dark:text-slate-200 hover:bg-[#fff1f2] hover:text-[#d71920]">−</button>
+                    <button type="button" onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(1)" aria-label="Perbesar peta" class="<?= $mapZoomCls ?>">+</button>
+                    <button type="button" onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(-1)" aria-label="Perkecil peta" class="<?= $mapZoomCls ?>">−</button>
                 </div>
             </div>
         </div>
-    </div>
+    <?php
+}
 
-    <!-- Baris Bawah Hak Cipta -->
-    <div class="mt-5 flex flex-col gap-2 border-t border-[#e2dfda] dark:border-[#2e2e2e] pt-4 text-[11.5px] text-[#666d75] dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-        <p class="m-0">&copy; <?= $current_year ?> <strong class="font-semibold text-[#25292e] dark:text-slate-200">PT DENSO Manufacturing Indonesia</strong>. Hak Cipta Dilindungi.</p>
-        <div class="flex flex-wrap items-center gap-2">
-            <a href="?route=/student/profil/bantuan" class="hover:text-[#d71920]">Panduan Penggunaan</a>
-            <span aria-hidden="true">&middot;</span>
-            <button type="button"
-                    data-open-support-chat="true"
-                    onclick="if(window.openStudentSupportChat){window.openStudentSupportChat();}else{var b=document.getElementById('dlsSupportToggleBtn');if(b)b.click();}"
-                    class="cursor-pointer bg-transparent p-0 text-[11.5px] text-[#666d75] dark:text-slate-400 hover:text-[#d71920]">Layanan Bantuan</button>
-        </div>
-    </div>
-</footer>
-
+// Emits inline footer map script without external dependencies.
+function dlsRenderFooterMapScript(): void
+{
+    ?>
 <script>
 (function() {
     var zoom = 14, lat = -6.2088, lng = 106.8456;
@@ -231,3 +237,40 @@ $current_year = date('Y');
     };
 })();
 </script>
+    <?php
+}
+
+// Renders the complete Student Portal footer component.
+function dlsRenderComponentDxLmsMStudentFooter(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $footerBasePath = (string) ($base_path ?? '');
+    $currentYear = date('Y');
+    $helpChatClick = "if(window.openStudentSupportChat){window.openStudentSupportChat();}"
+        . "else{var b=document.getElementById('dlsSupportToggleBtn');if(b)b.click();}";
+    ?>
+<footer id="dlsStudentFooter"
+        class="mt-24 sm:mt-32 lg:mt-40 w-full rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 sm:p-6 transition-colors"
+        style="margin-top: clamp(5rem, 10vw, 9rem);"
+        role="contentinfo">
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.85fr_0.95fr_1.45fr] items-start">
+        <?php dlsRenderFooterBrandCol($footerBasePath); ?>
+        <?php dlsRenderFooterLinksCols(); ?>
+        <?php dlsRenderFooterLocationCol(); ?>
+    </div>
+
+    <div class="mt-5 flex flex-col gap-2 border-t border-[#e2dfda] dark:border-[#2e2e2e] pt-4 text-[11.5px] text-[#666d75] dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <p class="m-0">&copy; <?= $currentYear ?> <strong class="font-semibold text-[#25292e] dark:text-slate-200">PT DENSO Manufacturing Indonesia</strong>. Hak Cipta Dilindungi.</p>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="?route=/student/profil/bantuan" class="hover:text-[#d71920]">Panduan Penggunaan</a>
+            <span aria-hidden="true">&middot;</span>
+            <button type="button"
+                    data-open-support-chat="true"
+                    onclick="<?= htmlspecialchars($helpChatClick, ENT_QUOTES, 'UTF-8') ?>"
+                    class="cursor-pointer bg-transparent p-0 text-[11.5px] text-[#666d75] dark:text-slate-400 hover:text-[#d71920]">Layanan Bantuan</button>
+        </div>
+    </div>
+</footer>
+    <?php
+    dlsRenderFooterMapScript();
+}

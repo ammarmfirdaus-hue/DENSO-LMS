@@ -1,7 +1,9 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 
 // Static list/card loading placeholder (no pulse/shimmer to keep CPU/GPU overhead low).
 export default function ListSkeleton({ variant = 'rows', count = 6, className = '' }) {
+  const skeletonKeys = Array.from({ length: count }, (_, n) => `skeleton-item-${n + 1}`);
   if (variant === 'cards') {
     return (
       <div
@@ -9,9 +11,9 @@ export default function ListSkeleton({ variant = 'rows', count = 6, className = 
         aria-label="Memuat daftar..."
         className={`grid gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 ${className}`}
       >
-        {Array.from({ length: count }).map((_, idx) => (
+        {skeletonKeys.map((itemKey) => (
           <div
-            key={idx}
+            key={itemKey}
             className="overflow-hidden rounded-xl border border-outline/40 bg-surface-elevated dark:border-[#2e2e2e] dark:bg-[#1a1a1a]"
           >
             <div className="aspect-video w-full bg-slate-200/80 dark:bg-[#242424]/80" />
@@ -39,9 +41,9 @@ export default function ListSkeleton({ variant = 'rows', count = 6, className = 
       aria-label="Memuat daftar..."
       className={`space-y-2.5 ${className}`}
     >
-      {Array.from({ length: count }).map((_, idx) => (
+      {skeletonKeys.map((itemKey) => (
         <div
-          key={idx}
+          key={itemKey}
           className="rounded-xl border border-outline/40 bg-surface-elevated p-4 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -56,4 +58,10 @@ export default function ListSkeleton({ variant = 'rows', count = 6, className = 
     </div>
   );
 }
+
+ListSkeleton.propTypes = {
+  variant: PropTypes.string,
+  count: PropTypes.number,
+  className: PropTypes.string,
+};
 

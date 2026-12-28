@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Download, FileSpreadsheet, Plus, Upload } from 'lucide-react';
 import { API_BASE } from '../../api/client';
 import QuestionFormModal from './QuestionFormModal';
@@ -27,7 +28,78 @@ export function resolveQuizImageUrl(imagePath) {
   if (/^https?:\/\//i.test(imagePath)) return imagePath;
   let base = String(API_BASE || '');
   while (base.endsWith('/')) base = base.slice(0, -1);
-  return `${base}${imagePath.startsWith('/') ? imagePath : `/${imagePath}`}`;
+  const normalizedPath = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
+  return `${base}${normalizedPath}`;
+}
+
+function getRemainingViolationsHint(val) {
+  const normalized = val === '' || val === null || val === undefined ? 3 : val;
+  const maxViolations = Number(normalized);
+  if (maxViolations > 0) {
+    return `Berlaku untuk semua evaluasi course (Pretest, Quiz & Post Test) — ke-${maxViolations + 1} auto-submit.`;
+  }
+  return '0 = pelanggaran fokus/window/shortcut langsung auto-submit.';
+}
+
+function computeNormalizedViolations(rawValue) {
+  const cur = Number(rawValue);
+  if (rawValue === '' || !Number.isFinite(cur)) return 3;
+  return Math.max(0, Math.min(20, Math.trunc(cur)));
+}
+
+// Splits 100 points evenly across questions, putting any rounding remainder on the last item.
+function distributeListEvenly(list = []) {
+  if (!list.length) return list;
+  const base = Math.floor((100 / list.length) * 100) / 100;
+  return list.map((q, idx) => {
+    if (idx === list.length - 1) {
+      const used = Number((base * (list.length - 1)).toFixed(2));
+      return { ...q, points: Number((100 - used).toFixed(2)) };
+    }
+    return { ...q, points: base };
+  });
+}
+
+function isAllPgQuestions(list = []) {
+  return list.length > 0 && list.every((q) => (q?.questionType || q?.question_type || 'pg') === 'pg');
+}
+
+async function applyImportedQuizQuestions({ imported, importedPoints, existingQuestions, totalPoints, updateField }) {
+  if (!existingQuestions.length) {
+    updateField({ questions: imported });
+    void showAlert.success('Import Berhasil', `${imported.length} soal berhasil diimpor (Total Skor: ${importedPoints} / 100).`);
+    return;
+  }
+
+  const combinedTotal = Number((totalPoints + (importedPoints || 0)).toFixed(2));
+  if (combinedTotal <= 100.001) {
+    const replaceAll = await showAlert.confirm(
+      `Impor ${imported.length} Soal (${importedPoints} Poin)`,
+      `Pilih "Ganti Semua Soal" untuk menimpa ${existingQuestions.length} soal saat ini, atau klik "Tambahkan ke Daftar" untuk menggabungkan (total gabungan ${combinedTotal}/100).`,
+      {
+        confirmText: 'Ganti Semua Soal',
+        cancelText: 'Tambahkan ke Daftar'
+      }
+    );
+    if (replaceAll) {
+      updateField({ questions: imported });
+      void showAlert.success('Import Berhasil', `${imported.length} soal berhasil dimuat (Total Skor: ${importedPoints} / 100).`);
+    } else {
+      updateField({ questions: [...existingQuestions, ...imported] });
+      void showAlert.success('Soal Ditambahkan', `${imported.length} soal ditambahkan ke daftar (Total Skor: ${combinedTotal} / 100).`);
+    }
+    return;
+  }
+
+  const replaceAll = await showAlert.confirm(
+    `Ganti Daftar Soal dengan ${imported.length} Soal Baru?`,
+    `Menggabungkan soal akan membuat total skor menjadi ${combinedTotal} (melebihi batas 100). Ganti daftar soal saat ini dengan ${imported.length} soal dari file (${importedPoints} / 100 poin)?`,
+    { confirmText: 'Ya, Ganti Daftar Soal', cancelText: 'Batal' }
+  );
+  if (replaceAll) {
+    updateField({ questions: imported });
+    void showAlert.success('Import Berhasil', `${imported.length} soal berhasil dimuat (Total Skor: ${importedPoints} / 100).`);
+  }
 }
 
 // Reusable quiz/pretest/post-test editor supporting PG, essay, and file-upload questions plus Excel import/export.
@@ -61,23 +133,6 @@ export default function PostTestEditor({
       .reduce((sum, q, idx) => (idx === editingIndex ? sum : sum + Number(q.points ?? 10)), 0)
       .toFixed(2)
   );
-
-  // Splits 100 points evenly across questions, putting any rounding remainder on the last item.
-  function distributeListEvenly(list = []) {
-    if (!list.length) return list;
-    const base = Math.floor((100 / list.length) * 100) / 100;
-    return list.map((q, idx) => {
-      if (idx === list.length - 1) {
-        const used = Number((base * (list.length - 1)).toFixed(2));
-        return { ...q, points: Number((100 - used).toFixed(2)) };
-      }
-      return { ...q, points: base };
-    });
-  }
-
-  function isAllPgQuestions(list = []) {
-    return list.length > 0 && list.every((q) => (q?.questionType || q?.question_type || 'pg') === 'pg');
-  }
 
   function distributePointsEvenly() {
     if (!questions.length) return;
@@ -138,39 +193,13 @@ export default function PostTestEditor({
         void showAlert.warning('File Kosong', 'Tidak ada soal valid yang ditemukan di dalam file.');
         return;
       }
-      if (questions.length > 0) {
-        const combinedTotal = Number((totalPoints + (result.totalPoints || 0)).toFixed(2));
-        if (combinedTotal <= 100.001) {
-          const replaceAll = await showAlert.confirm(
-            `Impor ${imported.length} Soal (${result.totalPoints} Poin)`,
-            `Pilih "Ganti Semua Soal" untuk menimpa ${questions.length} soal saat ini, atau klik "Tambahkan ke Daftar" untuk menggabungkan (total gabungan ${combinedTotal}/100).`,
-            {
-              confirmText: 'Ganti Semua Soal',
-              cancelText: 'Tambahkan ke Daftar'
-            }
-          );
-          if (replaceAll) {
-            updateField({ questions: imported });
-            void showAlert.success('Import Berhasil', `${imported.length} soal berhasil dimuat (Total Skor: ${result.totalPoints} / 100).`);
-          } else {
-            updateField({ questions: [...questions, ...imported] });
-            void showAlert.success('Soal Ditambahkan', `${imported.length} soal ditambahkan ke daftar (Total Skor: ${combinedTotal} / 100).`);
-          }
-        } else {
-          const replaceAll = await showAlert.confirm(
-            `Ganti Daftar Soal dengan ${imported.length} Soal Baru?`,
-            `Menggabungkan soal akan membuat total skor menjadi ${combinedTotal} (melebihi batas 100). Ganti daftar soal saat ini dengan ${imported.length} soal dari file (${result.totalPoints} / 100 poin)?`,
-            { confirmText: 'Ya, Ganti Daftar Soal', cancelText: 'Batal' }
-          );
-          if (replaceAll) {
-            updateField({ questions: imported });
-            void showAlert.success('Import Berhasil', `${imported.length} soal berhasil dimuat (Total Skor: ${result.totalPoints} / 100).`);
-          }
-        }
-      } else {
-        updateField({ questions: imported });
-        void showAlert.success('Import Berhasil', `${imported.length} soal berhasil diimpor (Total Skor: ${result.totalPoints} / 100).`);
-      }
+      await applyImportedQuizQuestions({
+        imported,
+        importedPoints: result.totalPoints,
+        existingQuestions: questions,
+        totalPoints,
+        updateField,
+      });
     } catch (err) {
       void showAlert.error('Gagal Membaca File Import', err.message || 'Pastikan file menggunakan template XLSX/CSV yang valid.');
     } finally {
@@ -231,11 +260,7 @@ export default function PostTestEditor({
               }
             }}
             onBlur={() => {
-              const cur = Number(quiz.maxTabViolations);
-              const normalized =
-                quiz.maxTabViolations === '' || !Number.isFinite(cur)
-                  ? 3
-                  : Math.max(0, Math.min(20, Math.trunc(cur)));
+              const normalized = computeNormalizedViolations(quiz.maxTabViolations);
               if (normalized !== quiz.maxTabViolations) {
                 updateField({ maxTabViolations: normalized });
               }
@@ -243,9 +268,7 @@ export default function PostTestEditor({
             className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
           />
           <p className="mt-1 text-[11px] leading-tight text-muted">
-            {Number(quiz.maxTabViolations === '' ? 3 : (quiz.maxTabViolations ?? 3)) > 0
-              ? `Berlaku untuk semua evaluasi course (Pretest, Quiz & Post Test) — ke-${Number(quiz.maxTabViolations === '' ? 3 : (quiz.maxTabViolations ?? 3)) + 1} auto-submit.`
-              : '0 = pelanggaran fokus/window/shortcut langsung auto-submit.'}
+            {getRemainingViolationsHint(quiz.maxTabViolations)}
           </p>
         </div>
         <div>
@@ -392,3 +415,17 @@ export default function PostTestEditor({
     </div>
   );
 }
+
+PostTestEditor.propTypes = {
+  value: PropTypes.shape({
+    title: PropTypes.string,
+    description: PropTypes.string,
+    passingScore: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    maxTabViolations: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    status: PropTypes.string,
+    questions: PropTypes.array,
+  }),
+  onChange: PropTypes.func.isRequired,
+  disabled: PropTypes.bool,
+  modeLabel: PropTypes.string,
+};

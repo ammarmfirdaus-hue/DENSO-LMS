@@ -20,19 +20,19 @@ const sendLimiter = buildLimiter({
 const trustedWriteOrigin = createTrustedOriginGuard('Permintaan notifikasi ditolak.');
 
 // Inserts email outbox entries in chunks of 500 to stay well under SQL Server's 2100-param limit.
-async function insertEmailOutboxBatches(transaction, recipients, resolveNotificationId) {
-  for (let offset = 0; offset < recipients.length; offset += 500) {
-    const request = new sql.Request(transaction);
-    const values = recipients.slice(offset, offset + 500).map((recipient, index) => {
-      const notificationId = resolveNotificationId(recipient);
-      request.input(`notification${index}`, sql.BigInt, notificationId)
-        .input(`email${index}`, sql.NVarChar(254), recipient.email)
-        .input(`name${index}`, sql.NVarChar(150), String(recipient.fullname || recipient.name || recipient.npk || 'Pengguna').slice(0, 150));
-      return `(@notification${index},@email${index},@name${index})`;
-    });
-    await request.query(`INSERT INTO dbo.lms_notification_email_outbox(notification_id,recipient_email,recipient_name)
-      VALUES ${values.join(',')}`);
-  }
+async function insertEmailOutboxBatches(transaction, recipients, resolveNotificationId, offset = 0) {
+  if (offset >= recipients.length) return;
+  const request = new sql.Request(transaction);
+  const values = recipients.slice(offset, offset + 500).map((recipient, index) => {
+    const notificationId = resolveNotificationId(recipient);
+    request.input(`notification${index}`, sql.BigInt, notificationId)
+      .input(`email${index}`, sql.NVarChar(254), recipient.email)
+      .input(`name${index}`, sql.NVarChar(150), String(recipient.fullname || recipient.name || recipient.npk || 'Pengguna').slice(0, 150));
+    return `(@notification${index},@email${index},@name${index})`;
+  });
+  await request.query(`INSERT INTO dbo.lms_notification_email_outbox(notification_id,recipient_email,recipient_name)
+    VALUES ${values.join(',')}`);
+  await insertEmailOutboxBatches(transaction, recipients, resolveNotificationId, offset + 500);
 }
 
 module.exports = {

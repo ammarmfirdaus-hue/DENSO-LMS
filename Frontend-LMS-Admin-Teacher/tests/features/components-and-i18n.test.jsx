@@ -75,7 +75,7 @@ describe('i18n, core UI components, and org unit UI', () => {
       { key: 'status', label: 'Status' }
     ];
     const { rerender } = render(<DataTable columns={cols} loading />);
-    expect(document.querySelectorAll('tbody tr').length).toBe(5);
+    expect(document.querySelectorAll('tbody tr')).toHaveLength(5);
 
     rerender(
       <DataTable
@@ -127,7 +127,7 @@ describe('i18n, core UI components, and org unit UI', () => {
     expect(screen.getByText('Judul Modal')).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('dialog'));
+    fireEvent.click(screen.getByRole('button', { name: 'Area luar dialog' }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 

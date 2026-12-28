@@ -3,6 +3,8 @@ const fs = require('node:fs');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const env = require('../../src/config/env');
+
+const TEST_ORIGIN = 'http://127.0.0.1:5173';
 const mockReq = {
   input: jest.fn(function () { return this; }),
   query: jest.fn(async () => ({ recordset: [{ affected: 1 }] }))
@@ -136,7 +138,7 @@ test('courses mutations cover publish_now, update PUT, and edge cases', async ()
     // Teacher cannot publish directly
     const rDirect = await fetch(`${srv.baseUrl}/api/v1/courses`, {
       method: 'POST',
-      headers: { Authorization: teacherToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+      headers: { Authorization: teacherToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({ courseCode: 'DX-99', title: 'T Course', category: 'Wajib', publishMode: 'publish_now' })
     });
     expect(rDirect.status).toBe(403);
@@ -144,7 +146,7 @@ test('courses mutations cover publish_now, update PUT, and edge cases', async ()
     // Admin publish_now with specific scope + inline quiz + invalid/valid trainer
     const rCreate = await fetch(`${srv.baseUrl}/api/v1/courses`, {
       method: 'POST',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         courseCode: 'DX-NEW',
         title: 'Course Baru',
@@ -162,21 +164,21 @@ test('courses mutations cover publish_now, update PUT, and edge cases', async ()
     // Update course PUT & enrollment-scope & trainer & thumbnail DELETE
     const rPut = await fetch(`${srv.baseUrl}/api/v1/courses/99`, {
       method: 'PUT',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'Course Edited', description: 'D2', category: 'Opsional', enrollmentScope: 'specific', targetStudentNpks: ['400001'] })
     });
     expect(rPut.status).toBe(200);
 
     const rScope = await fetch(`${srv.baseUrl}/api/v1/courses/99/enrollment-scope`, {
       method: 'PUT',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({ enrollmentScope: 'specific', targetStudentNpks: ['400001'] })
     });
     expect(rScope.status).toBe(200);
 
     const rTrainer = await fetch(`${srv.baseUrl}/api/v1/courses/99/trainer`, {
       method: 'PUT',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({ trainerNpk: '200001' })
     });
     expect(rTrainer.status).toBe(200);
@@ -184,7 +186,7 @@ test('courses mutations cover publish_now, update PUT, and edge cases', async ()
     // Teacher cannot DELETE course; Admin DELETE cleans MySQL + MSSQL
     const rDelTeacher = await fetch(`${srv.baseUrl}/api/v1/courses/99`, {
       method: 'DELETE',
-      headers: { Authorization: teacherToken, Origin: 'http://127.0.0.1:5173' }
+      headers: { Authorization: teacherToken, Origin: TEST_ORIGIN }
     });
     expect(rDelTeacher.status).toBe(403);
 
@@ -195,7 +197,7 @@ test('courses mutations cover publish_now, update PUT, and edge cases', async ()
     });
     const rDelAdmin = await fetch(`${srv.baseUrl}/api/v1/courses/99`, {
       method: 'DELETE',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173' }
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN }
     });
     expect(rDelAdmin.status).toBe(200);
   } finally {
@@ -219,23 +221,23 @@ test('sessions-materials routes cover POST/PUT/etc validation, locks', async () 
   const adminToken = signToken({ sub: '100001', role: 'admin', name: 'Admin', permissions: ['courses.manage_sessions', 'materials.submit'] });
   try {
     // Delete session (invalid & unlocked)
-    expect((await fetch(`${srv.baseUrl}/api/v1/courses/sessions/bad`, { method: 'DELETE', headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173' } })).status).toBe(400);
-    expect((await fetch(`${srv.baseUrl}/api/v1/courses/sessions/12`, { method: 'DELETE', headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173' } })).status).toBe(200);
+    expect((await fetch(`${srv.baseUrl}/api/v1/courses/sessions/bad`, { method: 'DELETE', headers: { Authorization: adminToken, Origin: TEST_ORIGIN } })).status).toBe(400);
+    expect((await fetch(`${srv.baseUrl}/api/v1/courses/sessions/12`, { method: 'DELETE', headers: { Authorization: adminToken, Origin: TEST_ORIGIN } })).status).toBe(200);
 
     // Locked session delete returns 409
     getCourseEditLock.mockResolvedValueOnce('published');
-    expect((await fetch(`${srv.baseUrl}/api/v1/courses/sessions/12`, { method: 'DELETE', headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173' } })).status).toBe(409);
+    expect((await fetch(`${srv.baseUrl}/api/v1/courses/sessions/12`, { method: 'DELETE', headers: { Authorization: adminToken, Origin: TEST_ORIGIN } })).status).toBe(409);
 
     // Validation errors on text (<5 chars), link (!https), video (no file/yt), pdf (no file)
     for (const payload of [
       { title: 'Materi Teks', type: 'text', content: 'abc' },
-      { title: 'Materi Link', type: 'link', content: 'http://insecure.local' },
+      { title: 'Materi Link', type: 'link', content: 'http://localhost/insecure' },
       { title: 'Materi Video', type: 'video', content: 'not-youtube' },
       { title: 'Materi PDF', type: 'pdf', content: '' }
     ]) {
       const r = await fetch(`${srv.baseUrl}/api/v1/courses/sessions/12/materials`, {
         method: 'POST',
-        headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+        headers: { Authorization: adminToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
       expect(r.status).toBe(400);
@@ -250,7 +252,7 @@ test('sessions-materials routes cover POST/PUT/etc validation, locks', async () 
     fd.append('file', new Blob(['%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'], { type: 'application/pdf' }), 'safety.pdf');
     const rUpload = await fetch(`${srv.baseUrl}/api/v1/courses/sessions/12/materials`, {
       method: 'POST',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173' },
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN },
       body: fd
     });
     expect(rUpload.status).toBe(201);
@@ -258,7 +260,7 @@ test('sessions-materials routes cover POST/PUT/etc validation, locks', async () 
     // Reorder materials
     const rReorder = await fetch(`${srv.baseUrl}/api/v1/courses/sessions/12/materials/reorder`, {
       method: 'PUT',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({ materialIds: [55, 56] })
     });
     expect(rReorder.status).toBe(200);
@@ -266,14 +268,14 @@ test('sessions-materials routes cover POST/PUT/etc validation, locks', async () 
     // Update material PUT + DELETE material
     const rMatPut = await fetch(`${srv.baseUrl}/api/v1/courses/materials/55`, {
       method: 'PUT',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'Updated Text', type: 'text', content: 'Konten teks materi yang valid.' })
     });
     expect(rMatPut.status).toBe(200);
 
     const rMatDel = await fetch(`${srv.baseUrl}/api/v1/courses/materials/55`, {
       method: 'DELETE',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173' }
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN }
     });
     expect(rMatDel.status).toBe(200);
   } finally {
@@ -304,12 +306,12 @@ test('forum management endpoints, SSE stream, and edge cases', async () => {
     expect((await fetch(`${srv.baseUrl}/api/v1/forum/courses/DX-01/sessions/1`, { headers: { Authorization: studentToken } })).status).toBe(200);
     expect((await fetch(`${srv.baseUrl}/api/v1/forum/management/sessions/DX-01/1`, {
       method: 'PATCH',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({ isOpen: false })
     })).status).toBe(200);
     expect((await fetch(`${srv.baseUrl}/api/v1/forum/management/threads`, {
       method: 'POST',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({ courseCode: 'DX-01', sessionCode: '1', title: 'Topik Admin', body: 'Isi topik' })
     })).status).toBe(201);
     expect((await fetch(`${srv.baseUrl}/api/v1/forum/courses/DX-01/sessions/1/threads`, {
@@ -319,7 +321,7 @@ test('forum management endpoints, SSE stream, and edge cases', async () => {
     })).status).toBe(201);
     expect((await fetch(`${srv.baseUrl}/api/v1/forum/700/status`, {
       method: 'PATCH',
-      headers: { Authorization: adminToken, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' },
+      headers: { Authorization: adminToken, Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'locked' })
     })).status).toBe(200);
     expect((await fetch(`${srv.baseUrl}/api/v1/forum/threads/700`, { headers: { Authorization: adminToken } })).status).toBe(200);

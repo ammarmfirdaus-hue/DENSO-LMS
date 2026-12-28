@@ -7,6 +7,10 @@ import {
 } from '../pwa/installPrompt';
 import './PwaInstallPrompt.css';
 
+function closePrompt() {
+  dismissInstallPrompt(14);
+}
+
 // Focus-trapped modal prompting PWA installation (native action on Chromium, step-by-step guide on iOS).
 export default function PwaInstallPrompt() {
   const [promptState, setPromptState] = useState(getInstallPromptState);
@@ -27,47 +31,54 @@ export default function PwaInstallPrompt() {
     wasVisible.current = visible;
   }, [promptState.mode]);
 
+  useEffect(() => {
+    if (promptState.mode === 'hidden') return undefined;
+    const node = dialogRef.current;
+    if (!node) return undefined;
+
+    function handleDialogKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closePrompt();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const controls = node.querySelectorAll('button:not([hidden])');
+      if (!controls?.length) return;
+      if (event.shiftKey && document.activeElement === controls[0]) {
+        event.preventDefault();
+        controls[controls.length - 1].focus();
+      } else if (!event.shiftKey && document.activeElement === controls[controls.length - 1]) {
+        event.preventDefault();
+        controls[0].focus();
+      }
+    }
+
+    node.addEventListener('keydown', handleDialogKeyDown);
+    return () => node.removeEventListener('keydown', handleDialogKeyDown);
+  }, [promptState.mode]);
+
   if (promptState.mode === 'hidden') return null;
-
-  function closePrompt() {
-    dismissInstallPrompt(14);
-  }
-
-  function handleDialogKeyDown(event) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closePrompt();
-      return;
-    }
-    if (event.key !== 'Tab') return;
-    const controls = dialogRef.current?.querySelectorAll('button:not([hidden])');
-    if (!controls?.length) return;
-    if (event.shiftKey && document.activeElement === controls[0]) {
-      event.preventDefault();
-      controls[controls.length - 1].focus();
-    } else if (!event.shiftKey && document.activeElement === controls[controls.length - 1]) {
-      event.preventDefault();
-      controls[0].focus();
-    }
-  }
 
   const isIOSPrompt = promptState.mode === 'ios';
 
   return (
-    <div
-      role="presentation"
-      className="dls-pwa-backdrop"
-      onMouseDown={(event) => { if (event.target === event.currentTarget) closePrompt(); }}
-    >
-      <section
+    <div className="dls-pwa-backdrop">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Tutup dialog instalasi latar"
+        className="absolute inset-0 cursor-default border-0 bg-transparent"
+        onClick={closePrompt}
+      />
+      <dialog
+        open
         ref={dialogRef}
-        className="dls-pwa-dialog"
-        role="dialog"
+        className="dls-pwa-dialog relative z-10 m-0 text-inherit"
         aria-modal="true"
         aria-labelledby="dls-pwa-title"
         aria-describedby="dls-pwa-description"
         tabIndex={-1}
-        onKeyDown={handleDialogKeyDown}
       >
         <img className="dls-pwa-icon" src={`${import.meta.env.BASE_URL}assets/img/icon/dls-admin-teacher-192.png`} alt="" />
         <h2 className="dls-pwa-title" id="dls-pwa-title">Akses LMS lebih praktis</h2>
@@ -91,7 +102,7 @@ export default function PwaInstallPrompt() {
             Nanti
           </button>
         </div>
-      </section>
+      </dialog>
     </div>
   );
 }

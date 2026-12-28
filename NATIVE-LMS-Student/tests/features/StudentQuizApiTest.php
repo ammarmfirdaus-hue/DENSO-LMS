@@ -80,7 +80,7 @@ final class StudentQuizApiTest extends TestCase
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Quiz.php';
 
-        $ctrl = new DX_LMS_T_Student_Quiz();
+        $ctrl = new DxLmsTStudentQuiz();
 
         // Missing course id redirects cleanly
         try {
@@ -134,7 +134,7 @@ final class StudentQuizApiTest extends TestCase
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Learning.php';
 
         $level = ob_get_level();
-        $profil = new DX_LMS_M_Student_Profil();
+        $profil = new DxLmsMStudentProfil();
         try {
             ob_start();
             $profil->index();
@@ -186,7 +186,7 @@ final class StudentQuizApiTest extends TestCase
         unset($_SERVER['HTTP_X_REQUESTED_WITH'], $_SERVER['HTTP_ACCEPT']);
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_GET = ['id' => 'DX-K3-001', 'session_id' => '102', 'material_index' => '0'];
-        $learn = new DX_LMS_T_Student_Learning();
+        $learn = new DxLmsTStudentLearning();
         try {
             ob_start();
             $learn->index();

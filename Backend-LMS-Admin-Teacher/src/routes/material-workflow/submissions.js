@@ -17,6 +17,36 @@ const {
   prepareSubmissionRequest
 } = require('./helpers');
 
+function resolveUpdatedSubmissionAttachment({ reqFile, existing, type, content, extension }) {
+  const unlinkExisting = () => {
+    const oldFile = existing.file_path ? fileOnDisk(existing.file_path) : null;
+    if (oldFile) fs.promises.unlink(oldFile).catch(() => {});
+  };
+  let newFilePath = existing.file_path;
+  let newOriginalName = existing.original_file_name;
+  if (reqFile) {
+    unlinkExisting();
+    newFilePath = reqFile.filename;
+    newOriginalName = reqFile.originalname;
+  } else if (['text', 'link'].includes(type) || (type === 'video' && isYouTubeUrl(content))) {
+    unlinkExisting();
+    newFilePath = null;
+    newOriginalName = null;
+  }
+
+  if (type === 'video') {
+    if (!newFilePath && !isYouTubeUrl(content)) {
+      return { error: { code: 'VIDEO_REQUIRED', message: 'Masukkan link YouTube HTTPS yang valid atau unggah file video.' } };
+    }
+    if (reqFile && !typeExtensions.video.has(extension)) {
+      return { error: { code: 'INVALID_VIDEO_FILE', message: 'Format file video harus MP4, WebM, MOV, atau OGV.' } };
+    }
+  } else if (typeExtensions[type] && !newFilePath) {
+    return { error: { code: 'FILE_REQUIRED', message: `Unggah file yang sesuai untuk materi bertipe ${type}.` } };
+  }
+  return { newFilePath, newOriginalName };
+}
+
 // Registers material submission CRUD, listing, admin rejection, and deletion routes.
 function registerSubmissionRoutes(router) {
   router.get('/reviewers', authenticate, requirePermission('reviewers.view', 'reviewers.manage', 'materials.send_to_reviewer', 'courses.create', 'materials.submit'), async (req, res, next) => {
@@ -199,33 +229,12 @@ function registerSubmissionRoutes(router) {
         return res.status(403).json({ error: { code: editDecision.code, message: messages[editDecision.code] } });
       }
 
-      let newFilePath = existing.file_path;
-      let newOriginalName = existing.original_file_name;
-      if (req.file) {
-        const oldFile = existing.file_path ? fileOnDisk(existing.file_path) : null;
-        if (oldFile) fs.promises.unlink(oldFile).catch(() => {});
-        newFilePath = req.file.filename;
-        newOriginalName = req.file.originalname;
-      } else if (['text', 'link'].includes(type) || (type === 'video' && isYouTubeUrl(content))) {
-        const oldFile = existing.file_path ? fileOnDisk(existing.file_path) : null;
-        if (oldFile) fs.promises.unlink(oldFile).catch(() => {});
-        newFilePath = null;
-        newOriginalName = null;
-      }
-
-      if (type === 'video') {
-        if (!newFilePath && !isYouTubeUrl(content)) {
-          cleanFile(req.file);
-          return res.status(400).json({ error: { code: 'VIDEO_REQUIRED', message: 'Masukkan link YouTube HTTPS yang valid atau unggah file video.' } });
-        }
-        if (req.file && !typeExtensions.video.has(extension)) {
-          cleanFile(req.file);
-          return res.status(400).json({ error: { code: 'INVALID_VIDEO_FILE', message: 'Format file video harus MP4, WebM, MOV, atau OGV.' } });
-        }
-      } else if (typeExtensions[type] && !newFilePath) {
+      const attachment = resolveUpdatedSubmissionAttachment({ reqFile: req.file, existing, type, content, extension });
+      if (attachment.error) {
         cleanFile(req.file);
-        return res.status(400).json({ error: { code: 'FILE_REQUIRED', message: `Unggah file yang sesuai untuk materi bertipe ${type}.` } });
+        return res.status(400).json({ error: attachment.error });
       }
+      const { newFilePath, newOriginalName } = attachment;
 
       await pool.request().input('id', sql.BigInt, id.data)
         .query(`UPDATE dbo.material_review_links SET revoked_at = SYSUTCDATETIME() WHERE submission_id = @id AND revoked_at IS NULL`);
@@ -290,7 +299,7 @@ function registerSubmissionRoutes(router) {
       }
 
       const local = item.file_path ? fileOnDisk(item.file_path) : null;
-      if (local && fs.existsSync(local)) fs.promises.unlink(local).catch(() => {});
+      if (local) fs.promises.unlink(local).catch(() => {});
       if (item.published_material_id) await deleteStudentMaterial(item.published_material_id);
       res.json({ success: true, message: 'Pengajuan materi berhasil dihapus.' });
     } catch (error) { next(error); }

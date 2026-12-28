@@ -25,7 +25,7 @@ export function columnName(index) {
   let result = '';
   while (value) {
     const remainder = (value - 1) % 26;
-    result = String.fromCharCode(65 + remainder) + result;
+    result = String.fromCodePoint(65 + remainder) + result;
     value = Math.floor((value - 1) / 26);
   }
   return result;
@@ -97,6 +97,88 @@ export function formatNpkAndName(npk, name) {
   return safeNpk || safeName || '-';
 }
 
+const TEXT_ALIGN_STYLES = {
+  center: { regular: 5, last: 11 },
+  right: { regular: 6, last: 12 },
+  left: { regular: 4, last: 10 },
+};
+
+const NUMERIC_CELL_STYLES = {
+  number: { regular: 6, last: 12 },
+  percent: { regular: 7, last: 13 },
+  int: { regular: 9, last: 14 },
+};
+
+function renderStyledDataCell(col, raw, ref, isLast) {
+  const cell = raw && typeof raw === 'object' && !Array.isArray(raw) && 'value' in raw
+    ? raw
+    : { value: raw, type: col.type || 'text', align: col.align || 'left' };
+  const type = cell.type || col.type || 'text';
+  const align = cell.align || col.align || 'left';
+  const hasNumeric = cell.value != null && cell.value !== '' && Number.isFinite(Number(cell.value));
+
+  const numericStyles = NUMERIC_CELL_STYLES[type];
+  if (numericStyles && hasNumeric) {
+    const numericVal = type === 'int' ? Math.round(Number(cell.value)) : cell.value;
+    return numberCell(ref, numericVal, isLast ? numericStyles.last : numericStyles.regular);
+  }
+  const stylePair = TEXT_ALIGN_STYLES[align] || TEXT_ALIGN_STYLES.left;
+  return textCell(ref, cell.value ?? '', isLast ? stylePair.last : stylePair.regular);
+}
+
+function buildStyledRowsXml({ title, subtitleText, headers, columns, safeRows, summaryText }) {
+  const headerRow = 4;
+  const firstDataRow = headerRow + 1;
+  const lastDataRow = headerRow + safeRows.length;
+  const summaryRow = lastDataRow + 2;
+  const headerCells = headers.map((h, i) => textCell(`${columnName(i)}${headerRow}`, h, 3)).join('');
+
+  const rowXml = [
+    `<row r="1" ht="30" customHeight="1">${textCell('A1', title, 1)}</row>`,
+    `<row r="2" ht="20" customHeight="1">${textCell('A2', subtitleText, 2)}</row>`,
+    '<row r="3" ht="8" customHeight="1"/>',
+    `<row r="${headerRow}" ht="28" customHeight="1">${headerCells}</row>`,
+  ];
+
+  safeRows.forEach((cells, rowIdx) => {
+    const rowNumber = rowIdx + firstDataRow;
+    const isLast = rowIdx === safeRows.length - 1;
+    const rendered = columns.map((col, colIdx) => {
+      const ref = `${columnName(colIdx)}${rowNumber}`;
+      return renderStyledDataCell(col, cells[colIdx], ref, isLast);
+    });
+    const cellsXml = rendered.join('');
+    rowXml.push(`<row r="${rowNumber}" ht="26" customHeight="1">${cellsXml}</row>`);
+  });
+
+  const summaryCell = textCell(`A${summaryRow}`, summaryText, 8);
+  rowXml.push(
+    `<row r="${lastDataRow + 1}" ht="8" customHeight="1"/>`,
+    `<row r="${summaryRow}" ht="24" customHeight="1">${summaryCell}</row>`
+  );
+  return { rowXml, headerRow, firstDataRow, lastDataRow, summaryRow };
+}
+
+function buildWorksheetXml({ widths, rowXml, headerRow, firstDataRow, lastDataRow, summaryRow, lastCol }) {
+  const colTags = widths
+    .map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`)
+    .join('');
+  return (
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>` +
+    `<dimension ref="A1:${lastCol}${summaryRow}"/>` +
+    `<sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="${headerRow}" topLeftCell="A${firstDataRow}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    `<cols>${colTags}</cols>` +
+    `<sheetData>${rowXml.join('')}</sheetData>` +
+    `<autoFilter ref="A${headerRow}:${lastCol}${lastDataRow}"/>` +
+    `<mergeCells count="3"><mergeCell ref="A1:${lastCol}1"/><mergeCell ref="A2:${lastCol}2"/><mergeCell ref="A${summaryRow}:${lastCol}${summaryRow}"/></mergeCells>` +
+    `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/>` +
+    `<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/>` +
+    `</worksheet>`
+  );
+}
+
 /**
  * Generates a minimalist monochrome corporate OOXML (.xlsx) binary.
  * Only the column header row is DENSO red (#DC2626) with white bold UPPERCASE text.
@@ -113,74 +195,13 @@ export function buildStyledXlsx({
   const safeRows = Array.isArray(rows) ? rows : [];
   const headers = columns.map((c) => String(c.header || '').toUpperCase());
   const widths = columns.map((c) => Number(c.width || 18));
-  const headerRow = 4;
-  const firstDataRow = headerRow + 1;
-  const lastDataRow = headerRow + safeRows.length;
-  const summaryRow = lastDataRow + 2;
   const lastCol = columnName(Math.max(0, headers.length - 1));
   const safeSheetName = String(sheetName || 'Laporan').replace(/[\\/?*[\]:]/g, ' ').slice(0, 31).trim() || 'Laporan';
   const exportTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' }).format(exportedAt);
-
-  const rowXml = [];
-  // Row 1: Report Title (plain white background, bold charcoal #18181B)
-  rowXml.push(`<row r="1" ht="30" customHeight="1">${textCell('A1', title, 1)}</row>`);
-  // Row 2: Metadata subtitle (plain white background, muted gray, thin bottom divider)
-  rowXml.push(`<row r="2" ht="20" customHeight="1">${textCell('A2', subtitle || `Diekspor pada ${exportTime}  |  Total ${safeRows.length} data`, 2)}</row>`);
-  // Row 3: Clean breathing spacer
-  rowXml.push('<row r="3" ht="8" customHeight="1"/>');
-  // Row 4: ONLY colored element — DENSO red (#DC2626) Table Column Header
-  rowXml.push(
-    `<row r="${headerRow}" ht="28" customHeight="1">` +
-      headers.map((header, index) => textCell(`${columnName(index)}${headerRow}`, header, 3)).join('') +
-    `</row>`
-  );
-
-  // Style IDs:
-  // 0=default, 1=title, 2=subtitle, 3=red header, 8=summary
-  // Data rows (regular hairline bottom): 4=left, 5=center, 6=number right, 7=percent center, 9=int center
-  // Last row (dark closing bottom):     10=left, 11=center, 12=number right, 13=percent center, 14=int center
-  safeRows.forEach((cells, rowIdx) => {
-    const rowNumber = rowIdx + firstDataRow;
-    const isLast = rowIdx === safeRows.length - 1;
-    const rendered = columns.map((col, colIdx) => {
-      const ref = `${columnName(colIdx)}${rowNumber}`;
-      const raw = cells[colIdx];
-      const cell = raw && typeof raw === 'object' && !Array.isArray(raw) && 'value' in raw
-        ? raw
-        : { value: raw, type: col.type || 'text', align: col.align || 'left' };
-      const type = cell.type || col.type || 'text';
-      const align = cell.align || col.align || 'left';
-
-      if (type === 'number' && cell.value != null && cell.value !== '' && Number.isFinite(Number(cell.value))) {
-        return numberCell(ref, cell.value, isLast ? 12 : 6);
-      }
-      if (type === 'percent' && cell.value != null && cell.value !== '' && Number.isFinite(Number(cell.value))) {
-        return numberCell(ref, cell.value, isLast ? 13 : 7);
-      }
-      if (type === 'int' && cell.value != null && cell.value !== '' && Number.isFinite(Number(cell.value))) {
-        return numberCell(ref, Math.round(Number(cell.value)), isLast ? 14 : 9);
-      }
-      const style = align === 'center' ? (isLast ? 11 : 5) : (align === 'right' ? (isLast ? 12 : 6) : (isLast ? 10 : 4));
-      return textCell(ref, cell.value ?? '', style);
-    });
-    rowXml.push(`<row r="${rowNumber}" ht="26" customHeight="1">${rendered.join('')}</row>`);
-  });
-  rowXml.push(`<row r="${lastDataRow + 1}" ht="8" customHeight="1"/>`);
-  rowXml.push(`<row r="${summaryRow}" ht="24" customHeight="1">${textCell(`A${summaryRow}`, summary || `RINGKASAN: TOTAL DATA: ${safeRows.length}`, 8)}</row>`);
-
-  const worksheet =
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-    `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>` +
-    `<dimension ref="A1:${lastCol}${summaryRow}"/>` +
-    `<sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="${headerRow}" topLeftCell="A${firstDataRow}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
-    `<cols>${widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join('')}</cols>` +
-    `<sheetData>${rowXml.join('')}</sheetData>` +
-    `<autoFilter ref="A${headerRow}:${lastCol}${lastDataRow}"/>` +
-    `<mergeCells count="3"><mergeCell ref="A1:${lastCol}1"/><mergeCell ref="A2:${lastCol}2"/><mergeCell ref="A${summaryRow}:${lastCol}${summaryRow}"/></mergeCells>` +
-    `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/>` +
-    `<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/>` +
-    `</worksheet>`;
+  const subtitleText = subtitle || `Diekspor pada ${exportTime}  |  Total ${safeRows.length} data`;
+  const summaryText = summary || `RINGKASAN: TOTAL DATA: ${safeRows.length}`;
+  const sheetRows = buildStyledRowsXml({ title, subtitleText, headers, columns, safeRows, summaryText });
+  const worksheet = buildWorksheetXml({ widths, lastCol, ...sheetRows });
 
   const styles =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +

@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Plus, Save, Trash2, X } from 'lucide-react';
 import Button from '../../../components/Button';
 
@@ -5,6 +6,11 @@ const FIELD_CLASS =
   'mt-1.5 min-h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 py-2 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]';
 
 export const blankQuestion = () => ({ text: '', options: ['', '', '', ''], correctOption: 0 });
+
+function adjustCorrectOptionAfterRemoval(currentOption, removedIndex) {
+  if (currentOption === removedIndex) return 0;
+  return currentOption > removedIndex ? currentOption - 1 : currentOption;
+}
 
 // Modal editor for creating or modifying a course Post Test and its multiple-choice questions.
 export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSave }) {
@@ -24,23 +30,39 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
     });
   }
 
+  const questionRows = editor.questions.map((question, questionIndex) => ({
+    question,
+    questionIndex,
+    rowKey: `editor-q-${questionIndex + 1}`,
+    optionRows: question.options.map((option, optionIndex) => ({
+      option,
+      optionIndex,
+      optKey: `editor-q-${questionIndex + 1}-opt-${String.fromCodePoint(65 + optionIndex)}`,
+    })),
+  }));
+
   return (
-    <div
-      role="presentation"
-      className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <form
-        onSubmit={onSave}
-        role="dialog"
+    <div className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Area luar form quiz"
+        data-dls-action-ignore="true"
+        onClick={onClose}
+        className="absolute inset-0 cursor-default border-0 bg-transparent"
+      />
+      <dialog
+        open
         aria-modal="true"
         aria-labelledby="quiz-editor-title"
-        data-persist-form={!editor.quizId ? 'true' : undefined}
-        data-no-persist={editor.quizId ? 'true' : undefined}
-        className="dls-modal-panel flex max-h-[88dvh] min-h-[55vh] w-full max-w-5xl flex-col overflow-hidden sm:max-h-[85dvh]"
+        className="dls-modal-panel relative z-10 m-0 flex max-h-[88dvh] min-h-[55vh] w-full max-w-5xl flex-col overflow-hidden border-0 p-0 text-inherit sm:max-h-[85dvh]"
       >
+        <form
+          onSubmit={onSave}
+          data-persist-form={!editor.quizId ? 'true' : undefined}
+          data-no-persist={editor.quizId ? 'true' : undefined}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
         <header className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-3 border-b border-[#EBECEF] bg-white px-6 py-4 sm:px-7 sm:py-5 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
           <div className="min-w-0">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-primary dark:text-red-400">
@@ -94,7 +116,7 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
             </label>
 
             <label className="text-xs font-bold text-on-surface-variant">
-              Maks. Peringatan Pelanggaran (0–20)
+              <span>Maks. Peringatan Pelanggaran (0–20)</span>
               <input
                 required
                 type="number"
@@ -120,7 +142,7 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
           </div>
 
           <label className="block text-xs font-bold text-on-surface-variant">
-            Petunjuk Pengerjaan
+            <span>Petunjuk Pengerjaan</span>
             <textarea
               maxLength="2000"
               rows="3"
@@ -132,7 +154,7 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
           </label>
 
           <label className="block text-xs font-bold text-on-surface-variant">
-            Status Quiz
+            <span>Status Quiz</span>
             <select value={editor.status} onChange={(event) => setEditor({ ...editor, status: event.target.value })} className={FIELD_CLASS}>
               <option value="draft">Draft — belum tersedia untuk Student</option>
               <option value="published">Terbit — tersedia setelah semua materi selesai</option>
@@ -154,8 +176,8 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
               </Button>
             </div>
 
-            {editor.questions.map((question, questionIndex) => (
-              <section key={questionIndex} className="rounded-xl border border-outline/50 bg-surface-low/30 p-4 sm:p-5 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/40">
+            {questionRows.map(({ question, questionIndex, rowKey, optionRows }) => (
+              <section key={rowKey} className="rounded-xl border border-outline/50 bg-surface-low/30 p-4 sm:p-5 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/40">
                 <div className="flex items-center justify-between gap-3">
                   <h4 className="text-sm font-bold text-on-surface">Pertanyaan {questionIndex + 1}</h4>
                   <Button
@@ -189,8 +211,8 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
                     Opsi Jawaban <span className="font-normal text-muted">(tandai jawaban benar)</span>
                   </legend>
 
-                  {question.options.map((option, optionIndex) => (
-                    <div key={optionIndex} className="flex items-center gap-2">
+                  {optionRows.map(({ option, optionIndex, optKey }) => (
+                    <div key={optKey} className="flex items-center gap-2">
                       <input
                         type="radio"
                         name={`correct-${questionIndex}`}
@@ -215,12 +237,7 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
                         onClick={() =>
                           updateQuestion(questionIndex, {
                             options: question.options.filter((_, index) => index !== optionIndex),
-                            correctOption:
-                              question.correctOption === optionIndex
-                                ? 0
-                                : question.correctOption > optionIndex
-                                  ? question.correctOption - 1
-                                  : question.correctOption,
+                            correctOption: adjustCorrectOptionAfterRemoval(question.correctOption, optionIndex),
                           })
                         }
                         className="grid size-9 shrink-0 place-items-center rounded-md border border-outline/60 text-muted hover:bg-surface-low disabled:opacity-40 dark:border-[#3f3f3f]"
@@ -248,8 +265,35 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
             Simpan Quiz
           </Button>
         </footer>
-      </form>
+        </form>
+      </dialog>
     </div>
   );
 }
+
+QuizEditorModal.propTypes = {
+  editor: PropTypes.shape({
+    quizId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    title: PropTypes.string,
+    passingScore: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    maxTabViolations: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    description: PropTypes.string,
+    status: PropTypes.string,
+    course: PropTypes.shape({
+      course_code: PropTypes.string,
+      title: PropTypes.string,
+    }),
+    questions: PropTypes.arrayOf(
+      PropTypes.shape({
+        text: PropTypes.string,
+        options: PropTypes.array,
+        correctOption: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+      })
+    ),
+  }),
+  setEditor: PropTypes.func.isRequired,
+  busy: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  onSave: PropTypes.func.isRequired,
+};
 

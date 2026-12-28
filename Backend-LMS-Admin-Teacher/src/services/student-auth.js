@@ -60,7 +60,7 @@ async function authenticateStudent(npk, password) {
   );
   const student = rows[0];
   const passwordMatches = await comparePassword(password, student?.password_hash || DUMMY_PASSWORD_HASH);
-  if (!student || student.status !== 'active' || !passwordMatches) return null;
+  if (student?.status !== 'active' || !passwordMatches) return null;
 
   return {
     employee_npk: student.npk,

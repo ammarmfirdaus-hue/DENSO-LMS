@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Loader2 } from 'lucide-react';
 import ProgressiveImage from '../../../components/ProgressiveImage';
 import { sanitizeHtml } from '../../../utils/sanitizeHtml';
@@ -43,19 +44,8 @@ function isSafeLinkUrl(value) {
   }
 }
 
-// Renders sanitized rich text, embedded YouTube videos, or protected file previews inside the reviewer workspace.
-export function MaterialPreviewRenderer({ item, fileUrl }) {
-  if (!item) return null;
-  const type = item.material_type;
-  if (type === 'text') {
-    return (
-      <div
-        className="prose prose-sm max-h-[50vh] max-w-none overflow-auto rounded-lg bg-white p-4 text-sm leading-7 text-on-surface dark:prose-invert dark:bg-[#1a1a1a]"
-        dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.content || '<em>Belum ada konten teks.</em>') }}
-      />
-    );
-  }
-  if (type === 'video' && !item.file_path) {
+function renderInlineMaterialContent(type, item) {
+  if (type === 'video') {
     const embed = youtubeEmbed(item.content);
     return embed ? (
       <div className="aspect-video overflow-hidden rounded-lg bg-black">
@@ -71,16 +61,31 @@ export function MaterialPreviewRenderer({ item, fileUrl }) {
       <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Tautan video tidak dapat ditampilkan.</p>
     );
   }
-  if (!item.file_path) {
-    if (!item.content) return null;
-    if (!isSafeLinkUrl(item.content)) {
-      return <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Tautan materi tidak valid.</p>;
-    }
+  if (!item.content) return null;
+  if (!isSafeLinkUrl(item.content)) {
+    return <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Tautan materi tidak valid.</p>;
+  }
+  return (
+    <a className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white" href={item.content} target="_blank" rel="noopener noreferrer">
+      Buka Tautan Materi
+    </a>
+  );
+}
+
+// Renders sanitized rich text, embedded YouTube videos, or protected file previews inside the reviewer workspace.
+export function MaterialPreviewRenderer({ item, fileUrl }) {
+  if (!item) return null;
+  const type = item.material_type;
+  if (type === 'text') {
     return (
-      <a className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white" href={item.content} target="_blank" rel="noopener noreferrer">
-        Buka Tautan Materi
-      </a>
+      <div
+        className="prose prose-sm max-h-[50vh] max-w-none overflow-auto rounded-lg bg-white p-4 text-sm leading-7 text-on-surface dark:prose-invert dark:bg-[#1a1a1a]"
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.content || '<em>Belum ada konten teks.</em>') }}
+      />
     );
+  }
+  if (!item.file_path) {
+    return renderInlineMaterialContent(type, item);
   }
   if (!fileUrl) {
     return <div className="grid min-h-32 place-items-center rounded-lg bg-surface-low text-sm text-muted">Memuat file materi…</div>;
@@ -92,8 +97,20 @@ export function MaterialPreviewRenderer({ item, fileUrl }) {
       </div>
     );
   }
-  if (type === 'video') return <video src={fileUrl} controls className="max-h-[50vh] w-full rounded-lg bg-black" />;
-  if (type === 'audio') return <audio src={fileUrl} controls className="w-full" />;
+  if (type === 'video') {
+    return (
+      <video src={fileUrl} controls className="max-h-[50vh] w-full rounded-lg bg-black">
+        <track kind="captions" label="Teks bahasa Indonesia" default />
+      </video>
+    );
+  }
+  if (type === 'audio') {
+    return (
+      <audio src={fileUrl} controls className="w-full">
+        <track kind="captions" label="Transkrip audio" default />
+      </audio>
+    );
+  }
   if (type === 'pdf') return <iframe title={item.title} src={fileUrl} className="h-[55vh] w-full rounded-lg border border-outline" />;
   return (
     <a className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white" href={fileUrl} download={item.original_file_name || item.title}>
@@ -101,6 +118,17 @@ export function MaterialPreviewRenderer({ item, fileUrl }) {
     </a>
   );
 }
+
+MaterialPreviewRenderer.propTypes = {
+  item: PropTypes.shape({
+    material_type: PropTypes.string,
+    content: PropTypes.string,
+    file_path: PropTypes.string,
+    title: PropTypes.string,
+    original_file_name: PropTypes.string,
+  }),
+  fileUrl: PropTypes.string,
+};
 
 // Centered status card shown while redeeming a link or when the reviewer session is absent/expired.
 export function PortalMessage({ title, message, loading = false }) {
@@ -117,4 +145,10 @@ export function PortalMessage({ title, message, loading = false }) {
     </main>
   );
 }
+
+PortalMessage.propTypes = {
+  title: PropTypes.string.isRequired,
+  message: PropTypes.string,
+  loading: PropTypes.bool,
+};
 

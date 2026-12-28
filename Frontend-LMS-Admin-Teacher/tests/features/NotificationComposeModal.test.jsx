@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import NotificationComposeModal from '../../src/features/notifications/notifications-page/NotificationComposeModal';
 import ForumCourseDetail from '../../src/features/forum/ForumCourseDetail';
@@ -160,7 +160,7 @@ describe('NotificationComposeModal and edge cases', () => {
     fireEvent.change(screen.getByLabelText('Urutkan topik'), { target: { value: 'unanswered' } });
     expect(screen.getByLabelText('Urutkan topik').value).toBe('unanswered');
     fireEvent.change(screen.getByPlaceholderText(/Cari judul, isi diskusi/i), { target: { value: 'Kalibrasi' } });
-    await waitFor(() => expect(screen.getByText('Jadwal Kalibrasi Mesin')).toBeTruthy());
+    expect(await screen.findByText('Jadwal Kalibrasi Mesin')).toBeTruthy();
     fireEvent.click(screen.getAllByText('Belum Dibalas')[0]);
     expect(onStatusFilterChange).toHaveBeenCalled();
   });

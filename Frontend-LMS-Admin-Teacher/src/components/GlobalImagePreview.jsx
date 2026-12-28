@@ -22,7 +22,7 @@ function isLogoAlt(alt) {
 
 // Filters out logos, broken/tiny images, header/aside icons, and opted-out elements.
 export function isPreviewableImageElement(img) {
-  if (!img || img.tagName !== 'IMG') return false;
+  if (img?.tagName !== 'IMG') return false;
   if (!img.complete || img.naturalWidth === 0) return false;
   if (
     img.closest(
@@ -32,7 +32,7 @@ export function isPreviewableImageElement(img) {
     return false;
   }
   // Exclude header/sidebar logos while still allowing images rendered inside dialog modals.
-  if (img.closest('header, aside') && !img.closest('[role="dialog"]')) return false;
+  if (img.closest('header, aside') && !img.closest('dialog, [role="dialog"]')) return false;
 
   const rawSrc = img.currentSrc || img.getAttribute('src') || '';
   if (!rawSrc || EXCLUDED_SRC_RE.test(rawSrc)) return false;
@@ -45,7 +45,7 @@ export function isPreviewableImageElement(img) {
 
 function resolveImgLabel(img) {
   return (
-    img.getAttribute('data-preview-title') ||
+    img.dataset.previewTitle ||
     img.getAttribute('alt') ||
     img.getAttribute('title') ||
     'Pratinjau Gambar'
@@ -53,7 +53,7 @@ function resolveImgLabel(img) {
 }
 
 function collectGalleryItems(clickedImg) {
-  const scope = clickedImg.closest('[role="dialog"]') || clickedImg.closest('main') || document.body;
+  const scope = clickedImg.closest('dialog, [role="dialog"]') || clickedImg.closest('main') || document.body;
   const allImgs = Array.from(scope.querySelectorAll('img')).filter(isPreviewableImageElement);
   const items = [];
   const seen = new Set();
@@ -223,18 +223,23 @@ export default function GlobalImagePreview() {
   }
 
   const modalNode = (
-    <div
+    <dialog
+      open
       data-dls-image-preview-modal="true"
-      role="dialog"
       aria-modal="true"
       aria-label={`Pratinjau gambar: ${current.alt}`}
-      className="fixed inset-0 z-[240] flex flex-col bg-slate-950/92 text-white backdrop-blur-sm"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) closeViewer();
-      }}
+      className="fixed inset-0 z-[240] m-0 flex h-dvh max-h-none w-full max-w-none flex-col border-0 bg-slate-950/92 p-0 text-white backdrop-blur-sm"
     >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Area luar pratinjau gambar"
+        data-dls-action-ignore="true"
+        className="absolute inset-0 cursor-default border-0 bg-transparent"
+        onClick={closeViewer}
+      />
       {/* Top Toolbar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-slate-950/80 px-3 py-2.5 sm:px-5">
+      <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-slate-950/80 px-3 py-2.5 sm:px-5">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 text-red-400">
             <ImageIcon className="size-4" aria-hidden="true" />
@@ -320,13 +325,7 @@ export default function GlobalImagePreview() {
       </div>
 
       {/* Center Stage */}
-      <div
-        role="presentation"
-        className="relative flex min-h-0 flex-1 overflow-auto p-3 sm:p-8"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) closeViewer();
-        }}
-      >
+      <div className="pointer-events-none relative z-10 flex min-h-0 flex-1 overflow-auto p-3 sm:p-8">
         {hasGallery && (
           <button
             type="button"
@@ -336,29 +335,35 @@ export default function GlobalImagePreview() {
               stepIndex(-1);
             }}
             aria-label="Gambar sebelumnya"
-            className="fixed left-2.5 top-1/2 z-10 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-slate-900/80 text-white shadow-lg transition hover:bg-white/20 sm:left-5 sm:size-11"
+            className="pointer-events-auto fixed left-2.5 top-1/2 z-10 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-slate-900/80 text-white shadow-lg transition hover:bg-white/20 sm:left-5 sm:size-11"
           >
             <ChevronLeft className="size-5" />
           </button>
         )}
 
-        <img
-          src={current.src}
-          alt={current.alt || 'Pratinjau Gambar'}
-          onLoad={(e) => {
-            const { naturalWidth, naturalHeight } = e.currentTarget;
-            if (naturalWidth && naturalHeight) {
-              setDims({ width: naturalWidth, height: naturalHeight });
-            }
-          }}
+        <button
+          type="button"
+          data-dls-action-ignore="true"
           onDoubleClick={() => setZoom((z) => (z > 1 ? 1 : 1.75))}
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            transform: `scale(${zoom}) rotate(${rotation}deg)`,
-            transformOrigin: 'center center'
-          }}
-          className="m-auto max-h-[78dvh] max-w-[90vw] select-none rounded-xl border border-white/15 bg-slate-900/70 object-contain shadow-2xl transition-transform duration-150"
-        />
+          aria-label={`Sesuaikan zoom ${current.alt || 'gambar'}`}
+          className="pointer-events-auto m-auto border-0 bg-transparent p-0 focus:outline-none"
+        >
+          <img
+            src={current.src}
+            alt={current.alt || 'Pratinjau Gambar'}
+            onLoad={(e) => {
+              const { naturalWidth, naturalHeight } = e.currentTarget;
+              if (naturalWidth && naturalHeight) {
+                setDims({ width: naturalWidth, height: naturalHeight });
+              }
+            }}
+            style={{
+              transform: `scale(${zoom}) rotate(${rotation}deg)`,
+              transformOrigin: 'center center'
+            }}
+            className="max-h-[78dvh] max-w-[90vw] select-none rounded-xl border border-white/15 bg-slate-900/70 object-contain shadow-2xl transition-transform duration-150"
+          />
+        </button>
 
         {hasGallery && (
           <button
@@ -369,7 +374,7 @@ export default function GlobalImagePreview() {
               stepIndex(1);
             }}
             aria-label="Gambar berikutnya"
-            className="fixed right-2.5 top-1/2 z-10 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-slate-900/80 text-white shadow-lg transition hover:bg-white/20 sm:right-5 sm:size-11"
+            className="pointer-events-auto fixed right-2.5 top-1/2 z-10 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-slate-900/80 text-white shadow-lg transition hover:bg-white/20 sm:right-5 sm:size-11"
           >
             <ChevronRight className="size-5" />
           </button>
@@ -377,10 +382,10 @@ export default function GlobalImagePreview() {
       </div>
 
       {/* Footer Hint */}
-      <div className="hidden shrink-0 items-center justify-center border-t border-white/10 bg-slate-950/70 px-4 py-2 text-[11px] text-slate-300 sm:flex">
+      <div className="relative z-10 hidden shrink-0 items-center justify-center border-t border-white/10 bg-slate-950/70 px-4 py-2 text-[11px] text-slate-300 sm:flex">
         Klik luar area gambar atau tekan <span className="mx-1 rounded bg-white/10 px-1.5 py-0.5 font-mono text-white">ESC</span> untuk menutup · Klik 2× pada gambar untuk perbesar
       </div>
-    </div>
+    </dialog>
   );
 
   return createPortal(modalNode, document.body);

@@ -81,8 +81,8 @@ jest.mock('../../src/routes/grades/helpers', () => ({
   loadAccessibleCourseMap: jest.fn(async () => new Map([['DX-01', { title: 'Keselamatan LOTO' }]])),
   guardReleaseAttemptRows: jest.fn(() => true),
   resolveAuthorizedGradeContext: jest.fn(async (req) => ({
-    identity: { success: true, data: { npk: req.params.npk, courseCode: req.params.courseCode } },
-    courseTitle: 'Keselamatan LOTO',
+    identity: { npk: req.params.npk, courseCode: req.params.courseCode },
+    courseAccessRow: { course_id: 10, course_code: req.params.courseCode, title: 'Keselamatan LOTO' },
     studentPool: mockStudentPool
   })),
   syncReleasedPostTestEnrollment: jest.fn(async () => {}),

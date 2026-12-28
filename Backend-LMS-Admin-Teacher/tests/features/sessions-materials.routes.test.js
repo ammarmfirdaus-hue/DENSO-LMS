@@ -166,7 +166,7 @@ describe('courses/sessions-materials routes', () => {
       mockParsedUpload = { data: { title: 'Mat', type: 'text', content: 'hi', minReadMinutes: 2 } };
       expect((await fetch(`${baseUrl}/sessions/2/materials`, { method: 'POST' })).status).toBe(400);
 
-      mockParsedUpload = { data: { title: 'Mat', type: 'link', content: 'http://insecure.local', minReadMinutes: 2 } };
+      mockParsedUpload = { data: { title: 'Mat', type: 'link', content: 'http://localhost/insecure', minReadMinutes: 2 } };
       expect((await fetch(`${baseUrl}/sessions/2/materials`, { method: 'POST' })).status).toBe(400);
 
       mockParsedUpload = { data: { title: 'Mat', type: 'video', content: 'not-youtube', minReadMinutes: 2 } };

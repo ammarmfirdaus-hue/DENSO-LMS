@@ -66,10 +66,10 @@ describe('JobsCenter resume/delete/clear & AppLayout', () => {
     window.localStorage.setItem('dls_active_job_id', '21');
     window.localStorage.setItem('dls_jobs_center_hidden', 'true');
     render(<JobsCenter />);
-    await waitFor(() => expect(screen.getByText(/Antrean #21/)).toBeTruthy());
+    expect(await screen.findByText(/Antrean #21/)).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText(/Tampilkan antrean 21/i));
-    await waitFor(() => expect(screen.getByLabelText(/Lanjutkan antrean/i)).toBeTruthy());
+    expect(await screen.findByLabelText(/Lanjutkan antrean/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Antrean #21/i }));
     fireEvent.click(screen.getByLabelText(/Lanjutkan antrean/i));
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith('/jobs/21/resume', expect.any(Object)));

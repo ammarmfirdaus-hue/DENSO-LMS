@@ -9,10 +9,10 @@ import {
 const decoder = new TextDecoder('utf-8');
 
 function colRefToIndex(ref) {
-  const letters = String(ref || '').replace(/[0-9]/g, '').toUpperCase();
+  const letters = String(ref || '').replace(/\d/g, '').toUpperCase();
   let idx = 0;
   for (let i = 0; i < letters.length; i += 1) {
-    idx = idx * 26 + (letters.charCodeAt(i) - 64);
+    idx = idx * 26 + ((letters.codePointAt(i) ?? 64) - 64);
   }
   return Math.max(0, idx - 1);
 }
@@ -80,7 +80,7 @@ function buildQuizWorkbookXml({ questions }) {
     const qType = q.questionType || q.question_type || 'pg';
     const opts = Array.isArray(q.options) ? q.options : [];
     const correctIdx = Number(q.correctOption ?? q.correct_option ?? 0);
-    const correctLetter = qType === 'pg' ? String.fromCharCode(65 + Math.max(0, Math.min(5, correctIdx))) : '';
+    const correctLetter = qType === 'pg' ? String.fromCodePoint(65 + Math.max(0, Math.min(5, correctIdx))) : '';
     const cells = [
       numberCell(`A${rNum}`, idx + 1, 4),
       textCell(`B${rNum}`, qType, 3),
@@ -95,11 +95,17 @@ function buildQuizWorkbookXml({ questions }) {
       textCell(`K${rNum}`, correctLetter, 3),
       textCell(`L${rNum}`, qType !== 'pg' ? (q.answerKey || q.answer_key || '') : '', 2)
     ];
-    rowXml.push(`<row r="${rNum}" ht="36" customHeight="1">${cells.join('')}</row>`);
+    const rowCellsXml = cells.join('');
+    rowXml.push(`<row r="${rNum}" ht="36" customHeight="1">${rowCellsXml}</row>`);
   });
 
-  rowXml.push(`<row r="${totalRow}" ht="28" customHeight="1">${textCell(`A${totalRow}`, 'TOTAL SKOR', 5)}<c r="D${totalRow}" s="6"><f>SUM(D2:D${lastDataRow})</f><v>${totalPts}</v></c>${textCell(`E${totalRow}`, 'Target: 100 poin', 5)}</row>`);
-  const worksheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:L${totalRow}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${WIDTHS.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowXml.join('')}</sheetData><autoFilter ref="A1:L${lastDataRow}"/><mergeCells count="2"><mergeCell ref="A${totalRow}:C${totalRow}"/><mergeCell ref="E${totalRow}:L${totalRow}"/></mergeCells><dataValidations count="3"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="B2:B501"><formula1>"pg,essay,file_upload"</formula1></dataValidation><dataValidation type="decimal" operator="between" allowBlank="1" showErrorMessage="1" sqref="D2:D501"><formula1>0</formula1><formula2>100</formula2></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="K2:K501"><formula1>"A,B,C,D,E,F"</formula1></dataValidation></dataValidations><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/></worksheet>`;
+  const totalFormulaXml = `<c r="D${totalRow}" s="6"><f>SUM(D2:D${lastDataRow})</f><v>${totalPts}</v></c>`;
+  const totalLabelXml = textCell(`A${totalRow}`, 'TOTAL SKOR', 5);
+  const totalNoteXml = textCell(`E${totalRow}`, 'Target: 100 poin', 5);
+  rowXml.push(`<row r="${totalRow}" ht="28" customHeight="1">${totalLabelXml}${totalFormulaXml}${totalNoteXml}</row>`);
+  const colsXml = WIDTHS.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+  const sheetDataXml = rowXml.join('');
+  const worksheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:L${totalRow}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${colsXml}</cols><sheetData>${sheetDataXml}</sheetData><autoFilter ref="A1:L${lastDataRow}"/><mergeCells count="2"><mergeCell ref="A${totalRow}:C${totalRow}"/><mergeCell ref="E${totalRow}:L${totalRow}"/></mergeCells><dataValidations count="3"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="B2:B501"><formula1>"pg,essay,file_upload"</formula1></dataValidation><dataValidation type="decimal" operator="between" allowBlank="1" showErrorMessage="1" sqref="D2:D501"><formula1>0</formula1><formula2>100</formula2></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="K2:K501"><formula1>"A,B,C,D,E,F"</formula1></dataValidation></dataValidations><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/></worksheet>`;
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.##"/></numFmts><fonts count="3"><font><sz val="11"/><color rgb="FF18181B"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF18181B"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDC2626"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFE4E4E7"/></bottom></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF18181B"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment vertical="top" wrapText="1" indent="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0"><alignment vertical="center"/></xf><xf numFmtId="164" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const files = {
     '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
@@ -145,7 +151,7 @@ export function exportQuizQuestionsXlsx(questions, modeLabel = 'Post Test', quiz
 // Decompresses raw DEFLATE ZIP entries via the browser's DecompressionStream API.
 async function inflateRaw(compressedBytes) {
   if (typeof DecompressionStream !== 'function') {
-    throw new Error('Browser tidak mendukung DecompressionStream untuk membaca file XLSX terkompresi. Gunakan browser modern atau format CSV.');
+    throw new TypeError('Browser tidak mendukung DecompressionStream untuk membaca file XLSX terkompresi. Gunakan browser modern atau format CSV.');
   }
   const stream = new Blob([compressedBytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   const ab = await new Response(stream).arrayBuffer();
@@ -169,6 +175,7 @@ async function readZipEntries(arrayBuffer) {
   const cdCount = view.getUint16(eocd + 10, true);
   let cdOffset = view.getUint32(eocd + 16, true);
   const entries = {};
+  const compressedTargets = [];
 
   for (let i = 0; i < cdCount; i += 1) {
     if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
@@ -189,10 +196,17 @@ async function readZipEntries(arrayBuffer) {
       if (method === 0) {
         entries[name] = decoder.decode(raw);
       } else if (method === 8) {
-        const inflated = await inflateRaw(raw);
-        entries[name] = decoder.decode(inflated);
+        compressedTargets.push({ name, raw });
       }
     }
+  }
+  if (compressedTargets.length > 0) {
+    const inflatedPairs = await Promise.all(
+      compressedTargets.map(async ({ name, raw }) => [name, decoder.decode(await inflateRaw(raw))])
+    );
+    inflatedPairs.forEach(([name, text]) => {
+      entries[name] = text;
+    });
   }
   return entries;
 }
@@ -248,7 +262,9 @@ export async function readXlsxWorkbookMatrices(file) {
     const ssDoc = parser.parseFromString(entries['xl/sharedStrings.xml'], 'application/xml');
     ssDoc.querySelectorAll('si').forEach((si) => sharedStrings.push(Array.from(si.querySelectorAll('t')).map((t) => t.textContent || '').join('')));
   }
-  const names = Object.keys(entries).filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name)).sort((a, b) => Number(a.match(/sheet(\d+)/)[1]) - Number(b.match(/sheet(\d+)/)[1]));
+  const names = Object.keys(entries)
+    .filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name))
+    .sort((a, b) => Number(/sheet(\d+)/.exec(a)?.[1] || 0) - Number(/sheet(\d+)/.exec(b)?.[1] || 0));
   return names.map((name) => parseXlsxSheetXmlToMatrix(entries[name], sharedStrings));
 }
 
@@ -258,43 +274,56 @@ export async function readXlsxFileMatrix(file) {
   return parseXlsxXmlToMatrix(entries);
 }
 
+function pushNonEmptyRow(rows, row, cell) {
+  row.push(cell.trim());
+  if (row.some((v) => v.length > 0)) rows.push(row);
+}
+
+function detectCsvSeparator(clean) {
+  const firstLine = clean.split(/\r?\n/)[0] || '';
+  return (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+}
+
+function advanceQuotedCsvChar(state, ch, nextCh) {
+  if (ch === '"' && nextCh === '"') {
+    state.cell += '"';
+    return 1;
+  }
+  if (ch === '"') {
+    state.inQuotes = false;
+  } else {
+    state.cell += ch;
+  }
+  return 0;
+}
+
 // Auto-detects comma vs semicolon delimiter and parses RFC-4180 quoted CSV rows into a matrix.
 export function parseCsvToMatrix(text) {
   const clean = String(text || '').replace(/^\uFEFF/, '');
-  const firstLine = clean.split(/\r?\n/)[0] || '';
-  const sep = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+  const sep = detectCsvSeparator(clean);
   const rows = [];
-  let row = [];
-  let cell = '';
-  let inQuotes = false;
+  const state = { row: [], cell: '', inQuotes: false };
   for (let i = 0; i < clean.length; i += 1) {
     const ch = clean[i];
-    if (inQuotes) {
-      if (ch === '"' && clean[i + 1] === '"') {
-        cell += '"';
-        i += 1;
-      } else if (ch === '"') {
-        inQuotes = false;
-      } else {
-        cell += ch;
-      }
-    } else if (ch === '"') {
-      inQuotes = true;
+    if (state.inQuotes) {
+      i += advanceQuotedCsvChar(state, ch, clean[i + 1]);
+      continue;
+    }
+    if (ch === '"') {
+      state.inQuotes = true;
     } else if (ch === sep) {
-      row.push(cell.trim());
-      cell = '';
+      state.row.push(state.cell.trim());
+      state.cell = '';
     } else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && clean[i + 1] === '\n') i += 1;
-      row.push(cell.trim());
-      if (row.some((v) => v.length > 0)) rows.push(row);
-      row = [];
-      cell = '';
+      pushNonEmptyRow(rows, state.row, state.cell);
+      state.row = [];
+      state.cell = '';
     } else {
-      cell += ch;
+      state.cell += ch;
     }
   }
-  row.push(cell.trim());
-  if (row.some((v) => v.length > 0)) rows.push(row);
+  pushNonEmptyRow(rows, state.row, state.cell);
   return rows;
 }
 
@@ -306,21 +335,92 @@ function normalizeQuestionType(raw) {
   return null;
 }
 
+async function readQuizImportMatrix(file) {
+  const ext = String(file.name || '').split('.').pop().toLowerCase();
+  if (ext === 'xlsx') {
+    const entries = await readZipEntries(await file.arrayBuffer());
+    return parseXlsxXmlToMatrix(entries);
+  }
+  if (ext === 'csv') {
+    return parseCsvToMatrix(await file.text());
+  }
+  throw new Error('Format file harus .xlsx (Excel) atau .csv.');
+}
+
+function compactPgOptionIndex(rawOpts, letterIdx) {
+  let compactedCorrectIdx = 0;
+  let cursor = 0;
+  for (let i = 0; i < rawOpts.length; i += 1) {
+    if (!rawOpts[i]) continue;
+    if (i === letterIdx) compactedCorrectIdx = cursor;
+    cursor += 1;
+  }
+  return compactedCorrectIdx;
+}
+
+function parseQuizImportRow(row, excelRowNum, errors) {
+  const rawType = row[1] ?? '';
+  const rawText = String(row[2] ?? '').trim();
+  const rawPts = row[3] ?? '';
+  const rawOpts = [row[4], row[5], row[6], row[7], row[8], row[9]].map((o) => String(o ?? '').trim());
+  const rawCorrect = String(row[10] ?? '').trim().toUpperCase();
+  const rawKey = String(row[11] ?? '').trim();
+
+  if (!rawType && !rawText && !rawOpts.some(Boolean)) return null;
+  if (/^total\s*skor$/i.test(String(row[0] ?? '').trim()) && !rawType && !rawText) return null;
+
+  const qType = normalizeQuestionType(rawType);
+  if (!qType) {
+    errors.push(`Baris ${excelRowNum}: Tipe soal "${rawType || '(kosong)'}" tidak valid. Gunakan pg, essay, atau file_upload.`);
+    return null;
+  }
+  if (rawText.length < 2) {
+    errors.push(`Baris ${excelRowNum}: Pertanyaan / instruksi minimal 2 karakter.`);
+    return null;
+  }
+  const pts = rawPts === '' ? 10 : Number(String(rawPts).replace(',', '.'));
+  if (!Number.isFinite(pts) || pts < 0 || pts > 100) {
+    errors.push(`Baris ${excelRowNum}: Skor "${rawPts}" harus berupa angka 0 s.d. 100.`);
+    return null;
+  }
+
+  if (qType !== 'pg') {
+    return {
+      questionType: qType,
+      text: rawText,
+      imagePath: null,
+      options: [],
+      correctOption: 0,
+      answerKey: rawKey || null,
+      points: Number(pts.toFixed(2)),
+    };
+  }
+
+  const filledOpts = rawOpts.filter(Boolean);
+  if (filledOpts.length < 2) {
+    errors.push(`Baris ${excelRowNum}: Soal Pilihan Ganda minimal harus memiliki 2 opsi jawaban (Opsi A & B).`);
+    return null;
+  }
+  const letterIdx = rawCorrect ? (rawCorrect.codePointAt(0) ?? 0) - 65 : 0;
+  if (letterIdx < 0 || letterIdx >= 6 || !rawOpts[letterIdx]) {
+    errors.push(`Baris ${excelRowNum}: Kunci PG "${rawCorrect || '(kosong)'}" tidak valid atau merujuk ke opsi kosong.`);
+    return null;
+  }
+  return {
+    questionType: 'pg',
+    text: rawText,
+    imagePath: null,
+    options: filledOpts,
+    correctOption: compactPgOptionIndex(rawOpts, letterIdx),
+    answerKey: null,
+    points: Number(pts.toFixed(2)),
+  };
+}
+
 // Parses an uploaded .xlsx/.csv file, validates question fields/PG answer keys, and enforces total points == 100.
 export async function parseAndValidateQuizImportFile(file) {
   if (!file) throw new Error('Pilih file .xlsx atau .csv terlebih dahulu.');
-  const ext = String(file.name || '').split('.').pop().toLowerCase();
-  let matrix = [];
-  if (ext === 'xlsx') {
-    const ab = await file.arrayBuffer();
-    const entries = await readZipEntries(ab);
-    matrix = parseXlsxXmlToMatrix(entries);
-  } else if (ext === 'csv') {
-    const txt = await file.text();
-    matrix = parseCsvToMatrix(txt);
-  } else {
-    throw new Error('Format file harus .xlsx (Excel) atau .csv.');
-  }
+  const matrix = await readQuizImportMatrix(file);
 
   // Locate header row (contains "Tipe Soal" or "Pertanyaan")
   let headerRowIdx = matrix.findIndex((r) =>
@@ -339,74 +439,10 @@ export async function parseAndValidateQuizImportFile(file) {
   let totalPoints = 0;
 
   dataRows.forEach((row, idx) => {
-    const excelRowNum = headerRowIdx + idx + 2;
-    const rawType = row[1] ?? '';
-    const rawText = String(row[2] ?? '').trim();
-    const rawPts = row[3] ?? '';
-    const rawOpts = [row[4], row[5], row[6], row[7], row[8], row[9]].map((o) => String(o ?? '').trim());
-    const rawCorrect = String(row[10] ?? '').trim().toUpperCase();
-    const rawKey = String(row[11] ?? '').trim();
-
-    // Skip fully blank rows and exported TOTAL SKOR footer rows
-    if (!rawType && !rawText && !rawOpts.some(Boolean)) return;
-    if (/^total\s*skor$/i.test(String(row[0] ?? '').trim()) && !rawType && !rawText) return;
-
-    const qType = normalizeQuestionType(rawType);
-    if (!qType) {
-      errors.push(`Baris ${excelRowNum}: Tipe soal "${rawType || '(kosong)'}" tidak valid. Gunakan pg, essay, atau file_upload.`);
-      return;
-    }
-    if (rawText.length < 2) {
-      errors.push(`Baris ${excelRowNum}: Pertanyaan / instruksi minimal 2 karakter.`);
-      return;
-    }
-    const pts = rawPts === '' ? 10 : Number(String(rawPts).replace(',', '.'));
-    if (!Number.isFinite(pts) || pts < 0 || pts > 100) {
-      errors.push(`Baris ${excelRowNum}: Skor "${rawPts}" harus berupa angka 0 s.d. 100.`);
-      return;
-    }
-
-    if (qType === 'pg') {
-      const filledOpts = rawOpts.filter(Boolean);
-      if (filledOpts.length < 2) {
-        errors.push(`Baris ${excelRowNum}: Soal Pilihan Ganda minimal harus memiliki 2 opsi jawaban (Opsi A & B).`);
-        return;
-      }
-      const letterIdx = rawCorrect ? rawCorrect.charCodeAt(0) - 65 : 0;
-      if (letterIdx < 0 || letterIdx >= 6 || !rawOpts[letterIdx]) {
-        errors.push(`Baris ${excelRowNum}: Kunci PG "${rawCorrect || '(kosong)'}" tidak valid atau merujuk ke opsi kosong.`);
-        return;
-      }
-      // Map original slot index to compacted filledOpts index
-      let compactedCorrectIdx = 0;
-      let cursor = 0;
-      for (let i = 0; i < rawOpts.length; i += 1) {
-        if (rawOpts[i]) {
-          if (i === letterIdx) compactedCorrectIdx = cursor;
-          cursor += 1;
-        }
-      }
-      totalPoints += pts;
-      questions.push({
-        questionType: 'pg',
-        text: rawText,
-        imagePath: null,
-        options: filledOpts,
-        correctOption: compactedCorrectIdx,
-        answerKey: null,
-        points: Number(pts.toFixed(2))
-      });
-    } else {
-      totalPoints += pts;
-      questions.push({
-        questionType: qType,
-        text: rawText,
-        imagePath: null,
-        options: [],
-        correctOption: 0,
-        answerKey: rawKey || null,
-        points: Number(pts.toFixed(2))
-      });
+    const parsed = parseQuizImportRow(row, headerRowIdx + idx + 2, errors);
+    if (parsed) {
+      totalPoints += parsed.points;
+      questions.push(parsed);
     }
   });
 

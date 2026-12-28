@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { BellRing, History, Maximize2, Minimize2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -89,4 +90,15 @@ export default function LiveToastStack({
     </div>
   );
 }
+
+LiveToastStack.propTypes = {
+  notificationToast: PropTypes.object,
+  notificationToastWide: PropTypes.bool,
+  setNotificationToastWide: PropTypes.func,
+  onCloseNotificationToast: PropTypes.func,
+  activityToast: PropTypes.object,
+  activityToastWide: PropTypes.bool,
+  setActivityToastWide: PropTypes.func,
+  onCloseActivityToast: PropTypes.func,
+};
 

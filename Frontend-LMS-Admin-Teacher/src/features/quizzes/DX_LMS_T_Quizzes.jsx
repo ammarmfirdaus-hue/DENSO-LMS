@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { useOutletContext } from 'react-router-dom';
 import { BookOpen, CheckCircle2, FileEdit, Trash2, Users } from 'lucide-react';
 import { api } from '../../api/client';
@@ -17,6 +18,99 @@ import { useQueueRefresh } from '../../utils/useQueueRefresh';
 import QuizCard from './quizzes-page/QuizCard';
 import QuizDetailModal from './quizzes-page/QuizDetailModal';
 import QuizEditorModal, { blankQuestion } from './quizzes-page/QuizEditorModal';
+
+function QuizzesCatalogSection({
+  loading,
+  quizPage,
+  filtered,
+  courses,
+  isAdmin,
+  busy,
+  filteredQuizzes,
+  selectedFilteredQuizzes,
+  selectedCourses,
+  canManageQuiz,
+  toggleAllFilteredQuizzes,
+  toggleCourseSelection,
+  openQuizDetail,
+  openEditor,
+  removeQuiz,
+}) {
+  if (loading || quizPage.listLoading) {
+    return <ListSkeleton variant="rows" count={4} />;
+  }
+  if (!filtered.length) {
+    return (
+      <Card className="py-10 text-center text-sm text-muted">
+        {courses.length ? 'Tidak ada course yang cocok dengan pencarian.' : 'Belum ada course yang dapat Anda kelola.'}
+      </Card>
+    );
+  }
+  return (
+    <>
+      {isAdmin && (
+        <div className="dls-card-surface flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm text-on-surface-variant">
+          <label className="inline-flex cursor-pointer items-center gap-2 font-medium">
+            <input
+              type="checkbox"
+              aria-label="Pilih semua quiz hasil filter"
+              disabled={!filteredQuizzes.length || busy}
+              checked={filteredQuizzes.length > 0 && selectedFilteredQuizzes.length === filteredQuizzes.length}
+              onChange={toggleAllFilteredQuizzes}
+              className="size-4 rounded accent-primary"
+            />
+            <span>Pilih semua quiz pada hasil filter ({filteredQuizzes.length})</span>
+          </label>
+          {selectedFilteredQuizzes.length > 0 && <span className="ml-auto text-xs font-semibold text-primary">{selectedFilteredQuizzes.length} dipilih</span>}
+        </div>
+      )}
+
+      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Daftar quiz per course">
+        {quizPage.pagedItems.map((course) => (
+          <QuizCard
+            key={course.course_code}
+            course={course}
+            isAdmin={isAdmin}
+            canManageQuiz={canManageQuiz}
+            busy={busy}
+            selected={selectedCourses.has(String(course.course_code))}
+            onToggleSelect={toggleCourseSelection}
+            onOpenDetail={openQuizDetail}
+            onOpenEditor={openEditor}
+            onRemove={removeQuiz}
+          />
+        ))}
+      </section>
+
+      <Card noPadding className="overflow-hidden">
+        <Pagination {...quizPage} onPageChange={quizPage.setPage} onPageSizeChange={quizPage.setPageSize} pageSizes={[8, 16, 32]} />
+      </Card>
+    </>
+  );
+}
+
+QuizzesCatalogSection.propTypes = {
+  loading: PropTypes.bool,
+  quizPage: PropTypes.shape({
+    listLoading: PropTypes.bool,
+    pagedItems: PropTypes.array.isRequired,
+    setPage: PropTypes.func.isRequired,
+    setPageSize: PropTypes.func.isRequired,
+  }).isRequired,
+  filtered: PropTypes.array.isRequired,
+  courses: PropTypes.array.isRequired,
+  isAdmin: PropTypes.bool,
+  busy: PropTypes.bool,
+  filteredQuizzes: PropTypes.array.isRequired,
+  selectedFilteredQuizzes: PropTypes.array.isRequired,
+  selectedCourses: PropTypes.instanceOf(Set).isRequired,
+  canManageQuiz: PropTypes.bool,
+  toggleAllFilteredQuizzes: PropTypes.func.isRequired,
+  toggleCourseSelection: PropTypes.func.isRequired,
+  openQuizDetail: PropTypes.func.isRequired,
+  openEditor: PropTypes.func.isRequired,
+  removeQuiz: PropTypes.func.isRequired,
+};
 
 // Course quiz management page: list/filter quizzes, inspect questions, bulk queue deletion, and edit settings.
 export default function QuizzesPage() {
@@ -87,7 +181,31 @@ export default function QuizzesPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    const seq = ++loadSeqRef.current;
+    void (async () => {
+      try {
+        const result = await api('/quizzes');
+        if (!active || seq !== loadSeqRef.current) return;
+        const nextCourses = result.courses || [];
+        setCourses(nextCourses);
+        const validQuizCodes = new Set(nextCourses.filter((c) => c.quiz).map((c) => String(c.course_code)));
+        setSelectedCourses((prev) => {
+          const next = new Set([...prev].filter((code) => validQuizCodes.has(code)));
+          return next.size === prev.size ? prev : next;
+        });
+        setError('');
+      } catch (loadError) {
+        if (!active || seq !== loadSeqRef.current) return;
+        setError(loadError.message);
+        void showAlert.error('Gagal Memuat Daftar Quiz', loadError.message);
+      } finally {
+        if (active && seq === loadSeqRef.current) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
 
@@ -97,7 +215,7 @@ export default function QuizzesPage() {
         const matchesSearch = `${course.title} ${course.course_code} ${course.quiz?.title || ''}`.toLowerCase().includes(search.trim().toLowerCase());
         if (!matchesSearch) return false;
         if (statusFilter === 'published') return course.quiz?.status === 'published';
-        if (statusFilter === 'draft') return !course.quiz || course.quiz.status !== 'published';
+        if (statusFilter === 'draft') return course.quiz?.status !== 'published';
         return true;
       }),
     [courses, search, statusFilter]
@@ -328,56 +446,26 @@ export default function QuizzesPage() {
       </section>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
-      {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</div>}
+      {notice && <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</output>}
 
       <div id="quizzes-list" className="scroll-mt-20 space-y-4">
-        {loading || quizPage.listLoading ? (
-          <ListSkeleton variant="rows" count={4} />
-        ) : filtered.length ? (
-          <>
-            {isAdmin && (
-              <div className="dls-card-surface flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm text-on-surface-variant">
-                <label className="inline-flex cursor-pointer items-center gap-2 font-medium">
-                  <input
-                    type="checkbox"
-                    aria-label="Pilih semua quiz hasil filter"
-                    disabled={!filteredQuizzes.length || busy}
-                    checked={filteredQuizzes.length > 0 && selectedFilteredQuizzes.length === filteredQuizzes.length}
-                    onChange={toggleAllFilteredQuizzes}
-                    className="size-4 rounded accent-primary"
-                  />
-                  <span>Pilih semua quiz pada hasil filter ({filteredQuizzes.length})</span>
-                </label>
-                {selectedFilteredQuizzes.length > 0 && <span className="ml-auto text-xs font-semibold text-primary">{selectedFilteredQuizzes.length} dipilih</span>}
-              </div>
-            )}
-
-            <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Daftar quiz per course">
-              {quizPage.pagedItems.map((course) => (
-                <QuizCard
-                  key={course.course_code}
-                  course={course}
-                  isAdmin={isAdmin}
-                  canManageQuiz={canManageQuiz}
-                  busy={busy}
-                  selected={selectedCourses.has(String(course.course_code))}
-                  onToggleSelect={toggleCourseSelection}
-                  onOpenDetail={openQuizDetail}
-                  onOpenEditor={openEditor}
-                  onRemove={removeQuiz}
-                />
-              ))}
-            </section>
-
-            <Card noPadding className="overflow-hidden">
-              <Pagination {...quizPage} onPageChange={quizPage.setPage} onPageSizeChange={quizPage.setPageSize} pageSizes={[8, 16, 32]} />
-            </Card>
-          </>
-        ) : (
-          <Card className="py-10 text-center text-sm text-muted">
-            {courses.length ? 'Tidak ada course yang cocok dengan pencarian.' : 'Belum ada course yang dapat Anda kelola.'}
-          </Card>
-        )}
+        <QuizzesCatalogSection
+          loading={loading}
+          quizPage={quizPage}
+          filtered={filtered}
+          courses={courses}
+          isAdmin={isAdmin}
+          busy={busy}
+          filteredQuizzes={filteredQuizzes}
+          selectedFilteredQuizzes={selectedFilteredQuizzes}
+          selectedCourses={selectedCourses}
+          canManageQuiz={canManageQuiz}
+          toggleAllFilteredQuizzes={toggleAllFilteredQuizzes}
+          toggleCourseSelection={toggleCourseSelection}
+          openQuizDetail={openQuizDetail}
+          openEditor={openEditor}
+          removeQuiz={removeQuiz}
+        />
       </div>
 
       <QuizEditorModal editor={editor} setEditor={setEditor} busy={busy} onClose={() => setEditor(null)} onSave={save} />

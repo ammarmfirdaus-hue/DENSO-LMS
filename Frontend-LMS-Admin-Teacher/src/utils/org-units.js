@@ -8,26 +8,40 @@ export function useOrgUnits(includeInactive = false) {
   const [plants, setPlants] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const fetchOrgUnits = useCallback(async () => {
+    const qs = includeInactive ? '?includeInactive=1' : '';
     try {
-      const qs = includeInactive ? '?includeInactive=1' : '';
       const data = await api(`/org-units${qs}`);
-      setDepartments(Array.isArray(data?.departments) ? data.departments : []);
-      setPositions(Array.isArray(data?.positions) ? data.positions : []);
-      setPlants(Array.isArray(data?.plants) ? data.plants : []);
+      return {
+        departments: Array.isArray(data?.departments) ? data.departments : [],
+        positions: Array.isArray(data?.positions) ? data.positions : [],
+        plants: Array.isArray(data?.plants) ? data.plants : [],
+      };
     } catch {
-      setDepartments([]);
-      setPositions([]);
-      setPlants([]);
-    } finally {
-      setLoading(false);
+      return { departments: [], positions: [], plants: [] };
     }
   }, [includeInactive]);
 
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    const next = await fetchOrgUnits();
+    setDepartments(next.departments);
+    setPositions(next.positions);
+    setPlants(next.plants);
+    setLoading(false);
+  }, [fetchOrgUnits]);
+
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    let active = true;
+    fetchOrgUnits().then((next) => {
+      if (!active) return;
+      setDepartments(next.departments);
+      setPositions(next.positions);
+      setPlants(next.plants);
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [fetchOrgUnits]);
 
   // Returns global positions (department_id === null) plus those scoped to the given department, deduplicated by name.
   const getPositionsForDepartment = useCallback(

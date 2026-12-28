@@ -79,7 +79,7 @@ test('material submissions POST validation and edge cases', async () => {
       const bad = await fetch(`${base}/sessions/abc/submissions`, { method: 'POST', headers, body: JSON.stringify({ title: 'A', type: 'text' }) });
       assert.equal(bad.status, 400);
 
-      const noVid = await fetch(`${base}/sessions/10/submissions`, { method: 'POST', headers, body: JSON.stringify({ title: 'Vid', type: 'video', content: 'http://not-youtube.com' }) });
+      const noVid = await fetch(`${base}/sessions/10/submissions`, { method: 'POST', headers, body: JSON.stringify({ title: 'Vid', type: 'video', content: 'http://localhost/not-youtube' }) });
       assert.equal(noVid.status, 400);
 
       const noDoc = await fetch(`${base}/sessions/10/submissions`, { method: 'POST', headers, body: JSON.stringify({ title: 'Doc Title', type: 'pdf', content: '' }) });

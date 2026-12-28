@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import {
   File,
   FileBadge,
@@ -35,15 +36,21 @@ export default function FinalMaterialDetailModal({ material, onClose, onDelete, 
   const TypeIcon = typeMeta.Icon;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="dls-modal-panel relative flex max-h-[88dvh] w-full max-w-5xl flex-col overflow-hidden sm:max-h-[85dvh]">
+    <div className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Area luar pratinjau materi final"
+        data-dls-action-ignore="true"
+        onClick={onClose}
+        className="absolute inset-0 cursor-default border-0 bg-transparent"
+      />
+      <dialog
+        open
+        aria-modal="true"
+        aria-label="Detail Materi Final"
+        className="dls-modal-panel relative z-10 m-0 flex max-h-[88dvh] w-full max-w-5xl flex-col overflow-hidden border-0 p-0 text-inherit sm:max-h-[85dvh]"
+      >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-[#EBECEF] px-6 py-4 sm:px-7 dark:border-[#2e2e2e]">
           <div className="flex min-w-0 items-center gap-3">
@@ -130,7 +137,22 @@ export default function FinalMaterialDetailModal({ material, onClose, onDelete, 
             Tutup
           </Button>
         </div>
-      </div>
+      </dialog>
     </div>
   );
 }
+
+FinalMaterialDetailModal.propTypes = {
+  material: PropTypes.shape({
+    material_type: PropTypes.string,
+    course_title: PropTypes.string,
+    course_code: PropTypes.string,
+    session_title: PropTypes.string,
+    submitter_name: PropTypes.string,
+    submitted_by: PropTypes.string,
+    created_at: PropTypes.string,
+  }),
+  onClose: PropTypes.func.isRequired,
+  onDelete: PropTypes.func,
+  canDelete: PropTypes.bool,
+};

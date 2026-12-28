@@ -22,19 +22,27 @@ jest.mock('../../src/api/client', () => ({
   fetchApi: (...args) => mockFetchApi(...args),
 }));
 
-jest.mock('react-chartjs-2', () => ({
-  Bar: ({ data, options }) => (
-    <div data-testid="mock-bar-chart" data-labels={JSON.stringify(data.labels)}>
-      {options?.plugins?.tooltip?.callbacks?.title?.([{ dataIndex: 0 }])}
-      {options?.plugins?.tooltip?.callbacks?.label?.({ parsed: { x: 4 }, label: 'Progres' })}
-    </div>
-  ),
-  Doughnut: ({ data, options }) => (
-    <div data-testid="mock-doughnut-chart" data-labels={JSON.stringify(data.labels)}>
-      {options?.plugins?.tooltip?.callbacks?.label?.({ parsed: 3, label: 'Dipublikasi' })}
-    </div>
-  ),
-}));
+jest.mock('react-chartjs-2', () => {
+  const PropTypes = require('prop-types');
+  function MockBar({ data, options }) {
+    return (
+      <div data-testid="mock-bar-chart" data-labels={JSON.stringify(data.labels)}>
+        {options?.plugins?.tooltip?.callbacks?.title?.([{ dataIndex: 0 }])}
+        {options?.plugins?.tooltip?.callbacks?.label?.({ parsed: { x: 4 }, label: 'Progres' })}
+      </div>
+    );
+  }
+  MockBar.propTypes = { data: PropTypes.object, options: PropTypes.object };
+  function MockDoughnut({ data, options }) {
+    return (
+      <div data-testid="mock-doughnut-chart" data-labels={JSON.stringify(data.labels)}>
+        {options?.plugins?.tooltip?.callbacks?.label?.({ parsed: 3, label: 'Dipublikasi' })}
+      </div>
+    );
+  }
+  MockDoughnut.propTypes = { data: PropTypes.object, options: PropTypes.object };
+  return { Bar: MockBar, Doughnut: MockDoughnut };
+});
 
 const mockDrive = jest.fn();
 const mockDestroy = jest.fn();
@@ -225,7 +233,7 @@ describe('alert utils, media previews, and edge cases', () => {
         />
       );
       fireEvent.click(screen.getByText('Pratinjau Canvas'));
-      await waitFor(() => expect(screen.getByLabelText('diagram.png')).toBeTruthy());
+      expect(await screen.findByLabelText('diagram.png')).toBeTruthy();
       fireEvent.click(screen.getByLabelText('diagram.png'));
       expect(dispatched).toHaveLength(1);
       fireEvent.click(screen.getByText('Unduh'));
@@ -251,13 +259,13 @@ describe('alert utils, media previews, and edge cases', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Tampilkan Isi' })).toBeTruthy());
+    expect(await screen.findByRole('button', { name: 'Tampilkan Isi' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Tampilkan Isi' }));
-    await waitFor(() => expect(screen.getByText('Berhasil terbit')).toBeTruthy());
+    expect(await screen.findByText('Berhasil terbit')).toBeTruthy();
     fireEvent.click(screen.getByTitle('Muat ulang data halaman ini'));
-    await waitFor(() => expect(screen.getByText('Berhasil terbit')).toBeTruthy());
+    expect(await screen.findByText('Berhasil terbit')).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText(/Cari aktivitas/i), { target: { value: 'SMTP' } });
-    await waitFor(() => expect(screen.getByText('SMTP gagal')).toBeTruthy());
+    expect(await screen.findByText('SMTP gagal')).toBeTruthy();
     window.dispatchEvent(new Event('dls_activity_changed'));
     await waitFor(() => expect(mockApi.mock.calls.length).toBeGreaterThanOrEqual(3));
   });

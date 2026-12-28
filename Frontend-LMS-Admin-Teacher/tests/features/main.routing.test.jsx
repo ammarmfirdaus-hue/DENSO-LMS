@@ -19,8 +19,9 @@ jest.mock('../../src/pwa/registerServiceWorker', () => ({
 }));
 
 jest.mock('../../src/layouts/AppLayout', () => {
+  const PropTypes = require('prop-types');
   const { Outlet } = require('react-router-dom');
-  return function MockAppLayout({ user, onLogout }) {
+  function MockAppLayout({ user, onLogout }) {
     return (
       <div>
         <span data-testid="layout-user">{user?.npk}</span>
@@ -28,7 +29,9 @@ jest.mock('../../src/layouts/AppLayout', () => {
         <Outlet />
       </div>
     );
-  };
+  }
+  MockAppLayout.propTypes = { user: PropTypes.object, onLogout: PropTypes.func };
+  return MockAppLayout;
 });
 
 jest.mock('../../src/features/dashboard/DX_LMS_T_Dashboard', () => function DashboardStub() { return <div>DashboardStub</div>; });

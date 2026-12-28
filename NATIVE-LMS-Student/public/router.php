@@ -39,7 +39,7 @@ if ($path === '/__dev_reload_stamp') {
     return true;
 }
 if (str_starts_with($path, '/api/')) {
-    require dirname(__DIR__) . '/api/index.php';
+    require_once dirname(__DIR__) . '/api/index.php';
     return true;
 }
 $publicRoot = realpath(__DIR__);
@@ -155,4 +155,4 @@ if ($path !== '/' && $publicRoot !== false && $file !== false
     }
     return false;
 }
-require dirname(__DIR__) . '/index.php';
+require_once dirname(__DIR__) . '/index.php';

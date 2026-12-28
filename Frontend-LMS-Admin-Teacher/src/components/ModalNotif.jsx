@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { BellRing, BookOpen, ClipboardCheck, MessageSquare, Settings, Megaphone, X } from 'lucide-react';
@@ -37,25 +38,31 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
 
   const activeCategory = categoryMeta[notification.category] || categoryMeta.announcement;
   const IconComp = isImportant ? BellRing : activeCategory.Icon;
+  const dateLocale = locale === 'en' ? 'en-US' : 'id-ID';
   const dateFormatted = notification.created_at
-    ? new Date(notification.created_at).toLocaleString(locale === 'en' ? 'en-US' : 'id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+    ? new Date(notification.created_at).toLocaleString(dateLocale, { dateStyle: 'medium', timeStyle: 'short' })
     : 'Baru saja';
 
   const imageUrl = resolveNotificationImageUrl(notification.image_url);
 
   const content = (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-notif-title"
       style={{ zIndex }}
       className="dls-modal-backdrop fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-6 md:p-10"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose?.();
-      }}
     >
-      <div
-        className="dls-modal-panel relative my-0 flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl rounded-b-none sm:max-h-[85dvh] sm:rounded-[14px]"
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Area luar notifikasi"
+        data-dls-action-ignore="true"
+        className="absolute inset-0 cursor-default border-0 bg-transparent"
+        onClick={() => onClose?.()}
+      />
+      <dialog
+        open
+        aria-modal="true"
+        aria-labelledby="modal-notif-title"
+        className="dls-modal-panel relative z-10 m-0 my-0 flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl rounded-b-none border-0 p-0 text-inherit sm:max-h-[85dvh] sm:rounded-[14px]"
       >
         <div
           className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300/80 sm:hidden dark:bg-slate-700"
@@ -156,9 +163,16 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
             Saya Mengerti
           </button>
         </div>
-      </div>
+      </dialog>
     </div>
   );
 
   return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }
+
+ModalNotif.propTypes = {
+  isOpen: PropTypes.bool,
+  notification: PropTypes.object,
+  onClose: PropTypes.func,
+  queueRemaining: PropTypes.number,
+};

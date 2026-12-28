@@ -6,20 +6,20 @@ declare(strict_types=1);
 function resolvePublicApiAssetUrl(?string $rawUrl): ?string
 {
     $value = trim((string) $rawUrl);
+    $apiBase = defined('SSO_API_URL') ? rtrim((string) SSO_API_URL, '/') : '';
+    $resolved = null;
     if ($value === '') {
         return null;
     }
-    $apiBase = defined('SSO_API_URL') ? rtrim((string) SSO_API_URL, '/') : '';
     if (preg_match('/^https?:\/\//i', $value) === 1) {
+        $resolved = $value;
         if ($apiBase !== '' && preg_match('#^https?://(?:127\.0\.0\.1|localhost|[^/]+\.trycloudflare\.com)(?::\d+)?/api/v1(/.*)$#i', $value, $matches) === 1) {
-            return $apiBase . $matches[1];
+            $resolved = $apiBase . $matches[1];
         }
-        return $value;
+    } elseif ($apiBase !== '') {
+        $resolved = $apiBase . (str_starts_with($value, '/') ? $value : '/' . $value);
     }
-    if ($apiBase === '') {
-        return null;
-    }
-    return $apiBase . (str_starts_with($value, '/') ? $value : '/' . $value);
+    return $resolved;
 }
 
 // Resolves a stored thumbnail_path to a browser-loadable URL.
@@ -85,35 +85,12 @@ function apiDashboard(int $studentId): array
     return $query->fetch() ?: ['total_courses' => 0, 'active_courses' => 0, 'completed_courses' => 0, 'average_progress' => 0];
 }
 
-// Loads course grades and per-quiz evaluation statuses (pretest, module quizzes, post-test) for the authenticated student.
-function apiStudentGrades(int $studentId): array
+// Fetches per-quiz evaluation statuses grouped by course_id.
+function fetchCourseEvaluationsMap(PDO $connection, int $studentId, array $courseIds): array
 {
-    if ($studentId < 1) {
+    if (!$courseIds) {
         return [];
     }
-    $connection = db();
-    $query = $connection->prepare("SELECT c.course_id, c.course_code, c.title AS course_title, c.category,
-        e.score, e.quiz_score, e.grade_feedback, e.graded_at, e.progress, e.enrollment_status,
-        e.opened_at, e.created_at AS enrolled_at, e.completed_at,
-        (SELECT COUNT(*) FROM course_materials cm
-         JOIN course_sessions cs ON cs.session_id = cm.session_id
-         WHERE cs.course_id = c.course_id AND cs.status = 'active' AND cm.is_active = 1) AS total_materials,
-        (SELECT COUNT(*) FROM material_progress mp
-         JOIN course_materials cm ON cm.material_id = mp.material_id
-         JOIN course_sessions cs ON cs.session_id = cm.session_id
-         WHERE cs.course_id = c.course_id AND cs.status = 'active' AND cm.is_active = 1
-           AND mp.student_id = e.student_id AND mp.progress_status = 'completed') AS completed_materials
-      FROM course_enrollments e
-      JOIN courses c ON c.course_id = e.course_id
-      WHERE e.student_id = :student_id
-      ORDER BY COALESCE(e.graded_at, e.updated_at) DESC, c.course_id DESC");
-    $query->execute(['student_id' => $studentId]);
-    $rows = $query->fetchAll();
-    if (!$rows) {
-        return [];
-    }
-
-    $courseIds = array_values(array_unique(array_map(static fn ($r) => (int) $r['course_id'], $rows)));
     $placeholders = implode(',', array_fill(0, count($courseIds), '?'));
     $evalsByCourse = [];
     try {
@@ -149,38 +126,149 @@ function apiStudentGrades(int $studentId): array
                 'grader_feedback' => $released ? ($qRow['grader_feedback'] ?? null) : null,
             ];
         }
-    } catch (Throwable $e) {
+    } catch (Throwable) {
         // Fallback if schema differs
     }
+    return $evalsByCourse;
+}
 
-    foreach ($rows as &$r) {
-        $cid = (int) $r['course_id'];
-        $evals = $evalsByCourse[$cid] ?? [];
-        $pretest = null;
-        $posttest = null;
-        $moduleQuizzes = [];
-        $pendingCount = 0;
-        foreach ($evals as $ev) {
-            if ($ev['has_attempt'] && !$ev['score_released']) {
-                $pendingCount++;
-            }
-            if ($ev['eval_type'] === 'Pretest' && $pretest === null) {
-                $pretest = $ev;
-            } elseif ($ev['eval_type'] === 'Post Test' && $posttest === null) {
-                $posttest = $ev;
-            } elseif ($ev['eval_type'] === 'Quiz Modul') {
-                $moduleQuizzes[] = $ev;
-            }
+// Attaches pretest, posttest, module quizzes, and pending count onto each grade row.
+function attachEvaluationsToGradeRow(array &$row, array $evals): void
+{
+    $pretest = null;
+    $posttest = null;
+    $moduleQuizzes = [];
+    $pendingCount = 0;
+    foreach ($evals as $ev) {
+        if ($ev['has_attempt'] && !$ev['score_released']) {
+            $pendingCount++;
         }
-        $r['public_id'] = function_exists('publicCourseId') ? publicCourseId((string) $r['course_code']) : (string) $r['course_code'];
-        $r['pretest'] = $pretest;
-        $r['posttest'] = $posttest;
-        $r['module_quizzes'] = $moduleQuizzes;
-        $r['evaluations'] = $evals;
-        $r['pending_grading_count'] = $pendingCount;
+        if ($ev['eval_type'] === 'Pretest' && $pretest === null) {
+            $pretest = $ev;
+        } elseif ($ev['eval_type'] === 'Post Test' && $posttest === null) {
+            $posttest = $ev;
+        } elseif ($ev['eval_type'] === 'Quiz Modul') {
+            $moduleQuizzes[] = $ev;
+        }
+    }
+    $row['public_id'] = function_exists('publicCourseId') ? publicCourseId((string) $row['course_code']) : (string) $row['course_code'];
+    $row['pretest'] = $pretest;
+    $row['posttest'] = $posttest;
+    $row['module_quizzes'] = $moduleQuizzes;
+    $row['evaluations'] = $evals;
+    $row['pending_grading_count'] = $pendingCount;
+}
+
+// Loads course grades and per-quiz evaluation statuses (pretest, module quizzes, post-test) for the authenticated student.
+function apiStudentGrades(int $studentId): array
+{
+    if ($studentId < 1) {
+        return [];
+    }
+    $connection = db();
+    $query = $connection->prepare("SELECT c.course_id, c.course_code, c.title AS course_title, c.category,
+        e.score, e.quiz_score, e.grade_feedback, e.graded_at, e.progress, e.enrollment_status,
+        e.opened_at, e.created_at AS enrolled_at, e.completed_at,
+        (SELECT COUNT(*) FROM course_materials cm
+         JOIN course_sessions cs ON cs.session_id = cm.session_id
+         WHERE cs.course_id = c.course_id AND cs.status = 'active' AND cm.is_active = 1) AS total_materials,
+        (SELECT COUNT(*) FROM material_progress mp
+         JOIN course_materials cm ON cm.material_id = mp.material_id
+         JOIN course_sessions cs ON cs.session_id = cm.session_id
+         WHERE cs.course_id = c.course_id AND cs.status = 'active' AND cm.is_active = 1
+           AND mp.student_id = e.student_id AND mp.progress_status = 'completed') AS completed_materials
+      FROM course_enrollments e
+      JOIN courses c ON c.course_id = e.course_id
+      WHERE e.student_id = :student_id
+      ORDER BY COALESCE(e.graded_at, e.updated_at) DESC, c.course_id DESC");
+    $query->execute(['student_id' => $studentId]);
+    $rows = $query->fetchAll();
+    if (!$rows) {
+        return [];
+    }
+
+    $courseIds = array_values(array_unique(array_map(static fn ($r) => (int) $r['course_id'], $rows)));
+    $evalsByCourse = fetchCourseEvaluationsMap($connection, $studentId, $courseIds);
+    foreach ($rows as &$r) {
+        attachEvaluationsToGradeRow($r, $evalsByCourse[(int) $r['course_id']] ?? []);
     }
     unset($r);
     return $rows;
+}
+
+// Loads module/material counts in batch for locked catalog courses.
+function fetchLockedCourseMaterialCounts(PDO $pdo, array $lockedIds): array
+{
+    if (!$lockedIds) {
+        return [];
+    }
+    $inLocked = implode(',', array_fill(0, count($lockedIds), '?'));
+    $cntStmt = $pdo->prepare("SELECT s.course_id,
+        SUM(CASE WHEN m.material_id IS NOT NULL THEN 1 ELSE 0 END) AS mat_count,
+        COUNT(DISTINCT s.session_id) AS sess_count
+      FROM course_sessions s
+      LEFT JOIN course_materials m ON m.session_id = s.session_id AND COALESCE(m.is_active, 1) = 1
+      WHERE s.course_id IN ({$inLocked})
+      GROUP BY s.course_id");
+    $cntStmt->execute($lockedIds);
+    $lockedModCounts = [];
+    foreach ($cntStmt->fetchAll() as $cRow) {
+        $mc = (int) ($cRow['mat_count'] ?? 0);
+        $lockedModCounts[(int) $cRow['course_id']] = $mc > 0 ? $mc : (int) ($cRow['sess_count'] ?? 0);
+    }
+    return $lockedModCounts;
+}
+
+// Loads sessions, session quizzes, and post-test rows in batch for unlocked courses.
+function fetchOpenCourseBatchData(PDO $pdo, int $studentId, array $openIds): array
+{
+    if (!$openIds) {
+        return [[], [], []];
+    }
+    $inOpen = implode(',', array_fill(0, count($openIds), '?'));
+    $sessStmt = $pdo->prepare("SELECT s.course_id,s.session_id,s.source_session_id,s.title AS session_title,
+        COALESCE(s.session_category, 'modul') AS session_category,s.sort_order AS session_sort,
+        m.material_id,m.title AS material_title,m.material_type,COALESCE(m.min_read_minutes, 1) AS min_read_minutes,m.content,m.file_path,m.sort_order AS material_sort,
+        mp.progress_status AS material_progress_status,COALESCE(mp.reading_seconds, 0) AS reading_seconds,
+        mp.opened_at AS material_opened_at,mp.completed_at AS material_completed_at
+      FROM course_sessions s
+      LEFT JOIN course_materials m ON m.session_id=s.session_id AND m.is_active=1
+      LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=?
+      WHERE s.course_id IN ({$inOpen}) AND s.status='active'
+      ORDER BY s.course_id,
+        CASE COALESCE(s.session_category, 'modul') WHEN 'pretest' THEN 1 WHEN 'modul' THEN 2 WHEN 'posttest' THEN 3 ELSE 2 END,
+        s.sort_order,s.session_id,m.sort_order,m.material_id");
+    $sessStmt->execute(array_merge([$studentId], $openIds));
+    $sessionsByCourse = [];
+    foreach ($sessStmt->fetchAll() as $sItem) {
+        $sessionsByCourse[(int) $sItem['course_id']][] = $sItem;
+    }
+
+    $sessionQuizzesByCourse = [];
+    $postTestsByCourse = [];
+    try {
+        $qBatchStmt = $pdo->prepare("SELECT q.course_id,q.quiz_id,q.session_id,q.quiz_type,q.title,q.description,q.passing_score,
+            COALESCE(q.max_tab_violations,3) AS max_tab_violations,q.status,
+            (SELECT COUNT(*) FROM course_quiz_questions qq WHERE qq.quiz_id=q.quiz_id) AS question_count,
+            a.attempt_id,a.score,COALESCE(a.score_released,0) AS score_released,a.released_at,a.grader_feedback,
+            a.correct_count,a.total_questions,a.submitted_at
+          FROM course_quizzes q
+          LEFT JOIN course_quiz_attempts a ON a.quiz_id=q.quiz_id AND a.student_id=?
+          WHERE q.course_id IN ({$inOpen})");
+        $qBatchStmt->execute(array_merge([$studentId], $openIds));
+        foreach ($qBatchStmt->fetchAll() as $qRow) {
+            $cid = (int) $qRow['course_id'];
+            if ((int) ($qRow['session_id'] ?? 0) > 0 && ($qRow['status'] ?? '') !== 'inactive') {
+                $sessionQuizzesByCourse[$cid][(string) $qRow['session_id']] = formatSessionQuizEntry($qRow);
+            }
+            if ((($qRow['quiz_type'] ?? '') === 'post_test' || (int) ($qRow['session_id'] ?? 0) === 0) && !isset($postTestsByCourse[$cid])) {
+                $postTestsByCourse[$cid] = $qRow;
+            }
+        }
+    } catch (Throwable) {
+        // Keep course listing resilient if quiz columns differ in an older schema.
+    }
+    return [$sessionsByCourse, $sessionQuizzesByCourse, $postTestsByCourse];
 }
 
 // Returns full course payloads (with sessions, materials, and progress) using batched queries to avoid N+1 load.
@@ -221,68 +309,8 @@ function publishedStudentCourses(int $studentId): array
         }
     }
 
-    $lockedModCounts = [];
-    if ($lockedIds) {
-        $inLocked = implode(',', array_fill(0, count($lockedIds), '?'));
-        $cntStmt = $pdo->prepare("SELECT s.course_id,
-            SUM(CASE WHEN m.material_id IS NOT NULL THEN 1 ELSE 0 END) AS mat_count,
-            COUNT(DISTINCT s.session_id) AS sess_count
-          FROM course_sessions s
-          LEFT JOIN course_materials m ON m.session_id = s.session_id AND COALESCE(m.is_active, 1) = 1
-          WHERE s.course_id IN ({$inLocked})
-          GROUP BY s.course_id");
-        $cntStmt->execute($lockedIds);
-        foreach ($cntStmt->fetchAll() as $cRow) {
-            $mc = (int) ($cRow['mat_count'] ?? 0);
-            $lockedModCounts[(int) $cRow['course_id']] = $mc > 0 ? $mc : (int) ($cRow['sess_count'] ?? 0);
-        }
-    }
-
-    $sessionsByCourse = [];
-    $sessionQuizzesByCourse = [];
-    $postTestsByCourse = [];
-    if ($openIds) {
-        $inOpen = implode(',', array_fill(0, count($openIds), '?'));
-        $sessStmt = $pdo->prepare("SELECT s.course_id,s.session_id,s.source_session_id,s.title AS session_title,
-            COALESCE(s.session_category, 'modul') AS session_category,s.sort_order AS session_sort,
-            m.material_id,m.title AS material_title,m.material_type,COALESCE(m.min_read_minutes, 1) AS min_read_minutes,m.content,m.file_path,m.sort_order AS material_sort,
-            mp.progress_status AS material_progress_status,COALESCE(mp.reading_seconds, 0) AS reading_seconds,
-            mp.opened_at AS material_opened_at,mp.completed_at AS material_completed_at
-          FROM course_sessions s
-          LEFT JOIN course_materials m ON m.session_id=s.session_id AND m.is_active=1
-          LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=?
-          WHERE s.course_id IN ({$inOpen}) AND s.status='active'
-          ORDER BY s.course_id,
-            CASE COALESCE(s.session_category, 'modul') WHEN 'pretest' THEN 1 WHEN 'modul' THEN 2 WHEN 'posttest' THEN 3 ELSE 2 END,
-            s.sort_order,s.session_id,m.sort_order,m.material_id");
-        $sessStmt->execute(array_merge([$studentId], $openIds));
-        foreach ($sessStmt->fetchAll() as $sItem) {
-            $sessionsByCourse[(int) $sItem['course_id']][] = $sItem;
-        }
-
-        try {
-            $qBatchStmt = $pdo->prepare("SELECT q.course_id,q.quiz_id,q.session_id,q.quiz_type,q.title,q.description,q.passing_score,
-                COALESCE(q.max_tab_violations,3) AS max_tab_violations,q.status,
-                (SELECT COUNT(*) FROM course_quiz_questions qq WHERE qq.quiz_id=q.quiz_id) AS question_count,
-                a.attempt_id,a.score,COALESCE(a.score_released,0) AS score_released,a.released_at,a.grader_feedback,
-                a.correct_count,a.total_questions,a.submitted_at
-              FROM course_quizzes q
-              LEFT JOIN course_quiz_attempts a ON a.quiz_id=q.quiz_id AND a.student_id=?
-              WHERE q.course_id IN ({$inOpen})");
-            $qBatchStmt->execute(array_merge([$studentId], $openIds));
-            foreach ($qBatchStmt->fetchAll() as $qRow) {
-                $cid = (int) $qRow['course_id'];
-                if ((int) ($qRow['session_id'] ?? 0) > 0 && ($qRow['status'] ?? '') !== 'inactive') {
-                    $sessionQuizzesByCourse[$cid][(string) $qRow['session_id']] = formatSessionQuizEntry($qRow);
-                }
-                if ((($qRow['quiz_type'] ?? '') === 'post_test' || (int) ($qRow['session_id'] ?? 0) === 0) && !isset($postTestsByCourse[$cid])) {
-                    $postTestsByCourse[$cid] = $qRow;
-                }
-            }
-        } catch (Throwable $e) {
-            // Keep course listing resilient if quiz columns differ in an older schema.
-        }
-    }
+    $lockedModCounts = fetchLockedCourseMaterialCounts($pdo, $lockedIds);
+    [$sessionsByCourse, $sessionQuizzesByCourse, $postTestsByCourse] = fetchOpenCourseBatchData($pdo, $studentId, $openIds);
 
     $courses = [];
     foreach ($courseRows as $row) {
@@ -306,24 +334,24 @@ function publishedStudentCourses(int $studentId): array
 function apiGetCoursePublishStatus(string $courseCode): array
 {
     $courseCode = trim($courseCode);
-    if ($courseCode === '') {
-        return ['found' => false, 'published' => false, 'title' => '', 'course_code' => ''];
-    }
-    try {
-        $stmt = db()->prepare('SELECT course_code, title, status FROM courses WHERE course_code = :code LIMIT 1');
-        $stmt->execute(['code' => $courseCode]);
-        $row = $stmt->fetch();
-        if (!$row) {
-            return ['found' => false, 'published' => false, 'title' => '', 'course_code' => $courseCode];
+    $result = ['found' => false, 'published' => false, 'title' => '', 'course_code' => $courseCode];
+    if ($courseCode !== '') {
+        try {
+            $stmt = db()->prepare('SELECT course_code, title, status FROM courses WHERE course_code = :code LIMIT 1');
+            $stmt->execute(['code' => $courseCode]);
+            $row = $stmt->fetch();
+            if ($row) {
+                $result = [
+                    'found' => true,
+                    'published' => ((string) ($row['status'] ?? '')) === 'active',
+                    'title' => (string) ($row['title'] ?? ''),
+                    'course_code' => (string) ($row['course_code'] ?? $courseCode),
+                ];
+            }
+        } catch (Throwable $error) {
+            error_log('apiGetCoursePublishStatus failed: ' . $error->getMessage());
+            return ['found' => false, 'published' => true, 'title' => '', 'course_code' => $courseCode];
         }
-        return [
-            'found' => true,
-            'published' => ((string) ($row['status'] ?? '')) === 'active',
-            'title' => (string) ($row['title'] ?? ''),
-            'course_code' => (string) ($row['course_code'] ?? $courseCode),
-        ];
-    } catch (Throwable $error) {
-        error_log('apiGetCoursePublishStatus failed: ' . $error->getMessage());
-        return ['found' => false, 'published' => true, 'title' => '', 'course_code' => $courseCode];
     }
+    return $result;
 }

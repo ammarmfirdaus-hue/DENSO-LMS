@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { ArrowRightLeft, CheckCircle2, Edit3, Mail, Trash2, UserX } from 'lucide-react';
 import Button from '../../../components/Button';
 import StatusBadge from '../../../components/StatusBadge';
@@ -154,4 +155,29 @@ export default function ReviewerRow({
     </tr>
   );
 }
+
+ReviewerRow.propTypes = {
+  reviewer: PropTypes.shape({
+    fullname: PropTypes.string,
+    employee_npk: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    avatar_path: PropTypes.string,
+    position: PropTypes.string,
+    department: PropTypes.string,
+    email: PropTypes.string,
+    phone_number: PropTypes.string,
+    status: PropTypes.string,
+    total_reviews: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    active_reviews: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  }).isRequired,
+  busy: PropTypes.bool,
+  isChecked: PropTypes.bool,
+  onToggleSelect: PropTypes.func.isRequired,
+  onView: PropTypes.func.isRequired,
+  onEdit: PropTypes.func.isRequired,
+  onEmail: PropTypes.func.isRequired,
+  onReactivate: PropTypes.func.isRequired,
+  onTransfer: PropTypes.func.isRequired,
+  onDeactivate: PropTypes.func.isRequired,
+  onHardDelete: PropTypes.func.isRequired,
+};
 

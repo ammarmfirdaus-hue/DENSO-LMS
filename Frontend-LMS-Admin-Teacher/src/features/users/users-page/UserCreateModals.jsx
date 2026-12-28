@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { Download, GraduationCap, Presentation, ShieldCheck, Upload } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
@@ -205,4 +206,25 @@ export function UserCreateModals({
     </>
   );
 }
+
+UserCreateModals.propTypes = {
+  showCreateUserModal: PropTypes.bool,
+  setShowCreateUserModal: PropTypes.func.isRequired,
+  createUserRole: PropTypes.string.isRequired,
+  setCreateUserRole: PropTypes.func.isRequired,
+  createUserDept: PropTypes.string,
+  setCreateUserDept: PropTypes.func.isRequired,
+  showCreateReviewerModal: PropTypes.bool,
+  setShowCreateReviewerModal: PropTypes.func.isRequired,
+  createReviewerDept: PropTypes.string,
+  setCreateReviewerDept: PropTypes.func.isRequired,
+  departments: PropTypes.array.isRequired,
+  getPositionsForDepartment: PropTypes.func.isRequired,
+  plants: PropTypes.array.isRequired,
+  positions: PropTypes.array.isRequired,
+  busy: PropTypes.bool,
+  onCreateUser: PropTypes.func.isRequired,
+  onImportUsers: PropTypes.func.isRequired,
+  onCreateReviewer: PropTypes.func.isRequired,
+};
 

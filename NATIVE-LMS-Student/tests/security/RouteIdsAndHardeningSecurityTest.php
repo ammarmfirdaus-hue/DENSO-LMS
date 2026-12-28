@@ -41,7 +41,7 @@ final class RouteIdsAndHardeningSecurityTest extends TestCase
     // Verifies request middleware detectors flag traversal, script injection, and SQLi patterns.
     public function testMiddlewareRejectsTraversalScriptAndSqlPayloads(): void
     {
-        $reflection = new ReflectionClass(DX_LMS_M_Request_Middleware::class);
+        $reflection = new ReflectionClass(DxLmsMRequestMiddleware::class);
         $hasPathTraversal = $reflection->getMethod('hasPathTraversal');
         $hasScriptInjection = $reflection->getMethod('hasScriptInjection');
         $hasSqlInjection = $reflection->getMethod('hasSqlInjection');
@@ -61,4 +61,3 @@ final class RouteIdsAndHardeningSecurityTest extends TestCase
         $this->assertFalse($hasSqlInjection->invoke(null, 'normal-query-param'));
     }
 }
-

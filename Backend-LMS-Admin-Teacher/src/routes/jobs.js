@@ -34,8 +34,18 @@ router.get('/', requirePermission('activity.view'), async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+const trimOptionalInput = (v) => {
+  if (v === null || v === undefined) return undefined;
+  return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : v;
+};
+
+const trimPasswordInput = (v) => {
+  if (v === null || v === undefined) return '';
+  return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : v;
+};
+
 const birthDateValueSchema = z.preprocess(
-  (v) => (v === null || v === undefined ? undefined : String(v).trim()),
+  trimOptionalInput,
   z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal lahir harus YYYY-MM-DD.')])
 ).optional().nullable();
 
@@ -47,11 +57,11 @@ const inputSchema = z.object({
     npk: z.string().trim().min(1).max(50),
     label: z.string().trim().min(1).max(300).optional(),
     fullname: z.string().trim().min(2).max(150).optional(),
-    email: z.string().trim().email().max(254).optional(),
+    email: z.string().trim().pipe(z.email().max(254)).optional(),
     role: z.enum(['student', 'admin', 'teacher', 'reviewer']).optional(),
     status: z.enum(['active', 'inactive']).optional(),
     password: z.preprocess(
-      (v) => (v === null || v === undefined ? '' : String(v).trim()),
+      trimPasswordInput,
       z.string().max(200)
     ).optional().default(''),
     department: optionalText(100),
@@ -91,7 +101,7 @@ const notificationJobSchema = z.object({
     priority: z.enum(['urgent', 'important', 'normal']).optional().default('normal'),
     role: z.enum(['student', 'teacher', 'admin']).optional().default('student'),
     npk: z.string().trim().max(50).optional().nullable(),
-    email: z.string().trim().email().max(254).optional().nullable(),
+    email: z.string().trim().pipe(z.email().max(254)).optional().nullable(),
     fullname: z.string().trim().max(150).optional().nullable(),
     sendEmail: z.boolean().optional().default(false),
     showPopup: z.boolean().optional().default(false),
@@ -134,49 +144,77 @@ router.post('/records/delete', requirePermission('users.manage', 'materials.dele
   } catch (error) { next(error); }
 });
 
+function validateUpsertUserItem(item) {
+  if (!item.fullname || !item.email || !item.role || !item.status) {
+    return { code: 'INVALID_USER_ITEM', message: 'Nama, email, role, dan status wajib untuk perubahan akun.' };
+  }
+  if (!item.sendEmail) return null;
+  if (item.status !== 'active') {
+    return { code: 'EMAIL_REQUIRES_ACTIVE_ACCOUNT', message: 'Email data akun hanya dapat dikirim untuk akun aktif.' };
+  }
+  if (!item.password || item.password.length < 12) {
+    return { code: 'EMAIL_PASSWORD_REQUIRED', message: 'Isi kata sandi baru minimal 12 karakter agar email memuat kata sandi yang dapat langsung digunakan.' };
+  }
+  return null;
+}
+
+function validateEmailUserItem(item) {
+  if (!item.fullname || !item.email || !item.role || item.status !== 'active') {
+    return { code: 'EMAIL_DATA_REQUIRED', message: 'Email akun memerlukan data penerima dan akun aktif.' };
+  }
+  if (!item.password || item.password.length < 12) {
+    return { code: 'EMAIL_PASSWORD_REQUIRED', message: 'Isi kata sandi baru minimal 12 karakter agar email memuat kata sandi yang dapat langsung digunakan.' };
+  }
+  return null;
+}
+
+function validateBulkUserItem(item, seenNpks) {
+  const normNpk = item.npk.toLowerCase();
+  if (seenNpks.has(normNpk)) {
+    return { code: 'DUPLICATE_NPK_IN_BATCH', message: `NPK ${item.npk} muncul lebih dari satu kali dalam satu antrean.` };
+  }
+  seenNpks.add(normNpk);
+  if (item.password && item.password.length < 12) {
+    return { code: 'INVALID_USER_ITEM', message: `Kata sandi untuk ${item.npk} minimal 12 karakter.` };
+  }
+  if (item.action === 'upsert') return validateUpsertUserItem(item);
+  if (['delete', 'deactivate'].includes(item.action) && !item.role) {
+    return { code: 'INVALID_USER_ITEM', message: 'Role akun wajib disertakan saat menghapus atau menonaktifkan.' };
+  }
+  if (item.action === 'email') return validateEmailUserItem(item);
+  return null;
+}
+
+function isTeacherAllowedUserJobItem(item, studentNpkSet) {
+  return studentNpkSet.has(item.npk.toLowerCase())
+    && ['upsert', 'delete', 'deactivate'].includes(item.action)
+    && (!item.role || item.role === 'student')
+    && !item.sendEmail;
+}
+
+async function validateUsersQueuePayload(req, items) {
+  if (req.user.role === 'teacher') {
+    const students = new Set((await listStudentAccounts()).map(user => String(user.employee_npk).toLowerCase()));
+    if (items.some((item) => !isTeacherAllowedUserJobItem(item, students))) {
+      return { status: 403, error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat mengubah atau menghapus akun Student yang sudah ada.' } };
+    }
+  }
+  const seenNpks = new Set();
+  for (const item of items) {
+    const validationErr = validateBulkUserItem(item, seenNpks);
+    if (validationErr) return { status: 400, error: validationErr };
+  }
+  return null;
+}
+
 // Enqueues bulk user mutations; teachers are restricted to modifying/deactivating/deleting existing students without email.
 router.post('/users', requirePermission('users.manage'), async (req, res, next) => {
   const parsed = inputSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_JOB', message: 'Data job pengguna tidak valid.' } });
   try {
     const items = parsed.data.items;
-    if (req.user.role === 'teacher') {
-      const students = new Set((await listStudentAccounts()).map(user => String(user.employee_npk).toLowerCase()));
-      for (const item of items) {
-        if (!students.has(item.npk.toLowerCase()) || !['upsert', 'delete', 'deactivate'].includes(item.action) || item.role && item.role !== 'student' || item.sendEmail) {
-          return res.status(403).json({ error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat mengubah atau menghapus akun Student yang sudah ada.' } });
-        }
-      }
-    }
-    const seenNpks = new Set();
-    for (const item of items) {
-      const normNpk = item.npk.toLowerCase();
-      if (seenNpks.has(normNpk)) {
-        return res.status(400).json({ error: { code: 'DUPLICATE_NPK_IN_BATCH', message: `NPK ${item.npk} muncul lebih dari satu kali dalam satu antrean.` } });
-      }
-      seenNpks.add(normNpk);
-      if (item.password && item.password.length < 12) {
-        return res.status(400).json({ error: { code: 'INVALID_USER_ITEM', message: `Kata sandi untuk ${item.npk} minimal 12 karakter.` } });
-      }
-      if (item.action === 'upsert' && (!item.fullname || !item.email || !item.role || !item.status)) {
-        return res.status(400).json({ error: { code: 'INVALID_USER_ITEM', message: 'Nama, email, role, dan status wajib untuk perubahan akun.' } });
-      }
-      if (['delete', 'deactivate'].includes(item.action) && !item.role) {
-        return res.status(400).json({ error: { code: 'INVALID_USER_ITEM', message: 'Role akun wajib disertakan saat menghapus atau menonaktifkan.' } });
-      }
-      if (item.action === 'upsert' && item.sendEmail && item.status !== 'active') {
-        return res.status(400).json({ error: { code: 'EMAIL_REQUIRES_ACTIVE_ACCOUNT', message: 'Email data akun hanya dapat dikirim untuk akun aktif.' } });
-      }
-      if (item.action === 'email' && (!item.fullname || !item.email || !item.role || item.status !== 'active')) {
-        return res.status(400).json({ error: { code: 'EMAIL_DATA_REQUIRED', message: 'Email akun memerlukan data penerima dan akun aktif.' } });
-      }
-      if (item.action === 'email' && (!item.password || item.password.length < 12)) {
-        return res.status(400).json({ error: { code: 'EMAIL_PASSWORD_REQUIRED', message: 'Isi kata sandi baru minimal 12 karakter agar email memuat kata sandi yang dapat langsung digunakan.' } });
-      }
-      if (item.action === 'upsert' && item.sendEmail && (!item.password || item.password.length < 12)) {
-        return res.status(400).json({ error: { code: 'EMAIL_PASSWORD_REQUIRED', message: 'Isi kata sandi baru minimal 12 karakter agar email memuat kata sandi yang dapat langsung digunakan.' } });
-      }
-    }
+    const validation = await validateUsersQueuePayload(req, items);
+    if (validation) return res.status(validation.status).json({ error: validation.error });
     const jobId = await createJob({ ownerNpk: req.user.sub, ownerRole: req.user.role, type: 'users', items });
     res.status(202).json({ jobId, jobType: 'users', status: 'queued', total: items.length });
   } catch (error) { next(error); }

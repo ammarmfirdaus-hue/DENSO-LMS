@@ -20,8 +20,31 @@
   let savedBodyOverflow = null;
   let syncChannel = null;
 
+  const ATTR_ARIA_LABEL = 'aria-label';
+  const ATTR_NO_I18N = 'data-no-i18n';
+  const CATEGORY_ICON_MAP = {
+    course: 'school',
+    assessment: 'assignment',
+    forum: 'forum',
+    system: 'settings'
+  };
+  const CATEGORY_EN_MAP = {
+    announcement: 'Announcement',
+    course: 'Course',
+    assessment: 'Assessment',
+    forum: 'Forum',
+    system: 'System'
+  };
+  const CATEGORY_ID_MAP = {
+    announcement: 'Pengumuman',
+    course: 'Course',
+    assessment: 'Assessment',
+    forum: 'Forum',
+    system: 'Sistem'
+  };
+
   function isEnLocale() {
-    return !!(window.DLS_I18N && window.DLS_I18N.locale === 'en');
+    return window.DLS_I18N?.locale === 'en';
   }
 
   function isValidNotification(item) {
@@ -146,7 +169,7 @@
   function hasDisabledPref() {
     const p = window.DLS_NOTIF_PREFS;
     if (!p || typeof p !== 'object') return false;
-    return Object.values(p).some(v => v === false);
+    return Object.values(p).includes(false);
   }
 
   async function getLatestNotification() {
@@ -166,16 +189,124 @@
     toastExpanded = false;
   }
 
-  // Displays or restores the expandable toast banner using its remaining persisted duration.
-  function renderToast(notification, opts = {}) {
-    const isEn = isEnLocale();
-    const state = loadState();
-    const idStr = notification?.notification_id != null ? String(notification.notification_id) : null;
+  function getToastResizeUi(isEn, expanded) {
+    if (isEn) {
+      return {
+        ariaLabel: expanded ? 'Shrink notification' : 'Expand notification',
+        title: expanded ? 'Shrink' : 'Expand',
+        icon: expanded ? 'close_fullscreen' : 'open_in_full'
+      };
+    }
+    return {
+      ariaLabel: expanded ? 'Perkecil notifikasi' : 'Lebarkan notifikasi',
+      title: expanded ? 'Perkecil' : 'Lebarkan',
+      icon: expanded ? 'close_fullscreen' : 'open_in_full'
+    };
+  }
 
+  function applyToastResizeButton(resize, isEn, expanded) {
+    const ui = getToastResizeUi(isEn, expanded);
+    resize.setAttribute(ATTR_ARIA_LABEL, ui.ariaLabel);
+    resize.title = ui.title;
+    resize.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${ui.icon}</span>`;
+  }
+
+  function getToastHeadingLabel(isEn, count) {
+    if (isEn) {
+      return count > 1 ? `New notifications · ${count}` : 'New notification';
+    }
+    return count > 1 ? `Notifikasi baru · ${count}` : 'Notifikasi baru';
+  }
+
+  function buildToastElement(isEn) {
+    const el = document.createElement('section');
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    const widthClass = toastExpanded ? 'sm:max-w-xl sm:!w-[36rem]' : 'sm:max-w-sm';
+    el.className = `fixed left-3 right-3 sm:left-auto top-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] z-[9999] sm:w-[24rem] max-w-full ${widthClass} overflow-hidden rounded-xl border border-red-200 bg-white text-slate-900 shadow-xl sm:right-6 dark:border-red-900/50 dark:bg-[#1a1a1a] dark:text-[#ededed]`;
+
+    const row = document.createElement('div');
+    row.className = 'flex items-start gap-3 border-l-4 border-red-600 p-3 sm:p-4';
+    const iconBox = document.createElement('span');
+    iconBox.className = 'grid size-9 shrink-0 place-items-center rounded-lg bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-400';
+    iconBox.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>';
+    const body = document.createElement('div');
+    body.className = 'min-w-0 flex-1';
+    const heading = document.createElement('div');
+    heading.className = 'flex items-start justify-between gap-2';
+    const title = document.createElement('p');
+    title.dataset.toastHeading = 'true';
+    title.className = 'pt-1 text-sm font-bold';
+    const actions = document.createElement('div');
+    actions.className = 'flex shrink-0 items-center gap-1';
+
+    const resize = document.createElement('button');
+    resize.type = 'button';
+    resize.className = 'hidden sm:grid size-8 place-items-center rounded-lg border border-outline-variant/50 bg-white text-on-surface-variant hover:bg-surface-container-low cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
+    applyToastResizeButton(resize, isEn, toastExpanded);
+    resize.addEventListener('click', () => {
+      toastExpanded = !toastExpanded;
+      el.classList.toggle('sm:max-w-sm', !toastExpanded);
+      el.classList.toggle('sm:max-w-xl', toastExpanded);
+      el.classList.toggle('sm:!w-[36rem]', toastExpanded);
+      applyToastResizeButton(resize, isEnLocale(), toastExpanded);
+      const cur = loadState();
+      if (cur.activeToast) {
+        cur.activeToast.expanded = toastExpanded;
+        saveState(cur);
+      }
+    });
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'grid size-9 sm:size-8 place-items-center rounded-lg border border-outline-variant/50 bg-white text-on-surface-variant hover:bg-surface-container-low cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
+    close.setAttribute(ATTR_ARIA_LABEL, isEn ? 'Close notification' : 'Tutup notifikasi');
+    close.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">close</span>';
+    close.addEventListener('click', () => {
+      const cur = loadState();
+      if (cur.activeToast?.lastId && !cur.dismissedIds.includes(cur.activeToast.lastId)) {
+        cur.dismissedIds.push(cur.activeToast.lastId);
+      }
+      cur.activeToast = null;
+      saveState(cur);
+      clearToastDom();
+    });
+    actions.append(resize, close);
+    heading.append(title, actions);
+
+    const itemTitle = document.createElement('p');
+    itemTitle.dataset.toastTitle = 'true';
+    itemTitle.setAttribute(ATTR_NO_I18N, 'true');
+    itemTitle.className = 'mt-1 break-words text-sm font-semibold text-on-surface';
+
+    const message = document.createElement('p');
+    message.dataset.toastMessage = 'true';
+    message.setAttribute(ATTR_NO_I18N, 'true');
+    message.className = 'mt-1 line-clamp-2 break-words text-xs leading-5 text-on-surface-variant';
+
+    const link = document.createElement('a');
+    link.href = '?route=/student/notifikasi';
+    link.className = 'mt-2 inline-flex min-h-8 items-center rounded-md border border-red-200 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/40';
+    link.textContent = isEn ? 'View notifications' : 'Lihat notifikasi';
+    link.addEventListener('click', () => {
+      const cur = loadState();
+      cur.activeToast = null;
+      saveState(cur);
+    });
+
+    body.append(heading, itemTitle, message, link);
+    row.append(iconBox, body);
+    el.append(row);
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function resolveToastState(state, notification, opts) {
+    const idStr = notification?.notification_id != null ? String(notification.notification_id) : null;
     if (!opts.fromRestore && idStr) {
-      if (isAlreadyDismissed(state, idStr)) return;
-      if (state.activeModal && String(state.activeModal.notification.notification_id) === idStr) return;
-      if (state.activeToast && String(state.activeToast.lastId) === idStr) return;
+      if (isAlreadyDismissed(state, idStr)) return { skip: true };
+      if (state.activeModal && String(state.activeModal.notification.notification_id) === idStr) return { skip: true };
+      if (state.activeToast && String(state.activeToast.lastId) === idStr) return { skip: true };
       toastCount = (state.activeToast ? Number(state.activeToast.count || 1) : toastCount) + 1;
     } else if (opts.fromRestore) {
       toastCount = Math.max(1, Number(opts.count || 1));
@@ -183,6 +314,15 @@
     } else {
       toastCount += 1;
     }
+    return { skip: false, idStr };
+  }
+
+  // Displays or restores the expandable toast banner using its remaining persisted duration.
+  function renderToast(notification, opts = {}) {
+    const isEn = isEnLocale();
+    const state = loadState();
+    const resolved = resolveToastState(state, notification, opts);
+    if (resolved.skip) return;
 
     const expiresAt = opts.expiresAt || (Date.now() + TOAST_DURATION_MS);
     const remainingMs = Math.max(0, expiresAt - Date.now());
@@ -195,7 +335,7 @@
       state.activeToast = {
         notification,
         count: toastCount,
-        lastId: idStr,
+        lastId: resolved.idStr,
         expanded: toastExpanded,
         expiresAt,
       };
@@ -203,99 +343,13 @@
     }
 
     if (!toastElement) {
-      toastElement = document.createElement('section');
-      toastElement.setAttribute('role', 'status');
-      toastElement.setAttribute('aria-live', 'polite');
-      toastElement.className = `fixed left-3 right-3 sm:left-auto top-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] z-[9999] sm:w-[24rem] max-w-full ${toastExpanded ? 'sm:max-w-xl sm:!w-[36rem]' : 'sm:max-w-sm'} overflow-hidden rounded-xl border border-red-200 bg-white text-slate-900 shadow-xl sm:right-6 dark:border-red-900/50 dark:bg-[#1a1a1a] dark:text-[#ededed]`;
-
-      const row = document.createElement('div');
-      row.className = 'flex items-start gap-3 border-l-4 border-red-600 p-3 sm:p-4';
-      const iconBox = document.createElement('span');
-      iconBox.className = 'grid size-9 shrink-0 place-items-center rounded-lg bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-400';
-      iconBox.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>';
-      const body = document.createElement('div');
-      body.className = 'min-w-0 flex-1';
-      const heading = document.createElement('div');
-      heading.className = 'flex items-start justify-between gap-2';
-      const title = document.createElement('p');
-      title.dataset.toastHeading = 'true';
-      title.className = 'pt-1 text-sm font-bold';
-      const actions = document.createElement('div');
-      actions.className = 'flex shrink-0 items-center gap-1';
-
-      const resize = document.createElement('button');
-      resize.type = 'button';
-      resize.className = 'hidden sm:grid size-8 place-items-center rounded-lg border border-outline-variant/50 bg-white text-on-surface-variant hover:bg-surface-container-low cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
-      resize.setAttribute('aria-label', isEn ? (toastExpanded ? 'Shrink notification' : 'Expand notification') : (toastExpanded ? 'Perkecil notifikasi' : 'Lebarkan notifikasi'));
-      resize.title = isEn ? (toastExpanded ? 'Shrink' : 'Expand') : (toastExpanded ? 'Perkecil' : 'Lebarkan');
-      resize.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${toastExpanded ? 'close_fullscreen' : 'open_in_full'}</span>`;
-      resize.addEventListener('click', () => {
-        const curEn = isEnLocale();
-        toastExpanded = !toastExpanded;
-        toastElement.classList.toggle('sm:max-w-sm', !toastExpanded);
-        toastElement.classList.toggle('sm:max-w-xl', toastExpanded);
-        toastElement.classList.toggle('sm:!w-[36rem]', toastExpanded);
-        resize.setAttribute('aria-label', curEn ? (toastExpanded ? 'Shrink notification' : 'Expand notification') : (toastExpanded ? 'Perkecil notifikasi' : 'Lebarkan notifikasi'));
-        resize.title = curEn ? (toastExpanded ? 'Shrink' : 'Expand') : (toastExpanded ? 'Perkecil' : 'Lebarkan');
-        resize.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${toastExpanded ? 'close_fullscreen' : 'open_in_full'}</span>`;
-        const cur = loadState();
-        if (cur.activeToast) {
-          cur.activeToast.expanded = toastExpanded;
-          saveState(cur);
-        }
-      });
-
-      const close = document.createElement('button');
-      close.type = 'button';
-      close.className = 'grid size-9 sm:size-8 place-items-center rounded-lg border border-outline-variant/50 bg-white text-on-surface-variant hover:bg-surface-container-low cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
-      close.setAttribute('aria-label', isEn ? 'Close notification' : 'Tutup notifikasi');
-      close.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">close</span>';
-      close.addEventListener('click', () => {
-        const cur = loadState();
-        if (cur.activeToast?.lastId) {
-          if (!cur.dismissedIds.includes(cur.activeToast.lastId)) cur.dismissedIds.push(cur.activeToast.lastId);
-        }
-        cur.activeToast = null;
-        saveState(cur);
-        clearToastDom();
-      });
-      actions.append(resize, close);
-      heading.append(title, actions);
-
-      const itemTitle = document.createElement('p');
-      itemTitle.dataset.toastTitle = 'true';
-      itemTitle.setAttribute('data-no-i18n', 'true');
-      itemTitle.className = 'mt-1 break-words text-sm font-semibold text-on-surface';
-
-      const message = document.createElement('p');
-      message.dataset.toastMessage = 'true';
-      message.setAttribute('data-no-i18n', 'true');
-      message.className = 'mt-1 line-clamp-2 break-words text-xs leading-5 text-on-surface-variant';
-
-      const link = document.createElement('a');
-      link.href = '?route=/student/notifikasi';
-      link.className = 'mt-2 inline-flex min-h-8 items-center rounded-md border border-red-200 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/40';
-      link.textContent = isEn ? 'View notifications' : 'Lihat notifikasi';
-      link.addEventListener('click', () => {
-        const cur = loadState();
-        cur.activeToast = null;
-        saveState(cur);
-      });
-
-      body.append(heading, itemTitle, message, link);
-      row.append(iconBox, body);
-      toastElement.append(row);
-      document.body.appendChild(toastElement);
+      toastElement = buildToastElement(isEn);
     }
 
     const heading = toastElement.querySelector('[data-toast-heading]');
     const title = toastElement.querySelector('[data-toast-title]');
     const message = toastElement.querySelector('[data-toast-message]');
-    if (heading) {
-      heading.textContent = isEn
-        ? (toastCount > 1 ? `New notifications · ${toastCount}` : 'New notification')
-        : (toastCount > 1 ? `Notifikasi baru · ${toastCount}` : 'Notifikasi baru');
-    }
+    if (heading) heading.textContent = getToastHeadingLabel(isEn, toastCount);
     if (title) title.textContent = notification.title || (isEn ? 'Notification' : 'Pemberitahuan');
     if (message) message.textContent = notification.message || '';
 
@@ -418,6 +472,123 @@
     document.head.appendChild(style);
   }
 
+  function getNotificationIconName(category, isImportant) {
+    if (isImportant) return 'notifications_active';
+    return CATEGORY_ICON_MAP[category] || 'campaign';
+  }
+
+  function getCategoryBadgeLabel(category, isEn) {
+    const map = isEn ? CATEGORY_EN_MAP : CATEGORY_ID_MAP;
+    if (map[category]) return map[category];
+    return isEn ? 'Notification' : 'Pemberitahuan';
+  }
+
+  function resolveModalDateText(createdAt, isEn) {
+    if (!createdAt) return isEn ? 'Just now' : 'Baru saja';
+    return new Date(createdAt).toLocaleString(isEn ? 'en-US' : 'id-ID');
+  }
+
+  function resolveModalImageUrl(rawUrl) {
+    if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+    const slash = rawUrl.startsWith('/') ? '' : '/';
+    return `${apiBase}${slash}${rawUrl}`;
+  }
+
+  function buildModalHeader(notification, queueRemaining, isEn) {
+    const isImportant = notification.priority === 'important';
+    const header = document.createElement('div');
+    header.className = 'dls-rt-head';
+
+    const headerLeft = document.createElement('div');
+    headerLeft.className = 'dls-rt-head-left';
+
+    const iconSpan = document.createElement('span');
+    iconSpan.className = `dls-rt-icon${isImportant ? ' is-important' : ''}`;
+    const iconName = getNotificationIconName(notification.category, isImportant);
+    iconSpan.innerHTML = `<span class="material-symbols-outlined" style="font-size:19px;" aria-hidden="true">${iconName}</span>`;
+
+    const meta = document.createElement('div');
+    meta.style.minWidth = '0';
+
+    const badgesWrap = document.createElement('div');
+    badgesWrap.className = 'dls-rt-badges';
+
+    const catBadge = document.createElement('span');
+    catBadge.className = 'dls-rt-badge';
+    catBadge.textContent = getCategoryBadgeLabel(notification.category, isEn);
+    badgesWrap.append(catBadge);
+
+    if (isImportant) {
+      const impBadge = document.createElement('span');
+      impBadge.className = 'dls-rt-badge dls-rt-badge-imp';
+      impBadge.textContent = isEn ? 'Important' : 'Penting';
+      badgesWrap.append(impBadge);
+    }
+
+    if (queueRemaining > 0) {
+      const qBadge = document.createElement('span');
+      qBadge.className = 'dls-rt-badge dls-rt-badge-queue';
+      qBadge.textContent = isEn ? `+${queueRemaining} more` : `+${queueRemaining} lagi`;
+      badgesWrap.append(qBadge);
+    }
+
+    const senderText = document.createElement('p');
+    senderText.className = 'dls-rt-meta';
+    const dateStr = resolveModalDateText(notification.created_at, isEn);
+    const senderPrefix = document.createTextNode(isEn ? 'From ' : 'Dari ');
+    const senderNameSpan = document.createElement('span');
+    senderNameSpan.setAttribute(ATTR_NO_I18N, 'true');
+    senderNameSpan.textContent = notification.sender_name || 'Admin';
+    const dateSuffix = document.createTextNode(` · ${dateStr}`);
+    senderText.append(senderPrefix, senderNameSpan, dateSuffix);
+
+    meta.append(badgesWrap, senderText);
+    headerLeft.append(iconSpan, meta);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.dataset.dlsActionIgnore = 'true';
+    closeBtn.className = 'dls-rt-close';
+    closeBtn.setAttribute(ATTR_ARIA_LABEL, isEn ? 'Close' : 'Tutup');
+    closeBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:19px;">close</span>';
+
+    header.append(headerLeft, closeBtn);
+    return { header, closeBtn };
+  }
+
+  function buildModalBody(notification, isEn) {
+    const body = document.createElement('div');
+    body.className = 'dls-rt-body';
+
+    const titleEl = document.createElement('h3');
+    titleEl.id = 'modalNotifTitle';
+    titleEl.className = 'dls-rt-title';
+    titleEl.setAttribute(ATTR_NO_I18N, 'true');
+    titleEl.textContent = notification.title || (isEn ? 'Notification' : 'Pemberitahuan');
+    body.append(titleEl);
+
+    if (notification.image_url) {
+      const imgWrap = document.createElement('div');
+      imgWrap.className = 'dls-rt-img-wrap';
+      const img = document.createElement('img');
+      img.src = resolveModalImageUrl(notification.image_url);
+      img.alt = notification.title || (isEn ? 'Notification attachment' : 'Lampiran notifikasi');
+      img.style.maxHeight = '320px';
+      img.style.width = '100%';
+      img.style.objectFit = 'contain';
+      img.loading = 'lazy';
+      imgWrap.append(img);
+      body.append(imgWrap);
+    }
+
+    const msgBox = document.createElement('div');
+    msgBox.className = 'dls-rt-msg';
+    msgBox.setAttribute(ATTR_NO_I18N, 'true');
+    msgBox.textContent = notification.message || '';
+    body.append(msgBox);
+    return body;
+  }
+
   function renderModal(notification, queueRemaining) {
     ensureNotificationModalStyles();
     if (modalElement) {
@@ -440,112 +611,8 @@
     dragHandle.className = 'dls-rt-handle';
     dragHandle.setAttribute('aria-hidden', 'true');
 
-    const isImportant = notification.priority === 'important';
-    const header = document.createElement('div');
-    header.className = 'dls-rt-head';
-
-    const headerLeft = document.createElement('div');
-    headerLeft.className = 'dls-rt-head-left';
-
-    const iconSpan = document.createElement('span');
-    iconSpan.className = `dls-rt-icon${isImportant ? ' is-important' : ''}`;
-    const iconName = isImportant ? 'notifications_active' : (notification.category === 'course' ? 'school' : notification.category === 'assessment' ? 'assignment' : notification.category === 'forum' ? 'forum' : notification.category === 'system' ? 'settings' : 'campaign');
-    iconSpan.innerHTML = `<span class="material-symbols-outlined" style="font-size:19px;" aria-hidden="true">${iconName}</span>`;
-
-    const meta = document.createElement('div');
-    meta.style.minWidth = '0';
-
-    const badgesWrap = document.createElement('div');
-    badgesWrap.className = 'dls-rt-badges';
-
-    const catBadge = document.createElement('span');
-    catBadge.className = 'dls-rt-badge';
-    catBadge.textContent = notification.category === 'announcement'
-      ? (isEn ? 'Announcement' : 'Pengumuman')
-      : notification.category === 'course'
-        ? 'Course'
-        : notification.category === 'assessment'
-          ? 'Assessment'
-          : notification.category === 'forum'
-            ? 'Forum'
-            : notification.category === 'system'
-              ? (isEn ? 'System' : 'Sistem')
-              : (isEn ? 'Notification' : 'Pemberitahuan');
-    badgesWrap.append(catBadge);
-
-    if (isImportant) {
-      const impBadge = document.createElement('span');
-      impBadge.className = 'dls-rt-badge dls-rt-badge-imp';
-      impBadge.textContent = isEn ? 'Important' : 'Penting';
-      badgesWrap.append(impBadge);
-    }
-
-    if (queueRemaining > 0) {
-      const qBadge = document.createElement('span');
-      qBadge.className = 'dls-rt-badge dls-rt-badge-queue';
-      qBadge.textContent = isEn ? `+${queueRemaining} more` : `+${queueRemaining} lagi`;
-      badgesWrap.append(qBadge);
-    }
-
-    const senderText = document.createElement('p');
-    senderText.className = 'dls-rt-meta';
-    const dateStr = notification.created_at
-      ? new Date(notification.created_at).toLocaleString(isEn ? 'en-US' : 'id-ID')
-      : (isEn ? 'Just now' : 'Baru saja');
-    const senderPrefix = document.createTextNode(isEn ? 'From ' : 'Dari ');
-    const senderNameSpan = document.createElement('span');
-    senderNameSpan.setAttribute('data-no-i18n', 'true');
-    senderNameSpan.textContent = notification.sender_name || 'Admin';
-    const dateSuffix = document.createTextNode(` · ${dateStr}`);
-    senderText.append(senderPrefix, senderNameSpan, dateSuffix);
-
-    meta.append(badgesWrap, senderText);
-    headerLeft.append(iconSpan, meta);
-
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.setAttribute('data-dls-action-ignore', 'true');
-    closeBtn.className = 'dls-rt-close';
-    closeBtn.setAttribute('aria-label', isEn ? 'Close' : 'Tutup');
-    closeBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:19px;">close</span>';
-
-    header.append(headerLeft, closeBtn);
-
-    const body = document.createElement('div');
-    body.className = 'dls-rt-body';
-
-    const titleEl = document.createElement('h3');
-    titleEl.id = 'modalNotifTitle';
-    titleEl.className = 'dls-rt-title';
-    titleEl.setAttribute('data-no-i18n', 'true');
-    titleEl.textContent = notification.title || (isEn ? 'Notification' : 'Pemberitahuan');
-
-    body.append(titleEl);
-
-    if (notification.image_url) {
-      const imgWrap = document.createElement('div');
-      imgWrap.className = 'dls-rt-img-wrap';
-      const img = document.createElement('img');
-      const rawUrl = notification.image_url;
-      const fullImgUrl = /^https?:\/\//i.test(rawUrl)
-        ? rawUrl
-        : `${apiBase}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
-      img.src = fullImgUrl;
-      img.alt = notification.title || (isEn ? 'Notification attachment' : 'Lampiran notifikasi');
-      img.style.maxHeight = '320px';
-      img.style.width = '100%';
-      img.style.objectFit = 'contain';
-      img.loading = 'lazy';
-      imgWrap.append(img);
-      body.append(imgWrap);
-    }
-
-    const msgBox = document.createElement('div');
-    msgBox.className = 'dls-rt-msg';
-    msgBox.setAttribute('data-no-i18n', 'true');
-    msgBox.textContent = notification.message || '';
-
-    body.append(msgBox);
+    const { header, closeBtn } = buildModalHeader(notification, queueRemaining, isEn);
+    const body = buildModalBody(notification, isEn);
 
     const footer = document.createElement('div');
     footer.className = 'dls-rt-foot';
@@ -559,18 +626,18 @@
     actionWrap.className = 'dls-rt-actions';
 
     const isGradeRelease = notification.category === 'assessment' && String(notification.title || '').toLowerCase().includes('nilai');
+    let historyLink = null;
     if (isGradeRelease) {
-      const historyLink = document.createElement('a');
+      historyLink = document.createElement('a');
       historyLink.href = '?route=/student/riwayat';
       historyLink.className = 'dls-rt-btn-sec';
       historyLink.textContent = isEn ? 'View History Details' : 'Lihat Detail Riwayat';
-      historyLink.addEventListener('click', closeModal);
       actionWrap.append(historyLink);
     }
 
     const ackBtn = document.createElement('button');
     ackBtn.type = 'button';
-    ackBtn.setAttribute('data-dls-action-ignore', 'true');
+    ackBtn.dataset.dlsActionIgnore = 'true';
     ackBtn.className = 'dls-rt-btn-pri';
     ackBtn.textContent = isEn ? 'Got It' : 'Saya Mengerti';
 
@@ -604,7 +671,7 @@
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: '{}'
-        }).then(() => refresh(true)).catch(() => {});
+        }).then(() => refresh(true)).catch(() => { /* best-effort read receipt */ });
         broadcastDismiss(idStr);
       }
 
@@ -621,6 +688,7 @@
       if (e.key === 'Escape') closeModal();
     };
 
+    if (historyLink) historyLink.addEventListener('click', closeModal);
     closeBtn.addEventListener('click', closeModal);
     ackBtn.addEventListener('click', closeModal);
     viewAllLink.addEventListener('click', closeModal);
@@ -659,6 +727,8 @@
       st.modalQueue.push(notification);
       saveState(st);
       renderModal(st.activeModal.notification, st.modalQueue.length);
+    } else {
+      /* Queue full; keep existing items until acknowledged. */
     }
   }
 
@@ -678,6 +748,13 @@
     }
   }
 
+  function getBadgeAriaLabel(isEn, count) {
+    if (isEn) {
+      return count ? `Notifications, ${count} unread` : 'Notifications';
+    }
+    return count ? `Notifikasi, ${count} belum dibaca` : 'Notifikasi';
+  }
+
   function updateBadges(value, notify = true) {
     const count = Math.max(0, Number(value) || 0);
     const isEn = isEnLocale();
@@ -686,10 +763,7 @@
       badge.hidden = count === 0;
       const link = badge.closest('a');
       if (link) {
-        const label = isEn
-          ? (count ? `Notifications, ${count} unread` : 'Notifications')
-          : (count ? `Notifikasi, ${count} belum dibaca` : 'Notifikasi');
-        link.setAttribute('aria-label', label);
+        link.setAttribute(ATTR_ARIA_LABEL, getBadgeAriaLabel(isEn, count));
       }
     });
     if (notify) window.dispatchEvent(new CustomEvent('dls_notifications_changed', { detail: { unreadCount: count } }));
@@ -779,12 +853,12 @@
       syncChannel = new window.BroadcastChannel(CHANNEL_NAME);
       syncChannel.onmessage = (evt) => {
         const msg = evt?.data;
-        if (!msg || msg.type !== 'dismiss_notif' || !msg.id) return;
+        if (msg?.type !== 'dismiss_notif' || !msg.id) return;
         const st = loadState();
         if (!st.dismissedIds.includes(msg.id)) st.dismissedIds.push(msg.id);
         sessionStorage.setItem(`dls_seen_modal_${msg.id}`, '1');
         st.modalQueue = st.modalQueue.filter((q) => String(q.notification_id) !== msg.id);
-        if (st.activeModal && String(st.activeModal.notification.notification_id) === msg.id) {
+        if (String(st.activeModal?.notification?.notification_id) === msg.id) {
           const next = st.modalQueue.shift() || null;
           st.activeModal = next ? { notification: next, openedAt: Date.now(), expiresAt: null } : null;
           saveState(st);

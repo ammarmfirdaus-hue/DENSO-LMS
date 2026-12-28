@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Search, X } from 'lucide-react';
 
 // Reusable search input with inline clear button and Escape-to-clear behavior.
@@ -64,4 +65,19 @@ export default function SearchInput({
     </div>
   );
 }
+
+SearchInput.propTypes = {
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  onChange: PropTypes.func,
+  onClear: PropTypes.func,
+  onKeyDown: PropTypes.func,
+  placeholder: PropTypes.string,
+  className: PropTypes.string,
+  wrapperClassName: PropTypes.string,
+  iconClassName: PropTypes.string,
+  clearLabel: PropTypes.string,
+  clearClassName: PropTypes.string,
+  inputRef: PropTypes.any,
+  disabled: PropTypes.bool,
+};
 

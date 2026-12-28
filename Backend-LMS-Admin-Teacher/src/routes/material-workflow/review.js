@@ -12,7 +12,7 @@ const { sendStoredFile } = require('./helpers');
 function registerReviewRoutes(router) {
   router.post('/submissions/:id/send-review', authenticate, requirePermission('materials.send_to_reviewer'), async (req, res, next) => {
     const id = z.coerce.number().int().positive().safeParse(req.params.id);
-    const body = z.object({ reviewerEmail: z.string().trim().email().max(254).transform((value) => value.toLowerCase()) }).safeParse(req.body);
+    const body = z.object({ reviewerEmail: z.string().trim().pipe(z.email().max(254)).transform((value) => value.toLowerCase()) }).safeParse(req.body);
     if (!id.success || !body.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Masukkan alamat email reviewer yang valid.' } });
 
     let reviewer;

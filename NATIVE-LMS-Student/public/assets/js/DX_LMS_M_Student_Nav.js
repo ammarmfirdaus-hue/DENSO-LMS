@@ -1,6 +1,7 @@
 /* ── Student Desktop Sidebar Auto-Hide, Menu Search, Theme & Logout Controls ── */
 (function() {
     var MODE_KEY = 'dls_student_sidebar_mode';
+    var SIDEBAR_PEEK_CLASS = 'dls-sidebar-peek';
     var nav = document.getElementById('bottomNavBar');
     var showBtn = document.getElementById('dlsSidebarShowBtn');
     var hideBtn = document.getElementById('dlsSidebarHideBtn');
@@ -22,10 +23,10 @@
 
     function setPeek(peekOpen) {
         if (!isDesktop() || isPinned) {
-            document.body.classList.remove('dls-sidebar-peek');
+            document.body.classList.remove(SIDEBAR_PEEK_CLASS);
             return;
         }
-        document.body.classList.toggle('dls-sidebar-peek', Boolean(peekOpen));
+        document.body.classList.toggle(SIDEBAR_PEEK_CLASS, Boolean(peekOpen));
         if (nav) nav.setAttribute('aria-hidden', peekOpen ? 'false' : 'true');
     }
 
@@ -53,7 +54,7 @@
     function applyState(pinned, animate) {
         if (!nav) return;
         if (!isDesktop()) {
-            document.body.classList.remove('dls-sidebar-hidden', 'dls-sidebar-peek');
+            document.body.classList.remove('dls-sidebar-hidden', SIDEBAR_PEEK_CLASS);
             nav.classList.remove('dls-sidebar-collapsed', 'dls-sidebar-hover-expand');
             nav.setAttribute('aria-hidden', 'false');
             return;
@@ -64,8 +65,8 @@
         }
         var hidden = !pinned;
         document.body.classList.toggle('dls-sidebar-hidden', hidden);
-        if (pinned) document.body.classList.remove('dls-sidebar-peek');
-        nav.setAttribute('aria-hidden', hidden && !document.body.classList.contains('dls-sidebar-peek') ? 'true' : 'false');
+        if (pinned) document.body.classList.remove(SIDEBAR_PEEK_CLASS);
+        nav.setAttribute('aria-hidden', hidden && !document.body.classList.contains(SIDEBAR_PEEK_CLASS) ? 'true' : 'false');
         syncPinUi();
         if (!animate) {
             nav.offsetHeight;
@@ -77,7 +78,7 @@
     function restoreState() {
         try {
             isPinned = localStorage.getItem(MODE_KEY) !== 'auto';
-        } catch (e) {
+        } catch {
             isPinned = true;
         }
         applyState(isPinned, false);
@@ -86,7 +87,7 @@
     window.toggleStudentSidebar = function() {
         cancelHideTimer();
         isPinned = !isPinned;
-        try { localStorage.setItem(MODE_KEY, isPinned ? 'pinned' : 'auto'); } catch (e) {}
+        try { localStorage.setItem(MODE_KEY, isPinned ? 'pinned' : 'auto'); } catch { /* Ignore storage errors. */ }
         applyState(isPinned, true);
     };
 
@@ -172,7 +173,8 @@ window.toggleStudentTheme = function() {
 };
 
 window.updateThemeUI = function(theme) {
-    var current = theme || (window.DLS_Theme ? window.DLS_Theme.get() : (document.documentElement.classList.contains('dark') ? 'dark' : 'light'));
+    var fallbackTheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    var current = theme || (window.DLS_Theme ? window.DLS_Theme.get() : fallbackTheme);
     var isDark = current === 'dark';
     var badge = document.getElementById('themeStatusBadge');
     var icon = document.getElementById('themeIcon');
@@ -226,6 +228,12 @@ window.confirmStudentLogout = function() {
 
 document.addEventListener('DOMContentLoaded', function() {
     window.updateThemeUI();
+    var backdrop = document.getElementById('studentMobileMenuBackdrop');
+    if (backdrop) {
+        backdrop.addEventListener('click', function() {
+            window.toggleStudentMobileProfileMenu(false);
+        });
+    }
     document.addEventListener('click', function(e) {
         var mobileMenu = document.getElementById('studentMobileProfileDropup');
         var mobileTrigger = document.getElementById('nav-profil');
@@ -236,13 +244,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
         var menu = document.getElementById('studentProfileDropup');
         var trigger = document.getElementById('btnStudentProfileTrigger');
-        if (menu && trigger && !menu.classList.contains('hidden')) {
-            if (!menu.contains(e.target) && !trigger.contains(e.target)) {
-                menu.classList.add('hidden');
-                menu.classList.remove('flex');
-                var chevron = document.getElementById('profileDropupChevron');
-                if (chevron) chevron.classList.remove('rotate-180');
-            }
+        if (menu && trigger && !menu.classList.contains('hidden') && !menu.contains(e.target) && !trigger.contains(e.target)) {
+            menu.classList.add('hidden');
+            menu.classList.remove('flex');
+            var chevron = document.getElementById('profileDropupChevron');
+            if (chevron) chevron.classList.remove('rotate-180');
         }
     });
     document.addEventListener('keydown', function(e) {

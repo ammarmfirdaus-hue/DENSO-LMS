@@ -24,8 +24,8 @@ export default function ForumPage() {
   const [sessions, setSessions] = useState([]);
   const [threads, setThreads] = useState([]);
   const [details, setDetails] = useState({});
-  const [expanded, setExpanded] = useState(null);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [expandedState, setExpandedState] = useState({ sessionKey: '', id: null });
+  const [filterState, setFilterState] = useState({ sessionKey: '', status: 'all' });
   const [newThreadOpen, setNewThreadOpen] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -51,6 +51,18 @@ export default function ForumPage() {
     }
     return selectedCourse.sessions[0] || null;
   }, [selectedCourse, selectedSessionParam]);
+
+  const activeSessionKey = sessionKey(selectedSession);
+  const expanded = expandedState.sessionKey === activeSessionKey ? expandedState.id : null;
+  const setExpanded = useCallback(
+    (nextId) => setExpandedState({ sessionKey: activeSessionKey, id: nextId }),
+    [activeSessionKey]
+  );
+  const statusFilter = filterState.sessionKey === activeSessionKey ? filterState.status : 'all';
+  const setStatusFilter = useCallback(
+    (nextStatus) => setFilterState({ sessionKey: activeSessionKey, status: nextStatus }),
+    [activeSessionKey]
+  );
 
   const expandedRef = useRef(expanded);
   useEffect(() => {
@@ -109,20 +121,64 @@ export default function ForumPage() {
   }, [selectedCourseCode]);
 
   useEffect(() => {
-    loadSessions();
-  }, [loadSessions]);
+    let active = true;
+    void (async () => {
+      try {
+        const result = await api('/forum/management/courses');
+        if (!active) return;
+        setSessions(result.sessions || []);
+        setError('');
+      } catch (e) {
+        if (!active) return;
+        setError(e.message);
+        void showAlert.error('Gagal Memuat Forum Kursus', e.message);
+      } finally {
+        if (active) setLoadingSessions(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
-    setExpanded(null);
-    setStatusFilter('all');
-    loadThreads();
-  }, [loadThreads]);
+    if (!selectedSession) return undefined;
+    let active = true;
+    void (async () => {
+      try {
+        const query = new URLSearchParams({
+          courseCode: selectedSession.course_code,
+          sessionCode: String(selectedSession.session_code)
+        });
+        const result = await api(`/forum/management/threads?${query}`);
+        if (!active) return;
+        setThreads(result.threads || []);
+        setError('');
+      } catch (e) {
+        if (!active) return;
+        setError(e.message);
+        void showAlert.error('Gagal Memuat Diskusi Forum', e.message);
+      } finally {
+        if (active) setLoadingThreads(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [selectedSession]);
 
   useEffect(() => {
-    if (expanded && selectedSession && !details[expanded]) {
-      loadDetails(expanded);
-    }
-  }, [expanded, selectedSession, details, loadDetails]);
+    let active = true;
+    if (!expanded || !selectedSession || details[expanded]) return undefined;
+    void (async () => {
+      try {
+        const result = await api(`/forum/threads/${expanded}`);
+        if (active) setDetails((current) => ({ ...current, [expanded]: result }));
+      } catch (e) {
+        if (active) {
+          setError(e.message);
+          void showAlert.error('Gagal Memuat Detail Diskusi', e.message);
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [expanded, selectedSession, details]);
 
   // Subscribes to /forum/events SSE stream for the active course session to sync threads and replies live.
   useEffect(() => {
@@ -158,6 +214,8 @@ export default function ForumPage() {
 
   const handleEnterCourse = (course) => {
     const firstSession = course.sessions[0];
+    setThreads([]);
+    setLoadingThreads(Boolean(firstSession));
     setSearchParams({
       course: course.course_code,
       ...(firstSession ? { session: String(firstSession.session_code) } : {})
@@ -166,11 +224,14 @@ export default function ForumPage() {
 
   const handleBackToHub = () => {
     setNewThreadOpen(false);
-    setExpanded(null);
+    setThreads([]);
+    setLoadingThreads(false);
     setSearchParams({});
   };
 
   const handleSelectSession = (session) => {
+    setThreads([]);
+    setLoadingThreads(true);
     setSearchParams({
       course: session.course_code,
       session: String(session.session_code)
@@ -363,12 +424,9 @@ export default function ForumPage() {
       )}
 
       {notice && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-        >
+        <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
           {notice}
-        </div>
+        </output>
       )}
 
       {!selectedCourse ? (

@@ -42,10 +42,10 @@ final class StudentForumCategoryTest extends TestCase
             $_SERVER['CONTENT_LENGTH'] = '128';
             $_SERVER['HTTP_ORIGIN'] = APP_URL;
 
-            DX_LMS_M_Request_Middleware::handle();
+            DxLmsMRequestMiddleware::handle();
             $this->assertArrayHasKey('_request_limit', $_SESSION);
 
-            $ref = new ReflectionClass(DX_LMS_M_Request_Middleware::class);
+            $ref = new ReflectionClass(DxLmsMRequestMiddleware::class);
             $hasTraversal = $ref->getMethod('hasPathTraversal');
             $hasScript = $ref->getMethod('hasScriptInjection');
             $hasSql = $ref->getMethod('hasSqlInjection');
@@ -90,7 +90,7 @@ final class StudentForumCategoryTest extends TestCase
                 'user' => ['id' => 1, 'npk' => '400001', 'name' => 'Dina Student', 'role' => 'student'],
             ];
 
-            $ctrl = new DX_LMS_T_Student_Forum_Category();
+            $ctrl = new DxLmsTStudentForumCategory();
 
             // Invalid category redirects to courses
             $_GET = ['course_id' => '', 'category_type' => 'invalid', 'session_id' => ''];
@@ -148,7 +148,7 @@ final class StudentForumCategoryTest extends TestCase
                 'user' => ['id' => 1, 'npk' => '400001', 'name' => 'Dina Student', 'role' => 'student'],
             ];
 
-            $ctrl = new DX_LMS_T_Student_Quiz();
+            $ctrl = new DxLmsTStudentQuiz();
 
             $_GET = ['id' => '', 'type' => 'invalid_type'];
             try {

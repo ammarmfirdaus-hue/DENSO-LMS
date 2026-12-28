@@ -5,6 +5,66 @@
 (function () {
     'use strict';
 
+    function clearIndexedDbDraftFiles(draftKey) {
+        try {
+            if (!window.indexedDB) return;
+            var req = window.indexedDB.open('denso_lms_quiz_drafts', 1);
+            req.onsuccess = function () {
+                try {
+                    var db = req.result;
+                    if (!db.objectStoreNames.contains('files')) return;
+                    var tx = db.transaction('files', 'readwrite');
+                    var store = tx.objectStore('files');
+                    var cur = store.openCursor();
+                    var prefix = draftKey + '::';
+                    cur.onsuccess = function (ev) {
+                        var c = ev.target.result;
+                        if (c) {
+                            if (typeof c.key === 'string' && c.key.startsWith(prefix)) c.delete();
+                            c.continue();
+                        }
+                    };
+                } catch {
+                    /* Ignore IndexedDB transaction errors */
+                }
+            };
+        } catch {
+            /* Ignore IndexedDB availability errors */
+        }
+    }
+
+    function restoreCardAnswer(fs, answers) {
+        var type = fs.dataset.questionType;
+        if (type === 'pg') {
+            var firstRadio = fs.querySelector('input[type="radio"]');
+            if (firstRadio && Object.prototype.hasOwnProperty.call(answers, firstRadio.name)) {
+                var val = String(answers[firstRadio.name]);
+                fs.querySelectorAll('input[type="radio"]').forEach(function (r) {
+                    r.checked = String(r.value) === val;
+                });
+            }
+            return;
+        }
+        if (type === 'essay') {
+            var ta = fs.querySelector('textarea');
+            if (ta && Object.prototype.hasOwnProperty.call(answers, ta.name)) {
+                ta.value = String(answers[ta.name]);
+            }
+        }
+    }
+
+    function readTextDraftPayload(draftKey) {
+        try {
+            var raw = localStorage.getItem(draftKey);
+            if (!raw) return null;
+            var parsed = JSON.parse(raw);
+            return parsed && typeof parsed === 'object' ? parsed : null;
+        } catch {
+            /* Corrupted or inaccessible localStorage draft */
+            return null;
+        }
+    }
+
     function createDraftManager(draftKey) {
         function openDraftDb() {
             return new Promise(function (resolve) {
@@ -19,13 +79,16 @@
                     };
                     req.onsuccess = function () { resolve(req.result); };
                     req.onerror = function () { resolve(null); };
-                } catch (_) { resolve(null); }
+                } catch {
+                    /* IndexedDB open rejected */
+                    resolve(null);
+                }
             });
         }
 
         async function idbSetFile(fieldName, file) {
             var db = await openDraftDb();
-            if (!db) return;
+            if (!db) return undefined;
             return new Promise(function (resolve) {
                 try {
                     var tx = db.transaction('files', 'readwrite');
@@ -35,7 +98,10 @@
                     else store.delete(key);
                     tx.oncomplete = function () { resolve(); };
                     tx.onerror = function () { resolve(); };
-                } catch (_) { resolve(); }
+                } catch {
+                    /* Ignore IndexedDB write error */
+                    resolve();
+                }
             });
         }
 
@@ -48,14 +114,21 @@
                     var req = tx.objectStore('files').get(draftKey + '::' + fieldName);
                     req.onsuccess = function () { resolve(req.result || null); };
                     req.onerror = function () { resolve(null); };
-                } catch (_) { resolve(null); }
+                } catch {
+                    /* Ignore IndexedDB read error */
+                    resolve(null);
+                }
             });
         }
 
         async function clearAllDraftData() {
-            try { localStorage.removeItem(draftKey); } catch (_) {}
+            try {
+                localStorage.removeItem(draftKey);
+            } catch {
+                /* Ignore storage errors */
+            }
             var db = await openDraftDb();
-            if (!db) return;
+            if (!db) return undefined;
             return new Promise(function (resolve) {
                 try {
                     var tx = db.transaction('files', 'readwrite');
@@ -73,7 +146,10 @@
                     };
                     tx.oncomplete = function () { resolve(); };
                     tx.onerror = function () { resolve(); };
-                } catch (_) { resolve(); }
+                } catch {
+                    /* Ignore IndexedDB cleanup error */
+                    resolve();
+                }
             });
         }
 
@@ -83,29 +159,10 @@
                 Object.keys(localStorage).forEach(function (k) {
                     if (k.indexOf(draftKey + ':violations:') === 0) localStorage.removeItem(k);
                 });
-            } catch (_) {}
-            try {
-                if (window.indexedDB) {
-                    var req = window.indexedDB.open('denso_lms_quiz_drafts', 1);
-                    req.onsuccess = function () {
-                        try {
-                            var db = req.result;
-                            if (!db.objectStoreNames.contains('files')) return;
-                            var tx = db.transaction('files', 'readwrite');
-                            var store = tx.objectStore('files');
-                            var cur = store.openCursor();
-                            var prefix = draftKey + '::';
-                            cur.onsuccess = function (ev) {
-                                var c = ev.target.result;
-                                if (c) {
-                                    if (typeof c.key === 'string' && c.key.startsWith(prefix)) c.delete();
-                                    c.continue();
-                                }
-                            };
-                        } catch (_) {}
-                    };
-                }
-            } catch (_) {}
+            } catch {
+                /* Ignore storage errors */
+            }
+            clearIndexedDbDraftFiles(draftKey);
         }
 
         function saveTextDraft(cards, currentStep) {
@@ -119,6 +176,8 @@
                     } else if (type === 'essay') {
                         var ta = fs.querySelector('textarea');
                         if (ta && ta.value !== '') answers[ta.name] = ta.value;
+                    } else {
+                        /* Upload-only question drafts live in IndexedDB */
                     }
                 });
                 localStorage.setItem(draftKey, JSON.stringify({
@@ -126,7 +185,9 @@
                     answers: answers,
                     updatedAt: Date.now()
                 }));
-            } catch (_) {}
+            } catch {
+                /* Ignore storage quota errors */
+            }
         }
 
         function renderFilePreview(fileInput, file) {
@@ -134,7 +195,11 @@
             var box = document.getElementById(fileInput.dataset.filePreviewTarget);
             if (!box) return;
             if (box.dataset.blobUrl) {
-                try { URL.revokeObjectURL(box.dataset.blobUrl); } catch (_) {}
+                try {
+                    URL.revokeObjectURL(box.dataset.blobUrl);
+                } catch {
+                    /* Ignore invalid blob revocation */
+                }
                 delete box.dataset.blobUrl;
             }
             if (!file) {
@@ -168,38 +233,19 @@
                 iframe.title = 'Pratinjau PDF ' + file.name;
                 iframe.style.cssText = 'margin-top:10px;width:100%;height:320px;border:1px solid #86efac;border-radius:10px;background:#ffffff;';
                 box.appendChild(iframe);
+            } else {
+                /* Generic file name header already rendered */
             }
         }
 
         async function restoreDraft(form, cards, onStepRestored) {
             var restoredStep = 1;
-            try {
-                var raw = localStorage.getItem(draftKey);
-                if (raw) {
-                    var parsed = JSON.parse(raw);
-                    if (parsed && typeof parsed === 'object') {
-                        if (parsed.step) restoredStep = Number(parsed.step) || 1;
-                        var ans = parsed.answers || {};
-                        cards.forEach(function (fs) {
-                            var type = fs.dataset.questionType;
-                            if (type === 'pg') {
-                                var firstRadio = fs.querySelector('input[type="radio"]');
-                                if (firstRadio && Object.prototype.hasOwnProperty.call(ans, firstRadio.name)) {
-                                    var val = String(ans[firstRadio.name]);
-                                    fs.querySelectorAll('input[type="radio"]').forEach(function (r) {
-                                        r.checked = String(r.value) === val;
-                                    });
-                                }
-                            } else if (type === 'essay') {
-                                var ta = fs.querySelector('textarea');
-                                if (ta && Object.prototype.hasOwnProperty.call(ans, ta.name)) {
-                                    ta.value = String(ans[ta.name]);
-                                }
-                            }
-                        });
-                    }
-                }
-            } catch (_) {}
+            var parsed = readTextDraftPayload(draftKey);
+            if (parsed) {
+                if (parsed.step) restoredStep = Number(parsed.step) || 1;
+                var ans = parsed.answers || {};
+                cards.forEach(function (fs) { restoreCardAnswer(fs, ans); });
+            }
 
             var fileInputs = Array.from(form.querySelectorAll('input[type="file"]'));
             for (var i = 0; i < fileInputs.length; i++) {
@@ -214,7 +260,9 @@
                         dt.items.add(fileObj);
                         fi.files = dt.files;
                         renderFilePreview(fi, fileObj);
-                    } catch (_) {}
+                    } catch {
+                        /* DataTransfer assignment unsupported in fallback test environments */
+                    }
                 }
             }
             if (typeof onStepRestored === 'function') {

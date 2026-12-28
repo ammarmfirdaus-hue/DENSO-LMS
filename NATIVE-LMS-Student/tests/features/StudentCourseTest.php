@@ -25,19 +25,11 @@ final class StudentCourseTest extends TestCase
     // Verifies base controller view rendering and rejects directory traversal in model names.
     public function testControllerViewAndModelResolution(): void
     {
-        $ctrl = new class () extends DX_LMS_M_Controller {
-            public function probeView(string $view, array $data = []): void
-            {
-                $this->view($view, $data);
-            }
+        $ctrl = new DxLmsMController();
+        $viewMethod = new ReflectionMethod($ctrl, 'view');
+        $modelMethod = new ReflectionMethod($ctrl, 'model');
 
-            public function probeModel(string $model)
-            {
-                return $this->model($model);
-            }
-        };
-
-        $html = $this->captureOutput(fn () => $ctrl->probeView('DX_LMS_M_Student_Profil_Detail', [
+        $html = $this->captureOutput(fn () => $viewMethod->invoke($ctrl, 'DX_LMS_M_Student_Profil_Detail', [
             'stats' => ['totalCourses' => 1, 'completedCourses' => 0, 'inProgressCourses' => 1, 'avgScore' => 80, 'unreadNotifications' => 0],
             'profile' => ['id' => 1, 'npk' => '400001', 'fullname' => 'Dina Student', 'email' => 'dina@denso.co.id', 'department' => 'Engineering', 'position_name' => 'Operator', 'phone_number' => '', 'birth_date' => '', 'birth_place' => '', 'plant' => 'Fajar', 'avatar_path' => '', 'status' => 'active'],
             'careerHistory' => [],
@@ -51,7 +43,7 @@ final class StudentCourseTest extends TestCase
         $this->assertStringContainsString('Dina Student', $html);
 
         $this->expectException(InvalidArgumentException::class);
-        $ctrl->probeModel('../bad');
+        $modelMethod->invoke($ctrl, '../bad');
     }
 
     // Verifies the certificate card component renders titles, course names, and download links for all award types.
@@ -71,7 +63,7 @@ final class StudentCourseTest extends TestCase
                 'issued_at' => '2026-10-01 00:00:00',
             ];
             $html = $this->captureOutput(function () use ($cert) {
-                require APP_ROOT . '/includes/components/DX_LMS_M_Certificate_Card.php';
+                dlsRenderComponent('DX_LMS_M_Certificate_Card', ['cert' => $cert]);
             });
             $this->assertStringContainsString('Juara ' . ucfirst($type), $html);
             $this->assertStringContainsString('Safety First', $html);
@@ -103,7 +95,7 @@ final class StudentCourseTest extends TestCase
                 'user' => ['id' => 1, 'npk' => '400001', 'name' => 'Dina Student', 'role' => 'student'],
             ];
 
-            $ctrl = new DX_LMS_M_Student_Course();
+            $ctrl = new DxLmsMStudentCourse();
             $myHtml = $this->captureOutput(fn () => $ctrl->index());
             $this->assertStringContainsString('Course', $myHtml);
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
 import {
   ChevronDown,
   ChevronUp,
@@ -20,6 +21,11 @@ import {
   formatDate,
   formatRelativeDate
 } from './forum-utils';
+
+function getInteractionButtonClass(enabled, isActive, baseActive, baseIdle, disabledClass) {
+  if (!enabled) return disabledClass;
+  return isActive ? baseActive : baseIdle;
+}
 
 // Single hairline-divided thread row with expandable replies and inline reply composer.
 export default function ForumThreadRow({
@@ -100,13 +106,13 @@ export default function ForumThreadRow({
                   data-dls-action-ignore="true"
                   disabled={!canParticipate}
                   onClick={() => canParticipate && onLike('thread', thread.thread_id)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold tabular-nums transition ${
-                    !canParticipate
-                      ? 'cursor-not-allowed border-outline/40 text-muted/60'
-                      : thread.liked_by_me
-                        ? 'border-primary/25 bg-primary/10 text-primary'
-                        : 'border-outline/50 bg-surface-lowest text-muted hover:border-primary/40 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
-                  }`}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold tabular-nums transition ${getInteractionButtonClass(
+                    canParticipate,
+                    thread.liked_by_me,
+                    'border-primary/25 bg-primary/10 text-primary',
+                    'border-outline/50 bg-surface-lowest text-muted hover:border-primary/40 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]',
+                    'cursor-not-allowed border-outline/40 text-muted/60'
+                  )}`}
                 >
                   <Heart className={`size-3.5 ${thread.liked_by_me ? 'fill-current' : ''}`} />
                   <span>{thread.likes_count || 0} Suka</span>
@@ -193,13 +199,13 @@ export default function ForumThreadRow({
                       data-dls-action-ignore="true"
                       disabled={!canParticipate}
                       onClick={() => canParticipate && onLike('reply', reply.reply_id, thread.thread_id)}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold tabular-nums transition ${
-                        !canParticipate
-                          ? 'cursor-not-allowed text-muted/60'
-                          : reply.liked_by_me
-                            ? 'bg-primary/10 text-primary'
-                            : 'text-muted hover:bg-surface-low hover:text-primary dark:hover:bg-[#2e2e2e]'
-                      }`}
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold tabular-nums transition ${getInteractionButtonClass(
+                        canParticipate,
+                        reply.liked_by_me,
+                        'bg-primary/10 text-primary',
+                        'text-muted hover:bg-surface-low hover:text-primary dark:hover:bg-[#2e2e2e]',
+                        'cursor-not-allowed text-muted/60'
+                      )}`}
                     >
                       <Heart className={`size-3 ${reply.liked_by_me ? 'fill-current' : ''}`} />
                       <span>{reply.likes_count || 0} Suka</span>
@@ -297,4 +303,34 @@ export default function ForumThreadRow({
     </article>
   );
 }
+
+ForumThreadRow.propTypes = {
+  thread: PropTypes.shape({
+    thread_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+    title: PropTypes.string,
+    body: PropTypes.string,
+    status: PropTypes.string,
+    replies_count: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    likes_count: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    liked_by_me: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
+    author_name: PropTypes.string,
+    author_role: PropTypes.string,
+    author_avatar: PropTypes.string,
+    created_at: PropTypes.string,
+    attachment_path: PropTypes.string,
+    attachment_url: PropTypes.string,
+  }).isRequired,
+  detail: PropTypes.shape({
+    replies: PropTypes.array,
+  }),
+  isExpanded: PropTypes.bool,
+  sessionIsOpen: PropTypes.bool,
+  canParticipate: PropTypes.bool,
+  canModerate: PropTypes.bool,
+  busy: PropTypes.bool,
+  onToggleExpand: PropTypes.func.isRequired,
+  onReply: PropTypes.func.isRequired,
+  onLike: PropTypes.func.isRequired,
+  onUpdateStatus: PropTypes.func.isRequired,
+};
 

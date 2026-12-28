@@ -2,6 +2,12 @@
   var helpers = window.DlsSupportChatHelpers;
   if (!helpers) return;
 
+  function extractPayloadItems(payload) {
+    if (Array.isArray(payload?.data)) return payload.data;
+    if (Array.isArray(payload?.messages)) return payload.messages;
+    return [];
+  }
+
   // Initializes the floating admin support chat widget (local cache, SSE + polling fallback, draggable launcher).
   function initSupportChatWidget() {
     var root = document.getElementById('dlsSupportChatRoot');
@@ -26,7 +32,7 @@
     if (!toggleBtn || !chatBox) return;
 
     var metaBase = document.querySelector('meta[name="dls-api-base"]');
-    var apiBase = String(root.getAttribute('data-api-base') || (metaBase ? metaBase.getAttribute('content') : '') || '');
+    var apiBase = String(root.dataset.apiBase || metaBase?.getAttribute('content') || '');
     while (apiBase.endsWith('/')) apiBase = apiBase.slice(0, -1);
 
     var isOpen = false;
@@ -92,7 +98,7 @@
         helpers.positionChatBox(toggleBtn, chatBox);
         chatBox.classList.remove('is-closing');
         chatBox.style.display = 'flex';
-        void chatBox.offsetWidth;
+        chatBox.getBoundingClientRect();
         chatBox.classList.add('is-opening');
 
         unreadCount = 0;
@@ -106,7 +112,7 @@
       } else {
         if (chatBox.style.display === 'none') return;
         chatBox.classList.remove('is-opening');
-        void chatBox.offsetWidth;
+        chatBox.getBoundingClientRect();
         chatBox.classList.add('is-closing');
         closeTimer = setTimeout(function () {
           closeTimer = null;
@@ -133,7 +139,7 @@
     }
 
     function updatePresence(presence) {
-      var online = Boolean(presence && presence.online);
+      var online = Boolean(presence?.online);
       if (avatarDot) avatarDot.classList.toggle('is-online', online);
       if (launcherDot) launcherDot.classList.toggle('is-online', online);
     }
@@ -168,6 +174,14 @@
       scrollToBottom();
     }
 
+    function reportSyncFailureStatus(status) {
+      if (status === 401) {
+        showNotice('Sesi login belum aktif di server API. Silakan muat ulang halaman.', true);
+      } else {
+        showNotice('Gagal memuat riwayat chat (' + status + ').', true);
+      }
+    }
+
     // Fetches incremental messages after lastId and optionally marks admin replies read.
     async function syncMessages(markRead) {
       if (!apiBase) {
@@ -187,32 +201,35 @@
         });
 
         if (!res.ok) {
-          if (res.status === 401) {
-            showNotice('Sesi login belum aktif di server API. Silakan muat ulang halaman.', true);
-          } else {
-            showNotice('Gagal memuat riwayat chat (' + res.status + ').', true);
-          }
+          reportSyncFailureStatus(res.status);
           return;
         }
 
         var payload = await res.json();
         showNotice('', false);
 
-        var nextPresence = payload && (payload.presence || payload.admin_presence);
+        var nextPresence = payload?.presence || payload?.admin_presence;
         if (nextPresence) {
           updatePresence(nextPresence);
         }
 
-        var items = Array.isArray(payload && payload.data)
-          ? payload.data
-          : (Array.isArray(payload && payload.messages) ? payload.messages : []);
-        for (var i = 0; i < items.length; i += 1) {
-          appendMessage(items[i]);
+        var items = extractPayloadItems(payload);
+        for (var item of items) {
+          appendMessage(item);
         }
-      } catch (_err) {
+      } catch {
         showNotice('Tidak dapat terhubung ke server chat. Memeriksa ulang...', true);
       } finally {
         isFetching = false;
+      }
+    }
+
+    function setComposerDisabled(disabled) {
+      if (sendBtn) sendBtn.disabled = disabled;
+      topicButtons.forEach(function (b) { b.disabled = disabled; });
+      if (input) {
+        input.disabled = disabled;
+        if (!disabled && isOpen) input.focus();
       }
     }
 
@@ -228,9 +245,7 @@
 
       isSending = true;
       cache.cutoffAt = 0;
-      if (sendBtn) sendBtn.disabled = true;
-      if (input) input.disabled = true;
-      topicButtons.forEach(function (b) { b.disabled = true; });
+      setComposerDisabled(true);
 
       try {
         var res = await helpers.requestApi(apiBase + '/support-chat/messages', {
@@ -244,7 +259,7 @@
 
         var payload = await res.json().catch(function () { return {}; });
         if (!res.ok) {
-          var errMsg = (payload && payload.error && payload.error.message) || payload.message || ('Gagal mengirim pesan (' + res.status + ').');
+          var errMsg = payload?.error?.message || payload?.message || ('Gagal mengirim pesan (' + res.status + ').');
           showNotice(errMsg, true);
           return;
         }
@@ -252,24 +267,19 @@
         showNotice('', false);
         if (input) {
           input.value = '';
-          window.DLS_FORM_PERSIST && window.DLS_FORM_PERSIST.clearElement(input);
+          window.DLS_FORM_PERSIST?.clearElement(input);
         }
-        var savedMsg = payload && (payload.data || payload.message);
+        var savedMsg = payload?.data || payload?.message;
         if (savedMsg) {
           appendMessage(savedMsg);
         } else {
           await syncMessages(true);
         }
-      } catch (_err) {
+      } catch {
         showNotice('Koneksi terputus saat mengirim pesan.', true);
       } finally {
         isSending = false;
-        if (sendBtn) sendBtn.disabled = false;
-        topicButtons.forEach(function (b) { b.disabled = false; });
-        if (input) {
-          input.disabled = false;
-          if (isOpen) input.focus();
-        }
+        setComposerDisabled(false);
       }
     }
 
@@ -306,14 +316,18 @@
             var p = data.presence || data.admin_presence;
             if (p) updatePresence(p);
             showNotice('', false);
-          } catch (_e) {}
+          } catch {
+            /* Ignore malformed SSE ready payload */
+          }
         });
 
         sseSource.addEventListener('presence', function (evt) {
           try {
             var data = JSON.parse(evt.data || '{}');
             updatePresence(data.presence || data.data || data);
-          } catch (_e) {}
+          } catch {
+            /* Ignore malformed SSE presence payload */
+          }
         });
 
         sseSource.addEventListener('message', function (evt) {
@@ -326,8 +340,12 @@
               updateUnreadBadge();
             } else if (isAdminMsg && isOpen) {
               void syncMessages(true);
+            } else {
+              /* Outgoing student echo already appended */
             }
-          } catch (_e) {}
+          } catch {
+            /* Ignore malformed SSE message payload */
+          }
         });
 
         sseSource.onerror = function () {
@@ -338,7 +356,8 @@
           }
           startPollingFallback();
         };
-      } catch (_err) {
+      } catch {
+        /* Fallback when EventSource construction throws */
         startPollingFallback();
       }
     }
@@ -368,7 +387,7 @@
       showNotice('', false);
       persistCache();
       if (sseSource) {
-        try { sseSource.close(); } catch (_e) {}
+        try { sseSource.close(); } catch { /* Ignore close errors */ }
         sseSource = null;
       }
       if (pollTimer) {
@@ -386,7 +405,7 @@
 
     if (closeBtn) {
       closeBtn.addEventListener('click', function () {
-        var hasContent = cache.messages.length > 0 || Boolean(input && input.value.trim());
+        var hasContent = cache.messages.length > 0 || Boolean(input?.value.trim());
         if (!hasContent) {
           setOpenState(false);
           return;
@@ -408,7 +427,7 @@
       if (!isOpen) return;
       var target = evt.target;
       if (root.contains(target)) return;
-      if (target && target.closest && target.closest('[data-open-support-chat]')) return;
+      if (target?.closest?.('[data-open-support-chat]')) return;
       setOpenState(false);
     });
 
@@ -428,7 +447,7 @@
 
     topicButtons.forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var topicText = btn.getAttribute('data-topic') || btn.textContent || '';
+        var topicText = btn.dataset.topic || btn.textContent || '';
         touchActivity();
         void sendMessageText(topicText);
       });
@@ -436,8 +455,8 @@
 
     // Restore cached messages (or clear if inactive >= six hours)
     cache = helpers.readCache();
-    for (var cIdx = 0; cIdx < cache.messages.length; cIdx += 1) {
-      appendMessage(cache.messages[cIdx], true);
+    for (var cachedMsg of cache.messages) {
+      appendMessage(cachedMsg, true);
     }
 
     // Periodically check 15-minute inactivity expiry while widget is alive

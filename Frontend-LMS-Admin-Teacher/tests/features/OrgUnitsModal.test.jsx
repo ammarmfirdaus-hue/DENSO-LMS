@@ -86,7 +86,7 @@ describe('Interactive modals, settings, and edge cases', () => {
   // Verifies orgUnitsModal switches tabs, adds/edits/etc departments.
   it('OrgUnitsModal switches tabs, adds/edits/etc departments', async () => {
     render(<OrgUnitsModal isOpen onClose={jest.fn()} onChanged={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText('Produksi')).toBeTruthy());
+    expect(await screen.findByText('Produksi')).toBeTruthy();
 
     // Add department
     const deptInput = document.querySelector('input[placeholder*="Departemen"], input[type="text"]');
@@ -98,11 +98,11 @@ describe('Interactive modals, settings, and edge cases', () => {
     // Switch to positions & plants tabs
     const posTab = screen.getAllByRole('button').find((b) => /Jabatan/i.test(b.textContent || ''));
     if (posTab) fireEvent.click(posTab);
-    await waitFor(() => expect(screen.getByText('Operator')).toBeTruthy());
+    expect(await screen.findByText('Operator')).toBeTruthy();
 
     const plantTab = screen.getAllByRole('button').find((b) => /Plant/i.test(b.textContent || ''));
     if (plantTab) fireEvent.click(plantTab);
-    await waitFor(() => expect(screen.getByText('Plant 1 Sunter')).toBeTruthy());
+    expect(await screen.findByText('Plant 1 Sunter')).toBeTruthy();
     fireEvent.click(screen.getByTitle('Hapus'));
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
   });
@@ -115,7 +115,7 @@ describe('Interactive modals, settings, and edge cases', () => {
         <SettingsApiPage />
       </MemoryRouter>
     );
-    await waitFor(() => expect(screen.getByText(/Integrasi API/i)).toBeTruthy());
+    expect(await screen.findByText(/Integrasi API/i)).toBeTruthy();
 
     const testBtn = screen.getAllByRole('button').find((b) => /Uji|Test/i.test(b.textContent || ''));
     if (testBtn) fireEvent.click(testBtn);

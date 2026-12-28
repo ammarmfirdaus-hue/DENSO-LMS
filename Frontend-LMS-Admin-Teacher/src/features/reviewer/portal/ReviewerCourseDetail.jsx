@@ -1,8 +1,27 @@
+import PropTypes from 'prop-types';
 import { Check, ClipboardCheck, Eye, FileText, HelpCircle, PlayCircle, Users, X } from 'lucide-react';
 import ProgressiveImage from '../../../components/ProgressiveImage';
 import StatusBadge from '../../../components/StatusBadge';
 import { resolveQuizImageUrl } from '../../quizzes/PostTestEditor';
 import { MaterialPreviewRenderer, roleLabel, statusLabel } from './utils';
+
+const SESSION_CATEGORY_META = {
+  pretest: {
+    badgeClass: 'border-amber-200 bg-amber-50 text-amber-800',
+    label: 'Pretest',
+    emptyText: 'Belum ada soal Pretest pada sesi ini.',
+  },
+  posttest: {
+    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    label: 'Posttest',
+    emptyText: 'Terhubung ke Post Test (Tahap Akhir Course).',
+  },
+  modul: {
+    badgeClass: 'border-blue-200 bg-blue-50 text-blue-700',
+    label: 'Modul',
+    emptyText: 'Belum ada materi pada sesi ini.',
+  },
+};
 
 // Detailed reviewer workspace showing course metadata, sessions, module/post-test quizzes, and approval controls.
 export default function ReviewerCourseDetail({
@@ -104,15 +123,15 @@ export default function ReviewerCourseDetail({
             {sessions.map((session, sIdx) => {
               const sCat = session.session_category || 'modul';
               const isPretest = sCat === 'pretest';
-              const isPosttest = sCat === 'posttest';
+              const catMeta = SESSION_CATEGORY_META[sCat] || SESSION_CATEGORY_META.modul;
               const sessQuiz = moduleQuizzes[String(session.session_id)];
               const sessQuizQuestions = sessQuiz?.questions || [];
               return (
                 <div key={session.session_id} className="rounded-xl border border-outline/60 bg-surface-low/40 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-bold text-on-surface">Sesi {session.session_order || sIdx + 1}: {session.title}</p>
-                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${isPretest ? 'border-amber-200 bg-amber-50 text-amber-800' : isPosttest ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-blue-200 bg-blue-50 text-blue-700'}`}>
-                      {isPretest ? 'Pretest' : isPosttest ? 'Posttest' : 'Modul'}
+                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${catMeta.badgeClass}`}>
+                      {catMeta.label}
                     </span>
                   </div>
                   <div className="mt-2 space-y-2">
@@ -164,9 +183,14 @@ export default function ReviewerCourseDetail({
                               </div>
                               {Array.isArray(q.options) && q.options.length > 0 && (
                                 <ul className="mt-1.5 grid gap-1 sm:grid-cols-2">
-                                  {q.options.map((opt, oIdx) => (
-                                    <li key={oIdx} className={`rounded px-2 py-1 ${Number(q.correct_option) === oIdx ? 'bg-emerald-50 font-semibold text-emerald-800' : 'text-muted'}`}>
-                                      {String.fromCharCode(65 + oIdx)}. {opt}
+                                  {q.options.map((opt, oIdx) => ({
+                                    opt,
+                                    oIdx,
+                                    letter: String.fromCodePoint(65 + oIdx),
+                                    optKey: `${q.question_id || qIdx}-opt-${String.fromCodePoint(65 + oIdx)}`,
+                                  })).map(({ opt, oIdx, letter, optKey }) => (
+                                    <li key={optKey} className={`rounded px-2 py-1 ${Number(q.correct_option) === oIdx ? 'bg-emerald-50 font-semibold text-emerald-800' : 'text-muted'}`}>
+                                      {letter}. {opt}
                                     </li>
                                   ))}
                                 </ul>
@@ -178,7 +202,7 @@ export default function ReviewerCourseDetail({
                     )}
                     {!(session.materials || []).length && sessQuizQuestions.length === 0 && (
                       <p className="text-xs italic text-muted">
-                        {isPretest ? 'Belum ada soal Pretest pada sesi ini.' : isPosttest ? 'Terhubung ke Post Test (Tahap Akhir Course).' : 'Belum ada materi pada sesi ini.'}
+                        {catMeta.emptyText}
                       </p>
                     )}
                   </div>
@@ -218,11 +242,16 @@ export default function ReviewerCourseDetail({
                       </div>
                     )}
                     <ul className="mt-2 grid gap-1 sm:grid-cols-2">
-                      {(q.options || []).map((opt, oIdx) => {
+                      {(q.options || []).map((opt, oIdx) => ({
+                        opt,
+                        oIdx,
+                        letter: String.fromCodePoint(65 + oIdx),
+                        optKey: `${q.id || q.question_id || qIdx}-opt-${String.fromCodePoint(65 + oIdx)}`,
+                      })).map(({ opt, oIdx, letter, optKey }) => {
                         const isCorrect = Number(q.correctOptionIndex) === oIdx;
                         return (
-                          <li key={oIdx} className={`rounded-md px-2.5 py-1 text-xs ${isCorrect ? 'bg-emerald-50 font-semibold text-emerald-800 border border-emerald-200' : 'bg-surface-low text-muted'}`}>
-                            {String.fromCharCode(65 + oIdx)}. {opt} {isCorrect ? '✓' : ''}
+                          <li key={optKey} className={`rounded-md px-2.5 py-1 text-xs ${isCorrect ? 'bg-emerald-50 font-semibold text-emerald-800 border border-emerald-200' : 'bg-surface-low text-muted'}`}>
+                            {letter}. {opt} {isCorrect ? '✓' : ''}
                           </li>
                         );
                       })}
@@ -290,4 +319,24 @@ export default function ReviewerCourseDetail({
     </section>
   );
 }
+
+ReviewerCourseDetail.propTypes = {
+  overview: PropTypes.shape({
+    course: PropTypes.object,
+    sessions: PropTypes.array,
+    targetStudents: PropTypes.array,
+    quiz: PropTypes.object,
+    moduleQuizzes: PropTypes.object,
+  }),
+  activeMaterial: PropTypes.shape({
+    material_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  }),
+  setActiveMaterial: PropTypes.func.isRequired,
+  onPreviewMaterial: PropTypes.func.isRequired,
+  fileUrl: PropTypes.string,
+  comment: PropTypes.string,
+  setComment: PropTypes.func.isRequired,
+  busy: PropTypes.bool,
+  onDecide: PropTypes.func.isRequired,
+};
 

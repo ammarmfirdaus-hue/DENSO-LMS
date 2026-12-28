@@ -43,7 +43,6 @@ jest.mock('../../src/services/auth', () => {
   };
 });
 
-const express = require('express');
 const app = require('../../src/server');
 const { uploadDirectory } = require('../../src/middleware/material-upload');
 const { sendTwoFactorOtpEmail } = require('../../src/services/account-mail');
@@ -57,8 +56,6 @@ function signToken(payload) {
 let srv;
 let baseUrl;
 beforeAll(async () => {
-  const wrapper = express();
-  wrapper.use(app);
   srv = http.createServer(app);
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   baseUrl = `http://127.0.0.1:${srv.address().port}`;

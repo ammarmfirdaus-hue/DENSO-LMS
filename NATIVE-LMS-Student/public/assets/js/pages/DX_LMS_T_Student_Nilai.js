@@ -16,6 +16,56 @@
         return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     }
 
+    function getEvalBadgeStyle(evalType) {
+        if (evalType === 'Pretest') return 'background:#fef3c7;color:#92400e;';
+        if (evalType === 'Quiz Modul') return 'background:#dbeafe;color:#b9141b;';
+        return 'background:#fee2e2;color:#b9141b;';
+    }
+
+    function renderEvalRightPart(ev, released, passed) {
+        if (released) {
+            var scoreColor = passed ? '#15803d' : '#d71920';
+            var statusStyle = passed ? 'background:#dcfce7;color:#15803d;' : 'background:#fee2e2;color:#b9141b;';
+            var statusLabel = passed ? 'Lulus KKM' : 'Belum KKM';
+            return '<div style="text-align:right;"><div style="font-family:ui-monospace,monospace;font-size:20px;font-weight:800;color:' + scoreColor + ';">'
+                + Number(ev.score).toFixed(2).replace('.', ',')
+                + '</div><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;' + statusStyle + '">'
+                + statusLabel + '</span></div>';
+        }
+        if (ev.has_attempt) {
+            return '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;">Menunggu Penilaian</span>';
+        }
+        return '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#f1f5f9;color:#64748b;">Belum Dikerjakan</span>';
+    }
+
+    function renderEvalCard(ev) {
+        var released = Boolean(ev.score_released && ev.score !== null);
+        var passed = released && Number(ev.score) >= Number(ev.passing_score || 75);
+        var badgeStyle = getEvalBadgeStyle(ev.eval_type);
+        var rightPart = renderEvalRightPart(ev, released, passed);
+        var fbHtml = released && ev.grader_feedback
+            ? '<div class="sn-detail-note"><strong>Catatan Teacher/Admin:</strong> ' + esc(ev.grader_feedback) + '</div>'
+            : '';
+        return '<div class="sn-detail-eval-card">'
+            + '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">'
+            + '<div style="min-width:0;flex:1;">'
+            + '<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:800;' + badgeStyle + '">' + esc(ev.eval_type) + '</span>'
+            + '<div class="sn-detail-eval-title">' + esc(ev.quiz_title) + '</div>'
+            + '<div class="sn-detail-eval-meta">KKM: ' + esc(ev.passing_score) + (ev.submitted_at ? ' · Dikirim: ' + esc(fmtDate(ev.submitted_at)) : '') + (ev.released_at ? ' · Dipublikasi: ' + esc(fmtDate(ev.released_at)) : '') + '</div>'
+            + '</div>'
+            + rightPart
+            + '</div>'
+            + fbHtml
+            + '</div>';
+    }
+
+    function renderEvaluationsHtml(evals) {
+        if (!evals.length) {
+            return '<div class="sn-detail-empty">Belum ada evaluasi (Pretest, Quiz Modul, atau Post Test) pada course ini.</div>';
+        }
+        return '<div style="display:flex;flex-direction:column;gap:10px;">' + evals.map(renderEvalCard).join('') + '</div>';
+    }
+
     function initGradesTableAndModal() {
         var rows = Array.from(document.querySelectorAll('.grade-row'));
         var quickSearch = document.getElementById('nilaiQuickSearch');
@@ -120,46 +170,14 @@
         document.querySelectorAll('[data-open-grade-detail]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var info = null;
-                try { info = JSON.parse(btn.dataset.openGradeDetail || '{}'); } catch (_) {}
+                try { info = JSON.parse(btn.dataset.openGradeDetail || '{}'); } catch { /* Ignore invalid JSON */ }
                 if (!info) return;
                 if (mCode) mCode.textContent = (info.course_code || '') + ' · ' + (info.category || 'Wajib');
                 if (mTitle) mTitle.textContent = info.course_title || 'Detail Nilai Course';
                 if (mOpenLink) mOpenLink.href = info.detail_url || '?route=/student/courses';
 
                 var evals = Array.isArray(info.evaluations) ? info.evaluations : [];
-                var evalHtml = '';
-                if (!evals.length) {
-                    evalHtml = '<div class="sn-detail-empty">Belum ada evaluasi (Pretest, Quiz Modul, atau Post Test) pada course ini.</div>';
-                } else {
-                    evalHtml = '<div style="display:flex;flex-direction:column;gap:10px;">' + evals.map(function (ev) {
-                        var released = Boolean(ev.score_released && ev.score !== null);
-                        var passed = released && Number(ev.score) >= Number(ev.passing_score || 75);
-                        var badgeStyle = ev.eval_type === 'Pretest'
-                            ? 'background:#fef3c7;color:#92400e;'
-                            : ev.eval_type === 'Quiz Modul'
-                                ? 'background:#dbeafe;color:#b9141b;'
-                                : 'background:#fee2e2;color:#b9141b;';
-                        var rightPart = released
-                            ? '<div style="text-align:right;"><div style="font-family:ui-monospace,monospace;font-size:20px;font-weight:800;color:' + (passed ? '#15803d' : '#d71920') + ';">' + Number(ev.score).toFixed(2).replace('.', ',') + '</div><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;' + (passed ? 'background:#dcfce7;color:#15803d;' : 'background:#fee2e2;color:#b9141b;') + '">' + (passed ? 'Lulus KKM' : 'Belum KKM') + '</span></div>'
-                            : ev.has_attempt
-                                ? '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;">Menunggu Penilaian</span>'
-                                : '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#f1f5f9;color:#64748b;">Belum Dikerjakan</span>';
-                        var fbHtml = released && ev.grader_feedback
-                            ? '<div class="sn-detail-note"><strong>Catatan Teacher/Admin:</strong> ' + esc(ev.grader_feedback) + '</div>'
-                            : '';
-                        return '<div class="sn-detail-eval-card">' +
-                            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
-                                '<div style="min-width:0;flex:1;">' +
-                                    '<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:800;' + badgeStyle + '">' + esc(ev.eval_type) + '</span>' +
-                                    '<div class="sn-detail-eval-title">' + esc(ev.quiz_title) + '</div>' +
-                                    '<div class="sn-detail-eval-meta">KKM: ' + esc(ev.passing_score) + (ev.submitted_at ? ' · Dikirim: ' + esc(fmtDate(ev.submitted_at)) : '') + (ev.released_at ? ' · Dipublikasi: ' + esc(fmtDate(ev.released_at)) : '') + '</div>' +
-                                '</div>' +
-                                rightPart +
-                            '</div>' +
-                            fbHtml +
-                        '</div>';
-                    }).join('') + '</div>';
-                }
+                var evalHtml = renderEvaluationsHtml(evals);
 
                 if (mBody) {
                     mBody.innerHTML =
@@ -189,7 +207,7 @@
         var dataEl = document.getElementById('dlsGradesChartData');
         if (!dataEl) return;
         var scoreData = [];
-        try { scoreData = JSON.parse(dataEl.textContent || '[]'); } catch (_) {}
+        try { scoreData = JSON.parse(dataEl.textContent || '[]'); } catch { /* Ignore invalid chart JSON */ }
         if (!Array.isArray(scoreData) || !scoreData.length) return;
 
         var gChart = null;
@@ -281,6 +299,8 @@
                     renderGradesChart();
                 } else if (tries > 25) {
                     clearInterval(t);
+                } else {
+                    /* Continue waiting briefly for Chart bundle */
                 }
             }, 100);
         }

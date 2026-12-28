@@ -3,6 +3,7 @@
     if (!modal || modal.dataset.bound === '1') return;
     modal.dataset.bound = '1';
 
+    var HIDDEN_CLASS = 'dls-ep-hidden';
     var form = document.getElementById('dlsEditProfileForm');
     var errorBox = document.getElementById('dlsEpErrorBox');
     var submitBtn = document.getElementById('dlsEpSubmitBtn');
@@ -19,10 +20,10 @@
     function setTab(tabId) {
         if (tabId !== 'profile' && tabId !== 'work') tabId = 'profile';
         tabs.forEach(function (t) {
-            t.setAttribute('data-active', t.getAttribute('data-ep-tab') === tabId ? 'true' : 'false');
+            t.dataset.active = t.dataset.epTab === tabId ? 'true' : 'false';
         });
         panels.forEach(function (p) {
-            p.classList.toggle('dls-ep-hidden', p.getAttribute('data-ep-panel') !== tabId);
+            p.classList.toggle(HIDDEN_CLASS, p.dataset.epPanel !== tabId);
         });
     }
 
@@ -51,7 +52,7 @@
         var seen = {};
         Array.prototype.forEach.call(posSel.options, function (opt, idx) {
             if (idx === 0) return;
-            var optDept = opt.getAttribute('data-dept') || '';
+            var optDept = opt.dataset.dept || '';
             var isSelected = opt.value === posSel.value;
             var allowed = !chosenDept || optDept === '' || optDept === chosenDept || isSelected;
             if (allowed && seen[opt.value]) allowed = false;
@@ -68,15 +69,15 @@
         filterPositions();
         if (errorBox) {
             errorBox.textContent = '';
-            errorBox.classList.add('dls-ep-hidden');
+            errorBox.classList.add(HIDDEN_CLASS);
         }
-        modal.setAttribute('data-open', 'true');
+        modal.dataset.open = 'true';
         document.body.style.overflow = 'hidden';
     }
 
     // Closes the edit-profile modal and restores body scrolling.
     function closeModal() {
-        modal.setAttribute('data-open', 'false');
+        modal.dataset.open = 'false';
         document.body.style.overflow = '';
     }
 
@@ -85,7 +86,7 @@
 
     tabs.forEach(function (t) {
         t.addEventListener('click', function () {
-            setTab(t.getAttribute('data-ep-tab'));
+            setTab(t.dataset.epTab);
         });
     });
 
@@ -95,12 +96,31 @@
         if (e.target === modal) closeModal();
     });
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && modal.getAttribute('data-open') === 'true') closeModal();
+        if (e.key === 'Escape' && modal.dataset.open === 'true') closeModal();
     });
 
     if (deptSel) {
         deptSel.addEventListener('change', filterPositions);
         filterPositions();
+    }
+
+    function toggleFallbackTheme() {
+        var nextDark = !document.documentElement.classList.contains('dark');
+        var nextTheme = nextDark ? 'dark' : 'light';
+        document.documentElement.classList.toggle('dark', nextDark);
+        document.documentElement.classList.toggle('light', !nextDark);
+        document.documentElement.dataset.theme = nextTheme;
+        document.documentElement.dataset.swal2Theme = nextTheme;
+        document.documentElement.style.colorScheme = nextTheme;
+        try {
+            localStorage.setItem('dls_theme', nextTheme);
+            localStorage.setItem('theme', nextTheme);
+            localStorage.setItem('dls_theme_explicit', '1');
+            localStorage.setItem('dls_theme_light_init', '1');
+        } catch {
+            // Ignore storage errors when persisting fallback theme.
+        }
+        window.dispatchEvent(new CustomEvent('dls_theme_change', { detail: { theme: nextTheme } }));
     }
 
     document.getElementById('dlsEpThemeToggle')?.addEventListener('click', function () {
@@ -109,33 +129,21 @@
         } else if (typeof window.dlsToggleTheme === 'function') {
             window.dlsToggleTheme();
         } else {
-            var nextDark = !document.documentElement.classList.contains('dark');
-            document.documentElement.classList.toggle('dark', nextDark);
-            document.documentElement.classList.toggle('light', !nextDark);
-            document.documentElement.setAttribute('data-theme', nextDark ? 'dark' : 'light');
-            document.documentElement.setAttribute('data-swal2-theme', nextDark ? 'dark' : 'light');
-            document.documentElement.style.colorScheme = nextDark ? 'dark' : 'light';
-            try {
-                localStorage.setItem('dls_theme', nextDark ? 'dark' : 'light');
-                localStorage.setItem('theme', nextDark ? 'dark' : 'light');
-                localStorage.setItem('dls_theme_explicit', '1');
-                localStorage.setItem('dls_theme_light_init', '1');
-            } catch (e) {}
-            window.dispatchEvent(new CustomEvent('dls_theme_change', { detail: { theme: nextDark ? 'dark' : 'light' } }));
+            toggleFallbackTheme();
         }
         syncThemeUi();
     });
 
     if (avatarInput) {
         avatarInput.addEventListener('change', function () {
-            var file = avatarInput.files && avatarInput.files[0];
+            var file = avatarInput.files?.[0];
             if (!file) return;
             var reader = new FileReader();
             reader.onload = function (ev) {
-                if (avatarImg && ev.target && ev.target.result) {
+                if (avatarImg && ev.target?.result) {
                     avatarImg.src = ev.target.result;
-                    avatarImg.classList.remove('dls-ep-hidden');
-                    if (avatarFallback) avatarFallback.classList.add('dls-ep-hidden');
+                    avatarImg.classList.remove(HIDDEN_CLASS);
+                    if (avatarFallback) avatarFallback.classList.add(HIDDEN_CLASS);
                 }
             };
             reader.readAsDataURL(file);
@@ -160,7 +168,7 @@
                 if (targetTab) setTab(targetTab);
                 if (errorBox) {
                     errorBox.textContent = msg;
-                    errorBox.classList.remove('dls-ep-hidden');
+                    errorBox.classList.remove(HIDDEN_CLASS);
                 }
             }
 
@@ -173,7 +181,7 @@
                 return;
             }
 
-            if (errorBox) errorBox.classList.add('dls-ep-hidden');
+            if (errorBox) errorBox.classList.add(HIDDEN_CLASS);
             document.getElementById('dlsEpFullnameHidden').value = fullname;
             document.getElementById('dlsEpPhoneHidden').value = composedPhone;
 
@@ -181,6 +189,7 @@
             if (submitText) submitText.textContent = 'Menyimpan...';
 
             var fd = new FormData(form);
+            var shouldReload = false;
             fetch('?route=/student/profil/detail', {
                 method: 'POST',
                 headers: {
@@ -189,24 +198,27 @@
                 },
                 body: fd
             })
-            .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
-            .then(function (res) {
-                if (!res.data || !res.data.ok) {
-                    showErr((res.data && res.data.message) || 'Gagal menyimpan perubahan profil.');
-                    return;
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data?.ok) {
+                    showErr(data?.message || 'Gagal menyimpan perubahan profil.');
+                    return null;
                 }
                 closeModal();
+                shouldReload = true;
                 if (typeof Swal !== 'undefined') {
-                    Swal.fire({
+                    return Swal.fire({
                         icon: 'success',
                         title: 'Profil Diperbarui',
-                        text: res.data.message || 'Perubahan profil Anda telah disimpan.',
+                        text: data.message || 'Perubahan profil Anda telah disimpan.',
                         timer: 1400,
                         showConfirmButton: false
-                    }).then(function () { window.location.reload(); });
-                } else {
-                    window.location.reload();
+                    });
                 }
+                return null;
+            })
+            .then(function () {
+                if (shouldReload) window.location.reload();
             })
             .catch(function () {
                 showErr('Terjadi gangguan koneksi saat menyimpan profil. Coba kembali.');

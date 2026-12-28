@@ -1,7 +1,7 @@
 <?php
 
 // Streams an authenticated student's certificate/award file from the backend API without exposing raw JWTs.
-class DX_LMS_T_Student_Certificate_File extends DX_LMS_M_Controller
+class DxLmsTStudentCertificateFile extends DxLmsMController
 {
     private function abortPlain(int $status, string $message): void
     {
@@ -11,6 +11,38 @@ class DX_LMS_T_Student_Certificate_File extends DX_LMS_M_Controller
             throw new DlsTestJsonExitException($status, ['message' => $message]);
         }
         exit();
+    }
+
+    private function fetchCertificateStream(string $url, string $token): array
+    {
+        $responseHeaders = [];
+        $ch = curl_init($url);
+        if ($ch === false) {
+            $this->abortPlain(500, 'Gagal menyiapkan permintaan dokumen.');
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_HTTPHEADER => [
+                'Authorization: Bearer ' . $token,
+            ],
+            CURLOPT_HEADERFUNCTION => static function () use (&$responseHeaders) {
+                $header = (string) func_get_arg(1);
+                $len = strlen($header);
+                $parts = explode(':', $header, 2);
+                if (count($parts) === 2) {
+                    $responseHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
+                }
+                return $len;
+            },
+        ]);
+
+        $body = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $ch = null;
+        return [$body, $status, $responseHeaders];
     }
 
     public function file()
@@ -30,39 +62,13 @@ class DX_LMS_T_Student_Certificate_File extends DX_LMS_M_Controller
         $base = rtrim((string) (defined('SSO_INTERNAL_API_URL') ? SSO_INTERNAL_API_URL : SSO_API_URL), '/');
         $url = $base . '/certificates/' . $certId . '/file' . ($download ? '?download=1' : '');
 
-        $responseHeaders = [];
-        $ch = curl_init($url);
-        if ($ch === false) {
-            $this->abortPlain(500, 'Gagal menyiapkan permintaan dokumen.');
-        }
-
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 20,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_HTTPHEADER => [
-                'Authorization: Bearer ' . $token,
-            ],
-            CURLOPT_HEADERFUNCTION => static function ($curl, $header) use (&$responseHeaders) {
-                $len = strlen($header);
-                $parts = explode(':', $header, 2);
-                if (count($parts) === 2) {
-                    $responseHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
-                }
-                return $len;
-            },
-        ]);
-
-        $body = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        [$body, $status, $responseHeaders] = $this->fetchCertificateStream($url, $token);
 
         if (!is_string($body) || $status < 200 || $status >= 300) {
             header('Content-Type: text/plain; charset=utf-8');
-            $this->abortPlain(
-                $status >= 400 && $status < 600 ? $status : 502,
-                $status === 403 ? 'Anda tidak berhak mengakses dokumen ini.' : 'Dokumen sertifikat tidak tersedia.'
-            );
+            $httpCode = ($status >= 400 && $status < 600) ? $status : 502;
+            $message = $status === 403 ? 'Anda tidak berhak mengakses dokumen ini.' : 'Dokumen sertifikat tidak tersedia.';
+            $this->abortPlain($httpCode, $message);
         }
 
         if (function_exists('header_remove')) {

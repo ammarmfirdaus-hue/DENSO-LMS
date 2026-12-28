@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 
 // Standard bordered surface card with optional header, action slot, and footer bar.
 export default function Card({
@@ -47,3 +48,15 @@ export default function Card({
     </section>
   );
 }
+
+Card.propTypes = {
+  id: PropTypes.string,
+  title: PropTypes.node,
+  subtitle: PropTypes.node,
+  action: PropTypes.node,
+  footer: PropTypes.node,
+  noPadding: PropTypes.bool,
+  interactive: PropTypes.bool,
+  className: PropTypes.string,
+  children: PropTypes.node,
+};

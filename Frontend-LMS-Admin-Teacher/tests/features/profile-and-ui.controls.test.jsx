@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PropTypes from 'prop-types';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useListTransition } from '../../src/hooks/useListTransition';
 import ToggleSwitch from '../../src/components/ToggleSwitch';
@@ -20,6 +21,11 @@ function ListTransitionHarness({ sig, delayMs }) {
   const active = useListTransition(sig, delayMs);
   return <span data-testid="transition-flag">{String(active)}</span>;
 }
+
+ListTransitionHarness.propTypes = {
+  sig: PropTypes.any,
+  delayMs: PropTypes.number,
+};
 
 function SecurityTabHarness() {
   const [cur, setCur] = useState('');

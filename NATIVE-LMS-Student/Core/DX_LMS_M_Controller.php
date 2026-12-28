@@ -1,7 +1,7 @@
 <?php
 
 // Base MVC controller providing view rendering and model loading across module folders.
-class DX_LMS_M_Controller
+class DxLmsMController
 {
     private $moduleFolders = [
         'Auth', 'Student', 'Student/Dashboard', 'Student/Courses', 'Student/Learning',
@@ -16,7 +16,7 @@ class DX_LMS_M_Controller
 
         $viewFile = $this->findViewFile($view);
         if ($viewFile) {
-            require $viewFile;
+            dlsRenderViewFile($viewFile, (string) $view, $data);
             return;
         }
         error_log('View not found: ' . (is_string($view) ? $view : 'invalid'));
@@ -35,24 +35,25 @@ class DX_LMS_M_Controller
         }
 
         $directPath = APP_ROOT . '/Views/' . $view . '.php';
-        if (file_exists($directPath)) {
-            return $directPath;
-        }
+        $resolved = file_exists($directPath) ? $directPath : null;
 
-        foreach ($this->moduleFolders as $folder) {
-            $subPath = APP_ROOT . '/Views/' . $folder . '/' . $view . '.php';
-            if (file_exists($subPath)) {
-                return $subPath;
+        if ($resolved === null) {
+            foreach ($this->moduleFolders as $folder) {
+                $subPath = APP_ROOT . '/Views/' . $folder . '/' . $view . '.php';
+                if (file_exists($subPath)) {
+                    $resolved = $subPath;
+                    break;
+                }
             }
         }
 
-        return null;
+        return $resolved;
     }
 
     // Loads a course accessible to the current student or redirects if unpublished / unauthorized.
     protected function loadAccessibleCourseOrRedirect(string $id): array
     {
-        $course = DX_LMS_M_Student_Data::getCourseById($id, true);
+        $course = DxLmsMStudentData::getCourseById($id, true);
         if (!$course) {
             require_once APP_ROOT . '/includes/StudentApi.php';
             $pubStatus = apiGetCoursePublishStatus((string) $id);
@@ -72,15 +73,24 @@ class DX_LMS_M_Controller
     // Validates, loads, and instantiates a model class from Models/.
     protected function model($model)
     {
-        if (!is_string($model) || !preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $model)) {
+        if (!is_string($model) || !preg_match('/^[A-Za-z]\w*$/D', $model)) {
             throw new InvalidArgumentException('Invalid model name.');
         }
 
         $modelFile = APP_ROOT . '/Models/' . $model . '.php';
         if (file_exists($modelFile)) {
             require_once $modelFile;
-            if (class_exists($model)) {
-                return new $model();
+            $modelClass = str_starts_with($model, 'DX_LMS_')
+                ? 'DxLms' . str_replace('_', '', substr($model, 6))
+                : $model;
+            $resolvedModel = null;
+            if (class_exists($modelClass)) {
+                $resolvedModel = $modelClass;
+            } elseif (class_exists($model)) {
+                $resolvedModel = $model;
+            }
+            if ($resolvedModel !== null) {
+                return new $resolvedModel();
             }
         }
         error_log("Model load failed: $model");

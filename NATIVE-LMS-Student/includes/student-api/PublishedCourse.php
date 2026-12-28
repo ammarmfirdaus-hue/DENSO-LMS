@@ -40,10 +40,88 @@ function loadCourseSessionQuizzes(int $courseId, int $studentId): array
         foreach ($sqQuery->fetchAll() as $sqRow) {
             $sessionQuizzesByKey[(string) $sqRow['session_id']] = formatSessionQuizEntry($sqRow);
         }
-    } catch (Throwable $e) {
+    } catch (Throwable) {
         // Ignore if schema differs
     }
     return $sessionQuizzesByKey;
+}
+
+// Applies sequential unlock state for a pretest session.
+function applyPretestSessionUnlockState(array &$courseSession, bool &$previousAllCompleted): void
+{
+    $sq = &$courseSession['session_quiz'];
+    if ($sq && (int) ($sq['question_count'] ?? 0) > 0) {
+        if ($sq['attempt_id'] !== null) {
+            $sq['status'] = 'selesai';
+            $courseSession['status'] = 'selesai';
+        } elseif ($previousAllCompleted) {
+            $sq['status'] = 'belum_dimulai';
+            $courseSession['status'] = 'sedang_dipelajari';
+            $previousAllCompleted = false;
+        } else {
+            $sq['status'] = 'terkunci';
+            $courseSession['status'] = 'terkunci';
+        }
+    } else {
+        $courseSession['status'] = $previousAllCompleted ? 'sedang_dipelajari' : 'terkunci';
+    }
+    unset($sq);
+}
+
+function resolveSessionQuizStatusValue(array $sq, bool $matsAllDone, int $materialCount, bool &$previousAllCompleted): string
+{
+    if ($sq['attempt_id'] !== null) {
+        return 'selesai';
+    }
+    if ($matsAllDone || ($materialCount === 0 && $previousAllCompleted)) {
+        $previousAllCompleted = false;
+        return 'belum_dimulai';
+    }
+    return 'terkunci';
+}
+
+// Resolves module session UI status from material counts and optional session quiz status.
+function resolveModuleSessionUiStatus(array &$courseSession, bool $matsAllDone, int $materialCount, int $unlockedCount, bool &$previousAllCompleted): void
+{
+    $sq = &$courseSession['session_quiz'];
+    if (!$sq || (int) ($sq['question_count'] ?? 0) <= 0) {
+        unset($sq);
+        if ($matsAllDone) {
+            $courseSession['status'] = 'selesai';
+        } elseif ($unlockedCount > 0) {
+            $courseSession['status'] = 'sedang_dipelajari';
+        } else {
+            $courseSession['status'] = 'terkunci';
+        }
+        return;
+    }
+    $sq['status'] = resolveSessionQuizStatusValue($sq, $matsAllDone, $materialCount, $previousAllCompleted);
+    if ($matsAllDone && $sq['status'] === 'selesai') {
+        $courseSession['status'] = 'selesai';
+    } else {
+        $courseSession['status'] = ($unlockedCount > 0 || $sq['status'] === 'belum_dimulai') ? 'sedang_dipelajari' : 'terkunci';
+    }
+    unset($sq);
+}
+
+// Applies lock progression to a module's ordered materials and delegates session status calculation.
+function applyModuleSequentialState(array &$courseSession, array &$courseMaterials, bool &$previousAllCompleted): void
+{
+    foreach ($courseSession['materials'] as &$courseMaterial) {
+        if ($courseMaterial['status'] !== 'selesai') {
+            if (!$previousAllCompleted) {
+                $courseMaterial['status'] = 'terkunci';
+            }
+            $previousAllCompleted = false;
+        }
+        $courseMaterials[] = $courseMaterial;
+    }
+    unset($courseMaterial);
+
+    $materialCount = count($courseSession['materials']);
+    $completedCount = count(array_filter($courseSession['materials'], static fn ($m) => $m['status'] === 'selesai'));
+    $unlockedCount = count(array_filter($courseSession['materials'], static fn ($m) => $m['status'] !== 'terkunci'));
+    resolveModuleSessionUiStatus($courseSession, $materialCount > 0 && $completedCount === $materialCount, $materialCount, $unlockedCount, $previousAllCompleted);
 }
 
 // Applies sequential unlock state across pretest, modules, materials, and session quizzes.
@@ -54,71 +132,12 @@ function computeSequentialSessionUnlockState(array &$sessions): array
     foreach ($sessions as &$courseSession) {
         $cat = (string) ($courseSession['session_category'] ?? 'modul');
         if ($cat === 'pretest') {
-            $sq = &$courseSession['session_quiz'];
-            if ($sq && (int) ($sq['question_count'] ?? 0) > 0) {
-                if ($sq['attempt_id'] !== null) {
-                    $sq['status'] = 'selesai';
-                    $courseSession['status'] = 'selesai';
-                } elseif ($previousAllCompleted) {
-                    $sq['status'] = 'belum_dimulai';
-                    $courseSession['status'] = 'sedang_dipelajari';
-                    $previousAllCompleted = false;
-                } else {
-                    $sq['status'] = 'terkunci';
-                    $courseSession['status'] = 'terkunci';
-                }
-            } else {
-                $courseSession['status'] = $previousAllCompleted ? 'sedang_dipelajari' : 'terkunci';
-            }
-            unset($sq);
-            continue;
-        }
-        if ($cat === 'posttest') {
+            applyPretestSessionUnlockState($courseSession, $previousAllCompleted);
+        } elseif ($cat === 'posttest') {
             $courseSession['status'] = $previousAllCompleted ? 'sedang_dipelajari' : 'terkunci';
-            continue;
-        }
-
-        foreach ($courseSession['materials'] as &$courseMaterial) {
-            if ($courseMaterial['status'] !== 'selesai') {
-                if (!$previousAllCompleted) {
-                    $courseMaterial['status'] = 'terkunci';
-                }
-                $previousAllCompleted = false;
-            }
-            $courseMaterials[] = $courseMaterial;
-        }
-        unset($courseMaterial);
-
-        $materialCount = count($courseSession['materials']);
-        $completedCount = count(array_filter($courseSession['materials'], static fn ($m) => $m['status'] === 'selesai'));
-        $unlockedCount = count(array_filter($courseSession['materials'], static fn ($m) => $m['status'] !== 'terkunci'));
-        $matsAllDone = $materialCount > 0 && $completedCount === $materialCount;
-
-        $sq = &$courseSession['session_quiz'];
-        if ($sq && (int) ($sq['question_count'] ?? 0) > 0) {
-            if ($sq['attempt_id'] !== null) {
-                $sq['status'] = 'selesai';
-            } elseif ($matsAllDone || ($materialCount === 0 && $previousAllCompleted)) {
-                $sq['status'] = 'belum_dimulai';
-                $previousAllCompleted = false;
-            } else {
-                $sq['status'] = 'terkunci';
-            }
-            if ($matsAllDone && $sq['status'] === 'selesai') {
-                $courseSession['status'] = 'selesai';
-            } elseif ($unlockedCount > 0 || $sq['status'] === 'belum_dimulai') {
-                $courseSession['status'] = 'sedang_dipelajari';
-            } else {
-                $courseSession['status'] = 'terkunci';
-            }
-        } elseif ($matsAllDone) {
-            $courseSession['status'] = 'selesai';
-        } elseif ($unlockedCount > 0) {
-            $courseSession['status'] = 'sedang_dipelajari';
         } else {
-            $courseSession['status'] = 'terkunci';
+            applyModuleSequentialState($courseSession, $courseMaterials, $previousAllCompleted);
         }
-        unset($sq);
     }
     unset($courseSession);
     return [array_values($courseMaterials), $previousAllCompleted];
@@ -177,11 +196,49 @@ function formatSessionQuizEntry(array $sqRow): array
     ];
 }
 
-// Shared payload builder used by both single-course detail and batched catalog loading.
-function assemblePublishedStudentCourse(array $row, array $sessionItems, array $sessionQuizzesByKey, ?array $postTestRow, int $studentId): array
+// Formats the standard MySQL datetime timestamp string.
+function formatPublishedCourseTimestamp(bool $utc = true): string
 {
-    $thumbnailUrl = resolveCourseThumbnailUrl($row['thumbnail_path'] ?? null);
-    $accessStatus = (string) ($row['access_status'] ?? 'not_requested');
+    $format = 'Y-m-d H:i:s';
+    return $utc ? gmdate($format) : date($format);
+}
+
+// Resolves display status label for a course material row.
+function resolveMaterialProgressLabel(string $dbStatus): string
+{
+    if ($dbStatus === 'completed') {
+        return 'selesai';
+    }
+    if ($dbStatus === 'in_progress') {
+        return 'sedang_dipelajari';
+    }
+    return 'belum_dimulai';
+}
+
+// Formats a duration/document label for a material entry.
+function formatMaterialDurationLabel(int $minReadMinutes, string $type): string
+{
+    if ($minReadMinutes > 0) {
+        return $minReadMinutes . ' Menit Baca';
+    }
+    return in_array($type, ['pdf', 'office'], true) ? 'Dokumen' : 'Materi';
+}
+
+// Builds inline content blocks for text or external link materials.
+function buildMaterialContentBlocks(string $type, string $content, string $displayUrl): array
+{
+    if ($type === 'text') {
+        return [['type' => 'text', 'content' => $content]];
+    }
+    if ($type === 'link') {
+        return [['type' => 'external_link', 'url' => $displayUrl, 'title' => 'Buka tautan materi']];
+    }
+    return [];
+}
+
+// Groups flat session/material rows into normalized session arrays.
+function groupCourseSessionItems(array $sessionItems, array $sessionQuizzesByKey): array
+{
     $sessionsById = [];
     foreach ($sessionItems as $item) {
         $sessionKey = (string) $item['session_id'];
@@ -208,16 +265,93 @@ function assemblePublishedStudentCourse(array $row, array $sessionItems, array $
             'id' => (string) $item['material_id'], 'title' => $item['material_title'], 'type' => $type,
             'content' => $content, 'file_url' => $resolvedMaterialUrl, 'file_path' => $resolvedMaterialUrl,
             'filename' => $item['material_title'], 'url' => in_array($type, ['video', 'link'], true) ? $displayUrl : '',
-            'status' => ($item['material_progress_status'] ?? '') === 'completed' ? 'selesai' : (($item['material_progress_status'] ?? '') === 'in_progress' ? 'sedang_dipelajari' : 'belum_dimulai'),
+            'status' => resolveMaterialProgressLabel((string) ($item['material_progress_status'] ?? '')),
             'material_id' => (int) $item['material_id'], 'min_read_minutes' => $minReadMinutes,
             'required_seconds' => $minReadMinutes * 60, 'reading_seconds' => max(0, (int) ($item['reading_seconds'] ?? 0)),
             'opened_at' => $item['material_opened_at'] ?? null, 'completed_at' => $item['material_completed_at'] ?? null,
-            'duration' => $minReadMinutes > 0 ? ($minReadMinutes . ' Menit Baca') : ($type === 'pdf' || $type === 'office' ? 'Dokumen' : 'Materi'),
-            'content_blocks' => $type === 'text' ? [['type' => 'text', 'content' => $content]] : ($type === 'link' ? [['type' => 'external_link', 'url' => $displayUrl, 'title' => 'Buka tautan materi']] : []),
+            'duration' => formatMaterialDurationLabel($minReadMinutes, $type),
+            'content_blocks' => buildMaterialContentBlocks($type, $content, $displayUrl),
         ];
     }
+    return array_values($sessionsById);
+}
 
-    $sessions = array_values($sessionsById);
+// Promotes enrollment row to completed in DB when all required course work is finished.
+function syncCompletedEnrollmentRecord(array &$row, int $studentId, bool $allCourseWorkDone): void
+{
+    if (!$allCourseWorkDone || ($row['enrollment_status'] ?? '') === 'completed' || $studentId < 1 || empty($row['course_id'])) {
+        return;
+    }
+    try {
+        $completeSql = "UPDATE course_enrollments SET enrollment_status='completed', progress=100, "
+            . 'completed_at=COALESCE(completed_at, UTC_TIMESTAMP()) '
+            . "WHERE student_id=:student_id AND course_id=:course_id AND enrollment_status <> 'completed'";
+        db()->prepare($completeSql)
+            ->execute(['student_id' => $studentId, 'course_id' => (int) $row['course_id']]);
+        $row['enrollment_status'] = 'completed';
+        if (empty($row['completed_at'])) {
+            $row['completed_at'] = formatPublishedCourseTimestamp(true);
+        }
+    } catch (Throwable) {
+        // Ignore opportunistic completion sync failures.
+    }
+}
+
+// Maps enrollment state and posttest session status onto normalized UI labels.
+function applyPosttestAndCourseStatus(array &$sessions, array $quiz, array $row, bool $allCourseWorkDone, int $completedMaterials, int $moduleProgress): array
+{
+    $quizStatus = (string) ($quiz['status'] ?? 'terkunci');
+    $mappedPostStatus = 'terkunci';
+    if ($quizStatus === 'selesai') {
+        $mappedPostStatus = 'selesai';
+    } elseif ($quizStatus === 'belum_dimulai') {
+        $mappedPostStatus = 'sedang_dipelajari';
+    }
+    foreach ($sessions as &$csPost) {
+        if (($csPost['session_category'] ?? '') === 'posttest') {
+            $csPost['status'] = $mappedPostStatus;
+        }
+    }
+    unset($csPost);
+
+    if ($row['enrollment_status'] === 'completed' || $allCourseWorkDone) {
+        return [100, 'selesai'];
+    }
+    $activeStatus = ($moduleProgress > 0 || $completedMaterials > 0) ? 'sedang_dipelajari' : 'belum_dimulai';
+    return [$moduleProgress, $activeStatus];
+}
+
+// Derives division targeting metadata and filter tags for a published course row.
+function resolveCourseDivisionFilterMeta(array $row): array
+{
+    $targetDiv = trim((string) ($row['target_division'] ?? ''));
+    $studentDiv = trim((string) ($row['student_department'] ?? ''));
+    $isMandatory = strtolower(trim((string) ($row['category'] ?? ''))) === 'wajib';
+    $hasBothDivs = $isMandatory && $targetDiv !== '' && $studentDiv !== '';
+    $isDivisionMandatory = $hasBothDivs && strcasecmp($targetDiv, $studentDiv) === 0;
+    $isCrossDivision = $hasBothDivs && strcasecmp($targetDiv, $studentDiv) !== 0;
+
+    $courseFilters = [$row['category']];
+    if ($targetDiv !== '') {
+        $courseFilters[] = $targetDiv;
+    }
+    if ($isDivisionMandatory) {
+        $courseFilters[] = 'Wajib Divisi';
+    }
+    return [
+        $targetDiv !== '' ? $targetDiv : null,
+        $isDivisionMandatory,
+        $isCrossDivision,
+        array_values(array_unique($courseFilters)),
+    ];
+}
+
+// Shared payload builder used by both single-course detail and batched catalog loading.
+function assemblePublishedStudentCourse(array $row, array $sessionItems, array $sessionQuizzesByKey, ?array $postTestRow, int $studentId): array
+{
+    $thumbnailUrl = resolveCourseThumbnailUrl($row['thumbnail_path'] ?? null);
+    $accessStatus = (string) ($row['access_status'] ?? 'not_requested');
+    $sessions = groupCourseSessionItems($sessionItems, $sessionQuizzesByKey);
     [$courseMaterials, $previousAllCompleted] = computeSequentialSessionUnlockState($sessions);
     $completedMaterials = count(array_filter($courseMaterials, static fn ($m) => $m['status'] === 'selesai'));
     $allMaterialsCompleted = count($courseMaterials) > 0 && $completedMaterials === count($courseMaterials);
@@ -229,55 +363,22 @@ function assemblePublishedStudentCourse(array $row, array $sessionItems, array $
     $hasPostTest = !empty($quiz['has_quiz']) && (int) ($quiz['question_count'] ?? 0) > 0;
     $allCourseWorkDone = $moduleProgress >= 100 && ($allMaterialsCompleted || $totalModules > 0) && $previousAllCompleted && (!$hasPostTest || ($quiz['status'] ?? '') === 'selesai');
 
-    if ($allCourseWorkDone && ($row['enrollment_status'] ?? '') !== 'completed' && $studentId > 0 && !empty($row['course_id'])) {
-        try {
-            db()->prepare("UPDATE course_enrollments SET enrollment_status='completed', progress=100, completed_at=COALESCE(completed_at, UTC_TIMESTAMP()) WHERE student_id=:student_id AND course_id=:course_id AND enrollment_status <> 'completed'")
-                ->execute(['student_id' => $studentId, 'course_id' => (int) $row['course_id']]);
-            $row['enrollment_status'] = 'completed';
-            if (empty($row['completed_at'])) {
-                $row['completed_at'] = gmdate('Y-m-d H:i:s');
-            }
-        } catch (Throwable $e) {
-            // Ignore opportunistic completion sync failures.
-        }
-    }
-
-    $progress = ($row['enrollment_status'] === 'completed' || $allCourseWorkDone) ? 100 : $moduleProgress;
-    $status = ($row['enrollment_status'] === 'completed' || $allCourseWorkDone)
-        ? 'selesai'
-        : ($progress > 0 || $completedMaterials > 0 ? 'sedang_dipelajari' : 'belum_dimulai');
-    foreach ($sessions as &$csPost) {
-        if (($csPost['session_category'] ?? '') === 'posttest') {
-            $csPost['status'] = ($quiz['status'] ?? 'terkunci') === 'selesai' ? 'selesai' : (($quiz['status'] ?? 'terkunci') === 'belum_dimulai' ? 'sedang_dipelajari' : 'terkunci');
-        }
-    }
-    unset($csPost);
-
-    $targetDiv = trim((string) ($row['target_division'] ?? ''));
-    $studentDiv = trim((string) ($row['student_department'] ?? ''));
-    $isMandatory = strtolower(trim((string) ($row['category'] ?? ''))) === 'wajib';
-    $isDivisionMandatory = $isMandatory && $targetDiv !== '' && $studentDiv !== '' && strcasecmp($targetDiv, $studentDiv) === 0;
-    $isCrossDivision = $isMandatory && $targetDiv !== '' && $studentDiv !== '' && strcasecmp($targetDiv, $studentDiv) !== 0;
-    $courseFilters = [$row['category']];
-    if ($targetDiv !== '') {
-        $courseFilters[] = $targetDiv;
-    }
-    if ($isDivisionMandatory) {
-        $courseFilters[] = 'Wajib Divisi';
-    }
+    syncCompletedEnrollmentRecord($row, $studentId, $allCourseWorkDone);
+    [$progress, $status] = applyPosttestAndCourseStatus($sessions, $quiz, $row, $allCourseWorkDone, $completedMaterials, $moduleProgress);
+    [$targetDiv, $isDivisionMandatory, $isCrossDivision, $courseFilters] = resolveCourseDivisionFilterMeta($row);
 
     return [
         'id' => $row['course_code'], 'title' => $row['title'], 'description' => $row['description'] ?? '',
         'thumbnail' => $thumbnailUrl, 'thumbnail_icon' => 'school', 'category' => $row['category'],
-        'target_division' => $targetDiv !== '' ? $targetDiv : null,
+        'target_division' => $targetDiv,
         'is_division_mandatory' => $isDivisionMandatory, 'is_cross_division' => $isCrossDivision,
-        'filters' => array_values(array_unique($courseFilters)), 'modules_count' => $totalModules > 0 ? $totalModules : count($sessions),
+        'filters' => $courseFilters, 'modules_count' => $totalModules > 0 ? $totalModules : count($sessions),
         'completed_modules' => $completedModules, 'status' => $status, 'progress' => $progress,
         'created_at' => $row['created_at'] ?? null, 'updated_at' => $row['updated_at'] ?? null,
         'enrolled_at' => $row['enrolled_at'] ?? null, 'opened_at' => $row['opened_at'] ?? null,
         'completed_at' => $row['completed_at'] ?? null, 'completion_date' => $row['completed_at'] ?? null,
         'graded_at' => $row['graded_at'] ?? null, 'grade_feedback' => $row['grade_feedback'] ?? null,
-        'last_accessed' => $row['completed_at'] ?? ($row['opened_at'] ?? date('Y-m-d H:i:s')),
+        'last_accessed' => $row['completed_at'] ?? ($row['opened_at'] ?? formatPublishedCourseTimestamp(false)),
         'sessions' => $sessions, 'is_live' => true, 'has_access' => true, 'access_status' => $accessStatus,
         'quiz' => $quiz, 'quiz_score' => $row['quiz_score'] === null ? null : (float) $row['quiz_score'],
         'final_assessment' => ['status' => 'terkunci', 'history' => []],
@@ -306,49 +407,54 @@ function buildLockedPublishedCourse(array $row, int $modCount): array
     ];
 }
 
+// Counts active materials (or sessions as fallback) for a locked catalog course.
+function countLockedCourseModules(int $courseId): int
+{
+    $modCountStmt = db()->prepare('SELECT COUNT(*) FROM course_materials m INNER JOIN course_sessions s ON s.session_id = m.session_id WHERE s.course_id = :cid AND COALESCE(m.is_active, 1) = 1');
+    $modCountStmt->execute(['cid' => $courseId]);
+    $modCount = (int) $modCountStmt->fetchColumn();
+    if ($modCount === 0) {
+        $sessCountStmt = db()->prepare('SELECT COUNT(*) FROM course_sessions WHERE course_id = :cid');
+        $sessCountStmt->execute(['cid' => $courseId]);
+        $modCount = (int) $sessCountStmt->fetchColumn();
+    }
+    return $modCount;
+}
+
 // Fetches a published course with its sessions, materials, quizzes, unlock state, and progress for a student.
 function publishedStudentCourse(string $courseCode, int $studentId, bool $markOpened = false): ?array
 {
-    if ($studentId < 1) {
-        return null;
+    $row = null;
+    if ($studentId >= 1) {
+        $query = db()->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,c.thumbnail_path,c.created_at,c.updated_at,
+          account.department AS student_department,
+          COALESCE(e.progress,0) AS progress,COALESCE(e.enrollment_status,'available') AS enrollment_status,e.quiz_score,e.created_at AS enrolled_at,
+          e.opened_at,e.completed_at,e.graded_at,e.grade_feedback,
+          CASE WHEN e.enrollment_status IN ('active','completed') THEN 1 ELSE 0 END AS has_access,
+          access_request.status AS access_status,access_request.request_type,access_request.request_note,access_request.decision_note
+          FROM courses c
+          JOIN student_accounts account ON account.student_id=:account_student_id AND account.status='active'
+          LEFT JOIN course_enrollments e ON e.course_id=c.course_id AND e.student_id=:enrollment_student_id
+          LEFT JOIN course_enrollment_requests access_request ON access_request.request_id=(
+            SELECT MAX(request_id) FROM course_enrollment_requests WHERE student_id=:request_student_id AND course_id=c.course_id
+          )
+          WHERE c.course_code=:code AND c.status='active' LIMIT 1");
+        $query->execute(['account_student_id' => $studentId, 'enrollment_student_id' => $studentId, 'request_student_id' => $studentId, 'code' => $courseCode]);
+        $row = $query->fetch();
     }
-    $query = db()->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,c.thumbnail_path,c.created_at,c.updated_at,
-      account.department AS student_department,
-      COALESCE(e.progress,0) AS progress,COALESCE(e.enrollment_status,'available') AS enrollment_status,e.quiz_score,e.created_at AS enrolled_at,
-      e.opened_at,e.completed_at,e.graded_at,e.grade_feedback,
-      CASE WHEN e.enrollment_status IN ('active','completed') THEN 1 ELSE 0 END AS has_access,
-      access_request.status AS access_status,access_request.request_type,access_request.request_note,access_request.decision_note
-      FROM courses c
-      JOIN student_accounts account ON account.student_id=:account_student_id AND account.status='active'
-      LEFT JOIN course_enrollments e ON e.course_id=c.course_id AND e.student_id=:enrollment_student_id
-      LEFT JOIN course_enrollment_requests access_request ON access_request.request_id=(
-        SELECT MAX(request_id) FROM course_enrollment_requests WHERE student_id=:request_student_id AND course_id=c.course_id
-      )
-      WHERE c.course_code=:code AND c.status='active' LIMIT 1");
-    $query->execute(['account_student_id' => $studentId, 'enrollment_student_id' => $studentId, 'request_student_id' => $studentId, 'code' => $courseCode]);
-    $row = $query->fetch();
     if (!$row) {
         return null;
     }
-
     if ((int) $row['has_access'] !== 1) {
-        $modCountStmt = db()->prepare('SELECT COUNT(*) FROM course_materials m INNER JOIN course_sessions s ON s.session_id = m.session_id WHERE s.course_id = :cid AND COALESCE(m.is_active, 1) = 1');
-        $modCountStmt->execute(['cid' => (int) $row['course_id']]);
-        $modCount = (int) $modCountStmt->fetchColumn();
-        if ($modCount === 0) {
-            $sessCountStmt = db()->prepare('SELECT COUNT(*) FROM course_sessions WHERE course_id = :cid');
-            $sessCountStmt->execute(['cid' => (int) $row['course_id']]);
-            $modCount = (int) $sessCountStmt->fetchColumn();
-        }
-        return buildLockedPublishedCourse($row, $modCount);
+        return buildLockedPublishedCourse($row, countLockedCourseModules((int) $row['course_id']));
     }
 
     if ($markOpened && empty($row['opened_at'])) {
         try {
             db()->prepare('UPDATE course_enrollments SET opened_at=COALESCE(opened_at, UTC_TIMESTAMP()) WHERE student_id=:student_id AND course_id=:course_id AND opened_at IS NULL')
                 ->execute(['student_id' => $studentId, 'course_id' => $row['course_id']]);
-            $row['opened_at'] = gmdate('Y-m-d H:i:s');
-        } catch (Throwable $e) {
+            $row['opened_at'] = formatPublishedCourseTimestamp(true);
+        } catch (Throwable) {
             // Ignore if the column does not exist in older schemas.
         }
     }

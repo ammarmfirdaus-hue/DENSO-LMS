@@ -111,24 +111,32 @@ test('forum thread/reply/like lifecycle and edge cases', async () => {
     return { recordset: [{ affected: 1 }] };
   });
 
+  const FORUM_CERT_SQL_RULES = [
+    ['AS allowed', () => [{ allowed: 1 }]],
+    ['AS is_open', () => [{ is_open: 1 }]],
+    ['INSERT INTO dbo.forum_threads', () => [{ thread_id: 88 }]],
+    ['FROM dbo.forum_threads', () => [{ thread_id: 88, course_code: 'DX-01', session_code: '2', status: 'visible', title: 'Topik' }]],
+    ['FROM dbo.forum_replies', () => [{ reply_id: 12, thread_id: 88, body: 'Balasan' }]],
+    ['FROM dbo.student_certificates', () => [{ certificate_id: 5, student_id: 1, course_id: 10, issued_by_npk: '100001', file_path: certDummyName, original_filename: 'sertif.pdf', mime_type: 'application/pdf' }]],
+    ['INSERT INTO dbo.course_review_links', () => [{ link_id: 4 }]],
+    ['INSERT INTO dbo.course_materials', () => [{ material_id: 77, session_id: 2, title: 'Mat 77', material_type: 'text', min_read_minutes: 1, sort_order: 1 }]],
+    ['FROM dbo.course_sessions s', () => [{ course_id: 10, review_status: 'draft' }]],
+    ['FROM dbo.course_materials m', () => [{ material_id: 77, file_path: null, original_file_name: null, course_id: 10, review_status: 'draft' }]]
+  ];
+  const REV_EMAIL = 'r@denso.co.id';
+  const EMP_ACCOUNTS_QUERY = 'FROM dbo.employee_accounts';
+
   jest.spyOn(pool, 'request').mockImplementation(() => {
     const req = {
       input: () => req,
       query: async (q) => {
         const s = String(q);
-        if (s.includes('AS allowed')) return { recordset: [{ allowed: 1 }] };
-        if (s.includes('AS is_open')) return { recordset: [{ is_open: 1 }] };
-        if (s.includes('FROM dbo.employee_accounts') && s.includes("role='reviewer'")) return { recordset: [{ employee_npk: '300001', fullname: 'Rev A', email: 'r@denso.co.id' }] };
-        if (s.includes('FROM dbo.employee_accounts')) return { recordset: [{ npk: '100001', name: 'Admin LMS', role: 'admin', fullname: 'Rev A', email: 'r@denso.co.id' }] };
-        if (s.includes('INSERT INTO dbo.forum_threads')) return { recordset: [{ thread_id: 88 }] };
-        if (s.includes('FROM dbo.forum_threads')) return { recordset: [{ thread_id: 88, course_code: 'DX-01', session_code: '2', status: 'visible', title: 'Topik' }] };
-        if (s.includes('FROM dbo.forum_replies')) return { recordset: [{ reply_id: 12, thread_id: 88, body: 'Balasan' }] };
-        if (s.includes('FROM dbo.student_certificates')) return { recordset: [{ certificate_id: 5, student_id: 1, course_id: 10, issued_by_npk: '100001', file_path: certDummyName, original_filename: 'sertif.pdf', mime_type: 'application/pdf' }] };
-        if (s.includes('FROM dbo.courses')) return { recordset: [{ course_id: 10, course_code: 'DX-01', title: 'LOTO', review_status: s.includes("WHERE course_id=@id AND") ? 'pending_review' : 'draft', enrollment_scope: 'all', status: 'active', created_by: '100001', affected: 1 }] };
-        if (s.includes('INSERT INTO dbo.course_review_links')) return { recordset: [{ link_id: 4 }] };
-        if (s.includes('INSERT INTO dbo.course_materials')) return { recordset: [{ material_id: 77, session_id: 2, title: 'Mat 77', material_type: 'text', min_read_minutes: 1, sort_order: 1 }] };
-        if (s.includes('FROM dbo.course_sessions s')) return { recordset: [{ course_id: 10, review_status: 'draft' }] };
-        if (s.includes('FROM dbo.course_materials m')) return { recordset: [{ material_id: 77, file_path: null, original_file_name: null, course_id: 10, review_status: 'draft' }] };
+        if (s.includes(EMP_ACCOUNTS_QUERY) && s.includes("role='reviewer'")) return { recordset: [{ employee_npk: '300001', fullname: 'Rev A', email: REV_EMAIL }] };
+        if (s.includes(EMP_ACCOUNTS_QUERY)) return { recordset: [{ npk: '100001', name: 'Admin LMS', role: 'admin', fullname: 'Rev A', email: REV_EMAIL }] };
+        if (s.includes('FROM dbo.courses')) return { recordset: [{ course_id: 10, course_code: 'DX-01', title: 'LOTO', review_status: s.includes('WHERE course_id=@id AND') ? 'pending_review' : 'draft', enrollment_scope: 'all', status: 'active', created_by: '100001', affected: 1 }] };
+        for (const [needle, build] of FORUM_CERT_SQL_RULES) {
+          if (s.includes(needle)) return { recordset: build() };
+        }
         return { recordset: [{ next_order: 2, affected: 1 }] };
       }
     };
@@ -136,10 +144,11 @@ test('forum thread/reply/like lifecycle and edge cases', async () => {
   });
 
   const { server, baseUrl } = await startServer();
+  const JSON_HEADERS = { Authorization: admin, Origin: env.FRONTEND_ORIGIN, 'Content-Type': 'application/json' };
   try {
     // Forum actions
     expect((await fetch(`${baseUrl}/api/v1/forum/management/threads`, {
-      method: 'POST', headers: { Authorization: admin, Origin: env.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
+      method: 'POST', headers: JSON_HEADERS,
       body: JSON.stringify({ courseCode: 'DX-01', sessionCode: '2', title: 'Diskusi Baru', body: 'Isi diskusi' })
     })).status).toBe(201);
 
@@ -149,19 +158,19 @@ test('forum thread/reply/like lifecycle and edge cases', async () => {
     })).status).toBe(201);
 
     expect((await fetch(`${baseUrl}/api/v1/forum/88/status`, {
-      method: 'PATCH', headers: { Authorization: admin, Origin: env.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
+      method: 'PATCH', headers: JSON_HEADERS,
       body: JSON.stringify({ status: 'locked' })
     })).status).toBe(200);
 
     expect((await fetch(`${baseUrl}/api/v1/forum/threads/88`, { headers: { Authorization: admin } })).status).toBe(200);
 
     expect((await fetch(`${baseUrl}/api/v1/forum/threads/88/replies`, {
-      method: 'POST', headers: { Authorization: admin, Origin: env.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
+      method: 'POST', headers: JSON_HEADERS,
       body: JSON.stringify({ body: 'Berikut jawabannya' })
     })).status).toBe(201);
 
     expect((await fetch(`${baseUrl}/api/v1/forum/likes`, {
-      method: 'POST', headers: { Authorization: admin, Origin: env.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
+      method: 'POST', headers: JSON_HEADERS,
       body: JSON.stringify({ targetType: 'reply', targetId: 12 })
     })).status).toBe(200);
 

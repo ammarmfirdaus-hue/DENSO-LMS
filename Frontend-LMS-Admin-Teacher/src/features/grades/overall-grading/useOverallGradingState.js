@@ -24,6 +24,22 @@ export function useOverallGradingState({ studentRow, canEditGrades, refreshNonce
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const studentNpk = studentRow?.student_npk || '';
+  const [prevStudentNpk, setPrevStudentNpk] = useState(studentNpk);
+
+  if (studentNpk !== prevStudentNpk) {
+    setPrevStudentNpk(studentNpk);
+    if (studentNpk) {
+      setCourseSearch('');
+      setSearch('');
+      setTypeFilter('all');
+      setReleaseFilter('all');
+      setFeedback('');
+      setSubmitAttempted(false);
+      setLoading(true);
+      setError('');
+    }
+  }
+
   const loadAttempts = useCallback(async (preserveSelection = false) => {
     if (!studentNpk) return;
     setLoading(true);
@@ -48,20 +64,32 @@ export function useOverallGradingState({ studentRow, canEditGrades, refreshNonce
   }, [studentNpk]);
 
   useEffect(() => {
-    if (studentNpk) {
-      setCourseSearch('');
-      setSearch('');
-      setTypeFilter('all');
-      setReleaseFilter('all');
-      setFeedback('');
-      setSubmitAttempted(false);
-      void loadAttempts(false);
-    }
-  }, [studentNpk, loadAttempts]);
-
-  useEffect(() => {
-    if (studentNpk && refreshNonce > 0) void loadAttempts(true);
-  }, [refreshNonce, studentNpk, loadAttempts]);
+    if (!studentNpk) return undefined;
+    let active = true;
+    const preserveSelection = refreshNonce > 0;
+    void (async () => {
+      try {
+        const res = await api(`/grades/${encodeURIComponent(studentNpk)}/all-quiz-attempts`);
+        if (!active) return;
+        const list = Array.isArray(res.attempts) ? res.attempts : [];
+        setAttempts(list);
+        if (!preserveSelection) {
+          const defaultIds = list.filter((a) => !a.score_released && !a.invalid_weight && a.ungraded_manual_count === 0).map((a) => a.attempt_id);
+          setSelectedIds(defaultIds.length ? defaultIds : list.filter((a) => !a.score_released).map((a) => a.attempt_id));
+          setActiveCourseCode(list[0]?.course_code || '__ALL__');
+        } else {
+          const validSet = new Set(list.map((a) => a.attempt_id));
+          setSelectedIds((prev) => prev.filter((id) => validSet.has(id)));
+        }
+        setError('');
+      } catch (e) {
+        if (active) setError(e.message || 'Gagal memuat daftar ujian student.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [studentNpk, refreshNonce]);
 
   const validSelectedIds = useMemo(() => {
     const existing = new Set(attempts.map((a) => a.attempt_id));
@@ -137,7 +165,10 @@ export function useOverallGradingState({ studentRow, canEditGrades, refreshNonce
     let blockingError = '';
     if (!attempts.length) blockingError = 'Belum ada ujian yang dikerjakan student ini.';
     else if (!hasSelection) blockingError = 'Centang minimal 1 ujian untuk dipublikasikan.';
-    else if (invalidWeightList.length > 0) blockingError = `Bobot soal belum 100 poin: ${invalidWeightList.slice(0, 2).map((a) => `${a.course_code} · ${a.exam_label}`).join(', ')}.`;
+    else if (invalidWeightList.length > 0) {
+      const detailLabels = invalidWeightList.slice(0, 2).map((a) => `${a.course_code} · ${a.exam_label}`).join(', ');
+      blockingError = `Bobot soal belum 100 poin: ${detailLabels}.`;
+    }
     else if (ungradedList.length > 0) blockingError = `${totalUngraded} soal Essay/Upload belum dikoreksi.`;
     return { hasSelection, ungradedList, totalUngraded, allAlreadyReleased, blockingError };
   }, [attempts.length, selectedAttempts]);

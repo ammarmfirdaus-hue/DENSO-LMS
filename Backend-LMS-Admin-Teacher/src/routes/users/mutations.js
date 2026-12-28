@@ -22,6 +22,32 @@ const {
   sendCredentialsEmail
 } = require('./helpers');
 
+const USERS_MANAGE_PERM = 'users.manage';
+
+async function deleteEmployeeInsideTx(tx, npkValue, req) {
+  const target = await new sql.Request(tx).input('npk', sql.VarChar(50), npkValue)
+    .query(`SELECT role,status FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE employee_npk=@npk`);
+  if (!target.recordset.length) {
+    return { error: { status: 404, code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } };
+  }
+  const { role, status } = target.recordset[0];
+  if (role === 'admin' && status === 'active') {
+    const admins = await new sql.Request(tx).query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE role='admin' AND status='active'`);
+    if (admins.recordset[0].total <= 1) {
+      return { error: { status: 409, code: 'LAST_ADMIN', message: 'Admin aktif terakhir tidak dapat dinonaktifkan.' } };
+    }
+  }
+  if (role === 'reviewer') {
+    const transferErr = await resolveReviewerWorkOnDelete(tx, npkValue, req);
+    if (transferErr) return { error: transferErr };
+  }
+  const delRes = await new sql.Request(tx).input('npk', sql.VarChar(50), npkValue)
+    .query(`DELETE FROM dbo.employee_accounts OUTPUT DELETED.fullname WHERE employee_npk=@npk`);
+  const deletedName = delRes?.recordset?.[0]?.fullname || npkValue;
+  await snapshotEmployeeBeforeDelete(tx, npkValue, deletedName).catch(() => {});
+  return { role };
+}
+
 // Handles student account update + cross-DB NPK cascade.
 async function handleStudentUpdate(req, res, npk, targetNpk, isRenamingNpk, data) {
   const studentState = data.sendEmail ? await getStudentAccountState(npk) : null;
@@ -85,24 +111,119 @@ async function handleStudentPromotion(req, res, npk, data) {
   }
 }
 
+function validateUserPutAccess(req, npkValue, data) {
+  if (req.user.role === 'teacher' && data.role !== 'student') {
+    return { status: 403, code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat mengubah data akun Student.' };
+  }
+  if (req.user.role === 'teacher' && data.sendEmail) {
+    return { status: 403, code: 'TEACHER_EMAIL_FORBIDDEN', message: 'Pengiriman data kredensial hanya dapat dilakukan Admin.' };
+  }
+  if (data.sendEmail && data.status !== 'active') {
+    return { status: 400, code: 'EMAIL_REQUIRES_ACTIVE_ACCOUNT', message: 'Email data akun hanya dapat dikirim untuk akun aktif.' };
+  }
+  if (npkValue === req.user.sub && (data.status !== 'active' || data.role !== 'admin')) {
+    return { status: 409, code: 'CANNOT_DISABLE_SELF', message: 'Anda tidak dapat menonaktifkan atau mengubah role akun yang sedang digunakan.' };
+  }
+  const targetNpk = data.newNpk?.trim() || npkValue;
+  const isRenamingNpk = targetNpk !== npkValue;
+  if (isRenamingNpk && req.user.role !== 'admin') {
+    return { status: 403, code: 'ADMIN_ONLY_NPK_EDIT', message: 'Hanya Admin yang dapat mengubah NPK akun.' };
+  }
+  return { targetNpk, isRenamingNpk };
+}
+
+async function checkEmployeeTransitionGuards(npkValue, previous, data) {
+  if (data.sendEmail && !data.password && !previous.password_hash) {
+    return { status: 400, code: 'PASSWORD_REQUIRED', message: 'Akun belum memiliki kata sandi. Isi kata sandi baru sebelum mengirim email.' };
+  }
+  if (previous.role === 'reviewer' && previous.status === 'active' && (data.role !== 'reviewer' || data.status !== 'active')) {
+    const pending = await pool.request().input('npk', sql.VarChar(50), npkValue).query(`SELECT TOP 1 1 AS has_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`);
+    if (pending.recordset.length) {
+      if (!data.targetReviewerNpk) {
+        return { status: 409, code: 'REVIEWER_HAS_PENDING_WORK', message: 'Reviewer masih memiliki materi yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.' };
+      }
+      await transferReviewerTasks({ sourceNpk: npkValue, targetReviewerNpk: data.targetReviewerNpk, pool });
+    }
+  }
+  if (previous.role === 'admin' && previous.status === 'active' && (data.role !== 'admin' || data.status !== 'active')) {
+    const admins = await pool.request().query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WHERE role='admin' AND status='active'`);
+    if (admins.recordset[0].total <= 1) {
+      return { status: 409, code: 'LAST_ADMIN', message: 'Role atau status Admin aktif terakhir tidak dapat diubah.' };
+    }
+  }
+  return null;
+}
+
+async function persistUpdatedEmployee(npkValue, targetNpk, isRenamingNpk, data, hash) {
+  if (isRenamingNpk) {
+    const tx = new sql.Transaction(pool);
+    await tx.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+    let user;
+    try {
+      user = await renameEmployeeAccountTx(tx, npkValue, targetNpk, {
+        fullname: data.fullname, email: data.email, role: data.role, status: data.status,
+        department: data.department, position: data.position, phoneNumber: data.phoneNumber, passwordHash: hash
+      });
+      await tx.commit();
+    } catch (err) { await tx.rollback().catch(() => {}); throw err; }
+    const mPool = getStudentManagementPool();
+    if (mPool) {
+      await mPool.execute("UPDATE student_accounts SET npk=? WHERE npk=? AND account_type='teacher_shadow'", [targetNpk, npkValue]).catch(() => {});
+      await mPool.execute('UPDATE course_quizzes SET created_by=? WHERE created_by=?', [targetNpk, npkValue]).catch(() => {});
+      await mPool.execute('UPDATE course_quizzes SET updated_by=? WHERE updated_by=?', [targetNpk, npkValue]).catch(() => {});
+    }
+    return user;
+  }
+
+  const result = await pool.request().input('npk', sql.VarChar(50), npkValue)
+    .input('name', sql.NVarChar(150), data.fullname).input('email', sql.NVarChar(254), data.email)
+    .input('role', sql.VarChar(20), data.role).input('status', sql.VarChar(20), data.status)
+    .input('hasDept', sql.Bit, data.department !== undefined).input('dept', sql.NVarChar(100), data.department ? data.department : null)
+    .input('hasPos', sql.Bit, data.position !== undefined).input('pos', sql.NVarChar(100), data.position ? data.position : null)
+    .input('hasPhone', sql.Bit, data.phoneNumber !== undefined).input('phone', sql.VarChar(30), data.phoneNumber ? data.phoneNumber : null)
+    .input('hasBirthDate', sql.Bit, data.birthDate !== undefined).input('birthDate', sql.Date, data.birthDate ? data.birthDate : null)
+    .input('hasBirthPlace', sql.Bit, data.birthPlace !== undefined).input('birthPlace', sql.NVarChar(120), data.birthPlace ? data.birthPlace : null)
+    .input('hasPlant', sql.Bit, data.plant !== undefined).input('plant', sql.NVarChar(80), data.plant ? data.plant : null)
+    .input('hasPassword', sql.Bit, Boolean(hash)).input('hash', sql.VarChar(255), hash)
+    .query(`UPDATE dbo.employee_accounts SET fullname=@name, email=@email, role=@role, status=@status,
+      department=CASE WHEN @hasDept=1 THEN @dept ELSE department END, position=CASE WHEN @hasPos=1 THEN @pos ELSE position END,
+      phone_number=CASE WHEN @hasPhone=1 THEN @phone ELSE phone_number END, birth_date=CASE WHEN @hasBirthDate=1 THEN @birthDate ELSE birth_date END,
+      birth_place=CASE WHEN @hasBirthPlace=1 THEN @birthPlace ELSE birth_place END, plant=CASE WHEN @hasPlant=1 THEN @plant ELSE plant END,
+      password_hash=CASE WHEN @hasPassword=1 THEN @hash ELSE password_hash END, updated_at=SYSUTCDATETIME()
+      OUTPUT INSERTED.employee_npk,INSERTED.fullname,INSERTED.email,INSERTED.role,INSERTED.status,INSERTED.department,INSERTED.position,INSERTED.phone_number,INSERTED.avatar_path
+      WHERE employee_npk=@npk;`);
+  return result.recordset[0];
+}
+
+async function resolveReviewerWorkOnDelete(tx, npkValue, req) {
+  const pendingSub = await new sql.Request(tx).input('npk', sql.VarChar(50), npkValue)
+    .query(`SELECT TOP 1 1 AS has_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`);
+  let hasPendingCourse = false;
+  if (!pendingSub.recordset.length) {
+    const pendingCourse = await new sql.Request(tx).input('npk', sql.VarChar(50), npkValue)
+      .query(`SELECT TOP 1 1 AS has_pending FROM dbo.courses WHERE reviewer_npk=@npk AND review_status IN ('pending_review','pending_admin')`)
+      .catch(() => ({ recordset: [] }));
+    hasPendingCourse = pendingCourse.recordset.length > 0;
+  }
+  if (!pendingSub.recordset.length && !hasPendingCourse) return null;
+  const targetReviewerNpk = (req.body?.targetReviewerNpk || req.query?.targetReviewerNpk || '').toString().trim();
+  if (!targetReviewerNpk) {
+    return { status: 409, code: 'REVIEWER_HAS_PENDING_WORK', message: 'Reviewer masih memiliki materi atau course yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.' };
+  }
+  await transferReviewerTasks({ sourceNpk: npkValue, targetReviewerNpk, tx });
+  return null;
+}
+
 // Registers user creation, editing, deletion, and avatar upload/delete endpoints.
 function registerUserMutationRoutes(router) {
-  router.put('/:npk', requirePermission('users.manage'), async (req, res, next) => {
+  router.put('/:npk', requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
     const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
     const parsed = userUpdateSchema.safeParse(req.body);
     if (!npk.success || !parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Data akun tidak valid. Kata sandi baru minimal 12 karakter.' } });
     const data = parsed.data;
-    if (req.user.role === 'teacher' && data.role !== 'student') return res.status(403).json({ error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat mengubah data akun Student.' } });
-    if (req.user.role === 'teacher' && data.sendEmail) return res.status(403).json({ error: { code: 'TEACHER_EMAIL_FORBIDDEN', message: 'Pengiriman data kredensial hanya dapat dilakukan Admin.' } });
-    if (data.sendEmail && data.status !== 'active') return res.status(400).json({ error: { code: 'EMAIL_REQUIRES_ACTIVE_ACCOUNT', message: 'Email data akun hanya dapat dikirim untuk akun aktif.' } });
-    if (npk.data === req.user.sub && (data.status !== 'active' || data.role !== 'admin')) {
-      return res.status(409).json({ error: { code: 'CANNOT_DISABLE_SELF', message: 'Anda tidak dapat menonaktifkan atau mengubah role akun yang sedang digunakan.' } });
-    }
-    const targetNpk = (data.newNpk && data.newNpk.trim()) ? data.newNpk.trim() : npk.data;
-    const isRenamingNpk = targetNpk !== npk.data;
-    if (isRenamingNpk && req.user.role !== 'admin') {
-      return res.status(403).json({ error: { code: 'ADMIN_ONLY_NPK_EDIT', message: 'Hanya Admin yang dapat mengubah NPK akun.' } });
-    }
+    const accessCheck = validateUserPutAccess(req, npk.data, data);
+    if (accessCheck.status) return res.status(accessCheck.status).json({ error: { code: accessCheck.code, message: accessCheck.message } });
+    const { targetNpk, isRenamingNpk } = accessCheck;
 
     try {
       if (isRenamingNpk) await ensureNpkAvailableAcrossDbs(targetNpk, npk.data);
@@ -114,59 +235,11 @@ function registerUserMutationRoutes(router) {
         return await handleStudentPromotion(req, res, npk.data, data);
       }
       if (!previous) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
-      if (data.sendEmail && !data.password && !previous.password_hash) {
-        return res.status(400).json({ error: { code: 'PASSWORD_REQUIRED', message: 'Akun belum memiliki kata sandi. Isi kata sandi baru sebelum mengirim email.' } });
-      }
-      if (previous.role === 'reviewer' && previous.status === 'active' && (data.role !== 'reviewer' || data.status !== 'active')) {
-        const pending = await pool.request().input('npk', sql.VarChar(50), npk.data).query(`SELECT TOP 1 1 AS has_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`);
-        if (pending.recordset.length) {
-          if (!data.targetReviewerNpk) return res.status(409).json({ error: { code: 'REVIEWER_HAS_PENDING_WORK', message: 'Reviewer masih memiliki materi yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.' } });
-          await transferReviewerTasks({ sourceNpk: npk.data, targetReviewerNpk: data.targetReviewerNpk, pool });
-        }
-      }
-      if (previous.role === 'admin' && previous.status === 'active' && (data.role !== 'admin' || data.status !== 'active')) {
-        const admins = await pool.request().query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WHERE role='admin' AND status='active'`);
-        if (admins.recordset[0].total <= 1) return res.status(409).json({ error: { code: 'LAST_ADMIN', message: 'Role atau status Admin aktif terakhir tidak dapat diubah.' } });
-      }
+      const guardErr = await checkEmployeeTransitionGuards(npk.data, previous, data);
+      if (guardErr) return res.status(guardErr.status).json({ error: { code: guardErr.code, message: guardErr.message } });
 
       const hash = data.password ? await bcrypt.hash(data.password, 10) : null;
-      let user;
-      if (isRenamingNpk) {
-        const tx = new sql.Transaction(pool);
-        await tx.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
-        try {
-          user = await renameEmployeeAccountTx(tx, npk.data, targetNpk, {
-            fullname: data.fullname, email: data.email, role: data.role, status: data.status,
-            department: data.department, position: data.position, phoneNumber: data.phoneNumber, passwordHash: hash
-          });
-          await tx.commit();
-        } catch (err) { await tx.rollback().catch(() => {}); throw err; }
-        const mPool = getStudentManagementPool();
-        if (mPool) {
-          await mPool.execute("UPDATE student_accounts SET npk=? WHERE npk=? AND account_type='teacher_shadow'", [targetNpk, npk.data]).catch(() => {});
-          await mPool.execute('UPDATE course_quizzes SET created_by=? WHERE created_by=?', [targetNpk, npk.data]).catch(() => {});
-          await mPool.execute('UPDATE course_quizzes SET updated_by=? WHERE updated_by=?', [targetNpk, npk.data]).catch(() => {});
-        }
-      } else {
-        const result = await pool.request().input('npk', sql.VarChar(50), npk.data)
-          .input('name', sql.NVarChar(150), data.fullname).input('email', sql.NVarChar(254), data.email)
-          .input('role', sql.VarChar(20), data.role).input('status', sql.VarChar(20), data.status)
-          .input('hasDept', sql.Bit, data.department !== undefined).input('dept', sql.NVarChar(100), data.department ? data.department : null)
-          .input('hasPos', sql.Bit, data.position !== undefined).input('pos', sql.NVarChar(100), data.position ? data.position : null)
-          .input('hasPhone', sql.Bit, data.phoneNumber !== undefined).input('phone', sql.VarChar(30), data.phoneNumber ? data.phoneNumber : null)
-          .input('hasBirthDate', sql.Bit, data.birthDate !== undefined).input('birthDate', sql.Date, data.birthDate ? data.birthDate : null)
-          .input('hasBirthPlace', sql.Bit, data.birthPlace !== undefined).input('birthPlace', sql.NVarChar(120), data.birthPlace ? data.birthPlace : null)
-          .input('hasPlant', sql.Bit, data.plant !== undefined).input('plant', sql.NVarChar(80), data.plant ? data.plant : null)
-          .input('hasPassword', sql.Bit, Boolean(hash)).input('hash', sql.VarChar(255), hash)
-          .query(`UPDATE dbo.employee_accounts SET fullname=@name, email=@email, role=@role, status=@status,
-            department=CASE WHEN @hasDept=1 THEN @dept ELSE department END, position=CASE WHEN @hasPos=1 THEN @pos ELSE position END,
-            phone_number=CASE WHEN @hasPhone=1 THEN @phone ELSE phone_number END, birth_date=CASE WHEN @hasBirthDate=1 THEN @birthDate ELSE birth_date END,
-            birth_place=CASE WHEN @hasBirthPlace=1 THEN @birthPlace ELSE birth_place END, plant=CASE WHEN @hasPlant=1 THEN @plant ELSE plant END,
-            password_hash=CASE WHEN @hasPassword=1 THEN @hash ELSE password_hash END, updated_at=SYSUTCDATETIME()
-            OUTPUT INSERTED.employee_npk,INSERTED.fullname,INSERTED.email,INSERTED.role,INSERTED.status,INSERTED.department,INSERTED.position,INSERTED.phone_number,INSERTED.avatar_path
-            WHERE employee_npk=@npk;`);
-        user = result.recordset[0];
-      }
+      const user = await persistUpdatedEmployee(npk.data, targetNpk, isRenamingNpk, data, hash);
       if (!user) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
       const email = data.sendEmail ? await sendCredentialsEmail({ ...data, npk: targetNpk }) : { sent: false };
       res.json({ user, email, renamedNpk: isRenamingNpk ? { from: npk.data, to: targetNpk } : undefined });
@@ -176,7 +249,7 @@ function registerUserMutationRoutes(router) {
     }
   });
 
-  router.delete('/:npk', requirePermission('users.manage'), async (req, res, next) => {
+  router.delete('/:npk', requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
     const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
     if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
     if (npk.data === req.user.sub) return res.status(409).json({ error: { code: 'CANNOT_DISABLE_SELF', message: 'Anda tidak dapat menghapus akun yang sedang digunakan.' } });
@@ -186,38 +259,14 @@ function registerUserMutationRoutes(router) {
       const tx = new sql.Transaction(pool);
       await tx.begin(sql.ISOLATION_LEVEL.READ_COMMITTED);
       try {
-        const target = await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data)
-          .query(`SELECT role,status FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE employee_npk=@npk`);
-        if (!target.recordset.length) { await tx.rollback(); return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } }); }
-        const { role, status } = target.recordset[0];
-        if (role === 'admin' && status === 'active') {
-          const admins = await new sql.Request(tx).query(`SELECT COUNT(*) AS total FROM dbo.employee_accounts WITH (UPDLOCK,ROWLOCK) WHERE role='admin' AND status='active'`);
-          if (admins.recordset[0].total <= 1) { await tx.rollback(); return res.status(409).json({ error: { code: 'LAST_ADMIN', message: 'Admin aktif terakhir tidak dapat dinonaktifkan.' } }); }
+        const outcome = await deleteEmployeeInsideTx(tx, npk.data, req);
+        if (outcome.error) {
+          await tx.rollback();
+          return res.status(outcome.error.status).json({ error: { code: outcome.error.code, message: outcome.error.message } });
         }
-        if (role === 'reviewer') {
-          const pendingSub = await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data)
-            .query(`SELECT TOP 1 1 AS has_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`);
-          const pendingCourse = !pendingSub.recordset.length
-            ? await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data)
-              .query(`SELECT TOP 1 1 AS has_pending FROM dbo.courses WHERE reviewer_npk=@npk AND review_status IN ('pending_review','pending_admin')`)
-              .catch(() => ({ recordset: [] }))
-            : { recordset: [] };
-          if (pendingSub.recordset.length || pendingCourse.recordset.length) {
-            const targetReviewerNpk = (req.body?.targetReviewerNpk || req.query?.targetReviewerNpk || '').toString().trim();
-            if (!targetReviewerNpk) {
-              await tx.rollback();
-              return res.status(409).json({ error: { code: 'REVIEWER_HAS_PENDING_WORK', message: 'Reviewer masih memiliki materi atau course yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.' } });
-            }
-            await transferReviewerTasks({ sourceNpk: npk.data, targetReviewerNpk, tx });
-          }
-        }
-        const delRes = await new sql.Request(tx).input('npk', sql.VarChar(50), npk.data)
-          .query(`DELETE FROM dbo.employee_accounts OUTPUT DELETED.fullname WHERE employee_npk=@npk`);
-        const deletedName = delRes?.recordset?.[0]?.fullname || npk.data;
-        await snapshotEmployeeBeforeDelete(tx, npk.data, deletedName).catch(() => {});
         await tx.commit();
         const mPool = typeof getStudentManagementPool === 'function' ? getStudentManagementPool() : null;
-        if (role === 'teacher' && mPool) {
+        if (outcome.role === 'teacher' && mPool) {
           await preserveAndDeleteStudentAccount(npk.data, {
             studentPool: mPool,
             mssqlPool: null,
@@ -236,7 +285,7 @@ function registerUserMutationRoutes(router) {
     }
   });
 
-  router.post('/', requirePermission('users.manage'), async (req, res, next) => {
+  router.post('/', requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Hanya Admin yang dapat membuat akun pengguna baru.' } });
     const parsed = userCreateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Data akun tidak valid; kata sandi minimal 12 karakter.' } });
@@ -280,7 +329,7 @@ function registerUserMutationRoutes(router) {
     }
   });
 
-  router.post('/:npk/avatar', requirePermission('users.manage'), uploadLimiter, courseCoverUpload.single('image'), async (req, res, next) => {
+  router.post('/:npk/avatar', requirePermission(USERS_MANAGE_PERM), uploadLimiter, courseCoverUpload.single('image'), async (req, res, next) => {
     const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
     if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
     try {
@@ -294,7 +343,7 @@ function registerUserMutationRoutes(router) {
     } catch (error) { next(error); }
   });
 
-  router.delete('/:npk/avatar', requirePermission('users.manage'), async (req, res, next) => {
+  router.delete('/:npk/avatar', requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
     const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
     if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
     try {

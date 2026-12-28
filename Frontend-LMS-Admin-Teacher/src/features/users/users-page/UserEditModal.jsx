@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Camera, Trash2 } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
@@ -31,6 +32,10 @@ export default function UserEditModal({
   onRemoveAvatar,
   onSubmit
 }) {
+  let avatarBtnLabel = 'Unggah Foto';
+  if (uploadingTargetAvatar) avatarBtnLabel = 'Mengunggah…';
+  else if (editTarget?.avatar_path) avatarBtnLabel = 'Ganti Foto';
+
   return (
     <Modal
       isOpen={Boolean(editTarget)}
@@ -71,7 +76,7 @@ export default function UserEditModal({
             <div className="flex items-center gap-2">
               <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-white px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
                 <Camera className="size-3.5 text-primary dark:text-red-400" />
-                <span>{uploadingTargetAvatar ? 'Mengunggah…' : editTarget.avatar_path ? 'Ganti Foto' : 'Unggah Foto'}</span>
+                <span>{avatarBtnLabel}</span>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/gif,image/webp"
@@ -110,7 +115,7 @@ export default function UserEditModal({
                       required
                       defaultValue={editTarget.employee_npk}
                       maxLength="50"
-                      pattern={'[A-Za-z0-9._\\-]+'}
+                      pattern={String.raw`[A-Za-z0-9._\-]+`}
                       title="Hanya huruf, angka, titik, garis bawah, atau tanda hubung."
                       className={MODAL_FIELD_CLASS}
                     />
@@ -258,4 +263,26 @@ export default function UserEditModal({
     </Modal>
   );
 }
+
+UserEditModal.propTypes = {
+  editTarget: PropTypes.object,
+  setEditTarget: PropTypes.func.isRequired,
+  editRole: PropTypes.string.isRequired,
+  setEditRole: PropTypes.func.isRequired,
+  editStatus: PropTypes.string.isRequired,
+  setEditStatus: PropTypes.func.isRequired,
+  editDept: PropTypes.string,
+  setEditDept: PropTypes.func.isRequired,
+  currentUser: PropTypes.object,
+  isAdmin: PropTypes.bool,
+  activeReviewers: PropTypes.array.isRequired,
+  departments: PropTypes.array.isRequired,
+  getPositionsForDepartment: PropTypes.func.isRequired,
+  plants: PropTypes.array.isRequired,
+  busy: PropTypes.bool,
+  uploadingTargetAvatar: PropTypes.bool,
+  onUploadAvatar: PropTypes.func.isRequired,
+  onRemoveAvatar: PropTypes.func.isRequired,
+  onSubmit: PropTypes.func.isRequired,
+};
 

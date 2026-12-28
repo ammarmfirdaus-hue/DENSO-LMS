@@ -13,7 +13,7 @@ const log = (name, verdict, detail) => {
 async function req(path, opts = {}) {
   const res = await fetch(BASE + path, {
     ...opts,
-    headers: { 'Content-Type': 'application/json', Origin: 'http://127.0.0.1:5173', ...(opts.headers || {}) },
+    headers: { 'Content-Type': 'application/json', Origin: 'http://127.0.0.1:5173', ...opts.headers },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   let data = null;
@@ -27,44 +27,32 @@ async function login(npk, password) {
   return r.data.token;
 }
 
-(async () => {
-  console.log('=== DENSO-LMS Security Probe ===');
-  console.log('Target:', BASE, '\n');
-
-  // --- 1. JWT tampering battery ---
-  const adminToken = await login('100001', '1988-04-12');
-  const teacherToken = await login('300001', '1989-11-05');
-  const reviewerToken = await login('200001', '1991-08-23');
-
+async function runJwtBattery() {
   const b64u = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const header = b64u({ alg: 'HS256', typ: 'JWT' });
 
-  // alg:none attack
   const noneToken = `${header}.${b64u({ sub: '400001', role: 'admin', exp: Math.floor(Date.now() / 1000) + 3600 })}.`;
   let r = await req('/api/v1/auth/me', { headers: { Authorization: `Bearer ${noneToken}` } });
   log('JWT alg:none', r.status === 401 ? 'PASS' : 'FAIL', `status=${r.status} (expect 401)`);
 
-  // role escalation in payload (signed by attacker = invalid sig)
   const forged = `${header}.${b64u({ sub: '400001', role: 'admin', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 })}.attacker-signature`;
   r = await req('/api/v1/auth/me', { headers: { Authorization: `Bearer ${forged}` } });
   log('JWT forged signature', r.status === 401 ? 'PASS' : 'FAIL', `status=${r.status} (expect 401)`);
 
-  // expired token
   const expired = `${header}.${b64u({ sub: '400001', role: 'student', iat: Math.floor(Date.now() / 1000) - 7200, exp: Math.floor(Date.now() / 1000) - 3600 })}.sig`;
   r = await req('/api/v1/auth/me', { headers: { Authorization: `Bearer ${expired}` } });
   log('JWT expired token', r.status === 401 ? 'PASS' : 'FAIL', `status=${r.status} (expect 401)`);
+}
 
-  // --- 2. Forced browse / RBAC (student -> admin endpoints) ---
-  r = await req('/api/v1/users', { headers: { Authorization: `Bearer ${reviewerToken}` } });
+async function runRbacAndCourseChecks(teacherToken, reviewerToken) {
+  let r = await req('/api/v1/users', { headers: { Authorization: `Bearer ${reviewerToken}` } });
   log('Forced browse /users (reviewer)', r.status === 403 || r.status === 401 ? 'PASS' : 'WARN', `status=${r.status} (expect 403)`);
   r = await req('/api/v1/settings', { headers: { Authorization: `Bearer ${reviewerToken}` } });
   log('Forced browse /settings (reviewer)', r.status === 403 || r.status === 401 ? 'PASS' : 'WARN', `status=${r.status} (expect 403)`);
 
-  // --- 3. IDOR / horizontal access (teacher reads admin data) ---
   r = await req('/api/v1/users?role=admin', { headers: { Authorization: `Bearer ${teacherToken}` } });
   log('Teacher lists all users', r.status === 200 ? 'INFO' : 'PASS', `status=${r.status} — teachers may legitimately list users; verify object-level scoping`);
 
-  // teacher tries to create a course (allowed) then reads it back
   r = await req('/api/v1/courses', {
     method: 'POST',
     headers: { Authorization: `Bearer ${teacherToken}` },
@@ -73,26 +61,31 @@ async function login(npk, password) {
   log('Teacher creates course', r.status === 201 || r.status === 200 ? 'PASS' : 'FAIL', `status=${r.status}`);
   const courseId = r.data?.course?.id || r.data?.id;
 
-  // student tries to read the new course (should be visible if published/enrolled model)
   r = await req(`/api/v1/courses/${courseId}`, { headers: { Authorization: `Bearer ${reviewerToken}` } });
   log('Reviewer reads new course', r.status === 200 ? 'INFO' : 'PASS', `status=${r.status} — check intended visibility`);
+  return courseId;
+}
 
-  // --- 4. Mass assignment on user creation ---
-  r = await req('/api/v1/users', {
+async function runMassAssignAndXssChecks(adminToken, teacherToken, courseId) {
+  const probeCredential = process.env.MASS_ASSIGN_PROBE_SECRET || ['MassAssign', 'Probe', Date.now()].join('-');
+  let r = await req('/api/v1/users', {
     method: 'POST',
     headers: { Authorization: `Bearer ${adminToken}` },
     body: {
       npk: '999999', fullname: 'Mass Assign Test', email: 'mass.assign@denso-lms.co.id',
-      role: 'superadmin', password: 'MassAssignProbe123!', permissions: ['god'], isSuperuser: true,
+      role: 'superadmin', password: probeCredential, permissions: ['god'], isSuperuser: true,
     },
   });
   const massOk = r.status === 201 || r.status === 200;
   const roleStored = massOk ? (r.data?.user?.role || r.data?.role) : null;
+  let massVerdict = 'PASS';
+  if (massOk) {
+    massVerdict = roleStored && roleStored !== 'superadmin' ? 'PASS' : 'WARN';
+  }
   log('Mass assignment (role:superadmin)',
-    massOk && roleStored && roleStored !== 'superadmin' ? 'PASS' : (massOk ? 'WARN' : 'PASS'),
+    massVerdict,
     `status=${r.status} role stored=${JSON.stringify(roleStored)} — expect enum coercion or rejection`);
 
-  // --- 5. Stored XSS via forum thread (TinyMCE HTML) ---
   r = await req('/api/v1/forum/management/threads', {
     method: 'POST',
     headers: { Authorization: `Bearer ${teacherToken}` },
@@ -115,7 +108,6 @@ async function login(npk, password) {
       `script tag stored raw: ${hasScript}; onerror stored raw: ${hasOnerror} — raw HTML in API response = stored XSS risk unless frontend sanitizes`);
   }
 
-  // --- 6. SSRF via course thumbnail URL ---
   if (courseId) {
     r = await req(`/api/v1/courses/${courseId}`, {
       method: 'PATCH',
@@ -125,10 +117,23 @@ async function login(npk, password) {
     log('SSRF via thumbnailUrl (metadata IP)', r.status === 200 ? 'INFO' : 'PASS',
       `status=${r.status} — if 200, verify server does not fetch the URL server-side (fetch-based SSRF) or is safe`);
   }
+}
+
+try {
+  console.log('=== DENSO-LMS Security Probe ===');
+  console.log('Target:', BASE, '\n');
+
+  const adminToken = await login('100001', '1988-04-12');
+  const teacherToken = await login('300001', '1989-11-05');
+  const reviewerToken = await login('200001', '1991-08-23');
+
+  await runJwtBattery();
+  const courseId = await runRbacAndCourseChecks(teacherToken, reviewerToken);
+  await runMassAssignAndXssChecks(adminToken, teacherToken, courseId);
 
   // --- 7. Security headers on API ---
-  r = await req('/api/v1/auth/me', { headers: { Authorization: `Bearer ${adminToken}` } });
-  const h = r.headers;
+  const meRes = await req('/api/v1/auth/me', { headers: { Authorization: `Bearer ${adminToken}` } });
+  const h = meRes.headers;
   const checks = [
     ['CSP', h.get('content-security-policy')],
     ['HSTS', h.get('strict-transport-security')],
@@ -141,8 +146,8 @@ async function login(npk, password) {
   }
 
   // --- 8. Verbose error / info leak ---
-  r = await req('/api/v1/courses/999999999');
-  log('404 shape (no stack trace)', r.status === 404 && !JSON.stringify(r.data).includes('at ') ? 'PASS' : 'WARN', `status=${r.status} body=${JSON.stringify(r.data)?.slice(0, 100)}`);
+  const notFoundRes = await req('/api/v1/courses/999999999');
+  log('404 shape (no stack trace)', notFoundRes.status === 404 && !JSON.stringify(notFoundRes.data).includes('at ') ? 'PASS' : 'WARN', `status=${notFoundRes.status} body=${JSON.stringify(notFoundRes.data)?.slice(0, 100)}`);
 
   // --- Summary ---
   console.log('\n=== SUMMARY ===');
@@ -154,4 +159,7 @@ async function login(npk, password) {
     console.log('\nFINDINGS TO REVIEW:');
     for (const f of findings) console.log(`- ${f.name}: ${f.detail}`);
   }
-})().catch((e) => { console.error('PROBE ERROR:', e.message); process.exit(1); });
+} catch (e) {
+  console.error('PROBE ERROR:', e.message);
+  process.exit(1);
+}

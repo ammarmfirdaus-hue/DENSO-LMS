@@ -2,23 +2,23 @@
   'use strict';
 
   function b64UrlToBytes(b64url) {
-    var base64 = String(b64url || '').replace(/-/g, '+').replace(/_/g, '/');
+    var base64 = String(b64url || '').replaceAll('-', '+').replaceAll('_', '/');
     var pad = (4 - (base64.length % 4)) % 4;
     var binary = atob(base64 + '='.repeat(pad));
     var bytes = new Uint8Array(binary.length);
-    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    for (var i = 0; i < binary.length; i++) bytes[i] = binary.codePointAt(i);
     return bytes;
   }
 
   function bytesToB64Url(buffer) {
     var bytes = new Uint8Array(buffer);
     var binary = '';
-    for (var i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
-    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/={1,2}$/, '');
+    for (var i = 0; i < bytes.byteLength; i++) binary += String.fromCodePoint(bytes[i]);
+    return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/={1,2}$/, '');
   }
 
   function isSupported() {
-    return typeof window.PublicKeyCredential !== 'undefined' && !!navigator.credentials;
+    return window.PublicKeyCredential !== undefined && !!navigator.credentials;
   }
 
   async function postJson(url, payload, csrfToken) {
@@ -32,9 +32,11 @@
       },
       body: JSON.stringify(payload || {})
     });
-    var data = {};
-    try { data = await res.json(); } catch (e) { data = {}; }
-    return { ok: res.ok, status: res.status, data: data };
+    try {
+      return { ok: res.ok, status: res.status, data: await res.json() };
+    } catch {
+      return { ok: res.ok, status: res.status, data: {} };
+    }
   }
 
   async function registerFingerprint(deviceLabel, csrfToken) {
@@ -56,7 +58,7 @@
     }
 
     var cred = await navigator.credentials.create({ publicKey: pk });
-    if (!cred || !cred.response) {
+    if (!cred?.response) {
       throw new Error('Pendaftaran sidik jari dibatalkan.');
     }
 
@@ -99,7 +101,7 @@
     var assertion;
     try {
       assertion = await navigator.credentials.get({ publicKey: pk });
-    } catch (sensorErr) {
+    } catch {
       // Report failed attempt to server so repeated failures trigger progressive lockout (5m -> 10m -> 20m...).
       var failRes = await postJson('?route=/api/auth/2fa/verify-assertion', { failed: true }, csrfToken);
       var fErr = new Error(failRes.data.error || 'Verifikasi sidik jari gagal atau dibatalkan.');

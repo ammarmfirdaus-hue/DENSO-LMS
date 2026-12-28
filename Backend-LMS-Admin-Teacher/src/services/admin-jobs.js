@@ -5,7 +5,7 @@ const env = require('../config/env');
 
 const handlers = new Map();
 let running = false;
-let inFlight = false;
+let inFlightPromise = null;
 let lastQueueErrorAt = 0;
 
 // AES-256-GCM encryption/decryption for queued job payloads, derived from JWT_SECRET.
@@ -108,18 +108,19 @@ async function processJob(job) {
   const handler = handlers.get(job.job_type);
   let successes = Number(job.success_count);
   let failures = Number(job.failure_count);
-  while (items.length) {
+  async function processNextItem() {
+    if (!items.length) return true;
     if (!running) {
       await pool.request().input('id', sql.BigInt, job.job_id)
         .query(`UPDATE dbo.lms_admin_jobs SET status='queued',current_item=NULL,updated_at=SYSUTCDATETIME() WHERE job_id=@id`);
       await appendEvent(job.job_id, 0, 'Worker berhenti; antrean disimpan', 'processing', `${items.length} item tersisa akan dilanjutkan saat server aktif.`);
-      return;
+      return false;
     }
     if (await isStopping(job.job_id)) {
       await pool.request().input('id', sql.BigInt, job.job_id)
         .query(`UPDATE dbo.lms_admin_jobs SET status='stopped',cancel_requested=0,finished_at=SYSUTCDATETIME(),updated_at=SYSUTCDATETIME() WHERE job_id=@id`);
       await appendEvent(job.job_id, 0, 'Antrean dihentikan oleh pengguna', 'stopped', `${items.length} item berikutnya tetap tersimpan untuk dilanjutkan.`);
-      return;
+      return false;
     }
     const item = items.shift();
     const itemNo = Number(job.processed_items) + 1;
@@ -135,7 +136,10 @@ async function processJob(job) {
       failures += 1;
       await updateJobAfterItem(job, items, label, 'failed', error.message || 'Operasi gagal.', successes, failures);
     }
+    return processNextItem();
   }
+  const finished = await processNextItem();
+  if (!finished) return;
   const status = failures ? 'completed_with_errors' : 'completed';
   // Keep the terminal status parameterized as well.  It is currently chosen
   // from an internal enum, but interpolating even internal values makes future
@@ -147,28 +151,35 @@ async function processJob(job) {
 }
 
 // Single-flight worker loop draining queued jobs until none remain or shutdown begins.
-async function drainQueue() {
-  if (!running || inFlight) return;
-  inFlight = true;
-  try {
-    while (running) {
-      const job = await claimJob();
-      if (!job) break;
-      try { await processJob(job); }
-      catch (error) {
-        await pool.request().input('id', sql.BigInt, job.job_id)
-          .query(`UPDATE dbo.lms_admin_jobs SET status='failed',finished_at=SYSUTCDATETIME(),updated_at=SYSUTCDATETIME() WHERE job_id=@id`);
-        await appendEvent(job.job_id, Number(job.processed_items), 'Job gagal', 'failed', error.code || 'Kesalahan worker.');
-        console.error('Admin job failed:', error.code || 'JOB_ERROR');
-      }
-    }
-  } catch (error) {
-    if (Date.now() - lastQueueErrorAt > 60000) {
-      lastQueueErrorAt = Date.now();
-      console.error('Admin job queue unavailable:', error.code || 'DATABASE_ERROR');
-    }
+async function drainNextJob() {
+  if (!running) return;
+  const job = await claimJob();
+  if (!job) return;
+  try { await processJob(job); }
+  catch (error) {
+    await pool.request().input('id', sql.BigInt, job.job_id)
+      .query(`UPDATE dbo.lms_admin_jobs SET status='failed',finished_at=SYSUTCDATETIME(),updated_at=SYSUTCDATETIME() WHERE job_id=@id`);
+    await appendEvent(job.job_id, Number(job.processed_items), 'Job gagal', 'failed', error.code || 'Kesalahan worker.');
+    console.error('Admin job failed:', error.code || 'JOB_ERROR');
   }
-  finally { inFlight = false; }
+  await drainNextJob();
+}
+
+async function drainQueue() {
+  if (!running || inFlightPromise) return;
+  inFlightPromise = (async () => {
+    try {
+      await drainNextJob();
+    } catch (error) {
+      if (Date.now() - lastQueueErrorAt > 60000) {
+        lastQueueErrorAt = Date.now();
+        console.error('Admin job queue unavailable:', error.code || 'DATABASE_ERROR');
+      }
+    } finally {
+      inFlightPromise = null;
+    }
+  })();
+  await inFlightPromise;
 }
 
 async function startAdminJobWorker() {
@@ -193,7 +204,7 @@ async function startAdminJobWorker() {
   return async () => {
     running = false;
     clearInterval(timer);
-    while (inFlight) await new Promise(resolve => setTimeout(resolve, 50));
+    if (inFlightPromise) await inFlightPromise;
   };
 }
 

@@ -18,12 +18,12 @@ require_once __DIR__ . '/two-factor/SettingsAndRegistrationTrait.php';
  * Both active methods share the same progressive exponential lockout:
  * 3 consecutive failed attempts -> 5m, 10m, 20m, 40m, ... (capped at 24h).
  */
-class DX_LMS_M_TwoFactor extends DX_LMS_M_Controller
+class DxLmsMTwoFactor extends DxLmsMController
 {
     use TwoFactorLoginChallengeTrait;
     use TwoFactorSettingsAndRegistrationTrait;
 
-    private function requirePending2fa(): array
+    protected function requirePending2fa(): array
     {
         startAppSession();
         $pending = $_SESSION['pending_2fa'] ?? null;
@@ -37,7 +37,7 @@ class DX_LMS_M_TwoFactor extends DX_LMS_M_Controller
         return $pending;
     }
 
-    private function loadStudent2faRow(int $studentId): ?array
+    protected function loadStudent2faRow(int $studentId): ?array
     {
         $stmt = db()->prepare(
             'SELECT student_id, npk, fullname, email, status,
@@ -50,7 +50,7 @@ class DX_LMS_M_TwoFactor extends DX_LMS_M_Controller
         return $row ?: null;
     }
 
-    private function readJsonBody(): array
+    protected function readJsonBody(): array
     {
         if (defined('DLS_TEST_THROW_JSON_RESPONSE') && is_array($GLOBALS['__DLS_TEST_JSON_BODY'] ?? null)) {
             return $GLOBALS['__DLS_TEST_JSON_BODY'];
@@ -60,7 +60,7 @@ class DX_LMS_M_TwoFactor extends DX_LMS_M_Controller
         return is_array($data) ? $data : [];
     }
 
-    private function completePendingLogin(array $pending, int $studentId): string
+    protected function completePendingLogin(array $pending, int $studentId): string
     {
         $pdo = db();
         DlsWebAuthn::resetLockout($pdo, $studentId);

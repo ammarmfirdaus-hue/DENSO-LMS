@@ -23,7 +23,59 @@
                 osc.start(ctx.currentTime + idx * 0.14);
                 osc.stop(ctx.currentTime + idx * 0.14 + 0.13);
             });
-        } catch (_) {}
+        } catch {
+            /* Web Audio API unavailable or blocked */
+        }
+    }
+
+    function createProctorTabId() {
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+            var bytes = new Uint32Array(2);
+            window.crypto.getRandomValues(bytes);
+            return bytes[0].toString(36) + bytes[1].toString(36) + '_' + Date.now();
+        }
+        if (window.performance && typeof window.performance.now === 'function') {
+            return String(window.performance.now()).replace('.', '') + '_' + Date.now();
+        }
+        return String(Date.now());
+    }
+
+    function formatViolationModalCopy(cfg) {
+        var count = cfg.count;
+        var maxViolations = cfg.maxViolations;
+        var remaining = Math.max(0, maxViolations - count);
+        var isLastWarning = remaining === 0;
+        var safeReason = cfg.safeReason;
+        if (cfg.isEn) {
+            var modalTitle = isLastWarning
+                ? 'Final Warning! (' + count + ' / ' + maxViolations + ')'
+                : 'Violation Warning (' + count + ' / ' + maxViolations + ')';
+            var nextLimitText = 'Violation #' + (maxViolations + 1) + ' will immediately auto-submit your ' + cfg.evalLabelText + ' answers.';
+            var desktopBody = isLastWarning
+                ? 'Detected: ' + cfg.displayReason + '. Warnings left: 0! Next violation auto-submits.'
+                : 'Detected: ' + cfg.displayReason + '. Warnings left: ' + remaining + '.';
+            var lastNote = isLastWarning
+                ? '<p style="margin:0;color:#b9141b;font-weight:700;">Remaining warning allowance: 0. One more violation will immediately auto-submit your answers!</p>'
+                : '<p style="margin:0;">Remaining warnings: <strong>' + remaining + ' left</strong> (out of ' + maxViolations + '). ' + nextLimitText + '</p>';
+            var detailHtml = '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+                + '<p style="margin:0 0 8px;">The system detected you <strong>' + safeReason + '</strong>.</p>'
+                + lastNote + '</div>';
+            return { modalTitle: modalTitle, nextLimitText: nextLimitText, desktopBody: desktopBody, detailHtml: detailHtml, remaining: remaining };
+        }
+        var idTitle = isLastWarning
+            ? 'Peringatan Terakhir! (' + count + ' / ' + maxViolations + ')'
+            : 'Peringatan Pelanggaran (' + count + ' / ' + maxViolations + ')';
+        var idNextText = 'Pelanggaran ke-' + (maxViolations + 1) + ' akan langsung mengirim jawaban ' + cfg.evalLabelText + ' secara otomatis (auto-submit).';
+        var idDesktop = isLastWarning
+            ? 'Terdeteksi ' + cfg.reason + '. Sisa toleransi: 0! Pelanggaran berikutnya langsung auto-submit.'
+            : 'Terdeteksi ' + cfg.reason + '. Sisa toleransi: ' + remaining + ' peringatan lagi.';
+        var idLastNote = isLastWarning
+            ? '<p style="margin:0;color:#b9141b;font-weight:700;">Sisa batas peringatan: 0. Jika terdeteksi pelanggaran 1 kali lagi, jawaban langsung dikirim otomatis!</p>'
+            : '<p style="margin:0;">Sisa batas peringatan Anda: <strong>' + remaining + ' peringatan lagi</strong> (dari maksimal ' + maxViolations + '). ' + idNextText + '</p>';
+        var idDetailHtml = '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
+            + '<p style="margin:0 0 8px;">Sistem mendeteksi Anda <strong>' + safeReason + '</strong>.</p>'
+            + idLastNote + '</div>';
+        return { modalTitle: idTitle, nextLimitText: idNextText, desktopBody: idDesktop, detailHtml: idDetailHtml, remaining: remaining };
     }
 
     function escapeText(str) {
@@ -42,10 +94,12 @@
                 requireInteraction: true
             });
             n.onclick = function () {
-                try { window.focus(); } catch (_) {}
-                try { n.close(); } catch (_) {}
+                try { window.focus(); } catch { /* Ignore browser focus restrictions */ }
+                try { n.close(); } catch { /* Ignore close errors */ }
             };
-        } catch (_) {}
+        } catch {
+            /* Browser notification API blocked */
+        }
     }
 
     function initCountdown(onExpired) {
@@ -89,7 +143,11 @@
 
         function ensureNotificationPermission() {
             if ('Notification' in window && window.Notification.permission === 'default') {
-                try { void window.Notification.requestPermission().catch(function () {}); } catch (_) {}
+                try {
+                    window.Notification.requestPermission().catch(function () { /* Permission denied */ });
+                } catch {
+                    /* Notification permission request failed */
+                }
             }
         }
         document.addEventListener('pointerdown', ensureNotificationPermission, { once: true });
@@ -137,7 +195,8 @@
                 var raw = Number.parseInt(localStorage.getItem(violationStorageKey) || '0', 10);
                 var localVal = Number.isFinite(raw) && raw > 0 ? raw : 0;
                 return Math.max(localVal, serverKnownCount);
-            } catch (_) {
+            } catch {
+                /* Fallback when localStorage is blocked */
                 return serverKnownCount;
             }
         }
@@ -145,7 +204,11 @@
         function writeViolationCount(count) {
             var safeCount = Math.max(serverKnownCount, Math.max(0, Number(count) || 0));
             serverKnownCount = safeCount;
-            try { localStorage.setItem(violationStorageKey, String(safeCount)); } catch (_) {}
+            try {
+                localStorage.setItem(violationStorageKey, String(safeCount));
+            } catch {
+                /* Ignore storage quota errors */
+            }
             if (violationMetaEl) violationMetaEl.textContent = safeCount + ' / ' + maxViolations;
             return safeCount;
         }
@@ -158,14 +221,21 @@
             if (autoFlag) autoFlag.value = '1';
             form.dataset.confirmedSubmit = '1';
             form.querySelectorAll('[required]').forEach(function (el) { el.removeAttribute('required'); });
-            try { localStorage.removeItem(violationStorageKey); } catch (_) {}
+            try {
+                localStorage.removeItem(violationStorageKey);
+            } catch {
+                /* Ignore storage errors */
+            }
             try {
                 form.submit();
-            } catch (_) {
+            } catch {
                 try {
                     var fd = new FormData(form);
-                    void fetch(form.action, { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }).catch(function () {});
-                } catch (_) {}
+                    fetch(form.action, { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true })
+                        .catch(function () { /* Best-effort beacon submit */ });
+                } catch {
+                    /* Form submission fallback exhausted */
+                }
             }
         }
 
@@ -178,7 +248,7 @@
                 fd.append('action', 'record_violation');
                 fd.append('violation_type', String(violationType || 'focus_lost'));
                 fd.append('reason', String(reason || ''));
-                void fetch(violationEndpoint, {
+                fetch(violationEndpoint, {
                     method: 'POST',
                     body: fd,
                     credentials: 'same-origin',
@@ -192,54 +262,34 @@
                             triggerAutoSubmit();
                         }
                     })
-                    .catch(function () {});
-            } catch (_) {}
+                    .catch(function () { /* Keep local violation counter */ });
+            } catch {
+                /* Network telemetry skipped */
+            }
         }
 
         function showViolationModal(count, reason) {
             if (isSubmitting) return;
             var isEn = isEnLocale();
             var displayReason = translateViolationReason(reason);
-            var remaining = Math.max(0, maxViolations - count);
-            var isLastWarning = remaining === 0;
-            var safeReason = escapeText(displayReason);
-            var modalTitle = isEn
-                ? (isLastWarning ? 'Final Warning! (' + count + ' / ' + maxViolations + ')' : 'Violation Warning (' + count + ' / ' + maxViolations + ')')
-                : (isLastWarning ? 'Peringatan Terakhir! (' + count + ' / ' + maxViolations + ')' : 'Peringatan Pelanggaran (' + count + ' / ' + maxViolations + ')');
-            var nextLimitText = isEn
-                ? ('Violation #' + (maxViolations + 1) + ' will immediately auto-submit your ' + evalLabelText + ' answers.')
-                : ('Pelanggaran ke-' + (maxViolations + 1) + ' akan langsung mengirim jawaban ' + evalLabelText + ' secara otomatis (auto-submit).');
-            var desktopBody = isEn
-                ? (isLastWarning ? 'Detected: ' + displayReason + '. Warnings left: 0! Next violation auto-submits.' : 'Detected: ' + displayReason + '. Warnings left: ' + remaining + '.')
-                : (isLastWarning ? 'Terdeteksi ' + reason + '. Sisa toleransi: 0! Pelanggaran berikutnya langsung auto-submit.' : 'Terdeteksi ' + reason + '. Sisa toleransi: ' + remaining + ' peringatan lagi.');
-            var detailHtml = isEn
-                ? (isLastWarning
-                    ? '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
-                        + '<p style="margin:0 0 8px;">The system detected you <strong>' + safeReason + '</strong>.</p>'
-                        + '<p style="margin:0;color:#b9141b;font-weight:700;">Remaining warning allowance: 0. One more violation will immediately auto-submit your answers!</p>'
-                        + '</div>'
-                    : '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
-                        + '<p style="margin:0 0 8px;">The system detected you <strong>' + safeReason + '</strong>.</p>'
-                        + '<p style="margin:0;">Remaining warnings: <strong>' + remaining + ' left</strong> (out of ' + maxViolations + '). ' + nextLimitText + '</p>'
-                        + '</div>')
-                : (isLastWarning
-                    ? '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
-                        + '<p style="margin:0 0 8px;">Sistem mendeteksi Anda <strong>' + safeReason + '</strong>.</p>'
-                        + '<p style="margin:0;color:#b9141b;font-weight:700;">Sisa batas peringatan: 0. Jika terdeteksi pelanggaran 1 kali lagi, jawaban langsung dikirim otomatis!</p>'
-                        + '</div>'
-                    : '<div style="text-align:left;font-size:13.5px;line-height:1.65;">'
-                        + '<p style="margin:0 0 8px;">Sistem mendeteksi Anda <strong>' + safeReason + '</strong>.</p>'
-                        + '<p style="margin:0;">Sisa batas peringatan Anda: <strong>' + remaining + ' peringatan lagi</strong> (dari maksimal ' + maxViolations + '). ' + nextLimitText + '</p>'
-                        + '</div>');
+            var copy = formatViolationModalCopy({
+                isEn: isEn,
+                count: count,
+                maxViolations: maxViolations,
+                evalLabelText: evalLabelText,
+                reason: reason,
+                displayReason: displayReason,
+                safeReason: escapeText(displayReason)
+            });
             modalOpenAt = Date.now();
             playWarningBeep();
             startTitleAlert(count);
-            sendBrowserDesktopNotification('⚠️ ' + modalTitle, desktopBody);
+            sendBrowserDesktopNotification('⚠️ ' + copy.modalTitle, copy.desktopBody);
             if (window.Swal) {
-                void window.Swal.fire({
+                window.Swal.fire({
                     icon: 'warning',
-                    title: modalTitle,
-                    html: detailHtml,
+                    title: copy.modalTitle,
+                    html: copy.detailHtml,
                     confirmButtonText: isEn ? 'I Understand, Return to Exam' : 'Saya Mengerti, Kembali Mengerjakan',
                     confirmButtonColor: '#d71920',
                     allowOutsideClick: false,
@@ -250,10 +300,12 @@
                 });
             } else if (!document.hidden) {
                 window.alert(isEn
-                    ? (modalTitle + '\n' + displayReason + '\nWarnings left: ' + remaining + '. ' + nextLimitText)
-                    : (modalTitle + '\n' + reason + '\nSisa peringatan: ' + remaining + '. ' + nextLimitText));
+                    ? (copy.modalTitle + '\n' + displayReason + '\nWarnings left: ' + copy.remaining + '. ' + copy.nextLimitText)
+                    : (copy.modalTitle + '\n' + reason + '\nSisa peringatan: ' + copy.remaining + '. ' + copy.nextLimitText));
                 stopTitleAlert();
                 violationCooldownUntil = Date.now() + 700;
+            } else {
+                /* Hidden fallback waits for visibility restore */
             }
         }
 
@@ -382,7 +434,7 @@
         });
 
         if (examSessionToken && examSessionToken !== 'active' && typeof BroadcastChannel === 'function') {
-            var myTabId = Math.random().toString(36).slice(2) + '_' + Date.now();
+            var myTabId = createProctorTabId();
             var examChannel = new BroadcastChannel('denso_exam_lock_' + examSessionToken);
             examChannel.onmessage = function (ev) {
                 var msg = ev && ev.data;
@@ -392,6 +444,8 @@
                     registerViolation('duplicate_tab', 'membuka halaman evaluasi yang sama di lebih dari satu tab atau jendela', false);
                 } else if (msg.kind === 'conflict') {
                     registerViolation('duplicate_tab', 'membuka halaman evaluasi yang sama di tab atau jendela ganda', false);
+                } else {
+                    /* Ignore unrecognized BroadcastChannel events */
                 }
             };
             examChannel.postMessage({ kind: 'ping', tabId: myTabId });

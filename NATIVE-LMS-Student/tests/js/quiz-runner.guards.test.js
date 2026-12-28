@@ -82,7 +82,7 @@ test('DX_LMS_T_Quiz_Runner.js covers quizError and edge cases', async () => {
   </body></html>`, { url: 'http://127.0.0.1:8082/?route=/student/quiz&id=C2' });
   const w2 = attachDom(dom2);
   w2.history.replaceState = () => {};
-  w2.DLS = undefined;
+  w2.DLS = null;
   w2.Swal = { fire: async () => { confirms.push('swal'); return { isConfirmed: true }; } };
   try {
     loadFresh('../../public/assets/js/pages/exambro/DX_LMS_T_Quiz_Runner.js');
@@ -203,7 +203,6 @@ test('DX_LMS_T_Student_Learning.js covers mobile drawer and edge cases', async (
   </body></html>`, { url: 'http://127.0.0.1:8082/?route=/student/learning' });
   const w = attachDom(dom);
   Object.defineProperty(w, 'innerWidth', { value: 390, writable: true, configurable: true });
-  const beacons = [];
   const fetches = [];
   const swals = [];
   let hiddenFlag = false;
@@ -213,7 +212,7 @@ test('DX_LMS_T_Student_Learning.js covers mobile drawer and edge cases', async (
   Object.defineProperty(w.document, 'hidden', { get: () => hiddenFlag, configurable: true });
   w.document.hasFocus = () => !hiddenFlag;
   w.Element.prototype.scrollIntoView = () => {};
-  Object.defineProperty(w.navigator, 'sendBeacon', { value: (u, b) => { beacons.push([u, b]); return true; }, configurable: true });
+  Object.defineProperty(w.navigator, 'sendBeacon', { value: () => true, configurable: true });
   globalThis.fetch = async (u) => { fetches.push(u); return { ok: true, json: async () => ({ ok: true, reading_seconds: 12 }) }; };
   w.fetch = globalThis.fetch;
   w.DLS = { success: () => {}, error: () => {} };

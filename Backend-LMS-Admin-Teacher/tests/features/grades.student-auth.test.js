@@ -10,6 +10,7 @@ const studentAuth = require('../../src/services/student-auth');
 const env = require('../../src/config/env');
 const { issueToken } = require('../../src/services/auth');
 const gradesRouter = require('../../src/routes/grades');
+const SAMPLE_ISO_TS = '2026-12-20T10:00:00Z';
 
 async function withServer(user, fn) {
   const app = express();
@@ -68,12 +69,12 @@ test('grades summary routes cover telemetry enrichment and edge cases', async ()
           npk: '400001', course_code: 'DX-01', total_attempts: 1, released_attempts: 0,
           pending_release_attempts: 1, auto_submit_count: 0, max_violation_count: 1,
           total_correct_answers: 1, total_attempt_questions: 2, avg_released_score: null, avg_raw_score: 80,
-          latest_submitted_at: '2026-12-20T10:00:00Z'
+          latest_submitted_at: SAMPLE_ISO_TS
         }]];
       }
       return [[{
         npk: '400001', course_code: 'DX-01', opened_at: '2026-12-19T10:00:00Z',
-        enrolled_at: '2026-12-18T10:00:00Z', completed_at: null, enrollment_updated_at: '2026-12-20T10:00:00Z',
+        enrolled_at: '2026-12-18T10:00:00Z', completed_at: null, enrollment_updated_at: SAMPLE_ISO_TS,
         first_material_opened_at: '2026-12-19T10:00:00Z', latest_material_progress_at: '2026-12-20T09:00:00Z'
       }]];
     },
@@ -81,7 +82,7 @@ test('grades summary routes cover telemetry enrichment and edge cases', async ()
       if (sqlText.includes('FROM course_enrollments e')) {
         return [[{
           enrollment_id: 1, student_id: 1, course_id: 1, progress: 100, enrollment_status: 'completed',
-          opened_at: null, enrolled_at: '2026-12-18T10:00:00Z', completed_at: '2026-12-20T10:00:00Z',
+          opened_at: null, enrolled_at: '2026-12-18T10:00:00Z', completed_at: SAMPLE_ISO_TS,
           score: 85, quiz_score: 85, npk: '400001', fullname: 'Dina', course_code: 'DX-01', course_title: 'LOTO'
         }]];
       }
@@ -106,8 +107,8 @@ test('grades summary routes cover telemetry enrichment and edge cases', async ()
           recordset: [{
             student_npk: '400001', course_code: 'DX-01', course_title: 'LOTO', category: 'Wajib',
             teacher_npk: '300001', teacher_name: 'Raka', progress: 100, enrollment_status: 'completed',
-            score: 80, quiz_score: 80, grade_feedback: 'OK', graded_by: '100001', graded_at: '2026-12-20T10:00:00Z',
-            source_updated_at: '2026-12-20T10:00:00Z'
+            score: 80, quiz_score: 80, grade_feedback: 'OK', graded_by: '100001', graded_at: SAMPLE_ISO_TS,
+            source_updated_at: SAMPLE_ISO_TS
           }]
         };
       }

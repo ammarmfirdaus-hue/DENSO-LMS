@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { BookOpen, ClipboardList, Download, Mail, Search, Trash2 } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
@@ -5,6 +6,156 @@ import SearchableSelect from '../../../components/SearchableSelect';
 import StatusBadge from '../../../components/StatusBadge';
 import UserAvatar from '../../../components/UserAvatar';
 import { exportGrades, formatDateTimeId } from './utils';
+
+function renderQuizScoreCell(courseRow, totalAttempts, kkm, totalAttemptQs, totalCorrectAns, onOpenQuizAnswers) {
+  if (courseRow.quiz_score == null) {
+    if (totalAttempts <= 0) return <span className="text-muted">Belum</span>;
+    return (
+      <button type="button" data-dls-action-ignore="true" onClick={() => onOpenQuizAnswers(courseRow)} className="inline-flex cursor-pointer flex-col items-center text-[11px] font-semibold text-amber-700 hover:underline dark:text-amber-300">
+        <span>Menunggu Rilis</span>
+        {courseRow.avg_raw_score != null && <span className="text-[10px] font-normal text-muted">Sementara: {Number(courseRow.avg_raw_score).toLocaleString('id-ID')}</span>}
+      </button>
+    );
+  }
+  return (
+    <button type="button" data-dls-action-ignore="true" onClick={() => onOpenQuizAnswers(courseRow)} title="Klik untuk melihat rincian jawaban & pelanggaran" className="inline-flex cursor-pointer flex-col items-center hover:opacity-80">
+      <span className={`font-bold tabular-nums ${courseRow.pass_status === 'passed' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+        {Number(courseRow.quiz_score).toLocaleString('id-ID')}
+      </span>
+      <span className="text-[10px] text-muted">KKM {kkm}</span>
+      {totalAttemptQs > 0 && <span className="text-[10px] text-muted">{totalCorrectAns}/{totalAttemptQs} benar</span>}
+    </button>
+  );
+}
+
+function renderEffectiveQuizScoreCell(effectiveQuizVal, totalAttempts, avgRawScore) {
+  if (effectiveQuizVal != null) {
+    return <span className="font-bold tabular-nums text-on-surface">{Number(effectiveQuizVal).toLocaleString('id-ID')}</span>;
+  }
+  if (totalAttempts > 0 && avgRawScore != null) {
+    return (
+      <div className="inline-flex flex-col items-center">
+        <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-300">{Number(avgRawScore).toLocaleString('id-ID')}</span>
+        <span className="text-[10px] text-muted">Belum rilis</span>
+      </div>
+    );
+  }
+  return <span className="text-muted">—</span>;
+}
+
+function renderIntegrityStatusCell(courseRow, totalAttempts, autoSubmitCount, maxViolCount, onOpenQuizAnswers) {
+  if (totalAttempts === 0) return <span className="text-muted">—</span>;
+  if (autoSubmitCount > 0) {
+    const countSuffix = autoSubmitCount > 1 ? ` (${autoSubmitCount}×)` : '';
+    return (
+      <button type="button" data-dls-action-ignore="true" onClick={() => onOpenQuizAnswers(courseRow)} title="Klik untuk melihat log pelanggaran & jawaban student" className="inline-flex cursor-pointer flex-col items-center gap-0.5 hover:opacity-85">
+        <StatusBadge status="rejected" label={`Auto-Submit${countSuffix}`} />
+        <span className="text-[10px] font-medium text-red-600 dark:text-red-400">Pelanggaran {maxViolCount}×</span>
+      </button>
+    );
+  }
+  return (
+    <button type="button" data-dls-action-ignore="true" onClick={() => onOpenQuizAnswers(courseRow)} className="inline-flex cursor-pointer flex-col items-center hover:opacity-85">
+      <StatusBadge status="completed" label="Submit Normal" />
+    </button>
+  );
+}
+
+function StudentCourseDetailRow({
+  courseRow,
+  canSendNotification,
+  isAdmin,
+  busy,
+  onOpenMaterials,
+  onOpenQuizAnswers,
+  onOpenNotify,
+  onDeleteGrade,
+}) {
+  const pVal = Math.min(100, Math.max(0, Number(courseRow.progress ?? 0)));
+  const kkm = Number(courseRow.passing_score ?? 75);
+  const isCompleted = courseRow.enrollment_status === 'completed' || pVal >= 100;
+  const openedLabel = formatDateTimeId(courseRow.course_opened_at);
+  const completedLabel = formatDateTimeId(courseRow.completed_at);
+  const totalAttempts = Number(courseRow.total_attempts || 0);
+  const autoSubmitCount = Number(courseRow.auto_submit_count || 0);
+  const maxViolCount = Number(courseRow.max_violation_count || 0);
+  const totalCorrectAns = Number(courseRow.total_correct_answers || 0);
+  const totalAttemptQs = Number(courseRow.total_attempt_questions || 0);
+  const effectiveQuizVal = courseRow.score ?? courseRow.avg_released_score ?? null;
+
+  return (
+    <tr className="transition hover:bg-surface-low/50 dark:hover:bg-[#242424]/40">
+      <td className="whitespace-nowrap !px-2 py-3 text-left font-mono font-semibold text-muted">{courseRow.course_code}</td>
+      <td className="max-w-[205px] !px-2.5 py-3 text-left">
+        <button type="button" data-dls-action-ignore="true" onClick={() => onOpenMaterials(courseRow)} className="cursor-pointer text-left font-semibold leading-snug text-on-surface transition hover:text-primary">
+          {courseRow.course_title || courseRow.course_code}
+        </button>
+        <span className="mt-0.5 block text-[10.5px] font-medium text-primary/80">Klik untuk detail</span>
+        {courseRow.grade_feedback && (
+          <p className="mt-0.5 line-clamp-1 text-[11px] text-muted" title={courseRow.grade_feedback}>
+            Catatan: {courseRow.grade_feedback}
+          </p>
+        )}
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 text-center">
+        <StatusBadge status={courseRow.category || 'Wajib'} label={courseRow.category === 'Pilihan' ? 'Opsional' : 'Mandatory'} />
+      </td>
+      <td className="whitespace-nowrap px-3 py-3">
+        {openedLabel ? (
+          <div className="space-y-0.5">
+            <span className="block font-medium tabular-nums text-on-surface">{openedLabel}</span>
+            {completedLabel && <span className="block text-[10.5px] text-emerald-600 dark:text-emerald-400">Selesai: {completedLabel}</span>}
+          </div>
+        ) : (
+          <span className="text-muted">Belum dibuka</span>
+        )}
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 text-center">
+        {renderQuizScoreCell(courseRow, totalAttempts, kkm, totalAttemptQs, totalCorrectAns, onOpenQuizAnswers)}
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 text-center">
+        {renderEffectiveQuizScoreCell(effectiveQuizVal, totalAttempts, courseRow.avg_raw_score)}
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 text-center">
+        <div className="inline-flex items-center justify-center gap-2">
+          <div className="h-1.5 w-14 overflow-hidden rounded-full bg-surface-container dark:bg-slate-700">
+            <div className={`h-full rounded-full ${pVal >= 100 ? 'bg-emerald-500' : 'bg-primary'}`} style={{ width: `${pVal}%` }} />
+          </div>
+          <span className="font-semibold tabular-nums text-on-surface">{pVal}%</span>
+        </div>
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 text-center">
+        {renderIntegrityStatusCell(courseRow, totalAttempts, autoSubmitCount, maxViolCount, onOpenQuizAnswers)}
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 text-center">
+        <StatusBadge status={isCompleted ? 'completed' : 'pending_review'} label={isCompleted ? 'Selesai' : 'Belum Selesai'} />
+      </td>
+      <td className="whitespace-nowrap !px-2.5 py-3 text-center">
+        <div className="inline-flex items-center justify-center gap-2" data-dls-action-layout-ignore="true">
+          <Button type="button" size="sm" variant="outline" title="Lihat detail waktu buka & selesai materi" aria-label="Lihat detail waktu buka & selesai materi" icon={<BookOpen className="size-4" />} onClick={() => onOpenMaterials(courseRow)} className="h-[34px] w-[34px] !p-0" />
+          <Button type="button" size="sm" variant="outline" title="Lihat & nilai jawaban ujian / quiz student" aria-label="Lihat & nilai jawaban ujian / quiz student" icon={<ClipboardList className="size-4" />} onClick={() => onOpenQuizAnswers(courseRow)} className="h-[34px] w-[34px] !p-0" />
+          {canSendNotification && (
+            <Button type="button" size="sm" variant="outline" disabled={busy} title="Kirim pesan ke student" aria-label="Kirim pesan ke student" icon={<Mail className="size-4" />} onClick={() => onOpenNotify(courseRow)} className="h-[34px] w-[34px] !p-0" />
+          )}
+          {isAdmin && (
+            <Button type="button" size="sm" variant="danger" disabled={busy} title="Hapus nilai" aria-label="Hapus nilai" icon={<Trash2 className="size-4" />} onClick={() => onDeleteGrade(courseRow)} className="h-[34px] w-[34px] !p-0" />
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+StudentCourseDetailRow.propTypes = {
+  courseRow: PropTypes.object.isRequired,
+  canSendNotification: PropTypes.bool,
+  isAdmin: PropTypes.bool,
+  busy: PropTypes.bool,
+  onOpenMaterials: PropTypes.func.isRequired,
+  onOpenQuizAnswers: PropTypes.func.isRequired,
+  onOpenNotify: PropTypes.func.isRequired,
+  onDeleteGrade: PropTypes.func.isRequired,
+};
 
 // Modal listing per-course grades, progress, exam submission status, and actions for one student.
 export default function GradesStudentDetailModal({
@@ -161,118 +312,19 @@ export default function GradesStudentDetailModal({
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline/40 bg-surface-lowest dark:divide-[#2e2e2e] dark:bg-[#1a1a1a]">
-                {modalFilteredCourses.map((courseRow) => {
-                  const pVal = Math.min(100, Math.max(0, Number(courseRow.progress ?? 0)));
-                  const kkm = Number(courseRow.passing_score ?? 75);
-                  const isCompleted = courseRow.enrollment_status === 'completed' || pVal >= 100;
-                  const openedLabel = formatDateTimeId(courseRow.course_opened_at);
-                  const completedLabel = formatDateTimeId(courseRow.completed_at);
-                  const totalAttempts = Number(courseRow.total_attempts || 0);
-                  const autoSubmitCount = Number(courseRow.auto_submit_count || 0);
-                  const maxViolCount = Number(courseRow.max_violation_count || 0);
-                  const totalCorrectAns = Number(courseRow.total_correct_answers || 0);
-                  const totalAttemptQs = Number(courseRow.total_attempt_questions || 0);
-                  const effectiveQuizVal = courseRow.score ?? courseRow.avg_released_score ?? null;
-
-                  return (
-                    <tr key={`${courseRow.student_npk}-${courseRow.course_code}`} className="transition hover:bg-surface-low/50 dark:hover:bg-[#242424]/40">
-                      <td className="whitespace-nowrap !px-2 py-3 text-left font-mono font-semibold text-muted">{courseRow.course_code}</td>
-                      <td className="max-w-[205px] !px-2.5 py-3 text-left">
-                        <button type="button" data-dls-action-ignore="true" onClick={() => onOpenMaterials(courseRow)} className="cursor-pointer text-left font-semibold leading-snug text-on-surface transition hover:text-primary">
-                          {courseRow.course_title || courseRow.course_code}
-                        </button>
-                        <span className="mt-0.5 block text-[10.5px] font-medium text-primary/80">Klik untuk detail</span>
-                        {courseRow.grade_feedback && (
-                          <p className="mt-0.5 line-clamp-1 text-[11px] text-muted" title={courseRow.grade_feedback}>
-                            Catatan: {courseRow.grade_feedback}
-                          </p>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-center">
-                        <StatusBadge status={courseRow.category || 'Wajib'} label={courseRow.category === 'Pilihan' ? 'Opsional' : 'Mandatory'} />
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        {openedLabel ? (
-                          <div className="space-y-0.5">
-                            <span className="block font-medium tabular-nums text-on-surface">{openedLabel}</span>
-                            {completedLabel && <span className="block text-[10.5px] text-emerald-600 dark:text-emerald-400">Selesai: {completedLabel}</span>}
-                          </div>
-                        ) : (
-                          <span className="text-muted">Belum dibuka</span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-center">
-                        {courseRow.quiz_score == null ? (
-                          totalAttempts > 0 ? (
-                            <button type="button" data-dls-action-ignore="true" onClick={() => onOpenQuizAnswers(courseRow)} className="inline-flex cursor-pointer flex-col items-center text-[11px] font-semibold text-amber-700 hover:underline dark:text-amber-300">
-                              <span>Menunggu Rilis</span>
-                              {courseRow.avg_raw_score != null && <span className="text-[10px] font-normal text-muted">Sementara: {Number(courseRow.avg_raw_score).toLocaleString('id-ID')}</span>}
-                            </button>
-                          ) : (
-                            <span className="text-muted">Belum</span>
-                          )
-                        ) : (
-                          <button type="button" data-dls-action-ignore="true" onClick={() => onOpenQuizAnswers(courseRow)} title="Klik untuk melihat rincian jawaban & pelanggaran" className="inline-flex cursor-pointer flex-col items-center hover:opacity-80">
-                            <span className={`font-bold tabular-nums ${courseRow.pass_status === 'passed' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-                              {Number(courseRow.quiz_score).toLocaleString('id-ID')}
-                            </span>
-                            <span className="text-[10px] text-muted">KKM {kkm}</span>
-                            {totalAttemptQs > 0 && <span className="text-[10px] text-muted">{totalCorrectAns}/{totalAttemptQs} benar</span>}
-                          </button>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-center">
-                        {effectiveQuizVal != null ? (
-                          <span className="font-bold tabular-nums text-on-surface">{Number(effectiveQuizVal).toLocaleString('id-ID')}</span>
-                        ) : totalAttempts > 0 && courseRow.avg_raw_score != null ? (
-                          <div className="inline-flex flex-col items-center">
-                            <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-300">{Number(courseRow.avg_raw_score).toLocaleString('id-ID')}</span>
-                            <span className="text-[10px] text-muted">Belum rilis</span>
-                          </div>
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-center">
-                        <div className="inline-flex items-center justify-center gap-2">
-                          <div className="h-1.5 w-14 overflow-hidden rounded-full bg-surface-container dark:bg-slate-700">
-                            <div className={`h-full rounded-full ${pVal >= 100 ? 'bg-emerald-500' : 'bg-primary'}`} style={{ width: `${pVal}%` }} />
-                          </div>
-                          <span className="font-semibold tabular-nums text-on-surface">{pVal}%</span>
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-center">
-                        {totalAttempts === 0 ? (
-                          <span className="text-muted">—</span>
-                        ) : autoSubmitCount > 0 ? (
-                          <button type="button" data-dls-action-ignore="true" onClick={() => onOpenQuizAnswers(courseRow)} title="Klik untuk melihat log pelanggaran & jawaban student" className="inline-flex cursor-pointer flex-col items-center gap-0.5 hover:opacity-85">
-                            <StatusBadge status="rejected" label={`Auto-Submit${autoSubmitCount > 1 ? ` (${autoSubmitCount}×)` : ''}`} />
-                            <span className="text-[10px] font-medium text-red-600 dark:text-red-400">Pelanggaran {maxViolCount}×</span>
-                          </button>
-                        ) : (
-                          <button type="button" data-dls-action-ignore="true" onClick={() => onOpenQuizAnswers(courseRow)} className="inline-flex cursor-pointer flex-col items-center hover:opacity-85">
-                            <StatusBadge status="completed" label="Submit Normal" />
-                          </button>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-center">
-                        <StatusBadge status={isCompleted ? 'completed' : 'pending_review'} label={isCompleted ? 'Selesai' : 'Belum Selesai'} />
-                      </td>
-                      <td className="whitespace-nowrap !px-2.5 py-3 text-center">
-                        <div className="inline-flex items-center justify-center gap-2" data-dls-action-layout-ignore="true">
-                          <Button type="button" size="sm" variant="outline" title="Lihat detail waktu buka & selesai materi" aria-label="Lihat detail waktu buka & selesai materi" icon={<BookOpen className="size-4" />} onClick={() => onOpenMaterials(courseRow)} className="h-[34px] w-[34px] !p-0" />
-                          <Button type="button" size="sm" variant="outline" title="Lihat & nilai jawaban ujian / quiz student" aria-label="Lihat & nilai jawaban ujian / quiz student" icon={<ClipboardList className="size-4" />} onClick={() => onOpenQuizAnswers(courseRow)} className="h-[34px] w-[34px] !p-0" />
-                          {canSendNotification && (
-                            <Button type="button" size="sm" variant="outline" disabled={busy} title="Kirim pesan ke student" aria-label="Kirim pesan ke student" icon={<Mail className="size-4" />} onClick={() => onOpenNotify(courseRow)} className="h-[34px] w-[34px] !p-0" />
-                          )}
-                          {isAdmin && (
-                            <Button type="button" size="sm" variant="danger" disabled={busy} title="Hapus nilai" aria-label="Hapus nilai" icon={<Trash2 className="size-4" />} onClick={() => onDeleteGrade(courseRow)} className="h-[34px] w-[34px] !p-0" />
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {modalFilteredCourses.map((courseRow) => (
+                  <StudentCourseDetailRow
+                    key={`${courseRow.student_npk}-${courseRow.course_code}`}
+                    courseRow={courseRow}
+                    canSendNotification={canSendNotification}
+                    isAdmin={isAdmin}
+                    busy={busy}
+                    onOpenMaterials={onOpenMaterials}
+                    onOpenQuizAnswers={onOpenQuizAnswers}
+                    onOpenNotify={onOpenNotify}
+                    onDeleteGrade={onDeleteGrade}
+                  />
+                ))}
                 {!modalFilteredCourses.length && (
                   <tr className="dls-empty-row">
                     <td colSpan={10} className="dls-empty-cell px-4 py-10 text-center text-muted">
@@ -299,4 +351,39 @@ export default function GradesStudentDetailModal({
     </Modal>
   );
 }
+
+GradesStudentDetailModal.propTypes = {
+  viewingStudent: PropTypes.shape({
+    student_name: PropTypes.string,
+    student_npk: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    student_avatar: PropTypes.string,
+    overallStatus: PropTypes.string,
+    department: PropTypes.string,
+    position: PropTypes.string,
+    totalCourses: PropTypes.number,
+    completedCourses: PropTypes.number,
+    activeCourses: PropTypes.number,
+    avgPostTest: PropTypes.number,
+    postTestPassed: PropTypes.number,
+    postTestAttempted: PropTypes.number,
+    avgQuizScore: PropTypes.number,
+    quizGradedCount: PropTypes.number,
+    avgProgress: PropTypes.number,
+    courses: PropTypes.array.isRequired,
+  }),
+  modalCourseSearch: PropTypes.string.isRequired,
+  setModalCourseSearch: PropTypes.func.isRequired,
+  modalCourseStatus: PropTypes.string.isRequired,
+  setModalCourseStatus: PropTypes.func.isRequired,
+  modalCourseCategory: PropTypes.string.isRequired,
+  setModalCourseCategory: PropTypes.func.isRequired,
+  canSendNotification: PropTypes.bool,
+  isAdmin: PropTypes.bool,
+  busy: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  onOpenMaterials: PropTypes.func.isRequired,
+  onOpenQuizAnswers: PropTypes.func.isRequired,
+  onOpenNotify: PropTypes.func.isRequired,
+  onDeleteGrade: PropTypes.func.isRequired,
+};
 

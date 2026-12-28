@@ -1,4 +1,26 @@
+import PropTypes from 'prop-types';
 import { labelEvent, normalizeJobProgress } from './utils';
+
+function ActiveJobStatusLine({ currentJob, typedCurrent }) {
+  if (!currentJob.current_item) {
+    return (
+      <p className="mt-2 text-[11px] font-medium text-slate-500 dark:text-[#8f8f8f]">
+        Menjalankan antrean di latar belakang…
+      </p>
+    );
+  }
+  return (
+    <p className="mt-2 truncate text-[11px] font-medium" title={currentJob.current_item}>
+      Sedang diproses: {typedCurrent}
+      {typedCurrent.length < currentJob.current_item.length ? '▍' : ''}
+    </p>
+  );
+}
+
+ActiveJobStatusLine.propTypes = {
+  currentJob: PropTypes.object.isRequired,
+  typedCurrent: PropTypes.string,
+};
 
 // Renders the progress bar, settled/active banner, failure toggle, and scrollable event log list.
 export default function JobProgressBody({
@@ -26,39 +48,32 @@ export default function JobProgressBody({
       </div>
 
       {isActive ? (
-        currentJob.current_item ? (
-          <p className="mt-2 truncate text-[11px] font-medium" title={currentJob.current_item}>
-            Sedang diproses: {typedCurrent}
-            {typedCurrent.length < currentJob.current_item.length ? '▍' : ''}
-          </p>
-        ) : (
-          <p className="mt-2 text-[11px] font-medium text-slate-500 dark:text-[#8f8f8f]">Menjalankan antrean di latar belakang…</p>
-        )
+        <ActiveJobStatusLine currentJob={currentJob} typedCurrent={typedCurrent} />
       ) : (
         <div className="mt-2 flex items-center justify-between gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:bg-[#242424]/70 dark:text-[#dedede]">
           <div className="flex items-center gap-1 min-w-0">
             {currentJob.status === 'completed' && (
               <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold truncate">
                 <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">check_circle</span>
-                Seluruh {counts.total} item berhasil selesai.
+                <span>Seluruh {counts.total} item berhasil selesai.</span>
               </span>
             )}
             {currentJob.status === 'completed_with_errors' && (
               <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold truncate">
                 <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">warning</span>
-                Selesai ({counts.failure} kendala, {counts.success} berhasil).
+                <span>Selesai ({counts.failure} kendala, {counts.success} berhasil).</span>
               </span>
             )}
             {currentJob.status === 'failed' && (
               <span className="flex items-center gap-1 text-red-600 dark:text-red-400 font-semibold truncate">
                 <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">error</span>
-                Antrean terhenti dengan kegagalan.
+                <span>Antrean terhenti dengan kegagalan.</span>
               </span>
             )}
             {currentJob.status === 'stopped' && (
               <span className="flex items-center gap-1 text-slate-600 dark:text-[#8f8f8f] font-semibold truncate">
                 <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">pause_circle</span>
-                Antrean dihentikan oleh pengguna.
+                <span>Antrean dihentikan oleh pengguna.</span>
               </span>
             )}
           </div>
@@ -117,4 +132,18 @@ export default function JobProgressBody({
     </div>
   );
 }
+
+JobProgressBody.propTypes = {
+  currentJob: PropTypes.object,
+  percent: PropTypes.number,
+  isActive: PropTypes.bool,
+  typedCurrent: PropTypes.string,
+  showOnlyErrors: PropTypes.bool,
+  setShowOnlyErrors: PropTypes.func,
+  controlError: PropTypes.string,
+  displayedEvents: PropTypes.array,
+  events: PropTypes.array,
+  idleSecondsLeft: PropTypes.number,
+  onDismissBanner: PropTypes.func,
+};
 

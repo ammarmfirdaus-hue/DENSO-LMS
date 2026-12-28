@@ -270,13 +270,13 @@ html.dark #dlsStudentMapIframe { filter: invert(0.92) hue-rotate(180deg) brightn
 html.dark body.eb-body .eb-alert-warn { background: var(--se-amber-soft) !important; border-color: rgba(251, 191, 36, 0.35) !important; color: var(--se-amber) !important; }
 html.dark body.eb-body .eb-alert-danger { background: var(--se-primary-soft) !important; border-color: var(--se-primary-border) !important; color: var(--se-primary-text) !important; }
 html.dark body.eb-body .eb-q-type-pg { background: var(--se-primary-soft) !important; color: var(--se-primary-text) !important; border-color: var(--se-primary-border) !important; }
-html.dark body.eb-body .eb-q-type-essay { background: rgba(168, 85, 247, 0.14) !important; color: #d8b4fe !important; border-color: rgba(192, 132, 252, 0.32) !important; }
+html.dark body.eb-body .eb-q-type-essay { background: #2a1d3d !important; color: #d8b4fe !important; border-color: rgba(192, 132, 252, 0.32) !important; }
 html.dark body.eb-body .eb-q-type-file { background: var(--se-amber-soft) !important; color: var(--se-amber) !important; border-color: rgba(251, 191, 36, 0.32) !important; }
 html.dark body.eb-body .eb-opt-letter { background: #2e2e2e !important; color: var(--se-ink) !important; }
 html.dark body.eb-body .eb-opt-item:has(input:checked) .eb-opt-letter { background: var(--se-primary) !important; color: #ffffff !important; }
 html.dark body.eb-body .eb-progress-track { background: #2e2e2e !important; }
 html.dark body.eb-body .eb-nav-btn { background: var(--se-surface-subtle) !important; border-color: var(--se-border-strong) !important; color: var(--se-ink-secondary) !important; }
-html.dark body.eb-body .eb-nav-btn.is-answered { background: #16a34a !important; border-color: #16a34a !important; color: #ffffff !important; }
+html.dark body.eb-body .eb-nav-btn.is-answered { background: #15803d !important; border-color: #15803d !important; color: #ffffff !important; }
 html.dark body.eb-body .eb-nav-btn.is-current { border-color: var(--se-primary-text) !important; color: var(--se-ink) !important; }
 html.dark body.eb-body .eb-modal,
 html.dark body.eb-body .eb-modal-card,

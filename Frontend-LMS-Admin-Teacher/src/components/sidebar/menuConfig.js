@@ -107,83 +107,78 @@ export const MENU_GROUPS = [
   },
 ];
 
+const ACTION_HASH_SET = new Set([
+  'create-course',
+  'add-user',
+  'submit-material',
+  'new-thread',
+  'send-notification',
+  'create-reviewer',
+  'recommend-student',
+]);
+
+function matchesRoutePrefix(path, pathname) {
+  if (!path) return false;
+  if (path === '/') return pathname === '/';
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+function hasMoreSpecificSibling(targetPath, allSiblings, pathname) {
+  return allSiblings.some((sibling) => {
+    const [sibPathAndSearch] = sibling.to.split('#');
+    const [sibPath] = sibPathAndSearch.split('?');
+    return sibPath && sibPath !== targetPath && sibPath.length > targetPath.length && matchesRoutePrefix(sibPath, pathname);
+  });
+}
+
+function hasMatchingQuerySibling(allSiblings, currentParams) {
+  return allSiblings.some((sibling) => {
+    const [sibPathAndSearch] = sibling.to.split('#');
+    const [, sibSearch = ''] = sibPathAndSearch.split('?');
+    if (!sibSearch) return false;
+    const sibParams = new URLSearchParams(sibSearch);
+    return Array.from(sibParams.entries()).every(([k, v]) => currentParams.get(k) === v);
+  });
+}
+
 // Matches a submenu link against the current route while avoiding double-highlighting less specific siblings
 // and keeping action-hash links (e.g. #create-user) isolated from default list views.
 export function isSubmenuMatch(targetTo, location, allSiblings = []) {
   const [pathAndSearch, targetHash = ''] = targetTo.split('#');
   const [targetPath, targetSearch = ''] = pathAndSearch.split('?');
-
-  const pathMatches =
-    targetPath === '/'
-      ? location.pathname === '/'
-      : location.pathname === targetPath || location.pathname.startsWith(`${targetPath}/`);
-  if (!pathMatches) return false;
-
-  const hasMoreSpecificSiblingPath = allSiblings.some((sibling) => {
-    const [sibPathAndSearch] = sibling.to.split('#');
-    const [sibPath] = sibPathAndSearch.split('?');
-    if (!sibPath || sibPath === targetPath || sibPath.length <= targetPath.length) return false;
-    return location.pathname === sibPath || location.pathname.startsWith(`${sibPath}/`);
-  });
-  if (hasMoreSpecificSiblingPath) return false;
+  if (!matchesRoutePrefix(targetPath, location.pathname)) return false;
+  if (hasMoreSpecificSibling(targetPath, allSiblings, location.pathname)) return false;
 
   const currentParams = new URLSearchParams(location.search);
   const currentHash = (location.hash || '').replace(/^#/, '');
 
   if (targetSearch) {
     const targetParams = new URLSearchParams(targetSearch);
-    for (const [key, value] of targetParams.entries()) {
-      if (currentParams.get(key) !== value) return false;
-    }
-    if (targetHash && currentHash && targetHash !== currentHash) return false;
-    return true;
+    const paramsMatch = Array.from(targetParams.entries()).every(([key, value]) => currentParams.get(key) === value);
+    if (!paramsMatch) return false;
+    return !(targetHash && currentHash && targetHash !== currentHash);
   }
 
-  if (location.search && !targetSearch) {
-    const hasMatchingSiblingWithQuery = allSiblings.some((sibling) => {
-      const [sibPathAndSearch] = sibling.to.split('#');
-      const [, sibSearch = ''] = sibPathAndSearch.split('?');
-      if (!sibSearch) return false;
-      const sibParams = new URLSearchParams(sibSearch);
-      for (const [k, v] of sibParams.entries()) {
-        if (currentParams.get(k) !== v) return false;
-      }
-      return true;
-    });
-    if (hasMatchingSiblingWithQuery) return false;
-  }
-
-  const isActionItem = [
-    'create-course',
-    'add-user',
-    'submit-material',
-    'new-thread',
-    'send-notification',
-    'create-reviewer',
-    'recommend-student',
-  ].includes(targetHash);
-
-  if (isActionItem) return currentHash === targetHash;
-
+  if (location.search && hasMatchingQuerySibling(allSiblings, currentParams)) return false;
+  if (ACTION_HASH_SET.has(targetHash)) return currentHash === targetHash;
   if (currentHash && allSiblings.some((s) => s.to.endsWith(`#${currentHash}`))) {
     return targetHash === currentHash;
   }
-
   return !location.search;
 }
 
 export function isParentRouteActive(item, location) {
   const base = item.baseTo || item.to;
-  const baseActive = base
-    ? base === '/'
-      ? location.pathname === '/'
-      : location.pathname === base || location.pathname.startsWith(`${base}/`)
-    : false;
-  if (baseActive) return true;
+  if (matchesRoutePrefix(base, location.pathname)) return true;
   if (Array.isArray(item.children) && item.children.length > 0) {
     return item.children.some((child) => isSubmenuMatch(child.to, location, item.children));
   }
   return false;
+}
+
+export function isMenuLinkActive(link, location) {
+  if (!link.children?.length) return matchesRoutePrefix(link.to, location.pathname);
+  return isParentRouteActive(link, location);
 }
 
 export function getChildBadge(linkId, childTo, badges) {

@@ -112,7 +112,7 @@ PHP
         $this->assertTrue($ready);
 
         $pdo = db();
-        $ctrl = new DX_LMS_M_Auth();
+        $ctrl = new DxLmsMAuth();
 
         // 1. email_otp enabled -> sets pending_2fa and redirects to /auth/2fa
         $pdo->exec('UPDATE student_accounts SET email = \'dina.student@denso.co.id\', two_factor_enabled = 1, two_factor_method = \'email_otp\', two_factor_locked_until = NULL WHERE student_id = 1');

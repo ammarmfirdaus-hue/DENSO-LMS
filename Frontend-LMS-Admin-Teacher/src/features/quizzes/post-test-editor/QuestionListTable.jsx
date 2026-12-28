@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { ArrowDown, ArrowUp, Edit3, FileText, ListChecks, Trash2, Upload } from 'lucide-react';
 import ProgressiveImage from '../../../components/ProgressiveImage';
 
@@ -46,9 +47,10 @@ export default function QuestionListTable({
             const meta = TYPE_META[qType] || TYPE_META.pg;
             const Icon = meta.Icon;
             const imgUrl = resolveQuizImageUrl(q.imagePath ?? q.image_path);
-            const correctLetter = String.fromCharCode(65 + Number(q.correctOption ?? q.correct_option ?? 0));
-            return (
-              <tr key={qIdx} className="align-middle transition-colors hover:bg-surface-low/60 dark:hover:bg-[#242424]/40">
+            const correctLetter = String.fromCodePoint(65 + Number(q.correctOption ?? q.correct_option ?? 0));
+            return { q, qIdx, qType, meta, Icon, imgUrl, correctLetter, rowKey: q.questionId || q.question_id || q.id || `question-row-${qIdx + 1}` };
+          }).map(({ q, qIdx, qType, meta, Icon, imgUrl, correctLetter, rowKey }) => (
+              <tr key={rowKey} className="align-middle transition-colors hover:bg-surface-low/60 dark:hover:bg-[#242424]/40">
                 <td className="px-3.5 py-3.5 text-center">
                   <span className="inline-grid size-7 place-items-center rounded-lg bg-primary/10 font-mono text-xs font-bold text-primary">{qIdx + 1}</span>
                 </td>
@@ -99,11 +101,20 @@ export default function QuestionListTable({
                   </div>
                 </td>
               </tr>
-            );
-          })}
+            ))}
         </tbody>
       </table>
     </div>
   );
 }
+
+QuestionListTable.propTypes = {
+  questions: PropTypes.array.isRequired,
+  modeLabel: PropTypes.string.isRequired,
+  disabled: PropTypes.bool,
+  resolveQuizImageUrl: PropTypes.func.isRequired,
+  onMoveQuestion: PropTypes.func.isRequired,
+  onEditQuestion: PropTypes.func.isRequired,
+  onRemoveQuestion: PropTypes.func.isRequired,
+};
 

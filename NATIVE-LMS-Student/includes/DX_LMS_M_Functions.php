@@ -6,15 +6,15 @@
 function getGreeting(): string
 {
     $hour = (int) date('H');
+    $greeting = 'Selamat malam';
     if ($hour >= 5 && $hour < 12) {
-        return 'Selamat pagi';
+        $greeting = 'Selamat pagi';
     } elseif ($hour >= 12 && $hour < 15) {
-        return 'Selamat siang';
+        $greeting = 'Selamat siang';
     } elseif ($hour >= 15 && $hour < 18) {
-        return 'Selamat sore';
-    } else {
-        return 'Selamat malam';
+        $greeting = 'Selamat sore';
     }
+    return $greeting;
 }
 
 // Formats a datetime string as a relative Indonesian time label.
@@ -23,25 +23,15 @@ function timeAgo(string $datetime): string
     $now = new DateTime();
     $past = new DateTime($datetime);
     $diff = $now->diff($past);
-    if ($diff->y > 0) {
-        return $diff->y . ' tahun yang lalu';
-    }
-    if ($diff->m > 0) {
-        return $diff->m . ' bulan yang lalu';
-    }
-    if ($diff->d > 0) {
-        if ($diff->d === 1) {
-            return 'Kemarin';
-        }
-        return $diff->d . ' hari yang lalu';
-    }
-    if ($diff->h > 0) {
-        return $diff->h . ' jam yang lalu';
-    }
-    if ($diff->i > 0) {
-        return $diff->i . ' menit yang lalu';
-    }
-    return 'Baru saja';
+    return match (true) {
+        $diff->y > 0 => $diff->y . ' tahun yang lalu',
+        $diff->m > 0 => $diff->m . ' bulan yang lalu',
+        $diff->d === 1 => 'Kemarin',
+        $diff->d > 1 => $diff->d . ' hari yang lalu',
+        $diff->h > 0 => $diff->h . ' jam yang lalu',
+        $diff->i > 0 => $diff->i . ' menit yang lalu',
+        default => 'Baru saja',
+    };
 }
 
 // Formats a date string using Indonesian month names.
@@ -144,16 +134,55 @@ function renderStatusBadge(string $status, ?string $label = null, bool $dot = fa
     return '<span class="' . e($classes) . '">' . $dotHtml . '<span>' . e($text) . '</span></span>';
 }
 
+// Generates the camelCase render function name for a template file.
+function dlsTemplateRenderFunctionName(string $prefix, string $name): string
+{
+    $camel = str_replace(' ', '', ucwords(str_replace(['_', '-'], ' ', strtolower($name))));
+    return $prefix . $camel;
+}
+
+// Loads a template via require_once and invokes its render function with extracted vars.
+function dlsRenderTemplate(string $file, string $renderFn, array $vars = []): void
+{
+    unset($vars['dlsVars']);
+    require_once $file;
+    if (function_exists($renderFn)) {
+        $renderFn($vars);
+    }
+}
+
+// Renders a shared component from includes/components/ via require_once.
+function dlsRenderComponent(string $name, array $vars = []): void
+{
+    $file = APP_ROOT . '/includes/components/' . $name . '.php';
+    dlsRenderTemplate($file, dlsTemplateRenderFunctionName('dlsRenderComponent', $name), $vars);
+}
+
+// Renders a view partial under Views/ via require_once.
+function dlsRenderPartial(string $relativePath, array $vars = []): void
+{
+    $base = pathinfo($relativePath, PATHINFO_FILENAME);
+    $file = APP_ROOT . '/Views/' . ltrim($relativePath, '/') . '.php';
+    dlsRenderTemplate($file, dlsTemplateRenderFunctionName('dlsRenderPartial', $base), $vars);
+}
+
+// Renders a full view file by path and view identifier via require_once.
+function dlsRenderViewFile(string $file, string $viewName, array $vars = []): void
+{
+    dlsRenderTemplate($file, dlsTemplateRenderFunctionName('dlsRenderView', $viewName), $vars);
+}
+
 // Renders the standard error page (401, 403, 404, 419, 429, 500, 503).
 function renderStudentErrorPage(int $statusCode = 404, string $title = '', string $message = ''): void
 {
     http_response_code($statusCode);
-    $error_code = $statusCode;
-    $error_title = $title;
-    $error_message = $message;
     $viewFile = APP_ROOT . '/Views/Errors/DX_LMS_M_Error_Page.php';
     if (file_exists($viewFile)) {
-        include $viewFile;
+        dlsRenderViewFile($viewFile, 'DX_LMS_M_Error_Page', [
+            'error_code' => $statusCode,
+            'error_title' => $title,
+            'error_message' => $message,
+        ]);
     } else {
         echo htmlspecialchars((string) $statusCode, ENT_QUOTES, 'UTF-8') . ' — Terjadi Kesalahan';
     }

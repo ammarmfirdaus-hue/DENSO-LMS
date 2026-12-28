@@ -110,7 +110,7 @@ test('DX_LMS_M_Form_Persist covers scopes and edge cases', async () => {
   form.dispatchEvent(new Event('submit', { bubbles: true }));
   window.DLS_FORM_PERSIST.clearElement(dyn);
   window.DLS_FORM_PERSIST.clearScope('custom:scoped');
-  expect(Object.keys(localStorage).filter((k) => k.includes('custom:scoped')).length).toBe(0);
+  expect(Object.keys(localStorage).filter((k) => k.includes('custom:scoped'))).toHaveLength(0);
 });
 
 // Verifies mobile table scroll nudge triggers via IntersectionObserver/rAF and cancels on touch or resize.

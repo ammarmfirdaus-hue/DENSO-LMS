@@ -29,7 +29,7 @@ const BACKUP_DATASETS = Object.freeze({
 
 // Quotes an allowlisted SQL Server identifier, rejecting anything outside [A-Za-z_][A-Za-z0-9_]*.
 function quoteBackupIdentifier(value) {
-  if (typeof value !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) {
+  if (typeof value !== 'string' || !/^[A-Za-z_]\w*$/.test(value)) {
     throw new Error('Identifier backup tidak valid.');
   }
   return `[${value}]`;

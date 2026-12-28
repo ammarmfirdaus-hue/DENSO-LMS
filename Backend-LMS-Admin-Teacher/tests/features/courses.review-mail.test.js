@@ -64,6 +64,50 @@ async function withRouter(mountPath, router, tokenPayload, fn) {
   }
 }
 
+const REVIEW_COURSE_TITLE = 'Course Baru';
+
+function resolveSessionAndMaterialSql(s, reviewStatus) {
+  if (s.includes('SELECT 1 AS allowed FROM dbo.courses')) return { recordset: [{ allowed: 1 }] };
+  if (s.includes('SELECT review_status FROM dbo.courses')) return { recordset: [{ review_status: reviewStatus }] };
+  if (s.includes('FROM dbo.course_sessions s JOIN dbo.courses c')) return { recordset: [{ course_id: 22, review_status: reviewStatus }] };
+  if (s.includes('FROM dbo.course_materials m JOIN dbo.course_sessions')) return { recordset: [{ material_id: 50, file_path: null, original_file_name: null, course_id: 22, review_status: reviewStatus }] };
+  if (s.includes('SELECT course_id, title FROM dbo.course_sessions')) return { recordset: [{ course_id: 22, title: 'Sesi 1' }] };
+  if (s.includes('FROM dbo.course_sessions') && !s.includes('COUNT')) {
+    return { recordset: [{ session_id: 1, course_id: 22, title: 'Pretest', session_category: 'pretest', status: 'active' }, { session_id: 2, course_id: 22, title: 'Modul', session_category: 'modul', status: 'active' }] };
+  }
+  if (s.includes('FROM dbo.course_materials')) return { recordset: [{ material_id: 50, session_id: 2, title: 'Teks', file_path: null }] };
+  if (s.includes('INSERT INTO dbo.course_materials')) return { recordset: [{ material_id: 55, session_id: 2, title: 'Materi PDF', material_type: 'pdf', min_read_minutes: 3, sort_order: 1 }] };
+  return null;
+}
+
+function resolveCourseReviewQuery(s, state) {
+  const simpleRules = [
+    ['session_version', () => [{ employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 }]],
+    ["role='teacher' AND status='active'", () => (state.trainerValid ? [{ valid: 1 }] : [])],
+    ["role='reviewer'", () => (s.includes("status='active'") ? [{ employee_npk: '200001', fullname: 'Rev Satu', email: 'rev@denso.co.id' }] : null)],
+    ['INSERT INTO dbo.courses', () => {
+      if (state.dupInsert) { const e = new Error('dup'); e.number = 2627; throw e; }
+      return [{ course_id: 22, course_code: 'DX-NEW-22', title: REVIEW_COURSE_TITLE, category: 'Wajib', target_division: 'Produksi', enrollment_scope: 'specific', review_status: state.reviewStatus, thumbnail_path: null }];
+    }],
+    ['SELECT ISNULL(MAX(sort_order)', () => [{ next_order: 1 }]],
+    ['SELECT @@ROWCOUNT AS affected', () => [{ affected: 1 }]],
+    ['INSERT INTO dbo.course_review_links', () => [{ link_id: 9 }]]
+  ];
+  for (const [needle, build] of simpleRules) {
+    if (s.includes(needle)) {
+      const rows = build();
+      if (rows !== null) return { recordset: rows };
+    }
+  }
+  if (s.includes('UPDATE dbo.courses') && s.includes('OUTPUT INSERTED')) {
+    return { recordset: [{ course_id: 22, course_code: 'DX-NEW-22', review_status: state.reviewStatus }] };
+  }
+  const smRes = resolveSessionAndMaterialSql(s, state.reviewStatus);
+  if (smRes) return smRes;
+  if (s.includes('FROM dbo.courses')) return { recordset: [{ course_id: 22, course_code: 'DX-NEW-22', title: REVIEW_COURSE_TITLE, status: 'active', review_status: state.reviewStatus, thumbnail_path: null, created_by: '100001' }] };
+  return { recordset: [{ cnt: 1, total: 1 }] };
+}
+
 // Verifies courses sessions-materials, mutations, and edge cases.
 test('courses sessions-materials, mutations, and edge cases', async () => {
   const origReq = pool.request;
@@ -81,34 +125,7 @@ test('courses sessions-materials, mutations, and edge cases', async () => {
   const mockReqFn = () => ({
     input() { return this; },
     async query(q) {
-      const s = String(q);
-      if (s.includes('session_version')) return { recordset: [{ employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 }] };
-      if (dupInsert && s.includes('INSERT INTO dbo.courses')) { const e = new Error('dup'); e.number = 2627; throw e; }
-      if (s.includes("role='teacher' AND status='active'")) return { recordset: trainerValid ? [{ valid: 1 }] : [] };
-      if (s.includes("role='reviewer'") && s.includes('status=\'active\'')) {
-        return { recordset: [{ employee_npk: '200001', fullname: 'Rev Satu', email: 'rev@denso.co.id' }] };
-      }
-      if (s.includes('INSERT INTO dbo.courses')) {
-        return { recordset: [{ course_id: 22, course_code: 'DX-NEW-22', title: 'Course Baru', category: 'Wajib', target_division: 'Produksi', enrollment_scope: 'specific', review_status: reviewStatus, thumbnail_path: null }] };
-      }
-      if (s.includes('UPDATE dbo.courses') && s.includes('OUTPUT INSERTED')) {
-        return { recordset: [{ course_id: 22, course_code: 'DX-NEW-22', review_status: reviewStatus }] };
-      }
-      if (s.includes('SELECT 1 AS allowed FROM dbo.courses')) return { recordset: [{ allowed: 1 }] };
-      if (s.includes('SELECT review_status FROM dbo.courses')) return { recordset: [{ review_status: reviewStatus }] };
-      if (s.includes('FROM dbo.course_sessions s JOIN dbo.courses c')) return { recordset: [{ course_id: 22, review_status: reviewStatus }] };
-      if (s.includes('FROM dbo.course_materials m JOIN dbo.course_sessions')) return { recordset: [{ material_id: 50, file_path: null, original_file_name: null, course_id: 22, review_status: reviewStatus }] };
-      if (s.includes('SELECT course_id, title FROM dbo.course_sessions')) return { recordset: [{ course_id: 22, title: 'Sesi 1' }] };
-      if (s.includes('FROM dbo.course_sessions') && !s.includes('COUNT')) {
-        return { recordset: [{ session_id: 1, course_id: 22, title: 'Pretest', session_category: 'pretest', status: 'active' }, { session_id: 2, course_id: 22, title: 'Modul', session_category: 'modul', status: 'active' }] };
-      }
-      if (s.includes('FROM dbo.course_materials')) return { recordset: [{ material_id: 50, session_id: 2, title: 'Teks', file_path: null }] };
-      if (s.includes('INSERT INTO dbo.course_materials')) return { recordset: [{ material_id: 55, session_id: 2, title: 'Materi PDF', material_type: 'pdf', min_read_minutes: 3, sort_order: 1 }] };
-      if (s.includes('FROM dbo.courses')) return { recordset: [{ course_id: 22, course_code: 'DX-NEW-22', title: 'Course Baru', status: 'active', review_status: reviewStatus, thumbnail_path: null, created_by: '100001' }] };
-      if (s.includes('SELECT ISNULL(MAX(sort_order)')) return { recordset: [{ next_order: 1 }] };
-      if (s.includes('SELECT @@ROWCOUNT AS affected')) return { recordset: [{ affected: 1 }] };
-      if (s.includes('INSERT INTO dbo.course_review_links')) return { recordset: [{ link_id: 9 }] };
-      return { recordset: [{ cnt: 1, total: 1 }] };
+      return resolveCourseReviewQuery(String(q), { reviewStatus, trainerValid, dupInsert });
     }
   });
   pool.request = mockReqFn;

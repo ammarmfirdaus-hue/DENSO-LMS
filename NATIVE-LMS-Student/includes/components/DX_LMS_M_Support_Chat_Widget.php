@@ -2,30 +2,25 @@
 
 /**
  * Floating Student <-> Admin Realtime Support Chat Widget (Rumahweb-inspired solid UI).
- * Included globally via DX_LMS_M_Student_Bottom_Nav.php.
+ * Rendered via dlsRenderComponent('DX_LMS_M_Support_Chat_Widget', ...).
 
  * @var string $base_path
  */
-$dlsStudentName = trim((string)($_SESSION['user']['full_name'] ?? $_SESSION['user']['name'] ?? 'Student'));
-if ($dlsStudentName === '') {
-    $dlsStudentName = 'Student';
-}
-$dlsChatApiBase = defined('SSO_API_URL') ? rtrim((string)SSO_API_URL, '/') : '';
-$dlsAssetPrefix = isset($base_path) ? (string)$base_path : '';
-$dlsLogoLight = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo.png';
-$dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
-?>
-<div id="dlsSupportChatRoot" class="dls-chat-root" data-api-base="<?= htmlspecialchars($dlsChatApiBase, ENT_QUOTES, 'UTF-8') ?>" data-student-name="<?= htmlspecialchars($dlsStudentName, ENT_QUOTES, 'UTF-8') ?>">
-  <!-- Chat Modal -->
-  <section
+
+// Renders the floating chat dialog header, message list container, and composer form.
+function dlsRenderSupportChatDialog(string $dlsStudentName, string $dlsLogoDark, string $dlsLogoLight): void
+{
+    $guideOnClick = "if(typeof window.startStudentUserGuide==='function'){"
+        . "var m=document.getElementById('dlsSupportMinimizeBtn');if(m)m.click();"
+        . 'setTimeout(function(){window.startStudentUserGuide(0,false);},280);}';
+    ?>
+  <dialog
     id="dlsSupportChatBox"
     class="dls-chat-window"
-    role="dialog"
     aria-label="Live Chat Admin DENSO LMS"
     aria-hidden="true"
     style="display: none;"
   >
-    <!-- Solid Header -->
     <header class="dls-chat-header">
       <div class="dls-chat-header-left">
         <div class="dls-chat-avatar" aria-hidden="true">
@@ -33,7 +28,8 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
             src="<?= htmlspecialchars($dlsLogoDark, ENT_QUOTES, 'UTF-8') ?>"
             alt="Logo DENSO"
             class="dls-chat-avatar-img"
-            onerror="this.onerror=null;this.src='<?= htmlspecialchars($dlsLogoLight, ENT_QUOTES, 'UTF-8') ?>';"
+            data-img-fallback="swap-src"
+            data-fallback-src="<?= htmlspecialchars($dlsLogoLight, ENT_QUOTES, 'UTF-8') ?>"
           />
           <span id="dlsSupportAvatarDot" class="dls-chat-avatar-dot" title="Status Admin"></span>
         </div>
@@ -47,7 +43,7 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
           type="button"
           id="dlsChatGuideBtn"
           class="dls-chat-icon-btn"
-          onclick="if(typeof window.startStudentUserGuide==='function'){var m=document.getElementById('dlsSupportMinimizeBtn');if(m)m.click();setTimeout(function(){window.startStudentUserGuide(0,false);},280);}"
+          onclick="<?= htmlspecialchars($guideOnClick, ENT_QUOTES, 'UTF-8') ?>"
           title="Panduan Interaktif Halaman"
           aria-label="Panduan Interaktif Halaman"
         >
@@ -74,12 +70,9 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
       </div>
     </header>
 
-    <!-- Connection / Error Banner -->
-    <div id="dlsSupportNotice" class="dls-chat-notice" style="display: none;" role="status"></div>
+    <output id="dlsSupportNotice" class="dls-chat-notice block" style="display: none;"></output>
 
-    <!-- Scrollable Body -->
     <div id="dlsSupportMessages" class="dls-chat-body">
-      <!-- Rumahweb-style Welcome Card -->
       <div class="dls-chat-welcome">
         <div class="dls-chat-welcome-head">
           <span class="material-symbols-outlined">waving_hand</span>
@@ -104,11 +97,9 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
         </div>
       </div>
 
-      <!-- Dynamic Messages Container -->
       <div id="dlsSupportMessageList" class="dls-chat-msg-list"></div>
     </div>
 
-    <!-- Composer Footer -->
     <form id="dlsSupportForm" data-persist-scope="student_support_chat" class="dls-chat-footer" autocomplete="off">
       <div class="dls-chat-input-wrap">
         <input
@@ -133,9 +124,30 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
         <span>Tekan Enter untuk kirim</span>
       </div>
     </form>
-  </section>
+  </dialog>
+    <?php
+}
 
-  <!-- Floating Launcher Bubble -->
+// Renders the live support chat widget wrapper, launcher button, and scripts.
+function dlsRenderComponentDxLmsMSupportChatWidget(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $dlsStudentName = trim((string) ($_SESSION['user']['full_name'] ?? $_SESSION['user']['name'] ?? 'Student'));
+    if ($dlsStudentName === '') {
+        $dlsStudentName = 'Student';
+    }
+    $dlsChatApiBase = defined('SSO_API_URL') ? rtrim((string) SSO_API_URL, '/') : '';
+    $dlsAssetPrefix = isset($base_path) ? (string) $base_path : '';
+    $dlsLogoLight = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo.png';
+    $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
+    $chatHelpersVer = (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Support_Chat_Helpers.js');
+    $chatWidgetVer = (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Support_Chat_Widget.js');
+    $chatHelpersSrc = $dlsAssetPrefix . 'assets/js/DX_LMS_M_Support_Chat_Helpers.js?v=' . $chatHelpersVer;
+    $chatWidgetSrc = $dlsAssetPrefix . 'assets/js/DX_LMS_M_Support_Chat_Widget.js?v=' . $chatWidgetVer;
+    ?>
+<div id="dlsSupportChatRoot" class="dls-chat-root" data-api-base="<?= htmlspecialchars($dlsChatApiBase, ENT_QUOTES, 'UTF-8') ?>" data-student-name="<?= htmlspecialchars($dlsStudentName, ENT_QUOTES, 'UTF-8') ?>">
+    <?php dlsRenderSupportChatDialog($dlsStudentName, $dlsLogoDark, $dlsLogoLight); ?>
+
   <button
     id="dlsSupportToggleBtn"
     type="button"
@@ -151,5 +163,7 @@ $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
   </button>
 </div>
 
-<script src="<?= htmlspecialchars($dlsAssetPrefix . 'assets/js/DX_LMS_M_Support_Chat_Helpers.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Support_Chat_Helpers.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
-<script src="<?= htmlspecialchars($dlsAssetPrefix . 'assets/js/DX_LMS_M_Support_Chat_Widget.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Support_Chat_Widget.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($chatHelpersSrc, ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($chatWidgetSrc, ENT_QUOTES, 'UTF-8') ?>" defer></script>
+    <?php
+}

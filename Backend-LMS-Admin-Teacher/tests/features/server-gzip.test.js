@@ -71,7 +71,7 @@ describe('server gzip compression and health endpoint', () => {
 
       expect(gzipData.headers['content-encoding']).toBe('gzip');
       const decoded = JSON.parse(zlib.gunzipSync(gzipData.raw).toString('utf8'));
-      expect(decoded.payload.length).toBe(1600);
+      expect(decoded.payload).toHaveLength(1600);
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

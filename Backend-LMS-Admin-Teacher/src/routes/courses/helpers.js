@@ -97,10 +97,11 @@ function resolveStoredThumbnailPath(publicPath) {
 async function saveCourseTargetStudents(courseId, studentNpks, addedBy) {
   await pool.request().input('cid', sql.BigInt, courseId).query('DELETE FROM dbo.course_target_students WHERE course_id=@cid');
   const clean = Array.from(new Set((studentNpks || []).map(v => String(v || '').trim()).filter(Boolean)));
-  for (const sNpk of clean) {
-    await pool.request().input('cid', sql.BigInt, courseId).input('snpk', sql.VarChar(50), sNpk).input('by', sql.VarChar(50), addedBy)
-      .query('INSERT INTO dbo.course_target_students(course_id, student_npk, added_by) VALUES(@cid, @snpk, @by)');
-  }
+  await Promise.all(clean.map((sNpk) => pool.request()
+    .input('cid', sql.BigInt, courseId)
+    .input('snpk', sql.VarChar(50), sNpk)
+    .input('by', sql.VarChar(50), addedBy)
+    .query('INSERT INTO dbo.course_target_students(course_id, student_npk, added_by) VALUES(@cid, @snpk, @by)')));
   return clean;
 }
 
@@ -130,7 +131,7 @@ async function isCoursePublished(courseId) {
 
 // Reverts an approved/pending course back to 'draft' when a teacher modifies its content, requiring re-review.
 async function resetCourseReviewForTeacherEdit(courseId, user, reason = 'Perubahan konten oleh Teacher') {
-  if (!user || user.role !== 'teacher') return false;
+  if (user?.role !== 'teacher') return false;
   const res = await pool.request()
     .input('id', sql.BigInt, courseId)
     .input('by', sql.VarChar(50), user.sub)
@@ -186,36 +187,7 @@ async function getActiveLearnersForCourse(courseCode) {
   }
 }
 
-// Verifies a course has an active teacher, active pretest with questions, module material, post test,
-// and that every non-inactive evaluation totals exactly 100 points.
-async function validateCourseContentCompleteness(courseId, courseCode) {
-  const courseMetaRes = await pool.request().input('id', sql.BigInt, courseId).query(`
-    SELECT c.assigned_trainer_npk, trainer.status AS trainer_status, trainer.role AS trainer_role
-    FROM dbo.courses c
-    LEFT JOIN dbo.employee_accounts trainer ON trainer.employee_npk = c.assigned_trainer_npk
-    WHERE c.course_id = @id
-  `);
-  const metaRow = courseMetaRes.recordset?.[0] || {};
-  const hasTeacher = Boolean(
-    metaRow.assigned_trainer_npk &&
-    String(metaRow.assigned_trainer_npk).trim() !== '' &&
-    metaRow.trainer_status === 'active'
-  );
-
-  const sessRes = await pool.request().input('id', sql.BigInt, courseId).query(`
-    SELECT s.session_id, LOWER(COALESCE(s.session_category, 'modul')) AS session_category, s.status,
-      (SELECT COUNT(*) FROM dbo.course_materials m WHERE m.session_id = s.session_id) AS material_count
-    FROM dbo.course_sessions s
-    WHERE s.course_id = @id AND s.status = 'active'
-  `);
-  const activeSessions = sessRes.recordset || [];
-  const pretestSessionIds = activeSessions
-    .filter(s => s.session_category === 'pretest')
-    .map(s => Number(s.session_id));
-  const hasModuleMaterial = activeSessions.some(
-    s => s.session_category === 'modul' && Number(s.material_count || 0) > 0
-  );
-
+async function inspectCourseQuizReadiness(courseCode, pretestSessionIds) {
   let hasPretestQuestions = false;
   let hasPostTestQuestions = false;
   const invalidScoreQuizzes = [];
@@ -231,8 +203,7 @@ async function validateCourseContentCompleteness(courseId, courseCode) {
     `, [courseCode]);
 
     for (const qz of quizRows) {
-      const qCount = Number(qz.question_count || 0);
-      if (qCount < 1) continue;
+      if (Number(qz.question_count || 0) < 1) continue;
       const totalPts = Number(Number(qz.total_points || 0).toFixed(2));
       if (Math.abs(totalPts - 100) > 0.01) {
         invalidScoreQuizzes.push(`"${qz.title || 'Evaluasi'}" (total skor ${totalPts}, harus tepat 100)`);
@@ -243,16 +214,42 @@ async function validateCourseContentCompleteness(courseId, courseCode) {
         hasPretestQuestions = true;
       }
     }
-  } catch {}
+  } catch (quizErr) {
+    console.warn('Quiz readiness lookup skipped:', quizErr?.message || quizErr);
+  }
+  return { hasPretestQuestions, hasPostTestQuestions, invalidScoreQuizzes };
+}
+
+// Verifies a course has an active teacher, active pretest with questions, module material, post test,
+// and that every non-inactive evaluation totals exactly 100 points.
+async function validateCourseContentCompleteness(courseId, courseCode) {
+  const courseMetaRes = await pool.request().input('id', sql.BigInt, courseId).query(`
+    SELECT c.assigned_trainer_npk, trainer.status AS trainer_status, trainer.role AS trainer_role
+    FROM dbo.courses c
+    LEFT JOIN dbo.employee_accounts trainer ON trainer.employee_npk = c.assigned_trainer_npk
+    WHERE c.course_id = @id
+  `);
+  const metaRow = courseMetaRes.recordset?.[0] || {};
+  const hasTeacher = Boolean(String(metaRow.assigned_trainer_npk || '').trim()) && metaRow.trainer_status === 'active';
+
+  const sessRes = await pool.request().input('id', sql.BigInt, courseId).query(`
+    SELECT s.session_id, LOWER(COALESCE(s.session_category, 'modul')) AS session_category, s.status,
+      (SELECT COUNT(*) FROM dbo.course_materials m WHERE m.session_id = s.session_id) AS material_count
+    FROM dbo.course_sessions s
+    WHERE s.course_id = @id AND s.status = 'active'
+  `);
+  const activeSessions = sessRes.recordset || [];
+  const pretestSessionIds = activeSessions.filter(s => s.session_category === 'pretest').map(s => Number(s.session_id));
+  const hasModuleMaterial = activeSessions.some(s => s.session_category === 'modul' && Number(s.material_count || 0) > 0);
+
+  const { hasPretestQuestions, hasPostTestQuestions, invalidScoreQuizzes } = await inspectCourseQuizReadiness(courseCode, pretestSessionIds);
 
   const missing = [];
   if (!hasTeacher) missing.push('Teacher Penanggung Jawab (pilih Teacher aktif pengampu course)');
   if (!hasPretestQuestions) missing.push('Pretest (minimal 1 sesi Pretest berstatus Aktif beserta minimal 1 soal)');
   if (!hasModuleMaterial) missing.push('Modul / Materi (minimal 1 sesi Modul berstatus Aktif beserta minimal 1 konten materi)');
   if (!hasPostTestQuestions) missing.push('Post Test (minimal 1 soal Post Test)');
-  if (invalidScoreQuizzes.length > 0) {
-    missing.push(`Total skor soal wajib tepat 100 pada: ${invalidScoreQuizzes.join(', ')}`);
-  }
+  if (invalidScoreQuizzes.length > 0) missing.push(`Total skor soal wajib tepat 100 pada: ${invalidScoreQuizzes.join(', ')}`);
 
   return {
     ok: missing.length === 0,

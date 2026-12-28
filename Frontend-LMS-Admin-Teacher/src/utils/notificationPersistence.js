@@ -36,6 +36,35 @@ function isValidNotification(item) {
   return Boolean(item.title || item.message);
 }
 
+function isModalEntryExpiredOrDismissed(entry, dismissedSet, now) {
+  if (!entry || !isValidNotification(entry.notification)) return true;
+  const idStr = String(entry.notification.notification_id);
+  if (dismissedSet.has(idStr)) return true;
+  return Boolean(entry.expiresAt && Number(entry.expiresAt) <= now);
+}
+
+function sanitizeModalQueue(rawQueue, dismissedSet, seenQueueIds) {
+  const modalQueue = [];
+  for (const item of rawQueue) {
+    if (!isValidNotification(item)) continue;
+    const idStr = String(item.notification_id);
+    if (dismissedSet.has(idStr) || seenQueueIds.has(idStr)) continue;
+    seenQueueIds.add(idStr);
+    modalQueue.push(item);
+    if (modalQueue.length >= MAX_QUEUE) break;
+  }
+  return modalQueue;
+}
+
+function resolvePersistedNotifToast(toast, dismissedSet, activeModal, now) {
+  if (!toast || !isValidNotification(toast.notification)) return null;
+  if (toast.expiresAt && Number(toast.expiresAt) <= now) return null;
+  const idStr = String(toast.notification.notification_id);
+  if (dismissedSet.has(idStr)) return null;
+  if (activeModal && String(activeModal.notification.notification_id) === idStr) return null;
+  return toast;
+}
+
 export function loadPersistedNotifState(userScope) {
   const store = getStorage();
   if (!store) return emptyState();
@@ -48,55 +77,25 @@ export function loadPersistedNotifState(userScope) {
 
     const now = Date.now();
     const dismissedSet = new Set(
-      (Array.isArray(parsed.dismissedIds) ? parsed.dismissedIds : []).map((id) => String(id))
+      (Array.isArray(parsed.dismissedIds) ? parsed.dismissedIds : []).map(String)
     );
 
-    const isDismissedOrExpired = (entry) => {
-      if (!entry || !isValidNotification(entry.notification)) return true;
-      const idStr = String(entry.notification.notification_id);
-      if (dismissedSet.has(idStr)) return true;
-      if (entry.expiresAt && Number(entry.expiresAt) <= now) return true;
-      return false;
-    };
-
-    let activeModal = isDismissedOrExpired(parsed.activeModal) ? null : parsed.activeModal;
+    let activeModal = isModalEntryExpiredOrDismissed(parsed.activeModal, dismissedSet, now)
+      ? null
+      : parsed.activeModal;
     const rawQueue = Array.isArray(parsed.modalQueue) ? parsed.modalQueue : [];
     const seenQueueIds = new Set(activeModal ? [String(activeModal.notification.notification_id)] : []);
-    const modalQueue = [];
-
-    for (const item of rawQueue) {
-      if (!isValidNotification(item)) continue;
-      const idStr = String(item.notification_id);
-      if (dismissedSet.has(idStr) || seenQueueIds.has(idStr)) continue;
-      seenQueueIds.add(idStr);
-      modalQueue.push(item);
-      if (modalQueue.length >= MAX_QUEUE) break;
-    }
+    const modalQueue = sanitizeModalQueue(rawQueue, dismissedSet, seenQueueIds);
 
     if (!activeModal && modalQueue.length > 0) {
       const next = modalQueue.shift();
       activeModal = { notification: next, openedAt: now, expiresAt: null };
     }
 
-    let activeNotifToast = parsed.activeNotifToast;
-    if (
-      !activeNotifToast
-      || !isValidNotification(activeNotifToast.notification)
-      || (activeNotifToast.expiresAt && Number(activeNotifToast.expiresAt) <= now)
-      || dismissedSet.has(String(activeNotifToast.notification.notification_id))
-      || (activeModal && String(activeModal.notification.notification_id) === String(activeNotifToast.notification.notification_id))
-    ) {
-      activeNotifToast = null;
-    }
-
-    let activeActivityToast = parsed.activeActivityToast;
-    if (
-      !activeActivityToast
-      || !activeActivityToast.activity
-      || (activeActivityToast.expiresAt && Number(activeActivityToast.expiresAt) <= now)
-    ) {
-      activeActivityToast = null;
-    }
+    const activeNotifToast = resolvePersistedNotifToast(parsed.activeNotifToast, dismissedSet, activeModal, now);
+    const rawActivity = parsed.activeActivityToast;
+    const activityExpired = rawActivity?.expiresAt && Number(rawActivity.expiresAt) <= now;
+    const activeActivityToast = rawActivity?.activity && !activityExpired ? rawActivity : null;
 
     return {
       activeModal,
@@ -177,25 +176,18 @@ export function hasDismissedPopup(userScope, notificationId) {
   return state.dismissedIds.includes(idStr);
 }
 
-/**
- * Enqueues a popup notification if valid, unread, not previously dismissed,
- * and not already active or queued. Never clobbers an open modal or creates duplicates.
- */
-export function enqueuePopupNotification(userScope, notification, durationMs = null) {
-  if (!isValidNotification(notification)) return loadPersistedNotifState(userScope);
+function shouldSkipPopupEnqueue(userScope, state, notification) {
+  if (notification.is_read || hasDismissedPopup(userScope, String(notification.notification_id))) {
+    return true;
+  }
   const idStr = String(notification.notification_id);
-  const state = loadPersistedNotifState(userScope);
-
-  if (notification.is_read || hasDismissedPopup(userScope, idStr)) {
-    return state;
-  }
   if (state.activeModal && String(state.activeModal.notification.notification_id) === idStr) {
-    return state;
+    return true;
   }
-  if (state.modalQueue.some((q) => String(q.notification_id) === idStr)) {
-    return state;
-  }
+  return state.modalQueue.some((q) => String(q.notification_id) === idStr);
+}
 
+function enqueueNotificationIntoModal(state, notification, idStr, durationMs) {
   const now = Date.now();
   const resolvedDuration = Number(durationMs) > 0 ? Number(durationMs) : null;
   if (!state.activeModal) {
@@ -207,39 +199,58 @@ export function enqueuePopupNotification(userScope, notification, durationMs = n
   } else if (state.modalQueue.length < MAX_QUEUE) {
     state.modalQueue.push(notification);
   }
-
-  // Never show a duplicate toast for the exact same notification already open/queued as modal.
   if (state.activeNotifToast && String(state.activeNotifToast.notification.notification_id) === idStr) {
     state.activeNotifToast = null;
   }
+}
 
+/**
+ * Enqueues a popup notification if valid, unread, not previously dismissed,
+ * and not already active or queued. Never clobbers an open modal or creates duplicates.
+ */
+export function enqueuePopupNotification(userScope, notification, durationMs = null) {
+  if (!isValidNotification(notification)) return loadPersistedNotifState(userScope);
+  const idStr = String(notification.notification_id);
+  const state = loadPersistedNotifState(userScope);
+  if (shouldSkipPopupEnqueue(userScope, state, notification)) {
+    return state;
+  }
+
+  enqueueNotificationIntoModal(state, notification, idStr, durationMs);
   savePersistedNotifState(userScope, state);
   return state;
+}
+
+function recordDismissedNotification(state, store, targetId) {
+  if (!state.dismissedIds.includes(targetId)) {
+    state.dismissedIds.push(targetId);
+    if (state.dismissedIds.length > MAX_DISMISSED) {
+      state.dismissedIds = state.dismissedIds.slice(-MAX_DISMISSED);
+    }
+  }
+  try {
+    store?.setItem(`${LEGACY_DISMISS_PREFIX}${targetId}`, '1');
+  } catch {
+    /* ignore */
+  }
+  state.modalQueue = state.modalQueue.filter((q) => String(q.notification_id) !== targetId);
+  if (state.activeNotifToast && String(state.activeNotifToast.notification.notification_id) === targetId) {
+    state.activeNotifToast = null;
+  }
 }
 
 export function dismissPopupNotification(userScope, notificationId, shouldBroadcast = true) {
   const state = loadPersistedNotifState(userScope);
   const store = getStorage();
-  const targetId = notificationId !== undefined && notificationId !== null
-    ? String(notificationId)
-    : (state.activeModal ? String(state.activeModal.notification.notification_id) : null);
+  let targetId = null;
+  if (notificationId !== undefined && notificationId !== null) {
+    targetId = String(notificationId);
+  } else if (state.activeModal) {
+    targetId = String(state.activeModal.notification.notification_id);
+  }
 
   if (targetId) {
-    if (!state.dismissedIds.includes(targetId)) {
-      state.dismissedIds.push(targetId);
-      if (state.dismissedIds.length > MAX_DISMISSED) {
-        state.dismissedIds = state.dismissedIds.slice(-MAX_DISMISSED);
-      }
-    }
-    try {
-      store?.setItem(`${LEGACY_DISMISS_PREFIX}${targetId}`, '1');
-    } catch {
-      /* ignore */
-    }
-    state.modalQueue = state.modalQueue.filter((q) => String(q.notification_id) !== targetId);
-    if (state.activeNotifToast && String(state.activeNotifToast.notification.notification_id) === targetId) {
-      state.activeNotifToast = null;
-    }
+    recordDismissedNotification(state, store, targetId);
   }
 
   if (!targetId || (state.activeModal && String(state.activeModal.notification.notification_id) === targetId)) {

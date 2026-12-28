@@ -3,16 +3,18 @@
     'use strict';
 
     // Wait for deferred SweetAlert2 to load before initializing window.DLS.
+    function isDarkMode() {
+        return document.documentElement.classList.contains('dark') ||
+               document.documentElement.dataset.theme === 'dark';
+    }
+
     function initDLS() {
         if (typeof Swal === 'undefined') {
             setTimeout(initDLS, 50);
             return;
         }
 
-        function isDarkMode() {
-            return document.documentElement.classList.contains('dark') || 
-                   document.documentElement.getAttribute('data-theme') === 'dark';
-        }
+        var POPUP_CLASS = 'dls-swal-popup';
 
         // Initialize DLS modal helpers once SweetAlert2 is available.
         window.DLS = {
@@ -36,7 +38,7 @@
                     background: dark ? '#0f172a' : '#ffffff',
                     color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
-                        popup: 'dls-swal-popup'
+                        popup: POPUP_CLASS
                     }
                 }).then(function(result) {
                     return result.isConfirmed;
@@ -61,7 +63,7 @@
                     background: dark ? '#0f172a' : '#ffffff',
                     color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
-                        popup: 'dls-swal-popup'
+                        popup: POPUP_CLASS
                     }
                 });
             },
@@ -82,7 +84,7 @@
                     background: dark ? '#0f172a' : '#ffffff',
                     color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
-                        popup: 'dls-swal-popup'
+                        popup: POPUP_CLASS
                     }
                 });
             },
@@ -103,7 +105,7 @@
                     background: dark ? '#0f172a' : '#ffffff',
                     color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
-                        popup: 'dls-swal-popup'
+                        popup: POPUP_CLASS
                     }
                 });
             },
@@ -124,7 +126,7 @@
                     background: dark ? '#0f172a' : '#ffffff',
                     color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
-                        popup: 'dls-swal-popup'
+                        popup: POPUP_CLASS
                     }
                 });
             },
@@ -149,12 +151,13 @@
                     background: dark ? '#0f172a' : '#ffffff',
                     color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
-                        popup: 'dls-swal-popup'
+                        popup: POPUP_CLASS
                     },
                     inputValidator: function(value) {
-                        if (!value || !value.trim()) {
+                        if (!value?.trim()) {
                             return 'Kolom ini tidak boleh kosong!';
                         }
+                        return undefined;
                     }
                 }).then(function(result) {
                     if (result.isConfirmed) {
@@ -192,7 +195,7 @@
                     background: dark ? '#0f172a' : '#ffffff',
                     color: dark ? '#f8fafc' : '#1e2329',
                     customClass: {
-                        popup: 'dls-swal-popup'
+                        popup: POPUP_CLASS
                     },
                     didOpen: function() {
                         Swal.showLoading();

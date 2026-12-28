@@ -14,6 +14,40 @@ import NotificationComposeModal from './notifications-page/NotificationComposeMo
 import { useNotificationsState } from './notifications-page/useNotificationsState';
 import { CATEGORIES } from './notifications-page/utils';
 
+function renderNotificationRows(s) {
+  if (s.loading || s.page.listLoading) {
+    return <ListSkeleton variant="rows" count={4} />;
+  }
+  if (!s.filtered.length) {
+    return (
+      <Card className="border-dashed py-10 text-center">
+        <p className="font-bold text-on-surface">{s.items.length ? 'Tidak ada hasil' : 'Belum ada notifikasi'}</p>
+        <p className="mt-1 text-xs text-muted">
+          {s.items.length ? 'Coba ubah kata kunci pencarian atau pilih kategori lain.' : 'Notifikasi baru akan tampil di sini.'}
+        </p>
+      </Card>
+    );
+  }
+  return s.page.pagedItems.map((item) => (
+    <SwipeToDeleteRow
+      key={item.notification_id}
+      className="rounded-xl"
+      disabled={s.busy}
+      ariaLabel={`Hapus notifikasi ${item.title || ''}`.trim()}
+      onDelete={() => void s.deleteNotification(item.notification_id)}
+    >
+      <NotificationCard
+        item={item}
+        isExpanded={s.expandedIds.has(String(item.notification_id))}
+        onToggleExpand={s.toggleNotificationExpand}
+        onMarkRead={s.markRead}
+        onDelete={s.deleteNotification}
+        onOpenPopup={s.setSelectedDetail}
+      />
+    </SwipeToDeleteRow>
+  ));
+}
+
 // Notification center for reading announcements and broadcasting to roles or specific members with optional images/popups.
 export default function NotificationsPage() {
   const user = useOutletContext();
@@ -45,7 +79,7 @@ export default function NotificationsPage() {
       />
 
       {s.error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{s.error}</div>}
-      {s.notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{s.notice}</div>}
+      {s.notice && <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{s.notice}</output>}
 
       {canSendNotifications && (
         <NotificationComposeModal
@@ -134,35 +168,7 @@ export default function NotificationsPage() {
         </div>
 
         <div className="space-y-2.5" aria-live="polite">
-          {s.loading || s.page.listLoading ? (
-            <ListSkeleton variant="rows" count={4} />
-          ) : s.filtered.length ? (
-            s.page.pagedItems.map((item) => (
-              <SwipeToDeleteRow
-                key={item.notification_id}
-                className="rounded-xl"
-                disabled={s.busy}
-                ariaLabel={`Hapus notifikasi ${item.title || ''}`.trim()}
-                onDelete={() => void s.deleteNotification(item.notification_id)}
-              >
-                <NotificationCard
-                  item={item}
-                  isExpanded={s.expandedIds.has(String(item.notification_id))}
-                  onToggleExpand={s.toggleNotificationExpand}
-                  onMarkRead={s.markRead}
-                  onDelete={s.deleteNotification}
-                  onOpenPopup={s.setSelectedDetail}
-                />
-              </SwipeToDeleteRow>
-            ))
-          ) : (
-            <Card className="border-dashed py-10 text-center">
-              <p className="font-bold text-on-surface">{s.items.length ? 'Tidak ada hasil' : 'Belum ada notifikasi'}</p>
-              <p className="mt-1 text-xs text-muted">
-                {s.items.length ? 'Coba ubah kata kunci pencarian atau pilih kategori lain.' : 'Notifikasi baru akan tampil di sini.'}
-              </p>
-            </Card>
-          )}
+          {renderNotificationRows(s)}
         </div>
 
         {Boolean(s.filtered.length) && (

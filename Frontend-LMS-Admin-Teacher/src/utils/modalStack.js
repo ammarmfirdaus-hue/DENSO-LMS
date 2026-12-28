@@ -6,7 +6,7 @@ let keydownBound = false;
 
 function handleGlobalKeyDown(event) {
   if (event.key !== 'Escape' || openModalStack.length === 0) return;
-  const topId = openModalStack[openModalStack.length - 1];
+  const topId = openModalStack.at(-1);
   const onClose = activeCloseHandlers.get(topId);
   if (typeof onClose === 'function') {
     event.stopPropagation();

@@ -15,6 +15,155 @@ const {
   resolveAuthorizedGradeContext
 } = require('./helpers');
 
+function buildScopedFilterSql(npks, codes, prefix) {
+  const parts = [];
+  const params = [];
+  if (npks.length) {
+    const npkIn = npks.map(() => '?').join(',');
+    parts.push(`COALESCE(s.npk, ${prefix}.student_npk) IN (${npkIn})`);
+    params.push(...npks);
+  }
+  if (codes.length) {
+    const codeIn = codes.map(() => '?').join(',');
+    parts.push(`c.course_code IN (${codeIn})`);
+    params.push(...codes);
+  }
+  return { where: parts.length ? `WHERE ${parts.join(' AND ')}` : '', params };
+}
+
+function indexCourseQuizWeights(telemetry, quizWeightRows) {
+  for (const qr of quizWeightRows) {
+    telemetry.courseQuizCountMap.set(qr.course_code, (telemetry.courseQuizCountMap.get(qr.course_code) || 0) + 1);
+    if (Math.abs(Number(qr.total_points || 0) - 100) > 0.01) {
+      telemetry.courseInvalidWeightMap.set(qr.course_code, (telemetry.courseInvalidWeightMap.get(qr.course_code) || 0) + 1);
+    }
+  }
+}
+
+function buildManualQuestionsMap(manualQRows) {
+  const manualIdsByQuiz = new Map();
+  for (const mq of manualQRows) {
+    if (!manualIdsByQuiz.has(mq.quiz_id)) manualIdsByQuiz.set(mq.quiz_id, []);
+    manualIdsByQuiz.get(mq.quiz_id).push(String(mq.question_id));
+  }
+  return manualIdsByQuiz;
+}
+
+function countUngradedManualQuestions(manualIds, questionScores) {
+  if (!manualIds.length) return 0;
+  const parsedScores = parseJsonMap(questionScores);
+  return manualIds.filter((qId) => {
+    const hasVal = parsedScores && Object.hasOwn(parsedScores, qId);
+    return !hasVal || parsedScores[qId] === null || parsedScores[qId] === '';
+  }).length;
+}
+
+function indexAttemptTelemetry(telemetry, quizWeightRows, manualQRows, attDetailRows) {
+  indexCourseQuizWeights(telemetry, quizWeightRows);
+  const manualIdsByQuiz = buildManualQuestionsMap(manualQRows);
+
+  for (const ad of attDetailRows) {
+    const mapKey = `${ad.npk}::${ad.course_code}`;
+    if (ad.quiz_status !== 'inactive') {
+      if (!telemetry.distinctAttemptedQuizMap.has(mapKey)) telemetry.distinctAttemptedQuizMap.set(mapKey, new Set());
+      telemetry.distinctAttemptedQuizMap.get(mapKey).add(ad.quiz_id);
+    }
+    const ungradedInAtt = countUngradedManualQuestions(manualIdsByQuiz.get(ad.quiz_id) || [], ad.question_scores);
+    if (ungradedInAtt > 0) {
+      telemetry.ungradedManualMap.set(mapKey, (telemetry.ungradedManualMap.get(mapKey) || 0) + ungradedInAtt);
+    }
+    if (Number(ad.score_released || 0) === 0 || ungradedInAtt > 0) {
+      telemetry.pendingOverallMap.set(mapKey, (telemetry.pendingOverallMap.get(mapKey) || 0) + 1);
+    }
+  }
+}
+
+async function queryTelemetrySqlBundle(studentPool, npks, codes) {
+  const npkIn = npks.length ? npks.map(() => '?').join(',') : '';
+  const codeIn = codes.length ? codes.map(() => '?').join(',') : '';
+  const runSql = (sqlText, params = []) => {
+    if (typeof studentPool.query === 'function') {
+      return params.length ? studentPool.query(sqlText, params) : studentPool.query(sqlText);
+    }
+    return studentPool.execute(sqlText, params);
+  };
+  const stuSql = npks.length
+    ? `SELECT npk,fullname,department,position_name,avatar_path FROM student_accounts WHERE npk IN (${npkIn})`
+    : 'SELECT npk,fullname,department,position_name,avatar_path FROM student_accounts';
+  const quizSql = codes.length
+    ? `SELECT c.course_code,q.passing_score FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id WHERE c.course_code IN (${codeIn})`
+    : 'SELECT c.course_code,q.passing_score FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id';
+  const codeClause = codes.length ? ` AND c.course_code IN (${codeIn})` : '';
+  const quizWeightSql = `
+    SELECT q.quiz_id, c.course_code, COUNT(qq.question_id) AS q_count, COALESCE(SUM(qq.points), 0) AS total_points
+    FROM course_quizzes q
+    JOIN courses c ON c.course_id = q.course_id
+    LEFT JOIN course_quiz_questions qq ON qq.quiz_id = q.quiz_id
+    WHERE q.status <> 'inactive'${codeClause}
+    GROUP BY q.quiz_id, c.course_code
+    HAVING q_count > 0
+  `;
+  const attScope = buildScopedFilterSql(npks, codes, 'a');
+  const enrollScope = buildScopedFilterSql(npks, codes, 'e');
+
+  return Promise.all([
+    runSql(stuSql, npks),
+    runSql(quizSql, codes),
+    runSql(quizWeightSql, codes),
+    runSql(`SELECT quiz_id, question_id FROM course_quiz_questions WHERE question_type <> 'pg'`),
+    runSql(`
+      SELECT COALESCE(s.npk, a.student_npk) AS npk, c.course_code, a.quiz_id, q.status AS quiz_status, a.question_scores,
+        COALESCE(a.score_released, 0) AS score_released
+      FROM course_quiz_attempts a
+      JOIN course_quizzes q ON q.quiz_id = a.quiz_id
+      JOIN courses c ON c.course_id = q.course_id
+      LEFT JOIN student_accounts s ON s.student_id = a.student_id
+      ${attScope.where}
+    `, attScope.params),
+    runSql(`
+      SELECT COALESCE(s.npk, a.student_npk) AS npk, c.course_code,
+        MAX(a.student_name) AS archived_student_name,
+        MAX(a.student_department) AS archived_department,
+        MAX(a.student_position) AS archived_position,
+        COUNT(a.attempt_id) AS total_attempts,
+        SUM(CASE WHEN COALESCE(a.score_released, 0) = 1 THEN 1 ELSE 0 END) AS released_attempts,
+        SUM(CASE WHEN COALESCE(a.score_released, 0) = 0 THEN 1 ELSE 0 END) AS pending_release_attempts,
+        SUM(CASE WHEN COALESCE(a.is_auto_submit, 0) = 1 THEN 1 ELSE 0 END) AS auto_submit_count,
+        MAX(COALESCE(a.violation_count, 0)) AS max_violation_count,
+        SUM(COALESCE(a.correct_count, 0)) AS total_correct_answers,
+        SUM(COALESCE(a.total_questions, 0)) AS total_attempt_questions,
+        ROUND(AVG(CASE WHEN COALESCE(a.score_released, 0) = 1 THEN a.score ELSE NULL END), 2) AS avg_released_score,
+        ROUND(AVG(a.score), 2) AS avg_raw_score,
+        MAX(a.submitted_at) AS latest_submitted_at
+      FROM course_quiz_attempts a
+      JOIN course_quizzes q ON q.quiz_id = a.quiz_id
+      JOIN courses c ON c.course_id = q.course_id
+      LEFT JOIN student_accounts s ON s.student_id = a.student_id
+      ${attScope.where}
+      GROUP BY COALESCE(s.npk, a.student_npk), c.course_code
+    `, attScope.params),
+    runSql(`
+      SELECT COALESCE(s.npk, e.student_npk) AS npk, c.course_code, e.opened_at, e.created_at AS enrolled_at, e.completed_at, e.updated_at AS enrollment_updated_at,
+        (SELECT MIN(COALESCE(mp.opened_at, mp.last_active_at, mp.updated_at))
+         FROM material_progress mp
+         JOIN course_materials cm ON cm.material_id = mp.material_id
+         JOIN course_sessions cs ON cs.session_id = cm.session_id
+         WHERE (mp.student_id = e.student_id OR (e.student_id IS NULL AND mp.student_npk = e.student_npk)) AND cs.course_id = e.course_id
+           AND mp.progress_status IN ('in_progress', 'completed')) AS first_material_opened_at,
+        (SELECT MAX(COALESCE(mp.completed_at, mp.updated_at, mp.last_active_at, mp.opened_at))
+         FROM material_progress mp
+         JOIN course_materials cm ON cm.material_id = mp.material_id
+         JOIN course_sessions cs ON cs.session_id = cm.session_id
+         WHERE (mp.student_id = e.student_id OR (e.student_id IS NULL AND mp.student_npk = e.student_npk)) AND cs.course_id = e.course_id
+           AND mp.progress_status IN ('in_progress', 'completed')) AS latest_material_progress_at
+      FROM course_enrollments e
+      LEFT JOIN student_accounts s ON s.student_id = e.student_id
+      JOIN courses c ON c.course_id = e.course_id
+      ${enrollScope.where}
+    `, enrollScope.params)
+  ]);
+}
+
 // Loads auxiliary student enrollment, quiz pass thresholds, and evaluation telemetry from Student MySQL, scoped to active rows.
 async function loadStudentMysqlTelemetry(studentPool, scope = {}) {
   const telemetry = {
@@ -32,42 +181,8 @@ async function loadStudentMysqlTelemetry(studentPool, scope = {}) {
 
   const npks = [...new Set((scope.studentNpks || []).map((v) => String(v || '').trim()).filter(Boolean))];
   const codes = [...new Set((scope.courseCodes || []).map((v) => String(v || '').trim()).filter(Boolean))];
-  const npkIn = npks.length ? npks.map(() => '?').join(',') : '';
-  const codeIn = codes.length ? codes.map(() => '?').join(',') : '';
-  const runSql = async (sqlText, params = []) => {
-    if (typeof studentPool.query === 'function') {
-      return params.length ? studentPool.query(sqlText, params) : studentPool.query(sqlText);
-    }
-    return studentPool.execute(sqlText, params);
-  };
 
   try {
-    const stuSql = npks.length
-      ? `SELECT npk,fullname,department,position_name,avatar_path FROM student_accounts WHERE npk IN (${npkIn})`
-      : 'SELECT npk,fullname,department,position_name,avatar_path FROM student_accounts';
-    const quizSql = codes.length
-      ? `SELECT c.course_code,q.passing_score FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id WHERE c.course_code IN (${codeIn})`
-      : 'SELECT c.course_code,q.passing_score FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id';
-    const quizWeightSql = `
-      SELECT q.quiz_id, c.course_code, COUNT(qq.question_id) AS q_count, COALESCE(SUM(qq.points), 0) AS total_points
-      FROM course_quizzes q
-      JOIN courses c ON c.course_id = q.course_id
-      LEFT JOIN course_quiz_questions qq ON qq.quiz_id = q.quiz_id
-      WHERE q.status <> 'inactive'${codes.length ? ` AND c.course_code IN (${codeIn})` : ''}
-      GROUP BY q.quiz_id, c.course_code
-      HAVING q_count > 0
-    `;
-    const attWhereParts = [];
-    const attParams = [];
-    if (npks.length) { attWhereParts.push(`COALESCE(s.npk, a.student_npk) IN (${npkIn})`); attParams.push(...npks); }
-    if (codes.length) { attWhereParts.push(`c.course_code IN (${codeIn})`); attParams.push(...codes); }
-    const attWhere = attWhereParts.length ? `WHERE ${attWhereParts.join(' AND ')}` : '';
-    const enrollWhereParts = [];
-    const enrollParams = [];
-    if (npks.length) { enrollWhereParts.push(`COALESCE(s.npk, e.student_npk) IN (${npkIn})`); enrollParams.push(...npks); }
-    if (codes.length) { enrollWhereParts.push(`c.course_code IN (${codeIn})`); enrollParams.push(...codes); }
-    const enrollWhere = enrollWhereParts.length ? `WHERE ${enrollWhereParts.join(' AND ')}` : '';
-
     const [
       [stuRows],
       [quizRows],
@@ -76,102 +191,11 @@ async function loadStudentMysqlTelemetry(studentPool, scope = {}) {
       [attDetailRows],
       [attSummaryRows],
       [enrollRows]
-    ] = await Promise.all([
-      runSql(stuSql, npks),
-      runSql(quizSql, codes),
-      runSql(quizWeightSql, codes),
-      runSql(`SELECT quiz_id, question_id FROM course_quiz_questions WHERE question_type <> 'pg'`),
-      runSql(`
-        SELECT COALESCE(s.npk, a.student_npk) AS npk, c.course_code, a.quiz_id, q.status AS quiz_status, a.question_scores,
-          COALESCE(a.score_released, 0) AS score_released
-        FROM course_quiz_attempts a
-        JOIN course_quizzes q ON q.quiz_id = a.quiz_id
-        JOIN courses c ON c.course_id = q.course_id
-        LEFT JOIN student_accounts s ON s.student_id = a.student_id
-        ${attWhere}
-      `, attParams),
-      runSql(`
-        SELECT COALESCE(s.npk, a.student_npk) AS npk, c.course_code,
-          MAX(a.student_name) AS archived_student_name,
-          MAX(a.student_department) AS archived_department,
-          MAX(a.student_position) AS archived_position,
-          COUNT(a.attempt_id) AS total_attempts,
-          SUM(CASE WHEN COALESCE(a.score_released, 0) = 1 THEN 1 ELSE 0 END) AS released_attempts,
-          SUM(CASE WHEN COALESCE(a.score_released, 0) = 0 THEN 1 ELSE 0 END) AS pending_release_attempts,
-          SUM(CASE WHEN COALESCE(a.is_auto_submit, 0) = 1 THEN 1 ELSE 0 END) AS auto_submit_count,
-          MAX(COALESCE(a.violation_count, 0)) AS max_violation_count,
-          SUM(COALESCE(a.correct_count, 0)) AS total_correct_answers,
-          SUM(COALESCE(a.total_questions, 0)) AS total_attempt_questions,
-          ROUND(AVG(CASE WHEN COALESCE(a.score_released, 0) = 1 THEN a.score ELSE NULL END), 2) AS avg_released_score,
-          ROUND(AVG(a.score), 2) AS avg_raw_score,
-          MAX(a.submitted_at) AS latest_submitted_at
-        FROM course_quiz_attempts a
-        JOIN course_quizzes q ON q.quiz_id = a.quiz_id
-        JOIN courses c ON c.course_id = q.course_id
-        LEFT JOIN student_accounts s ON s.student_id = a.student_id
-        ${attWhere}
-        GROUP BY COALESCE(s.npk, a.student_npk), c.course_code
-      `, attParams),
-      runSql(`
-        SELECT COALESCE(s.npk, e.student_npk) AS npk, c.course_code, e.opened_at, e.created_at AS enrolled_at, e.completed_at, e.updated_at AS enrollment_updated_at,
-          (SELECT MIN(COALESCE(mp.opened_at, mp.last_active_at, mp.updated_at))
-           FROM material_progress mp
-           JOIN course_materials cm ON cm.material_id = mp.material_id
-           JOIN course_sessions cs ON cs.session_id = cm.session_id
-           WHERE (mp.student_id = e.student_id OR (e.student_id IS NULL AND mp.student_npk = e.student_npk)) AND cs.course_id = e.course_id
-             AND mp.progress_status IN ('in_progress', 'completed')) AS first_material_opened_at,
-          (SELECT MAX(COALESCE(mp.completed_at, mp.updated_at, mp.last_active_at, mp.opened_at))
-           FROM material_progress mp
-           JOIN course_materials cm ON cm.material_id = mp.material_id
-           JOIN course_sessions cs ON cs.session_id = cm.session_id
-           WHERE (mp.student_id = e.student_id OR (e.student_id IS NULL AND mp.student_npk = e.student_npk)) AND cs.course_id = e.course_id
-             AND mp.progress_status IN ('in_progress', 'completed')) AS latest_material_progress_at
-        FROM course_enrollments e
-        LEFT JOIN student_accounts s ON s.student_id = e.student_id
-        JOIN courses c ON c.course_id = e.course_id
-        ${enrollWhere}
-      `, enrollParams)
-    ]);
+    ] = await queryTelemetrySqlBundle(studentPool, npks, codes);
 
     telemetry.studentMap = new Map(stuRows.map((s) => [s.npk, s]));
     telemetry.passingMap = new Map(quizRows.map((q) => [q.course_code, Number(q.passing_score ?? 75)]));
-
-    for (const qr of quizWeightRows) {
-      telemetry.courseQuizCountMap.set(qr.course_code, (telemetry.courseQuizCountMap.get(qr.course_code) || 0) + 1);
-      if (Math.abs(Number(qr.total_points || 0) - 100) > 0.01) {
-        telemetry.courseInvalidWeightMap.set(qr.course_code, (telemetry.courseInvalidWeightMap.get(qr.course_code) || 0) + 1);
-      }
-    }
-
-    const manualIdsByQuiz = new Map();
-    for (const mq of manualQRows) {
-      if (!manualIdsByQuiz.has(mq.quiz_id)) manualIdsByQuiz.set(mq.quiz_id, []);
-      manualIdsByQuiz.get(mq.quiz_id).push(String(mq.question_id));
-    }
-
-    for (const ad of attDetailRows) {
-      const mapKey = `${ad.npk}::${ad.course_code}`;
-      if (ad.quiz_status !== 'inactive') {
-        if (!telemetry.distinctAttemptedQuizMap.has(mapKey)) telemetry.distinctAttemptedQuizMap.set(mapKey, new Set());
-        telemetry.distinctAttemptedQuizMap.get(mapKey).add(ad.quiz_id);
-      }
-      const manualIds = manualIdsByQuiz.get(ad.quiz_id) || [];
-      let ungradedInAtt = 0;
-      if (manualIds.length) {
-        const parsedScores = parseJsonMap(ad.question_scores);
-        for (const qId of manualIds) {
-          const hasVal = parsedScores && Object.prototype.hasOwnProperty.call(parsedScores, qId)
-            && parsedScores[qId] !== null && parsedScores[qId] !== '';
-          if (!hasVal) ungradedInAtt += 1;
-        }
-        if (ungradedInAtt > 0) {
-          telemetry.ungradedManualMap.set(mapKey, (telemetry.ungradedManualMap.get(mapKey) || 0) + ungradedInAtt);
-        }
-      }
-      if (Number(ad.score_released || 0) === 0 || ungradedInAtt > 0) {
-        telemetry.pendingOverallMap.set(mapKey, (telemetry.pendingOverallMap.get(mapKey) || 0) + 1);
-      }
-    }
+    indexAttemptTelemetry(telemetry, quizWeightRows, manualQRows, attDetailRows);
 
     telemetry.attemptReleaseMap = new Map(
       attSummaryRows.map((r) => [`${r.npk}::${r.course_code}`, {
@@ -248,12 +272,16 @@ function registerGradeSummaryRoutes(router) {
           pending_release_attempts: 0
         };
         const passingScore = telemetry.passingMap.get(row.course_code) ?? 75;
-        const effectiveScore = row.quiz_score !== null && row.quiz_score !== undefined
-          ? Number(row.quiz_score)
-          : (row.score !== null && row.score !== undefined ? Number(row.score) : null);
-        const passStatus = effectiveScore === null
-          ? 'not_taken'
-          : (effectiveScore >= passingScore ? 'passed' : 'failed');
+        let effectiveScore = null;
+        if (row.quiz_score !== null && row.quiz_score !== undefined) {
+          effectiveScore = Number(row.quiz_score);
+        } else if (row.score !== null && row.score !== undefined) {
+          effectiveScore = Number(row.score);
+        }
+        let passStatus = 'not_taken';
+        if (effectiveScore !== null) {
+          passStatus = effectiveScore >= passingScore ? 'passed' : 'failed';
+        }
         const latestCandidates = [
           relInfo.latest_submitted_at,
           timing?.latest_material_progress_at,

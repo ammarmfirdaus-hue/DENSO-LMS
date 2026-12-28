@@ -45,7 +45,7 @@ final class StudentQuizPostActionsTest extends TestCase
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Quiz.php';
 
-        $ctrl = new DX_LMS_T_Student_Quiz();
+        $ctrl = new DxLmsTStudentQuiz();
 
         // 1. Invalid quiz type redirects to student courses
         $_GET = ['id' => 'DX-K3-001', 'type' => 'invalid_type'];

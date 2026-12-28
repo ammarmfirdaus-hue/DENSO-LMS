@@ -155,6 +155,51 @@ trait TwoFactorLoginChallengeTrait
         ]);
     }
 
+    // Verifies WebAuthn assertion signature and handles failure lockout transitions.
+    private function authenticateWebAuthnAssertion(PDO $pdo, int $studentId, array $body, string $expectedChallenge): int
+    {
+        $credId = trim((string) ($body['id'] ?? ''));
+        $cStmt = $pdo->prepare(
+            'SELECT id, public_key_pem, sign_count FROM student_webauthn_credentials
+             WHERE student_id = :sid AND credential_id = :cid LIMIT 1'
+        );
+        $cStmt->execute(['sid' => $studentId, 'cid' => $credId]);
+        $cred = $cStmt->fetch();
+
+        if (!$cred) {
+            $next = DlsWebAuthn::recordFailure($pdo, $studentId);
+            $msg = $next['locked']
+                ? 'Perangkat tidak dikenali & terlalu banyak percobaan gagal. Dikunci selama ' . $next['lockout_minutes'] . self::UNIT_MINUTES
+                : 'Perangkat sidik jari tidak dikenali. Sisa percobaan: ' . $next['attempts_left'] . '.';
+            jsonResponse(['error' => $msg, 'lockout' => $next], $next['locked'] ? 429 : 401);
+        }
+
+        try {
+            $newCount = DlsWebAuthn::verifyAssertion(
+                [
+                    'authenticatorData' => (string) ($body['authenticatorData'] ?? ''),
+                    'clientDataJSON' => (string) ($body['clientDataJSON'] ?? ''),
+                    'signature' => (string) ($body['signature'] ?? ''),
+                ],
+                $expectedChallenge,
+                (string) $cred['public_key_pem'],
+                (int) $cred['sign_count'],
+                DlsWebAuthn::rpId(),
+                true
+            );
+        } catch (Throwable $e) {
+            $next = DlsWebAuthn::recordFailure($pdo, $studentId);
+            $msg = $next['locked']
+                ? 'Terlalu banyak percobaan gagal. Verifikasi dikunci selama ' . $next['lockout_minutes'] . self::UNIT_MINUTES
+                : ($e->getMessage() . ' Sisa percobaan: ' . $next['attempts_left'] . '.');
+            jsonResponse(['error' => $msg, 'lockout' => $next], $next['locked'] ? 429 : 401);
+        }
+
+        $pdo->prepare('UPDATE student_webauthn_credentials SET sign_count = :cnt, last_used_at = UTC_TIMESTAMP() WHERE id = :id')
+            ->execute(['cnt' => $newCount, 'id' => (int) $cred['id']]);
+        return (int) $cred['id'];
+    }
+
     // Verifies WebAuthn assertion signature; enforces progressive exponential lockout on repeated failures.
     public function verifyAssertion(): void
     {
@@ -181,43 +226,7 @@ trait TwoFactorLoginChallengeTrait
             jsonResponse(['error' => 'Challenge verifikasi kedaluwarsa. Silakan coba lagi.'], 400);
         }
 
-        $credId = trim((string) ($body['id'] ?? ''));
-        $cStmt = $pdo->prepare(
-            'SELECT id, public_key_pem, sign_count FROM student_webauthn_credentials
-             WHERE student_id = :sid AND credential_id = :cid LIMIT 1'
-        );
-        $cStmt->execute(['sid' => $studentId, 'cid' => $credId]);
-        $cred = $cStmt->fetch();
-
-        if (!$cred) {
-            $next = DlsWebAuthn::recordFailure($pdo, $studentId);
-            $msg = $next['locked']
-                ? 'Perangkat tidak dikenali & terlalu banyak percobaan gagal. Dikunci selama ' . $next['lockout_minutes'] . self::UNIT_MINUTES
-                : 'Perangkat sidik jari tidak dikenali. Sisa percobaan: ' . $next['attempts_left'] . '.';
-            jsonResponse(['error' => $msg, 'lockout' => $next], $next['locked'] ? 429 : 401);
-        }
-
-        try {
-            $newCount = DlsWebAuthn::verifyAssertion(
-                (string) ($body['authenticatorData'] ?? ''),
-                (string) ($body['clientDataJSON'] ?? ''),
-                (string) ($body['signature'] ?? ''),
-                $expectedChallenge,
-                (string) $cred['public_key_pem'],
-                (int) $cred['sign_count'],
-                DlsWebAuthn::rpId(),
-                true
-            );
-        } catch (Throwable $e) {
-            $next = DlsWebAuthn::recordFailure($pdo, $studentId);
-            $msg = $next['locked']
-                ? 'Terlalu banyak percobaan gagal. Verifikasi dikunci selama ' . $next['lockout_minutes'] . self::UNIT_MINUTES
-                : ($e->getMessage() . ' Sisa percobaan: ' . $next['attempts_left'] . '.');
-            jsonResponse(['error' => $msg, 'lockout' => $next], $next['locked'] ? 429 : 401);
-        }
-
-        $pdo->prepare('UPDATE student_webauthn_credentials SET sign_count = :cnt, last_used_at = UTC_TIMESTAMP() WHERE id = :id')
-            ->execute(['cnt' => $newCount, 'id' => (int) $cred['id']]);
+        $this->authenticateWebAuthnAssertion($pdo, $studentId, $body, $expectedChallenge);
         $redirect = $this->completePendingLogin($pending, $studentId);
         jsonResponse(['ok' => true, 'redirect' => $redirect]);
     }

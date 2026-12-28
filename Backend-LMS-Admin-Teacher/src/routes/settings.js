@@ -75,7 +75,7 @@ router.get('/api', (_req, res) => res.json({
 }));
 
 router.put('/api', async (req, res, _next) => {
-  const parsed = z.object({ apiBaseUrl: z.string().trim().url().max(500) }).strict().safeParse(req.body);
+  const parsed = z.object({ apiBaseUrl: z.string().trim().pipe(z.url().max(500)) }).strict().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_API_URL', message: 'Masukkan URL API backend yang valid.' } });
   try {
     const saved = await saveApiBaseUrl(parsed.data.apiBaseUrl, req.user.sub);
@@ -91,6 +91,32 @@ router.post('/api/student-sync', async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
+async function exportSingleDataset(key, scope) {
+  const def = BACKUP_DATASETS[key];
+  const table = def.table;
+  if (def.source === 'mysql') {
+    const sp = typeof getStudentManagementPool === 'function' ? getStudentManagementPool() : null;
+    if (!sp) {
+      if (scope === 'selected') {
+        return { error: { status: 503, code: 'STUDENT_DB_UNAVAILABLE', message: 'Database Student belum tersedia untuk membackup akun Student.' } };
+      }
+      return { entry: null };
+    }
+    const [rows] = await sp.query(
+      `SELECT npk,fullname,email,password_hash,status,account_type,department,position_name,phone_number,birth_date,birth_place,plant,avatar_path,created_at,updated_at
+       FROM student_accounts WHERE account_type = 'student'`
+    );
+    const safeRows = sanitizeBackupRows(table, rows);
+    return { entry: { table, count: safeRows.length, rows: safeRows } };
+  }
+  // SQL Server cannot parameterize table names.  The table still comes
+  // exclusively from the server-side allowlist and is quoted/validated by
+  // the shared helper before being included in the statement.
+  const result = await pool.request().query(`SELECT * FROM dbo.${quoteBackupIdentifier(table)}`);
+  const safeRows = sanitizeBackupRows(table, result.recordset);
+  return { entry: { table, count: safeRows.length, rows: safeRows } };
+}
+
 router.post('/backup', async (req, res, next) => {
   const parsed = z.object({
     scope: z.enum(['all', 'selected']).default('all'),
@@ -99,42 +125,21 @@ router.post('/backup', async (req, res, next) => {
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_BACKUP_REQUEST', message: 'Pilihan backup tidak valid.' } });
   const keys = parsed.data.scope === 'all'
     ? Object.keys(BACKUP_DATASETS)
-    : [...new Set(parsed.data.datasets)].filter(key => Object.prototype.hasOwnProperty.call(BACKUP_DATASETS, key));
+    : [...new Set(parsed.data.datasets)].filter(key => Object.hasOwn(BACKUP_DATASETS, key));
   if (!keys.length) return res.status(400).json({ error: { code: 'BACKUP_DATASET_REQUIRED', message: 'Pilih minimal satu data untuk dibackup.' } });
 
   try {
     const datasets = {};
     for (const key of keys) {
-      const def = BACKUP_DATASETS[key];
-      const table = def.table;
-      if (def.source === 'mysql') {
-        const sp = typeof getStudentManagementPool === 'function' ? getStudentManagementPool() : null;
-        if (!sp) {
-          if (parsed.data.scope === 'selected') {
-            return res.status(503).json({ error: { code: 'STUDENT_DB_UNAVAILABLE', message: 'Database Student belum tersedia untuk membackup akun Student.' } });
-          }
-          continue;
-        }
-        const [rows] = await sp.query(
-          `SELECT npk,fullname,email,password_hash,status,account_type,department,position_name,phone_number,birth_date,birth_place,plant,avatar_path,created_at,updated_at
-           FROM student_accounts WHERE account_type = 'student'`
-        );
-        const safeRows = sanitizeBackupRows(table, rows);
-        datasets[key] = { table, count: safeRows.length, rows: safeRows };
-        continue;
-      }
-      // SQL Server cannot parameterize table names.  The table still comes
-      // exclusively from the server-side allowlist and is quoted/validated by
-      // the shared helper before being included in the statement.
-      const result = await pool.request().query(`SELECT * FROM dbo.${quoteBackupIdentifier(table)}`);
-      const safeRows = sanitizeBackupRows(table, result.recordset);
-      datasets[key] = { table, count: safeRows.length, rows: safeRows };
+      const exported = await exportSingleDataset(key, parsed.data.scope);
+      if (exported.error) return res.status(exported.error.status).json({ error: { code: exported.error.code, message: exported.error.message } });
+      if (exported.entry) datasets[key] = exported.entry;
     }
     const payload = JSON.stringify({
       format: 'dls-lms-json-backup', version: 2, exportedAt: new Date().toISOString(),
       exportedBy: req.user.sub, scope: parsed.data.scope, datasets, signature: signBackupDatasets(datasets)
     });
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const stamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
     res.status(200).set({
       'Content-Type': 'application/json; charset=utf-8',
       'Content-Disposition': `attachment; filename="dls-lms-backup-${stamp}.json"`,
@@ -143,13 +148,34 @@ router.post('/backup', async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+function buildBackupRestoreItems(datasets) {
+  const items = [];
+  for (const [dataset, value] of Object.entries(datasets)) {
+    if (!Object.hasOwn(BACKUP_DATASETS, dataset) || !Array.isArray(value?.rows)) continue;
+    if (value.rows.length > 100000) {
+      return { error: { status: 413, code: 'BACKUP_TOO_LARGE', message: 'Jumlah baris backup terlalu besar.' } };
+    }
+    for (let index = 0; index < value.rows.length; index += 50) {
+      const rows = value.rows.slice(index, index + 50);
+      if (rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
+        return { error: { status: 400, code: 'INVALID_BACKUP_ROWS', message: 'Isi baris backup tidak valid.' } };
+      }
+      items.push({ dataset, rows, label: `${dataset} · ${index + 1}-${index + rows.length}` });
+    }
+  }
+  if (!items.length || items.length > 5000) {
+    return { error: { status: 400, code: 'BACKUP_JOB_SIZE_INVALID', message: 'Backup tidak memiliki data yang dapat dipulihkan atau terlalu besar.' } };
+  }
+  return { items };
+}
+
 // Accepts a signed backup JSON file, verifies its HMAC signature in constant time, and queues 50-row restore batches.
 router.post('/backup/restore', backupUpload.single('backup'), async (req, res, next) => {
   if (!req.file) return res.status(400).json({ error: { code: 'BACKUP_FILE_REQUIRED', message: 'Pilih file backup JSON.' } });
   let parsed;
   try { parsed = JSON.parse(req.file.buffer.toString('utf8')); }
   catch { return res.status(400).json({ error: { code: 'INVALID_BACKUP_FILE', message: 'File backup bukan JSON yang valid.' } }); }
-  if (!parsed || parsed.format !== 'dls-lms-json-backup' || !parsed.datasets || typeof parsed.datasets !== 'object') {
+  if (!parsed?.format || parsed.format !== 'dls-lms-json-backup' || !parsed.datasets || typeof parsed.datasets !== 'object') {
     return res.status(400).json({ error: { code: 'INVALID_BACKUP_FILE', message: 'Format file backup tidak dikenali.' } });
   }
   const expectedSig = signBackupDatasets(parsed.datasets);
@@ -157,20 +183,11 @@ router.post('/backup/restore', backupUpload.single('backup'), async (req, res, n
   if (actualSig.length !== expectedSig.length || !crypto.timingSafeEqual(Buffer.from(actualSig, 'utf8'), Buffer.from(expectedSig, 'utf8'))) {
     return res.status(400).json({ error: { code: 'INVALID_BACKUP_SIGNATURE', message: 'Tanda tangan integritas backup tidak valid atau file telah dimodifikasi.' } });
   }
-  const items = [];
-  for (const [dataset, value] of Object.entries(parsed.datasets)) {
-    if (!Object.prototype.hasOwnProperty.call(BACKUP_DATASETS, dataset) || !value || !Array.isArray(value.rows)) continue;
-    if (value.rows.length > 100000) return res.status(413).json({ error: { code: 'BACKUP_TOO_LARGE', message: 'Jumlah baris backup terlalu besar.' } });
-    for (let index = 0; index < value.rows.length; index += 50) {
-      const rows = value.rows.slice(index, index + 50);
-      if (rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) return res.status(400).json({ error: { code: 'INVALID_BACKUP_ROWS', message: 'Isi baris backup tidak valid.' } });
-      items.push({ dataset, rows, label: `${dataset} · ${index + 1}-${index + rows.length}` });
-    }
-  }
-  if (!items.length || items.length > 5000) return res.status(400).json({ error: { code: 'BACKUP_JOB_SIZE_INVALID', message: 'Backup tidak memiliki data yang dapat dipulihkan atau terlalu besar.' } });
+  const batch = buildBackupRestoreItems(parsed.datasets);
+  if (batch.error) return res.status(batch.error.status).json({ error: { code: batch.error.code, message: batch.error.message } });
   try {
-    const jobId = await createJob({ ownerNpk: req.user.sub, ownerRole: req.user.role, type: 'backup_restore', items });
-    return res.status(202).json({ jobId, status: 'queued', total: items.length, message: 'Restore masuk antrean.' });
+    const jobId = await createJob({ ownerNpk: req.user.sub, ownerRole: req.user.role, type: 'backup_restore', items: batch.items });
+    return res.status(202).json({ jobId, status: 'queued', total: batch.items.length, message: 'Restore masuk antrean.' });
   } catch (error) { return next(error); }
 });
 

@@ -86,7 +86,7 @@ async function validateEmailDeliverability(rawEmail, { verifySmtp = false } = {}
       `DNS lookup MX untuk domain "${domain}" timeout.`
     );
     const sortedHosts = (Array.isArray(mxRecords) ? mxRecords : [])
-      .filter((r) => r && r.exchange)
+      .filter((r) => r?.exchange)
       .sort((a, b) => Number(a.priority ?? 0) - Number(b.priority ?? 0))
       .map((r) => String(r.exchange).replace(/\.$/, ''));
 
@@ -156,6 +156,48 @@ async function validateEmailDeliverability(rawEmail, { verifySmtp = false } = {}
   };
 }
 
+function buildInvitationFailedReport(precheck) {
+  return {
+    delivered: false,
+    status: precheck.status,
+    recipient: precheck.recipient,
+    domain: precheck.domain,
+    checks: precheck.checks,
+    messageId: null,
+    smtpResponse: null,
+    accepted: [],
+    rejected: [precheck.recipient].filter(Boolean),
+    error: precheck.error,
+    checkedAt: precheck.checkedAt
+  };
+}
+
+function escapeInvitationHtml(value) {
+  return String(value).replaceAll(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[char]);
+}
+
+function buildSmtpErrorReport(precheck, err) {
+  return {
+    delivered: false,
+    status: 'smtp_error',
+    recipient: precheck.recipient,
+    domain: precheck.domain,
+    checks: precheck.checks,
+    messageId: null,
+    smtpResponse: err.response ? String(err.response).slice(0, 480) : null,
+    accepted: [],
+    rejected: [precheck.recipient],
+    error: `Gagal mengirim email melalui SMTP (${env.SMTP_HOST}): ${err.response || err.message}`,
+    checkedAt: new Date().toISOString()
+  };
+}
+
 // Sends a one-time reviewer portal invitation after deliverability prechecks and returns a delivery report.
 // Throws with err.deliveryReport attached on failure when throwOnFailure is true.
 async function sendReviewInvitation({
@@ -169,19 +211,7 @@ async function sendReviewInvitation({
 }) {
   const precheck = await validateEmailDeliverability(to, { verifySmtp: true });
   if (!precheck.deliverable) {
-    const failedReport = {
-      delivered: false,
-      status: precheck.status,
-      recipient: precheck.recipient,
-      domain: precheck.domain,
-      checks: precheck.checks,
-      messageId: null,
-      smtpResponse: null,
-      accepted: [],
-      rejected: [precheck.recipient].filter(Boolean),
-      error: precheck.error,
-      checkedAt: precheck.checkedAt
-    };
+    const failedReport = buildInvitationFailedReport(precheck);
     if (throwOnFailure) {
       const err = new Error(precheck.error);
       err.deliveryReport = failedReport;
@@ -191,17 +221,9 @@ async function sendReviewInvitation({
   }
 
   const transporter = createSmtpTransporter();
-  const escapeHtml = (value) =>
-    String(value).replace(/[&<>"']/g, (char) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    })[char]);
-  const safeTitle = escapeHtml(materialTitle);
-  const safeCourse = escapeHtml(courseTitle);
-  const safeName = escapeHtml(reviewerName);
+  const safeTitle = escapeInvitationHtml(materialTitle);
+  const safeCourse = escapeInvitationHtml(courseTitle);
+  const safeName = escapeInvitationHtml(reviewerName);
   const expiry = new Intl.DateTimeFormat('id-ID', {
     dateStyle: 'long',
     timeStyle: 'short',
@@ -214,33 +236,32 @@ async function sendReviewInvitation({
       to: precheck.recipient,
       subject: `[DENSO LMS] Review: ${materialTitle}`,
       text: `Halo ${reviewerName},\n\nMohon tinjau "${materialTitle}" untuk course ${courseTitle}. Buka link aman berikut untuk memeriksa seluruh sesi, materi, soal, dan Post Test:\n${reviewUrl}\n\nLink berlaku sampai ${expiry} dan hanya dapat digunakan satu kali untuk memulai sesi reviewer.`,
-      html: `<p>Halo <strong>${safeName}</strong>,</p><p>Mohon tinjau <strong>${safeTitle}</strong> untuk course <strong>${safeCourse}</strong>.</p><p><a href="${escapeHtml(reviewUrl)}" style="display:inline-block;padding:10px 18px;background:#d71920;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold;">Buka Halaman Reviewer</a></p><p>Link berlaku sampai <strong>${escapeHtml(expiry)}</strong> dan hanya dapat digunakan satu kali untuk memulai sesi reviewer.</p><p style="color:#64748b;font-size:12px;">Jika Anda tidak mengharapkan email ini, abaikan pesan ini.</p>`
+      html: `<p>Halo <strong>${safeName}</strong>,</p><p>Mohon tinjau <strong>${safeTitle}</strong> untuk course <strong>${safeCourse}</strong>.</p><p><a href="${escapeInvitationHtml(reviewUrl)}" style="display:inline-block;padding:10px 18px;background:#d71920;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold;">Buka Halaman Reviewer</a></p><p>Link berlaku sampai <strong>${escapeInvitationHtml(expiry)}</strong> dan hanya dapat digunakan satu kali untuk memulai sesi reviewer.</p><p style="color:#64748b;font-size:12px;">Jika Anda tidak mengharapkan email ini, abaikan pesan ini.</p>`
     });
 
-    const accepted = Array.isArray(info?.accepted) ? info.accepted.map((a) => String(a).toLowerCase()) : [];
-    const rejected = Array.isArray(info?.rejected) ? info.rejected.map((a) => String(a).toLowerCase()) : [];
-    const isAccepted = accepted.includes(precheck.recipient) && !rejected.includes(precheck.recipient);
+function buildSmtpDeliveryReport(precheck, info) {
+  const accepted = Array.isArray(info?.accepted) ? info.accepted.map((a) => String(a).toLowerCase()) : [];
+  const rejected = Array.isArray(info?.rejected) ? info.rejected.map((a) => String(a).toLowerCase()) : [];
+  const isAccepted = accepted.includes(precheck.recipient) && !rejected.includes(precheck.recipient);
+  return {
+    delivered: isAccepted,
+    status: isAccepted ? 'accepted' : 'rejected',
+    recipient: precheck.recipient,
+    domain: precheck.domain,
+    checks: { ...precheck.checks, smtpAccepted: isAccepted },
+    messageId: info?.messageId || null,
+    smtpResponse: info?.response ? String(info.response).slice(0, 480) : null,
+    accepted,
+    rejected,
+    error: isAccepted
+      ? null
+      : `Server SMTP menolak alamat penerima "${precheck.recipient}" (${info?.response || 'rejected'}).`,
+    checkedAt: new Date().toISOString()
+  };
+}
 
-    const report = {
-      delivered: isAccepted,
-      status: isAccepted ? 'accepted' : 'rejected',
-      recipient: precheck.recipient,
-      domain: precheck.domain,
-      checks: {
-        ...precheck.checks,
-        smtpAccepted: isAccepted
-      },
-      messageId: info?.messageId || null,
-      smtpResponse: info?.response ? String(info.response).slice(0, 480) : null,
-      accepted,
-      rejected,
-      error: isAccepted
-        ? null
-        : `Server SMTP menolak alamat penerima "${precheck.recipient}" (${info?.response || 'rejected'}).`,
-      checkedAt: new Date().toISOString()
-    };
-
-    if (!isAccepted && throwOnFailure) {
+    const report = buildSmtpDeliveryReport(precheck, info);
+    if (!report.delivered && throwOnFailure) {
       const err = new Error(report.error);
       err.deliveryReport = report;
       throw err;
@@ -248,19 +269,7 @@ async function sendReviewInvitation({
     return report;
   } catch (err) {
     if (err.deliveryReport) throw err;
-    const failedReport = {
-      delivered: false,
-      status: 'smtp_error',
-      recipient: precheck.recipient,
-      domain: precheck.domain,
-      checks: precheck.checks,
-      messageId: null,
-      smtpResponse: err.response ? String(err.response).slice(0, 480) : null,
-      accepted: [],
-      rejected: [precheck.recipient],
-      error: `Gagal mengirim email melalui SMTP (${env.SMTP_HOST}): ${err.response || err.message}`,
-      checkedAt: new Date().toISOString()
-    };
+    const failedReport = buildSmtpErrorReport(precheck, err);
     if (throwOnFailure) {
       err.deliveryReport = failedReport;
       throw err;

@@ -4,6 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const PDFDocument = require('pdfkit');
 
+const AWARD_META = {
+  award: { accent: '#b45309', heading: 'PIAGAM PENGHARGAAN' },
+  document: { accent: '#2c5282', heading: 'DOKUMEN KOMPETENSI' },
+  certificate: { accent: '#d71920', heading: 'SERTIFIKAT KELULUSAN' }
+};
+
 // Generates a clean 1-page landscape PDF certificate file inside the backend upload directory.
 function generateCertificatePdf(filePath, { certNo, studentName, studentNpk, courseTitle, awardType, score, issuerName }) {
   return new Promise((resolve, reject) => {
@@ -13,15 +19,15 @@ function generateCertificatePdf(filePath, { certNo, studentName, studentNpk, cou
 
     const w = doc.page.width;
     const h = doc.page.height;
-    const accent = awardType === 'award' ? '#b45309' : awardType === 'document' ? '#2c5282' : '#d71920';
+    const meta = AWARD_META[awardType] || AWARD_META.certificate;
+    const accent = meta.accent;
 
     doc.rect(0, 0, w, h).fill('#faf9f7');
     doc.rect(24, 24, w - 48, h - 48).lineWidth(2).strokeColor(accent).stroke();
     doc.rect(32, 32, w - 64, h - 64).lineWidth(0.7).strokeColor('#d1d5db').stroke();
 
     doc.fillColor(accent).font('Helvetica-Bold').fontSize(12).text('PT DENSO MANUFACTURING INDONESIA', 0, 72, { align: 'center' });
-    const heading = awardType === 'award' ? 'PIAGAM PENGHARGAAN' : awardType === 'document' ? 'DOKUMEN KOMPETENSI' : 'SERTIFIKAT KELULUSAN';
-    doc.fillColor('#25292e').fontSize(30).text(heading, 0, 108, { align: 'center' });
+    doc.fillColor('#25292e').fontSize(30).text(meta.heading, 0, 108, { align: 'center' });
     doc.font('Helvetica').fontSize(11).fillColor('#6b7280').text(`No. Dokumen: ${certNo}`, 0, 152, { align: 'center' });
 
     doc.fontSize(12).fillColor('#4b5563').text('Diberikan dengan bangga kepada:', 0, 200, { align: 'center' });
@@ -87,7 +93,7 @@ async function seedCertificates(transaction, sql, { uploadDir, completedEnrollme
       .input('certNo', sql.VarChar(80), spec.no)
       .input('desc', sql.NVarChar(1000), spec.desc)
       .input('filePath', sql.NVarChar(500), filename)
-      .input('origName', sql.NVarChar(255), `${spec.no.replace(/\//g, '-')}.pdf`)
+      .input('origName', sql.NVarChar(255), `${spec.no.replaceAll('/', '-')}.pdf`)
       .input('mime', sql.VarChar(100), 'application/pdf')
       .input('size', sql.BigInt, stat.size)
       .input('issuerNpk', sql.VarChar(50), spec.issuerNpk)

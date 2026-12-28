@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { jest } from '@jest/globals';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 jest.mock('../../src/utils/alert', () => {
@@ -94,7 +94,7 @@ test('DX_LMS_T_Grades filters by category, teacher, and edge cases', async () =>
     </MemoryRouter>
   );
 
-  await waitFor(() => expect(screen.getByText('Dina')).toBeTruthy());
+  expect(await screen.findByText('Dina')).toBeTruthy();
   expect(screen.getByText('Eko')).toBeTruthy();
 
   const searchInput = screen.queryByRole('searchbox');

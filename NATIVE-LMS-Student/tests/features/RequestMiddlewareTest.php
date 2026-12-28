@@ -59,8 +59,8 @@ final class RequestMiddlewareTest extends TestCase
         $this->assertSame('/?route=/student', Lang::safeRedirectTarget('//evil.com/phish'));
         $this->assertSame('/?route=/student/courses', Lang::safeRedirectTarget('/?route=/student/courses'));
 
-        $this->assertNotSame('', __('nav.beranda'));
-        $this->assertNotSame('', _e('nav.beranda'));
+        $this->assertNotSame('', Lang::get('nav.beranda'));
+        $this->assertNotSame('', Lang::esc('nav.beranda'));
     }
 
     // Verifies student profile detail, grades, and history detail views render expected content with sample data.
@@ -96,7 +96,7 @@ final class RequestMiddlewareTest extends TestCase
         $profileSaved = true;
 
         ob_start();
-        require APP_ROOT . '/Views/Student/Profile/DX_LMS_M_Student_Profil_Detail.php';
+        dlsRenderViewFile(APP_ROOT . '/Views/Student/Profile/DX_LMS_M_Student_Profil_Detail.php', 'DX_LMS_M_Student_Profil_Detail', get_defined_vars());
         $detailHtml = (string) ob_get_clean();
         $this->assertStringContainsString('Dina Student', $detailHtml);
 
@@ -137,7 +137,7 @@ final class RequestMiddlewareTest extends TestCase
         $history = $data['history'];
 
         ob_start();
-        require APP_ROOT . '/Views/Student/Grades/DX_LMS_T_Student_Nilai.php';
+        dlsRenderViewFile(APP_ROOT . '/Views/Student/Grades/DX_LMS_T_Student_Nilai.php', 'DX_LMS_T_Student_Nilai', get_defined_vars());
         $nilaiHtml = (string) ob_get_clean();
         $this->assertStringContainsString('Nilai Saya', $nilaiHtml);
 
@@ -159,7 +159,7 @@ final class RequestMiddlewareTest extends TestCase
         ];
 
         ob_start();
-        require APP_ROOT . '/Views/Student/History/DX_LMS_T_Student_Riwayat_Detail.php';
+        dlsRenderViewFile(APP_ROOT . '/Views/Student/History/DX_LMS_T_Student_Riwayat_Detail.php', 'DX_LMS_T_Student_Riwayat_Detail', get_defined_vars());
         $riwHtml = (string) ob_get_clean();
         $this->assertStringContainsString('<html', $riwHtml);
     }
@@ -171,7 +171,7 @@ final class RequestMiddlewareTest extends TestCase
         $_SERVER['HTTP_HOST'] = '127.0.0.1:8082';
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_GET = ['q' => 'safe_value'];
-        DX_LMS_M_Request_Middleware::handle();
+        DxLmsMRequestMiddleware::handle();
 
         foreach ([
             ['hasPathTraversal', '../etc/passwd', true],
@@ -183,7 +183,7 @@ final class RequestMiddlewareTest extends TestCase
             ['containsControlByte', "bad\x01str", true],
             ['containsControlByte', "clean\nstr", false],
         ] as [$method, $input, $expected]) {
-            $rm = new ReflectionMethod(DX_LMS_M_Request_Middleware::class, $method);
+            $rm = new ReflectionMethod(DxLmsMRequestMiddleware::class, $method);
             $rm->setAccessible(true);
             $this->assertSame($expected, $rm->invoke(null, $input));
         }

@@ -28,52 +28,74 @@ const actionIcons = [
   [/profil|pengguna|akun|user/i, 'person'],
 ];
 
-const iconOnlyActionPattern = /^(detail|lihat|buka|pratinjau|preview|edit|ubah|perbarui|hapus|delete|remove|unduh|download|salin|copy|setujui|tolak|kirim|reset|nonaktifkan|aktifkan|pulihkan|restore|arsip|email|koreksi|nilai|review|lihat detail|lihat jawaban|buka detail|buka lagi|detail nilai)$/i;
+const ICON_ONLY_ACTION_SET = new Set([
+  'detail', 'lihat', 'buka', 'pratinjau', 'preview', 'edit', 'ubah', 'perbarui',
+  'hapus', 'delete', 'remove', 'unduh', 'download', 'salin', 'copy', 'setujui',
+  'tolak', 'kirim', 'reset', 'nonaktifkan', 'aktifkan', 'pulihkan', 'restore',
+  'arsip', 'email', 'koreksi', 'nilai', 'review', 'lihat detail', 'lihat jawaban',
+  'buka detail', 'buka lagi', 'detail nilai'
+]);
+const ACTION_SOLID_RULES = [
+  [/(?:^(?:edit|ubah|perbarui)\b)|\bedit\b/i, 'dls-action-solid-edit'],
+  [/^(lihat|detail|buka|pratinjau|preview|email)\b/i, 'dls-action-solid-view'],
+  [/^(simpan|setujui|terima|aktifkan|publish|publikasikan|selesai)\b/i, 'dls-action-solid-success'],
+  [/^(export|ekspor|download|unduh)\b/i, 'dls-action-solid-info'],
+  [/^(kirim|ajukan|reset|transfer|peringatan|nonaktif)\b/i, 'dls-action-solid-warning'],
+  [/^(hapus|tolak|delete|remove)\b/i, 'dls-action-solid-danger'],
+];
+const ICON_CHILD_SELECTOR = 'svg, img, .material-symbol, .material-symbols-outlined, .material-icons';
 const actionSelector = 'button, a[role="button"], input[type="submit"], input[type="button"]';
 
 function iconFor(label) {
   return actionIcons.find(([pattern]) => pattern.test(label))?.[1] || '';
 }
 
+function normalizeIconOnlyAttributes(control, fallbackLabel) {
+  if (!fallbackLabel) return;
+  if (!control.getAttribute('title')) control.setAttribute('title', fallbackLabel);
+  if (!control.getAttribute('aria-label')) control.setAttribute('aria-label', fallbackLabel);
+}
+
+function hideActionButtonTextNodes(control) {
+  for (const node of Array.from(control.childNodes)) {
+    if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+      node.textContent = '';
+      continue;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) continue;
+    const isIconEl = node.matches(ICON_CHILD_SELECTOR) || node.querySelector(ICON_CHILD_SELECTOR);
+    if (!isIconEl && node.textContent.trim()) node.classList.add('sr-only');
+  }
+}
+
 // Collapses table/row action buttons without counts into clean icon-only squares with tooltips.
 function maybeCollapseToIconOnly(control, visibleText) {
-  if (control.tagName === 'INPUT') return false;
-  if (control.dataset.dlsKeepLabel === 'true') return false;
-  const inCompactRow = Boolean(control.closest('td, .dls-action-row, [data-dls-icon-actions="true"]'));
-  if (!inCompactRow) return false;
-  const hasIcon = Boolean(control.querySelector('svg, img, .material-symbol, .material-symbols-outlined, .material-icons'));
-  if (!hasIcon) return false;
+  if (control.tagName === 'INPUT' || control.dataset.dlsKeepLabel === 'true') return false;
+  if (!control.closest('td, .dls-action-row, [data-dls-icon-actions="true"]')) return false;
+  if (!control.querySelector(ICON_CHILD_SELECTOR)) return false;
 
-  // Already icon-only button (no visible text): normalize to uniform square dimensions.
   if (!visibleText) {
-    const fallbackLabel = control.getAttribute('aria-label') || control.getAttribute('title') || '';
-    if (fallbackLabel) {
-      if (!control.getAttribute('title')) control.setAttribute('title', fallbackLabel);
-      if (!control.getAttribute('aria-label')) control.setAttribute('aria-label', fallbackLabel);
-    }
+    normalizeIconOnlyAttributes(control, control.getAttribute('aria-label') || control.getAttribute('title') || '');
     control.classList.add('dls-action-icon-only');
     return true;
   }
 
-  if (/\d/.test(visibleText)) return false;
-  if (!iconOnlyActionPattern.test(visibleText)) return false;
-
-  if (!control.getAttribute('title')) control.setAttribute('title', visibleText);
-  if (!control.getAttribute('aria-label')) control.setAttribute('aria-label', visibleText);
-
-  Array.from(control.childNodes).forEach(node => {
-    if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
-      node.textContent = '';
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      const isIconEl = node.matches('svg, img, .material-symbol, .material-symbols-outlined, .material-icons')
-        || node.querySelector('svg, img, .material-symbol, .material-symbols-outlined, .material-icons');
-      if (!isIconEl && node.textContent.trim()) {
-        node.classList.add('sr-only');
-      }
-    }
-  });
+  if (/\d/.test(visibleText) || !ICON_ONLY_ACTION_SET.has(visibleText.toLowerCase())) return false;
+  normalizeIconOnlyAttributes(control, visibleText);
+  hideActionButtonTextNodes(control);
   control.classList.add('dls-action-icon-only');
   return true;
+}
+
+function applyActionSolidClass(control, label) {
+  const matched = ACTION_SOLID_RULES.find(([pattern]) => pattern.test(label));
+  if (matched) {
+    control.classList.add(matched[1]);
+    return;
+  }
+  const color = /rgba?\(([^)]+)\)/.exec(getComputedStyle(control).color)?.[1].split(',').map(Number) || [];
+  const isLightText = color.length >= 3 && color.slice(0, 3).every((channel) => channel > 220);
+  control.classList.add(isLightText ? 'dls-action-solid-primary' : 'dls-action-solid-neutral');
 }
 
 // Decorates plain action controls with inferred icons, neutral/semantic styles, and icon-only row collapse.
@@ -89,8 +111,7 @@ function decorateAction(control) {
   const visibleText = (control.innerText || control.value || '').replace(/\s+/g, ' ').trim();
   const label = [control.getAttribute('aria-label'), control.getAttribute('title'), visibleText]
     .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-  const hasIcon = control.querySelector('svg, img, .material-symbol, .material-symbols-outlined, .material-icons');
-  if (!hasIcon && label && control.tagName !== 'INPUT') {
+  if (!control.querySelector(ICON_CHILD_SELECTOR) && label && control.tagName !== 'INPUT') {
     const iconName = iconFor(label);
     if (iconName) {
       const icon = document.createElement('span');
@@ -106,27 +127,11 @@ function decorateAction(control) {
   // Leave styling intact for buttons already managed by the Button component (.dls-btn).
   if (control.classList.contains('dls-btn')) return;
 
-  const background = getComputedStyle(control).backgroundColor.match(/rgba?\(([^)]+)\)/)?.[1].split(',').map(Number);
+  const background = /rgba?\(([^)]+)\)/.exec(getComputedStyle(control).backgroundColor)?.[1].split(',').map(Number);
   const alpha = background?.length === 4 ? background[3] : 1;
   const isPureWhiteBg = background && background.length >= 3 && background[0] >= 248 && background[1] >= 248 && background[2] >= 248;
   if (!background || alpha < 0.85 || isPureWhiteBg) {
-    if (/(?:^(?:edit|ubah|perbarui)\b)|\bedit\b/i.test(label)) {
-      control.classList.add('dls-action-solid-edit');
-    } else if (/^(lihat|detail|buka|pratinjau|preview|email)\b/i.test(label)) {
-      control.classList.add('dls-action-solid-view');
-    } else if (/^(simpan|setujui|terima|aktifkan|publish|publikasikan|selesai)\b/i.test(label)) {
-      control.classList.add('dls-action-solid-success');
-    } else if (/^(export|ekspor|download|unduh)\b/i.test(label)) {
-      control.classList.add('dls-action-solid-info');
-    } else if (/^(kirim|ajukan|reset|transfer|peringatan|nonaktif)\b/i.test(label)) {
-      control.classList.add('dls-action-solid-warning');
-    } else if (/^(hapus|tolak|delete|remove)\b/i.test(label)) {
-      control.classList.add('dls-action-solid-danger');
-    } else {
-      const color = getComputedStyle(control).color.match(/rgba?\(([^)]+)\)/)?.[1].split(',').map(Number) || [];
-      const isLightText = color.length >= 3 && color.slice(0, 3).every(channel => channel > 220);
-      control.classList.add(isLightText ? 'dls-action-solid-primary' : 'dls-action-solid-neutral');
-    }
+    applyActionSolidClass(control, label);
   }
 }
 
@@ -185,7 +190,7 @@ function flushPendingScans() {
 }
 
 function scheduleMutationScan(node) {
-  if (!node || node.nodeType !== Node.ELEMENT_NODE) return;
+  if (node?.nodeType !== Node.ELEMENT_NODE) return;
   pendingRoots.add(node);
   if (flushTimer !== null) return;
   if (typeof requestAnimationFrame === 'function') {

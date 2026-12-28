@@ -1,13 +1,19 @@
 <?php
+
 /**
- * @var string $csrf_token
+ * Confirmation view before logging out from Student portal.
  */
-$page_title = 'Konfirmasi Keluar - DENSO Learning';
-?>
+function dlsRenderViewDxLmsMAuthLogoutConfirm(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $pageTitle = 'Konfirmasi Keluar - DENSO Learning';
+    $csrfVal = (string) ($csrf_token ?? '');
+    ?>
 <!DOCTYPE html>
 <html lang="<?= class_exists('Lang') ? Lang::locale() : 'id' ?>">
 <head>
-    <?php include __DIR__ . '/../../includes/components/DX_LMS_M_Tailwind_Head.php'; ?>
+    <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
+    <?php dlsRenderComponent('DX_LMS_M_Tailwind_Head', ['page_title' => $pageTitle, 'skip_head_title' => true]); ?>
 </head>
 <body class="min-h-screen bg-[#f8f7f5] dark:bg-[#121212] flex items-center justify-center p-4 text-[#25292e] dark:text-slate-100">
     <div class="fixed top-4 right-4 z-50">
@@ -27,7 +33,7 @@ $page_title = 'Konfirmasi Keluar - DENSO Learning';
         <h1 class="fd-h1 text-[24px] font-bold leading-[30px] text-[#171717]">Keluar dari akun?</h1>
         <p class="mt-[12px] text-[14px] leading-[22px] text-[#525252]">Konfirmasi untuk mengakhiri sesi Anda di perangkat ini. Anda dapat masuk kembali kapan saja dengan akun DENSO Anda.</p>
         <form method="POST" action="?route=/auth/logout" class="mt-[24px] flex flex-col-reverse gap-[12px] sm:flex-row sm:justify-end">
-            <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf_token, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrfVal, ENT_QUOTES, 'UTF-8') ?>">
             <a href="?route=/student" class="fd-btn fd-btn-secondary fd-btn-md w-full rounded-full sm:w-auto">Kembali</a>
             <button type="submit" class="fd-btn fd-btn-primary fd-btn-md w-full rounded-full sm:w-auto">
                 <span class="material-symbols-outlined" style="font-size:18px;">logout</span>
@@ -37,3 +43,5 @@ $page_title = 'Konfirmasi Keluar - DENSO Learning';
     </main>
 </body>
 </html>
+    <?php
+}

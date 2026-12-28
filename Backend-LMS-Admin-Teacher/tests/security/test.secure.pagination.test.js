@@ -17,7 +17,7 @@ test('rejects hostile and oversized pagination query values', async () => {
     ['integer overflow', { page: '9007199254740992', limit: '10' }]
   ];
 
-  for (const [_name, query] of attacks) {
+  for (const [, query] of attacks) {
     await (async () => {
       const { res, nextCalled } = invokeMiddleware(paginationMiddleware, { query });
       assert.equal(nextCalled, false);

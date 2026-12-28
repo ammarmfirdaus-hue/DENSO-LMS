@@ -189,9 +189,11 @@ async function enrollCourseAudience({ courseCode, scope = 'all', studentNpks = [
   const cleanNpks = Array.from(new Set((studentNpks || []).map(v => String(v || '').trim()).filter(Boolean)));
   if (!cleanNpks.length) return { enrolled: 0 };
 
-  let total = 0;
+  const batches = [];
   for (let i = 0; i < cleanNpks.length; i += 200) {
-    const batch = cleanNpks.slice(i, i + 200);
+    batches.push(cleanNpks.slice(i, i + 200));
+  }
+  const counts = await Promise.all(batches.map(async (batch) => {
     const placeholders = batch.map(() => '?').join(',');
     const [res] = await pool.execute(
       `INSERT IGNORE INTO course_enrollments(student_id, course_id, progress, enrollment_status)
@@ -200,7 +202,6 @@ async function enrollCourseAudience({ courseCode, scope = 'all', studentNpks = [
        WHERE account_type='student' AND status='active' AND npk IN (${placeholders})`,
       [courseId, ...batch]
     );
-    total += Number(res.affectedRows || 0);
     await pool.execute(
       `UPDATE course_enrollments e
        JOIN student_accounts s ON s.student_id=e.student_id
@@ -209,8 +210,9 @@ async function enrollCourseAudience({ courseCode, scope = 'all', studentNpks = [
          AND s.npk IN (${placeholders}) AND e.enrollment_status='dropped'`,
       [courseId, ...batch]
     );
-  }
-  return { enrolled: total };
+    return Number(res.affectedRows || 0);
+  }));
+  return { enrolled: counts.reduce((sum, n) => sum + n, 0) };
 }
 
 // Enrolls a single active student into all published mandatory courses configured with enrollment_scope='all'.

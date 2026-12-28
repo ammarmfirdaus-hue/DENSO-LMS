@@ -25,72 +25,83 @@ const { getStudentManagementPool } = require('../services/student-auth');
 const router = express.Router();
 router.use(authenticate);
 
+const formatBadgeCount = (n) => (n > 99 ? '99+' : n);
+
+async function fetchUnreadNotifBadge(role, npk) {
+  try {
+    const notifRes = await pool.request()
+      .input('role', sql.VarChar(20), role)
+      .input('npk', sql.VarChar(50), npk)
+      .query(`SELECT COUNT_BIG(*) AS count FROM dbo.lms_notifications n WITH (NOLOCK)
+        WHERE n.audience_role=@role AND (n.recipient_npk IS NULL OR n.recipient_npk=@npk)
+          AND NOT EXISTS (
+            SELECT 1 FROM dbo.lms_notification_reads r WITH (NOLOCK)
+            WHERE r.notification_id=n.notification_id AND r.recipient_role=@role AND r.recipient_npk=@npk
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM dbo.lms_notification_deletes d WITH (NOLOCK)
+            WHERE d.notification_id=n.notification_id AND d.recipient_role=@role AND d.recipient_npk=@npk
+          )`);
+    const count = Number(notifRes.recordset[0]?.count || 0);
+    return count > 0 ? formatBadgeCount(count) : null;
+  } catch { return null; }
+}
+
+async function fetchPendingCourseBadge(role, npk) {
+  try {
+    if (role === 'admin') {
+      const crsRes = await pool.request()
+        .query(`SELECT COUNT_BIG(*) AS count FROM dbo.courses WITH (NOLOCK) WHERE status='active' AND review_status = 'pending_admin'`);
+      const count = Number(crsRes.recordset[0]?.count || 0);
+      return count > 0 ? formatBadgeCount(count) : null;
+    }
+    if (role === 'reviewer') {
+      const crsRes = await pool.request()
+        .input('npk', sql.VarChar(50), npk)
+        .query(`SELECT COUNT_BIG(*) AS count FROM dbo.courses WITH (NOLOCK) WHERE status='active' AND review_status = 'pending_review' AND reviewer_npk = @npk`);
+      const count = Number(crsRes.recordset[0]?.count || 0);
+      return count > 0 ? formatBadgeCount(count) : null;
+    }
+    return null;
+  } catch { return null; }
+}
+
+async function fetchPendingEnrollmentBadge() {
+  try {
+    const studentPool = getStudentManagementPool();
+    if (!studentPool) return null;
+    const [enrollRows] = await studentPool.execute("SELECT COUNT(*) AS count FROM course_enrollment_requests WHERE status = 'pending'");
+    const count = Number(enrollRows[0]?.count || 0);
+    return count > 0 ? formatBadgeCount(count) : null;
+  } catch { return null; }
+}
+
+async function fetchSupportChatBadge(role) {
+  try {
+    if (role !== 'admin') return null;
+    const chatRes = await pool.request()
+      .query(`SELECT COUNT_BIG(*) AS count FROM dbo.support_chat_messages WITH (NOLOCK) WHERE sender_role = 'student' AND is_read = 0`);
+    return Number(chatRes.recordset[0]?.count || 0) > 0 ? 'NEW' : null;
+  } catch { return null; }
+}
+
 // Returns per-menu unread/pending counters; each source fails independently so partial outages still return badges.
 router.get('/menu-badges', async (req, res, next) => {
   try {
     const role = req.user.role;
     const npk = req.user.sub;
-    const isAdmin = role === 'admin';
-    const isReviewer = role === 'reviewer';
+    const [notifications, courses, enrollments, supportChat] = await Promise.all([
+      fetchUnreadNotifBadge(role, npk),
+      fetchPendingCourseBadge(role, npk),
+      fetchPendingEnrollmentBadge(),
+      fetchSupportChatBadge(role)
+    ]);
 
     const badges = {};
-
-    // 1. Unread notifications
-    try {
-      const notifRes = await pool.request()
-        .input('role', sql.VarChar(20), role)
-        .input('npk', sql.VarChar(50), npk)
-        .query(`SELECT COUNT_BIG(*) AS count FROM dbo.lms_notifications n WITH (NOLOCK)
-          WHERE n.audience_role=@role AND (n.recipient_npk IS NULL OR n.recipient_npk=@npk)
-            AND NOT EXISTS (
-              SELECT 1 FROM dbo.lms_notification_reads r WITH (NOLOCK)
-              WHERE r.notification_id=n.notification_id AND r.recipient_role=@role AND r.recipient_npk=@npk
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM dbo.lms_notification_deletes d WITH (NOLOCK)
-              WHERE d.notification_id=n.notification_id AND d.recipient_role=@role AND d.recipient_npk=@npk
-            )`);
-      const notifCount = Number(notifRes.recordset[0]?.count || 0);
-      if (notifCount > 0) badges['notifications'] = notifCount > 99 ? '99+' : notifCount;
-    } catch {}
-
-    // 2. Courses awaiting approval/review (Admin: pending_admin, Reviewer: pending_review)
-    try {
-      if (isAdmin) {
-        const crsRes = await pool.request()
-          .query(`SELECT COUNT_BIG(*) AS count FROM dbo.courses WITH (NOLOCK) WHERE status='active' AND review_status = 'pending_admin'`);
-        const crsCount = Number(crsRes.recordset[0]?.count || 0);
-        if (crsCount > 0) badges['courses'] = crsCount > 99 ? '99+' : crsCount;
-      } else if (isReviewer) {
-        const crsRes = await pool.request()
-          .input('npk', sql.VarChar(50), npk)
-          .query(`SELECT COUNT_BIG(*) AS count FROM dbo.courses WITH (NOLOCK) WHERE status='active' AND review_status = 'pending_review' AND reviewer_npk = @npk`);
-        const crsCount = Number(crsRes.recordset[0]?.count || 0);
-        if (crsCount > 0) badges['courses'] = crsCount > 99 ? '99+' : crsCount;
-      }
-    } catch {}
-
-    // 3. Pending course enrollment requests
-    try {
-      const studentPool = getStudentManagementPool();
-      if (studentPool) {
-        const [enrollRows] = await studentPool.execute(
-          "SELECT COUNT(*) AS count FROM course_enrollment_requests WHERE status = 'pending'"
-        );
-        const enrollCount = Number(enrollRows[0]?.count || 0);
-        if (enrollCount > 0) badges['enrollments'] = enrollCount > 99 ? '99+' : enrollCount;
-      }
-    } catch {}
-
-    // 4. Unread student support chat messages (Admin only)
-    try {
-      if (isAdmin) {
-        const chatRes = await pool.request()
-          .query(`SELECT COUNT_BIG(*) AS count FROM dbo.support_chat_messages WITH (NOLOCK) WHERE sender_role = 'student' AND is_read = 0`);
-        const chatCount = Number(chatRes.recordset[0]?.count || 0);
-        if (chatCount > 0) badges['support-chat'] = 'NEW';
-      }
-    } catch {}
+    if (notifications) badges.notifications = notifications;
+    if (courses) badges.courses = courses;
+    if (enrollments) badges.enrollments = enrollments;
+    if (supportChat) badges['support-chat'] = supportChat;
 
     res.set('Cache-Control', 'private, no-store');
     res.json({ badges });

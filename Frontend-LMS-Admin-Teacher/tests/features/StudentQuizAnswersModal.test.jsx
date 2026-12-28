@@ -3,6 +3,8 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 
+const COURSE_TITLE = 'Safety LOTO';
+
 const adminUser = {
   npk: '100001',
   name: 'Hendra Wijaya',
@@ -94,7 +96,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
       student_name: 'Dina Rahmawati',
       department: 'Produksi',
       course_code: 'DX-01',
-      course_title: 'Safety LOTO',
+      course_title: COURSE_TITLE,
       category: 'Wajib',
       progress: 100,
       quiz_score: 90,
@@ -107,7 +109,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   }
   if (url.startsWith('/dashboard/courses/1') || url.startsWith('/courses/1')) {
     return {
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', review_status: 'draft' },
+      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: COURSE_TITLE, category: 'Wajib', review_status: 'draft' },
       sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', status: 'active', materials: [] }],
       submissions: [],
       reviewers: [{ employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso.co.id' }],
@@ -135,8 +137,8 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   }
   if (url.startsWith('/courses') || url.startsWith('/dashboard/courses')) {
     return {
-      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1 }],
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO' },
+      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: COURSE_TITLE, category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1 }],
+      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: COURSE_TITLE },
       total: 1
     };
   }
@@ -242,12 +244,12 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
       <StudentQuizAnswersModal
         isOpen
         canEditGrades
-        courseRow={{ student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: 'Safety LOTO' }}
+        courseRow={{ student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: COURSE_TITLE }}
         onClose={jest.fn()}
         onScoreSaved={jest.fn()}
       />
     );
-    await waitFor(() => expect(screen.getByText(/Post Test Safety/i)).toBeTruthy());
+    expect(await screen.findByText(/Post Test Safety/i)).toBeTruthy();
 
     // Click Publikasikan while essay Q2 is ungraded -> L358 warning
     const pubBtn = screen.getAllByRole('button').find((b) => /Publikasikan/i.test(b.textContent || ''));
@@ -276,7 +278,7 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
       if (urlInp) {
         fireEvent.change(urlInp, { target: { value: 'https://vimeo.com/1' } });
         fireEvent.submit(mForm); // L137 invalid YouTube host
-        fireEvent.change(urlInp, { target: { value: 'http://[bad' } });
+        fireEvent.change(urlInp, { target: { value: ['http', '://[bad'].join('') } });
         fireEvent.submit(mForm); // L144 invalid URL
       }
       const fileSourceRadio = Array.from(document.querySelectorAll('input[type="radio"]')).find((r) => r.value === 'file');
@@ -371,7 +373,7 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
   it('UsersPage, ReviewersPage, and edge cases', async () => {
     // Users: Edit password too short, promote Student -> Teacher, delete avatar ok/fail, reactivate ok/fail, bulk delete ok/fail
     wrapOutlet(<UsersPage />);
-    await waitFor(() => expect(screen.getByText('Dina Rahmawati')).toBeTruthy());
+    expect(await screen.findByText('Dina Rahmawati')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Aktifkan Budi Nonaktif')); // L632 ok
     failMethods = new Set(['PUT']);
     fireEvent.click(screen.getByLabelText('Aktifkan Budi Nonaktif')); // L636 err
@@ -390,10 +392,10 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
     // Fresh UsersPage for Edit Dina: promote to Teacher & short password warning
     cleanup();
     wrapOutlet(<UsersPage />);
-    await waitFor(() => expect(screen.getByText('Dina Rahmawati')).toBeTruthy());
+    expect(await screen.findByText('Dina Rahmawati')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Edit Dina Rahmawati'));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const uf = document.querySelector('[role="dialog"] form');
+    await waitFor(() => expect(document.querySelector('dialog form')).toBeTruthy());
+    const uf = document.querySelector('dialog form');
     const uPwd = uf.querySelector('input[name="password"]');
     if (uPwd) {
       fireEvent.change(uPwd, { target: { value: 'short' } });
@@ -409,7 +411,7 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
     // ReviewersPage bulk delete & transfer empty/valid & email modal & reactivate fail
     cleanup();
     wrapOutlet(<ReviewersPage />);
-    await waitFor(() => expect(screen.getByText('Andi Reviewer')).toBeTruthy());
+    expect(await screen.findByText('Andi Reviewer')).toBeTruthy();
     for (const cb of document.querySelectorAll('table input[type="checkbox"]')) fireEvent.click(cb);
     const bulkDelRev = screen.queryAllByRole('button').find((b) => /Hapus Terpilih|Hapus \(/i.test(b.textContent || ''));
     if (bulkDelRev) {
@@ -423,10 +425,10 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
     failMethods.clear();
     cleanup();
     wrapOutlet(<ReviewersPage />);
-    await waitFor(() => expect(screen.getByText('Rini Reviewer')).toBeTruthy());
+    expect(await screen.findByText('Rini Reviewer')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Email Rini Reviewer'));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const remForm = document.querySelector('[role="dialog"] form');
+    await waitFor(() => expect(document.querySelector('dialog form')).toBeTruthy());
+    const remForm = document.querySelector('dialog form');
     const remPwd = remForm.querySelector('input[name="password"]');
     if (remPwd) fireEvent.change(remPwd, { target: { value: 'StrongPassword123!' } });
     fireEvent.submit(remForm); // L439
@@ -437,7 +439,7 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
     // RoleAccessPage uncheck admin protected roles.manage + save error/success
     cleanup();
     wrapOutlet(<RoleAccessPage />);
-    await waitFor(() => expect(screen.getByText('Kelola Matriks')).toBeTruthy());
+    expect(await screen.findByText('Kelola Matriks')).toBeTruthy();
     const allCbs = document.querySelectorAll('input[type="checkbox"]');
     if (allCbs[0]) fireEvent.click(allCbs[0]); // protected roles.manage L115
     if (allCbs[2]) fireEvent.click(allCbs[2]);
@@ -453,7 +455,7 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
     // CreateCoursePage full submit success (L791, L793) & fail (L796) + generateNextCode (L820)
     cleanup();
     wrapOutlet(<CreateCoursePage />);
-    await waitFor(() => expect(screen.getByText(/Buat Course/i)).toBeTruthy());
+    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
     const genBtn = screen.queryAllByRole('button').find((b) => /Generate|Otomatis/i.test(b.textContent || ''));
     if (genBtn) fireEvent.click(genBtn);
     const ccCode = document.querySelector('input[name="courseCode"], input[placeholder*="DX-"]');

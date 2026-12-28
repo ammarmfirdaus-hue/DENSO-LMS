@@ -3,11 +3,17 @@ import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import { render, screen, cleanup, act } from '@testing-library/react';
 import { renderHook } from '@testing-library/react';
 
-jest.mock('react-chartjs-2', () => ({
-  Line: ({ data }) => <div data-testid="chart-line">{data.labels?.join(',')}</div>,
-  Bar: ({ data }) => <div data-testid="chart-bar">{data.labels?.join(',')}</div>,
-  Doughnut: ({ data }) => <div data-testid="chart-doughnut">{data.labels?.join(',')}</div>
-}));
+jest.mock('react-chartjs-2', () => {
+  const PropTypes = require('prop-types');
+  const Line = ({ data }) => <div data-testid="chart-line">{data.labels?.join(',')}</div>;
+  const Bar = ({ data }) => <div data-testid="chart-bar">{data.labels?.join(',')}</div>;
+  const Doughnut = ({ data }) => <div data-testid="chart-doughnut">{data.labels?.join(',')}</div>;
+  const chartPropTypes = { data: PropTypes.object };
+  Line.propTypes = chartPropTypes;
+  Bar.propTypes = chartPropTypes;
+  Doughnut.propTypes = chartPropTypes;
+  return { Line, Bar, Doughnut };
+});
 
 jest.mock('../../src/api/client', () => ({
   api: jest.fn(async () => ({ ok: true })),
@@ -59,8 +65,8 @@ describe('DashboardCharts, course-detail utils, and quiz hook', () => {
         <MaterialTypeChart materialTypes={[{ type: 'video', count: 4 }]} />
       </div>
     );
-    expect(screen.getAllByTestId('chart-line').length).toBe(2);
-    expect(screen.getAllByTestId('chart-bar').length).toBe(3);
+    expect(screen.getAllByTestId('chart-line')).toHaveLength(2);
+    expect(screen.getAllByTestId('chart-bar')).toHaveLength(3);
     expect(screen.getByTestId('chart-doughnut')).toBeTruthy();
   });
 
@@ -75,7 +81,7 @@ describe('DashboardCharts, course-detail utils, and quiz hook', () => {
       { questionType: 'essay', text: 'Q2', answerKey: 'kunci', points: 50 },
       { questionType: 'pg', text: 'x', options: ['A'], points: 10 }
     ]);
-    expect(normalized.length).toBe(2);
+    expect(normalized).toHaveLength(2);
     expect(normalized[0].correctOption).toBe(1);
 
     const incomplete = computeContentCompleteness({ course: {}, sessions: [], quiz: { questions: [] } });

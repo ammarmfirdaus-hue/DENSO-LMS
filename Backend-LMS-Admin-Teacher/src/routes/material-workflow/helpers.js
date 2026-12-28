@@ -71,7 +71,7 @@ function validateTextOrLinkMaterial(type, content, file) {
     cleanFile(file);
     return { status: 400, error: { code: 'CONTENT_REQUIRED', message: 'Isi materi teks wajib diisi.' } };
   }
-  if (type === 'link' && (!contentIsUrl || !z.string().url().safeParse(content).success)) {
+  if (type === 'link' && (!contentIsUrl || !z.url().safeParse(content).success)) {
     cleanFile(file);
     return { status: 400, error: { code: 'INVALID_LINK', message: 'Masukkan URL HTTPS yang valid.' } };
   }
@@ -85,17 +85,28 @@ function buildAllowedFrameAncestors() {
     try {
       const u = new URL(String(raw || ''));
       origins.add(u.origin);
-      if (u.hostname === '127.0.0.1') origins.add(`${u.protocol}//localhost${u.port ? `:${u.port}` : ''}`);
-      if (u.hostname === 'localhost') origins.add(`${u.protocol}//127.0.0.1${u.port ? `:${u.port}` : ''}`);
+      if (u.hostname === '127.0.0.1') {
+        const portPart = u.port ? `:${u.port}` : '';
+        origins.add(`${u.protocol}//localhost${portPart}`);
+      }
+      if (u.hostname === 'localhost') {
+        const portPart = u.port ? `:${u.port}` : '';
+        origins.add(`${u.protocol}//127.0.0.1${portPart}`);
+      }
     } catch { /* ignore invalid */ }
   }
   return `frame-ancestors ${[...origins].join(' ')}`;
 }
 
 // Streams a stored material file inline (PDF/media/image) or as attachment (Office docs) with nosniff/CORP headers.
-function sendStoredFile(res, record) {
+async function sendStoredFile(res, record) {
   const filePath = fileOnDisk(record.file_path);
-  if (!filePath || !fs.existsSync(filePath)) {
+  if (!filePath) {
+    return res.status(404).json({ error: { code: 'FILE_NOT_FOUND', message: 'File materi tidak ditemukan.' } });
+  }
+  try {
+    await fs.promises.access(filePath);
+  } catch {
     return res.status(404).json({ error: { code: 'FILE_NOT_FOUND', message: 'File materi tidak ditemukan.' } });
   }
   const extension = path.extname(filePath).toLowerCase();

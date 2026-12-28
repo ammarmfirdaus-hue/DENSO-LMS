@@ -1,9 +1,190 @@
+import PropTypes from 'prop-types';
 import { ChevronDown, Eye, Image as ImageIcon, Search, Send, Trash2 } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
 import StatusBadge from '../../../components/StatusBadge';
 import { FIELD_CLASS } from '../../../utils/form-classes';
 import { AUDIENCES } from './utils';
+
+function MembersRecipientPicker({
+  memberSearch,
+  setMemberSearch,
+  selectAllFilteredMembers,
+  deselectAllMembers,
+  selectedMembers,
+  membersList,
+  membersLoading,
+  filteredMembers,
+  toggleMember,
+  setViewingMemberDetail,
+}) {
+  let body;
+  if (membersLoading) {
+    body = <p className="p-4 text-center text-xs text-muted">Memuat daftar anggota...</p>;
+  } else if (filteredMembers.length) {
+    body = filteredMembers.map((member) => {
+      const isChecked = selectedMembers.some((m) => m.npk === member.npk);
+      return (
+        <div
+          key={member.npk}
+          className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs transition ${
+            isChecked ? 'bg-primary/10 text-primary dark:bg-red-950/30 dark:text-red-300' : 'hover:bg-surface-low text-on-surface'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <input
+              id={`notif-member-${member.npk}`}
+              type="checkbox"
+              checked={isChecked}
+              onChange={() => toggleMember(member)}
+              className="size-3.5 cursor-pointer accent-primary"
+            />
+            <label htmlFor={`notif-member-${member.npk}`} className="min-w-0 cursor-pointer">
+              <span className="font-semibold truncate block">{member.name}</span>
+              <span className="text-[11px] text-muted truncate block">NPK: {member.npk}</span>
+            </label>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="rounded bg-surface-low px-1.5 py-0.5 text-[10px] font-medium text-muted dark:bg-[#242424]">
+              {member.department || member.role}
+            </span>
+            <button
+              type="button"
+              title="Lihat detail anggota"
+              aria-label={`Lihat detail anggota ${member.name || member.npk}`}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setViewingMemberDetail(member);
+              }}
+              className="rounded p-1 text-muted hover:bg-surface-lowest hover:text-primary transition cursor-pointer"
+            >
+              <Eye className="size-3.5" />
+            </button>
+          </div>
+        </div>
+      );
+    });
+  } else {
+    body = <p className="p-4 text-center text-xs text-muted">Tidak ada anggota yang cocok dengan pencarian.</p>;
+  }
+
+  return (
+    <div className="space-y-2 rounded-lg border border-outline/60 bg-surface-lowest p-3 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/50">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
+          <input
+            type="text"
+            value={memberSearch}
+            onChange={(e) => setMemberSearch(e.target.value)}
+            placeholder="Cari nama, NPK, atau divisi..."
+            aria-label="Cari anggota penerima"
+            className="h-8 w-full rounded-md border border-outline bg-white pl-8 pr-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#242424]"
+          />
+        </div>
+        <div className="flex items-center gap-1.5 text-xs">
+          <button type="button" onClick={selectAllFilteredMembers} className="rounded px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10 transition cursor-pointer">
+            Pilih Semua
+          </button>
+          <button type="button" onClick={deselectAllMembers} className="rounded px-2 py-1 text-xs font-semibold text-muted hover:text-on-surface transition cursor-pointer">
+            Kosongkan
+          </button>
+        </div>
+      </div>
+
+      <div className="text-[11px] text-muted">
+        {selectedMembers.length} anggota terpilih dari {membersList.length} total anggota
+      </div>
+
+      <div className="max-h-48 overflow-y-auto space-y-1 rounded border border-outline/40 bg-surface-low/30 p-1.5 dark:border-[#2e2e2e]">
+        {body}
+      </div>
+    </div>
+  );
+}
+
+MembersRecipientPicker.propTypes = {
+  memberSearch: PropTypes.string.isRequired,
+  setMemberSearch: PropTypes.func.isRequired,
+  selectAllFilteredMembers: PropTypes.func.isRequired,
+  deselectAllMembers: PropTypes.func.isRequired,
+  selectedMembers: PropTypes.array.isRequired,
+  membersList: PropTypes.array.isRequired,
+  membersLoading: PropTypes.bool,
+  filteredMembers: PropTypes.array.isRequired,
+  toggleMember: PropTypes.func.isRequired,
+  setViewingMemberDetail: PropTypes.func.isRequired,
+};
+
+function MemberDetailPreviewModal({ viewingMemberDetail, selectedMembers, toggleMember, onClose }) {
+  if (!viewingMemberDetail) return null;
+  const isSelected = selectedMembers.some((m) => m.npk === viewingMemberDetail.npk);
+  return (
+    <Modal isOpen={Boolean(viewingMemberDetail)} onClose={onClose} title="Detail Anggota" maxWidth="xl">
+      <div className="space-y-4">
+        <div className="flex items-center gap-3 rounded-lg border border-outline/40 bg-surface-low p-4 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary/10 font-mono text-base font-bold text-primary">
+            {String(viewingMemberDetail.name || 'U').charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-on-surface">{viewingMemberDetail.name}</span>
+              <StatusBadge status={viewingMemberDetail.role || 'student'} label={viewingMemberDetail.role || 'Student'} />
+            </div>
+            <p className="mt-0.5 font-mono text-xs text-muted">NPK: {viewingMemberDetail.npk || '—'}</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 rounded-lg border border-outline/40 bg-surface-low p-3.5 sm:grid-cols-2 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
+          <div>
+            <span className="text-xs text-muted">Departemen / Divisi</span>
+            <p className="mt-0.5 text-sm font-semibold text-on-surface">{viewingMemberDetail.department || '—'}</p>
+          </div>
+          <div>
+            <span className="text-xs text-muted">Email</span>
+            <p className="mt-0.5 break-all text-xs font-semibold text-on-surface">{viewingMemberDetail.email || '—'}</p>
+          </div>
+          <div>
+            <span className="text-xs text-muted">Peran Sistem</span>
+            <p className="mt-0.5 text-sm font-semibold capitalize text-on-surface">{viewingMemberDetail.role || 'Student'}</p>
+          </div>
+          <div>
+            <span className="text-xs text-muted">Status Akun</span>
+            <p className="mt-0.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">Aktif</p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-outline/40 pt-3 dark:border-[#2e2e2e]">
+          <Button
+            type="button"
+            variant={isSelected ? 'outline' : 'primary'}
+            size="sm"
+            onClick={() => toggleMember(viewingMemberDetail)}
+          >
+            {isSelected ? 'Batalkan Pilihan' : 'Pilih Anggota Ini'}
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+            Tutup
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+MemberDetailPreviewModal.propTypes = {
+  viewingMemberDetail: PropTypes.shape({
+    name: PropTypes.string,
+    role: PropTypes.string,
+    npk: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    department: PropTypes.string,
+    email: PropTypes.string,
+  }),
+  selectedMembers: PropTypes.array.isRequired,
+  toggleMember: PropTypes.func.isRequired,
+  onClose: PropTypes.func.isRequired,
+};
 
 // Modal dialog for composing broadcasts to role groups or searched individual members, plus member inspection modal.
 export default function NotificationComposeModal({
@@ -161,85 +342,18 @@ export default function NotificationComposeModal({
                 ))}
               </div>
             ) : (
-              <div className="space-y-2 rounded-lg border border-outline/60 bg-surface-lowest p-3 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/50">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="relative flex-1 min-w-[200px]">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
-                    <input
-                      type="text"
-                      value={memberSearch}
-                      onChange={(e) => setMemberSearch(e.target.value)}
-                      placeholder="Cari nama, NPK, atau divisi..."
-                      aria-label="Cari anggota penerima"
-                      className="h-8 w-full rounded-md border border-outline bg-white pl-8 pr-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#242424]"
-                    />
-                  </div>
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <button type="button" onClick={selectAllFilteredMembers} className="rounded px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10 transition cursor-pointer">
-                      Pilih Semua
-                    </button>
-                    <button type="button" onClick={deselectAllMembers} className="rounded px-2 py-1 text-xs font-semibold text-muted hover:text-on-surface transition cursor-pointer">
-                      Kosongkan
-                    </button>
-                  </div>
-                </div>
-
-                <div className="text-[11px] text-muted">
-                  {selectedMembers.length} anggota terpilih dari {membersList.length} total anggota
-                </div>
-
-                <div className="max-h-48 overflow-y-auto space-y-1 rounded border border-outline/40 bg-surface-low/30 p-1.5 dark:border-[#2e2e2e]">
-                  {membersLoading ? (
-                    <p className="p-4 text-center text-xs text-muted">Memuat daftar anggota...</p>
-                  ) : filteredMembers.length ? (
-                    filteredMembers.map((member) => {
-                      const isChecked = selectedMembers.some((m) => m.npk === member.npk);
-                      return (
-                        <div
-                          key={member.npk}
-                          className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs transition ${
-                            isChecked ? 'bg-primary/10 text-primary dark:bg-red-950/30 dark:text-red-300' : 'hover:bg-surface-low text-on-surface'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <input
-                              id={`notif-member-${member.npk}`}
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => toggleMember(member)}
-                              className="size-3.5 cursor-pointer accent-primary"
-                            />
-                            <label htmlFor={`notif-member-${member.npk}`} className="min-w-0 cursor-pointer">
-                              <span className="font-semibold truncate block">{member.name}</span>
-                              <span className="text-[11px] text-muted truncate block">NPK: {member.npk}</span>
-                            </label>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="rounded bg-surface-low px-1.5 py-0.5 text-[10px] font-medium text-muted dark:bg-[#242424]">
-                              {member.department || member.role}
-                            </span>
-                            <button
-                              type="button"
-                              title="Lihat detail anggota"
-                              aria-label={`Lihat detail anggota ${member.name || member.npk}`}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setViewingMemberDetail(member);
-                              }}
-                              className="rounded p-1 text-muted hover:bg-surface-lowest hover:text-primary transition cursor-pointer"
-                            >
-                              <Eye className="size-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <p className="p-4 text-center text-xs text-muted">Tidak ada anggota yang cocok dengan pencarian.</p>
-                  )}
-                </div>
-              </div>
+              <MembersRecipientPicker
+                memberSearch={memberSearch}
+                setMemberSearch={setMemberSearch}
+                selectAllFilteredMembers={selectAllFilteredMembers}
+                deselectAllMembers={deselectAllMembers}
+                selectedMembers={selectedMembers}
+                membersList={membersList}
+                membersLoading={membersLoading}
+                filteredMembers={filteredMembers}
+                toggleMember={toggleMember}
+                setViewingMemberDetail={setViewingMemberDetail}
+              />
             )}
           </div>
 
@@ -298,58 +412,45 @@ export default function NotificationComposeModal({
         </form>
       </Modal>
 
-      {viewingMemberDetail && (
-        <Modal isOpen={Boolean(viewingMemberDetail)} onClose={() => setViewingMemberDetail(null)} title="Detail Anggota" maxWidth="xl">
-          <div className="space-y-4">
-            <div className="flex items-center gap-3 rounded-lg border border-outline/40 bg-surface-low p-4 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
-              <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary/10 font-mono text-base font-bold text-primary">
-                {String(viewingMemberDetail.name || 'U').charAt(0).toUpperCase()}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-on-surface">{viewingMemberDetail.name}</span>
-                  <StatusBadge status={viewingMemberDetail.role || 'student'} label={viewingMemberDetail.role || 'Student'} />
-                </div>
-                <p className="mt-0.5 font-mono text-xs text-muted">NPK: {viewingMemberDetail.npk || '—'}</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 rounded-lg border border-outline/40 bg-surface-low p-3.5 sm:grid-cols-2 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
-              <div>
-                <span className="text-xs text-muted">Departemen / Divisi</span>
-                <p className="mt-0.5 text-sm font-semibold text-on-surface">{viewingMemberDetail.department || '—'}</p>
-              </div>
-              <div>
-                <span className="text-xs text-muted">Email</span>
-                <p className="mt-0.5 break-all text-xs font-semibold text-on-surface">{viewingMemberDetail.email || '—'}</p>
-              </div>
-              <div>
-                <span className="text-xs text-muted">Peran Sistem</span>
-                <p className="mt-0.5 text-sm font-semibold capitalize text-on-surface">{viewingMemberDetail.role || 'Student'}</p>
-              </div>
-              <div>
-                <span className="text-xs text-muted">Status Akun</span>
-                <p className="mt-0.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">Aktif</p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-outline/40 pt-3 dark:border-[#2e2e2e]">
-              <Button
-                type="button"
-                variant={selectedMembers.some((m) => m.npk === viewingMemberDetail.npk) ? 'outline' : 'primary'}
-                size="sm"
-                onClick={() => toggleMember(viewingMemberDetail)}
-              >
-                {selectedMembers.some((m) => m.npk === viewingMemberDetail.npk) ? 'Batalkan Pilihan' : 'Pilih Anggota Ini'}
-              </Button>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setViewingMemberDetail(null)}>
-                Tutup
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
+      <MemberDetailPreviewModal
+        viewingMemberDetail={viewingMemberDetail}
+        selectedMembers={selectedMembers}
+        toggleMember={toggleMember}
+        onClose={() => setViewingMemberDetail(null)}
+      />
     </>
   );
 }
+
+NotificationComposeModal.propTypes = {
+  isOpen: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+  isAdmin: PropTypes.bool,
+  busy: PropTypes.bool,
+  onSubmit: PropTypes.func.isRequired,
+  targetMode: PropTypes.string.isRequired,
+  setTargetMode: PropTypes.func.isRequired,
+  targetRoles: PropTypes.array.isRequired,
+  toggleAudience: PropTypes.func.isRequired,
+  selectedMembers: PropTypes.array.isRequired,
+  membersList: PropTypes.array.isRequired,
+  filteredMembers: PropTypes.array.isRequired,
+  membersLoading: PropTypes.bool,
+  memberSearch: PropTypes.string.isRequired,
+  setMemberSearch: PropTypes.func.isRequired,
+  selectAllFilteredMembers: PropTypes.func.isRequired,
+  deselectAllMembers: PropTypes.func.isRequired,
+  toggleMember: PropTypes.func.isRequired,
+  viewingMemberDetail: PropTypes.object,
+  setViewingMemberDetail: PropTypes.func.isRequired,
+  imageFile: PropTypes.object,
+  imagePreview: PropTypes.string,
+  imageCompressing: PropTypes.bool,
+  handleImageSelect: PropTypes.func.isRequired,
+  removeImage: PropTypes.func.isRequired,
+  sendEmail: PropTypes.bool,
+  setSendEmail: PropTypes.func.isRequired,
+  showPopup: PropTypes.bool,
+  setShowPopup: PropTypes.func.isRequired,
+};
 

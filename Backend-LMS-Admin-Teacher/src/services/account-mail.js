@@ -3,7 +3,7 @@ const env = require('../config/env');
 
 // Escapes HTML special characters before interpolating user-supplied values into email markup.
 function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
+  return String(value).replaceAll(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[character]);
 }

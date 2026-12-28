@@ -6,7 +6,20 @@ WORKDIR /app/NATIVE-LMS-Student
 
 ENV PHP_CLI_SERVER_WORKERS=1024
 
-COPY . .
+COPY composer.json index.php ./
+COPY api ./api
+COPY Controllers ./Controllers
+COPY Core ./Core
+COPY Models ./Models
+COPY Views ./Views
+COPY includes ./includes
+COPY lang ./lang
+COPY database ./database
+COPY public ./public
+
+RUN mkdir -p /app/NATIVE-LMS-Student/public/uploads && chown -R www-data:www-data /app/NATIVE-LMS-Student/public/uploads
+
+USER www-data
 
 EXPOSE 8082
 

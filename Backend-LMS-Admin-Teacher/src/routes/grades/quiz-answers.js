@@ -11,48 +11,63 @@ const {
   resolveAuthorizedGradeContext
 } = require('./helpers');
 
+function decodePgAnswer(q, rawAns, opts) {
+  const rawVal = typeof rawAns === 'object' && rawAns !== null ? rawAns.value : rawAns;
+  const hasSelection = rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '';
+  const parsedNum = hasSelection ? Number(rawVal) : Number.NaN;
+  const selIdx = Number.isInteger(parsedNum) && parsedNum >= 0 ? parsedNum : null;
+  const selectedText = selIdx !== null && Array.isArray(opts) ? (opts[selIdx] ?? null) : null;
+  return {
+    studentAnswer: { type: 'pg', selectedIndex: selIdx, selectedText },
+    isCorrect: selIdx !== null && selIdx === Number(q.correct_option)
+  };
+}
+
+function decodeStudentAnswerByType(q, rawAns, opts) {
+  const qType = q.question_type || 'pg';
+  if (qType === 'pg') return decodePgAnswer(q, rawAns, opts);
+  if (qType === 'essay') {
+    const txt = typeof rawAns === 'object' && rawAns !== null ? String(rawAns.text || '') : String(rawAns || '');
+    return { studentAnswer: { type: 'essay', text: txt }, isCorrect: null };
+  }
+  if (qType === 'file_upload') {
+    const fileObj = typeof rawAns === 'object' && rawAns !== null ? rawAns : {};
+    const fp = String(fileObj.file_path || '');
+    return {
+      studentAnswer: {
+        type: 'file_upload',
+        filePath: fp || null,
+        originalName: fileObj.original_name || fp || null,
+        mimeType: fileObj.mime_type || null,
+        size: Number(fileObj.size || 0),
+        fileUrl: fp && ANSWER_FILE_REGEX.test(fp) ? `/grades/answer-file/${encodeURIComponent(fp)}` : null
+      },
+      isCorrect: null
+    };
+  }
+  return { studentAnswer: null, isCorrect: null };
+}
+
+function resolveAwardedScore(qType, hasExplicitSaved, savedQScore, isCorrect, maxPts) {
+  if (hasExplicitSaved) return savedQScore;
+  if (qType !== 'pg') return null;
+  return isCorrect ? maxPts : 0;
+}
+
 // Formats PG selection and accuracy metrics for a single question.
 function decodeQuestionAnswer({ q, rawAns, parsedQuestionScores }) {
   const qType = q.question_type || 'pg';
   const maxPts = Number(q.points ?? 10);
   const opts = parseJsonMap(q.options);
-  let studentAnswer = null;
-  let isCorrect = null;
+  const decoded = decodeStudentAnswerByType(q, rawAns, opts);
+  let isCorrect = decoded.isCorrect;
 
-  if (qType === 'pg') {
-    const rawVal = typeof rawAns === 'object' && rawAns !== null ? rawAns.value : rawAns;
-    const hasSelection = rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '';
-    const parsedNum = hasSelection ? Number(rawVal) : Number.NaN;
-    const selIdx = Number.isInteger(parsedNum) && parsedNum >= 0 ? parsedNum : null;
-    studentAnswer = {
-      type: 'pg',
-      selectedIndex: selIdx,
-      selectedText: selIdx !== null && Array.isArray(opts) ? (opts[selIdx] ?? null) : null
-    };
-    isCorrect = selIdx !== null ? selIdx === Number(q.correct_option) : false;
-  } else if (qType === 'essay') {
-    const txt = typeof rawAns === 'object' && rawAns !== null ? String(rawAns.text || '') : String(rawAns || '');
-    studentAnswer = { type: 'essay', text: txt };
-  } else if (qType === 'file_upload') {
-    const fileObj = typeof rawAns === 'object' && rawAns !== null ? rawAns : {};
-    const fp = String(fileObj.file_path || '');
-    studentAnswer = {
-      type: 'file_upload',
-      filePath: fp || null,
-      originalName: fileObj.original_name || fp || null,
-      mimeType: fileObj.mime_type || null,
-      size: Number(fileObj.size || 0),
-      fileUrl: fp && ANSWER_FILE_REGEX.test(fp) ? `/grades/answer-file/${encodeURIComponent(fp)}` : null
-    };
-  }
-
-  const hasExplicitSaved = Object.prototype.hasOwnProperty.call(parsedQuestionScores, String(q.question_id))
-    && parsedQuestionScores[String(q.question_id)] !== null
-    && parsedQuestionScores[String(q.question_id)] !== '';
-  const savedQScore = hasExplicitSaved ? Number(parsedQuestionScores[String(q.question_id)]) : null;
-  const awardedScore = hasExplicitSaved
-    ? savedQScore
-    : (qType === 'pg' ? (isCorrect ? maxPts : 0) : null);
+  const qKey = String(q.question_id);
+  const hasExplicitSaved = Object.hasOwn(parsedQuestionScores || {}, qKey)
+    && parsedQuestionScores[qKey] !== null
+    && parsedQuestionScores[qKey] !== '';
+  const savedQScore = hasExplicitSaved ? Number(parsedQuestionScores[qKey]) : null;
+  const awardedScore = resolveAwardedScore(qType, hasExplicitSaved, savedQScore, isCorrect, maxPts);
   if (qType !== 'pg' && hasExplicitSaved) isCorrect = savedQScore > 0;
 
   return {
@@ -65,8 +80,102 @@ function decodeQuestionAnswer({ q, rawAns, parsedQuestionScores }) {
     answer_key: q.answer_key || null,
     points: maxPts,
     awarded_score: awardedScore,
-    student_answer: studentAnswer,
+    student_answer: decoded.studentAnswer,
     is_correct: isCorrect
+  };
+}
+
+async function authorizeTeacherAnswerFile(filename, teacherNpk) {
+  const match = /^qa_(\d+)_(\d+)_/i.exec(filename);
+  const questionId = match ? Number(match[2]) : 0;
+  const mPool = studentAuth.getStudentManagementPool();
+  if (!mPool || !questionId) return 403;
+  const [qRows] = await mPool.execute(
+    'SELECT c.course_code FROM course_quiz_questions q JOIN course_quizzes qz ON qz.quiz_id = q.quiz_id JOIN courses c ON c.course_id = qz.course_id WHERE q.question_id = ? LIMIT 1',
+    [questionId]
+  );
+  const courseCode = qRows[0]?.course_code;
+  if (!courseCode) return 404;
+  const owns = await db.pool.request()
+    .input('code', db.sql.VarChar(30), String(courseCode))
+    .input('teacher', db.sql.VarChar(50), String(teacherNpk || ''))
+    .query('SELECT TOP 1 1 AS ok FROM dbo.courses WHERE course_code=@code AND (created_by=@teacher OR assigned_trainer_npk=@teacher)');
+  return owns.recordset[0] ? 200 : 403;
+}
+
+function computeAttemptQuestionStats(qList, parsedAnswers, parsedScores) {
+  let totalMaxPoints = 0;
+  let manualCount = 0;
+  let ungradedManualCount = 0;
+  let accurateCorrectCount = 0;
+
+  for (const q of qList) {
+    const qType = q.question_type || 'pg';
+    totalMaxPoints += Number(q.points ?? 0);
+    const qKey = String(q.question_id);
+    if (qType === 'pg') {
+      const { isCorrect } = decodePgAnswer(q, parsedAnswers[qKey], null);
+      if (isCorrect) accurateCorrectCount += 1;
+      continue;
+    }
+    manualCount += 1;
+    const hasSaved = parsedScores && Object.hasOwn(parsedScores, qKey)
+      && parsedScores[qKey] !== null && parsedScores[qKey] !== '';
+    if (!hasSaved) ungradedManualCount += 1;
+    else if (Number(parsedScores[qKey]) > 0) accurateCorrectCount += 1;
+  }
+  return { totalMaxPoints, manualCount, ungradedManualCount, accurateCorrectCount };
+}
+
+function resolveExamLabel(att) {
+  if (att.session_category === 'pretest') return 'Pretest';
+  const isPostTest = att.quiz_type === 'post_test' || Number(att.session_id || 0) === 0;
+  return isPostTest ? 'Post Test' : 'Quiz Modul';
+}
+
+function formatAttemptSummaryRow(att, qList, accessibleMap) {
+  const parsedAnswers = parseJsonMap(att.answers);
+  const parsedScores = parseJsonMap(att.question_scores);
+  const {
+    totalMaxPoints,
+    manualCount,
+    ungradedManualCount,
+    accurateCorrectCount
+  } = computeAttemptQuestionStats(qList, parsedAnswers, parsedScores);
+
+  const effViolCount = Math.max(Number(att.violation_count || 0), Number(att.session_violation_count || 0));
+  const maxViol = Number(att.max_tab_violations ?? 3);
+  const sqlCourse = accessibleMap.get(att.course_code);
+
+  return {
+    attempt_id: att.attempt_id,
+    quiz_id: att.quiz_id,
+    course_code: att.course_code,
+    course_title: sqlCourse?.title || att.mysql_course_title || att.course_code,
+    category: sqlCourse?.category || att.category || 'Wajib',
+    course_progress: Number(att.course_progress || 0),
+    enrollment_status: att.enrollment_status || 'enrolled',
+    quiz_type: att.quiz_type || 'post_test',
+    session_category: att.session_category || null,
+    session_title: att.session_title || null,
+    exam_label: resolveExamLabel(att),
+    quiz_title: att.quiz_title,
+    passing_score: Number(att.passing_score ?? 75),
+    score: Number(att.score ?? 0),
+    score_released: Boolean(Number(att.score_released || 0)),
+    released_at: att.released_at || null,
+    grader_feedback: att.grader_feedback || '',
+    correct_count: accurateCorrectCount,
+    total_questions: qList.length || Number(att.total_questions || 0),
+    total_max_points: Number(totalMaxPoints.toFixed(2)),
+    invalid_weight: qList.length > 0 && Math.abs(totalMaxPoints - 100) > 0.01,
+    has_manual_questions: manualCount > 0,
+    manual_question_count: manualCount,
+    ungraded_manual_count: ungradedManualCount,
+    is_auto_submit: Boolean(Number(att.is_auto_submit || 0)) || effViolCount > maxViol,
+    violation_count: effViolCount,
+    max_tab_violations: maxViol,
+    submitted_at: att.submitted_at
   };
 }
 
@@ -76,21 +185,8 @@ function registerGradeQuizAnswerRoutes(router) {
     const filename = String(req.params.filename || '').trim();
     if (!ANSWER_FILE_REGEX.test(filename)) return res.sendStatus(404);
     if (req.user?.role === 'teacher') {
-      const match = filename.match(/^qa_(\d+)_(\d+)_/i);
-      const questionId = match ? Number(match[2]) : 0;
-      const mPool = studentAuth.getStudentManagementPool();
-      if (!mPool || !questionId) return res.sendStatus(403);
-      const [qRows] = await mPool.execute(
-        'SELECT c.course_code FROM course_quiz_questions q JOIN course_quizzes qz ON qz.quiz_id = q.quiz_id JOIN courses c ON c.course_id = qz.course_id WHERE q.question_id = ? LIMIT 1',
-        [questionId]
-      );
-      const courseCode = qRows[0]?.course_code;
-      if (!courseCode) return res.sendStatus(404);
-      const owns = await db.pool.request()
-        .input('code', db.sql.VarChar(30), String(courseCode))
-        .input('teacher', db.sql.VarChar(50), String(req.user.sub || ''))
-        .query('SELECT TOP 1 1 AS ok FROM dbo.courses WHERE course_code=@code AND (created_by=@teacher OR assigned_trainer_npk=@teacher)');
-      if (!owns.recordset[0]) return res.sendStatus(403);
+      const status = await authorizeTeacherAnswerFile(filename, req.user.sub);
+      if (status !== 200) return res.sendStatus(status);
     }
 
     const proxySig = crypto.createHmac('sha256', String(env.JWT_SECRET || '')).update(`answer-file:${filename}`).digest('hex');
@@ -175,13 +271,19 @@ function registerGradeQuizAnswerRoutes(router) {
         position_name: attemptRows[0].student_position || ''
       } : null);
 
+      const attemptQuizIds = [...new Set(attemptRows.map((a) => a.quiz_id).filter(Boolean))];
+      const questionsByQuiz = new Map();
+      await Promise.all(attemptQuizIds.map(async (quizId) => {
+        const [qRows] = await studentPool.execute(
+          'SELECT question_id, question_type, question_text, image_path, options, correct_option, answer_key, points, sort_order FROM course_quiz_questions WHERE quiz_id=? ORDER BY sort_order ASC, question_id ASC',
+          [quizId]
+        );
+        questionsByQuiz.set(quizId, qRows);
+      }));
+
       const attempts = [];
       for (const att of attemptRows) {
-        const [qRows] = await studentPool.execute(
-          `SELECT question_id, question_type, question_text, image_path, options, correct_option, answer_key, points, sort_order
-           FROM course_quiz_questions WHERE quiz_id=? ORDER BY sort_order ASC, question_id ASC`,
-          [att.quiz_id]
-        );
+        const qRows = questionsByQuiz.get(att.quiz_id) || [];
         const parsedAnswers = parseJsonMap(att.answers);
         const parsedQuestionScores = parseJsonMap(att.question_scores);
 
@@ -303,75 +405,7 @@ function registerGradeQuizAnswerRoutes(router) {
         questionsByQuiz.get(q.quiz_id).push(q);
       }
 
-      const attempts = attRows.map((att) => {
-        const qList = questionsByQuiz.get(att.quiz_id) || [];
-        const parsedAnswers = parseJsonMap(att.answers);
-        const parsedScores = parseJsonMap(att.question_scores);
-
-        let totalMaxPoints = 0;
-        let manualCount = 0;
-        let ungradedManualCount = 0;
-        let accurateCorrectCount = 0;
-
-        for (const q of qList) {
-          const qType = q.question_type || 'pg';
-          totalMaxPoints += Number(q.points ?? 0);
-          const qKey = String(q.question_id);
-          const hasSaved = parsedScores && Object.prototype.hasOwnProperty.call(parsedScores, qKey)
-            && parsedScores[qKey] !== null && parsedScores[qKey] !== '';
-
-          if (qType === 'pg') {
-            const rawAns = parsedAnswers[qKey];
-            const rawVal = typeof rawAns === 'object' && rawAns !== null ? rawAns.value : rawAns;
-            const hasSelection = rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '';
-            const parsedNum = hasSelection ? Number(rawVal) : Number.NaN;
-            const selIdx = Number.isInteger(parsedNum) && parsedNum >= 0 ? parsedNum : null;
-            if (selIdx !== null && selIdx === Number(q.correct_option)) accurateCorrectCount += 1;
-          } else {
-            manualCount += 1;
-            if (!hasSaved) ungradedManualCount += 1;
-            else if (Number(parsedScores[qKey]) > 0) accurateCorrectCount += 1;
-          }
-        }
-
-        const effViolCount = Math.max(Number(att.violation_count || 0), Number(att.session_violation_count || 0));
-        const maxViol = Number(att.max_tab_violations ?? 3);
-        const sqlCourse = accessibleMap.get(att.course_code);
-        const examLabel = att.session_category === 'pretest'
-          ? 'Pretest'
-          : (att.quiz_type === 'post_test' || Number(att.session_id || 0) === 0 ? 'Post Test' : 'Quiz Modul');
-
-        return {
-          attempt_id: att.attempt_id,
-          quiz_id: att.quiz_id,
-          course_code: att.course_code,
-          course_title: sqlCourse?.title || att.mysql_course_title || att.course_code,
-          category: sqlCourse?.category || att.category || 'Wajib',
-          course_progress: Number(att.course_progress || 0),
-          enrollment_status: att.enrollment_status || 'enrolled',
-          quiz_type: att.quiz_type || 'post_test',
-          session_category: att.session_category || null,
-          session_title: att.session_title || null,
-          exam_label: examLabel,
-          quiz_title: att.quiz_title,
-          passing_score: Number(att.passing_score ?? 75),
-          score: Number(att.score ?? 0),
-          score_released: Boolean(Number(att.score_released || 0)),
-          released_at: att.released_at || null,
-          grader_feedback: att.grader_feedback || '',
-          correct_count: accurateCorrectCount,
-          total_questions: qList.length || Number(att.total_questions || 0),
-          total_max_points: Number(totalMaxPoints.toFixed(2)),
-          invalid_weight: qList.length > 0 && Math.abs(totalMaxPoints - 100) > 0.01,
-          has_manual_questions: manualCount > 0,
-          manual_question_count: manualCount,
-          ungraded_manual_count: ungradedManualCount,
-          is_auto_submit: Boolean(Number(att.is_auto_submit || 0)) || effViolCount > maxViol,
-          violation_count: effViolCount,
-          max_tab_violations: maxViol,
-          submitted_at: att.submitted_at
-        };
-      });
+      const attempts = attRows.map((att) => formatAttemptSummaryRow(att, questionsByQuiz.get(att.quiz_id) || [], accessibleMap));
 
       res.json({ student, attempts });
     } catch (error) { next(error); }

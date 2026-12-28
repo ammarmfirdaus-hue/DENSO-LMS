@@ -86,7 +86,25 @@ export default function GradesPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    const seq = ++loadSeqRef.current;
+    void (async () => {
+      try {
+        const res = await api('/grades');
+        if (!active || seq !== loadSeqRef.current) return;
+        setRows(res.grades || []);
+        setError('');
+      } catch (e) {
+        if (!active || seq !== loadSeqRef.current) return;
+        setError(e.message);
+        void showAlert.error('Gagal Memuat Data Nilai', e.message);
+      } finally {
+        if (active && seq === loadSeqRef.current) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
 
@@ -320,7 +338,7 @@ export default function GradesPage() {
       </section>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
-      {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</div>}
+      {notice && <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</output>}
 
       <Card
         id="grades-list"

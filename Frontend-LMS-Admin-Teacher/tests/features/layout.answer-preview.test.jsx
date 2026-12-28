@@ -75,7 +75,7 @@ describe('AppLayout SSE/popup/theme and StudentAnswerFilePreview edge paths', ()
       sseInstances[1]?.listeners?.message?.({ data: JSON.stringify({ action_type: 'login', actor_name: 'Admin' }) });
     });
 
-    await waitFor(() => expect(screen.getByText(/Pengumuman/)).toBeTruthy());
+    expect(await screen.findByText(/Pengumuman/)).toBeTruthy();
     const closePopupBtn = screen.getByRole('button', { name: /Tutup/i });
     fireEvent.click(closePopupBtn);
     expect(document.title).toContain('Buat Course Baru');

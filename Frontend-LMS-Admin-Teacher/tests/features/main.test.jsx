@@ -29,11 +29,18 @@ jest.mock('../../src/api/client', () => ({
   }
 }));
 
-jest.mock('../../src/errors/ErrorPage', () => ({
-  __esModule: true,
-  default: ({ status }) => <div>Error-{status}</div>,
-  ErrorBoundary: ({ children }) => <>{children}</>
-}));
+jest.mock('../../src/errors/ErrorPage', () => {
+  const PropTypes = require('prop-types');
+  const ErrorPageMock = ({ status }) => <div>Error-{status}</div>;
+  const ErrorBoundaryMock = ({ children }) => <>{children}</>;
+  ErrorPageMock.propTypes = { status: PropTypes.number };
+  ErrorBoundaryMock.propTypes = { children: PropTypes.node };
+  return {
+    __esModule: true,
+    default: ErrorPageMock,
+    ErrorBoundary: ErrorBoundaryMock
+  };
+});
 jest.mock('../../src/features/auth/DX_LMS_M_Auth_Login', () => ({
   __esModule: true,
   default: ({ onLogin }) => (
@@ -88,7 +95,7 @@ test('Application restores staff session and edge cases', async () => {
     </MemoryRouter>
   );
 
-  await waitFor(() => expect(screen.getByText('Layout:Admin Utama')).toBeTruthy());
+  expect(await screen.findByText('Layout:Admin Utama')).toBeTruthy();
 
   // Cross-tab dls_session_expired warning + logout
   act(() => {
@@ -110,12 +117,12 @@ test('Application restores staff session and edge cases', async () => {
     });
     fireEvent.click(screen.getByText('DoLogin'));
   });
-  await waitFor(() => expect(screen.getByText('Layout:Admin Re')).toBeTruthy());
+  expect(await screen.findByText('Layout:Admin Re')).toBeTruthy();
 
   act(() => {
     window.dispatchEvent(new StorageEvent('storage', { key: 'dls_auth_sync_logout', newValue: '1' }));
   });
-  await waitFor(() => expect(screen.getByText('LoginPage')).toBeTruthy());
+  expect(await screen.findByText('LoginPage')).toBeTruthy();
 });
 
 // Verifies application isolates /review routes and renders fallback without.
@@ -125,6 +132,6 @@ test('Application isolates /review routes and renders fallback without', async (
       <Application />
     </MemoryRouter>
   );
-  await waitFor(() => expect(screen.getByText('ReviewerPortal')).toBeTruthy());
+  expect(await screen.findByText('ReviewerPortal')).toBeTruthy();
   expect(mockApi).not.toHaveBeenCalled();
 });

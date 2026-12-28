@@ -47,17 +47,17 @@ test('rate-limit verifiedUserOrIpKey keys verified JWTs and falls back to client
 
   expect(verifiedUserOrIpKey({
     headers: { authorization: `Bearer ${validToken}` },
-    socket: { remoteAddress: '10.0.0.5' }
+    socket: { remoteAddress: '127.0.0.5' }
   })).toBe('user:400001');
 
   expect(verifiedUserOrIpKey({
     headers: { cookie: `${env.SSO_COOKIE_NAME}=${encodeURIComponent(validToken)}` },
-    socket: { remoteAddress: '10.0.0.6' }
+    socket: { remoteAddress: '127.0.0.6' }
   })).toBe('user:400001');
 
   expect(verifiedUserOrIpKey({
     headers: { authorization: 'Bearer forged.jwt.token' },
-    socket: { remoteAddress: '10.0.0.7' }
+    socket: { remoteAddress: '127.0.0.7' }
   })).toMatch(/^ip:/);
 
   const app = express();

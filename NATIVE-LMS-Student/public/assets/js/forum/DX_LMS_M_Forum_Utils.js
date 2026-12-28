@@ -5,6 +5,7 @@
   const MAX_IMAGE_EDGE = 1920;
   const SMALL_IMAGE_LIMIT = 360 * 1024;
   const MAX_IMAGE_SOURCE_SIZE = 25 * 1024 * 1024;
+  const WEBP_MIME = 'image/webp';
 
   const dateText = (value) => {
     const date = new Date(value);
@@ -87,24 +88,29 @@
     return wrap;
   }
 
+  function resolveAvatarTone(role) {
+    if (role === 'teacher') return 'bg-indigo-600 text-white ring-indigo-200 dark:ring-indigo-900';
+    if (role === 'admin') return 'bg-slate-800 text-white ring-slate-200 dark:ring-slate-700';
+    return 'bg-linear-to-br from-[#DC2626] to-[#B91C1C] text-white ring-red-100 dark:ring-red-950';
+  }
+
+  function resolveAvatarSrc(path, apiBase) {
+    if (/^(https?:)?\/\//i.test(path) || path.startsWith('/uploads/')) return path;
+    let cleanApiBase = String(apiBase || '');
+    while (cleanApiBase.endsWith('/')) cleanApiBase = cleanApiBase.slice(0, -1);
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    return `${cleanApiBase}${normalizedPath}`;
+  }
+
   // Renders the author avatar: profile photo when provided, falling back to the role-tinted initial.
   function authorAvatar(name, role, avatar, apiBase) {
     const initial = Array.from((name || 'U').trim())[0]?.toLocaleUpperCase('id') || 'U';
-    const tone = role === 'teacher'
-      ? 'bg-indigo-600 text-white ring-indigo-200 dark:ring-indigo-900'
-      : role === 'admin'
-        ? 'bg-slate-800 text-white ring-slate-200 dark:ring-slate-700'
-        : 'bg-linear-to-br from-[#DC2626] to-[#B91C1C] text-white ring-red-100 dark:ring-red-950';
+    const tone = resolveAvatarTone(role);
     const fallback = () => make('span', `grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold ring-2 ${tone}`, initial);
     const path = String(avatar || '').trim();
     if (!path) return fallback();
-    let cleanApiBase = String(apiBase || '');
-    while (cleanApiBase.endsWith('/')) cleanApiBase = cleanApiBase.slice(0, -1);
-    const src = /^(https?:)?\/\//i.test(path) || path.startsWith('/uploads/')
-      ? path
-      : `${cleanApiBase}${path.startsWith('/') ? path : `/${path}`}`;
     const img = document.createElement('img');
-    img.src = src;
+    img.src = resolveAvatarSrc(path, apiBase);
     img.alt = name || 'Foto profil';
     img.loading = 'lazy';
     img.className = 'size-10 shrink-0 rounded-xl object-cover ring-2 ring-slate-200 dark:ring-slate-700';
@@ -175,7 +181,7 @@
     previewCard.append(previewLeft, removeBtn);
 
     function syncPreview() {
-      const f = input.files && input.files[0];
+      const f = input.files?.[0];
       if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
       if (!f) {
         previewCard.classList.add('hidden');
@@ -214,7 +220,7 @@
   }
 
   function forumAscii(bytes, offset, length) {
-    return String.fromCharCode(...bytes.subarray(offset, offset + length));
+    return String.fromCodePoint(...bytes.subarray(offset, offset + length));
   }
 
   async function isAnimatedWebP(file) {
@@ -235,8 +241,8 @@
 
   // Resizes and converts large static images (JPEG/PNG/WebP) to WebP before uploading.
   async function compressForumImage(file) {
-    if (!(file instanceof File) || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > MAX_IMAGE_SOURCE_SIZE) return file;
-    if (file.type === 'image/gif' || (file.type === 'image/webp' && (await isAnimatedWebP(file)))) return file;
+    if (!(file instanceof File) || !['image/jpeg', 'image/png', WEBP_MIME].includes(file.type) || file.size > MAX_IMAGE_SOURCE_SIZE) return file;
+    if (file.type === 'image/gif' || (file.type === WEBP_MIME && (await isAnimatedWebP(file)))) return file;
     let image;
     let imageUrl = '';
     try {
@@ -263,11 +269,11 @@
 
       const qualities = [0.88, 0.84, 0.8];
       for (let qi = 0; qi < qualities.length; qi += 1) {
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', qualities[qi]));
-        if (!blob || blob.type !== 'image/webp' || blob.size >= file.size) return file;
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, WEBP_MIME, qualities[qi]));
+        if (blob?.type !== WEBP_MIME || blob.size >= file.size) return file;
         if (blob.size <= 2 * 1024 * 1024 || qi === qualities.length - 1) {
           const baseName = file.name.replace(/\.[^.]+$/, '') || 'forum-image';
-          return new File([blob], `${baseName}.webp`, { type: 'image/webp', lastModified: file.lastModified });
+          return new File([blob], `${baseName}.webp`, { type: WEBP_MIME, lastModified: file.lastModified });
         }
       }
     } catch {

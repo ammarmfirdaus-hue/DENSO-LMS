@@ -1,7 +1,7 @@
 <?php
 
 // Renders the new forum thread creation form for a validated course session.
-class DX_LMS_T_Student_Forum_New extends DX_LMS_M_Controller
+class DxLmsTStudentForumNew extends DxLmsMController
 {
     // Verifies course and session access before displaying the thread composer.
     public function index()
@@ -17,7 +17,7 @@ class DX_LMS_T_Student_Forum_New extends DX_LMS_M_Controller
         ) {
             redirectTo('?route=/student/courses', 303);
         }
-        $course = DX_LMS_M_Student_Data::getCourseById($courseId);
+        $course = DxLmsMStudentData::getCourseById($courseId);
         if (!$course || empty($course['has_access'])) {
             redirectTo('?route=/student/courses', 303);
         }

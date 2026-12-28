@@ -20,7 +20,7 @@
         if (!rows.length) return false;
         if (rows.length === 1) {
             var td = rows[0].querySelector('td');
-            if (td && td.hasAttribute('colspan')) return false;
+            if (td?.hasAttribute('colspan')) return false;
             if (rows[0].querySelector('.dls-skel-box, .animate-pulse')) return false;
         }
         return true;
@@ -61,17 +61,17 @@
     }
 
     function updateEdgeHint(wrap) {
-        if (!wrap || !wrap.isConnected) return;
+        if (!wrap?.isConnected) return;
         var canScrollRight = isMobileViewport() && (wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft > 8);
         if (canScrollRight) {
-            wrap.setAttribute('data-dls-can-scroll-right', 'true');
+            wrap.dataset.dlsCanScrollRight = 'true';
         } else {
-            wrap.removeAttribute('data-dls-can-scroll-right');
+            delete wrap.dataset.dlsCanScrollRight;
         }
     }
 
     function showFloatingPill(wrap) {
-        if (!wrap || !wrap.isConnected) return function () {};
+        if (!wrap?.isConnected) return function () {};
         var rect = wrap.getBoundingClientRect();
         if (rect.width < 120 || rect.height < 40) return function () {};
 
@@ -196,7 +196,9 @@
                 wrap.dataset.dlsTableNudged = '1';
                 return;
             }
-        } catch (_e) {}
+        } catch {
+            // Ignore sessionStorage read errors.
+        }
 
         if (observers.has(wrap)) return;
 
@@ -207,14 +209,16 @@
             wrap.dataset.dlsTableNudged = '1';
             try {
                 window.sessionStorage.setItem(sKey, '1');
-            } catch (_e) {}
+            } catch {
+                // Ignore sessionStorage write errors.
+            }
             runOneTimeNudge(wrap);
         };
 
         if (typeof IntersectionObserver !== 'undefined') {
             var io = new IntersectionObserver(function (entries) {
-                for (var i = 0; i < entries.length; i += 1) {
-                    if (entries[i].isIntersecting && entries[i].intersectionRatio >= 0.2) {
+                for (var entry of entries) {
+                    if (entry.isIntersecting && entry.intersectionRatio >= 0.2) {
                         io.disconnect();
                         observers.delete(wrap);
                         trigger();
@@ -231,8 +235,8 @@
 
     function scanTables() {
         var tables = document.querySelectorAll('table');
-        for (var i = 0; i < tables.length; i += 1) {
-            evaluateTable(tables[i]);
+        for (var table of tables) {
+            evaluateTable(table);
         }
     }
 
@@ -244,8 +248,8 @@
         if (typeof MutationObserver !== 'undefined' && document.body) {
             var timer = null;
             var mo = new MutationObserver(function (mutations) {
-                for (var i = 0; i < mutations.length; i += 1) {
-                    if (mutations[i].addedNodes && mutations[i].addedNodes.length) {
+                for (var mutation of mutations) {
+                    if (mutation.addedNodes?.length) {
                         if (timer) clearTimeout(timer);
                         timer = setTimeout(scanTables, 90);
                         break;

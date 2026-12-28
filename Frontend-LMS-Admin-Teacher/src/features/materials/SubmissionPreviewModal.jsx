@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import {
   CheckCircle2,
   Clock,
@@ -60,15 +61,21 @@ export default function SubmissionPreviewModal({
   const TypeIcon = typeMeta.Icon;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="dls-modal-panel relative flex max-h-[88dvh] w-full max-w-5xl flex-col overflow-hidden sm:max-h-[85dvh]">
+    <div className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Area luar pratinjau pengajuan"
+        data-dls-action-ignore="true"
+        onClick={onClose}
+        className="absolute inset-0 cursor-default border-0 bg-transparent"
+      />
+      <dialog
+        open
+        aria-modal="true"
+        aria-label={submission.title || 'Pratinjau Pengajuan Materi'}
+        className="dls-modal-panel relative z-10 m-0 flex max-h-[88dvh] w-full max-w-5xl flex-col overflow-hidden border-0 p-0 text-inherit sm:max-h-[85dvh]"
+      >
         {/* Header */}
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EBECEF] px-6 py-4 sm:px-7 sm:py-5 dark:border-[#2e2e2e]">
           <div className="flex min-w-0 items-start gap-3">
@@ -252,7 +259,38 @@ export default function SubmissionPreviewModal({
             )}
           </div>
         </div>
-      </div>
+      </dialog>
     </div>
   );
 }
+
+SubmissionPreviewModal.propTypes = {
+  submission: PropTypes.shape({
+    submission_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    material_type: PropTypes.string,
+    status: PropTypes.string,
+    title: PropTypes.string,
+    course_title: PropTypes.string,
+    session_title: PropTypes.string,
+    submitter_name: PropTypes.string,
+    submitted_by: PropTypes.string,
+    reviewer_name: PropTypes.string,
+    reviewer_email: PropTypes.string,
+    admin_comment: PropTypes.string,
+    reviewer_comment: PropTypes.string,
+    original_file_name: PropTypes.string,
+    file_path: PropTypes.string,
+  }),
+  onClose: PropTypes.func.isRequired,
+  onEdit: PropTypes.func.isRequired,
+  onOpenReject: PropTypes.func.isRequired,
+  onReviewerApprove: PropTypes.func.isRequired,
+  onReviewerReject: PropTypes.func.isRequired,
+  onPublish: PropTypes.func.isRequired,
+  canEdit: PropTypes.bool,
+  isAdmin: PropTypes.bool,
+  canSendToReviewer: PropTypes.bool,
+  canReviewMaterial: PropTypes.bool,
+  canPublishMaterial: PropTypes.bool,
+  busy: PropTypes.bool,
+};

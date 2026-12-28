@@ -3,6 +3,8 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 
+const SAFETY_TITLE = 'Safety LOTO';
+
 const adminUser = {
   npk: '100001', name: 'Hendra Wijaya', fullname: 'Hendra Wijaya', email: 'hendra@denso-lms.co.id', role: 'admin',
   permissions: [
@@ -25,18 +27,18 @@ const mock_apiMock = jest.fn(async (url) => {
     return { threads: [{ thread_id: 9, title: 'Tanya LOTO', body: 'Bagaimana prosedur gembok?', author_name: 'Dina', author_role: 'student', status: 'open', likes_count: 1, replies_count: 1, created_at: '2026-12-22T10:00:00Z' }], thread: { thread_id: 9, title: 'Tanya LOTO', body: 'Bagaimana prosedur gembok?', replies: [{ reply_id: 11, body: 'Pakai gembok merah', author_name: 'Raka', author_role: 'teacher', likes_count: 0, created_at: '2026-12-22T11:00:00Z' }] } };
   }
   if (url.startsWith('/forum')) {
-    return { courses: [{ course_code: 'DX-01', course_title: 'Safety LOTO', session_code: '1', session_title: 'Sesi 1', threads_count: 1, unanswered_count: 1, locked_count: 0, is_open: true }], sessions: [{ session_id: 1, course_code: 'DX-01', course_title: 'Safety LOTO', session_code: '1', session_title: 'Sesi 1', is_open: true, threads_count: 1, unanswered_count: 1 }], threads: [] };
+    return { courses: [{ course_code: 'DX-01', course_title: SAFETY_TITLE, session_code: '1', session_title: 'Sesi 1', threads_count: 1, unanswered_count: 1, locked_count: 0, is_open: true }], sessions: [{ session_id: 1, course_code: 'DX-01', course_title: SAFETY_TITLE, session_code: '1', session_title: 'Sesi 1', is_open: true, threads_count: 1, unanswered_count: 1 }], threads: [] };
   }
   if (url.startsWith('/quizzes/DX-01')) return { quiz: { quiz_id: 5, title: 'Post Test Safety', description: 'Ujian akhir', passing_score: 75, max_tab_violations: 3, status: 'published', questions: [{ text: 'Q1', options: ['Benar', 'Salah'], correct_option: 0, points: 100 }] } };
-  if (url.startsWith('/quizzes')) return { courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', quiz: { quiz_id: 5, title: 'Post Test', passing_score: 75, question_count: 1, attempt_count: 1, status: 'published' } }] };
+  if (url.startsWith('/quizzes')) return { courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE, category: 'Wajib', quiz: { quiz_id: 5, title: 'Post Test', passing_score: 75, question_count: 1, attempt_count: 1, status: 'published' } }] };
   if (url.startsWith('/grades/400001/DX-01/quiz-answers') || url.startsWith('/grades/400001/DX-01/quiz-attempts')) {
     return { attempts: [{ attempt_id: 55, quiz_title: 'Post Test Safety', score: 80, passing_score: 75, status: 'submitted', submitted_at: '2026-12-22T10:00:00Z', is_released: false, questions: [{ question_id: 101, question_index: 0, question_type: 'pg', text: 'Q1', options: ['A', 'B'], selected_option: 0, correct_option: 0, points: 50, is_correct: true }, { question_id: 102, question_index: 1, question_type: 'essay', text: 'Q2', answer_text: 'Penjelasan', points: 50, is_correct: null }] }] };
   }
   if (url.startsWith('/grades/400001/overall-summary')) {
-    return { courses: [{ course_code: 'DX-01', course_title: 'Safety LOTO', category: 'Wajib', progress: 100, attempts: [{ attempt_id: 55, quiz_title: 'Post Test Safety', quiz_kind: 'posttest', score: 100, passing_score: 75, is_released: false, ungraded_manual_count: 0, submitted_at: '2026-12-22T10:00:00Z' }] }] };
+    return { courses: [{ course_code: 'DX-01', course_title: SAFETY_TITLE, category: 'Wajib', progress: 100, attempts: [{ attempt_id: 55, quiz_title: 'Post Test Safety', quiz_kind: 'posttest', score: 100, passing_score: 75, is_released: false, ungraded_manual_count: 0, submitted_at: '2026-12-22T10:00:00Z' }] }] };
   }
   if (url.startsWith('/dashboard/courses') || url.startsWith('/courses')) {
-    return { courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1, assigned_trainer_npk: '300001' }] };
+    return { courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE, category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1, assigned_trainer_npk: '300001' }] };
   }
   if (url.startsWith('/material-workflow/trainers')) return { trainers: [{ employee_npk: '300001', fullname: 'Raka', role: 'teacher' }] };
   return { ok: true, items: [], message: 'Berhasil' };
@@ -83,7 +85,7 @@ describe('modals and pages Part 2', () => {
   // Verifies quizzesPage, QuestionFormModal, and edge cases.
   it('QuizzesPage, QuestionFormModal, and edge cases', async () => {
     wrapOutlet(<QuizzesPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
+    expect(await screen.findByText(SAFETY_TITLE)).toBeTruthy();
     const editQuizBtn = screen.getAllByRole('button').find((b) => /Kelola Quiz|Buat Quiz|Edit/i.test((b.title || '') + (b.textContent || '')));
     if (editQuizBtn) fireEvent.click(editQuizBtn);
 
@@ -106,8 +108,8 @@ describe('modals and pages Part 2', () => {
     if (matForm) fireEvent.submit(matForm);
 
     cleanup();
-    render(<StudentQuizAnswersModal isOpen courseRow={{ student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: 'Safety LOTO' }} onClose={jest.fn()} onScoreSaved={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText(/Post Test Safety/i)).toBeTruthy());
+    render(<StudentQuizAnswersModal isOpen courseRow={{ student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: SAFETY_TITLE }} onClose={jest.fn()} onScoreSaved={jest.fn()} />);
+    expect(await screen.findByText(/Post Test Safety/i)).toBeTruthy();
     const saveDraftBtn = screen.getAllByRole('button').find((b) => /Simpan Koreksi/i.test(b.textContent || ''));
     if (saveDraftBtn) fireEvent.click(saveDraftBtn);
     const pubBtn = screen.getAllByRole('button').find((b) => /Publikasikan/i.test(b.textContent || ''));
@@ -115,7 +117,7 @@ describe('modals and pages Part 2', () => {
 
     cleanup();
     render(<StudentOverallGradingModal isOpen studentRow={{ student_npk: '400001', student_name: 'Dina Rahmawati', department: 'Produksi' }} onClose={jest.fn()} onPublished={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText(/Dina Rahmawati/i)).toBeTruthy());
+    expect(await screen.findByText(/Dina Rahmawati/i)).toBeTruthy();
     const overallForm = document.querySelector('form');
     if (overallForm) fireEvent.submit(overallForm);
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
@@ -124,7 +126,7 @@ describe('modals and pages Part 2', () => {
   // Verifies createCoursePage, CoursesPage, and edge cases.
   it('CreateCoursePage, CoursesPage, and edge cases', async () => {
     wrapOutlet(<CreateCoursePage />);
-    await waitFor(() => expect(screen.getByText(/Buat Course/i)).toBeTruthy());
+    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
     const ccForm = document.querySelector('form');
     if (ccForm) fireEvent.submit(ccForm);
     const addSessBtn = screen.getAllByRole('button').find((b) => /Tambah Sesi/i.test(b.textContent || ''));
@@ -134,15 +136,15 @@ describe('modals and pages Part 2', () => {
 
     cleanup();
     wrapOutlet(<CoursesPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
+    expect(await screen.findByText(SAFETY_TITLE)).toBeTruthy();
     const assignSelect = document.querySelector('select');
     if (assignSelect) fireEvent.change(assignSelect, { target: { value: '300001' } });
     const saveAssignBtn = screen.getAllByRole('button').find((b) => /Simpan/i.test(b.textContent || ''));
     if (saveAssignBtn) fireEvent.click(saveAssignBtn);
 
     cleanup();
-    render(<SubmitMaterialModal initialCourseId={1} initialSessionId={1} initialCourseTitle="Safety LOTO" initialSessionTitle="Sesi 1" onClose={jest.fn()} onSuccess={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText(/Simpan & Selesai/i)).toBeTruthy());
+    render(<SubmitMaterialModal initialCourseId={1} initialSessionId={1} initialCourseTitle={SAFETY_TITLE} initialSessionTitle="Sesi 1" onClose={jest.fn()} onSuccess={jest.fn()} />);
+    expect(await screen.findByText(/Simpan & Selesai/i)).toBeTruthy();
     for (const label of [/Video/i, /Dokumen/i, /Materi Teks/i]) {
       const btn = screen.getAllByRole('button').find((b) => label.test(b.textContent || ''));
       if (btn) fireEvent.click(btn);
@@ -150,7 +152,7 @@ describe('modals and pages Part 2', () => {
 
     cleanup();
     wrapOutlet(<ForumPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
+    expect(await screen.findByText(SAFETY_TITLE)).toBeTruthy();
     const enterBtn = screen.getAllByRole('button').find((b) => /Masuk Forum/i.test(b.textContent || ''));
     if (enterBtn) fireEvent.click(enterBtn);
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
@@ -173,6 +175,6 @@ describe('modals and pages Part 2', () => {
     render(<PostTestEditor value={{ title: 'Post Test', description: '', passingScore: 75, status: 'published', questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }] }} onChange={jest.fn()} />);
     const importBtn = screen.getAllByRole('button').find((b) => /Unduh Template/i.test(b.textContent || ''));
     if (importBtn) fireEvent.click(importBtn);
-    await waitFor(() => expect(true).toBe(true));
+    await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(0));
   });
 });

@@ -43,24 +43,26 @@ async function getActivityFeed(role, limit = MAX_ACTIVITY_ITEMS) {
         AND e.item_status IN ('completed', 'failed', 'stopped')
       ORDER BY e.created_at DESC, e.event_id DESC`);
 
+    const jobTypeMap = {
+      demo_account_email: 'Email Akun Demo',
+      users: 'Kelola Pengguna',
+      records_delete: 'Hapus Data Massal',
+      enrollments_decision: 'Persetujuan Course',
+      notifications_broadcast: 'Notifikasi Broadcast',
+      backup_restore: 'Pemulihan Data Backup'
+    };
+    const jobStatusMeta = {
+      failed: { label: 'Gagal', activityType: 'Job Gagal' },
+      stopped: { label: 'Dihentikan', activityType: 'Job Dihentikan' }
+    };
     jobRows = jobResult.recordset.map(row => {
-      const isFailed = row.item_status === 'failed';
-      const isStopped = row.item_status === 'stopped';
-      const statusLabel = isFailed ? 'Gagal' : isStopped ? 'Dihentikan' : 'Berhasil';
-      const jobTypeMap = {
-        demo_account_email: 'Email Akun Demo',
-        users: 'Kelola Pengguna',
-        records_delete: 'Hapus Data Massal',
-        enrollments_decision: 'Persetujuan Course',
-        notifications_broadcast: 'Notifikasi Broadcast',
-        backup_restore: 'Pemulihan Data Backup'
-      };
+      const meta = jobStatusMeta[row.item_status] || { label: 'Berhasil', activityType: 'Job Berhasil' };
       const jobTypeLabel = jobTypeMap[row.job_type] || row.job_type || 'Antrean';
       const detailMsg = row.message ? `: ${row.message}` : '';
       return {
         activity_id: `job-event-${row.event_id}`,
-        activity_type: isFailed ? 'Job Gagal' : isStopped ? 'Job Dihentikan' : 'Job Berhasil',
-        description: `Antrean #${row.job_id} (${jobTypeLabel}) · Item ${row.item_label} ${statusLabel}${detailMsg}`,
+        activity_type: meta.activityType,
+        description: `Antrean #${row.job_id} (${jobTypeLabel}) · Item ${row.item_label} ${meta.label}${detailMsg}`,
         created_at: row.created_at,
         employee_npk: row.employee_npk,
         actor_name: row.actor_name || 'System',

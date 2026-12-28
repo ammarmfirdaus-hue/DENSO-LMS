@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { API_BASE } from '../api/client';
 import ProgressiveImage from './ProgressiveImage';
 
@@ -14,7 +15,8 @@ export function resolveAvatarUrl(avatarPath) {
   }
   let base = String(API_BASE || '');
   while (base.endsWith('/')) base = base.slice(0, -1);
-  return `${base}${value.startsWith('/') ? value : `/${value}`}`;
+  const pathPart = value.startsWith('/') ? value : `/${value}`;
+  return `${base}${pathPart}`;
 }
 
 // Renders a user avatar image with graceful fallback to a single uppercase initial.
@@ -26,13 +28,9 @@ export default function UserAvatar({
   textClass = 'text-sm font-bold',
   fallbackClass = 'bg-primary/10 text-primary dark:bg-red-950/50 dark:text-red-200'
 }) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [avatarPath]);
-
-  const src = !failed ? resolveAvatarUrl(avatarPath) : '';
+  const [failedSrc, setFailedSrc] = useState(null);
+  const rawUrl = resolveAvatarUrl(avatarPath);
+  const src = failedSrc === rawUrl ? '' : rawUrl;
   const initial = String(name || 'U').trim().charAt(0).toUpperCase() || 'U';
 
   if (src) {
@@ -43,7 +41,7 @@ export default function UserAvatar({
           alt={name || 'Foto profil'}
           width={64}
           height={64}
-          onError={() => setFailed(true)}
+          onError={() => setFailedSrc(rawUrl)}
           className="h-full w-full object-cover"
         />
       </span>
@@ -58,4 +56,13 @@ export default function UserAvatar({
     </div>
   );
 }
+
+UserAvatar.propTypes = {
+  name: PropTypes.string,
+  avatarPath: PropTypes.string,
+  sizeClass: PropTypes.string,
+  roundedClass: PropTypes.string,
+  textClass: PropTypes.string,
+  fallbackClass: PropTypes.string,
+};
 

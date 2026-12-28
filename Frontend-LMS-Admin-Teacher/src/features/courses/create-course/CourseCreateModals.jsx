@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { CheckCircle2, FileText, Film, PlayCircle, Plus, Upload, Video } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
@@ -5,6 +6,164 @@ import TinyEditor from '../../../components/TinyEditor';
 import VideoPreviewBox from '../../materials/VideoPreviewBox';
 import PostTestEditor from '../../quizzes/PostTestEditor';
 import { createDefaultQuizState, FIELD_CLASS, SESSION_CATEGORIES } from './constants';
+
+function resolveSessionCategoryBtnClass(isLimitReached, active) {
+  if (isLimitReached) {
+    return 'cursor-not-allowed border-outline/50 bg-surface-low/60 opacity-60 dark:border-[#2e2e2e] dark:bg-[#242424]/40';
+  }
+  if (active) {
+    return 'cursor-pointer border-primary bg-primary/[0.06] ring-2 ring-primary/20 dark:bg-red-950/30';
+  }
+  return 'cursor-pointer border-outline/70 bg-surface-lowest hover:border-primary/40 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]';
+}
+
+function resolveSessionTitlePlaceholder(cat) {
+  if (cat === 'pretest') return 'Contoh: Pretest — Pemahaman Awal K3';
+  if (cat === 'posttest') return 'Contoh: Post Test — Evaluasi Akhir';
+  return 'Contoh: Modul 1: Pengenalan Keselamatan Kerja';
+}
+
+function resolveQuizModeLabel(sessionCategory) {
+  if (sessionCategory === 'pretest') return 'Pretest';
+  if (sessionCategory === 'posttest') return 'Post Test';
+  return 'Quiz Modul';
+}
+
+function renderMaterialFilePrompt(attachedFile, needsFile, typeName) {
+  if (attachedFile) return attachedFile.name;
+  if (needsFile) return <>Pilih File {typeName.toUpperCase()} <span className="text-red-600">*</span></>;
+  return <>Unggah File Video (MP4 / WebM / MOV) <span className="text-red-600">*</span></>;
+}
+
+function MaterialModalBodyContent({ mForm, supportsOptionalFile, videoSource, attachedFile, needsFile, setMaterialModalState }) {
+  if (mForm.type === 'text') {
+    return (
+      <div>
+        <span className="mb-1.5 block text-xs font-bold text-on-surface-variant">
+          Isi Materi Teks Pembelajaran <span className="text-red-600">*</span>
+          <span className="ml-1 font-normal text-muted">(Mendukung heading, tabel, format teks, dan gambar)</span>
+        </span>
+        <div className="min-h-[280px]">
+          <TinyEditor
+            value={mForm.content}
+            onChange={(val) => setMaterialModalState((prev) => ({ ...prev, form: { ...prev.form, content: val } }))}
+          />
+        </div>
+      </div>
+    );
+  }
+  if (mForm.type === 'link') {
+    return (
+      <label className="block text-xs font-bold text-on-surface-variant">
+        <span>URL Tautan HTTPS <span className="text-red-600">*</span></span>
+        <input
+          type="url"
+          value={mForm.content}
+          onChange={(e) => setMaterialModalState((prev) => ({ ...prev, form: { ...prev.form, content: e.target.value } }))}
+          placeholder="https://..."
+          className={`${FIELD_CLASS} mt-1.5`}
+        />
+      </label>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      {supportsOptionalFile && (
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 dark:border-primary/30 dark:bg-primary/10">
+          <p className="mb-2 text-xs font-bold text-on-surface-variant">
+            Pilih Sumber Video <span className="text-red-600">*</span>
+          </p>
+          <div className="grid max-w-lg grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              onClick={() => setMaterialModalState((prev) => ({ ...prev, videoSource: 'url', file: null }))}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                videoSource === 'url'
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
+              }`}
+            >
+              <PlayCircle className="size-4" />
+              URL Video (YouTube / Link)
+            </button>
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              onClick={() => setMaterialModalState((prev) => ({ ...prev, videoSource: 'file', form: { ...prev.form, content: '' } }))}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                videoSource === 'file'
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
+              }`}
+            >
+              <Film className="size-4" />
+              Unggah File Video
+            </button>
+          </div>
+        </div>
+      )}
+      {supportsOptionalFile && videoSource === 'url' && (
+        <label className="block text-xs font-bold text-on-surface-variant">
+          <span>URL Video (YouTube / Link) <span className="text-red-600">*</span></span>
+          <input
+            type="url"
+            value={mForm.content}
+            onChange={(e) => setMaterialModalState((prev) => ({ ...prev, form: { ...prev.form, content: e.target.value } }))}
+            placeholder="https://www.youtube.com/watch?v=..."
+            className={`${FIELD_CLASS} mt-1.5`}
+          />
+        </label>
+      )}
+      {(!supportsOptionalFile || videoSource === 'file') && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface-low px-3.5 text-xs font-semibold text-on-surface transition hover:border-primary hover:text-primary dark:border-[#3f3f3f] dark:bg-[#242424]">
+            <Upload className="size-4 text-primary dark:text-red-400" />
+            <span>{renderMaterialFilePrompt(attachedFile, needsFile, mForm.type)}</span>
+            <input
+              type="file"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                setMaterialModalState((prev) => ({
+                  ...prev,
+                  file: f,
+                  form: { ...prev.form, title: String(prev.form.title || '').trim() ? prev.form.title : f.name.replace(/\.[^.]+$/, '') }
+                }));
+              }}
+            />
+          </label>
+          {attachedFile && (
+            <button
+              type="button"
+              onClick={() => setMaterialModalState((prev) => ({ ...prev, file: null }))}
+              className="text-xs font-semibold text-red-600 hover:underline"
+            >
+              Hapus File
+            </button>
+          )}
+        </div>
+      )}
+      {mForm.type === 'video' && (attachedFile || mForm.content) && (
+        <VideoPreviewBox
+          file={attachedFile}
+          url={attachedFile ? '' : mForm.content}
+          onClearFile={() => setMaterialModalState((prev) => ({ ...prev, file: null }))}
+        />
+      )}
+    </div>
+  );
+}
+
+MaterialModalBodyContent.propTypes = {
+  mForm: PropTypes.object.isRequired,
+  supportsOptionalFile: PropTypes.bool,
+  videoSource: PropTypes.string.isRequired,
+  attachedFile: PropTypes.object,
+  needsFile: PropTypes.bool,
+  setMaterialModalState: PropTypes.func.isRequired,
+};
 
 // Modal for adding or editing a learning session (Pretest, Modul, or Posttest).
 export function SessionFormModal({
@@ -48,13 +207,7 @@ export function SessionFormModal({
                   onClick={() => {
                     if (!isLimitReached) onChangeCategory(cat.id);
                   }}
-                  className={`flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition ${
-                    isLimitReached
-                      ? 'cursor-not-allowed border-outline/50 bg-surface-low/60 opacity-60 dark:border-[#2e2e2e] dark:bg-[#242424]/40'
-                      : active
-                        ? 'cursor-pointer border-primary bg-primary/[0.06] ring-2 ring-primary/20 dark:bg-red-950/30'
-                        : 'cursor-pointer border-outline/70 bg-surface-lowest hover:border-primary/40 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
-                  }`}
+                  className={`flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition ${resolveSessionCategoryBtnClass(isLimitReached, active)}`}
                 >
                   <span
                     className={`grid size-8 place-items-center rounded-lg ${
@@ -86,13 +239,7 @@ export function SessionFormModal({
             maxLength="200"
             value={newSessionTitle}
             onChange={(e) => onChangeTitle(e.target.value)}
-            placeholder={
-              newSessionCategory === 'pretest'
-                ? 'Contoh: Pretest — Pemahaman Awal K3'
-                : newSessionCategory === 'posttest'
-                  ? 'Contoh: Post Test — Evaluasi Akhir'
-                  : 'Contoh: Modul 1: Pengenalan Keselamatan Kerja'
-            }
+            placeholder={resolveSessionTitlePlaceholder(newSessionCategory)}
             className={`${FIELD_CLASS} mt-1.5 font-normal normal-case tracking-normal`}
           />
         </label>
@@ -172,7 +319,7 @@ export function MaterialFormModal({ materialModalState, setMaterialModalState, o
               />
             </label>
             <label className="block text-xs font-bold text-on-surface-variant">
-              Waktu Baca &amp; Pahami (Menit)
+              <span>Waktu Baca &amp; Pahami (Menit)</span>
               <input
                 type="number"
                 min="0"
@@ -222,124 +369,14 @@ export function MaterialFormModal({ materialModalState, setMaterialModalState, o
             </div>
           </div>
 
-          {mForm.type === 'text' ? (
-            <div>
-              <span className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-                Isi Materi Teks Pembelajaran <span className="text-red-600">*</span>
-                <span className="ml-1 font-normal text-muted">(Mendukung heading, tabel, format teks, dan gambar)</span>
-              </span>
-              <div className="min-h-[280px]">
-                <TinyEditor
-                  value={mForm.content}
-                  onChange={(val) => setMaterialModalState((prev) => ({ ...prev, form: { ...prev.form, content: val } }))}
-                />
-              </div>
-            </div>
-          ) : mForm.type === 'link' ? (
-            <label className="block text-xs font-bold text-on-surface-variant">
-              URL Tautan HTTPS <span className="text-red-600">*</span>
-              <input
-                type="url"
-                value={mForm.content}
-                onChange={(e) => setMaterialModalState((prev) => ({ ...prev, form: { ...prev.form, content: e.target.value } }))}
-                placeholder="https://..."
-                className={`${FIELD_CLASS} mt-1.5`}
-              />
-            </label>
-          ) : (
-            <div className="space-y-3">
-              {supportsOptionalFile && (
-                <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 dark:border-primary/30 dark:bg-primary/10">
-                  <p className="mb-2 text-xs font-bold text-on-surface-variant">
-                    Pilih Sumber Video <span className="text-red-600">*</span>
-                  </p>
-                  <div className="grid max-w-lg grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      data-dls-action-ignore="true"
-                      onClick={() => setMaterialModalState((prev) => ({ ...prev, videoSource: 'url', file: null }))}
-                      className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                        videoSource === 'url'
-                          ? 'bg-primary text-white shadow-xs'
-                          : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
-                      }`}
-                    >
-                      <PlayCircle className="size-4" />
-                      URL Video (YouTube / Link)
-                    </button>
-                    <button
-                      type="button"
-                      data-dls-action-ignore="true"
-                      onClick={() => setMaterialModalState((prev) => ({ ...prev, videoSource: 'file', form: { ...prev.form, content: '' } }))}
-                      className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                        videoSource === 'file'
-                          ? 'bg-primary text-white shadow-xs'
-                          : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
-                      }`}
-                    >
-                      <Film className="size-4" />
-                      Unggah File Video
-                    </button>
-                  </div>
-                </div>
-              )}
-              {supportsOptionalFile && videoSource === 'url' && (
-                <label className="block text-xs font-bold text-on-surface-variant">
-                  URL Video (YouTube / Link) <span className="text-red-600">*</span>
-                  <input
-                    type="url"
-                    value={mForm.content}
-                    onChange={(e) => setMaterialModalState((prev) => ({ ...prev, form: { ...prev.form, content: e.target.value } }))}
-                    placeholder="https://www.youtube.com/watch?v=..."
-                    className={`${FIELD_CLASS} mt-1.5`}
-                  />
-                </label>
-              )}
-              {(!supportsOptionalFile || videoSource === 'file') && (
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface-low px-3.5 text-xs font-semibold text-on-surface transition hover:border-primary hover:text-primary dark:border-[#3f3f3f] dark:bg-[#242424]">
-                    <Upload className="size-4 text-primary dark:text-red-400" />
-                    <span>
-                      {attachedFile
-                        ? attachedFile.name
-                        : needsFile
-                          ? <>Pilih File {mForm.type.toUpperCase()} <span className="text-red-600">*</span></>
-                          : <>Unggah File Video (MP4 / WebM / MOV) <span className="text-red-600">*</span></>}
-                    </span>
-                    <input
-                      type="file"
-                      className="sr-only"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        setMaterialModalState((prev) => ({
-                          ...prev,
-                          file: f,
-                          form: { ...prev.form, title: String(prev.form.title || '').trim() ? prev.form.title : f.name.replace(/\.[^.]+$/, '') }
-                        }));
-                      }}
-                    />
-                  </label>
-                  {attachedFile && (
-                    <button
-                      type="button"
-                      onClick={() => setMaterialModalState((prev) => ({ ...prev, file: null }))}
-                      className="text-xs font-semibold text-red-600 hover:underline"
-                    >
-                      Hapus File
-                    </button>
-                  )}
-                </div>
-              )}
-              {mForm.type === 'video' && (attachedFile || mForm.content) && (
-                <VideoPreviewBox
-                  file={attachedFile}
-                  url={attachedFile ? '' : mForm.content}
-                  onClearFile={() => setMaterialModalState((prev) => ({ ...prev, file: null }))}
-                />
-              )}
-            </div>
-          )}
+          <MaterialModalBodyContent
+            mForm={mForm}
+            supportsOptionalFile={supportsOptionalFile}
+            videoSource={videoSource}
+            attachedFile={attachedFile}
+            needsFile={needsFile}
+            setMaterialModalState={setMaterialModalState}
+          />
 
           <div className="flex justify-end gap-2 border-t border-outline/40 pt-3 dark:border-[#2e2e2e]">
             <Button type="button" variant="outline" onClick={() => setMaterialModalState(null)}>
@@ -357,12 +394,11 @@ export function MaterialFormModal({ materialModalState, setMaterialModalState, o
 
 // Modal wrapping PostTestEditor for configuring Pretest, Module Quiz, or Post Test questions.
 export function CourseQuizEditorModal({ session, onClose, onChangeQuiz }) {
-  const modeLabel =
-    session?.sessionCategory === 'pretest'
-      ? 'Pretest'
-      : session?.sessionCategory === 'posttest'
-        ? 'Post Test'
-        : 'Quiz Modul';
+  const modeLabel = resolveQuizModeLabel(session?.sessionCategory);
+  const defaultTitle =
+    session?.sessionCategory === 'pretest' || session?.sessionCategory === 'posttest'
+      ? modeLabel
+      : `Quiz ${session?.title || ''}`;
 
   return (
     <Modal
@@ -376,16 +412,7 @@ export function CourseQuizEditorModal({ session, onClose, onChangeQuiz }) {
         <div className="space-y-4">
           <PostTestEditor
             modeLabel={modeLabel}
-            value={
-              session.quiz ||
-              createDefaultQuizState(
-                session.sessionCategory === 'pretest'
-                  ? 'Pretest'
-                  : session.sessionCategory === 'posttest'
-                    ? 'Post Test'
-                    : `Quiz ${session.title}`
-              )
-            }
+            value={session.quiz || createDefaultQuizState(defaultTitle)}
             onChange={onChangeQuiz}
           />
           <div className="flex justify-end border-t border-outline/40 pt-3 dark:border-[#2e2e2e]">
@@ -398,4 +425,31 @@ export function CourseQuizEditorModal({ session, onClose, onChangeQuiz }) {
     </Modal>
   );
 }
+
+SessionFormModal.propTypes = {
+  isOpen: PropTypes.bool,
+  editingSessionKey: PropTypes.string,
+  newSessionCategory: PropTypes.string.isRequired,
+  newSessionTitle: PropTypes.string.isRequired,
+  newSessionStatus: PropTypes.string.isRequired,
+  hasOtherPretestSession: PropTypes.bool,
+  hasOtherPosttestSession: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  onChangeCategory: PropTypes.func.isRequired,
+  onChangeTitle: PropTypes.func.isRequired,
+  onChangeStatus: PropTypes.func.isRequired,
+  onSubmit: PropTypes.func.isRequired,
+};
+
+MaterialFormModal.propTypes = {
+  materialModalState: PropTypes.object,
+  setMaterialModalState: PropTypes.func.isRequired,
+  onSave: PropTypes.func.isRequired,
+};
+
+CourseQuizEditorModal.propTypes = {
+  session: PropTypes.object,
+  onClose: PropTypes.func.isRequired,
+  onChangeQuiz: PropTypes.func.isRequired,
+};
 

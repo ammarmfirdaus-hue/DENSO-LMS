@@ -1,48 +1,49 @@
 <?php
 
-/**
- * Shared clean corporate flat card for Student Certificates, Awards, and Official Documents.
- *
- * Expected variable:
- * - $cert (array): certificate row from backend GET /api/v1/certificates
- */
-
-$cert = is_array($cert ?? null) ? $cert : [];
-$certId = (int) ($cert['certificate_id'] ?? 0);
-$certType = strtolower((string) ($cert['award_type'] ?? 'certificate'));
-$certTypeMeta = match ($certType) {
-    'award' => [
-        'label' => 'Penghargaan',
-        'icon' => 'emoji_events',
-        'badgeClass' => 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-    ],
-    'document' => [
-        'label' => 'Dokumen',
-        'icon' => 'description',
-        'badgeClass' => 'bg-[#e8eef5] text-[#173e67] border-[#cfd8e3] dark:bg-[#2c5282]/25 dark:text-[#93c5fd] dark:border-[#2c5282]/50',
-    ],
-    default => [
-        'label' => 'Sertifikat',
-        'icon' => 'workspace_premium',
-        'badgeClass' => 'bg-[#fff1f2] text-[#b9141b] border-[#fecdd3] dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-    ],
-};
-$certIsImg = function_exists('studentCertificateIsImage') ? studentCertificateIsImage($cert) : false;
-$certFileUrl = '?route=/student/certificates/file&id=' . $certId;
-$certDownloadUrl = $certFileUrl . '&download=1';
-$certDate = function_exists('studentCertificateFormatDate')
-    ? studentCertificateFormatDate($cert['issued_at'] ?? null)
-    : '—';
-$certSize = function_exists('studentCertificateFormatSize')
-    ? studentCertificateFormatSize($cert['file_size'] ?? 0)
-    : '-';
-$certTitle = (string) ($cert['title'] ?? 'Sertifikat');
-$certNo = trim((string) ($cert['certificate_no'] ?? ''));
-$certCourse = trim((string) ($cert['course_title'] ?? ''));
-$certIssuer = trim((string) ($cert['issued_by_name'] ?? 'Teacher / Admin'));
-$certFilename = trim((string) ($cert['original_filename'] ?? 'dokumen'));
-$certDesc = trim((string) ($cert['description'] ?? ''));
-?>
+// Renders a flat card for Student Certificates, Awards, and Official Documents.
+function dlsRenderComponentDxLmsMCertificateCard(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $cert = is_array($cert ?? null) ? $cert : [];
+    $certId = (int) ($cert['certificate_id'] ?? 0);
+    $certType = strtolower((string) ($cert['award_type'] ?? 'certificate'));
+    $certTypeMeta = match ($certType) {
+        'award' => [
+            'label' => 'Penghargaan',
+            'icon' => 'emoji_events',
+            'badgeClass' => 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
+        ],
+        'document' => [
+            'label' => 'Dokumen',
+            'icon' => 'description',
+            'badgeClass' => 'bg-[#e8eef5] text-[#173e67] border-[#cfd8e3] dark:bg-[#2c5282]/25 dark:text-[#93c5fd] dark:border-[#2c5282]/50',
+        ],
+        default => [
+            'label' => 'Sertifikat',
+            'icon' => 'workspace_premium',
+            'badgeClass' => 'bg-[#fff1f2] text-[#b9141b] border-[#fecdd3] dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
+        ],
+    };
+    $certIsImg = function_exists('studentCertificateIsImage') && studentCertificateIsImage($cert);
+    $certFileUrl = '?route=/student/certificates/file&id=' . $certId;
+    $certDownloadUrl = $certFileUrl . '&download=1';
+    $certDate = function_exists('studentCertificateFormatDate')
+        ? studentCertificateFormatDate($cert['issued_at'] ?? null)
+        : '—';
+    $certSize = function_exists('studentCertificateFormatSize')
+        ? studentCertificateFormatSize($cert['file_size'] ?? 0)
+        : '-';
+    $certTitle = (string) ($cert['title'] ?? 'Sertifikat');
+    $certNo = trim((string) ($cert['certificate_no'] ?? ''));
+    $certCourse = trim((string) ($cert['course_title'] ?? ''));
+    $certIssuer = trim((string) ($cert['issued_by_name'] ?? 'Teacher / Admin'));
+    $certFilename = trim((string) ($cert['original_filename'] ?? 'dokumen'));
+    $certDesc = trim((string) ($cert['description'] ?? ''));
+    $previewCertCls = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border '
+        . 'border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-3 text-xs '
+        . 'font-semibold text-[#25292e] dark:text-[#ededed] transition '
+        . 'hover:bg-[#f3f1ee] dark:hover:bg-[#2e2e2e]';
+    ?>
 <article class="flex flex-col overflow-hidden rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] transition-colors hover:border-[#d71920]/40 dark:hover:border-red-500/40">
     <!-- Thumbnail / File Preview Area -->
     <a href="<?= e($certFileUrl) ?>"
@@ -110,7 +111,9 @@ $certDesc = trim((string) ($cert['description'] ?? ''));
         </p>
 
         <?php if ($certDesc !== '') : ?>
-        <p class="mt-2.5 line-clamp-2 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] px-3 py-2 text-[11.5px] leading-relaxed text-[#475569] dark:text-[#b8b8b8]" data-no-i18n="true">
+        <p
+            class="mt-2.5 line-clamp-2 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] px-3 py-2 text-[11.5px] leading-relaxed text-[#475569] dark:text-[#b8b8b8]"
+            data-no-i18n="true">
             <?= e($certDesc) ?>
         </p>
         <?php endif; ?>
@@ -120,7 +123,7 @@ $certDesc = trim((string) ($cert['description'] ?? ''));
             <a href="<?= e($certFileUrl) ?>"
                target="_blank"
                rel="noopener noreferrer"
-               class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-3 text-xs font-semibold text-[#25292e] dark:text-[#ededed] transition hover:bg-[#f3f1ee] dark:hover:bg-[#2e2e2e]">
+               class="<?= $previewCertCls ?>">
                 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
                 <span>Pratinjau</span>
             </a>
@@ -132,4 +135,7 @@ $certDesc = trim((string) ($cert['description'] ?? ''));
         </div>
     </div>
 </article>
+    <?php
+}
+
 

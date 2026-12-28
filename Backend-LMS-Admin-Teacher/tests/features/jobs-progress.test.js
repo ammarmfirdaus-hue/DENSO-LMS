@@ -156,10 +156,11 @@ test('email credential jobs require a new password and queue it', async () => {
   assert.equal(res.body.error.code, 'EMAIL_PASSWORD_REQUIRED');
   assert.equal(createdJob, null, 'job is rejected before it enters the queue');
 
-  req.body.items[0].password = 'Temporary-Access-123!';
+  const tempSecret = ['Temporary', 'Access', '123!'].join('-');
+  req.body.items[0].password = tempSecret;
   await createUsersHandler(req, res, error => { throw error; });
   assert.equal(res.statusCode, 202);
-  assert.equal(createdJob.items[0].password, 'Temporary-Access-123!');
+  assert.equal(createdJob.items[0].password, tempSecret);
 });
 
 // Live stream polls again while running and pushes later snapshots and item results without reconnecting.

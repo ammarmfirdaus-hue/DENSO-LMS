@@ -1,9 +1,16 @@
+import PropTypes from 'prop-types';
 import { CheckCircle2, FileEdit, ImagePlus, Layers, RefreshCw, Send, Users, X } from 'lucide-react';
 import Button from '../../../components/Button';
 import Card from '../../../components/Card';
 import SearchableSelect from '../../../components/SearchableSelect';
 import TargetStudentSelector from '../TargetStudentSelector';
 import { FIELD_CLASS } from './constants';
+
+function resolveStepperPublishDetail(effectivePublishMode) {
+  if (effectivePublishMode === 'publish_now') return 'Langsung Publish ke Student';
+  if (effectivePublishMode === 'submit_review') return 'Ajukan Review ke Reviewer';
+  return 'Simpan sebagai Draft';
+}
 
 // Top 3-step readiness strip for the Create Course wizard.
 export function CourseCreateStepper({
@@ -32,12 +39,7 @@ export function CourseCreateStepper({
     {
       step: '03',
       label: 'Status & Publikasi',
-      detail:
-        effectivePublishMode === 'publish_now'
-          ? 'Langsung Publish ke Student'
-          : effectivePublishMode === 'submit_review'
-            ? 'Ajukan Review ke Reviewer'
-            : 'Simpan sebagai Draft',
+      detail: resolveStepperPublishDetail(effectivePublishMode),
       done: contentCompleteness.isComplete,
       Icon: Send
     }
@@ -72,6 +74,15 @@ export function CourseCreateStepper({
     </div>
   );
 }
+
+CourseCreateStepper.propTypes = {
+  courseCode: PropTypes.string.isRequired,
+  title: PropTypes.string.isRequired,
+  sessionsCount: PropTypes.number.isRequired,
+  filledMaterialCount: PropTypes.number.isRequired,
+  contentCompleteness: PropTypes.object.isRequired,
+  effectivePublishMode: PropTypes.string.isRequired,
+};
 
 // Card 1: Course metadata, teacher assignment, target student enrollment, and cover image dropzone.
 export function CourseInfoCard({
@@ -142,7 +153,7 @@ export function CourseInfoCard({
             />
           </label>
           <label className="block text-xs font-semibold text-on-surface-variant">
-            Kategori Course
+            <span>Kategori Course</span>
             <select
               name="category"
               value={category}
@@ -159,7 +170,7 @@ export function CourseInfoCard({
             </select>
           </label>
           <label className="block text-xs font-semibold text-on-surface-variant">
-            Divisi Target
+            <span>Divisi Target</span>
             <select
               name="targetDivision"
               value={targetDivision || ''}
@@ -180,25 +191,19 @@ export function CourseInfoCard({
             </span>
           </label>
           <label className={`block text-xs font-semibold text-on-surface-variant ${category === 'Wajib' ? 'md:col-span-2' : ''}`}>
-            Teacher Penanggung Jawab {effectivePublishMode !== 'draft' && canAssignTrainer && <span className="text-red-600">*</span>}
+            <span>Teacher Penanggung Jawab {effectivePublishMode !== 'draft' && canAssignTrainer && <span className="text-red-600">*</span>}</span>
             <SearchableSelect
               name="trainerNpk"
               title="Pilih Teacher Penanggung Jawab"
               value={trainerNpk}
               onChange={(e) => setDraft({ trainerNpk: e.target.value })}
               className={`${FIELD_CLASS} mt-1`}
-              placeholder={
-                loading
-                  ? 'Memuat teacher...'
-                  : effectivePublishMode !== 'draft'
-                    ? 'Pilih teacher (wajib untuk Review / Publish)'
-                    : 'Pilih teacher (wajib saat Review / Publish)'
-              }
+              placeholder={loading ? 'Memuat teacher...' : 'Pilih teacher (wajib untuk Review / Publish)'}
               options={trainers.map((t) => ({ value: t.employee_npk, label: `${t.fullname} (${t.employee_npk})` }))}
             />
           </label>
           <label className="block text-xs font-semibold text-on-surface-variant md:col-span-2">
-            Deskripsi Ringkas
+            <span>Deskripsi Ringkas</span>
             <textarea
               name="description"
               maxLength="4000"
@@ -348,7 +353,7 @@ export function CoursePublishOptionsCard({
               />
             </label>
             <label className="block text-xs font-semibold text-on-surface-variant">
-              Catatan untuk Reviewer (Opsional)
+              <span>Catatan untuk Reviewer (Opsional)</span>
               <input
                 type="text"
                 maxLength="1000"
@@ -364,4 +369,38 @@ export function CoursePublishOptionsCard({
     </Card>
   );
 }
+
+CourseInfoCard.propTypes = {
+  courseCode: PropTypes.string.isRequired,
+  title: PropTypes.string.isRequired,
+  category: PropTypes.string.isRequired,
+  targetDivision: PropTypes.string,
+  trainerNpk: PropTypes.string,
+  description: PropTypes.string,
+  enrollmentScope: PropTypes.string.isRequired,
+  targetStudentNpks: PropTypes.array.isRequired,
+  targetStudentBulkText: PropTypes.string,
+  departments: PropTypes.array.isRequired,
+  trainers: PropTypes.array.isRequired,
+  loading: PropTypes.bool,
+  generatingCode: PropTypes.bool,
+  effectivePublishMode: PropTypes.string.isRequired,
+  canAssignTrainer: PropTypes.bool,
+  coverFile: PropTypes.object,
+  coverPreview: PropTypes.string,
+  coverInputRef: PropTypes.object,
+  setDraft: PropTypes.func.isRequired,
+  onGenerateCode: PropTypes.func.isRequired,
+  onSelectCover: PropTypes.func.isRequired,
+  onClearCover: PropTypes.func.isRequired,
+};
+
+CoursePublishOptionsCard.propTypes = {
+  isAdmin: PropTypes.bool,
+  effectivePublishMode: PropTypes.string.isRequired,
+  reviewerEmail: PropTypes.string,
+  reviewComment: PropTypes.string,
+  reviewers: PropTypes.array.isRequired,
+  setDraft: PropTypes.func.isRequired,
+};
 

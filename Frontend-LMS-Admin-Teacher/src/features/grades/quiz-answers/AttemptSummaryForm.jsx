@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Save, Send } from 'lucide-react';
 import Button from '../../../components/Button';
 import StatusBadge from '../../../components/StatusBadge';
@@ -50,9 +51,13 @@ export default function AttemptSummaryForm({
             </p>
             {(activeAttempt.violation_logs || []).length > 0 && (
               <ul className="mt-1.5 space-y-1 text-[11px] opacity-90">
-                {activeAttempt.violation_logs.map((log, lIdx) => (
-                  <li key={lIdx} className="flex flex-wrap items-center justify-between gap-2">
-                    <span>#{log.count ?? lIdx + 1}: {log.reason || log.type}</span>
+                {activeAttempt.violation_logs.map((log, lIdx) => ({
+                  log,
+                  seq: log.count ?? lIdx + 1,
+                  entryKey: `violation-${log.at || lIdx}-${log.count ?? lIdx}-${log.type || 'log'}`,
+                })).map(({ log, seq, entryKey }) => (
+                  <li key={entryKey} className="flex flex-wrap items-center justify-between gap-2">
+                    <span>#{seq}: {log.reason || log.type}</span>
                     {log.at && (
                       <span className="font-mono text-[10.5px] opacity-80">
                         {new Date(log.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
@@ -82,7 +87,7 @@ export default function AttemptSummaryForm({
             </span>
           </div>
           <label className="block text-[11px] font-bold text-muted">
-            Catatan / Umpan Balik
+            <span>Catatan / Umpan Balik</span>
             <input
               type="text"
               maxLength="1000"
@@ -106,4 +111,34 @@ export default function AttemptSummaryForm({
     </div>
   );
 }
+
+AttemptSummaryForm.propTypes = {
+  activeAttempt: PropTypes.shape({
+    quiz_title: PropTypes.string,
+    score_released: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
+    score: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    passing_score: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    is_auto_submit: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
+    violation_count: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    max_tab_violations: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    correct_count: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    total_questions: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    submitted_at: PropTypes.string,
+    has_manual_questions: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
+    violation_logs: PropTypes.array,
+  }).isRequired,
+  canEditGrades: PropTypes.bool,
+  computedStats: PropTypes.shape({
+    correctCount: PropTypes.number,
+    totalQuestions: PropTypes.number,
+    ungradedIndices: PropTypes.array,
+    totalScore: PropTypes.number,
+  }).isRequired,
+  feedbackInput: PropTypes.string.isRequired,
+  onFeedbackChange: PropTypes.func.isRequired,
+  saving: PropTypes.bool,
+  releasing: PropTypes.bool,
+  onSaveDraft: PropTypes.func.isRequired,
+  onRelease: PropTypes.func.isRequired,
+};
 

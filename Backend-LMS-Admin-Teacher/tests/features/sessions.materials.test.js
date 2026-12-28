@@ -103,7 +103,7 @@ test('course sessions-materials routes handle session CRUD, limit', async () => 
       method: 'POST', headers, body: JSON.stringify({ title: 'Video YT', type: 'video', content: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' })
     })).status, 201);
     assert.equal((await fetch(`${base}/sessions/21/materials`, {
-      method: 'POST', headers, body: JSON.stringify({ title: 'Bad Link', type: 'link', content: 'http://insecure.local' })
+      method: 'POST', headers, body: JSON.stringify({ title: 'Bad Link', type: 'link', content: 'http://localhost/insecure' })
     })).status, 400);
 
     // Reorder & delete session

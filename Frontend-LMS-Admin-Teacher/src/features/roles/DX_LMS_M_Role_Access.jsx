@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -52,6 +53,27 @@ function hasPermissionChanges(savedRole, draftPermissions) {
   return false;
 }
 
+function buildPermissionToggleTitle(locked, checked, permLabel, roleName) {
+  if (locked) return 'Izin ini wajib aktif untuk Administrator.';
+  return `${checked ? 'Nonaktifkan' : 'Aktifkan'} ${permLabel} untuk ${roleName}`;
+}
+
+async function saveModifiedRolesSequentially(roles, drafts, index = 0) {
+  if (index >= roles.length) return;
+  const role = roles[index];
+  await api(`/roles/${encodeURIComponent(role.role_key)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      displayName: role.display_name,
+      description: role.description,
+      canAccessStaffPortal: Boolean(role.can_access_staff_portal),
+      permissions: drafts[role.role_key] || [],
+      note: 'Pembaruan melalui Matriks Hak Akses'
+    })
+  });
+  await saveModifiedRolesSequentially(roles, drafts, index + 1);
+}
+
 // Clean matrix-only RBAC permission page for comparing and toggling permissions across roles.
 export default function RoleAccessPage({ onPermissionsUpdated }) {
   const [snapshot, setSnapshot] = useState({ catalog: [], categories: [], roles: [] });
@@ -63,7 +85,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  async function loadSnapshot() {
+  const loadSnapshot = useCallback(async () => {
     setLoading(true);
     try {
       const data = await api('/roles');
@@ -85,10 +107,35 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    void loadSnapshot();
+    let active = true;
+    api('/roles')
+      .then((data) => {
+        if (!active) return;
+        setSnapshot({
+          catalog: data.catalog || [],
+          categories: data.categories || [],
+          roles: data.roles || []
+        });
+        const nextDrafts = {};
+        for (const role of data.roles || []) {
+          nextDrafts[role.role_key] = [...(role.permissions || [])];
+        }
+        setDrafts(nextDrafts);
+        setError('');
+      })
+      .catch((e) => {
+        if (!active) return;
+        const msg = e.message || 'Gagal memuat matriks hak akses.';
+        setError(msg);
+        void showAlert.error('Gagal Memuat Hak Akses', msg);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   const modifiedRoles = useMemo(
@@ -142,18 +189,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
     setError('');
     setNotice('');
     try {
-      for (const role of modifiedRoles) {
-        await api(`/roles/${encodeURIComponent(role.role_key)}`, {
-          method: 'PUT',
-          body: JSON.stringify({
-            displayName: role.display_name,
-            description: role.description,
-            canAccessStaffPortal: Boolean(role.can_access_staff_portal),
-            permissions: drafts[role.role_key] || [],
-            note: 'Pembaruan melalui Matriks Hak Akses'
-          })
-        });
-      }
+      await saveModifiedRolesSequentially(modifiedRoles, drafts);
       await loadSnapshot();
       await onPermissionsUpdated?.();
       const msg = `Hak akses untuk ${modifiedRoles.map((r) => r.display_name).join(', ')} berhasil disimpan.`;
@@ -219,13 +255,12 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
       )}
 
       {notice && (
-        <div
-          role="status"
+        <output
           className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
         >
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
           <span>{notice}</span>
-        </div>
+        </output>
       )}
 
       <Card
@@ -343,11 +378,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
                                   compact
                                   disabled={locked || saving}
                                   ariaLabel={`${perm.label} untuk ${role.display_name}`}
-                                  title={
-                                    locked
-                                      ? 'Izin ini wajib aktif untuk Administrator.'
-                                      : `${checked ? 'Nonaktifkan' : 'Aktifkan'} ${perm.label} untuk ${role.display_name}`
-                                  }
+                                  title={buildPermissionToggleTitle(locked, checked, perm.label, role.display_name)}
                                   onChange={(nextVal) =>
                                     togglePermission(role.role_key, perm.key, nextVal)
                                   }
@@ -368,3 +399,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
     </div>
   );
 }
+
+RoleAccessPage.propTypes = {
+  onPermissionsUpdated: PropTypes.func,
+};

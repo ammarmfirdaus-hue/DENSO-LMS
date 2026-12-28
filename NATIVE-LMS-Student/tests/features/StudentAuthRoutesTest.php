@@ -48,7 +48,7 @@ final class StudentAuthRoutesTest extends TestCase
     // Verifies logged_out bypasses rehydration, invalid SSO cookies clear stale sessions, and valid cookies redirect to /student.
     public function testLoginHandlesStaleAndCookieSession(): void
     {
-        $ctrl = new DX_LMS_M_Auth();
+        $ctrl = new DxLmsMAuth();
 
         // 1. logged_out=1 renders login view immediately without rehydrating
         $_GET = ['logged_out' => '1'];
@@ -79,7 +79,7 @@ final class StudentAuthRoutesTest extends TestCase
     // Verifies processLogin() rejects non-string array inputs and redirects gracefully when the SSO endpoint is unreachable.
     public function testProcessLoginRejectsArrayInputsAndHandlesOfflineSso(): void
     {
-        $ctrl = new DX_LMS_M_Auth();
+        $ctrl = new DxLmsMAuth();
         $_SERVER['REQUEST_METHOD'] = 'POST';
 
         $_POST = ['_csrf' => 'csrf-auth-routes', 'npk' => ['bad'], 'password' => 'secret'];

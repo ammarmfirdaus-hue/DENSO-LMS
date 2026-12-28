@@ -68,7 +68,7 @@ describe('GradesPage export/release/modals and StudentAnswerFilePreview', () => 
         </Routes>
       </MemoryRouter>
     );
-    await waitFor(() => expect(screen.getByText('Dina')).toBeTruthy());
+    expect(await screen.findByText('Dina')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Ekspor Excel/i }));
     fireEvent.click(screen.getByRole('button', { name: /Muat Ulang/i }));
     expect(mock_xlsxMock).toHaveBeenCalled();

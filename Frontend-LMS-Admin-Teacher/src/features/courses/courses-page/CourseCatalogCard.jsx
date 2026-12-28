@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Trash2, UserCheck } from 'lucide-react';
 import { resolveCourseThumbnailUrl } from '../../../api/client';
@@ -17,16 +18,20 @@ function MiniStat({ label, value }) {
   );
 }
 
-function CourseCoverThumbnail({ course }) {
-  const [failed, setFailed] = useState(false);
-  const src = resolveCourseThumbnailUrl(course.thumbnail_path);
+MiniStat.propTypes = {
+  label: PropTypes.string.isRequired,
+  value: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+};
 
-  useEffect(() => { setFailed(false); }, [src]);
+function CourseCoverThumbnail({ course }) {
+  const [failedSrc, setFailedSrc] = useState('');
+  const src = resolveCourseThumbnailUrl(course.thumbnail_path);
+  const failed = Boolean(src) && failedSrc === src;
 
   return (
     <Link to={`/courses/view/${course.public_id || course.course_id}`} aria-label={`Buka detail course ${course.title}`} className="relative block aspect-video w-full overflow-hidden bg-slate-900">
       {src && !failed ? (
-        <ProgressiveImage src={src} alt={`Sampul ${course.title}`} width={640} height={360} onError={() => setFailed(true)} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" skeletonClassName="bg-slate-800" />
+        <ProgressiveImage src={src} alt={`Sampul ${course.title}`} width={640} height={360} onError={() => setFailedSrc(src)} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" skeletonClassName="bg-slate-800" />
       ) : (
         <div className={`flex h-full w-full items-center justify-center ${course.category === 'Wajib' ? 'bg-[#2a1215]' : 'bg-[#173e67]'}`}>
           <span className="grid size-14 place-items-center rounded-2xl border border-white/15 bg-white/10 text-white/90 shadow-inner">
@@ -37,6 +42,28 @@ function CourseCoverThumbnail({ course }) {
       <div className={`absolute inset-x-0 top-0 h-1 ${course.category === 'Wajib' ? 'bg-primary' : 'bg-[#2c5282] dark:bg-[#5b8fd9]'}`} />
     </Link>
   );
+}
+
+CourseCoverThumbnail.propTypes = {
+  course: PropTypes.object.isRequired,
+};
+
+function resolveCatalogReviewMeta(reviewSt, reviewerName) {
+  if (reviewSt === 'published') {
+    return { cls: 'text-transparent select-none', text: '-' };
+  }
+  if (reviewSt === 'pending_review' || reviewSt === 'pending_admin') {
+    const suffix = reviewerName ? `: ${reviewerName}` : '';
+    return { cls: 'text-amber-700 dark:text-amber-300', text: `Menunggu Reviewer${suffix}` };
+  }
+  if (reviewSt === 'approved') {
+    const suffix = reviewerName ? ` (${reviewerName})` : '';
+    return { cls: 'text-emerald-700 dark:text-emerald-300', text: `Disetujui Reviewer${suffix} · Siap Publish` };
+  }
+  if (reviewSt === 'revision_requested') {
+    return { cls: 'text-red-600 dark:text-red-400', text: 'Perlu Revisi · Lihat catatan reviewer' };
+  }
+  return { cls: 'text-slate-500 dark:text-[#8f8f8f]', text: 'Draft · Belum diajukan ke Reviewer' };
 }
 
 // Catalog card displaying course thumbnail, status badges, engagement counters, trainer assignment, and actions.
@@ -54,27 +81,7 @@ export default function CourseCatalogCard({
   onDeleteCourse,
 }) {
   const reviewSt = course.review_status || 'draft';
-  const reviewNoteClass =
-    reviewSt === 'published'
-      ? 'text-transparent select-none'
-      : reviewSt === 'pending_review' || reviewSt === 'pending_admin'
-        ? 'text-amber-700 dark:text-amber-300'
-        : reviewSt === 'approved'
-          ? 'text-emerald-700 dark:text-emerald-300'
-          : reviewSt === 'revision_requested'
-            ? 'text-red-600 dark:text-red-400'
-            : 'text-slate-500 dark:text-[#8f8f8f]';
-
-  const reviewNoteText =
-    reviewSt === 'pending_review' || reviewSt === 'pending_admin'
-      ? `Menunggu Reviewer${course.reviewer_name ? `: ${course.reviewer_name}` : ''}`
-      : reviewSt === 'approved'
-        ? `Disetujui Reviewer${course.reviewer_name ? ` (${course.reviewer_name})` : ''} · Siap Publish`
-        : reviewSt === 'revision_requested'
-          ? 'Perlu Revisi · Lihat catatan reviewer'
-          : reviewSt === 'published'
-            ? '-'
-            : 'Draft · Belum diajukan ke Reviewer';
+  const { cls: reviewNoteClass, text: reviewNoteText } = resolveCatalogReviewMeta(reviewSt, course.reviewer_name);
 
   return (
     <article className={`dls-card-surface dls-card-interactive group flex flex-col overflow-hidden rounded-xl ${selected ? 'ring-2 ring-primary/70 border-primary/60' : ''}`}>
@@ -184,4 +191,18 @@ export default function CourseCatalogCard({
     </article>
   );
 }
+
+CourseCatalogCard.propTypes = {
+  course: PropTypes.object.isRequired,
+  trainers: PropTypes.array.isRequired,
+  assignments: PropTypes.object.isRequired,
+  setAssignments: PropTypes.func.isRequired,
+  canAssignTrainer: PropTypes.bool,
+  isAdmin: PropTypes.bool,
+  busy: PropTypes.bool,
+  selected: PropTypes.bool,
+  onToggleSelect: PropTypes.func,
+  onAssignTrainer: PropTypes.func.isRequired,
+  onDeleteCourse: PropTypes.func.isRequired,
+};
 

@@ -76,17 +76,17 @@ describe('Final Polish 7', () => {
       };
     });
     wrapOutlet(<GradesPage />, { sub: '100001', role: 'admin', permissions: ['grades.view', 'grades.grade', 'grades.edit', 'grades.notify', 'notifications.send'] });
-    await waitFor(() => expect(screen.getByText('Dina')).toBeTruthy());
+    expect(await screen.findByText('Dina')).toBeTruthy();
 
     fireEvent.click(screen.getByText('Dina').closest('tr'));
-    await waitFor(() => expect(screen.getByText('Detail Nilai & Progres Student')).toBeTruthy());
+    expect(await screen.findByText('Detail Nilai & Progres Student')).toBeTruthy();
 
     fireEvent.click(screen.getByTitle(/Lihat detail waktu buka & selesai materi/i));
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith(expect.stringContaining('/materials')));
 
     fireEvent.click(screen.getAllByTitle(/Kirim pesan ke student/i)[0]);
-    await waitFor(() => expect(screen.getByText('Kirim Pesan ke Student')).toBeTruthy());
-    fireEvent.submit(screen.getByText('Kirim Pesan ke Student').closest('[role="dialog"]').querySelector('form'));
+    expect(await screen.findByText('Kirim Pesan ke Student')).toBeTruthy();
+    fireEvent.submit(screen.getByText('Kirim Pesan ke Student').closest('dialog').querySelector('form'));
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith('/grades/400001/DX-01/notify', expect.any(Object)));
 
     await waitFor(() => expect(screen.getAllByTitle(/Hapus nilai/i)[0].disabled).toBe(false));
@@ -119,9 +119,9 @@ describe('Final Polish 7', () => {
       return { job: { job_id: 30, status: 'stopped', total_items: 2, processed_items: 1, success_count: 0, failure_count: 1, results: [{ ok: false, label: 'Row1', error: 'Boom' }] } };
     });
     render(<JobsCenter />);
-    await waitFor(() => expect(screen.getByText(/Antrean #30/)).toBeTruthy());
+    expect(await screen.findByText(/Antrean #30/)).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/Tampilkan antrean 30/i));
-    await waitFor(() => expect(screen.getByLabelText(/Lanjutkan antrean/i)).toBeTruthy());
+    expect(await screen.findByLabelText(/Lanjutkan antrean/i)).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/Lanjutkan antrean/i));
     const errOnly = screen.queryByLabelText(/Hanya gagal|Hanya error/i);
     if (errOnly) fireEvent.click(errOnly);
@@ -138,7 +138,7 @@ describe('Final Polish 7', () => {
       return { ok: true, jobId: 99, total: 1 };
     });
     wrapOutlet(<EnrollmentsPage />, { sub: '100001', role: 'admin', permissions: ['enrollments.view', 'enrollments.decide', 'enrollments.recommend'] });
-    await waitFor(() => expect(screen.getByText('Siti')).toBeTruthy());
+    expect(await screen.findByText('Siti')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Setujui Semua/i }));
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith('/jobs/enrollments', expect.any(Object)));
     fireEvent.click(screen.getAllByTitle(/Setujui/i)[0]);

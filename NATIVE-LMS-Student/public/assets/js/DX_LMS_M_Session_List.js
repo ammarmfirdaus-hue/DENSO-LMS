@@ -50,7 +50,13 @@
         }
 
         if (search) search.addEventListener('input', function () { page = 1; renderSessions(); });
-        if (resetBtn) resetBtn.addEventListener('click', function () { if (search) search.value = ''; page = 1; renderSessions(); });
+        if (resetBtn) {
+            resetBtn.addEventListener('click', function () {
+                if (search) search.value = '';
+                page = 1;
+                renderSessions();
+            });
+        }
         if (pageSize) pageSize.addEventListener('change', function () { page = 1; renderSessions(); });
         document.getElementById('prevPageBtn')?.addEventListener('click', function () { page--; renderSessions(); });
         document.getElementById('nextPageBtn')?.addEventListener('click', function () { page++; renderSessions(); });

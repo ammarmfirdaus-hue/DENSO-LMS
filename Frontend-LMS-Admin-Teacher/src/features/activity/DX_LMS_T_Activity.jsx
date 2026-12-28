@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import { useOutletContext } from 'react-router-dom';
 import { Activity, CalendarCheck, CheckCircle2, ChevronsUpDown, Download, History, Trash2, XCircle } from 'lucide-react';
 import { api } from '../../api/client';
@@ -17,6 +18,43 @@ import { ActivityDetailModal, ActivityFeedRow } from './activity-page/ActivityLo
 import { exportActivityExcel, formatActivityTypeLabel } from './activity-page/utils';
 
 const ACTIVITY_CONTENT_HIDDEN_KEY = 'dls_activity_content_hidden';
+
+// Evaluates tab, type, and free-text filters for an activity item.
+function matchesActivityFilter(item, statusTab, type, query) {
+  const activityTypeLower = String(item.activity_type || '').toLowerCase();
+  if (statusTab === 'jobs' && item.activity_source !== 'job') return false;
+  if (statusTab === 'failed' && item.item_status !== 'failed' && !activityTypeLower.includes('gagal')) return false;
+  if (statusTab === 'completed' && item.item_status !== 'completed' && !activityTypeLower.includes('berhasil')) return false;
+  if (type !== 'all' && item.activity_type !== type) return false;
+  if (!query) return true;
+  const haystack = [
+    item.description, item.activity_type, item.item_label,
+    item.message, item.job_id, item.actor_name, item.created_at
+  ].map((part) => part || '').join(' ').toLowerCase();
+  return haystack.includes(query);
+}
+
+// Empty state card when activity list is filtered out or empty.
+function ActivityEmptyState({ loading, hasItems }) {
+  let title = 'Belum ada catatan aktivitas';
+  if (loading) title = 'Memuat aktivitas...';
+  else if (hasItems) title = 'Tidak ada catatan yang cocok';
+  const subtitle = loading
+    ? 'Mohon tunggu sebentar.'
+    : 'Catatan aktivitas dan antrean background job akan tampil di sini secara realtime.';
+  return (
+    <div className="px-6 py-12 text-center">
+      <History className="mx-auto size-10 text-muted/60" />
+      <h3 className="mt-3 font-bold text-on-surface">{title}</h3>
+      <p className="mt-1 text-xs text-muted">{subtitle}</p>
+    </div>
+  );
+}
+
+ActivityEmptyState.propTypes = {
+  loading: PropTypes.bool,
+  hasItems: PropTypes.bool,
+};
 
 // Activity and background-job monitor with live refresh via dls_activity_changed events.
 export default function ActivityPage() {
@@ -38,7 +76,7 @@ export default function ActivityPage() {
   const toggleAllContent = () => {
     setContentHiddenByDefault((prev) => {
       const next = !prev;
-      try { localStorage.setItem(ACTIVITY_CONTENT_HIDDEN_KEY, String(next)); } catch {}
+      try { localStorage.setItem(ACTIVITY_CONTENT_HIDDEN_KEY, String(next)); } catch { /* ignore storage failure */ }
       return next;
     });
     setToggledContentIds(new Set());
@@ -101,15 +139,7 @@ export default function ActivityPage() {
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return items.filter((item) => {
-      if (statusTab === 'jobs' && item.activity_source !== 'job') return false;
-      if (statusTab === 'failed' && item.item_status !== 'failed' && !String(item.activity_type).toLowerCase().includes('gagal')) return false;
-      if (statusTab === 'completed' && item.item_status !== 'completed' && !String(item.activity_type).toLowerCase().includes('berhasil')) return false;
-      if (type !== 'all' && item.activity_type !== type) return false;
-      if (!query) return true;
-      const haystack = `${item.description || ''} ${item.activity_type || ''} ${item.item_label || ''} ${item.message || ''} ${item.job_id || ''} ${item.actor_name || ''} ${item.created_at || ''}`.toLowerCase();
-      return haystack.includes(query);
-    });
+    return items.filter((item) => matchesActivityFilter(item, statusTab, type, query));
   }, [items, statusTab, type, search]);
 
   const page = usePagination(filtered, 10);
@@ -247,7 +277,8 @@ export default function ActivityPage() {
 
         {loading || page.listLoading ? (
           <div className="p-4"><ListSkeleton variant="rows" count={5} /></div>
-        ) : page.pagedItems.length ? (
+        ) : null}
+        {!(loading || page.listLoading) && page.pagedItems.length > 0 && (
           <div className="divide-y divide-outline/30 dark:divide-[#2e2e2e]">
             {page.pagedItems.map((item, idx) => {
               const rowKey = String(item.activity_id ?? '');
@@ -270,12 +301,9 @@ export default function ActivityPage() {
               );
             })}
           </div>
-        ) : (
-          <div className="px-6 py-12 text-center">
-            <History className="mx-auto size-10 text-muted/60" />
-            <h3 className="mt-3 font-bold text-on-surface">{loading ? 'Memuat aktivitas...' : items.length ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan aktivitas'}</h3>
-            <p className="mt-1 text-xs text-muted">{loading ? 'Mohon tunggu sebentar.' : 'Catatan aktivitas dan antrean background job akan tampil di sini secara realtime.'}</p>
-          </div>
+        )}
+        {!(loading || page.listLoading) && page.pagedItems.length === 0 && (
+          <ActivityEmptyState loading={loading} hasItems={items.length > 0} />
         )}
 
         <Pagination {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} />

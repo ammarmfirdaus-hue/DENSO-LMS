@@ -26,6 +26,33 @@ let failUrls = new Set();
 let mockCoursesEmpty = false;
 let mockSessionsList = [{ session_id: 1, title: 'Sesi 1 Pengenalan' }];
 
+function matchCreateCourseSecondaryRoute(url, method) {
+  if (url.startsWith('/jobs/users')) return { jobId: 91, total: 1 };
+  if (url.startsWith('/courses/next-code')) return { code: 'DX-NEW-101' };
+  if (url.startsWith('/dashboard/menu-badges')) return { badges: { notifications: 2 } };
+  if (url.startsWith('/notifications/unread-count')) return { unreadCount: 1 };
+  if (url.startsWith('/notifications')) {
+    return {
+      notifications: [{ notification_id: 99, title: 'Popup Info', message: 'Cek update', show_popup: true, is_read: false, priority: 'important' }]
+    };
+  }
+  if (url.includes('/detail')) return { sessions: mockSessionsList };
+  if (url.startsWith('/material-workflow/trainers')) {
+    return { trainers: [{ employee_npk: '300001', fullname: 'Raka Pratama', status: 'active' }] };
+  }
+  if (url.startsWith('/dashboard/courses') || url.startsWith('/courses')) {
+    if (method === 'POST') return { course: { course_id: 99, public_id: 'pub-99' } };
+    return {
+      courses: mockCoursesEmpty
+        ? []
+        : [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', review_status: 'published' }],
+      trainers: [{ employee_npk: '300001', fullname: 'Raka Pratama' }],
+      students: [{ npk: '400001', fullname: 'Dina Rahmawati', department: 'Produksi' }]
+    };
+  }
+  return { ok: true };
+}
+
 const mock_apiMock = jest.fn(async (url, opts = {}) => {
   const method = String(opts?.method || 'GET').toUpperCase();
   for (const f of failUrls) {
@@ -58,30 +85,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
       ]
     };
   }
-  if (url.startsWith('/jobs/users')) return { jobId: 91, total: 1 };
-  if (url.startsWith('/courses/next-code')) return { code: 'DX-NEW-101' };
-  if (url.startsWith('/dashboard/menu-badges')) return { badges: { notifications: 2 } };
-  if (url.startsWith('/notifications/unread-count')) return { unreadCount: 1 };
-  if (url.startsWith('/notifications')) {
-    return {
-      notifications: [{ notification_id: 99, title: 'Popup Info', message: 'Cek update', show_popup: true, is_read: false, priority: 'important' }]
-    };
-  }
-  if (url.includes('/detail')) return { sessions: mockSessionsList };
-  if (url.startsWith('/material-workflow/trainers')) {
-    return { trainers: [{ employee_npk: '300001', fullname: 'Raka Pratama', status: 'active' }] };
-  }
-  if (url.startsWith('/dashboard/courses') || url.startsWith('/courses')) {
-    if (method === 'POST') return { course: { course_id: 99, public_id: 'pub-99' } };
-    return {
-      courses: mockCoursesEmpty
-        ? []
-        : [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', review_status: 'published' }],
-      trainers: [{ employee_npk: '300001', fullname: 'Raka Pratama' }],
-      students: [{ npk: '400001', fullname: 'Dina Rahmawati', department: 'Produksi' }]
-    };
-  }
-  return { ok: true };
+  return matchCreateCourseSecondaryRoute(url, method);
 });
 
 const { mockAlert } = ({

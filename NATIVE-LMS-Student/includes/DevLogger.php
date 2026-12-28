@@ -22,6 +22,55 @@ if (!function_exists('dlsPhpLog')) {
         }
     }
 
+    // Maps a request route and HTTP method to a structured action tag.
+    function dlsResolveRequestAction(string $route, string $method): string
+    {
+        if (strpos($route, '/auth/process') !== false || (strpos($route, '/login') !== false && $method === 'POST')) {
+            return 'LOGIN';
+        }
+        if (strpos($route, '/auth/logout') !== false) {
+            return 'LOGOUT';
+        }
+        return match ($method) {
+            'POST' => 'CREATE',
+            'PUT', 'PATCH' => 'UPDATE',
+            'DELETE' => 'DELETE',
+            default => 'READ',
+        };
+    }
+
+    // Logs fatal PHP errors and non-asset HTTP request summaries on shutdown.
+    function dlsLogShutdownRequest(float $reqStart): void
+    {
+        $lastError = error_get_last();
+        $fatalTypes = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR];
+        if ($lastError && in_array($lastError['type'], $fatalTypes, true)) {
+            $shortFile = basename((string) $lastError['file']);
+            dlsPhpLog('CRITICAL', 'FATAL', 'PHP_SHUTDOWN', "{$lastError['message']} ({$shortFile}:{$lastError['line']})");
+        }
+
+        $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+        $path = (string) (parse_url($uri, PHP_URL_PATH) ?? '/');
+        if ($path === '/__dev_reload_stamp' || preg_match('/\.(css|js|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|map)$/i', $path)) {
+            return;
+        }
+        $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        $status = http_response_code();
+        if ($status === false) {
+            $status = 200;
+        }
+        $route = (string) ($_GET['route'] ?? $path);
+        $durationMs = round((microtime(true) - $reqStart) * 1000, 1);
+        $action = dlsResolveRequestAction($route, $method);
+        $level = 'INFO';
+        if ($status >= 500) {
+            $level = 'ERROR';
+        } elseif ($status >= 400) {
+            $level = 'WARNING';
+        }
+        dlsPhpLog($level, $action, 'HTTP', "{$method} {$route} -> {$status} ({$durationMs}ms)");
+    }
+
     // Registers PHP error, uncaught exception, and request-duration shutdown loggers once per process.
     function dlsInstallDevErrorHandlers(): void
     {
@@ -53,41 +102,7 @@ if (!function_exists('dlsPhpLog')) {
         });
 
         register_shutdown_function(static function () use ($reqStart): void {
-            $lastError = error_get_last();
-            $fatalTypes = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR];
-            if ($lastError && in_array($lastError['type'], $fatalTypes, true)) {
-                $shortFile = basename((string) $lastError['file']);
-                dlsPhpLog('CRITICAL', 'FATAL', 'PHP_SHUTDOWN', "{$lastError['message']} ({$shortFile}:{$lastError['line']})");
-            }
-
-            $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
-            $path = (string) (parse_url($uri, PHP_URL_PATH) ?? '/');
-            if ($path === '/__dev_reload_stamp' || preg_match('/\.(css|js|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|map)$/i', $path)) {
-                return;
-            }
-            $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
-            $status = http_response_code();
-            if ($status === false) {
-                $status = 200;
-            }
-            $route = (string) ($_GET['route'] ?? $path);
-            $durationMs = round((microtime(true) - $reqStart) * 1000, 1);
-
-            $action = 'READ';
-            if (strpos($route, '/auth/process') !== false || strpos($route, '/login') !== false && $method === 'POST') {
-                $action = 'LOGIN';
-            } elseif (strpos($route, '/auth/logout') !== false) {
-                $action = 'LOGOUT';
-            } elseif ($method === 'POST') {
-                $action = 'CREATE';
-            } elseif ($method === 'PUT' || $method === 'PATCH') {
-                $action = 'UPDATE';
-            } elseif ($method === 'DELETE') {
-                $action = 'DELETE';
-            }
-
-            $level = $status >= 500 ? 'ERROR' : ($status >= 400 ? 'WARNING' : 'INFO');
-            dlsPhpLog($level, $action, 'HTTP', "{$method} {$route} -> {$status} ({$durationMs}ms)");
+            dlsLogShutdownRequest($reqStart);
         });
     }
 }

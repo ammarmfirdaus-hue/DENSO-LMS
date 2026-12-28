@@ -14,7 +14,8 @@
                 courses: Array.isArray(parsed.courses) ? parsed.courses : [],
                 status: parsed.status || { completed: 0, inProgress: 0, notStarted: 0 }
             };
-        } catch (_) {
+        } catch {
+            // Ignore malformed dashboard chart JSON config.
             return { courses: [], status: { completed: 0, inProgress: 0, notStarted: 0 } };
         }
     }
@@ -57,170 +58,181 @@
             };
         }
 
+        function resolveCourseBarColor(course, p) {
+            if (course.status === 'selesai') return p.green;
+            return course.progress > 0 ? p.blue : 'transparent';
+        }
+
+        function shortBarLabel(title, isCompact) {
+            var lim = isCompact ? 15 : 24;
+            return title.length > lim ? title.slice(0, lim - 1) + '…' : title;
+        }
+
+        function buildBarChartConfig(p, activeList, isCompact) {
+            return {
+                type: 'bar',
+                data: {
+                    labels: activeList.map(function (c) { return shortBarLabel(String(c.title || ''), isCompact); }),
+                    datasets: [
+                        {
+                            label: 'Track',
+                            data: activeList.map(function () { return 100; }),
+                            backgroundColor: p.barTrack,
+                            borderRadius: 6,
+                            borderSkipped: false,
+                            barThickness: isCompact ? 14 : 18,
+                            grouped: false,
+                            order: 2
+                        },
+                        {
+                            label: 'Progres (%)',
+                            data: activeList.map(function (c) { return c.progress; }),
+                            backgroundColor: activeList.map(function (c) { return resolveCourseBarColor(c, p); }),
+                            borderRadius: 6,
+                            borderSkipped: false,
+                            barThickness: isCompact ? 14 : 18,
+                            grouped: false,
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onClick: function (_evt, elements) {
+                        if (!elements || !elements.length) return;
+                        var item = activeList[elements[0].index];
+                        if (item && typeof window.dlsOpenStatModal === 'function') {
+                            window.dlsOpenStatModal('course', item);
+                        }
+                    },
+                    onHover: function (evt, elements) {
+                        if (evt && evt.native && evt.native.target) {
+                            evt.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: p.tooltipBg,
+                            titleColor: p.tooltipText,
+                            bodyColor: p.text,
+                            borderColor: p.tooltipBorder,
+                            borderWidth: 1,
+                            padding: 10,
+                            displayColors: false,
+                            filter: function (ti) { return ti.datasetIndex === 1; },
+                            callbacks: {
+                                title: function (items) {
+                                    var idx = items[0] ? items[0].dataIndex : 0;
+                                    return (activeList[idx] && activeList[idx].title) || '';
+                                },
+                                label: function (ctx) {
+                                    var item = activeList[ctx.dataIndex];
+                                    if (!item) return ctx.parsed.x + '%';
+                                    return item.done + '/' + item.total + ' modul selesai (' + item.progress + '%)';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            min: 0,
+                            max: 100,
+                            grid: { color: p.grid },
+                            border: { display: false },
+                            ticks: {
+                                color: p.muted,
+                                font: { size: 11 },
+                                stepSize: 25,
+                                callback: function (v) { return v + '%'; }
+                            }
+                        },
+                        y: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: {
+                                color: p.text,
+                                font: { size: 11.5, weight: '500' }
+                            }
+                        }
+                    }
+                }
+            };
+        }
+
+        function buildDoughnutChartConfig(p, total) {
+            return {
+                type: 'doughnut',
+                data: {
+                    labels: total > 0 ? ['Selesai', 'Sedang Berjalan', 'Belum Dimulai'] : ['Belum Ada Course'],
+                    datasets: [{
+                        data: total > 0
+                            ? [statusData.completed, statusData.inProgress, statusData.notStarted]
+                            : [1],
+                        backgroundColor: total > 0
+                            ? [p.green, p.blue, p.neutral]
+                            : [p.neutral],
+                        borderColor: p.surface,
+                        borderWidth: 3,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '72%',
+                    onClick: function (_evt, elements) {
+                        if (!total || !elements || !elements.length) return;
+                        var map = ['selesai', 'berjalan', 'belum'];
+                        var targetStatus = map[elements[0].index];
+                        if (targetStatus && typeof window.dlsOpenStatModal === 'function') {
+                            window.dlsOpenStatModal('status_' + targetStatus);
+                        }
+                    },
+                    onHover: function (evt, elements) {
+                        if (evt && evt.native && evt.native.target) {
+                            evt.native.target.style.cursor = (total && elements.length) ? 'pointer' : 'default';
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            enabled: total > 0,
+                            backgroundColor: p.tooltipBg,
+                            titleColor: p.tooltipText,
+                            bodyColor: p.text,
+                            borderColor: p.tooltipBorder,
+                            borderWidth: 1,
+                            padding: 10,
+                            callbacks: {
+                                label: function (ctx) {
+                                    return ctx.label + ': ' + ctx.parsed + ' course';
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+        }
+
         function initCharts() {
             if (typeof window.Chart !== 'function') return;
             var p = getPalette();
 
             var barCanvas = document.getElementById('dlsCourseProgressChart');
             var activeList = getSortedCourses();
-            var isCompact = window.innerWidth < 640;
-            function shortLbl(t) {
-                var lim = isCompact ? 15 : 24;
-                return t.length > lim ? t.slice(0, lim - 1) + '…' : t;
-            }
             if (barCanvas && activeList.length) {
                 if (barChart) barChart.destroy();
-                barChart = new window.Chart(barCanvas, {
-                    type: 'bar',
-                    data: {
-                        labels: activeList.map(function (c) { return shortLbl(String(c.title || '')); }),
-                        datasets: [
-                            {
-                                label: 'Track',
-                                data: activeList.map(function () { return 100; }),
-                                backgroundColor: p.barTrack,
-                                borderRadius: 6,
-                                borderSkipped: false,
-                                barThickness: isCompact ? 14 : 18,
-                                grouped: false,
-                                order: 2
-                            },
-                            {
-                                label: 'Progres (%)',
-                                data: activeList.map(function (c) { return c.progress; }),
-                                backgroundColor: activeList.map(function (c) {
-                                    return c.status === 'selesai' ? p.green : (c.progress > 0 ? p.blue : 'transparent');
-                                }),
-                                borderRadius: 6,
-                                borderSkipped: false,
-                                barThickness: isCompact ? 14 : 18,
-                                grouped: false,
-                                order: 1
-                            }
-                        ]
-                    },
-                    options: {
-                        indexAxis: 'y',
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        onClick: function (_evt, elements) {
-                            if (!elements || !elements.length) return;
-                            var item = activeList[elements[0].index];
-                            if (item && typeof window.dlsOpenStatModal === 'function') {
-                                window.dlsOpenStatModal('course', item);
-                            }
-                        },
-                        onHover: function (evt, elements) {
-                            if (evt && evt.native && evt.native.target) {
-                                evt.native.target.style.cursor = elements.length ? 'pointer' : 'default';
-                            }
-                        },
-                        plugins: {
-                            legend: { display: false },
-                            tooltip: {
-                                backgroundColor: p.tooltipBg,
-                                titleColor: p.tooltipText,
-                                bodyColor: p.text,
-                                borderColor: p.tooltipBorder,
-                                borderWidth: 1,
-                                padding: 10,
-                                displayColors: false,
-                                filter: function (ti) { return ti.datasetIndex === 1; },
-                                callbacks: {
-                                    title: function (items) {
-                                        var idx = items[0] ? items[0].dataIndex : 0;
-                                        return (activeList[idx] && activeList[idx].title) || '';
-                                    },
-                                    label: function (ctx) {
-                                        var item = activeList[ctx.dataIndex];
-                                        if (!item) return ctx.parsed.x + '%';
-                                        return item.done + '/' + item.total + ' modul selesai (' + item.progress + '%)';
-                                    }
-                                }
-                            }
-                        },
-                        scales: {
-                            x: {
-                                min: 0,
-                                max: 100,
-                                grid: { color: p.grid },
-                                border: { display: false },
-                                ticks: {
-                                    color: p.muted,
-                                    font: { size: 11 },
-                                    stepSize: 25,
-                                    callback: function (v) { return v + '%'; }
-                                }
-                            },
-                            y: {
-                                grid: { display: false },
-                                border: { display: false },
-                                ticks: {
-                                    color: p.text,
-                                    font: { size: 11.5, weight: '500' }
-                                }
-                            }
-                        }
-                    }
-                });
+                barChart = new window.Chart(barCanvas, buildBarChartConfig(p, activeList, window.innerWidth < 640));
             }
 
             var donutCanvas = document.getElementById('dlsStatusDoughnutChart');
             if (donutCanvas) {
                 if (donutChart) donutChart.destroy();
                 var total = (Number(statusData.completed) || 0) + (Number(statusData.inProgress) || 0) + (Number(statusData.notStarted) || 0);
-                donutChart = new window.Chart(donutCanvas, {
-                    type: 'doughnut',
-                    data: {
-                        labels: total > 0 ? ['Selesai', 'Sedang Berjalan', 'Belum Dimulai'] : ['Belum Ada Course'],
-                        datasets: [{
-                            data: total > 0
-                                ? [statusData.completed, statusData.inProgress, statusData.notStarted]
-                                : [1],
-                            backgroundColor: total > 0
-                                ? [p.green, p.blue, p.neutral]
-                                : [p.neutral],
-                            borderColor: p.surface,
-                            borderWidth: 3,
-                            hoverOffset: 4
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: true,
-                        cutout: '72%',
-                        onClick: function (_evt, elements) {
-                            if (!total || !elements || !elements.length) return;
-                            var map = ['selesai', 'berjalan', 'belum'];
-                            var targetStatus = map[elements[0].index];
-                            if (targetStatus && typeof window.dlsOpenStatModal === 'function') {
-                                window.dlsOpenStatModal('status_' + targetStatus);
-                            }
-                        },
-                        onHover: function (evt, elements) {
-                            if (evt && evt.native && evt.native.target) {
-                                evt.native.target.style.cursor = (total && elements.length) ? 'pointer' : 'default';
-                            }
-                        },
-                        plugins: {
-                            legend: { display: false },
-                            tooltip: {
-                                enabled: total > 0,
-                                backgroundColor: p.tooltipBg,
-                                titleColor: p.tooltipText,
-                                bodyColor: p.text,
-                                borderColor: p.tooltipBorder,
-                                borderWidth: 1,
-                                padding: 10,
-                                callbacks: {
-                                    label: function (ctx) {
-                                        return ctx.label + ': ' + ctx.parsed + ' course';
-                                    }
-                                }
-                            }
-                        }
-                    }
-                });
+                donutChart = new window.Chart(donutCanvas, buildDoughnutChartConfig(p, total));
             }
         }
 
@@ -236,6 +248,8 @@
                         initCharts();
                     } else if (tries > 25) {
                         clearInterval(timer);
+                    } else {
+                        // Wait for deferred Chart.js bundle to finish loading.
                     }
                 }, 100);
             }

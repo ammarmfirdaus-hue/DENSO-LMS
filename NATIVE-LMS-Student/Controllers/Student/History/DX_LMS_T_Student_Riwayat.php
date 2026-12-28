@@ -1,7 +1,7 @@
 <?php
 
 // Summarizes completed courses and identifies the best next course for quick resume.
-class DX_LMS_T_Student_Riwayat extends DX_LMS_M_Controller
+class DxLmsTStudentRiwayat extends DxLmsMController
 {
     // Syncs 100% completion state, lists completed courses, and picks a quick-resume target.
     public function index()
@@ -9,10 +9,10 @@ class DX_LMS_T_Student_Riwayat extends DX_LMS_M_Controller
         startAppSession();
         require_once APP_ROOT . '/includes/DX_LMS_M_Student_Certificates.php';
         // Load all courses first so opportunistic 100% completion sync runs before stats.
-        $allCourses = DX_LMS_M_Student_Data::getCourses();
-        $completedCourses = DX_LMS_M_Student_Data::getCompletedCourses();
+        $allCourses = DxLmsMStudentData::getCourses();
+        $completedCourses = DxLmsMStudentData::getCompletedCourses();
         $certificates = studentFetchCertificates();
-        $stats = DX_LMS_M_Student_Data::getStats();
+        $stats = DxLmsMStudentData::getStats();
         $stats['completed_count'] = count($completedCourses);
         $stats['certificates_count'] = count($certificates);
         $progressCourses = array_values(array_filter($allCourses, function ($c) {

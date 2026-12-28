@@ -65,7 +65,25 @@ export default function EnrollmentsPage() {
     }
   }, [filter]);
 
-  useEffect(() => { void loadRequests(); }, [loadRequests]);
+  useEffect(() => {
+    let active = true;
+    const seq = ++requestsSeqRef.current;
+    api(`/enrollments/requests?status=${filter}`)
+      .then((result) => {
+        if (!active || seq !== requestsSeqRef.current) return;
+        setRequests(result.requests || []);
+        setError('');
+      })
+      .catch((loadError) => {
+        if (!active || seq !== requestsSeqRef.current) return;
+        setError(loadError.message);
+        void showAlert.error('Gagal Memuat Permintaan Course', loadError.message);
+      })
+      .finally(() => {
+        if (active && seq === requestsSeqRef.current) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [filter]);
 
   useQueueRefresh(() => { void loadRequests(true); }, { includeItemSettled: true });
 
@@ -219,9 +237,10 @@ export default function EnrollmentsPage() {
         body: JSON.stringify({ courseCode: bulkCourseCode, scope: bulkScope, studentNpks: bulkScope === 'specific' ? bulkTargetNpks : [] }),
       });
       await loadRequests(true);
+      const scopeSummary = bulkScope === 'all' ? 'Semua Student' : `${bulkTargetNpks.length} student`;
       void showAlert.success(
         'Target Enrollment Diperbarui',
-        result?.message || `Target enrollment course ${bulkCourseCode} berhasil diperbarui (${bulkScope === 'all' ? 'Semua Student' : `${bulkTargetNpks.length} student`}).`
+        result?.message || `Target enrollment course ${bulkCourseCode} berhasil diperbarui (${scopeSummary}).`
       );
     } catch (bulkErr) {
       void showAlert.error('Gagal Menyimpan Target Enrollment', bulkErr.message);

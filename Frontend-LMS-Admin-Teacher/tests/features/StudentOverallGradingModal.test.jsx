@@ -3,6 +3,10 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 
+const DINA_NAME = 'Dina Rahmawati';
+const SAFETY_TITLE = 'Safety LOTO';
+const ARIA_LABEL_ATTR = 'aria-label';
+
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 const adminUser = {
@@ -29,111 +33,23 @@ let failMethods = new Set();
 let mock_customFetchOk = true;
 let mock_customPromptVal = 'Alasan lengkap';
 
-const mock_apiMock = jest.fn(async (url, opts = {}) => {
-  const method = String(opts?.method || 'GET').toUpperCase();
-  if (failMethods.has(method)) throw new Error(`Error ${method} ${url}`);
-
-  if (url.startsWith('/org-units')) {
-    return {
-      departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
-      positions: [{ position_id: 1, department_id: 1, name: 'Operator', is_active: true }],
-      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
-    };
-  }
-  if (url.startsWith('/users')) {
-    return {
-      users: [
-        { employee_npk: '400001', fullname: 'Dina Rahmawati', email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter', avatar_path: '/uploads/d.webp' },
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 2 },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0 }
-      ]
-    };
-  }
-  if (url.startsWith('/reviewers')) {
-    return {
-      reviewers: [
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', status: 'active', department: 'HRD', position: 'Reviewer', active_reviews: 1 },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', status: 'active', department: 'QA', position: 'Lead', active_reviews: 0 }
-      ]
-    };
-  }
-  if (url.startsWith('/grades/400001/all-quiz-attempts')) {
-    return {
-      attempts: [{
-        attempt_id: 55,
-        course_code: 'DX-01',
-        course_title: 'Safety LOTO',
-        category: 'Wajib',
-        course_progress: 100,
-        quiz_title: 'Post Test Safety',
-        exam_label: 'Post Test',
-        score: 90,
-        passing_score: 75,
-        score_released: false,
-        ungraded_manual_count: 0,
-        invalid_weight: false,
-        submitted_at: '2026-12-22T10:00:00Z'
-      }]
-    };
-  }
-  if (url.startsWith('/certificates/eligible-students')) {
-    return {
-      items: [{
-        student_id: 1,
-        student_npk: '400001',
-        student_name: 'Dina Rahmawati',
-        department: 'Produksi',
-        position: 'Operator',
-        completed_courses_count: 1,
-        certificates_count: 0,
-        pending_courses_count: 1,
-        courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }]
-      }]
-    };
-  }
-  if (url.startsWith('/certificates')) {
-    return {
-      items: [{
-        certificate_id: 77,
-        student_id: 1,
-        student_npk: '400001',
-        student_name: 'Dina Rahmawati',
-        course_id: 1,
-        course_code: 'DX-01',
-        course_title: 'Safety LOTO',
-        award_type: 'certificate',
-        title: 'Sertifikat LOTO',
-        file_path: '/uploads/cert.pdf',
-        original_filename: 'cert.pdf',
-        file_size: 2048,
-        issued_by_name: 'Hendra',
-        issued_at: '2026-12-22T10:00:00Z'
-      }]
-    };
-  }
+function matchGradingSecondaryMock(url) {
   if (url.startsWith('/enrollments')) {
     return {
-      requests: [{ request_id: 1, student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: 'Safety LOTO', status: 'pending', source: 'student' }],
-      courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }]
+      requests: [{ request_id: 1, student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: SAFETY_TITLE, status: 'pending', source: 'student' }],
+      courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }]
     };
   }
   if (url.startsWith('/quizzes/DX-01')) {
     return {
       quiz: {
-        quiz_id: 5,
-        title: 'Post Test Safety',
-        description: 'Ujian',
-        passing_score: 75,
-        max_tab_violations: 3,
-        status: 'published',
+        quiz_id: 5, title: 'Post Test Safety', description: 'Ujian', passing_score: 75, max_tab_violations: 3, status: 'published',
         questions: [{ text: 'Q1', options: ['A', 'B'], correct_option: 0, points: 100 }]
       }
     };
   }
   if (url.startsWith('/quizzes')) {
-    return {
-      courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', quiz: { quiz_id: 5, title: 'Post Test', passing_score: 75, question_count: 1, attempt_count: 1, status: 'published' } }]
-    };
+    return { courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE, category: 'Wajib', quiz: { quiz_id: 5, title: 'Post Test', passing_score: 75, question_count: 1, attempt_count: 1, status: 'published' } }] };
   }
   if (url.startsWith('/roles')) {
     return {
@@ -151,8 +67,8 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   }
   if (url.startsWith('/support-chat/conversations')) {
     return {
-      data: [{ student_id: 1, student_npk: '400001', student_name: 'Dina Rahmawati', unread_count: 1, last_message: 'Halo' }],
-      conversations: [{ student_id: 1, student_npk: '400001', student_name: 'Dina Rahmawati', unread_count: 1, last_message: 'Halo' }]
+      data: [{ student_id: 1, student_npk: '400001', student_name: DINA_NAME, unread_count: 1, last_message: 'Halo' }],
+      conversations: [{ student_id: 1, student_npk: '400001', student_name: DINA_NAME, unread_count: 1, last_message: 'Halo' }]
     };
   }
   if (url.startsWith('/support-chat/messages')) {
@@ -166,15 +82,73 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   }
   if (url.startsWith('/dashboard/courses') || url.startsWith('/courses')) {
     return {
-      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1 }],
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO' },
+      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1 }],
+      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE },
       sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [] }]
     };
   }
   if (url.startsWith('/material-workflow/trainers')) {
     return { trainers: [{ employee_npk: '300001', fullname: 'Raka', role: 'teacher' }] };
   }
-  return { ok: true, message: 'OK', emailSent: false, releasedAttempts: 1, releasedCourses: 1, releasedStudents: 1, redirectUrl: 'http://127.0.0.1:8082/' };
+  return null;
+}
+
+const mock_apiMock = jest.fn(async (url, opts = {}) => {
+  const method = String(opts?.method || 'GET').toUpperCase();
+  if (failMethods.has(method)) throw new Error(`Error ${method} ${url}`);
+
+  if (url.startsWith('/org-units')) {
+    return {
+      departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
+      positions: [{ position_id: 1, department_id: 1, name: 'Operator', is_active: true }],
+      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
+    };
+  }
+  if (url.startsWith('/users')) {
+    return {
+      users: [
+        { employee_npk: '400001', fullname: DINA_NAME, email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter', avatar_path: '/uploads/d.webp' },
+        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 2 },
+        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0 }
+      ]
+    };
+  }
+  if (url.startsWith('/reviewers')) {
+    return {
+      reviewers: [
+        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', status: 'active', department: 'HRD', position: 'Reviewer', active_reviews: 1 },
+        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', status: 'active', department: 'QA', position: 'Lead', active_reviews: 0 }
+      ]
+    };
+  }
+  if (url.startsWith('/grades/400001/all-quiz-attempts')) {
+    return {
+      attempts: [{
+        attempt_id: 55, course_code: 'DX-01', course_title: SAFETY_TITLE, category: 'Wajib', course_progress: 100,
+        quiz_title: 'Post Test Safety', exam_label: 'Post Test', score: 90, passing_score: 75, score_released: false,
+        ungraded_manual_count: 0, invalid_weight: false, submitted_at: '2026-12-22T10:00:00Z'
+      }]
+    };
+  }
+  if (url.startsWith('/certificates/eligible-students')) {
+    return {
+      items: [{
+        student_id: 1, student_npk: '400001', student_name: DINA_NAME, department: 'Produksi', position: 'Operator',
+        completed_courses_count: 1, certificates_count: 0, pending_courses_count: 1,
+        courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }]
+      }]
+    };
+  }
+  if (url.startsWith('/certificates')) {
+    return {
+      items: [{
+        certificate_id: 77, student_id: 1, student_npk: '400001', student_name: DINA_NAME, course_id: 1, course_code: 'DX-01',
+        course_title: SAFETY_TITLE, award_type: 'certificate', title: 'Sertifikat LOTO', file_path: '/uploads/cert.pdf',
+        original_filename: 'cert.pdf', file_size: 2048, issued_by_name: 'Hendra', issued_at: '2026-12-22T10:00:00Z'
+      }]
+    };
+  }
+  return matchGradingSecondaryMock(url) || { ok: true, message: 'OK', emailSent: false, releasedAttempts: 1, releasedCourses: 1, releasedStudents: 1, redirectUrl: 'http://127.0.0.1:8082/' };
 });
 
 jest.mock('../../src/api/client', () => {
@@ -303,7 +277,7 @@ describe('StudentOverallGradingModal confirmations and edge cases', () => {
 
     cleanup();
     wrapOutlet(<SupportChatPage />);
-    await waitFor(() => expect(screen.getByRole('button', { name: /Hapus Riwayat/i })).toBeTruthy());
+    expect(await screen.findByRole('button', { name: /Hapus Riwayat/i })).toBeTruthy();
     const delChat = screen.getByRole('button', { name: /Hapus Riwayat/i });
     fireEvent.click(delChat);
     await tick();
@@ -314,7 +288,7 @@ describe('StudentOverallGradingModal confirmations and edge cases', () => {
 
     cleanup();
     wrapOutlet(<RoleAccessPage />);
-    await waitFor(() => expect(screen.getByText('Kelola Matriks')).toBeTruthy());
+    expect(await screen.findByText('Kelola Matriks')).toBeTruthy();
     const tbodyCbs = document.querySelectorAll('table tbody input[type="checkbox"]');
     for (const cb of tbodyCbs) fireEvent.click(cb);
     const saveRole = screen.queryAllByRole('button').find((b) => /Simpan/i.test(b.textContent || ''));
@@ -337,7 +311,7 @@ describe('StudentOverallGradingModal confirmations and edge cases', () => {
     // Switch to Tab 2: Submitted Documents
     const issuedTab = screen.getByRole('button', { name: /Terkirim|Semua Dokumen Terkirim/i });
     fireEvent.click(issuedTab);
-    await waitFor(() => expect(screen.getByLabelText('Hapus Sertifikat LOTO')).toBeTruthy());
+    expect(await screen.findByLabelText('Hapus Sertifikat LOTO')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Hapus Sertifikat LOTO')); // L205
     await tick();
     failMethods = new Set(['DELETE']);
@@ -348,8 +322,8 @@ describe('StudentOverallGradingModal confirmations and edge cases', () => {
     // QuizzesPage detail modal + edit trigger + delete errors
     cleanup();
     wrapOutlet(<QuizzesPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
-    const detailBtn = screen.queryAllByRole('button').find((b) => /Detail|Lihat/i.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')));
+    expect(await screen.findByText('Safety LOTO')).toBeTruthy();
+    const detailBtn = screen.queryAllByRole('button').find((b) => /Detail|Lihat/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '') + ' ' + (b.textContent || '')));
     if (detailBtn) {
       fireEvent.click(detailBtn); // L470
       await tick();
@@ -365,11 +339,11 @@ describe('StudentOverallGradingModal confirmations and edge cases', () => {
     // EnrollmentsPage async decide approve/reject error catches (L719, L732, L199)
     cleanup();
     wrapOutlet(<EnrollmentsPage />);
-    await waitFor(() => expect(screen.getByText('Dina')).toBeTruthy());
+    expect(await screen.findByText('Dina')).toBeTruthy();
     failMethods = new Set(['POST']);
-    const appBtn = screen.queryAllByRole('button').find((b) => /Setujui$/i.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')));
+    const appBtn = screen.queryAllByRole('button').find((b) => /Setujui$/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '') + ' ' + (b.textContent || '')));
     if (appBtn) { fireEvent.click(appBtn); await tick(); }
-    const rejBtn = screen.queryAllByRole('button').find((b) => /Tolak$/i.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')));
+    const rejBtn = screen.queryAllByRole('button').find((b) => /Tolak$/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '') + ' ' + (b.textContent || '')));
     if (rejBtn) { fireEvent.click(rejBtn); await tick(); }
     failMethods.clear();
 
@@ -377,16 +351,16 @@ describe('StudentOverallGradingModal confirmations and edge cases', () => {
     cleanup();
     failMethods = new Set(['PATCH', 'DELETE']);
     render(<OrgUnitsModal isOpen onClose={jest.fn()} onUpdated={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText('Produksi')).toBeTruthy());
+    expect(await screen.findByText('Produksi')).toBeTruthy();
     for (const pat of [/Nonaktifkan/i, /Hapus/i]) {
-      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '')));
+      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
       if (btn) { fireEvent.click(btn); await tick(); }
     }
     const posTab = screen.getAllByRole('button').find((b) => /Jabatan/i.test(b.textContent || ''));
     if (posTab) fireEvent.click(posTab);
-    await waitFor(() => expect(screen.getByText('Operator')).toBeTruthy());
+    expect(await screen.findByText('Operator')).toBeTruthy();
     for (const pat of [/Nonaktifkan/i, /Hapus/i]) {
-      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '')));
+      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
       if (btn) { fireEvent.click(btn); await tick(); }
     }
     failMethods.clear();
@@ -394,7 +368,7 @@ describe('StudentOverallGradingModal confirmations and edge cases', () => {
     // UsersPage async Deactivate/Delete/RemoveAvatar errors + bulk delete
     cleanup();
     wrapOutlet(<UsersPage />);
-    await waitFor(() => expect(screen.getByText('Dina Rahmawati')).toBeTruthy());
+    expect(await screen.findByText('Dina Rahmawati')).toBeTruthy();
     failMethods = new Set(['POST', 'DELETE']);
     fireEvent.click(screen.getByLabelText('Nonaktifkan Dina Rahmawati'));
     await tick();
@@ -403,7 +377,7 @@ describe('StudentOverallGradingModal confirmations and edge cases', () => {
     failMethods.clear();
 
     fireEvent.click(screen.getByLabelText('Edit Dina Rahmawati'));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('dialog form')).toBeTruthy());
     const remAv = screen.queryAllByRole('button').find((b) => /Hapus Foto/i.test(b.textContent || ''));
     if (remAv) {
       fireEvent.click(remAv); // L445
@@ -413,10 +387,10 @@ describe('StudentOverallGradingModal confirmations and edge cases', () => {
     // ReviewersPage transfer + deactivate errors (L227, L259, L266)
     cleanup();
     wrapOutlet(<ReviewersPage />);
-    await waitFor(() => expect(screen.getByText('Rini Reviewer')).toBeTruthy());
+    expect(await screen.findByText('Rini Reviewer')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Alihkan tugas Rini Reviewer'));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const trF = document.querySelector('[role="dialog"] form');
+    await waitFor(() => expect(document.querySelector('dialog form')).toBeTruthy());
+    const trF = document.querySelector('dialog form');
     const trSel = trF.querySelector('select');
     if (trSel) fireEvent.change(trSel, { target: { value: '200002' } });
     fireEvent.submit(trF); // L259 emailSent=false

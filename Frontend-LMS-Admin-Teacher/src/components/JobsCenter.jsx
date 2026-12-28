@@ -96,10 +96,7 @@ export default function JobsCenter() {
 
   // Completely hides the finished queue UI after 1 minute with no active background jobs.
   useEffect(() => {
-    if (!currentJob || hasActiveJobs) {
-      setIdleSecondsLeft(null);
-      return undefined;
-    }
+    if (!currentJob || hasActiveJobs) return undefined;
     const id = Number(currentJob.job_id || 0);
     const settledAtMs = getJobSettledAtMs(currentJob, settledObservedAtRef.current[id] || null);
     const updateRemaining = () => {
@@ -113,12 +110,24 @@ export default function JobsCenter() {
       setIdleSecondsLeft(Math.ceil(remaining / 1000));
       return true;
     };
-    if (!updateRemaining()) return undefined;
     const ticker = setInterval(() => {
       if (!updateRemaining()) clearInterval(ticker);
     }, 1000);
     return () => clearInterval(ticker);
   }, [currentJob, hasActiveJobs, jobs, dismissQueuePanel]);
+
+  const resolveCandidateJob = (nextJobs, preferredJobId) => {
+    const currentActive = nextJobs.find((item) => Number(item.job_id) === Number(jobIdRef.current) && activeStatuses.has(item.status));
+    const activeJob = nextJobs.find((item) => activeStatuses.has(item.status));
+    const savedId = Number(preferredJobId || jobIdRef.current || localStorage.getItem('dls_active_job_id'));
+    const candidate =
+      (preferredJobId && nextJobs.find((item) => Number(item.job_id) === Number(preferredJobId))) ||
+      currentActive ||
+      activeJob ||
+      nextJobs.find((item) => Number(item.job_id) === savedId) ||
+      nextJobs[0];
+    return { candidate, activeJob };
+  };
 
   const refreshJobs = useCallback(async (preferredJobId = null) => {
     try {
@@ -127,48 +136,48 @@ export default function JobsCenter() {
       nextJobs.forEach((j) => {
         if (!activeStatuses.has(j.status) && Number(j.job_id) === Number(jobIdRef.current)) notifyJobSettled(j.job_id);
       });
-      const currentActive = nextJobs.find((item) => Number(item.job_id) === Number(jobIdRef.current) && activeStatuses.has(item.status));
-      const activeJob = nextJobs.find((item) => activeStatuses.has(item.status));
-      const savedId = Number(preferredJobId || jobIdRef.current || localStorage.getItem('dls_active_job_id'));
-      const candidate =
-        (preferredJobId && nextJobs.find((item) => Number(item.job_id) === Number(preferredJobId))) ||
-        currentActive ||
-        activeJob ||
-        nextJobs.find((item) => Number(item.job_id) === savedId) ||
-        nextJobs[0];
-
-      if (candidate) {
-        const nextId = Number(candidate.job_id);
-        const candidateActive = activeStatuses.has(candidate.status) || Boolean(activeJob);
-        if (!candidateActive) {
-          const staleMs = Date.now() - getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
-          if (nextId <= dismissedJobIdRef.current || (!preferredJobId && staleMs >= IDLE_AUTO_DISMISS_MS)) {
-            dismissQueuePanel(nextId);
-            return;
-          }
-        } else {
-          setDismissedIdle(false);
-        }
-        setJobId(nextId);
-        setJob((previous) => mergeJobSnapshot(previous, candidate));
-        localStorage.setItem('dls_active_job_id', String(nextId));
-        if (!activeStatuses.has(candidate.status)) notifyJobSettled(nextId);
-        if (activeStatuses.has(candidate.status) && lastAutoShownJobIdRef.current !== nextId) {
-          lastAutoShownJobIdRef.current = nextId;
-          setDismissedIdle(false);
-          setHidden(false);
-          setExpanded(true);
-        }
-      } else {
+      const { candidate, activeJob } = resolveCandidateJob(nextJobs, preferredJobId);
+      if (!candidate) {
         setJobId(null);
         setJob(null);
         try { localStorage.removeItem('dls_active_job_id'); } catch {}
+        return;
+      }
+
+      const nextId = Number(candidate.job_id);
+      const candidateActive = activeStatuses.has(candidate.status) || Boolean(activeJob);
+      if (!candidateActive) {
+        const staleMs = Date.now() - getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
+        if (nextId <= dismissedJobIdRef.current || (!preferredJobId && staleMs >= IDLE_AUTO_DISMISS_MS)) {
+          dismissQueuePanel(nextId);
+          return;
+        }
+      } else {
+        setDismissedIdle(false);
+      }
+
+      setJobId(nextId);
+      setJob((previous) => mergeJobSnapshot(previous, candidate));
+      localStorage.setItem('dls_active_job_id', String(nextId));
+      if (!activeStatuses.has(candidate.status)) {
+        notifyJobSettled(nextId);
+        const settledAtMs = getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
+        const remaining = Math.max(0, IDLE_AUTO_DISMISS_MS - Math.max(0, Date.now() - settledAtMs));
+        setIdleSecondsLeft(Math.ceil(remaining / 1000));
+      } else {
+        setIdleSecondsLeft(null);
+      }
+      if (activeStatuses.has(candidate.status) && lastAutoShownJobIdRef.current !== nextId) {
+        lastAutoShownJobIdRef.current = nextId;
+        setDismissedIdle(false);
+        setHidden(false);
+        setExpanded(true);
       }
     } catch {}
   }, [dismissQueuePanel, notifyJobSettled]);
 
   useEffect(() => {
-    void refreshJobs();
+    void Promise.resolve().then(() => refreshJobs());
     const onJobCreated = (event) => {
       const nextId = Number(event?.detail?.jobId || event?.detail?.job?.job_id || 0);
       if (nextId > 0) {
@@ -221,6 +230,13 @@ export default function JobsCenter() {
     return () => clearInterval(timer);
   }, [hasActiveJobs, refreshJobs]);
 
+  const [lastStreamJobId, setLastStreamJobId] = useState(jobId);
+  if (lastStreamJobId !== jobId) {
+    setLastStreamJobId(jobId);
+    setEvents([]);
+    setShowOnlyErrors(false);
+  }
+
   useEffect(() => {
     if (!jobId) return undefined;
     let mounted = true;
@@ -229,8 +245,6 @@ export default function JobsCenter() {
     let fallbackTimer = null;
     let settled = false;
     let lastEventCursor = 0;
-    setEvents([]);
-    setShowOnlyErrors(false);
 
     const stopPolling = () => {
       settled = true;
@@ -249,6 +263,9 @@ export default function JobsCenter() {
           if (!activeStatuses.has(result.job.status)) {
             stopPolling();
             notifyJobSettled(jobId);
+            const settledAtMs = getJobSettledAtMs(result.job, settledObservedAtRef.current[jobId] || null);
+            const remaining = Math.max(0, IDLE_AUTO_DISMISS_MS - Math.max(0, Date.now() - settledAtMs));
+            setIdleSecondsLeft(Math.ceil(remaining / 1000));
           }
         }
         if (Array.isArray(result.events) && result.events.length > 0) {
@@ -268,7 +285,8 @@ export default function JobsCenter() {
     let stream = null;
     try {
       const token = authToken.get();
-      stream = new EventSource(`${API_BASE}/jobs/${jobId}/stream${token ? `?token=${encodeURIComponent(token)}` : ''}`, { withCredentials: true });
+      const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : '';
+      stream = new EventSource(`${API_BASE}/jobs/${jobId}/stream${tokenQuery}`, { withCredentials: true });
       stream.addEventListener('progress', (event) => {
         if (isStaleRun()) return;
         try {
@@ -277,6 +295,9 @@ export default function JobsCenter() {
           if (!activeStatuses.has(value.status)) {
             stopPolling();
             notifyJobSettled(jobId);
+            const settledAtMs = getJobSettledAtMs({ ...value, job_id: jobId }, settledObservedAtRef.current[jobId] || null);
+            const remaining = Math.max(0, IDLE_AUTO_DISMISS_MS - Math.max(0, Date.now() - settledAtMs));
+            setIdleSecondsLeft(Math.ceil(remaining / 1000));
             void refreshJobs();
           }
         } catch {}
@@ -319,18 +340,23 @@ export default function JobsCenter() {
     };
   }, [jobId, refreshJobs, notifyJobSettled]);
 
-  useEffect(() => {
-    const text = currentJob?.current_item || '';
+  const [lastTypedSource, setLastTypedSource] = useState(currentJob?.current_item || '');
+  const currentText = currentJob?.current_item || '';
+  if (lastTypedSource !== currentText) {
+    setLastTypedSource(currentText);
     setTypedCurrent('');
-    if (!text) return undefined;
+  }
+
+  useEffect(() => {
+    if (!currentText) return undefined;
     let index = 0;
     const timer = setInterval(() => {
       index += 1;
-      setTypedCurrent(text.slice(0, index));
-      if (index >= text.length) clearInterval(timer);
+      setTypedCurrent(currentText.slice(0, index));
+      if (index >= currentText.length) clearInterval(timer);
     }, 24);
     return () => clearInterval(timer);
-  }, [currentJob?.current_item]);
+  }, [currentText]);
 
   useEffect(() => {
     try { localStorage.setItem('dls_jobs_center_hidden', String(hidden)); } catch {}
@@ -417,6 +443,8 @@ export default function JobsCenter() {
 
   const activeJobList = useMemo(() => jobs.filter((item) => activeStatuses.has(item.status)), [jobs]);
   const completedJobList = useMemo(() => jobs.filter((item) => !activeStatuses.has(item.status)), [jobs]);
+
+  const effectiveIdleSeconds = !currentJob || hasActiveJobs ? null : idleSecondsLeft;
 
   if (!currentJob || dismissedIdle) return null;
   const { percent } = normalizeJobProgress(currentJob);
@@ -559,7 +587,7 @@ export default function JobsCenter() {
           controlError={controlError}
           displayedEvents={displayedEvents}
           events={events}
-          idleSecondsLeft={idleSecondsLeft}
+          idleSecondsLeft={effectiveIdleSeconds}
           onDismissBanner={() => {
             const remainingActive = jobs.find((item) => activeStatuses.has(item.status));
             if (remainingActive) {

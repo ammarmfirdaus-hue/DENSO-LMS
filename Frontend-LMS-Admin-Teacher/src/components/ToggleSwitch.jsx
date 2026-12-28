@@ -1,3 +1,5 @@
+import PropTypes from 'prop-types';
+
 // Accessible active/inactive switch with optional inline status text.
 export default function ToggleSwitch({
   checked = false,
@@ -47,3 +49,12 @@ export default function ToggleSwitch({
     </span>
   );
 }
+
+ToggleSwitch.propTypes = {
+  checked: PropTypes.bool,
+  disabled: PropTypes.bool,
+  onChange: PropTypes.func,
+  ariaLabel: PropTypes.string,
+  compact: PropTypes.bool,
+  title: PropTypes.string,
+};

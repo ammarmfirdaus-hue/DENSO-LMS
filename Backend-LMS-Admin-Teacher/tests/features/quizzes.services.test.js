@@ -97,7 +97,7 @@ describe('services/role-permissions and routes/quizzes locks & image routes', ()
     // Cache hit returns matrix without re-querying definitions
     const beforeCount = queries.length;
     await rp.loadRoleMatrix();
-    expect(queries.length).toBe(beforeCount);
+    expect(queries).toHaveLength(beforeCount);
 
     // Unknown role guards
     expect(await rp.getRoleAccessProfile('unknown')).toEqual({ role_key: 'unknown', canAccessStaffPortal: false, permissions: [] });

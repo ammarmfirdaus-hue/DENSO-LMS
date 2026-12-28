@@ -196,9 +196,9 @@ html.dark #curriculumDropdown {
     color: #d71920;
 }
 html.dark #curriculumDropdown .curriculum-item-active {
-    background: rgba(215, 25, 32, 0.16);
-    border-left-color: #ff5f63;
-    color: #ff5f63;
+    background: #2b161a;
+    border-left-color: #fca5a5;
+    color: #fca5a5;
 }
 #toggleCurriculumBtn[aria-expanded="true"] {
     border-color: rgba(215, 25, 32, 0.45);
@@ -216,9 +216,6 @@ html.dark #toggleCurriculumBtn[aria-expanded="true"] {
 @keyframes dls-curr-drop {
     from { opacity: 0; transform: translateY(-6px) scale(0.985); }
     to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-    #curriculumDropdown[data-open="true"] { animation: none; }
 }
 .dls-video-modal-open {
     position: fixed !important;
@@ -265,7 +262,20 @@ html.dark #toggleCurriculumBtn[aria-expanded="true"] {
     backdrop-filter: blur(6px);
 }
 .dls-learning-focus [data-dls-video-fs] { top: 12px !important; right: 12px !important; left: auto !important; }
-.dls-learning-focus [data-dls-video-restart] { top: 12px !important; right: 54px !important; left: auto !important; }
+.dls-learning-focus [data-dls-video-restart] {
+    top: 12px !important;
+    right: 54px !important;
+    left: auto !important;
+    cursor: pointer;
+}
+.dls-learning-focus [data-dls-video-restart]:hover,
+.dls-learning-focus [data-dls-video-restart]:focus-visible {
+    background: #fff !important;
+    color: #b9141b !important;
+    outline: 2px solid rgba(220,38,38,.65);
+    outline-offset: 2px;
+}
+.dls-learning-focus [data-dls-video-restart] .material-symbols-outlined { font-size: 18px !important; }
 .dls-learning-focus [data-dls-video-fs-label] {
     position: absolute !important;
     width: 1px !important;
@@ -362,15 +372,6 @@ html.dark .dls-learning-back:hover { border-color: #7f1d1d; background: #1f1720;
     outline-offset: 2px;
 }
 .dls-learning-focus [data-dls-video-toggle] .material-symbols-outlined { color: #fff !important; }
-.dls-learning-focus [data-dls-video-restart] { cursor: pointer; }
-.dls-learning-focus [data-dls-video-restart]:hover,
-.dls-learning-focus [data-dls-video-restart]:focus-visible {
-    background: #fff !important;
-    color: #b9141b !important;
-    outline: 2px solid rgba(220,38,38,.65);
-    outline-offset: 2px;
-}
-.dls-learning-focus [data-dls-video-restart] .material-symbols-outlined { font-size: 18px !important; }
 @media (max-width: 640px) {
     .dls-learning-focus #learningScrollMain { padding-bottom: max(20px, env(safe-area-inset-bottom)) !important; }
     .dls-learning-focus #learningShellInner { padding-left: 12px; padding-right: 12px; gap: 14px; }
@@ -379,5 +380,13 @@ html.dark .dls-learning-back:hover { border-color: #7f1d1d; background: #1f1720;
     .dls-learning-focus [data-dls-video-fs],
     .dls-learning-focus [data-dls-video-restart] { width: 34px !important; height: 34px !important; min-height: 34px !important; min-width: 34px !important; }
     .dls-learning-focus [data-dls-video-fs-icon] { font-size: 17px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fade-in,
+    #curriculumDropdown[data-open="true"] { animation: none; }
+    .dls-learning-back,
+    .dls-learning-focus [data-dls-embed-icon-wrap],
+    .dls-learning-focus [data-dls-video-center-play] > span,
+    #toggleCurriculumChevron { transition: none; }
 }
 

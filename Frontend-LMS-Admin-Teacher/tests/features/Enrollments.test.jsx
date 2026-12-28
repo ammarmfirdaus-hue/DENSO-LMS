@@ -3,6 +3,8 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 
+const SAFETY_TITLE = 'Safety LOTO';
+
 const tick = (ms = 25) => new Promise((r) => setTimeout(r, ms));
 
 const adminUser = {
@@ -61,13 +63,13 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   if (url.startsWith('/enrollments/options')) {
     return {
       students: [{ npk: '400001', fullname: 'Dina Rahmawati', department: 'Produksi' }],
-      courses: [{ course_code: 'DX-01', title: 'Safety LOTO' }]
+      courses: [{ course_code: 'DX-01', title: SAFETY_TITLE }]
     };
   }
   if (url.startsWith('/enrollments')) {
     return {
       requests: [{
-        request_id: 11, course_code: 'DX-01', course_title: 'Safety LOTO',
+        request_id: 11, course_code: 'DX-01', course_title: SAFETY_TITLE,
         student_npk: '400001', student_name: 'Dina Rahmawati', student_department: 'Produksi',
         status: 'pending', request_type: 'student_request', created_at: '2026-12-22T09:00:00Z'
       }],
@@ -75,11 +77,11 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     };
   }
   if (url.startsWith('/courses/reviewer/queue')) {
-    return { courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', review_status: 'pending_review', category: 'Wajib' }] };
+    return { courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, review_status: 'pending_review', category: 'Wajib' }] };
   }
   if (url.includes('/review-overview')) {
     return {
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', review_status: 'pending_review', reviewer_comment: '' },
+      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, review_status: 'pending_review', reviewer_comment: '' },
       sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [{ material_id: 50, title: 'SOP Safety.pdf', material_type: 'document', file_path: '/uploads/sop.pdf' }] }],
       targetStudents: []
     };
@@ -87,7 +89,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   if (url.startsWith('/dashboard/courses') || (url.startsWith('/courses') && method === 'GET')) {
     return {
       courses: [{
-        course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO',
+        course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE,
         description: 'Safety', category: 'Wajib', review_status: 'published', assigned_trainer_npk: '300001',
         active_learners_count: 1, completed_learners_count: 0
       }],
@@ -216,7 +218,7 @@ describe('Enrollments', () => {
     customReviewErr = true;
     mock_customBlobOk = false;
     renderWithUser(<ReviewerPortalPage />, '/review');
-    const courseBtn = (await screen.findByText('Safety LOTO')).closest('button');
+    const courseBtn = (await screen.findByText(SAFETY_TITLE)).closest('button');
     fireEvent.click(courseBtn);
     await waitFor(() => expect(mockShowAlert.error).toHaveBeenCalled());
 
@@ -235,7 +237,7 @@ describe('Enrollments', () => {
   // covers Courses delete course fail and cover warning.
   it('covers Courses delete course fail and cover warning', async () => {
     renderWithUser(<CoursesPage />);
-    const titleNode = await screen.findByText('Safety LOTO');
+    const titleNode = await screen.findByText(SAFETY_TITLE);
     failMethods.add('DELETE');
     const btns = titleNode.closest('article').querySelectorAll('button');
     fireEvent.click(btns[btns.length - 1]);

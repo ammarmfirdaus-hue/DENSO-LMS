@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import RefreshButton from './RefreshButton';
 
 // Standard page header displaying eyebrow label, title, optional badge, description, actions, and consistent RefreshButton.
@@ -66,3 +67,18 @@ export default function PageHeader({
     </header>
   );
 }
+
+PageHeader.propTypes = {
+  eyebrow: PropTypes.node,
+  title: PropTypes.node,
+  description: PropTypes.node,
+  actions: PropTypes.node,
+  actionsAlign: PropTypes.string,
+  badge: PropTypes.node,
+  onRefresh: PropTypes.func,
+  refreshing: PropTypes.bool,
+  refreshDisabled: PropTypes.bool,
+  refreshLabel: PropTypes.string,
+  showRefresh: PropTypes.bool,
+  className: PropTypes.string,
+};

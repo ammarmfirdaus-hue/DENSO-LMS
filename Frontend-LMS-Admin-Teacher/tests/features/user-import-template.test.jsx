@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { buildUserImportTemplateXlsx, downloadUserImportTemplate } from '../../src/features/users/user-import-template';
 import { UserCreateModals } from '../../src/features/users/users-page/UserCreateModals';
 import { readXlsxWorkbookMatrices } from '../../src/features/quizzes/quiz-excel';
@@ -77,14 +77,10 @@ describe('user-import-template and UserCreateModals bulk import', () => {
     const fileInput = document.querySelector('input[accept*=".csv"]');
     expect(fileInput).toBeTruthy();
 
-    await act(async () => {
-      fireEvent.change(fileInput, { target: { files: [csvFile] } });
-    });
+    fireEvent.change(fileInput, { target: { files: [csvFile] } });
 
     const submitImportBtn = await screen.findByRole('button', { name: /Impor 1 Pengguna/i });
-    await act(async () => {
-      fireEvent.click(submitImportBtn);
-    });
+    fireEvent.click(submitImportBtn);
 
     await waitFor(() => expect(onImportUsers).toHaveBeenCalledTimes(1));
     expect(onImportUsers.mock.calls[0][0][0]).toMatchObject({

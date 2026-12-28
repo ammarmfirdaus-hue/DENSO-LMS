@@ -258,11 +258,11 @@ export default function Footer() {
 
             <div className="mt-2 flex items-center justify-between text-[10.5px] text-[#64748B] dark:text-[#94A3B8]">
               <span className="truncate mr-2">
-                {locating
-                  ? 'Mendeteksi titik koordinat...'
-                  : isDetected
-                    ? 'Koordinat terdeteksi dari browser Anda.'
-                    : 'Klik "Lacak Saya" untuk mengaktifkan titik presisi.'}
+                {(() => {
+                  if (locating) return 'Mendeteksi titik koordinat...';
+                  if (isDetected) return 'Koordinat terdeteksi dari browser Anda.';
+                  return 'Klik "Lacak Saya" untuk mengaktifkan titik presisi.';
+                })()}
               </span>
               <div className="flex items-center gap-1 shrink-0">
                 <button

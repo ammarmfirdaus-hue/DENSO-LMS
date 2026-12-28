@@ -162,5 +162,5 @@ test('DX_LMS_M_Notifications_Client covers toggleAllBtn expand/collapse', async 
   document.getElementById('nextPageBtn').click();
   expect(document.getElementById('pageIndicator').textContent).toContain('Halaman 2');
   document.getElementById('prevPageBtn').click();
-  expect(document.getElementById('studentNotifications').children.length).toBe(15);
+  expect(document.getElementById('studentNotifications').children).toHaveLength(15);
 });

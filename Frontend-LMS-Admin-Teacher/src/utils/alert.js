@@ -140,7 +140,7 @@ export const showAlert = {
       reverseButtons: true,
       iconColor: danger ? '#dc2626' : '#d71920',
       inputValidator: (value) => {
-        if (!value || !value.trim()) {
+        if (!value?.trim()) {
           return trAlert('Kolom ini wajib diisi!');
         }
       },

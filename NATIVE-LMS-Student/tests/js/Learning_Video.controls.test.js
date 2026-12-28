@@ -3,6 +3,7 @@
 const path = require('node:path');
 
 const videoScript = path.resolve(__dirname, '../../public/assets/js/pages/DX_LMS_T_Learning_Video.js');
+const VIDEO_POSITION_KEY = 'dls_video_position_v1:::';
 
 describe('DX_LMS_T_Learning_Video controls and embed players', () => {
   beforeEach(() => {
@@ -23,7 +24,7 @@ describe('DX_LMS_T_Learning_Video controls and embed players', () => {
 
   // Verifies native video position resume, forward-seek blocking, playback rate locking, keyboard/contextmenu guards, and restart.
   test('tracks native video resume, blocks forward seeking, and edge cases', async () => {
-    localStorage.setItem('dls_video_position_v1:::', '12');
+    localStorage.setItem(VIDEO_POSITION_KEY, '12');
     document.body.innerHTML = `
       <div id="vidWrap" data-dls-locked-video="1">
         <video></video>
@@ -65,7 +66,7 @@ describe('DX_LMS_T_Learning_Video controls and embed players', () => {
     video.dispatchEvent(new Event('timeupdate'));
     currentTime = 14;
     video.dispatchEvent(new Event('timeupdate'));
-    expect(localStorage.getItem('dls_video_position_v1:::')).toBe('14');
+    expect(localStorage.getItem(VIDEO_POSITION_KEY)).toBe('14');
     expect(wrap.querySelector('[data-dls-video-progress]').style.width).toBe('11.67%');
 
     currentTime = 50;
@@ -89,7 +90,7 @@ describe('DX_LMS_T_Learning_Video controls and embed players', () => {
 
     ended = true;
     video.dispatchEvent(new Event('ended'));
-    expect(localStorage.getItem('dls_video_position_v1:::')).toBeNull();
+    expect(localStorage.getItem(VIDEO_POSITION_KEY)).toBeNull();
 
     ended = false;
     wrap.querySelector('[data-dls-video-restart]').click();
@@ -98,7 +99,7 @@ describe('DX_LMS_T_Learning_Video controls and embed players', () => {
 
   // Verifies fallback postMessage controls and full YouTube/Vimeo player SDK binding with resume and toggle actions.
   test('binds YouTube API, Vimeo player, and edge cases', async () => {
-    localStorage.setItem('dls_video_position_v1:::', '8');
+    localStorage.setItem(VIDEO_POSITION_KEY, '8');
     document.body.innerHTML = `
       <div id="ytWrap" data-dls-locked-embed="1">
         <iframe src="https://www.youtube.com/embed/abc123"></iframe>
@@ -129,7 +130,7 @@ describe('DX_LMS_T_Learning_Video controls and embed players', () => {
     expect(vmPost).toHaveBeenCalled();
 
     // Restore resume timestamp after restart cleared it, then mount player APIs
-    localStorage.setItem('dls_video_position_v1:::', '8');
+    localStorage.setItem(VIDEO_POSITION_KEY, '8');
 
     // Wire YouTube Player API & trigger ready callback
     const ytInstance = {

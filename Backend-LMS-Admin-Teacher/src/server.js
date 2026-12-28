@@ -93,10 +93,17 @@ app.use(cors({
   maxAge: 600,
   optionsSuccessStatus: 204
 }));
+function hasDisallowedControlChars(str) {
+  for (const ch of String(str || '')) {
+    const code = ch.codePointAt(0);
+    if (code <= 0x1F && code !== 0x09 && code !== 0x0A && code !== 0x0D) return true;
+  }
+  return false;
+}
+
 // Reject oversized URLs or control characters before routing; body payloads are validated per-route with Zod.
 app.use((req, res, next) => {
-  // eslint-disable-next-line no-control-regex
-  if (req.originalUrl.length > 4096 || /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(req.originalUrl)) {
+  if (req.originalUrl.length > 4096 || hasDisallowedControlChars(req.originalUrl)) {
     return res.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'Format request tidak valid.' } });
   }
   return next();
@@ -112,7 +119,9 @@ app.use((req, res, next) => {
     if (/text\/event-stream|image\/|video\/|audio\/|application\/pdf|application\/octet-stream/i.test(ct) || res.getHeader('Content-Encoding')) {
       return originalSend(body);
     }
-    const buf = Buffer.isBuffer(body) ? body : (typeof body === 'string' ? Buffer.from(body, 'utf8') : null);
+    let buf = null;
+    if (Buffer.isBuffer(body)) buf = body;
+    else if (typeof body === 'string') buf = Buffer.from(body, 'utf8');
     if (!buf || buf.length < 1024) return originalSend(body);
     zlib.gzip(buf, { level: 6 }, (err, zipped) => {
       if (err || res.headersSent) {

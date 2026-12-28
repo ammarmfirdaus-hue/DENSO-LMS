@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Download, Eye, FileText } from 'lucide-react';
 import { fetchApi } from '../../../api/client';
 import Button from '../../../components/Button';
@@ -51,6 +52,32 @@ function ImageCanvasPreview({ blobUrl, alt }) {
       {dimensions && <p className="text-right font-mono text-[11px] text-muted">Canvas Preview · {dimensions.w} × {dimensions.h} px</p>}
     </div>
   );
+}
+
+ImageCanvasPreview.propTypes = {
+  blobUrl: PropTypes.string,
+  alt: PropTypes.string,
+};
+
+function renderFileBlobPreview({ loading, error, blobUrl, isPdf, isImage, answer }) {
+  if (loading) {
+    return <div className="grid min-h-32 place-items-center rounded-xl border border-outline/50 bg-surface-low/40 text-xs text-muted">Memuat pratinjau canvas...</div>;
+  }
+  if (error) {
+    return <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">{error}</p>;
+  }
+  if (!blobUrl) return null;
+  if (isPdf) {
+    return (
+      <Suspense fallback={<div className="h-[360px] rounded-xl border border-outline/50 bg-surface-low/40 p-4 text-center text-xs text-muted">Memuat penampil PDF...</div>}>
+        <PdfCanvasViewer fileUrl={blobUrl} fileName={answer.originalName || 'Dokumen PDF'} />
+      </Suspense>
+    );
+  }
+  if (isImage) {
+    return <ImageCanvasPreview blobUrl={blobUrl} alt={answer.originalName || 'Gambar jawaban'} />;
+  }
+  return <p className="text-xs text-muted">Format dokumen ini tidak mendukung pratinjau langsung. Gunakan tombol Unduh di atas.</p>;
 }
 
 // Fetches uploaded answer files lazily as Blob URLs for inline PDF/image canvas preview and download.
@@ -133,24 +160,20 @@ export default function StudentAnswerFilePreview({ answer }) {
 
       {open && (
         <div>
-          {loading ? (
-            <div className="grid min-h-32 place-items-center rounded-xl border border-outline/50 bg-surface-low/40 text-xs text-muted">Memuat pratinjau canvas...</div>
-          ) : error ? (
-            <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">{error}</p>
-          ) : blobUrl ? (
-            isPdf ? (
-              <Suspense fallback={<div className="h-[360px] rounded-xl border border-outline/50 bg-surface-low/40 p-4 text-center text-xs text-muted">Memuat penampil PDF...</div>}>
-                <PdfCanvasViewer url={blobUrl} title={answer.originalName || 'Dokumen PDF'} />
-              </Suspense>
-            ) : isImage ? (
-              <ImageCanvasPreview blobUrl={blobUrl} alt={answer.originalName || 'Gambar jawaban'} />
-            ) : (
-              <p className="text-xs text-muted">Format dokumen ini tidak mendukung pratinjau langsung. Gunakan tombol Unduh di atas.</p>
-            )
-          ) : null}
+          {renderFileBlobPreview({ loading, error, blobUrl, isPdf, isImage, answer })}
         </div>
       )}
     </div>
   );
 }
+
+StudentAnswerFilePreview.propTypes = {
+  answer: PropTypes.shape({
+    fileUrl: PropTypes.string,
+    filePath: PropTypes.string,
+    mimeType: PropTypes.string,
+    originalName: PropTypes.string,
+    size: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  }),
+};
 

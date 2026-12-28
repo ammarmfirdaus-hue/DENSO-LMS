@@ -30,7 +30,7 @@ final class TwoFactorViewsFeatureTest extends TestCase
         ];
 
         ob_start();
-        (new DX_LMS_M_TwoFactor())->verifyPage();
+        (new DxLmsMTwoFactor())->verifyPage();
         $verifyHtml = (string) ob_get_clean();
         $this->assertTrue(str_contains($verifyHtml, '400001') && str_contains($verifyHtml, 'OTP'));
 
@@ -42,25 +42,25 @@ final class TwoFactorViewsFeatureTest extends TestCase
         $this->assertTrue($cooldown >= 0);
 
         // Course Access view states (pending, rejected, not_requested) + Right Panel component.
-        $stats = DX_LMS_M_Student_Data::getStats();
+        $stats = DxLmsMStudentData::getStats();
         $csrf_token = 'csrf-access-tok';
         $request_error = '';
         foreach (['pending', 'rejected', 'not_requested'] as $st) {
             $course = ['id' => 'DX-OPT-012', 'title' => 'Course Pilihan', 'description' => 'Desc', 'category' => 'Pilihan', 'access_status' => $st, 'request_note' => 'Butuh akses', 'decision_note' => 'Kuota penuh'];
             ob_start();
-            include APP_ROOT . '/Views/Student/Courses/DX_LMS_M_Student_Course_Access.php';
+            dlsRenderViewFile(APP_ROOT . '/Views/Student/Courses/DX_LMS_M_Student_Course_Access.php', 'DX_LMS_M_Student_Course_Access', get_defined_vars());
             $this->assertTrue(str_contains((string) ob_get_clean(), 'DX-OPT-012'));
         }
 
-        $notices = DX_LMS_M_Student_Data::getNotices();
-        $forums = DX_LMS_M_Student_Data::getForumThreads();
+        $notices = DxLmsMStudentData::getNotices();
+        $forums = DxLmsMStudentData::getForumThreads();
         $active_courses = [];
         ob_start();
-        include APP_ROOT . '/includes/components/DX_LMS_M_Right_Panel.php';
-        $this->assertTrue(ob_get_clean() !== '');
+        dlsRenderComponent('DX_LMS_M_Right_Panel', get_defined_vars());
+        $this->assertNotSame('', ob_get_clean());
 
         // Material Learning Content partial across pdf, video, office, link, and image types.
-        $course = DX_LMS_M_Student_Data::getCourseById('DX-K3-001', false);
+        $course = DxLmsMStudentData::getCourseById('DX-K3-001', false);
         $base_path = '';
         $renderLockedVideoPlayer = static fn (string $u, string $t): string => '<div data-video>' . e($t) . '</div>';
         foreach ([
@@ -79,8 +79,8 @@ final class TwoFactorViewsFeatureTest extends TestCase
             $declaredMaterialType = $mType;
             $contentBlocks = [];
             ob_start();
-            include APP_ROOT . '/Views/Student/Learning/partials/DX_LMS_T_Learning_Content.php';
-            $this->assertTrue(ob_get_clean() !== '');
+            dlsRenderPartial('Student/Learning/partials/DX_LMS_T_Learning_Content', get_defined_vars());
+            $this->assertNotSame('', ob_get_clean());
         }
 
         // Legacy quiz partial & both History + Active-form modes of Real quiz partial.
@@ -111,20 +111,20 @@ final class TwoFactorViewsFeatureTest extends TestCase
         $type = 'quiz';
         $encodedCourseId = rawurlencode($coursePublicId);
         ob_start();
-        include APP_ROOT . '/Views/Student/Learning/partials/quiz/DX_LMS_T_Quiz_Real.php';
+        dlsRenderPartial('Student/Learning/partials/quiz/DX_LMS_T_Quiz_Real', get_defined_vars());
         $this->assertTrue(str_contains((string) ob_get_clean(), '88'));
 
         $realQuiz['attempt'] = null;
         $realQuiz['status'] = 'belum_dimulai';
         $isStrictExam = true;
         ob_start();
-        include APP_ROOT . '/Views/Student/Learning/partials/quiz/DX_LMS_T_Quiz_Real.php';
+        dlsRenderPartial('Student/Learning/partials/quiz/DX_LMS_T_Quiz_Real', get_defined_vars());
         $this->assertTrue(str_contains((string) ob_get_clean(), 'Soal PG'));
 
         $historyAttempt = ['attempt' => 1, 'score' => 88, 'passed' => true, 'date' => '2026-12-22 10:00:00', 'answers' => ['402' => 0]];
         ob_start();
-        include APP_ROOT . '/Views/Student/Learning/partials/quiz/DX_LMS_T_Quiz_Legacy.php';
-        $this->assertTrue(ob_get_clean() !== '');
+        dlsRenderPartial('Student/Learning/partials/quiz/DX_LMS_T_Quiz_Legacy', get_defined_vars());
+        $this->assertNotSame('', ob_get_clean());
 
         unset($_SESSION['pending_2fa'], $_SESSION['student_id']);
     }
@@ -133,7 +133,7 @@ final class TwoFactorViewsFeatureTest extends TestCase
     public function testRequestmiddlewareInputValidatorsRouterErrorPaths(): void
     {
 
-        $ref = new ReflectionClass(DX_LMS_M_Request_Middleware::class);
+        $ref = new ReflectionClass(DxLmsMRequestMiddleware::class);
         foreach ([
             ['hasPathTraversal', '../../etc/passwd', true],
             ['hasPathTraversal', 'safe/path', false],
@@ -149,7 +149,7 @@ final class TwoFactorViewsFeatureTest extends TestCase
             $this->assertSame($expected, (bool) $m->invoke(null, $input));
         }
 
-        $router = new DX_LMS_M_Router();
+        $router = new DxLmsMRouter();
         $router->add('/student/notifikasi', 'DX_LMS_T_Student_Notifikasi@index');
         ob_start();
         $_SESSION['user'] = ['npk' => '400001', 'name' => 'Dina', 'role' => 'student', 'mode' => ''];

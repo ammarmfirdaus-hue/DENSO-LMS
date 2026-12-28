@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { ClipboardCheck, Download, Eye } from 'lucide-react';
 import Button from '../../../components/Button';
 import UserAvatar from '../../../components/UserAvatar';
@@ -88,4 +89,29 @@ export default function GradesStudentRow({ student, onOpenOverallGrading, onOpen
     </tr>
   );
 }
+
+GradesStudentRow.propTypes = {
+  student: PropTypes.shape({
+    student_npk: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    student_name: PropTypes.string,
+    student_avatar: PropTypes.string,
+    account_deleted: PropTypes.bool,
+    department: PropTypes.string,
+    position: PropTypes.string,
+    completedCourses: PropTypes.number,
+    totalCourses: PropTypes.number,
+    mandatoryCount: PropTypes.number,
+    optionalCount: PropTypes.number,
+    avgPostTest: PropTypes.number,
+    postTestPassed: PropTypes.number,
+    postTestAttempted: PropTypes.number,
+    avgQuizScore: PropTypes.number,
+    quizGradedCount: PropTypes.number,
+    avgProgress: PropTypes.number,
+    pendingOverallCount: PropTypes.number,
+    courses: PropTypes.array,
+  }).isRequired,
+  onOpenOverallGrading: PropTypes.func.isRequired,
+  onOpenStudentDetail: PropTypes.func.isRequired,
+};
 

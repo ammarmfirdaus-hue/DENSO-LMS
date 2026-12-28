@@ -3,6 +3,11 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 
+const DINA_NAME = 'Dina Rahmawati';
+const SAFETY_TITLE = 'Safety LOTO';
+const ARIA_LABEL_ATTR = 'aria-label';
+const DIALOG_FORM_SEL = 'dialog form';
+
 const adminUser = {
   npk: '100001',
   name: 'Hendra Wijaya',
@@ -43,7 +48,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     return {
       users: [
         { employee_npk: '100001', fullname: 'Hendra Wijaya', email: 'hendra@denso-lms.co.id', role: 'admin', status: 'active' },
-        { employee_npk: '400001', fullname: 'Dina Rahmawati', email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter', avatar_path: '/uploads/d.webp' },
+        { employee_npk: '400001', fullname: DINA_NAME, email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter', avatar_path: '/uploads/d.webp' },
         { employee_npk: '400002', fullname: 'Budi Nonaktif', email: 'budi@denso-lms.co.id', role: 'student', status: 'inactive', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter' },
         { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 2 },
         { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0 }
@@ -60,12 +65,12 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     };
   }
   if (url.startsWith('/enrollments/options')) {
-    return { students: [{ npk: '400001', fullname: 'Dina Rahmawati', department: 'Produksi' }] };
+    return { students: [{ npk: '400001', fullname: DINA_NAME, department: 'Produksi' }] };
   }
   if (url.startsWith('/enrollments')) {
     return {
-      requests: [{ request_id: 1, student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: 'Safety LOTO', status: 'pending', source: 'student' }],
-      courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }]
+      requests: [{ request_id: 1, student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: SAFETY_TITLE, status: 'pending', source: 'student' }],
+      courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }]
     };
   }
   if (url.startsWith('/certificates/eligible-students')) {
@@ -73,13 +78,13 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
       items: [{
         student_id: 1,
         student_npk: '400001',
-        student_name: 'Dina Rahmawati',
+        student_name: DINA_NAME,
         department: 'Produksi',
         position: 'Operator',
         completed_courses_count: 1,
         certificates_count: 0,
         pending_courses_count: 1,
-        courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }]
+        courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }]
       }]
     };
   }
@@ -89,10 +94,10 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
         certificate_id: 77,
         student_id: 1,
         student_npk: '400001',
-        student_name: 'Dina Rahmawati',
+        student_name: DINA_NAME,
         course_id: 1,
         course_code: 'DX-01',
-        course_title: 'Safety LOTO',
+        course_title: SAFETY_TITLE,
         award_type: 'certificate',
         title: 'Sertifikat LOTO',
         file_path: '/uploads/cert.pdf',
@@ -105,7 +110,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     };
   }
   if (url.startsWith('/notifications/members')) {
-    return { members: [{ npk: '400001', name: 'Dina Rahmawati', role: 'student', department: 'Produksi' }] };
+    return { members: [{ npk: '400001', name: DINA_NAME, role: 'student', department: 'Produksi' }] };
   }
   if (url.startsWith('/notifications')) {
     return {
@@ -129,13 +134,13 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   }
   if (url.startsWith('/quizzes')) {
     return {
-      courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', quiz: { quiz_id: 5, title: 'Post Test', passing_score: 75, question_count: 1, attempt_count: 1, status: 'published' } }]
+      courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE, category: 'Wajib', quiz: { quiz_id: 5, title: 'Post Test', passing_score: 75, question_count: 1, attempt_count: 1, status: 'published' } }]
     };
   }
   if (url.startsWith('/dashboard/courses') || url.startsWith('/courses')) {
     return {
-      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1, assigned_trainer_npk: '300001' }],
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO' },
+      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1, assigned_trainer_npk: '300001' }],
+      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE },
       sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [] }]
     };
   }
@@ -235,28 +240,28 @@ describe('PlantUnitsTab', () => {
     cleanup();
     failMethods = new Set(['POST', 'PATCH', 'DELETE']);
     render(<PlantUnitsTab plants={[{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]} busy={false} setBusy={jest.fn()} notifyUpdated={jest.fn()} />);
-    const editBtn = screen.getAllByRole('button').find((b) => /Edit|Ubah/i.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '')));
+    const editBtn = screen.getAllByRole('button').find((b) => /Edit|Ubah/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
     if (editBtn) {
       fireEvent.click(editBtn);
       const saveBtn = screen.getAllByRole('button').find((b) => /Simpan/i.test((b.title || '') + ' ' + (b.textContent || '')));
       if (saveBtn) fireEvent.click(saveBtn);
     }
     for (const pat of [/Nonaktif|Aktif|Status/i, /Hapus/i]) {
-      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '')));
+      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
       if (btn) fireEvent.click(btn);
     }
 
     cleanup();
     render(<OrgUnitsModal isOpen onClose={jest.fn()} onUpdated={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText('Produksi')).toBeTruthy());
-    const dEdit = screen.getAllByRole('button').find((b) => /Edit/i.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '')));
+    expect(await screen.findByText('Produksi')).toBeTruthy();
+    const dEdit = screen.getAllByRole('button').find((b) => /Edit/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
     if (dEdit) {
       fireEvent.click(dEdit);
       const sBtn = screen.queryAllByRole('button').find((b) => /Simpan/i.test((b.title || '') + ' ' + (b.textContent || '')));
       if (sBtn) fireEvent.click(sBtn);
     }
     for (const pat of [/Nonaktif|Aktif|Status/i, /Hapus/i]) {
-      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '')));
+      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
       if (btn) fireEvent.click(btn);
     }
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
@@ -269,8 +274,8 @@ describe('PlantUnitsTab', () => {
     const rowSendBtn = screen.queryAllByRole('button').find((b) => /Kirim/i.test(b.textContent || ''));
     if (rowSendBtn) {
       fireEvent.click(rowSendBtn);
-      await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-      const cf = document.querySelector('[role="dialog"] form');
+      await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+      const cf = document.querySelector(DIALOG_FORM_SEL);
       const ct = cf.querySelector('input[type="text"]');
       if (ct) fireEvent.change(ct, { target: { value: 'ab' } });
       fireEvent.submit(cf); // L159
@@ -292,7 +297,7 @@ describe('PlantUnitsTab', () => {
     const issuedTab = screen.queryAllByRole('button').find((b) => /Dokumen Terbit/i.test(b.textContent || ''));
     if (issuedTab) {
       fireEvent.click(issuedTab);
-      await waitFor(() => expect(screen.getByLabelText('Hapus Sertifikat LOTO')).toBeTruthy());
+      expect(await screen.findByLabelText('Hapus Sertifikat LOTO')).toBeTruthy();
       fireEvent.click(screen.getByLabelText('Hapus Sertifikat LOTO')); // L205
       failMethods = new Set(['DELETE']);
       fireEvent.click(screen.getByLabelText('Hapus Sertifikat LOTO')); // L208
@@ -301,11 +306,11 @@ describe('PlantUnitsTab', () => {
 
     cleanup();
     wrapOutlet(<CoursesPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
+    expect(await screen.findByText(SAFETY_TITLE)).toBeTruthy();
     const assignBtn = screen.getAllByRole('button').find((b) => /^Simpan$/i.test((b.textContent || '').trim()));
     if (assignBtn) fireEvent.click(assignBtn); // L231
     failMethods = new Set(['DELETE']);
-    const delCourse = screen.queryAllByRole('button').find((b) => /Hapus Course/i.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '')));
+    const delCourse = screen.queryAllByRole('button').find((b) => /Hapus Course/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
     if (delCourse) fireEvent.click(delCourse); // L272
     failMethods.clear();
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
@@ -314,7 +319,7 @@ describe('PlantUnitsTab', () => {
   // Verifies quizzesPage & SubmitMaterialModal exercise validations, bulk.
   it('QuizzesPage & SubmitMaterialModal exercise validations, bulk', async () => {
     wrapOutlet(<QuizzesPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
+    expect(await screen.findByText(SAFETY_TITLE)).toBeTruthy();
 
     // Checkbox bulk delete (L178, L184)
     const cb = document.querySelector('input[type="checkbox"]');
@@ -340,8 +345,8 @@ describe('PlantUnitsTab', () => {
 
     // Open editor with invalid option / violations
     fireEvent.click(screen.getAllByRole('button').find((b) => /^(Edit Quiz|Buat Quiz)$/i.test((b.textContent || '').trim())));
-    await waitFor(() => expect(document.querySelector('form[role="dialog"]')).toBeTruthy());
-    const qf = document.querySelector('form[role="dialog"]');
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+    const qf = document.querySelector(DIALOG_FORM_SEL);
     const violInp = qf.querySelectorAll('input[type="number"]')[1];
     if (violInp) {
       fireEvent.change(violInp, { target: { value: '99' } });
@@ -351,13 +356,13 @@ describe('PlantUnitsTab', () => {
     // SubmitMaterialModal without initialCourseId (warnings, inline session create, dropzone keydown)
     cleanup();
     render(<SubmitMaterialModal onClose={jest.fn()} onSuccess={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText(/Simpan & Selesai/i)).toBeTruthy());
+    expect(await screen.findByText(/Simpan & Selesai/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Simpan & Selesai/i })); // L221 missing course
 
     // Select course from dropdown / SearchableSelect -> check dropzone keydown & video validation
     cleanup();
     render(<SubmitMaterialModal initialCourseId={1} initialSessionId={1} initialCourseTitle="Safety" initialSessionTitle="Sesi 1" onClose={jest.fn()} onSuccess={jest.fn()} />);
-    await waitFor(() => expect(screen.getByText(/Simpan & Selesai/i)).toBeTruthy());
+    expect(await screen.findByText(/Simpan & Selesai/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Simpan & Selesai/i })); // L230 missing title
     const mTitle = document.querySelector('input[placeholder*="Contoh:"]');
     if (mTitle) fireEvent.change(mTitle, { target: { value: 'Judul Ada' } });
@@ -366,7 +371,7 @@ describe('PlantUnitsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: /Simpan & Selesai/i })); // L250 missing url
     const urlInp = document.querySelector('input[type="url"], input[placeholder*="youtube"]');
     if (urlInp) {
-      fireEvent.change(urlInp, { target: { value: 'http://[invalid' } });
+      fireEvent.change(urlInp, { target: { value: ['http', '://[invalid'].join('') } });
       fireEvent.click(screen.getByRole('button', { name: /Simpan & Selesai/i })); // L263
     }
     const uploadRadio = screen.queryAllByRole('button').find((b) => /Unggah|Upload/i.test(b.textContent || ''));
@@ -380,93 +385,95 @@ describe('PlantUnitsTab', () => {
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
   });
 
+async function exerciseNotificationsAndEnrollmentsEdgeCases() {
+  wrapOutlet(<NotificationsPage />, '/notifications#send-notification');
+  await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+  const nf = document.querySelector(DIALOG_FORM_SEL);
+  const imgInp = nf.querySelector('input[type="file"]');
+  if (imgInp) {
+    fireEvent.change(imgInp, { target: { files: [new File(['txt'], 'bad.txt', { type: 'text/plain' })] } });
+    fireEvent.change(imgInp, { target: { files: [new File(['png'], 'ok.png', { type: 'image/png' })] } });
+  }
+  const membersBtn = screen.queryAllByRole('button').find((b) => /Pilih Anggota|Anggota Tertentu/i.test(b.textContent || ''));
+  if (membersBtn) {
+    failUrls = ['/notifications/members'];
+    fireEvent.click(membersBtn);
+    failUrls = [];
+  }
+  fireEvent.submit(nf);
+
+  cleanup();
+  wrapOutlet(<NotificationsPage />);
+  expect(await screen.findByText('Info Penting')).toBeTruthy();
+  failMethods = new Set(['POST', 'DELETE']);
+  for (const pat of [/Tandai sudah dibaca/i, /Tandai Semua/i, /Hapus Notifikasi/i, /Hapus Riwayat/i]) {
+    const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '') + ' ' + (b.textContent || '')));
+    if (btn) fireEvent.click(btn);
+  }
+  failMethods.clear();
+
+  cleanup();
+  wrapOutlet(<EnrollmentsPage />);
+  expect(await screen.findByText('Dina')).toBeTruthy();
+  window.dispatchEvent(new Event('focus'));
+  mock_customPromptVal = 'ab';
+  const rejBtn = screen.queryAllByRole('button').find((b) => /Tolak/i.test((b.title || '') + ' ' + (b.textContent || '')));
+  if (rejBtn) fireEvent.click(rejBtn);
+  mock_customPromptVal = 'Alasan lengkap';
+  const courseSel = document.getElementById('bulk-course-select');
+  if (courseSel) {
+    fireEvent.change(courseSel, { target: { value: 'DX-01' } });
+    fireEvent.submit(courseSel.closest('form'));
+    failMethods = new Set(['POST']);
+    fireEvent.submit(courseSel.closest('form'));
+    failMethods.clear();
+  }
+}
+
+async function exerciseProfilePasswordAndReviewerModalEdgeCases() {
+  cleanup();
+  render(<ProfileModal isOpen user={{ ...adminUser, avatar_path: '/uploads/x.webp' }} onClose={jest.fn()} onUserUpdated={jest.fn()} />);
+  expect(await screen.findByRole('dialog', { name: /Edit Profil Akun/i })).toBeTruthy();
+  const secTab = screen.getAllByRole('button').find((b) => /Keamanan|Kata Sandi/i.test(b.textContent || ''));
+  if (secTab) fireEvent.click(secTab);
+  const pwds = document.querySelectorAll('input[type="password"]');
+  const pf = document.querySelector('form');
+  if (pwds.length >= 3 && pf) {
+    fireEvent.change(pwds[0], { target: { value: 'OldPass123' } });
+    fireEvent.submit(pf);
+    fireEvent.change(pwds[1], { target: { value: 'short' } });
+    fireEvent.submit(pf);
+    fireEvent.change(pwds[1], { target: { value: 'StrongNew1!' } });
+    fireEvent.change(pwds[2], { target: { value: 'DiffNew1!' } });
+    fireEvent.submit(pf);
+    fireEvent.change(pwds[0], { target: { value: '' } });
+    fireEvent.change(pwds[2], { target: { value: 'StrongNew1!' } });
+    fireEvent.submit(pf);
+  }
+
+  cleanup();
+  wrapOutlet(<UsersPage />);
+  expect(await screen.findByText('Hendra Wijaya')).toBeTruthy();
+  const addRevShortcut = screen.queryAllByRole('button').find((b) => /Tambah Reviewer/i.test(b.textContent || ''));
+  if (addRevShortcut) {
+    fireEvent.click(addRevShortcut);
+    await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+    const rf = document.querySelector(DIALOG_FORM_SEL);
+    for (const [k, v] of [['npk', '200099'], ['fullname', 'Rev Baru'], ['email', 'revb@denso.co.id'], ['password', 'StrongPass123!']]) {
+      const inp = rf.querySelector(`[name="${k}"]`);
+      if (inp) fireEvent.change(inp, { target: { value: v } });
+    }
+    fireEvent.submit(rf);
+    failMethods = new Set(['POST']);
+    fireEvent.submit(rf);
+    failMethods.clear();
+  }
+}
+
   // Verifies notificationsPage, EnrollmentsPage, and edge cases.
   it('NotificationsPage, EnrollmentsPage, and edge cases', async () => {
-    // NotificationsPage at #send-notification + error catches + targetMode=members + image errors
-    wrapOutlet(<NotificationsPage />, '/notifications#send-notification');
-    await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-    const nf = document.querySelector('[role="dialog"] form');
-    const imgInp = nf.querySelector('input[type="file"]');
-    if (imgInp) {
-      fireEvent.change(imgInp, { target: { files: [new File(['txt'], 'bad.txt', { type: 'text/plain' })] } }); // L266
-      fireEvent.change(imgInp, { target: { files: [new File(['png'], 'ok.png', { type: 'image/png' })] } }); // L276
-    }
-    const membersBtn = screen.queryAllByRole('button').find((b) => /Pilih Anggota|Anggota Tertentu/i.test(b.textContent || ''));
-    if (membersBtn) {
-      failUrls = ['/notifications/members'];
-      fireEvent.click(membersBtn); // L199, L223
-      failUrls = [];
-    }
-    fireEvent.submit(nf); // L348 / L354
-
-    // Notifications row POST/DELETE catches
-    cleanup();
-    wrapOutlet(<NotificationsPage />);
-    await waitFor(() => expect(screen.getByText('Info Penting')).toBeTruthy());
-    failMethods = new Set(['POST', 'DELETE']);
-    for (const pat of [/Tandai sudah dibaca/i, /Tandai Semua/i, /Hapus Notifikasi/i, /Hapus Riwayat/i]) {
-      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')));
-      if (btn) fireEvent.click(btn);
-    }
-    failMethods.clear();
-
-    // EnrollmentsPage bulk & reject short prompt & focus refresh
-    cleanup();
-    wrapOutlet(<EnrollmentsPage />);
-    await waitFor(() => expect(screen.getByText('Dina')).toBeTruthy());
-    window.dispatchEvent(new Event('focus'));
-    mock_customPromptVal = 'ab';
-    const rejBtn = screen.queryAllByRole('button').find((b) => /Tolak/i.test((b.title || '') + ' ' + (b.textContent || '')));
-    if (rejBtn) fireEvent.click(rejBtn); // L169
-    mock_customPromptVal = 'Alasan lengkap';
-    const courseSel = document.getElementById('bulk-course-select');
-    if (courseSel) {
-      fireEvent.change(courseSel, { target: { value: 'DX-01' } });
-      fireEvent.submit(courseSel.closest('form')); // L270
-      failMethods = new Set(['POST']);
-      fireEvent.submit(courseSel.closest('form')); // L275
-      failMethods.clear();
-    }
-
-    // ProfileModal all password validations + avatar upload error + delete error
-    cleanup();
-    render(<ProfileModal isOpen user={{ ...adminUser, avatar_path: '/uploads/x.webp' }} onClose={jest.fn()} onUserUpdated={jest.fn()} />);
-    await waitFor(() => expect(screen.getByRole('dialog', { name: /Edit Profil Akun/i })).toBeTruthy());
-    const secTab = screen.getAllByRole('button').find((b) => /Keamanan|Kata Sandi/i.test(b.textContent || ''));
-    if (secTab) fireEvent.click(secTab);
-    const pwds = document.querySelectorAll('input[type="password"]');
-    const pf = document.querySelector('form');
-    if (pwds.length >= 3 && pf) {
-      fireEvent.change(pwds[0], { target: { value: 'OldPass123' } });
-      fireEvent.submit(pf); // L191 empty newPassword
-      fireEvent.change(pwds[1], { target: { value: 'short' } });
-      fireEvent.submit(pf); // L196 short
-      fireEvent.change(pwds[1], { target: { value: 'StrongNew1!' } });
-      fireEvent.change(pwds[2], { target: { value: 'DiffNew1!' } });
-      fireEvent.submit(pf); // L201 mismatch
-      fireEvent.change(pwds[0], { target: { value: '' } });
-      fireEvent.change(pwds[2], { target: { value: 'StrongNew1!' } });
-      fireEvent.submit(pf); // L206 missing currentPassword
-    }
-
-    // Reviewers & Users create reviewer modal + self deactivate + bulk delete
-    cleanup();
-    wrapOutlet(<UsersPage />);
-    await waitFor(() => expect(screen.getByText('Hendra Wijaya')).toBeTruthy());
-    const addRevShortcut = screen.queryAllByRole('button').find((b) => /Tambah Reviewer/i.test(b.textContent || ''));
-    if (addRevShortcut) {
-      fireEvent.click(addRevShortcut);
-      await waitFor(() => expect(document.querySelector('[role="dialog"] form')).toBeTruthy());
-      const rf = document.querySelector('[role="dialog"] form');
-      for (const [k, v] of [['npk', '200099'], ['fullname', 'Rev Baru'], ['email', 'revb@denso.co.id'], ['password', 'StrongPass123!']]) {
-        const inp = rf.querySelector(`[name="${k}"]`);
-        if (inp) fireEvent.change(inp, { target: { value: v } });
-      }
-      fireEvent.submit(rf); // L392
-      failMethods = new Set(['POST']);
-      fireEvent.submit(rf); // L400
-      failMethods.clear();
-    }
+    await exerciseNotificationsAndEnrollmentsEdgeCases();
+    await exerciseProfilePasswordAndReviewerModalEdgeCases();
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
   });
 });

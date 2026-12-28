@@ -3,12 +3,13 @@
 declare(strict_types=1);
 
 // Global request hardening middleware: security headers, input guards, and rate limits.
-final class DX_LMS_M_Request_Middleware
+final class DxLmsMRequestMiddleware
 {
     private const WINDOW_SECONDS = 60;
     private const MAX_REQUESTS = 180;
     private const IP_WINDOW_SECONDS = 60;
     private const IP_MAX_REQUESTS = 300;
+    private const INVALID_REQUEST_TITLE = 'Permintaan Tidak Valid';
 
     // Runs all request checks before dispatching to a controller or API handler.
     public static function handle(): void
@@ -33,6 +34,30 @@ final class DX_LMS_M_Request_Middleware
         header('Cache-Control: no-store, private');
     }
 
+    // Collects normalized allowed request origins from APP_URL and SSO_FRONTEND_URL.
+    private static function resolveAllowedOrigins(): array
+    {
+        $baseUrls = array_filter([
+            rtrim((string) APP_URL, '/'),
+            rtrim((string) SSO_FRONTEND_URL, '/'),
+        ]);
+        $allowed = [];
+        foreach ($baseUrls as $baseUrl) {
+            $parts = parse_url($baseUrl);
+            if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+                continue;
+            }
+            $portSuffix = isset($parts['port']) ? ':' . $parts['port'] : '';
+            $allowed[] = $parts['scheme'] . '://' . $parts['host'] . $portSuffix;
+            if ($parts['host'] === '127.0.0.1') {
+                $allowed[] = $parts['scheme'] . '://localhost' . $portSuffix;
+            } elseif ($parts['host'] === 'localhost') {
+                $allowed[] = $parts['scheme'] . '://127.0.0.1' . $portSuffix;
+            }
+        }
+        return array_unique($allowed);
+    }
+
     // Rejects oversized payloads, disallowed origins, and suspicious query/post input.
     private static function validateRequestShape(): void
     {
@@ -42,40 +67,20 @@ final class DX_LMS_M_Request_Middleware
             renderStudentErrorPage(413, 'Request Terlalu Besar', 'Ukuran data yang dikirim melebihi batas 8 MB. Kurangi ukuran lalu coba lagi.');
         }
         $origin = trim((string) ($_SERVER['HTTP_ORIGIN'] ?? ''));
-        if ($origin !== '') {
-            $baseUrls = array_filter([
-                rtrim((string) APP_URL, '/'),
-                rtrim((string) SSO_FRONTEND_URL, '/'),
-            ]);
-            $allowed = [];
-            foreach ($baseUrls as $baseUrl) {
-                $parts = parse_url($baseUrl);
-                if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
-                    continue;
-                }
-                $originOnly = $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
-                $allowed[] = $originOnly;
-                if ($parts['host'] === '127.0.0.1') {
-                    $allowed[] = $parts['scheme'] . '://localhost' . (isset($parts['port']) ? ':' . $parts['port'] : '');
-                } elseif ($parts['host'] === 'localhost') {
-                    $allowed[] = $parts['scheme'] . '://127.0.0.1' . (isset($parts['port']) ? ':' . $parts['port'] : '');
-                }
-            }
-            if (!in_array($origin, array_unique($allowed), true)) {
-                renderStudentErrorPage(403, 'Akses Ditolak', 'Origin permintaan ini tidak berada dalam daftar yang diizinkan.');
-            }
+        if ($origin !== '' && !in_array($origin, self::resolveAllowedOrigins(), true)) {
+            renderStudentErrorPage(403, 'Akses Ditolak', 'Origin permintaan ini tidak berada dalam daftar yang diizinkan.');
         }
         if (self::containsControlByte($_GET) || self::containsControlByte($_POST)) {
-            renderStudentErrorPage(400, 'Permintaan Tidak Valid', 'Input request mengandung karakter yang tidak valid.');
+            renderStudentErrorPage(400, self::INVALID_REQUEST_TITLE, 'Input request mengandung karakter yang tidak valid.');
         }
         if (self::hasPathTraversal($_GET) || self::hasPathTraversal($_POST)) {
-            renderStudentErrorPage(400, 'Permintaan Tidak Valid', 'Request mencurigakan diblokir oleh sistem keamanan.');
+            renderStudentErrorPage(400, self::INVALID_REQUEST_TITLE, 'Request mencurigakan diblokir oleh sistem keamanan.');
         }
         if (self::hasScriptInjection($_GET)) {
-            renderStudentErrorPage(400, 'Permintaan Tidak Valid', 'Karakter berbahaya terdeteksi pada input request.');
+            renderStudentErrorPage(400, self::INVALID_REQUEST_TITLE, 'Karakter berbahaya terdeteksi pada input request.');
         }
         if (self::hasSqlInjection($_GET)) {
-            renderStudentErrorPage(400, 'Permintaan Tidak Valid', 'Pola query tidak diizinkan pada input request.');
+            renderStudentErrorPage(400, self::INVALID_REQUEST_TITLE, 'Pola query tidak diizinkan pada input request.');
         }
     }
 

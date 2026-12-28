@@ -59,14 +59,19 @@
     return typeof window.dlsShouldShowNotification === 'function' ? window.dlsShouldShowNotification(item) : true;
   }
 
+  function matchesActiveFilter(item, read) {
+    if (activeFilter === 'all') return true;
+    if (activeFilter === 'unread') return !read;
+    if (activeFilter === 'important') return item.priority === 'important';
+    return item.category === activeFilter;
+  }
+
   function filteredItems() {
     const term = (search?.value || '').trim().toLocaleLowerCase('id');
     const day = dateFilter?.value || '';
     return notifications.filter((item) => {
       if (!isAllowedByPrefs(item)) return false;
-      const read = isRead(item);
-      const categoryMatch = activeFilter === 'all'
-        || (activeFilter === 'unread' ? !read : activeFilter === 'important' ? item.priority === 'important' : item.category === activeFilter);
+      const categoryMatch = matchesActiveFilter(item, isRead(item));
       const haystack = `${item.title || ''} ${item.message || ''} ${item.sender_name || ''} ${item.category || ''}`.toLocaleLowerCase('id');
       const searchMatch = !term || haystack.includes(term);
       const created = new Date(item.created_at);
@@ -75,22 +80,64 @@
     });
   }
 
+  function renderEmptyState() {
+    const empty = make('div', 'rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center dark:border-slate-800 dark:bg-slate-900');
+    empty.append(make('p', 'font-semibold text-slate-900 dark:text-white', notifications.length ? 'Tidak ada hasil' : 'Belum ada notifikasi'));
+    empty.append(make('p', 'mt-1 text-sm text-slate-500 dark:text-slate-400', notifications.length ? 'Coba kata kunci atau kategori lain.' : 'Notifikasi baru akan muncul di sini.'));
+    list.append(empty);
+  }
+
+  function updateToggleAllButton(shown) {
+    if (!toggleAllBtn) return;
+    const shownKeys = shown.map(notifKey).filter(Boolean);
+    const allOpen = shownKeys.length > 0 && shownKeys.every((k) => expandedIds.has(k));
+    toggleAllBtn.disabled = shownKeys.length === 0;
+    const ico = toggleAllBtn.querySelector('.material-symbols-outlined');
+    const lbl = toggleAllBtn.querySelector('span:last-child');
+    if (ico) ico.textContent = allOpen ? 'unfold_less' : 'unfold_more';
+    if (lbl) lbl.textContent = allOpen ? 'Tutup Semua' : 'Buka Semua';
+  }
+
+  function updatePaginationControls(totalFiltered, pageSize, totalPages) {
+    if (!pagContainer) return;
+    if (totalFiltered > pageSize) {
+      pagContainer.classList.remove('hidden');
+      if (pageIndicator) pageIndicator.textContent = `Halaman ${currentPage} dari ${totalPages}`;
+      if (prevPageBtn) prevPageBtn.disabled = currentPage === 1;
+      if (nextPageBtn) nextPageBtn.disabled = currentPage === totalPages;
+    } else {
+      pagContainer.classList.add('hidden');
+    }
+  }
+
+  function updateSummaryLabels(resultCount, start, shownCount) {
+    const allowedNotifs = notifications.filter(isAllowedByPrefs);
+    const hiddenByPrefs = notifications.length - allowedNotifs.length;
+    const unread = allowedNotifs.filter((item) => !isRead(item)).length;
+    unreadLabels.forEach((el) => { el.textContent = String(unread); });
+    if (countLabel) {
+      const swipeHint = shownCount ? ' · Geser item ke kiri untuk menghapus' : '';
+      const baseText = resultCount
+        ? `Menampilkan ${start + 1}–${start + shownCount} dari ${resultCount} notifikasi${swipeHint}`
+        : `${notifications.length} notifikasi`;
+      countLabel.textContent = hiddenByPrefs > 0 ? `${baseText} · ${hiddenByPrefs} disembunyikan oleh Preferensi` : baseText;
+    }
+    if (markAll) markAll.disabled = busy || unread === 0;
+    if (clearAll) clearAll.disabled = busy || allowedNotifs.length === 0;
+  }
+
   function render() {
     const result = filteredItems();
     const pageSize = Number(pageSizeSelect?.value) || 15;
     const totalPages = Math.ceil(result.length / pageSize) || 1;
-    if (currentPage > totalPages) currentPage = totalPages;
-    if (currentPage < 1) currentPage = 1;
+    currentPage = Math.max(1, Math.min(currentPage, totalPages));
 
     const start = (currentPage - 1) * pageSize;
     const shown = result.slice(start, start + pageSize);
 
     list.replaceChildren();
     if (!shown.length) {
-      const empty = make('div', 'rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center dark:border-slate-800 dark:bg-slate-900');
-      empty.append(make('p', 'font-semibold text-slate-900 dark:text-white', notifications.length ? 'Tidak ada hasil' : 'Belum ada notifikasi'));
-      empty.append(make('p', 'mt-1 text-sm text-slate-500 dark:text-slate-400', notifications.length ? 'Coba kata kunci atau kategori lain.' : 'Notifikasi baru akan muncul di sini.'));
-      list.append(empty);
+      renderEmptyState();
     } else if (typeof viewHelpers.renderCard === 'function') {
       shown.forEach((item) => {
         const idKey = notifKey(item);
@@ -107,45 +154,13 @@
           onDelete: deleteNotification,
         }));
       });
+    } else {
+      // Skip card rendering when DlsNotifView helper is unavailable.
     }
 
-    if (countLabel) {
-      const swipeHint = shown.length ? ' · Geser item ke kiri untuk menghapus' : '';
-      countLabel.textContent = result.length
-        ? `Menampilkan ${start + 1}–${start + shown.length} dari ${result.length} notifikasi${swipeHint}`
-        : `${notifications.length} notifikasi`;
-    }
-
-    if (toggleAllBtn) {
-      const shownKeys = shown.map(notifKey).filter(Boolean);
-      const allOpen = shownKeys.length > 0 && shownKeys.every((k) => expandedIds.has(k));
-      toggleAllBtn.disabled = shownKeys.length === 0;
-      const ico = toggleAllBtn.querySelector('.material-symbols-outlined');
-      const lbl = toggleAllBtn.querySelector('span:last-child');
-      if (ico) ico.textContent = allOpen ? 'unfold_less' : 'unfold_more';
-      if (lbl) lbl.textContent = allOpen ? 'Tutup Semua' : 'Buka Semua';
-    }
-
-    if (pagContainer) {
-      if (result.length > pageSize) {
-        pagContainer.classList.remove('hidden');
-        if (pageIndicator) pageIndicator.textContent = `Halaman ${currentPage} dari ${totalPages}`;
-        if (prevPageBtn) prevPageBtn.disabled = currentPage === 1;
-        if (nextPageBtn) nextPageBtn.disabled = currentPage === totalPages;
-      } else {
-        pagContainer.classList.add('hidden');
-      }
-    }
-
-    const allowedNotifs = notifications.filter(isAllowedByPrefs);
-    const hiddenByPrefs = notifications.length - allowedNotifs.length;
-    const unread = allowedNotifs.filter((item) => !isRead(item)).length;
-    unreadLabels.forEach((el) => { el.textContent = String(unread); });
-    if (countLabel && hiddenByPrefs > 0) {
-      countLabel.textContent = `${countLabel.textContent} · ${hiddenByPrefs} disembunyikan oleh Preferensi`;
-    }
-    if (markAll) markAll.disabled = busy || unread === 0;
-    if (clearAll) clearAll.disabled = busy || allowedNotifs.length === 0;
+    updateToggleAllButton(shown);
+    updatePaginationControls(result.length, pageSize, totalPages);
+    updateSummaryLabels(result.length, start, shown.length);
   }
 
   toggleAllBtn?.addEventListener('click', () => {

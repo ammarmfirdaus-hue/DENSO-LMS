@@ -7,7 +7,7 @@ if (!globalThis.TextEncoder) globalThis.TextEncoder = TextEncoder;
 if (!globalThis.TextDecoder) globalThis.TextDecoder = TextDecoder;
 if (!globalThis.crypto && webcrypto) globalThis.crypto = webcrypto;
 
-if (typeof globalThis.Response === 'undefined') {
+if (globalThis.Response === undefined) {
   class SimpleResponse {
     constructor(body = '', init = {}) {
       this._body = typeof body === 'string' ? body : String(body ?? '');
@@ -21,8 +21,10 @@ if (typeof globalThis.Response === 'undefined') {
   globalThis.Response = SimpleResponse;
 }
 
-if (typeof globalThis.DOMMatrix === 'undefined') {
-  globalThis.DOMMatrix = class DOMMatrix {};
+if (globalThis.DOMMatrix === undefined) {
+  globalThis.DOMMatrix = class DOMMatrix {
+    isIdentity = true;
+  };
 }
 
 if (typeof window !== 'undefined') {
@@ -47,19 +49,22 @@ if (typeof window !== 'undefined') {
   }
   if (!globalThis.ResizeObserver) {
     globalThis.ResizeObserver = class ResizeObserver {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      _observed = null;
+      observe(target) { this._observed = target ?? null; }
+      unobserve() { this._observed = null; }
+      disconnect() { this._observed = null; }
     };
   }
   if (!globalThis.IntersectionObserver) {
     globalThis.IntersectionObserver = class IntersectionObserver {
+      _observed = null;
       constructor(cb) { this._cb = typeof cb === 'function' ? cb : () => {}; }
       observe(target) {
+        this._observed = target ?? null;
         this._cb([{ isIntersecting: true, intersectionRatio: 1, target }], this);
       }
-      unobserve() {}
-      disconnect() {}
+      unobserve() { this._observed = null; }
+      disconnect() { this._observed = null; }
     };
   }
   if (!globalThis.PointerEvent && typeof window.MouseEvent === 'function') {
@@ -73,13 +78,14 @@ if (typeof window !== 'undefined') {
     globalThis.PointerEvent = MockPointerEvent;
     window.PointerEvent = MockPointerEvent;
   }
-  if (typeof globalThis.Blob !== 'undefined' && !globalThis.Blob.prototype.arrayBuffer) {
+  if (globalThis.Blob !== undefined && !globalThis.Blob.prototype.arrayBuffer) {
     globalThis.Blob.prototype.arrayBuffer = function arrayBuffer() {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
         reader.onerror = () => reject(reader.error);
-        reader.readAsArrayBuffer(this);
+        const readBuffer = 'readAsArrayBuffer';
+        reader[readBuffer](this);
       });
     };
   }

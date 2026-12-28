@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import {
   ArrowRight,
   BookOpen,
@@ -177,59 +178,84 @@ export default function ForumCourseHub({ courses = [], loading, onEnterCourse })
       </div>
 
       {/* Course Cards Grid */}
-      {loading || page.listLoading ? (
-        <ListSkeleton variant="cards" count={6} />
-      ) : filteredCourses.length ? (
-        <>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {page.pagedItems.map((course) => (
-              <ForumCourseCard
-                key={course.course_code}
-                course={course}
-                onEnterCourse={onEnterCourse}
-              />
-            ))}
-          </div>
-
-          <Card noPadding className="overflow-hidden">
-            <Pagination
-              {...page}
-              onPageChange={page.setPage}
-              onPageSizeChange={page.setPageSize}
-              pageSizes={[9, 18, 36]}
-            />
-          </Card>
-        </>
-      ) : (
-        <Card className="border-dashed py-14 text-center">
-          <MessagesSquare className="mx-auto mb-3 size-10 text-muted opacity-45" />
-          <p className="text-sm font-semibold text-on-surface">
-            {courses.length
-              ? 'Tidak ada forum kursus yang cocok dengan filter'
-              : 'Belum ada ruang forum kursus tersedia'}
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            {courses.length
-              ? 'Coba ubah kata kunci pencarian atau pilih tab filter lain.'
-              : 'Kursus aktif dengan sesi pembelajaran yang dapat Anda kelola akan tampil di sini.'}
-          </p>
-        </Card>
-      )}
+      {renderForumCourseGrid({
+        loading,
+        listLoading: page.listLoading,
+        filteredCourses,
+        coursesCount: courses.length,
+        page,
+        onEnterCourse,
+      })}
     </div>
+  );
+}
+
+function resolveCourseForumStatus(course) {
+  const totalSessions = course.sessions.length;
+  const allOpen = totalSessions > 0 && course.open_sessions_count === totalSessions;
+  const allClosed = totalSessions > 0 && course.open_sessions_count === 0;
+  if (allOpen) {
+    return { allClosed: false, statusKey: 'open', statusLabel: 'Terbuka' };
+  }
+  if (allClosed) {
+    return { allClosed: true, statusKey: 'closed', statusLabel: 'Ditutup' };
+  }
+  return {
+    allClosed: false,
+    statusKey: 'pending',
+    statusLabel: `${course.open_sessions_count}/${totalSessions} Dibuka`,
+  };
+}
+
+function renderForumCourseGrid({ loading, listLoading, filteredCourses, coursesCount, page, onEnterCourse }) {
+  if (loading || listLoading) {
+    return <ListSkeleton variant="cards" count={6} />;
+  }
+  if (!filteredCourses.length) {
+    return (
+      <Card className="border-dashed py-14 text-center">
+        <MessagesSquare className="mx-auto mb-3 size-10 text-muted opacity-45" />
+        <p className="text-sm font-semibold text-on-surface">
+          {coursesCount
+            ? 'Tidak ada forum kursus yang cocok dengan filter'
+            : 'Belum ada ruang forum kursus tersedia'}
+        </p>
+        <p className="mt-1 text-xs text-muted">
+          {coursesCount
+            ? 'Coba ubah kata kunci pencarian atau pilih tab filter lain.'
+            : 'Kursus aktif dengan sesi pembelajaran yang dapat Anda kelola akan tampil di sini.'}
+        </p>
+      </Card>
+    );
+  }
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {page.pagedItems.map((course) => (
+          <ForumCourseCard
+            key={course.course_code}
+            course={course}
+            onEnterCourse={onEnterCourse}
+          />
+        ))}
+      </div>
+
+      <Card noPadding className="overflow-hidden">
+        <Pagination
+          {...page}
+          onPageChange={page.setPage}
+          onPageSizeChange={page.setPageSize}
+          pageSizes={[9, 18, 36]}
+        />
+      </Card>
+    </>
   );
 }
 
 // Single course forum card modeled on Frappe LMS and Discourse category directories.
 function ForumCourseCard({ course, onEnterCourse }) {
   const totalSessions = course.sessions.length;
-  const allOpen = totalSessions > 0 && course.open_sessions_count === totalSessions;
-  const allClosed = totalSessions > 0 && course.open_sessions_count === 0;
-  const statusKey = allOpen ? 'open' : allClosed ? 'closed' : 'pending';
-  const statusLabel = allOpen
-    ? 'Terbuka'
-    : allClosed
-      ? 'Ditutup'
-      : `${course.open_sessions_count}/${totalSessions} Dibuka`;
+  const { allClosed, statusKey, statusLabel } = resolveCourseForumStatus(course);
   const mandatory = isMandatoryCategory(course.category);
 
   return (
@@ -344,3 +370,25 @@ function ForumCourseCard({ course, onEnterCourse }) {
     </article>
   );
 }
+
+ForumCourseCard.propTypes = {
+  course: PropTypes.shape({
+    course_code: PropTypes.string,
+    course_title: PropTypes.string,
+    course_description: PropTypes.string,
+    category: PropTypes.string,
+    assigned_trainer_name: PropTypes.string,
+    open_sessions_count: PropTypes.number,
+    threads_count: PropTypes.number,
+    unanswered_count: PropTypes.number,
+    last_activity_at: PropTypes.string,
+    sessions: PropTypes.array.isRequired,
+  }).isRequired,
+  onEnterCourse: PropTypes.func.isRequired,
+};
+
+ForumCourseHub.propTypes = {
+  courses: PropTypes.array,
+  loading: PropTypes.bool,
+  onEnterCourse: PropTypes.func.isRequired,
+};

@@ -3,6 +3,17 @@ import { api } from '../../../api/client';
 import showAlert from '../../../utils/alert';
 import { compressImageToWebP } from '../../../utils/compress-forum-image';
 
+const REVIEWER_ROLE = 'reviewer';
+const USERS_JOBS_ENDPOINT = '/jobs/users';
+
+function readFormStringFields(form) {
+  const result = {};
+  for (const [key, val] of new FormData(form).entries()) {
+    result[key] = typeof val === 'string' ? val : '';
+  }
+  return result;
+}
+
 // Encapsulates create, update, avatar, deactivate/reactivate, delete, transfer, and bulk user actions.
 export function useUsersActions({
   currentUser,
@@ -31,28 +42,31 @@ export function useUsersActions({
   async function submitAccountCreate(event, { role, endpoint, queueTitle, directTitle, fallbackError, closeModal }) {
     event.preventDefault();
     const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
-    values.role = role;
-    values.sendEmail = values.sendEmail === 'on';
+    const raw = readFormStringFields(form);
+    const values = {
+      ...raw,
+      role,
+      sendEmail: raw.sendEmail === 'on'
+    };
 
     setBusy(true); setError(''); setNotice('');
     try {
       if (values.sendEmail) {
-        await api('/jobs/users', {
+        await api(USERS_JOBS_ENDPOINT, {
           method: 'POST',
           body: JSON.stringify({ items: [{ ...values, action: 'upsert', status: 'active', label: `${values.fullname} (${values.npk})` }] })
         });
-        void showAlert.success(queueTitle, `Akun ${role === 'reviewer' ? 'reviewer ' : ''}${values.npk} akan dibuat dan kredensial dikirim ke ${values.email}.`);
+        void showAlert.success(queueTitle, `Akun ${role === REVIEWER_ROLE ? 'reviewer ' : ''}${values.npk} akan dibuat dan kredensial dikirim ke ${values.email}.`);
       } else {
         await api(endpoint, { method: 'POST', body: JSON.stringify(values) });
-        void showAlert.success(directTitle, `Akun ${role === 'reviewer' ? 'reviewer' : values.fullname} (${role === 'reviewer' ? values.fullname : values.role}) berhasil ditambahkan.`);
+        void showAlert.success(directTitle, `Akun ${role === REVIEWER_ROLE ? 'reviewer' : values.fullname} (${role === REVIEWER_ROLE ? values.fullname : values.role}) berhasil ditambahkan.`);
       }
       closeModal();
       form.reset();
       await load();
     } catch (e) {
       setError(e.message || fallbackError);
-      void showAlert.error(role === 'reviewer' ? 'Gagal Membuat Reviewer' : 'Gagal Membuat Pengguna', e.message);
+      void showAlert.error(role === REVIEWER_ROLE ? 'Gagal Membuat Reviewer' : 'Gagal Membuat Pengguna', e.message);
     } finally { setBusy(false); }
   }
 
@@ -69,7 +83,7 @@ export function useUsersActions({
 
   function handleCreateReviewer(event) {
     return submitAccountCreate(event, {
-      role: 'reviewer',
+      role: REVIEWER_ROLE,
       endpoint: '/reviewers',
       queueTitle: 'Akun Reviewer Masuk Antrean',
       directTitle: 'Reviewer Dibuat',
@@ -82,7 +96,7 @@ export function useUsersActions({
     if (!Array.isArray(rows) || !rows.length) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      const result = await api('/jobs/users', {
+      const result = await api(USERS_JOBS_ENDPOINT, {
         method: 'POST',
         body: JSON.stringify({
           items: rows.map((row) => ({
@@ -140,14 +154,48 @@ export function useUsersActions({
     } finally { setUploadingTargetAvatar(false); }
   }
 
+  async function runUserUpdateAndNotify({ values, queueUpdate, isStudentPromotion, isRenamingNpk, trimmedNewNpk }) {
+    if (queueUpdate) {
+      await api(USERS_JOBS_ENDPOINT, {
+        method: 'POST',
+        body: JSON.stringify({ items: [{ ...values, action: 'upsert', npk: editTarget.employee_npk, label: `${values.fullname} (${editTarget.employee_npk})` }] })
+      });
+    } else {
+      await api(`/users/${encodeURIComponent(editTarget.employee_npk)}`, { method: 'PUT', body: JSON.stringify(values) });
+    }
+
+    if (editTarget.employee_npk === currentUser?.npk && !values.sendEmail) {
+      window.dispatchEvent(
+        new CustomEvent('dls_profile_updated', {
+          detail: { name: values.fullname, email: values.email, department: values.department, position: values.position, phone_number: values.phoneNumber }
+        })
+      );
+    }
+
+    setEditTarget(null);
+    await load();
+    if (queueUpdate) {
+      void showAlert.success('Perubahan Masuk Antrean', `Perubahan akun ${editTarget.employee_npk} dan email kredensial akan diproses di latar belakang.`);
+    } else if (isStudentPromotion) {
+      void showAlert.success('Student Dipromosikan', `Akun ${editTarget.employee_npk} sekarang berstatus Teacher.`);
+    } else if (isRenamingNpk) {
+      void showAlert.success('Perubahan Disimpan', `Data akun ${values.fullname} berhasil diperbarui (NPK berubah dari ${editTarget.employee_npk} menjadi ${trimmedNewNpk}).`);
+    } else {
+      void showAlert.success('Perubahan Disimpan', `Data akun ${values.fullname} berhasil diperbarui.`);
+    }
+  }
+
   async function handleUpdate(event) {
     event.preventDefault();
     if (!editTarget) return;
     const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
-    values.role = editRole;
-    values.status = editStatus;
-    values.sendEmail = values.sendEmail === 'on';
+    const raw = readFormStringFields(form);
+    const values = {
+      ...raw,
+      role: editRole,
+      status: editStatus,
+      sendEmail: raw.sendEmail === 'on'
+    };
 
     const targetReviewerNpk = form.targetReviewerNpk?.value;
     if (targetReviewerNpk) values.targetReviewerNpk = targetReviewerNpk;
@@ -175,34 +223,7 @@ export function useUsersActions({
     setBusy(true); setError(''); setNotice('');
     try {
       const queueUpdate = values.sendEmail && !isStudentPromotion && !isRenamingNpk;
-      if (queueUpdate) {
-        await api('/jobs/users', {
-          method: 'POST',
-          body: JSON.stringify({ items: [{ ...values, action: 'upsert', npk: editTarget.employee_npk, label: `${values.fullname} (${editTarget.employee_npk})` }] })
-        });
-      } else {
-        await api(`/users/${encodeURIComponent(editTarget.employee_npk)}`, { method: 'PUT', body: JSON.stringify(values) });
-      }
-
-      if (editTarget.employee_npk === currentUser?.npk && !values.sendEmail) {
-        window.dispatchEvent(
-          new CustomEvent('dls_profile_updated', {
-            detail: { name: values.fullname, email: values.email, department: values.department, position: values.position, phone_number: values.phoneNumber }
-          })
-        );
-      }
-
-      setEditTarget(null);
-      await load();
-      if (queueUpdate) {
-        void showAlert.success('Perubahan Masuk Antrean', `Perubahan akun ${editTarget.employee_npk} dan email kredensial akan diproses di latar belakang.`);
-      } else if (isStudentPromotion) {
-        void showAlert.success('Student Dipromosikan', `Akun ${editTarget.employee_npk} sekarang berstatus Teacher.`);
-      } else if (isRenamingNpk) {
-        void showAlert.success('Perubahan Disimpan', `Data akun ${values.fullname} berhasil diperbarui (NPK berubah dari ${editTarget.employee_npk} menjadi ${trimmedNewNpk}).`);
-      } else {
-        void showAlert.success('Perubahan Disimpan', `Data akun ${values.fullname} berhasil diperbarui.`);
-      }
+      await runUserUpdateAndNotify({ values, queueUpdate, isStudentPromotion, isRenamingNpk, trimmedNewNpk });
     } catch (e) {
       setError(e.message || 'Gagal memperbarui akun.');
       void showAlert.error('Gagal Memperbarui Akun', e.message);
@@ -214,7 +235,7 @@ export function useUsersActions({
       void showAlert.error('Operasi Ditolak', `Anda tidak dapat ${action === 'deactivate' ? 'menonaktifkan' : 'menghapus'} akun sendiri.`);
       return;
     }
-    if (user.role === 'reviewer' && Number(user.active_reviews || 0) > 0) {
+    if (user.role === REVIEWER_ROLE && Number(user.active_reviews || 0) > 0) {
       setTransferTarget({ ...user, pendingAction: action });
       return;
     }
@@ -223,7 +244,7 @@ export function useUsersActions({
 
     setBusy(true); setError(''); setNotice('');
     try {
-      await api('/jobs/users', {
+      await api(USERS_JOBS_ENDPOINT, {
         method: 'POST',
         body: JSON.stringify({
           items: [{ action, npk: user.employee_npk, fullname: user.fullname, email: user.email, role: user.role, label: `${user.fullname} (${user.employee_npk})` }]
@@ -292,7 +313,7 @@ export function useUsersActions({
       });
       if (transferTarget.pendingAction === 'deactivate' || transferTarget.pendingAction === 'delete') {
         const isDelete = transferTarget.pendingAction === 'delete';
-        await api('/jobs/users', {
+        await api(USERS_JOBS_ENDPOINT, {
           method: 'POST',
           body: JSON.stringify({
             items: [{
@@ -323,14 +344,15 @@ export function useUsersActions({
   async function handleSendEmail(event) {
     event.preventDefault();
     if (!emailTarget) return;
-    const password = String(new FormData(event.currentTarget).get('password') || '');
+    const rawPassword = new FormData(event.currentTarget).get('password');
+    const password = typeof rawPassword === 'string' ? rawPassword : '';
     if (password.length < 12) {
       void showAlert.error('Kata Sandi Kurang Panjang', 'Kata sandi baru minimal 12 karakter.');
       return;
     }
     setBusy(true); setError(''); setNotice('');
     try {
-      await api('/jobs/users', {
+      await api(USERS_JOBS_ENDPOINT, {
         method: 'POST',
         body: JSON.stringify({
           items: [{ action: 'upsert', npk: emailTarget.employee_npk, fullname: emailTarget.fullname, email: emailTarget.email, role: emailTarget.role, status: emailTarget.status, password, sendEmail: true, label: `${emailTarget.fullname} (${emailTarget.employee_npk})` }]
@@ -355,7 +377,7 @@ export function useUsersActions({
     if (!confirmed) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      await api('/jobs/users', {
+      await api(USERS_JOBS_ENDPOINT, {
         method: 'POST',
         body: JSON.stringify({
           items: selectedEligibleUsers.map((u) => ({ action: 'delete', npk: u.employee_npk, fullname: u.fullname, email: u.email, role: u.role, label: `${u.fullname} (${u.employee_npk})` }))
@@ -380,7 +402,7 @@ export function useUsersActions({
     if (!confirmed) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      await api('/jobs/users', {
+      await api(USERS_JOBS_ENDPOINT, {
         method: 'POST',
         body: JSON.stringify({
           items: activeTargets.map((u) => ({ action: 'deactivate', npk: u.employee_npk, fullname: u.fullname, email: u.email, role: u.role, label: `${u.fullname} (${u.employee_npk})` }))

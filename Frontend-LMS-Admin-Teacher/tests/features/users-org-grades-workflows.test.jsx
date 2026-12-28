@@ -3,6 +3,8 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup, waitFor, renderHook } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 
+const DINA_NAME = 'Dina Rahmawati';
+
 const adminUser = {
   npk: '100001',
   name: 'Hendra Wijaya',
@@ -63,7 +65,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   if (url.startsWith('/users')) {
     return {
       users: [
-        { employee_npk: '400001', fullname: 'Dina Rahmawati', email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter', avatar_path: '/uploads/d.webp' },
+        { employee_npk: '400001', fullname: DINA_NAME, email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter', avatar_path: '/uploads/d.webp' },
         { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 2, department: 'HRD', position: 'Reviewer' },
         { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0, department: 'QA', position: 'Lead' }
       ]
@@ -71,7 +73,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   }
   if (url.includes('/quiz-answers')) {
     return {
-      student: { npk: '400001', full_name: 'Dina Rahmawati' },
+      student: { npk: '400001', full_name: DINA_NAME },
       course: { course_code: 'DX-01', title: 'Safety LOTO' },
       attempts: [{
         attempt_id: 9,
@@ -102,7 +104,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     return {
       grades: [{
         student_npk: '400001',
-        student_name: 'Dina Rahmawati',
+        student_name: DINA_NAME,
         department: 'Produksi',
         position: 'Operator',
         course_code: 'DX-01',
@@ -194,7 +196,7 @@ describe('users-org-grades-workflows', () => {
   // covers isolated Users update, deactivate, and edge cases.
   it('covers isolated Users update, deactivate, and edge cases', async () => {
     renderWithUser(<UsersPage />);
-    await screen.findByText('Dina Rahmawati');
+    await screen.findByText(DINA_NAME);
 
     // 1. Deactivate Dina -> success (L636, L645)
     fireEvent.click(screen.getByRole('button', { name: /Nonaktifkan Dina Rahmawati/i }));
@@ -243,6 +245,7 @@ describe('users-org-grades-workflows', () => {
     render(<ProfileModal isOpen user={{ ...adminUser, avatar_path: '/uploads/d.webp' }} onClose={jest.fn()} onUserUpdated={jest.fn()} />);
     const avatarIn = document.querySelector('input[type="file"]');
     if (avatarIn) {
+      mockAlert.error.mockClear();
       fireEvent.change(avatarIn, { target: { files: [new File(['x'], 'bad.png', { type: 'image/png' })] } });
       await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
     }
@@ -269,7 +272,7 @@ describe('users-org-grades-workflows', () => {
     mock_blobOk = false;
     render(
       <StudentQuizAnswersModal
-        courseRow={{ student_npk: '400001', course_code: 'DX-01', student_name: 'Dina Rahmawati', course_title: 'Safety LOTO' }}
+        courseRow={{ student_npk: '400001', course_code: 'DX-01', student_name: DINA_NAME, course_title: 'Safety LOTO' }}
         onClose={jest.fn()}
         onScoreSaved={jest.fn()}
         canEdit

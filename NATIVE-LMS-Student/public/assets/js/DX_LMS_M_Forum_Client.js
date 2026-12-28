@@ -111,13 +111,17 @@
       if (view === 'category' && categoryCtrl) {
         const data = await request(`/forum/courses/${encodeURIComponent(courseCode)}/sessions/${encodeURIComponent(sessionCode)}`);
         categoryCtrl.renderCategory(data);
-      } else if (view === 'thread' && threadCtrl) {
+        return;
+      }
+      if (view === 'thread' && threadCtrl) {
         const session = await request(sessionPath);
         forumOpen = session.isOpen;
         updateStatusBadges();
         const data = await request(`/forum/threads/${encodeURIComponent(threadId)}`);
         threadCtrl.renderThreadView(data, { preserveComposer });
-      } else if (view === 'new') {
+        return;
+      }
+      if (view === 'new') {
         const session = await request(sessionPath);
         forumOpen = session.isOpen;
         const form = root.querySelector('[data-forum-new-form]');
@@ -125,6 +129,8 @@
           form.querySelectorAll('input,textarea,button').forEach((control) => { control.disabled = true; });
           showMessage('Forum sesi ini sedang ditutup. Anda masih dapat membaca diskusi.', 'error');
         }
+      } else {
+        // Other forum views handle rendering elsewhere.
       }
     } catch (error) {
       showMessage(error.message);

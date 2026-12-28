@@ -1,4 +1,5 @@
 import { describe, expect, jest, test } from '@jest/globals';
+import PropTypes from 'prop-types';
 import { render, act } from '@testing-library/react';
 import { useQueueRefresh } from '../../src/utils/useQueueRefresh';
 import { exportUsersExcel } from '../../src/features/users/users-page/utils';
@@ -16,6 +17,11 @@ function QueueProbe({ onRefresh, itemDebounceMs = 150 }) {
   useQueueRefresh(onRefresh, { includeItemSettled: true, itemDebounceMs });
   return <div>probe</div>;
 }
+
+QueueProbe.propTypes = {
+  onRefresh: PropTypes.func.isRequired,
+  itemDebounceMs: PropTypes.number,
+};
 
 describe('queue refresh hook & selective Excel exporters', () => {
   test('useQueueRefresh debounces rapid item settlements and flushes immediately on dls_job_settled', () => {

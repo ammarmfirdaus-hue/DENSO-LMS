@@ -10,7 +10,8 @@ const {
   bulkStudentReleaseSchema,
   syncReleasedPostTestEnrollment,
   notifyStudentGradePublished,
-  guardReleaseAttemptRows
+  guardReleaseAttemptRows,
+  resolveAuthorizedGradeContext
 } = require('./helpers');
 
 // Loads active courses owned by or visible to the authenticated staff member.
@@ -24,22 +25,148 @@ async function loadAccessibleCourseMap(user) {
   return new Map(accessRes.recordset.map((c) => [c.course_code, c]));
 }
 
+function validateReleaseInputs(body) {
+  const parsed = releaseSchema.safeParse(body);
+  if (!parsed.success) {
+    return { error: { status: 400, code: 'INVALID_INPUT', message: 'Pilih course dan target student yang valid.' } };
+  }
+  const { courseScope, courseCode, courseCodes, mode, studentNpks, attemptId, forceResend } = parsed.data;
+  const requestedCodes = Array.from(new Set([...(courseCode ? [courseCode] : []), ...(Array.isArray(courseCodes) ? courseCodes : [])]));
+  if (courseScope !== 'all_courses' && requestedCodes.length === 0) {
+    return { error: { status: 400, code: 'INVALID_INPUT', message: 'Pilih minimal satu course atau pilih mode Semua Course.' } };
+  }
+  const cleanStudentNpks = Array.from(new Set((Array.isArray(studentNpks) ? studentNpks : []).map((s) => String(s).trim()).filter(Boolean)));
+  if (mode === 'selected' && cleanStudentNpks.length === 0 && !attemptId) {
+    return { error: { status: 400, code: 'INVALID_INPUT', message: 'Pilih minimal satu student untuk publikasi nilai.' } };
+  }
+  return { courseScope, requestedCodes, mode, cleanStudentNpks, attemptId, forceResend };
+}
+
+function buildReleaseFilterSql({ attemptId, mode, cleanStudentNpks, targetCourseCodes }) {
+  const params = [...targetCourseCodes];
+  let filterSql = ' AND COALESCE(e.progress, 0) >= 100';
+  if (attemptId) {
+    filterSql += ' AND a.attempt_id = ?';
+    params.push(attemptId);
+  } else if (mode === 'selected' && cleanStudentNpks.length > 0) {
+    const ph = cleanStudentNpks.map(() => '?').join(',');
+    filterSql += ` AND s.npk IN (${ph})`;
+    params.push(...cleanStudentNpks);
+  }
+  filterSql += ` AND (
+    SELECT COUNT(DISTINCT q2.quiz_id) FROM course_quizzes q2
+    WHERE q2.course_id = q.course_id AND q2.status <> 'inactive'
+      AND EXISTS (SELECT 1 FROM course_quiz_questions qq2 WHERE qq2.quiz_id = q2.quiz_id)
+  ) > 0 AND (
+    SELECT COUNT(DISTINCT a2.quiz_id) FROM course_quiz_attempts a2
+    JOIN course_quizzes q3 ON q3.quiz_id = a2.quiz_id
+    WHERE a2.student_id = a.student_id AND q3.course_id = q.course_id AND q3.status <> 'inactive'
+      AND EXISTS (SELECT 1 FROM course_quiz_questions qq3 WHERE qq3.quiz_id = q3.quiz_id)
+  ) >= (
+    SELECT COUNT(DISTINCT q4.quiz_id) FROM course_quizzes q4
+    WHERE q4.course_id = q.course_id AND q4.status <> 'inactive'
+      AND EXISTS (SELECT 1 FROM course_quiz_questions qq4 WHERE qq4.quiz_id = q4.quiz_id)
+  )`;
+  return { filterSql, params };
+}
+
+async function computeManualMapAndCheckWeights(studentPool, rows) {
+  const matchedCourseCodes = Array.from(new Set(rows.map((r) => r.course_code)));
+  const matchedCoursePh = matchedCourseCodes.map(() => '?').join(',');
+  const [quizWeightChecks] = await studentPool.execute(`
+    SELECT q.quiz_id, c.course_code, q.title AS quiz_title,
+      COUNT(qq.question_id) AS q_count, COALESCE(SUM(qq.points), 0) AS total_points
+    FROM course_quizzes q
+    JOIN courses c ON c.course_id = q.course_id
+    LEFT JOIN course_quiz_questions qq ON qq.quiz_id = q.quiz_id
+    WHERE c.course_code IN (${matchedCoursePh}) AND q.status <> 'inactive'
+    GROUP BY q.quiz_id, c.course_code, q.title HAVING q_count > 0
+  `, matchedCourseCodes);
+  const invalidWeightList = quizWeightChecks.filter((q) => Math.abs(Number(q.total_points || 0) - 100) > 0.01);
+  if (invalidWeightList.length > 0) {
+    const sample = invalidWeightList.slice(0, 3).map((q) => `${q.course_code} — ${q.quiz_title} (${Number(q.total_points || 0)} poin)`).join('; ');
+    return {
+      weightError: { code: 'INVALID_QUIZ_TOTAL_POINTS', message: `Publikasi dibatalkan: total bobot soal evaluasi harus tepat 100 poin (${sample}).` }
+    };
+  }
+  const matchedQuizIds = Array.from(new Set(rows.map((r) => r.quiz_id)));
+  const quizIdPh = matchedQuizIds.map(() => '?').join(',');
+  const [manualQList] = await studentPool.execute(
+    `SELECT quiz_id, question_id FROM course_quiz_questions WHERE quiz_id IN (${quizIdPh}) AND question_type <> 'pg'`,
+    matchedQuizIds
+  );
+  const manualByQuiz = new Map();
+  for (const mq of manualQList) {
+    if (!manualByQuiz.has(mq.quiz_id)) manualByQuiz.set(mq.quiz_id, []);
+    manualByQuiz.get(mq.quiz_id).push(String(mq.question_id));
+  }
+  return { manualByQuiz };
+}
+
+async function syncAndNotifyStudentCourses({ studentPool, byKey, courseTitleResolver, actor, feedbackOverride }) {
+  await Promise.all(Array.from(byKey.values(), async (stuAttempts) => {
+    const npk = stuAttempts[0].student_npk;
+    const cCode = stuAttempts[0].course_code;
+    const cTitle = courseTitleResolver(cCode);
+    const postTest = stuAttempts.find((a) => a.quiz_type === 'post_test' || Number(a.session_id || 0) === 0);
+    if (postTest) {
+      await syncReleasedPostTestEnrollment({
+        studentPool,
+        npk,
+        courseCode: cCode,
+        studentId: postTest.student_id,
+        courseId: postTest.course_id,
+        score: postTest.score,
+        passingScore: postTest.passing_score,
+        feedback: feedbackOverride || postTest.grader_feedback,
+        actorNpk: actor.sub
+      });
+    }
+    await notifyStudentGradePublished({
+      studentPool,
+      studentNpk: npk,
+      courseTitle: cTitle,
+      courseCode: cCode,
+      fallbackSummary: stuAttempts,
+      actor
+    }).catch((err) => console.error('Grade release notification failed:', err.message));
+  }));
+}
+
+function buildUpdateQuestionScores(inputData, qRows) {
+  let finalScore = Number(inputData.score ?? 0);
+  if (!inputData.questionResults || Object.keys(inputData.questionResults).length === 0) {
+    return {
+      finalScore,
+      qScoresJson: inputData.questionScores ? JSON.stringify({ ...inputData.questionScores }) : null,
+      computedCorrectCount: null
+    };
+  }
+  const qScoresMap = {};
+  let computedSum = 0;
+  let correctCnt = 0;
+  for (const qRow of qRows) {
+    const qKey = String(qRow.question_id);
+    if (Object.hasOwn(inputData.questionResults, qKey)) {
+      const ok = Boolean(inputData.questionResults[qKey]);
+      const pts = ok ? Number(qRow.points ?? 0) : 0;
+      qScoresMap[qKey] = Number(pts.toFixed(2));
+      computedSum += pts;
+      if (ok) correctCnt += 1;
+    }
+  }
+  finalScore = Math.min(100, Number(computedSum.toFixed(2)));
+  return { finalScore, qScoresJson: JSON.stringify(qScoresMap), computedCorrectCount: correctCnt };
+}
+
 // Registers evaluation grading and score release endpoints.
 function registerGradeReleaseRoutes(router) {
   router.post('/release', requirePermission('grades.edit'), trustedWriteOrigin, async (req, res, next) => {
-    const parsed = releaseSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Pilih course dan target student yang valid.' } });
+    const validated = validateReleaseInputs(req.body);
+    if (validated.error) {
+      return res.status(validated.error.status).json({ error: { code: validated.error.code, message: validated.error.message } });
     }
-    const { courseScope, courseCode, courseCodes, mode, studentNpks, attemptId, forceResend } = parsed.data;
-    const requestedCodes = Array.from(new Set([...(courseCode ? [courseCode] : []), ...(Array.isArray(courseCodes) ? courseCodes : [])]));
-    if (courseScope !== 'all_courses' && requestedCodes.length === 0) {
-      return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Pilih minimal satu course atau pilih mode Semua Course.' } });
-    }
-    const cleanStudentNpks = Array.from(new Set((Array.isArray(studentNpks) ? studentNpks : []).map((s) => String(s).trim()).filter(Boolean)));
-    if (mode === 'selected' && cleanStudentNpks.length === 0 && !attemptId) {
-      return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Pilih minimal satu student untuk publikasi nilai.' } });
-    }
+    const { courseScope, requestedCodes, mode, cleanStudentNpks, attemptId, forceResend } = validated;
 
     try {
       const accessibleMap = await loadAccessibleCourseMap(req.user);
@@ -66,30 +193,7 @@ function registerGradeReleaseRoutes(router) {
       const targetCourseCodes = targetCourses.map((c) => c.course_code);
       const courseTitleMap = new Map(targetCourses.map((c) => [c.course_code, c.title || c.course_code]));
       const coursePlaceholders = targetCourseCodes.map(() => '?').join(',');
-      const params = [...targetCourseCodes];
-      let filterSql = ' AND COALESCE(e.progress, 0) >= 100';
-      if (attemptId) {
-        filterSql += ' AND a.attempt_id = ?';
-        params.push(attemptId);
-      } else if (mode === 'selected' && cleanStudentNpks.length > 0) {
-        const ph = cleanStudentNpks.map(() => '?').join(',');
-        filterSql += ` AND s.npk IN (${ph})`;
-        params.push(...cleanStudentNpks);
-      }
-      filterSql += ` AND (
-        SELECT COUNT(DISTINCT q2.quiz_id) FROM course_quizzes q2
-        WHERE q2.course_id = q.course_id AND q2.status <> 'inactive'
-          AND EXISTS (SELECT 1 FROM course_quiz_questions qq2 WHERE qq2.quiz_id = q2.quiz_id)
-      ) > 0 AND (
-        SELECT COUNT(DISTINCT a2.quiz_id) FROM course_quiz_attempts a2
-        JOIN course_quizzes q3 ON q3.quiz_id = a2.quiz_id
-        WHERE a2.student_id = a.student_id AND q3.course_id = q.course_id AND q3.status <> 'inactive'
-          AND EXISTS (SELECT 1 FROM course_quiz_questions qq3 WHERE qq3.quiz_id = q3.quiz_id)
-      ) >= (
-        SELECT COUNT(DISTINCT q4.quiz_id) FROM course_quizzes q4
-        WHERE q4.course_id = q.course_id AND q4.status <> 'inactive'
-          AND EXISTS (SELECT 1 FROM course_quiz_questions qq4 WHERE qq4.quiz_id = q4.quiz_id)
-      )`;
+      const { filterSql, params } = buildReleaseFilterSql({ attemptId, mode, cleanStudentNpks, targetCourseCodes });
 
       const [rows] = await studentPool.execute(`
         SELECT a.attempt_id, a.quiz_id, a.student_id, a.score, a.grader_feedback, a.question_scores,
@@ -113,39 +217,11 @@ function registerGradeReleaseRoutes(router) {
         });
       }
 
-      const matchedCourseCodes = Array.from(new Set(rows.map((r) => r.course_code)));
-      const matchedCoursePh = matchedCourseCodes.map(() => '?').join(',');
-      const [quizWeightChecks] = await studentPool.execute(`
-        SELECT q.quiz_id, c.course_code, q.title AS quiz_title,
-          COUNT(qq.question_id) AS q_count, COALESCE(SUM(qq.points), 0) AS total_points
-        FROM course_quizzes q
-        JOIN courses c ON c.course_id = q.course_id
-        LEFT JOIN course_quiz_questions qq ON qq.quiz_id = q.quiz_id
-        WHERE c.course_code IN (${matchedCoursePh}) AND q.status <> 'inactive'
-        GROUP BY q.quiz_id, c.course_code, q.title HAVING q_count > 0
-      `, matchedCourseCodes);
-      const invalidWeightList = quizWeightChecks.filter((q) => Math.abs(Number(q.total_points || 0) - 100) > 0.01);
-      if (invalidWeightList.length > 0) {
-        const sample = invalidWeightList.slice(0, 3).map((q) => `${q.course_code} — ${q.quiz_title} (${Number(q.total_points || 0)} poin)`).join('; ');
-        return res.status(422).json({
-          error: { code: 'INVALID_QUIZ_TOTAL_POINTS', message: `Publikasi dibatalkan: total bobot soal evaluasi harus tepat 100 poin (${sample}).` }
-        });
-      }
-
-      const matchedQuizIds = Array.from(new Set(rows.map((r) => r.quiz_id)));
-      const quizIdPh = matchedQuizIds.map(() => '?').join(',');
-      const [manualQList] = await studentPool.execute(
-        `SELECT quiz_id, question_id FROM course_quiz_questions WHERE quiz_id IN (${quizIdPh}) AND question_type <> 'pg'`,
-        matchedQuizIds
-      );
-      const manualByQuiz = new Map();
-      for (const mq of manualQList) {
-        if (!manualByQuiz.has(mq.quiz_id)) manualByQuiz.set(mq.quiz_id, []);
-        manualByQuiz.get(mq.quiz_id).push(String(mq.question_id));
-      }
+      const checkRes = await computeManualMapAndCheckWeights(studentPool, rows);
+      if (checkRes.weightError) return res.status(422).json({ error: checkRes.weightError });
       if (!guardReleaseAttemptRows(res, {
         rows,
-        manualByQuiz,
+        manualByQuiz: checkRes.manualByQuiz,
         forceResend,
         includeStudentName: true,
         alreadyReleasedMessage: 'Seluruh nilai evaluasi pada course dan student terpilih sudah dipublikasikan sebelumnya.'
@@ -170,33 +246,12 @@ function registerGradeReleaseRoutes(router) {
         byStudentCourse.get(key).push(r);
       }
 
-      for (const stuAttempts of byStudentCourse.values()) {
-        const npk = stuAttempts[0].student_npk;
-        const cCode = stuAttempts[0].course_code;
-        const cTitle = courseTitleMap.get(cCode) || cCode;
-        const postTest = stuAttempts.find((a) => a.quiz_type === 'post_test' || Number(a.session_id || 0) === 0);
-        if (postTest) {
-          await syncReleasedPostTestEnrollment({
-            studentPool,
-            npk,
-            courseCode: cCode,
-            studentId: postTest.student_id,
-            courseId: postTest.course_id,
-            score: postTest.score,
-            passingScore: postTest.passing_score,
-            feedback: postTest.grader_feedback,
-            actorNpk: req.user.sub
-          });
-        }
-        await notifyStudentGradePublished({
-          studentPool,
-          studentNpk: npk,
-          courseTitle: cTitle,
-          courseCode: cCode,
-          fallbackSummary: stuAttempts,
-          actor: req.user
-        }).catch((err) => console.error('Grade release notification failed:', err.message));
-      }
+      await syncAndNotifyStudentCourses({
+        studentPool,
+        byKey: byStudentCourse,
+        courseTitleResolver: (cCode) => courseTitleMap.get(cCode) || cCode,
+        actor: req.user
+      });
 
       res.json({
         released: true,
@@ -215,21 +270,10 @@ function registerGradeReleaseRoutes(router) {
       return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Nilai harus antara 0 dan 100.' } });
     }
     try {
-      const access = await db.pool.request()
-        .input('npk', db.sql.VarChar(50), identity.data.npk)
-        .input('courseCode', db.sql.VarChar(30), identity.data.courseCode)
-        .input('isAdmin', db.sql.Bit, req.user.role !== 'teacher')
-        .input('teacher', db.sql.VarChar(50), req.user.sub)
-        .query(`SELECT TOP 1 c.course_id, c.course_code, c.title FROM dbo.courses c
-          WHERE c.course_code=@courseCode AND (@isAdmin=1 OR c.created_by=@teacher OR c.assigned_trainer_npk=@teacher)`);
-      if (!access.recordset.length) {
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
-      }
-      const courseTitle = access.recordset[0].title || identity.data.courseCode;
-      const studentPool = studentAuth.getStudentManagementPool();
-      if (!studentPool) {
-        return res.status(503).json({ error: { code: 'STUDENT_DB_UNAVAILABLE', message: 'Database student belum tersedia.' } });
-      }
+      const ctx = await resolveAuthorizedGradeContext({ params: req.params, user: req.user }, res);
+      if (!ctx) return;
+      const { courseAccessRow, studentPool } = ctx;
+      const courseTitle = courseAccessRow.title || identity.data.courseCode;
 
       const [attRows] = await studentPool.execute(`
         SELECT a.attempt_id, a.quiz_id, a.student_id, COALESCE(a.score_released, 0) AS score_released,
@@ -247,30 +291,11 @@ function registerGradeReleaseRoutes(router) {
 
       const att = attRows[0];
       const shouldRelease = Boolean(input.data.releaseScore);
-      let finalScore = Number(input.data.score ?? 0);
-      let qScoresMap = input.data.questionScores ? { ...input.data.questionScores } : null;
-      let computedCorrectCount = null;
+      const qRows = (input.data.questionResults && Object.keys(input.data.questionResults).length > 0)
+        ? (await studentPool.execute('SELECT question_id, points FROM course_quiz_questions WHERE quiz_id = ?', [att.quiz_id]))[0]
+        : [];
+      const { finalScore, qScoresJson, computedCorrectCount } = buildUpdateQuestionScores(input.data, qRows);
 
-      if (input.data.questionResults && Object.keys(input.data.questionResults).length > 0) {
-        const [qRows] = await studentPool.execute('SELECT question_id, points FROM course_quiz_questions WHERE quiz_id = ?', [att.quiz_id]);
-        qScoresMap = {};
-        let computedSum = 0;
-        let correctCnt = 0;
-        for (const qRow of qRows) {
-          const qKey = String(qRow.question_id);
-          if (Object.prototype.hasOwnProperty.call(input.data.questionResults, qKey)) {
-            const ok = Boolean(input.data.questionResults[qKey]);
-            const pts = ok ? Number(qRow.points ?? 0) : 0;
-            qScoresMap[qKey] = Number(pts.toFixed(2));
-            computedSum += pts;
-            if (ok) correctCnt += 1;
-          }
-        }
-        finalScore = Math.min(100, Number(computedSum.toFixed(2)));
-        computedCorrectCount = correctCnt;
-      }
-
-      const qScoresJson = qScoresMap ? JSON.stringify(qScoresMap) : null;
       await studentPool.execute(
         shouldRelease
           ? `UPDATE course_quiz_attempts SET score=?, correct_count=COALESCE(?, correct_count), question_scores=COALESCE(?, question_scores), grader_feedback=?,
@@ -361,31 +386,11 @@ function registerGradeReleaseRoutes(router) {
         return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sebagian ujian tidak ditemukan atau di luar akses Anda.' } });
       }
 
-      const quizIds = Array.from(new Set(rows.map((r) => r.quiz_id)));
-      const qPh = quizIds.map(() => '?').join(',');
-      const [qRows] = await studentPool.execute(`SELECT quiz_id, question_id, question_type, points FROM course_quiz_questions WHERE quiz_id IN (${qPh})`, quizIds);
-
-      const pointsByQuiz = new Map();
-      const manualByQuiz = new Map();
-      for (const q of qRows) {
-        pointsByQuiz.set(q.quiz_id, (pointsByQuiz.get(q.quiz_id) || 0) + Number(q.points ?? 0));
-        if ((q.question_type || 'pg') !== 'pg') {
-          if (!manualByQuiz.has(q.quiz_id)) manualByQuiz.set(q.quiz_id, []);
-          manualByQuiz.get(q.quiz_id).push(String(q.question_id));
-        }
-      }
-
-      const invalidWeight = rows.filter((r) => Math.abs((pointsByQuiz.get(r.quiz_id) || 0) - 100) > 0.01);
-      if (invalidWeight.length > 0) {
-        const sample = invalidWeight.slice(0, 3).map((r) => `${r.course_code} — ${r.quiz_title} (${pointsByQuiz.get(r.quiz_id) || 0} poin)`).join('; ');
-        return res.status(422).json({
-          error: { code: 'INVALID_QUIZ_TOTAL_POINTS', message: `Publikasi dibatalkan: total bobot soal evaluasi harus tepat 100 poin (${sample}).` }
-        });
-      }
-
+      const checkRes = await computeManualMapAndCheckWeights(studentPool, rows);
+      if (checkRes.weightError) return res.status(422).json({ error: checkRes.weightError });
       if (!guardReleaseAttemptRows(res, {
         rows,
-        manualByQuiz,
+        manualByQuiz: checkRes.manualByQuiz,
         forceResend,
         includeStudentName: false,
         alreadyReleasedMessage: 'Semua ujian yang dicentang sudah berstatus Dipublikasikan sebelumnya.'
@@ -403,31 +408,13 @@ function registerGradeReleaseRoutes(router) {
         byCourse.get(r.course_code).push(r);
       }
 
-      for (const [cCode, cAttempts] of byCourse.entries()) {
-        const cTitle = accessibleMap.get(cCode)?.title || cCode;
-        const postTest = cAttempts.find((a) => a.quiz_type === 'post_test' || Number(a.session_id || 0) === 0);
-        if (postTest) {
-          await syncReleasedPostTestEnrollment({
-            studentPool,
-            npk: idParsed.data.npk,
-            courseCode: cCode,
-            studentId: postTest.student_id,
-            courseId: postTest.course_id,
-            score: postTest.score,
-            passingScore: postTest.passing_score,
-            feedback: feedback || postTest.grader_feedback,
-            actorNpk: req.user.sub
-          });
-        }
-        await notifyStudentGradePublished({
-          studentPool,
-          studentNpk: idParsed.data.npk,
-          courseTitle: cTitle,
-          courseCode: cCode,
-          fallbackSummary: cAttempts,
-          actor: req.user
-        }).catch((err) => console.error('Grade release notification failed:', err.message));
-      }
+      await syncAndNotifyStudentCourses({
+        studentPool,
+        byKey: byCourse,
+        courseTitleResolver: (cCode) => accessibleMap.get(cCode)?.title || cCode,
+        actor: req.user,
+        feedbackOverride: feedback
+      });
 
       res.json({ released: true, releasedAttempts: rows.length, releasedCourses: byCourse.size });
     } catch (error) { next(error); }

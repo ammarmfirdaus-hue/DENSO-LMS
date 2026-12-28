@@ -60,10 +60,20 @@ function loadMigrations() {
 }
 
 function sqlServerBatches(source) {
-  return source
-    .split(/^\s*GO\s*(?:--.*)?$/im)
-    .map((part) => part.trim())
-    .filter(Boolean);
+  const batches = [];
+  let current = [];
+  for (const line of source.split(/\r?\n/)) {
+    if (/^[ \t]*GO[ \t]*(?:--[^\r\n]*)?$/i.test(line)) {
+      const chunk = current.join('\n').trim();
+      if (chunk) batches.push(chunk);
+      current = [];
+    } else {
+      current.push(line);
+    }
+  }
+  const tail = current.join('\n').trim();
+  if (tail) batches.push(tail);
+  return batches;
 }
 
 async function createPool() {

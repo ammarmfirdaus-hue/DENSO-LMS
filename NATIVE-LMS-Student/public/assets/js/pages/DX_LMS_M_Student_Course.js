@@ -8,11 +8,38 @@
     window.markNotificationsRead = function () {
         try {
             localStorage.setItem('hasUnreadNotifications', 'false');
-        } catch (_e) {}
+        } catch {
+            /* Storage unavailable in private mode */
+        }
         document.querySelectorAll('.notification-dot').forEach(function (dot) {
             dot.classList.add('hidden');
         });
     };
+
+    function applySortMode(cards, mode) {
+        function getPct(card) {
+            var text = card.textContent || '';
+            var idx = text.indexOf('%');
+            if (idx === -1) return 0;
+            var m = Number.parseInt(text.slice(Math.max(0, idx - 4), idx).trim(), 10);
+            return Number.isNaN(m) ? 0 : m;
+        }
+        if (mode === 'progress_desc') {
+            cards.sort(function (a, b) { return getPct(b) - getPct(a); });
+            return;
+        }
+        if (mode === 'progress_asc') {
+            cards.sort(function (a, b) { return getPct(a) - getPct(b); });
+            return;
+        }
+        if (mode === 'alpha') {
+            cards.sort(function (a, b) {
+                var ta = (a.querySelector('.course-title')?.textContent || '').trim();
+                var tb = (b.querySelector('.course-title')?.textContent || '').trim();
+                return ta.localeCompare(tb, 'id');
+            });
+        }
+    }
 
     function initViewAndSort() {
         try {
@@ -21,7 +48,9 @@
                     dot.classList.add('hidden');
                 });
             }
-        } catch (_e) {}
+        } catch {
+            /* Ignore unavailable localStorage */
+        }
 
         var container = document.getElementById('course-results');
         var gridBtn = document.getElementById('viewGridBtn');
@@ -41,39 +70,54 @@
                     ? 'inline-flex size-8 cursor-pointer items-center justify-center rounded-md bg-white dark:bg-[#1a1a1a] text-[#25292e] dark:text-[#ededed] transition'
                     : 'inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-[#666d75] dark:text-[#8f8f8f] transition';
             }
-            try { localStorage.setItem(VIEW_KEY, mode); } catch (_e) {}
+            try { localStorage.setItem(VIEW_KEY, mode); } catch { /* Ignore storage quota errors */ }
         }
 
         var savedView = 'grid';
-        try { savedView = localStorage.getItem(VIEW_KEY) || 'grid'; } catch (_e) {}
+        try { savedView = localStorage.getItem(VIEW_KEY) || 'grid'; } catch { /* Default to grid view */ }
         applyView(savedView);
         gridBtn?.addEventListener('click', function () { applyView('grid'); });
         listBtn?.addEventListener('click', function () { applyView('list'); });
 
         if (sortSel && container) {
             var origOrder = Array.from(container.querySelectorAll('.course-card'));
-            function getPct(card) {
-                var text = card.textContent || '';
-                var idx = text.indexOf('%');
-                if (idx === -1) return 0;
-                var m = Number.parseInt(text.slice(Math.max(0, idx - 4), idx).trim(), 10);
-                return Number.isNaN(m) ? 0 : m;
-            }
             sortSel.addEventListener('change', function () {
-                var mode = sortSel.value;
                 var cards = origOrder.slice();
-                if (mode === 'progress_desc') cards.sort(function (a, b) { return getPct(b) - getPct(a); });
-                else if (mode === 'progress_asc') cards.sort(function (a, b) { return getPct(a) - getPct(b); });
-                else if (mode === 'alpha') {
-                    cards.sort(function (a, b) {
-                        var ta = (a.querySelector('.course-title')?.textContent || '').trim();
-                        var tb = (b.querySelector('.course-title')?.textContent || '').trim();
-                        return ta.localeCompare(tb, 'id');
-                    });
-                }
+                applySortMode(cards, sortSel.value);
                 cards.forEach(function (c) { container.appendChild(c); });
             });
         }
+    }
+
+    function readCardFilters(card) {
+        try {
+            var parsedFilters = JSON.parse(card.dataset.filters || '[]');
+            return Array.isArray(parsedFilters) ? parsedFilters : [];
+        } catch {
+            /* Invalid card filter JSON */
+            return [];
+        }
+    }
+
+    function styleFilterChip(chip, isSelected) {
+        chip.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        chip.classList.toggle('is-active', isSelected);
+        if (isSelected) {
+            chip.classList.remove('bg-surface', 'text-on-surface-variant', 'border-outline-variant');
+            chip.classList.add('bg-primary', 'text-on-primary', 'border-primary', 'shadow-sm');
+        } else {
+            chip.classList.add('bg-surface', 'text-on-surface-variant', 'border-outline-variant');
+            chip.classList.remove('bg-primary', 'text-on-primary', 'border-primary', 'shadow-sm');
+        }
+    }
+
+    function createExtraFilterChip(filter, onChipClick) {
+        var chip = document.createElement('button');
+        chip.className = 'filter-chip px-4 py-1.5 rounded-full border border-outline-variant bg-surface text-on-surface-variant font-label-md whitespace-nowrap transition-all duration-200 active:scale-95';
+        chip.dataset.filter = filter;
+        chip.textContent = filter;
+        chip.addEventListener('click', function () { onChipClick(chip.dataset.filter); });
+        return chip;
     }
 
     function initFilteringAndPagination() {
@@ -104,33 +148,61 @@
         var semuaChip = chipContainer ? chipContainer.querySelector('[data-filter="Semua"]') : null;
         var currentPage = 1;
 
+        function toggleDynamicFilter(f) {
+            activeFilters = activeFilters.includes(f)
+                ? activeFilters.filter(function (item) { return item !== f; })
+                : [f];
+            sessionStorage.setItem('studentFilters', JSON.stringify(activeFilters));
+            updateUI();
+        }
+
         function syncChipsFromActiveFilters() {
             if (!chipContainer) return;
             activeFilters.forEach(function (filter) {
-                if (filter !== 'Semua') {
-                    var targetChip = Array.from(chips).find(function (chip) { return chip.dataset.filter === filter; });
-                    if (!targetChip) {
-                        targetChip = document.createElement('button');
-                        targetChip.className = 'filter-chip px-4 py-1.5 rounded-full border border-outline-variant bg-surface text-on-surface-variant font-label-md whitespace-nowrap transition-all duration-200 active:scale-95';
-                        targetChip.dataset.filter = filter;
-                        targetChip.textContent = filter;
-                        targetChip.addEventListener('click', function () {
-                            var f = targetChip.dataset.filter;
-                            activeFilters = activeFilters.includes(f)
-                                ? activeFilters.filter(function (item) { return item !== f; })
-                                : [f];
-                            sessionStorage.setItem('studentFilters', JSON.stringify(activeFilters));
-                            updateUI();
-                        });
-                    }
-                    if (semuaChip && semuaChip.nextSibling) {
-                        chipContainer.insertBefore(targetChip, semuaChip.nextSibling);
-                    } else {
-                        chipContainer.appendChild(targetChip);
-                    }
+                if (filter === 'Semua') return;
+                var targetChip = Array.from(chips).find(function (chip) { return chip.dataset.filter === filter; });
+                if (!targetChip) {
+                    targetChip = createExtraFilterChip(filter, toggleDynamicFilter);
+                }
+                if (semuaChip && semuaChip.nextSibling) {
+                    chipContainer.insertBefore(targetChip, semuaChip.nextSibling);
+                } else {
+                    chipContainer.appendChild(targetChip);
                 }
             });
             chips = document.querySelectorAll('.filter-chip');
+        }
+
+        function collectVisibleCards(query) {
+            var visibleCards = [];
+            document.querySelectorAll('.course-card').forEach(function (card) {
+                var showBySearch = !query || card.textContent.toLocaleLowerCase('id').includes(query);
+                var showByFilter = true;
+                if (chipContainer && activeFilters.length > 0) {
+                    var cardFilters = readCardFilters(card);
+                    showByFilter = activeFilters.some(function (f) { return cardFilters.includes(f); });
+                }
+                if (showBySearch && showByFilter) visibleCards.push(card);
+                card.style.display = 'none';
+            });
+            return visibleCards;
+        }
+
+        function updatePaginationControls(visibleCount, itemsPerPage, maxPage) {
+            var pagContainer = document.getElementById('paginationContainer');
+            var prevPageBtn = document.getElementById('prevPageBtn');
+            var nextPageBtn = document.getElementById('nextPageBtn');
+            if (visibleCount > itemsPerPage) {
+                pagContainer?.classList.remove('hidden');
+                var pageIndicator = document.getElementById('pageIndicator');
+                if (pageIndicator) pageIndicator.textContent = 'Halaman ' + currentPage + ' dari ' + maxPage;
+                if (prevPageBtn) prevPageBtn.disabled = currentPage === 1;
+                if (nextPageBtn) nextPageBtn.disabled = currentPage === maxPage;
+            } else {
+                pagContainer?.classList.add('hidden');
+                if (prevPageBtn) prevPageBtn.disabled = true;
+                if (nextPageBtn) nextPageBtn.disabled = true;
+            }
         }
 
         function updateUI() {
@@ -138,40 +210,14 @@
             chips.forEach(function (chip) {
                 var f = chip.dataset.filter;
                 var isSelected = f === 'Semua' ? activeFilters.length === 0 : activeFilters.includes(f);
-                chip.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-                chip.classList.toggle('is-active', isSelected);
-                if (isSelected) {
-                    chip.classList.remove('bg-surface', 'text-on-surface-variant', 'border-outline-variant');
-                    chip.classList.add('bg-primary', 'text-on-primary', 'border-primary', 'shadow-sm');
-                } else {
-                    chip.classList.add('bg-surface', 'text-on-surface-variant', 'border-outline-variant');
-                    chip.classList.remove('bg-primary', 'text-on-primary', 'border-primary', 'shadow-sm');
-                }
+                styleFilterChip(chip, isSelected);
             });
 
             var query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-            var visibleCards = [];
-
-            document.querySelectorAll('.course-card').forEach(function (card) {
-                var showBySearch = !query || card.textContent.toLocaleLowerCase('id').includes(query);
-                var showByFilter = true;
-                if (chipContainer && activeFilters.length > 0) {
-                    var cardFilters = [];
-                    try {
-                        var parsedFilters = JSON.parse(card.dataset.filters || '[]');
-                        cardFilters = Array.isArray(parsedFilters) ? parsedFilters : [];
-                    } catch (_) {
-                        cardFilters = [];
-                    }
-                    showByFilter = activeFilters.some(function (f) { return cardFilters.includes(f); });
-                }
-                if (showBySearch && showByFilter) visibleCards.push(card);
-                card.style.display = 'none';
-            });
+            var visibleCards = collectVisibleCards(query);
 
             var maxPage = Math.ceil(visibleCards.length / itemsPerPage);
-            if (currentPage > maxPage) currentPage = maxPage;
-            if (currentPage < 1) currentPage = 1;
+            currentPage = Math.max(1, Math.min(currentPage, maxPage || 1));
 
             var startIdx = (currentPage - 1) * itemsPerPage;
             visibleCards.slice(startIdx, startIdx + itemsPerPage).forEach(function (card) {
@@ -185,20 +231,7 @@
                 filterEmpty.style.display = showEmpty ? 'flex' : 'none';
             }
 
-            var pagContainer = document.getElementById('paginationContainer');
-            var prevPageBtn = document.getElementById('prevPageBtn');
-            var nextPageBtn = document.getElementById('nextPageBtn');
-            if (visibleCards.length > itemsPerPage) {
-                pagContainer?.classList.remove('hidden');
-                var pageIndicator = document.getElementById('pageIndicator');
-                if (pageIndicator) pageIndicator.textContent = 'Halaman ' + currentPage + ' dari ' + maxPage;
-                if (prevPageBtn) prevPageBtn.disabled = currentPage === 1;
-                if (nextPageBtn) nextPageBtn.disabled = currentPage === maxPage;
-            } else {
-                pagContainer?.classList.add('hidden');
-                if (prevPageBtn) prevPageBtn.disabled = true;
-                if (nextPageBtn) nextPageBtn.disabled = true;
-            }
+            updatePaginationControls(visibleCards.length, itemsPerPage, maxPage);
         }
 
         syncChipsFromActiveFilters();
@@ -297,6 +330,8 @@
                 window.DLS.success('Berhasil Mendaftar!', 'Course baru berhasil ditambahkan ke My Course Anda.');
             } else if (isError) {
                 window.DLS.error('Gagal Mendaftar', enrollReason || 'Course belum dapat didaftarkan. Silakan coba kembali.');
+            } else {
+                /* Guarded above by !isEnrolled && !isError && !isUnpublished */
             }
             params.delete('enrolled');
             params.delete('enroll_error');

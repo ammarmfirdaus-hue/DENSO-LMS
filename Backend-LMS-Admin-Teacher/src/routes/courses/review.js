@@ -17,6 +17,8 @@ const {
 } = require('./helpers');
 const { loadCourseOverview } = require('./overview');
 
+const COURSE_NOT_FOUND_MSG = 'Course tidak ditemukan.';
+
 // Registers course review workflow routes (overview, submit, send-to-reviewer, decision, revision, publish/unpublish).
 function registerReviewRoutes(router) {
   router.get('/:id/review-overview', requirePermission('materials.review', 'courses.view'), async (req, res, next) => {
@@ -27,7 +29,7 @@ function registerReviewRoutes(router) {
         return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak melihat ringkasan course lain.' } });
       }
       const overview = await loadCourseOverview(id.data, { includeSubmissions: false, user: req.user });
-      if (!overview) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!overview) return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
       if (req.user.role === 'reviewer') {
         const isDirectLinkCourse = isReviewSession(req) && Number(req.user.courseId) === Number(id.data);
         const isAssignedReviewer = String(overview.course.reviewer_npk || '') === String(req.user.sub || '');
@@ -51,12 +53,12 @@ function registerReviewRoutes(router) {
     const id = parseCourseRouteId(req.params.id);
     if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID course tidak valid.' } });
     try {
-      if (!(await courseAccess(id.data, req.user))) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!(await courseAccess(id.data, req.user))) return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
       const check = await pool.request().input('id', sql.BigInt, id.data)
         .query(`SELECT c.course_id,c.course_code,c.title,c.review_status
           FROM dbo.courses c WHERE c.course_id=@id AND c.status='active'`);
       const course = check.recordset[0];
-      if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
       const completeness = await validateCourseContentCompleteness(course.course_id, course.course_code);
       if (!completeness.ok) {
         return res.status(400).json({ error: { code: 'INCOMPLETE_COURSE_CONTENT', message: completeness.message, missing: completeness.missing } });
@@ -82,7 +84,7 @@ function registerReviewRoutes(router) {
   router.post('/:id/send-to-reviewer', requirePermission('materials.send_to_reviewer'), async (req, res, next) => {
     const id = parseCourseRouteId(req.params.id);
     const body = z.object({
-      reviewerEmail: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
+      reviewerEmail: z.string().trim().pipe(z.email().max(254)).transform(v => v.toLowerCase()),
       adminComment: z.string().trim().max(1000).optional().default('')
     }).safeParse(req.body);
     if (!id.success || !body.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Pilih reviewer aktif yang valid.' } });
@@ -92,7 +94,7 @@ function registerReviewRoutes(router) {
     const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
     try {
       if (!(await courseAccess(id.data, req.user))) {
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
       }
       const revRes = await pool.request().input('email', sql.NVarChar(254), body.data.reviewerEmail)
         .query(`SELECT TOP 1 employee_npk,fullname,email FROM dbo.employee_accounts WHERE LOWER(LTRIM(RTRIM(email)))=@email AND role='reviewer' AND status='active'`);
@@ -103,7 +105,7 @@ function registerReviewRoutes(router) {
         .query(`SELECT c.course_id,c.course_code,c.title
           FROM dbo.courses c WHERE c.course_id=@id AND c.status='active'`);
       const course = cRes.recordset[0];
-      if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
       const completeness = await validateCourseContentCompleteness(course.course_id, course.course_code);
       if (!completeness.ok) {
         return res.status(400).json({ error: { code: 'INCOMPLETE_COURSE_CONTENT', message: completeness.message, missing: completeness.missing } });
@@ -214,12 +216,12 @@ function registerReviewRoutes(router) {
     const id = parseCourseRouteId(req.params.id);
     if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID course tidak valid.' } });
     try {
-      if (!(await courseAccess(id.data, req.user))) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!(await courseAccess(id.data, req.user))) return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
       const cRes = await pool.request().input('id', sql.BigInt, id.data)
         .query(`SELECT c.course_id,c.course_code,c.enrollment_scope,c.review_status
           FROM dbo.courses c WHERE c.course_id=@id AND c.status='active'`);
       const course = cRes.recordset[0];
-      if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
       const completeness = await validateCourseContentCompleteness(course.course_id, course.course_code);
       if (!completeness.ok) {
         return res.status(400).json({ error: { code: 'INCOMPLETE_COURSE_CONTENT', message: completeness.message, missing: completeness.missing } });
@@ -253,7 +255,9 @@ function registerReviewRoutes(router) {
           );
           totalEnrolled = Number(cntRow?.cnt ?? totalEnrolled);
         }
-      } catch {}
+      } catch (cntErr) {
+        console.warn('Enrollment count check skipped:', cntErr?.message || cntErr);
+      }
 
       res.json({ published: true, review_status: 'published', synced, enrolled: enrolledResult.enrolled, totalEnrolled });
     } catch (error) { next(error); }
@@ -267,12 +271,12 @@ function registerReviewRoutes(router) {
     }
     try {
       if (!(await courseAccess(id.data, req.user))) {
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
       }
       const cRes = await pool.request().input('id', sql.BigInt, id.data)
         .query(`SELECT course_id, course_code, title, review_status FROM dbo.courses WHERE course_id=@id AND status='active'`);
       const course = cRes.recordset[0];
-      if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
       const reviewStatus = course.review_status || 'draft';
       const isInReviewerQueue = ['pending_review', 'pending_admin'].includes(reviewStatus);
       if (reviewStatus !== 'published' && !isInReviewerQueue) {
@@ -317,17 +321,15 @@ function registerReviewRoutes(router) {
         const notifTitle = `Course Sedang Diperbarui: ${String(course.title || course.course_code).slice(0, 140)}`;
         const notifMsg = `Course "${course.title}" (${course.course_code}) sedang ditarik sementara oleh Admin/Trainer untuk pembaruan materi/soal.${reasonText} Progres belajar Anda tetap tersimpan aman dan dapat dilanjutkan kembali setelah dipublikasikan ulang.`;
         const senderName = String(req.user.name || req.user.sub).slice(0, 150);
-        for (const npk of activeLearners.npks.slice(0, 500)) {
-          await pool.request()
-            .input('npk', sql.VarChar(50), npk)
-            .input('title', sql.NVarChar(180), notifTitle)
-            .input('message', sql.NVarChar(2000), notifMsg)
-            .input('senderNpk', sql.VarChar(50), req.user.sub)
-            .input('senderRole', sql.VarChar(20), req.user.role)
-            .input('senderName', sql.NVarChar(150), senderName)
-            .query(`INSERT INTO dbo.lms_notifications(audience_role, recipient_npk, title, message, category, priority, sender_npk, sender_role, sender_name, email_requested)
-                    VALUES('student', @npk, @title, @message, 'course', 'high', @senderNpk, @senderRole, @senderName, 0)`).catch(() => {});
-        }
+        await Promise.all(activeLearners.npks.slice(0, 500).map((npk) => pool.request()
+          .input('npk', sql.VarChar(50), npk)
+          .input('title', sql.NVarChar(180), notifTitle)
+          .input('message', sql.NVarChar(2000), notifMsg)
+          .input('senderNpk', sql.VarChar(50), req.user.sub)
+          .input('senderRole', sql.VarChar(20), req.user.role)
+          .input('senderName', sql.NVarChar(150), senderName)
+          .query(`INSERT INTO dbo.lms_notifications(audience_role, recipient_npk, title, message, category, priority, sender_npk, sender_role, sender_name, email_requested)
+                  VALUES('student', @npk, @title, @message, 'course', 'high', @senderNpk, @senderRole, @senderName, 0)`).catch(() => {})));
         publishNotificationEvent({
           roles: ['student'],
           type: 'course_unpublished',

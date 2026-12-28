@@ -41,6 +41,9 @@ test('ListFilterBar covers auto-collection from table and edge cases', () => {
   const { rerender } = render(
     <main>
       <table>
+        <thead>
+          <tr><th>Kursus</th><th>Kategori</th></tr>
+        </thead>
         <tbody>
           <tr><td>Safety LOTO Dasar</td><td>Wajib</td></tr>
           <tr><td>Ergonomi Kerja</td><td>Pilihan</td></tr>
@@ -62,6 +65,9 @@ test('ListFilterBar covers auto-collection from table and edge cases', () => {
   rerender(
     <main>
       <table>
+        <thead>
+          <tr><th>Kursus</th><th>Kategori</th></tr>
+        </thead>
         <tbody>
           <tr><td>Safety LOTO Dasar</td><td>Wajib</td></tr>
           <tr><td>Ergonomi Kerja</td><td>Pilihan</td></tr>

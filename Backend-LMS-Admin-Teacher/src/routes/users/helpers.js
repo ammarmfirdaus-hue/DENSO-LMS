@@ -3,14 +3,19 @@ const { sql, pool } = require('../../config/database');
 const { getStudentManagementPool } = require('../../services/student-auth');
 const { sendAccountCredentials } = require('../../services/account-mail');
 
+const trimPasswordInput = (v) => {
+  if (v === null || v === undefined) return '';
+  return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : v;
+};
+
 const userUpdateSchema = z.object({
   newNpk: z.string().trim().min(1).max(50).regex(/^[A-Za-z0-9._-]+$/).optional(),
   fullname: z.string().trim().min(2).max(150),
-  email: z.string().trim().email().max(254),
+  email: z.string().trim().pipe(z.email().max(254)),
   role: z.enum(['student', 'admin', 'teacher', 'reviewer']),
   status: z.enum(['active', 'inactive']),
   password: z.preprocess(
-    (v) => (v === null || v === undefined ? '' : String(v).trim()),
+    trimPasswordInput,
     z.union([z.literal(''), z.string().min(12).max(200)])
   ).optional().default(''),
   department: z.string().trim().max(100).optional(),
@@ -26,7 +31,7 @@ const userUpdateSchema = z.object({
 const userCreateSchema = z.object({
   npk: z.string().trim().min(1).max(50),
   fullname: z.string().trim().min(2).max(150),
-  email: z.string().trim().email().max(254),
+  email: z.string().trim().pipe(z.email().max(254)),
   password: z.string().min(12).max(200),
   role: z.enum(['student', 'admin', 'teacher', 'reviewer']),
   department: z.string().trim().max(100).optional().default(''),
@@ -77,13 +82,11 @@ async function cascadeStudentNpkInSqlServer(oldNpk, newNpk) {
     ['dbo.forum_replies', 'author_npk'],
     ['dbo.forum_likes', 'user_npk']
   ];
-  for (const [table, col] of updates) {
-    await pool.request()
-      .input('oldNpk', sql.VarChar(50), oldNpk)
-      .input('newNpk', sql.VarChar(50), newNpk)
-      .query(`IF OBJECT_ID(N'${table}', N'U') IS NOT NULL AND COL_LENGTH(N'${table}', N'${col}') IS NOT NULL
-              UPDATE ${table} SET ${col}=@newNpk WHERE ${col}=@oldNpk;`).catch(() => {});
-  }
+  await Promise.all(updates.map(([table, col]) => pool.request()
+    .input('oldNpk', sql.VarChar(50), oldNpk)
+    .input('newNpk', sql.VarChar(50), newNpk)
+    .query(`IF OBJECT_ID(N'${table}', N'U') IS NOT NULL AND COL_LENGTH(N'${table}', N'${col}') IS NOT NULL
+            UPDATE ${table} SET ${col}=@newNpk WHERE ${col}=@oldNpk;`).catch(() => {})));
 }
 
 // Renames an employee primary key by cloning under the new NPK, swapping email temporarily, and repointing references.
@@ -114,9 +117,10 @@ async function renameEmployeeAccountTx(tx, oldNpk, newNpk, nextValues) {
             OUTPUT INSERTED.employee_npk,INSERTED.fullname,INSERTED.email,INSERTED.role,INSERTED.status,INSERTED.department,INSERTED.position,INSERTED.phone_number,INSERTED.avatar_path
             VALUES(@newNpk,@name,@email,@hash,@role,@status,@dept,@pos,@phone,@avatar,@createdAt,SYSUTCDATETIME())`);
 
+  const COURSES_TABLE = 'dbo.courses';
   const childRefs = [
-    ['dbo.courses', 'created_by'], ['dbo.courses', 'updated_by'], ['dbo.courses', 'assigned_trainer_npk'],
-    ['dbo.courses', 'reviewer_npk'], ['dbo.courses', 'published_by'], ['dbo.activity_logs', 'employee_npk'],
+    [COURSES_TABLE, 'created_by'], [COURSES_TABLE, 'updated_by'], [COURSES_TABLE, 'assigned_trainer_npk'],
+    [COURSES_TABLE, 'reviewer_npk'], [COURSES_TABLE, 'published_by'], ['dbo.activity_logs', 'employee_npk'],
     ['dbo.student_progress_snapshots', 'graded_by'], ['dbo.material_submissions', 'submitted_by'],
     ['dbo.material_submissions', 'reviewer_npk'], ['dbo.material_review_links', 'reviewer_npk'],
     ['dbo.course_review_links', 'reviewer_npk'], ['dbo.lms_admin_jobs', 'created_by'],
@@ -125,13 +129,13 @@ async function renameEmployeeAccountTx(tx, oldNpk, newNpk, nextValues) {
     ['dbo.forum_threads', 'author_npk'], ['dbo.forum_replies', 'author_npk'],
     ['dbo.forum_likes', 'user_npk'], ['dbo.support_chat_messages', 'sender_npk']
   ];
-  for (const [table, col] of childRefs) {
-    await new sql.Request(tx)
-      .input('oldNpk', sql.VarChar(50), oldNpk)
-      .input('newNpk', sql.VarChar(50), newNpk)
-      .query(`IF OBJECT_ID(N'${table}', N'U') IS NOT NULL AND COL_LENGTH(N'${table}', N'${col}') IS NOT NULL
-              UPDATE ${table} SET ${col}=@newNpk WHERE ${col}=@oldNpk;`);
-  }
+  const childRefSql = childRefs
+    .map(([table, col]) => `IF OBJECT_ID(N'${table}', N'U') IS NOT NULL AND COL_LENGTH(N'${table}', N'${col}') IS NOT NULL UPDATE ${table} SET ${col}=@newNpk WHERE ${col}=@oldNpk;`)
+    .join('\n');
+  await new sql.Request(tx)
+    .input('oldNpk', sql.VarChar(50), oldNpk)
+    .input('newNpk', sql.VarChar(50), newNpk)
+    .query(childRefSql);
 
   await new sql.Request(tx).input('oldNpk', sql.VarChar(50), oldNpk)
     .query('DELETE FROM dbo.employee_accounts WHERE employee_npk=@oldNpk');

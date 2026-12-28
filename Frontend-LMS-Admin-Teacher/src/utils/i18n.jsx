@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import enDict from '../lang/en.json';
 import idDict from '../lang/id.json';
 import { applyDomTreeLocale, syncDocumentTitle } from './i18n/domTranslator';
@@ -17,13 +18,13 @@ function readInitialLocale() {
 
 // Laravel-style JSON i18n provider with instant zero-reload bidirectional ID <-> EN switching.
 export function I18nProvider({ children }) {
-  const [locale, setLocaleState] = useState(readInitialLocale);
+  const [locale, setLocale] = useState(readInitialLocale);
 
-  const setLocale = useCallback((nextLocale) => {
+  const updateLocale = useCallback((nextLocale) => {
     const normalized = nextLocale === 'en' ? 'en' : 'id';
     try { localStorage.setItem(STORAGE_KEY, normalized); } catch { /* ignore */ }
     document.documentElement.setAttribute('lang', normalized);
-    setLocaleState(normalized);
+    setLocale(normalized);
   }, []);
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export function I18nProvider({ children }) {
       if (event.key === STORAGE_KEY) {
         const next = event.newValue === 'en' ? 'en' : 'id';
         document.documentElement.setAttribute('lang', next);
-        setLocaleState(next);
+        setLocale(next);
       }
     };
     window.addEventListener('storage', onStorage);
@@ -74,7 +75,7 @@ export function I18nProvider({ children }) {
   const t = useCallback(
     (key, replace) => {
       const dict = DICTS[locale] || idDict;
-      let line = Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key;
+      let line = Object.hasOwn(dict, key) ? dict[key] : key;
       if (replace && typeof replace === 'object') {
         for (const [name, value] of Object.entries(replace)) {
           line = line.replaceAll(`:${name}`, String(value));
@@ -85,7 +86,7 @@ export function I18nProvider({ children }) {
     [locale]
   );
 
-  const value = useMemo(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+  const value = useMemo(() => ({ locale, setLocale: updateLocale, t }), [locale, updateLocale, t]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
@@ -102,6 +103,10 @@ function FlagId({ className = 'h-3.5 w-5' }) {
   );
 }
 
+FlagId.propTypes = {
+  className: PropTypes.string,
+};
+
 function FlagEn({ className = 'h-3.5 w-5' }) {
   return (
     <svg viewBox="0 0 24 16" aria-hidden="true" className={`${className} rounded-[2px] shadow-[0_0_0_1px_rgba(0,0,0,0.12)]`}>
@@ -114,11 +119,19 @@ function FlagEn({ className = 'h-3.5 w-5' }) {
   );
 }
 
+FlagEn.propTypes = {
+  className: PropTypes.string,
+};
+
+I18nProvider.propTypes = {
+  children: PropTypes.node,
+};
+
 // Compact flag-only switcher (crisp inline SVGs, works reliably across Linux/Windows/macOS).
 export function LangSwitcher({ className = '' }) {
   const { locale, setLocale } = useLang();
   return (
-    <div role="group" aria-label="Language" data-no-i18n="true" className={`inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-outline/60 bg-surface-low p-0.5 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] ${className}`}>
+    <fieldset aria-label="Language" data-no-i18n="true" className={`m-0 min-w-0 inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-outline/60 bg-surface-low p-0.5 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] ${className}`}>
       <button
         type="button"
         data-dls-action-ignore="true"
@@ -145,6 +158,10 @@ export function LangSwitcher({ className = '' }) {
       >
         <FlagEn />
       </button>
-    </div>
+    </fieldset>
   );
 }
+
+LangSwitcher.propTypes = {
+  className: PropTypes.string,
+};

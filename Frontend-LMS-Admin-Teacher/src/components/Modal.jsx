@@ -1,4 +1,5 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { registerModalLayer } from '../utils/modalStack';
@@ -51,28 +52,29 @@ export default function Modal({
   const resolvedSizeKey = String(size || maxWidth || 'lg').replace(/^max-w-/, '');
   const titleId = `modal-headline-${modalId}`;
 
-  const handleBackdropClick = (e) => {
-    if (closeOnBackdrop && e.target === e.currentTarget) {
-      onClose();
-    }
-  };
-
   const modalContent = (
     <div
       className="dls-modal-backdrop fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-8 md:p-10"
       style={{ zIndex }}
-      onClick={handleBackdropClick}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
     >
-      <div
+      {closeOnBackdrop && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Area luar dialog"
+          data-dls-action-ignore="true"
+          className="absolute inset-0 cursor-default border-0 bg-transparent"
+          onClick={onClose}
+        />
+      )}
+      <dialog
+        open
         ref={dialogRef}
-        role="presentation"
-        className={`dls-modal-panel my-0 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl rounded-b-none sm:max-h-[85dvh] sm:rounded-[14px] ${
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={`dls-modal-panel relative z-10 m-0 my-0 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl rounded-b-none border-0 p-0 text-inherit sm:max-h-[85dvh] sm:rounded-[14px] ${
           maxWidthClasses[resolvedSizeKey] || maxWidthClasses.lg
         } ${className}`}
-        onClick={(e) => e.stopPropagation()}
       >
         <div
           className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300/80 sm:hidden dark:bg-slate-700"
@@ -128,9 +130,24 @@ export default function Modal({
             {footer}
           </div>
         )}
-      </div>
+      </dialog>
     </div>
   );
 
   return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }
+
+Modal.propTypes = {
+  isOpen: PropTypes.bool,
+  onClose: PropTypes.func,
+  title: PropTypes.node,
+  subtitle: PropTypes.node,
+  eyebrow: PropTypes.node,
+  icon: PropTypes.node,
+  footer: PropTypes.node,
+  maxWidth: PropTypes.string,
+  size: PropTypes.string,
+  children: PropTypes.node,
+  closeOnBackdrop: PropTypes.bool,
+  className: PropTypes.string,
+};

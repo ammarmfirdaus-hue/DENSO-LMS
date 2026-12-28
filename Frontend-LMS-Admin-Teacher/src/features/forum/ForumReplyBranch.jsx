@@ -1,5 +1,7 @@
 // Renders the |__> branch connector around a forum reply row, mirroring the
 // session tree style used on the course detail page.
+import PropTypes from 'prop-types';
+
 export default function ForumReplyBranch({ hasNext = false, children }) {
   return (
     <div className="relative pl-8 sm:pl-10">
@@ -21,3 +23,8 @@ export default function ForumReplyBranch({ hasNext = false, children }) {
     </div>
   );
 }
+
+ForumReplyBranch.propTypes = {
+  hasNext: PropTypes.bool,
+  children: PropTypes.node,
+};

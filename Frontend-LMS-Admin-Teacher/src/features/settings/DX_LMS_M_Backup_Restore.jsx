@@ -50,8 +50,21 @@ export default function BackupRestorePage() {
   }, []);
 
   useEffect(() => {
-    loadRestoreHistory();
-  }, [loadRestoreHistory]);
+    let active = true;
+    api('/jobs')
+      .then((result) => {
+        if (!active) return;
+        const allJobs = Array.isArray(result.jobs) ? result.jobs : [];
+        setHistory(allJobs.filter((j) => j.job_type === 'backup_restore'));
+      })
+      .catch(() => {
+        /* Ignore transient errors while loading job history */
+      })
+      .finally(() => {
+        if (active) setLoadingHistory(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   // Poll the active restore job every 1.5s and refresh history once it reaches a terminal state.
   useEffect(() => {
@@ -92,7 +105,7 @@ export default function BackupRestorePage() {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      if (!parsed || parsed.format !== 'dls-lms-json-backup' || !parsed.datasets || typeof parsed.datasets !== 'object') {
+      if (parsed?.format !== 'dls-lms-json-backup' || !parsed.datasets || typeof parsed.datasets !== 'object') {
         setFileError('Format file tidak dikenali. Pastikan file berasal dari Backup Data DENSO LMS.');
         return;
       }

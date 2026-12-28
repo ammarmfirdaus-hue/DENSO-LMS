@@ -59,7 +59,7 @@ html.dark body.eb-body {
     padding: 8px 14px;
     border-radius: 10px;
     border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.08);
+    background: #2a2a2a;
     color: #ffffff !important;
     font-size: 13px;
     font-weight: 600;
@@ -126,29 +126,29 @@ html.dark body.eb-body {
     font-variant-numeric: tabular-nums;
 }
 .eb-pill-progress {
-    background: rgba(255, 255, 255, 0.12);
+    background: #333333;
     border: 1px solid rgba(255, 255, 255, 0.18);
     color: #ffffff;
 }
 .eb-pill-timer {
-    background: rgba(16, 185, 129, 0.18);
+    background: #17352c;
     border: 1px solid rgba(52, 211, 153, 0.45);
     color: #a7f3d0;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .eb-pill-timer.is-warning {
-    background: rgba(245, 158, 11, 0.22);
+    background: #3f2d14;
     border-color: rgba(251, 191, 36, 0.65);
     color: #fde68a;
 }
 .eb-pill-timer.is-urgent {
-    background: rgba(220, 38, 38, 0.28);
+    background: #4d1b1b;
     border-color: rgba(248, 113, 113, 0.65);
     color: #FECACA;
 }
 .eb-pill-strict {
     display: none;
-    background: rgba(220, 38, 38, 0.25);
+    background: #481a1a;
     border: 1px solid rgba(248, 113, 113, 0.55);
     color: #FECACA;
     font-size: 11px;
@@ -320,7 +320,7 @@ html.dark .eb-q-card {
     flex-shrink: 0;
 }
 html.dark .eb-q-num {
-    background: rgba(220, 38, 38, 0.2);
+    background: #3a181c;
     border-color: rgba(248, 113, 113, 0.4);
     color: #fca5a5;
 }
@@ -336,7 +336,7 @@ html.dark .eb-q-num {
 }
 .eb-q-type-pg { background: #eff6ff; color: #b9141b; border: 1px solid #FECACA; }
 .eb-q-type-essay { background: #faf5ff; color: #7e22ce; border: 1px solid #e9d5ff; }
-.eb-q-type-file { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+.eb-q-type-file { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
 .eb-q-text {
     margin: 0;
     font-size: 15.5px;
@@ -365,7 +365,7 @@ html.dark .eb-q-text { color: var(--se-ink); }
     border: 1.5px solid #cbd5e1;
     background: #f8fafc;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 .eb-opt-item:hover {
     border-color: #94a3b8;
@@ -440,5 +440,9 @@ html.dark .eb-textarea {
     background: var(--se-surface-subtle);
     border-color: var(--se-border-strong);
     color: var(--se-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+    .eb-dot-pulse,
+    .eb-q-card.is-active { animation: none; }
 }
 

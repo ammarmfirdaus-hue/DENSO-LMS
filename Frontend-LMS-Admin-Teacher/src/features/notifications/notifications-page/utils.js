@@ -31,7 +31,7 @@ export const CATEGORY_ICON = {
 
 // Splits notification text into paragraph and bullet-list blocks plus a plain-text preview snippet.
 export function parseNotificationMessage(rawText) {
-  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+  const lines = String(rawText || '').replaceAll('\r\n', '\n').split('\n');
   const blocks = [];
   let currentParagraph = [];
   let currentBullets = [];

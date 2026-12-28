@@ -2,6 +2,8 @@
 (() => {
   'use strict';
 
+  const ATTR_NO_I18N = 'data-no-i18n';
+
   function createThreadController(ctx) {
     const U = window.DlsForumUtils;
     let replySort = 'oldest';
@@ -22,7 +24,7 @@
       const metaCol = U.make('div', 'min-w-0');
       const nameRow = U.make('div', 'flex flex-wrap items-center gap-1.5');
       const authorSpan = U.make('span', 'text-sm font-bold text-slate-900 dark:text-white', author);
-      if (thread.author_name || thread.author_npk) authorSpan.setAttribute('data-no-i18n', 'true');
+      if (thread.author_name || thread.author_npk) authorSpan.setAttribute(ATTR_NO_I18N, 'true');
       nameRow.append(authorSpan, U.roleBadge(thread.author_role));
       metaCol.append(nameRow, U.make('time', 'mt-0.5 block text-[11.5px] text-slate-500 dark:text-slate-400', U.dateText(thread.created_at)));
       authorBox.append(metaCol);
@@ -37,10 +39,10 @@
       topRow.append(authorBox, threadStatePill);
       bodyWrap.append(topRow);
       const titleHeading = U.make('h1', 'mt-4 break-words text-lg font-bold leading-snug text-slate-900 sm:text-xl dark:text-white', thread.title || 'Diskusi');
-      if (thread.title) titleHeading.setAttribute('data-no-i18n', 'true');
+      if (thread.title) titleHeading.setAttribute(ATTR_NO_I18N, 'true');
       bodyWrap.append(titleHeading);
       const threadBodyP = U.make('p', 'mt-2.5 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-slate-700 dark:text-slate-300', thread.body || '');
-      threadBodyP.setAttribute('data-no-i18n', 'true');
+      threadBodyP.setAttribute(ATTR_NO_I18N, 'true');
       bodyWrap.append(threadBodyP);
 
       const attachment = U.renderAttachment(ctx.apiBase, thread.attachment_path, 'Gambar lampiran topik');
@@ -86,7 +88,7 @@
       const meta = U.make('div', 'min-w-0');
       const nameRow = U.make('div', 'flex flex-wrap items-center gap-1.5');
       const replyAuthorStrong = U.make('strong', 'text-[13.5px] font-bold text-slate-900 dark:text-white', author);
-      if (reply.author_name || reply.author_npk) replyAuthorStrong.setAttribute('data-no-i18n', 'true');
+      if (reply.author_name || reply.author_npk) replyAuthorStrong.setAttribute(ATTR_NO_I18N, 'true');
       nameRow.append(replyAuthorStrong, U.roleBadge(reply.author_role));
       if (isStaff) {
         const pick = U.make('span', 'inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300');
@@ -98,7 +100,7 @@
       top.append(left);
       card.append(top);
       const replyBodyP = U.make('p', 'mt-3 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-200', reply.body || '');
-      replyBodyP.setAttribute('data-no-i18n', 'true');
+      replyBodyP.setAttribute(ATTR_NO_I18N, 'true');
       card.append(replyBodyP);
 
       const attachment = U.renderAttachment(ctx.apiBase, reply.attachment_path, 'Lampiran balasan');
@@ -121,8 +123,8 @@
 
       const form = document.createElement('form');
       form.className = 'space-y-3';
-      form.setAttribute('data-forum-reply-form', 'true');
-      form.setAttribute('data-persist-form', 'true');
+      form.dataset.forumReplyForm = 'true';
+      form.dataset.persistForm = 'true';
 
       const textarea = document.createElement('textarea');
       textarea.name = 'body';
@@ -202,32 +204,12 @@
       return arr.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
     }
 
-    // Renders the thread hero card and sorted replies while reusing the mounted composer when possible.
-    function renderThreadView(data, { preserveComposer = true } = {}) {
-      cachedThreadPayload = data;
-      const area = ctx.root.querySelector('[data-thread-content]');
-      if (!area) throw new Error('Area isi diskusi tidak tersedia. Muat ulang halaman.');
-      if (!data.thread) throw new Error('Diskusi tidak ditemukan.');
-
-      const canReply = !ctx.readOnly && data.thread.status === 'visible' && ctx.isForumOpen();
-      const reuseMountedThread = Boolean(
-        preserveComposer && canReply && threadHosts && threadHosts.threadId === data.thread.thread_id &&
-        area.contains(threadHosts.repliesCard) && replyComposerRef &&
-        replyComposerRef.threadId === data.thread.thread_id && area.contains(replyComposerRef.element)
-      );
-
-      const focusComposer = () => {
-        if (!replyComposerRef) return;
-        replyComposerRef.element.scrollIntoView({ behavior: 'smooth', block: 'end' });
-        setTimeout(() => replyComposerRef?.textarea?.focus(), 200);
-      };
-
-      const heroCard = renderHeroThread(data.thread, data.replies.length, canReply ? focusComposer : null);
+    function buildRepliesHeader(replies) {
       const repliesHeader = U.make('div', 'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between');
       const titleWrap = U.make('div', 'flex items-center gap-2');
-      titleWrap.append(U.icon('forum', 'text-[20px] text-[#DC2626]'), U.make('h2', 'text-base font-bold text-slate-900 dark:text-white', `Balasan (${data.replies.length})`));
+      titleWrap.append(U.icon('forum', 'text-[20px] text-[#DC2626]'), U.make('h2', 'text-base font-bold text-slate-900 dark:text-white', `Balasan (${replies.length})`));
 
-      const hasInstructorReply = (data.replies || []).some((r) => r.author_role === 'teacher' || r.author_role === 'admin');
+      const hasInstructorReply = (replies || []).some((r) => r.author_role === 'teacher' || r.author_role === 'admin');
       const sortBar = U.make('div', 'inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-50 p-1 text-[11px] dark:border-slate-700 dark:bg-slate-800/60');
       sortBar.dataset.dlsActionIgnore = 'true';
       const sortOptions = [
@@ -256,14 +238,67 @@
         sortBar.append(btn);
       });
       repliesHeader.append(titleWrap, sortBar);
+      return repliesHeader;
+    }
 
-      const visibleReplies = sortedReplies(data.replies);
+    function buildRepliesList(replies) {
+      const visibleReplies = sortedReplies(replies);
       const replyList = U.make('div', 'mt-4 space-y-3 border-l-2 border-slate-200/80 pl-3.5 sm:pl-5 dark:border-slate-700/80');
       if (!visibleReplies.length) {
-        replyList.append(U.make('p', 'py-4 text-xs font-medium text-slate-500 dark:text-slate-400', replySort === 'instructor' ? 'Belum ada balasan dari Pengajar / Admin.' : 'Belum ada balasan. Jadilah yang pertama menanggapi!'));
+        const emptyText = replySort === 'instructor'
+          ? 'Belum ada balasan dari Pengajar / Admin.'
+          : 'Belum ada balasan. Jadilah yang pertama menanggapi!';
+        replyList.append(U.make('p', 'py-4 text-xs font-medium text-slate-500 dark:text-slate-400', emptyText));
       } else {
         visibleReplies.forEach((reply) => replyList.append(renderReplyCard(reply)));
       }
+      return replyList;
+    }
+
+    function attachComposerOrLockedNote(area, repliesCard, thread, canReply, preserveComposer, savedDraft, wasFocused) {
+      if (!canReply) {
+        replyComposerRef = null;
+        threadHosts = null;
+        const lockedNote = U.make('div', 'mt-5 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300');
+        lockedNote.append(U.icon('lock', 'text-[16px] text-slate-400'), U.make('span', '', 'Forum atau topik ini sedang ditutup untuk balasan baru.'));
+        repliesCard.append(lockedNote);
+        return null;
+      }
+      const composerSlot = U.make('div', 'dls-forum-sticky-composer mt-4');
+      const canReuseExisting = preserveComposer && replyComposerRef && replyComposerRef.threadId === thread.thread_id;
+      if (!canReuseExisting) {
+        replyComposerRef = makeReplyForm(thread);
+        if (savedDraft) replyComposerRef.setDraft(savedDraft);
+      }
+      composerSlot.append(replyComposerRef.element);
+      area.append(composerSlot);
+      if (wasFocused) setTimeout(() => replyComposerRef?.textarea?.focus(), 0);
+      return composerSlot;
+    }
+
+    // Renders the thread hero card and sorted replies while reusing the mounted composer when possible.
+    function renderThreadView(data, { preserveComposer = true } = {}) {
+      cachedThreadPayload = data;
+      const area = ctx.root.querySelector('[data-thread-content]');
+      if (!area) throw new Error('Area isi diskusi tidak tersedia. Muat ulang halaman.');
+      if (!data.thread) throw new Error('Diskusi tidak ditemukan.');
+
+      const canReply = !ctx.readOnly && data.thread.status === 'visible' && ctx.isForumOpen();
+      const reuseMountedThread = Boolean(
+        preserveComposer && canReply && threadHosts && threadHosts.threadId === data.thread.thread_id &&
+        area.contains(threadHosts.repliesCard) && replyComposerRef &&
+        replyComposerRef.threadId === data.thread.thread_id && area.contains(replyComposerRef.element)
+      );
+
+      const focusComposer = () => {
+        if (!replyComposerRef) return;
+        replyComposerRef.element.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        setTimeout(() => replyComposerRef?.textarea?.focus(), 200);
+      };
+
+      const heroCard = renderHeroThread(data.thread, data.replies.length, canReply ? focusComposer : null);
+      const repliesHeader = buildRepliesHeader(data.replies);
+      const replyList = buildRepliesList(data.replies);
 
       if (reuseMountedThread) {
         threadHosts.heroSlot.replaceChildren(heroCard);
@@ -272,7 +307,7 @@
       }
 
       const savedDraft = preserveComposer && replyComposerRef ? replyComposerRef.getDraft() : '';
-      const wasFocused = preserveComposer && replyComposerRef && document.activeElement === replyComposerRef.textarea;
+      const wasFocused = preserveComposer && document.activeElement === replyComposerRef?.textarea;
       area.replaceChildren();
       const heroSlot = U.make('div', '');
       heroSlot.append(heroCard);
@@ -281,26 +316,11 @@
       const repliesListSlot = U.make('div', '');
       repliesListSlot.append(repliesHeader, replyList);
       repliesCard.append(repliesListSlot);
-
-      const composerSlot = U.make('div', 'dls-forum-sticky-composer mt-4');
       area.append(heroSlot, repliesCard);
-      if (canReply) {
-        if (preserveComposer && replyComposerRef && replyComposerRef.threadId === data.thread.thread_id) {
-          composerSlot.append(replyComposerRef.element);
-        } else {
-          replyComposerRef = makeReplyForm(data.thread);
-          if (savedDraft) replyComposerRef.setDraft(savedDraft);
-          composerSlot.append(replyComposerRef.element);
-        }
-        area.append(composerSlot);
+
+      const composerSlot = attachComposerOrLockedNote(area, repliesCard, data.thread, canReply, preserveComposer, savedDraft, wasFocused);
+      if (composerSlot) {
         threadHosts = { threadId: data.thread.thread_id, heroSlot, repliesCard, repliesListSlot, composerSlot };
-        if (wasFocused) setTimeout(() => replyComposerRef?.textarea?.focus(), 0);
-      } else {
-        replyComposerRef = null;
-        threadHosts = null;
-        const lockedNote = U.make('div', 'mt-5 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300');
-        lockedNote.append(U.icon('lock', 'text-[16px] text-slate-400'), U.make('span', '', 'Forum atau topik ini sedang ditutup untuk balasan baru.'));
-        repliesCard.append(lockedNote);
       }
     }
 

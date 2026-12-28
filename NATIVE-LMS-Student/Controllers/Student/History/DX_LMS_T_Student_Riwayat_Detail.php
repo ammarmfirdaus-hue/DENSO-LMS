@@ -1,7 +1,7 @@
 <?php
 
 // Renders completion summary, scores, and feedback for a finished course.
-class DX_LMS_T_Student_Riwayat_Detail extends DX_LMS_M_Controller
+class DxLmsTStudentRiwayatDetail extends DxLmsMController
 {
     // Resolves the course ID from the query string and displays its history detail page.
     public function index()
@@ -15,7 +15,7 @@ class DX_LMS_T_Student_Riwayat_Detail extends DX_LMS_M_Controller
         if (!is_string($courseId) || $courseId === '') {
             redirectTo('?route=/student/riwayat');
         }
-        $course = DX_LMS_M_Student_Data::getCourseById($courseId);
+        $course = DxLmsMStudentData::getCourseById($courseId);
 
         // Redirect back if the course is unavailable for this student.
         if (!$course) {
@@ -25,7 +25,7 @@ class DX_LMS_T_Student_Riwayat_Detail extends DX_LMS_M_Controller
         $courseCode = (string) ($course['course_code'] ?? $course['id'] ?? '');
         $courseCertificates = studentFetchCertificates($courseCode);
 
-        $stats = DX_LMS_M_Student_Data::getStats();
+        $stats = DxLmsMStudentData::getStats();
 
         $data = [
             'course' => $course,

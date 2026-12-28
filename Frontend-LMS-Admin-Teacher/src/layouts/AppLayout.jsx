@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Bell, Calendar, GraduationCap, Menu } from 'lucide-react';
 import { API_BASE, api } from '../api/client';
 import Sidebar from '../components/Sidebar';
@@ -56,8 +57,33 @@ const ROUTE_TITLES = [
   ['/help', 'Pusat Panduan LMS'],
 ];
 
+function resolveAppPageTitle(pathname) {
+  if (pathname === '/courses/new' || pathname === '/courses/create') return 'Buat Course Baru';
+  if (pathname.startsWith('/courses/')) return 'Detail Course';
+  return ROUTE_TITLES.find(([prefix]) => prefix === pathname)?.[1] || 'Dashboard';
+}
+
+async function enterStudentMode() {
+  try {
+    const result = await api('/auth/student-mode', { method: 'POST', body: '{}' });
+    window.location.assign(result.redirectUrl);
+  } catch (error) {
+    void showAlert.error('Mode Belajar Tidak Dapat Dibuka', error.message);
+  }
+}
+
 // Main staff workspace layout: collapsible sidebar, frosted topbar, live SSE notifications/activity, and modals.
-export default function AppLayout({ user: initialUser, onLogout }) {
+export default function AppLayout({ user, onLogout }) {
+  const userScope = resolveNotifUserScope(user);
+  return <AppLayoutShell key={userScope} initialUser={user} onLogout={onLogout} userScope={userScope} />;
+}
+
+AppLayout.propTypes = {
+  user: PropTypes.object,
+  onLogout: PropTypes.func,
+};
+
+function AppLayoutShell({ initialUser, onLogout, userScope }) {
   const { pathname } = useLocation();
   const { locale } = useLang();
   useSubmenuAutoScroll();
@@ -65,22 +91,27 @@ export default function AppLayout({ user: initialUser, onLogout }) {
   const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
     try { return localStorage.getItem('dls_desktop_sidebar_collapsed') === 'true'; } catch { return false; }
   });
-  const [user, setUser] = useState(initialUser);
+  const [userRecord, setUserRecord] = useState({ base: initialUser, current: initialUser });
+  if (userRecord.base !== initialUser) {
+    setUserRecord({ base: initialUser, current: initialUser });
+  }
+  const user = userRecord.current;
   const [menuBadges, setMenuBadges] = useState({});
 
-  useEffect(() => { setUser(initialUser); }, [initialUser]);
+  const updateUserPatch = (patch) => {
+    if (!patch || typeof patch !== 'object') return;
+    setUserRecord((prev) => ({
+      base: prev.base,
+      current: prev.current ? { ...prev.current, ...patch } : prev.current,
+    }));
+  };
 
   useEffect(() => {
-    const handleProfileUpdated = (event) => {
-      const detail = event?.detail;
-      if (!detail || typeof detail !== 'object') return;
-      setUser((prev) => (prev ? { ...prev, ...detail } : prev));
-    };
+    const handleProfileUpdated = (event) => updateUserPatch(event?.detail);
     window.addEventListener('dls_profile_updated', handleProfileUpdated);
     return () => window.removeEventListener('dls_profile_updated', handleProfileUpdated);
   }, []);
 
-  const userScope = resolveNotifUserScope(user);
   const [initialNotifState] = useState(() => loadPersistedNotifState(userScope));
   const [notificationCount, setNotificationCount] = useState(0);
   const [notificationToast, setNotificationToast] = useState(initialNotifState.activeNotifToast);
@@ -101,9 +132,6 @@ export default function AppLayout({ user: initialUser, onLogout }) {
   };
 
   useEffect(() => {
-    const restored = loadPersistedNotifState(userScope);
-    syncNotifReactState(restored);
-
     const unsubscribe = subscribeNotifSync(userScope, (evt) => {
       if (evt.type === 'dismiss_popup') {
         const synced = loadPersistedNotifState(userScope);
@@ -131,11 +159,6 @@ export default function AppLayout({ user: initialUser, onLogout }) {
     const remaining = notificationToast.expiresAt
       ? Math.max(0, Number(notificationToast.expiresAt) - Date.now())
       : DEFAULT_NOTIF_TOAST_DURATION_MS;
-    if (remaining <= 0) {
-      const next = dismissPersistedNotifToast(userScope);
-      setNotificationToast(next.activeNotifToast);
-      return undefined;
-    }
     notificationToastTimer.current = window.setTimeout(() => {
       const next = dismissPersistedNotifToast(userScope);
       setNotificationToast(next.activeNotifToast);
@@ -149,11 +172,6 @@ export default function AppLayout({ user: initialUser, onLogout }) {
     const remaining = activityToast.expiresAt
       ? Math.max(0, Number(activityToast.expiresAt) - Date.now())
       : DEFAULT_ACTIVITY_TOAST_DURATION_MS;
-    if (remaining <= 0) {
-      const next = dismissPersistedActivityToast(userScope);
-      setActivityToast(next.activeActivityToast);
-      return undefined;
-    }
     toastTimer.current = window.setTimeout(() => {
       const next = dismissPersistedActivityToast(userScope);
       setActivityToast(next.activeActivityToast);
@@ -161,11 +179,7 @@ export default function AppLayout({ user: initialUser, onLogout }) {
     return () => window.clearTimeout(toastTimer.current);
   }, [activityToast, userScope]);
 
-  const pageTitle = pathname === '/courses/new' || pathname === '/courses/create'
-    ? 'Buat Course Baru'
-    : pathname.startsWith('/courses/')
-      ? 'Detail Course'
-      : (ROUTE_TITLES.find(([prefix]) => prefix === pathname)?.[1] || 'Dashboard');
+  const pageTitle = resolveAppPageTitle(pathname);
 
   useEffect(() => {
     document.title = `${pageTitle} | DENSO LMS`;
@@ -174,15 +188,6 @@ export default function AppLayout({ user: initialUser, onLogout }) {
       canonical.setAttribute('href', `${window.location.origin}${pathname}`);
     }
   }, [pageTitle, pathname]);
-
-  async function enterStudentMode() {
-    try {
-      const result = await api('/auth/student-mode', { method: 'POST', body: '{}' });
-      window.location.assign(result.redirectUrl);
-    } catch (error) {
-      void showAlert.error('Mode Belajar Tidak Dapat Dibuka', error.message);
-    }
-  }
 
   function toggleDesktopSidebar() {
     setDesktopCollapsed((prev) => {
@@ -244,7 +249,7 @@ export default function AppLayout({ user: initialUser, onLogout }) {
   const canViewActivity = hasPermission(user, 'activity.view');
 
   useEffect(() => {
-    if (!canViewNotifications) { setNotificationCount(0); return undefined; }
+    if (!canViewNotifications) return undefined;
     let mounted = true;
     let latestNotificationId = null;
     const refreshCount = async () => {
@@ -371,9 +376,12 @@ export default function AppLayout({ user: initialUser, onLogout }) {
     };
   }, [user?.role, user?.npk, canViewActivity, userScope]);
 
+  const displayedNotificationCount = canViewNotifications ? notificationCount : 0;
+  const notifAriaLabel = displayedNotificationCount ? `Notifikasi, ${displayedNotificationCount} belum dibaca` : 'Notifikasi';
+
   return (
     <div className="min-h-screen overflow-x-clip bg-surface text-on-surface transition-colors duration-200">
-      <Sidebar user={user} onLogout={onLogout} open={mobileOpen} onClose={() => setMobileOpen(false)} collapsed={desktopCollapsed} onToggleCollapse={toggleDesktopSidebar} onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))} badges={menuBadges} />
+      <Sidebar user={user} onLogout={onLogout} open={mobileOpen} onClose={() => setMobileOpen(false)} collapsed={desktopCollapsed} onToggleCollapse={toggleDesktopSidebar} onUserUpdated={updateUserPatch} badges={menuBadges} />
 
       <div className={`min-h-screen min-w-0 flex flex-col transition-[padding] duration-200 ease-in-out ${desktopCollapsed ? 'lg:pl-16' : 'lg:pl-64'}`}>
         <header className="dls-shell-chrome sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#10141a]/92 px-3 text-white backdrop-blur-md sm:h-16 sm:px-6 lg:px-8">
@@ -405,11 +413,11 @@ export default function AppLayout({ user: initialUser, onLogout }) {
             </span>
             <FloatingGuideBubble role={user?.role} inlineHeader={true} />
             {canViewNotifications && (
-              <Link to="/notifications" aria-label={`Notifikasi${notificationCount ? `, ${notificationCount} belum dibaca` : ''}`} title="Notifikasi" className="relative grid size-10 place-items-center rounded-xl bg-red-600 text-white shadow-sm transition hover:bg-red-700 active:scale-95">
+              <Link to="/notifications" aria-label={notifAriaLabel} title="Notifikasi" className="relative grid size-10 place-items-center rounded-xl bg-red-600 text-white shadow-sm transition hover:bg-red-700 active:scale-95">
                 <Bell className="size-5" />
-                {notificationCount > 0 && (
+                {displayedNotificationCount > 0 && (
                   <span aria-hidden="true" className="absolute -right-1 -top-1 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-slate-900 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-[#10141a]">
-                    {notificationCount > 99 ? '99+' : notificationCount}
+                    {displayedNotificationCount > 99 ? '99+' : displayedNotificationCount}
                   </span>
                 )}
               </Link>
@@ -452,10 +460,16 @@ export default function AppLayout({ user: initialUser, onLogout }) {
         onClose={handleCloseModalNotification}
       />
       {canViewActivity && <JobsCenter role={user?.role} />}
-      {user && user.profileComplete === false && <ProfileModal user={user} requiredMode={true} onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))} />}
+      {user?.profileComplete === false && <ProfileModal user={user} requiredMode={true} onUserUpdated={updateUserPatch} />}
     </div>
   );
 }
+
+AppLayoutShell.propTypes = {
+  initialUser: PropTypes.object,
+  onLogout: PropTypes.func,
+  userScope: PropTypes.string,
+};
 
 function PageSkeleton() {
   return (

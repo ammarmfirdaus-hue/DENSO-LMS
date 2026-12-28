@@ -1,6 +1,6 @@
-require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
-const fs = require('node:fs/promises');
 const path = require('node:path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+const fs = require('node:fs/promises');
 const sharp = require('sharp');
 const { pool, sql } = require('../src/config/database');
 
@@ -92,7 +92,11 @@ async function run() {
   } catch (dbErr) {
     console.warn('Catatan database saat sinkronisasi:', dbErr.message);
   } finally {
-    try { await pool.close(); } catch {}
+    try {
+      await pool.close();
+    } catch (closeErr) {
+      console.warn('Database pool close warning:', closeErr?.message || closeErr);
+    }
   }
 
   console.log('\n=== Migrasi WebP Selesai ===');

@@ -2,6 +2,26 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/DlsExceptions.php';
+
+function loadDotEnvFile(string $envFile): void
+{
+    if (!is_file($envFile)) {
+        return;
+    }
+    foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+            continue;
+        }
+        [$name, $value] = explode('=', $line, 2);
+        $name = trim($name);
+        if (getenv($name) === false) {
+            putenv($name . '=' . trim(trim($value), "\"'"));
+        }
+    }
+}
+
 /**
  * Loads an environment variable from .env (once per process) with optional default.
  */
@@ -9,25 +29,47 @@ function envValue(string $key, ?string $default = null): ?string
 {
     static $loaded = false;
     if (!$loaded) {
-        $envFile = dirname(__DIR__) . '/.env';
-        if (is_file($envFile)) {
-            foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
-                $line = trim($line);
-                if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
-                    continue;
-                }
-                [$name, $value] = explode('=', $line, 2);
-                $name = trim($name);
-                $value = trim(trim($value), "\"'");
-                if (getenv($name) === false) {
-                    putenv($name . '=' . $value);
-                }
-            }
-        }
+        loadDotEnvFile(dirname(__DIR__) . '/.env');
         $loaded = true;
     }
     $value = getenv($key);
     return $value === false ? $default : $value;
+}
+
+function normalizeConfiguredApiUrl(string $value): ?string
+{
+    $value = trim($value);
+    $parts = parse_url($value);
+    if (
+        !is_array($parts)
+        || !in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+        || empty($parts['host'])
+        || isset($parts['user']) || isset($parts['pass'])
+        || isset($parts['query']) || isset($parts['fragment'])
+    ) {
+        return null;
+    }
+    $path = rtrim((string) ($parts['path'] ?? ''), '/');
+    $base = $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . $path;
+    return str_ends_with($path, '/api/v1') ? $base : $base . '/api/v1';
+}
+
+function readCachedApiUrl(string $cacheFile): array
+{
+    $result = [null, false];
+    if (is_file($cacheFile)) {
+        $cacheData = json_decode((string) @file_get_contents($cacheFile), true);
+        if (is_array($cacheData) && isset($cacheData['url'], $cacheData['savedAt'])) {
+            $cacheAge = time() - (int) $cacheData['savedAt'];
+            $cached = normalizeConfiguredApiUrl((string) $cacheData['url']);
+            if ($cached !== null && $cacheAge >= 0 && $cacheAge < 60) {
+                $result = [$cached, true];
+            } elseif ($cacheAge >= 0 && $cacheAge < 86400) {
+                $result = [$cached, false];
+            }
+        }
+    }
+    return $result;
 }
 
 /**
@@ -37,43 +79,12 @@ function envValue(string $key, ?string $default = null): ?string
  */
 function resolveConfiguredApiUrl(string $bootstrapUrl): string
 {
-    $normalize = static function (string $value): ?string {
-
-        $value = trim($value);
-        $parts = parse_url($value);
-        if (
-            !is_array($parts)
-            || !in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
-            || empty($parts['host'])
-            || isset($parts['user']) || isset($parts['pass'])
-            || isset($parts['query']) || isset($parts['fragment'])
-        ) {
-            return null;
-        }
-        $path = rtrim((string) ($parts['path'] ?? ''), '/');
-        $base = $parts['scheme'] . '://' . $parts['host'];
-        if (isset($parts['port'])) {
-            $base .= ':' . $parts['port'];
-        }
-        $base .= $path;
-        return str_ends_with($path, '/api/v1') ? $base : $base . '/api/v1';
-    };
-    $fallback = $normalize($bootstrapUrl) ?? 'http://127.0.0.1:3001/api/v1';
+    $fallback = normalizeConfiguredApiUrl($bootstrapUrl) ?? 'http://127.0.0.1:3001/api/v1';
     $cacheFile = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR
         . 'dls_student_api_' . hash('sha256', APP_ROOT) . '.json';
-    $cached = null;
-    if (is_file($cacheFile)) {
-        $cacheData = json_decode((string) @file_get_contents($cacheFile), true);
-        if (is_array($cacheData) && isset($cacheData['url'], $cacheData['savedAt'])) {
-            $cacheAge = time() - (int) $cacheData['savedAt'];
-            $cached = $normalize((string) $cacheData['url']);
-            if ($cached !== null && $cacheAge >= 0 && $cacheAge < 60) {
-                return $cached;
-            }
-            if ($cacheAge < 0 || $cacheAge >= 86400) {
-                $cached = null;
-            }
-        }
+    [$cached, $isFresh] = readCachedApiUrl($cacheFile);
+    if ($isFresh && $cached !== null) {
+        return $cached;
     }
 
     $internalOverride = trim((string) envValue('SSO_INTERNAL_API_URL', ''));
@@ -89,17 +100,15 @@ function resolveConfiguredApiUrl(string $bootstrapUrl): string
         'verify_peer_name' => true,
     ]]);
     $response = @file_get_contents($bootstrap . '/api/v1/settings/runtime-config', false, $context);
-    if (is_string($response)) {
-        $config = json_decode($response, true);
-        $configured = is_array($config) && is_string($config['apiBaseUrl'] ?? null)
-            ? $normalize($config['apiBaseUrl']) : null;
-        if ($configured !== null) {
-            $cacheData = json_encode(['url' => $configured, 'savedAt' => time()], JSON_UNESCAPED_SLASHES);
-            if ($cacheData !== false && @file_put_contents($cacheFile, $cacheData, LOCK_EX) !== false) {
-                @chmod($cacheFile, 0600);
-            }
-            return $configured;
+    $config = is_string($response) ? json_decode($response, true) : null;
+    $configured = is_array($config) && is_string($config['apiBaseUrl'] ?? null)
+        ? normalizeConfiguredApiUrl($config['apiBaseUrl']) : null;
+    if ($configured !== null) {
+        $cacheData = json_encode(['url' => $configured, 'savedAt' => time()], JSON_UNESCAPED_SLASHES);
+        if ($cacheData !== false && @file_put_contents($cacheFile, $cacheData, LOCK_EX) !== false) {
+            @chmod($cacheFile, 0600);
         }
+        return $configured;
     }
 
     return $cached ?? $fallback;

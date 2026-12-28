@@ -44,7 +44,7 @@ function weightedPick() {
     r -= ep.weight;
     if (r <= 0) return ep;
   }
-  return ENDPOINTS[ENDPOINTS.length - 1];
+  return ENDPOINTS.at(-1);
 }
 
 // Keep-alive agent reuses TCP sockets instead of measuring cold TLS/TCP setup.
@@ -111,6 +111,15 @@ function percentile(sorted, p) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+async function runVirtualUserStep(token, deadline) {
+  if (Date.now() >= deadline) return;
+  const ep = weightedPick();
+  const res = await request(ep.method, ep.path, { token });
+  record(ep.path, res);
+  if (CONFIG.thinkMs > 0) await sleep(CONFIG.thinkMs);
+  await runVirtualUserStep(token, deadline);
+}
+
 // --- Virtual User -----------------------------------------------------------
 async function virtualUser(_id, deadline) {
   // Log in once per VU and track bcrypt login latency separately.
@@ -127,12 +136,7 @@ async function virtualUser(_id, deadline) {
   try { token = JSON.parse(login.body).token; } catch { token = null; }
   if (!token) { record('POST /api/v1/auth/login', { status: 500, latencyMs: 0 }); return; }
 
-  while (Date.now() < deadline) {
-    const ep = weightedPick();
-    const res = await request(ep.method, ep.path, { token });
-    record(ep.path, res);
-    if (CONFIG.thinkMs > 0) await sleep(CONFIG.thinkMs);
-  }
+  await runVirtualUserStep(token, deadline);
 }
 
 // --- Runner -----------------------------------------------------------------
@@ -194,4 +198,9 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((err) => { console.error('Load test error:', err); process.exit(1); });
+try {
+  await main();
+} catch (err) {
+  console.error('Load test error:', err);
+  process.exit(1);
+}

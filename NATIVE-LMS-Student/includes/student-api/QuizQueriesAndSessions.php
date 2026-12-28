@@ -73,44 +73,30 @@ function apiStudentCourseQuizScoresList(string $courseCode, int $studentId): arr
     return $list;
 }
 
-// Loads full quiz questions (without correct_option) in deterministic per-student shuffled order.
-function apiStudentCourseQuizDetails(string $courseCode, int $studentId, ?int $quizId = null): ?array
+// Fetches either a specific session/module quiz or the course post-test row.
+function fetchStudentCourseQuizRow(int $courseId, ?int $quizId): ?array
 {
-    $courseQuery = db()->prepare("SELECT c.course_id FROM courses c
-      JOIN student_accounts student ON student.student_id=:student_id AND student.status='active'
-      JOIN course_enrollments enrollment ON enrollment.course_id=c.course_id AND enrollment.student_id=student.student_id
-        AND enrollment.enrollment_status IN ('active','completed')
-      WHERE c.course_code=:course_code AND c.status='active'
-      LIMIT 1");
-    $courseQuery->execute(['student_id' => $studentId, 'course_code' => $courseCode]);
-    $course = $courseQuery->fetch();
-    if (!$course) {
-        return null;
-    }
     if ($quizId !== null && $quizId > 0) {
-        $quizQuery = db()->prepare('SELECT quiz_id,session_id,quiz_type,title,description,passing_score,COALESCE(max_tab_violations,3) AS max_tab_violations,status FROM course_quizzes WHERE course_id=:course_id AND quiz_id=:quiz_id LIMIT 1');
-        $quizQuery->execute(['course_id' => $course['course_id'], 'quiz_id' => $quizId]);
+        $quizSql = 'SELECT quiz_id,session_id,quiz_type,title,description,passing_score,'
+            . 'COALESCE(max_tab_violations,3) AS max_tab_violations,status '
+            . 'FROM course_quizzes WHERE course_id=:course_id AND quiz_id=:quiz_id LIMIT 1';
+        $quizQuery = db()->prepare($quizSql);
+        $quizQuery->execute(['course_id' => $courseId, 'quiz_id' => $quizId]);
     } else {
-        $quizQuery = db()->prepare("SELECT quiz_id,session_id,quiz_type,title,description,passing_score,COALESCE(max_tab_violations,3) AS max_tab_violations,status FROM course_quizzes WHERE course_id=:course_id AND (quiz_type='post_test' OR session_id=0) LIMIT 1");
-        $quizQuery->execute(['course_id' => $course['course_id']]);
+        $quizSql = 'SELECT quiz_id,session_id,quiz_type,title,description,passing_score,'
+            . 'COALESCE(max_tab_violations,3) AS max_tab_violations,status '
+            . "FROM course_quizzes WHERE course_id=:course_id AND (quiz_type='post_test' OR session_id=0) LIMIT 1";
+        $quizQuery = db()->prepare($quizSql);
+        $quizQuery->execute(['course_id' => $courseId]);
     }
-    $quiz = $quizQuery->fetch();
-    if (!$quiz) {
-        return ['has_quiz' => false, 'status' => 'terkunci', 'questions' => [], 'attempt' => null, 'all_materials_completed' => false];
-    }
+    return $quizQuery->fetch() ?: null;
+}
 
-    $materialState = db()->prepare("SELECT COUNT(*) AS total,
-        SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
-      FROM courses c JOIN course_sessions cs ON cs.course_id=c.course_id AND cs.status='active'
-      JOIN course_materials m ON m.session_id=cs.session_id AND m.is_active=1
-      LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
-      WHERE c.course_id=:course_id");
-    $materialState->execute(['student_id' => $studentId, 'course_id' => $course['course_id']]);
-    $materialCounts = $materialState->fetch() ?: ['total' => 0, 'completed' => 0];
-    $allMaterialsCompleted = (int) $materialCounts['total'] > 0 && (int) $materialCounts['completed'] === (int) $materialCounts['total'];
-    $summary = apiStudentCourseQuizSummary($courseCode, $studentId, $allMaterialsCompleted, (int) $quiz['quiz_id']);
+// Loads sanitized quiz questions without answer keys in deterministic per-student shuffled order.
+function buildShuffledQuizQuestions(int $quizId, int $studentId): array
+{
     $questionQuery = db()->prepare('SELECT question_id,question_type,question_text,options,sort_order,image_path,points FROM course_quiz_questions WHERE quiz_id=:quiz_id ORDER BY sort_order,question_id');
-    $questionQuery->execute(['quiz_id' => $quiz['quiz_id']]);
+    $questionQuery->execute(['quiz_id' => $quizId]);
     $questions = [];
     foreach ($questionQuery->fetchAll() as $question) {
         $qType = (string) ($question['question_type'] ?: 'pg');
@@ -125,12 +111,44 @@ function apiStudentCourseQuizDetails(string $courseCode, int $studentId, ?int $q
         ];
     }
     if (count($questions) > 1 && $studentId > 0) {
-        $targetQId = (int) $quiz['quiz_id'];
         usort($questions, static fn (array $a, array $b): int => strcmp(
-            hash('sha256', "denso_q_order:{$studentId}:{$targetQId}:{$a['id']}"),
-            hash('sha256', "denso_q_order:{$studentId}:{$targetQId}:{$b['id']}")
+            hash('sha256', "denso_q_order:{$studentId}:{$quizId}:{$a['id']}"),
+            hash('sha256', "denso_q_order:{$studentId}:{$quizId}:{$b['id']}")
         ));
     }
+    return $questions;
+}
+
+// Loads full quiz questions (without correct_option) in deterministic per-student shuffled order.
+function apiStudentCourseQuizDetails(string $courseCode, int $studentId, ?int $quizId = null): ?array
+{
+    $courseQuery = db()->prepare("SELECT c.course_id FROM courses c
+      JOIN student_accounts student ON student.student_id=:student_id AND student.status='active'
+      JOIN course_enrollments enrollment ON enrollment.course_id=c.course_id AND enrollment.student_id=student.student_id
+        AND enrollment.enrollment_status IN ('active','completed')
+      WHERE c.course_code=:course_code AND c.status='active'
+      LIMIT 1");
+    $courseQuery->execute(['student_id' => $studentId, 'course_code' => $courseCode]);
+    $course = $courseQuery->fetch();
+    if (!$course) {
+        return null;
+    }
+    $quiz = fetchStudentCourseQuizRow((int) $course['course_id'], $quizId);
+    if (!$quiz) {
+        return ['has_quiz' => false, 'status' => 'terkunci', 'questions' => [], 'attempt' => null, 'all_materials_completed' => false];
+    }
+
+    $materialState = db()->prepare("SELECT COUNT(*) AS total,
+        SUM(CASE WHEN mp.progress_status='completed' THEN 1 ELSE 0 END) AS completed
+      FROM courses c JOIN course_sessions cs ON cs.course_id=c.course_id AND cs.status='active'
+      JOIN course_materials m ON m.session_id=cs.session_id AND m.is_active=1
+      LEFT JOIN material_progress mp ON mp.material_id=m.material_id AND mp.student_id=:student_id
+      WHERE c.course_id=:course_id");
+    $materialState->execute(['student_id' => $studentId, 'course_id' => $course['course_id']]);
+    $materialCounts = $materialState->fetch() ?: ['total' => 0, 'completed' => 0];
+    $allMaterialsCompleted = (int) $materialCounts['total'] > 0 && (int) $materialCounts['completed'] === (int) $materialCounts['total'];
+    $summary = apiStudentCourseQuizSummary($courseCode, $studentId, $allMaterialsCompleted, (int) $quiz['quiz_id']);
+    $questions = buildShuffledQuizQuestions((int) $quiz['quiz_id'], $studentId);
     return [
         'has_quiz' => true, 'quiz_id' => (int) $quiz['quiz_id'],
         'session_id' => (int) ($quiz['session_id'] ?? 0), 'quiz_type' => (string) ($quiz['quiz_type'] ?? 'post_test'),
@@ -148,7 +166,7 @@ function apiStudentCourseQuizDetails(string $courseCode, int $studentId, ?int $q
 function apiStartStudentCourseQuiz(string $courseCode, int $studentId, ?int $quizId = null): array
 {
     if ($studentId < 1) {
-        throw new RuntimeException('Sesi Student tidak valid.');
+        throw new DlsQuizException('Sesi Student tidak valid.');
     }
     $connection = db();
     $whereQuiz = ($quizId !== null && $quizId > 0)
@@ -166,9 +184,14 @@ function apiStartStudentCourseQuiz(string $courseCode, int $studentId, ?int $qui
     $query->execute($params);
     $quiz = $query->fetch();
     if (!$quiz) {
-        throw new RuntimeException('Quiz belum tersedia atau akses course belum aktif.');
+        throw new DlsQuizException('Quiz belum tersedia atau akses course belum aktif.');
     }
-    $existing = $connection->prepare("SELECT session_token,started_at,expires_at,COALESCE(violation_count,0) AS violation_count,TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) AS remaining_seconds FROM course_quiz_attempt_sessions WHERE quiz_id=:quiz_id AND student_id=:student_id AND status='active' ORDER BY started_at DESC LIMIT 1");
+    $existingSql = 'SELECT session_token,started_at,expires_at,'
+        . 'COALESCE(violation_count,0) AS violation_count,'
+        . 'TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) AS remaining_seconds '
+        . "FROM course_quiz_attempt_sessions WHERE quiz_id=:quiz_id AND student_id=:student_id AND status='active' "
+        . 'ORDER BY started_at DESC LIMIT 1';
+    $existing = $connection->prepare($existingSql);
     $existing->execute(['quiz_id' => $quiz['quiz_id'], 'student_id' => $studentId]);
     $session = $existing->fetch();
     if ($session && (int) ($session['remaining_seconds'] ?? -999) + 10 >= 0) {
@@ -179,18 +202,21 @@ function apiStartStudentCourseQuiz(string $courseCode, int $studentId, ?int $qui
     }
     $token = sprintf('%s-%s-%s-%s-%s', bin2hex(random_bytes(4)), bin2hex(random_bytes(2)), bin2hex(random_bytes(2)), bin2hex(random_bytes(2)), bin2hex(random_bytes(6)));
     $duration = max(60, min(86400, (int) ($quiz['duration_seconds'] ?? 1800)));
-    $connection->prepare("INSERT INTO course_quiz_attempt_sessions(session_token,quiz_id,student_id,started_at,expires_at) VALUES(:token,:quiz_id,:student_id,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL {$duration} SECOND))")
+    $insertSessSql = 'INSERT INTO course_quiz_attempt_sessions'
+        . '(session_token,quiz_id,student_id,started_at,expires_at) '
+        . "VALUES(:token,:quiz_id,:student_id,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL {$duration} SECOND))";
+    $connection->prepare($insertSessSql)
         ->execute(['token' => $token, 'quiz_id' => $quiz['quiz_id'], 'student_id' => $studentId]);
     $read = $connection->prepare('SELECT session_token,started_at,expires_at,COALESCE(violation_count,0) AS violation_count FROM course_quiz_attempt_sessions WHERE session_token=:token');
     $read->execute(['token' => $token]);
-    return $read->fetch() ?: throw new RuntimeException('Session quiz tidak dapat dibuat.');
+    return $read->fetch() ?: throw new DlsQuizException('Session quiz tidak dapat dibuat.');
 }
 
 // Atomically increments tab/focus violation count for an active quiz session and caps log history at 50 entries.
 function apiRecordStudentQuizViolation(string $token, int $studentId, string $violationType = 'focus_lost', string $reason = ''): array
 {
     if ($studentId < 1 || !preg_match('/^[a-f0-9-]{36}$/i', $token)) {
-        throw new RuntimeException('Session evaluasi tidak valid.');
+        throw new DlsQuizException('Session evaluasi tidak valid.');
     }
     $cleanType = preg_replace('/[^a-z0-9_:-]/i', '_', substr(trim($violationType), 0, 50)) ?: 'focus_lost';
     $cleanReason = trim(mb_substr(strip_tags($reason), 0, 240));
@@ -234,16 +260,18 @@ function apiRecordStudentQuizViolation(string $token, int $studentId, string $vi
 function apiValidateStudentQuizTimer(string $token, int $studentId): void
 {
     if (!preg_match('/^[a-f0-9-]{36}$/i', $token)) {
-        throw new RuntimeException('Session quiz tidak valid.');
+        throw new DlsQuizException('Session quiz tidak valid.');
     }
-    $query = db()->prepare("SELECT expires_at, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) AS remaining_seconds FROM course_quiz_attempt_sessions WHERE session_token=:token AND student_id=:student_id AND status='active' LIMIT 1");
+    $timerSql = 'SELECT expires_at, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) AS remaining_seconds '
+        . "FROM course_quiz_attempt_sessions WHERE session_token=:token AND student_id=:student_id AND status='active' LIMIT 1";
+    $query = db()->prepare($timerSql);
     $query->execute(['token' => $token, 'student_id' => $studentId]);
     $session = $query->fetch();
     if (!$session || (int) ($session['remaining_seconds'] ?? -999) + 10 < 0) {
         if ($session) {
             db()->prepare("UPDATE course_quiz_attempt_sessions SET status='expired' WHERE session_token=:token")->execute(['token' => $token]);
         }
-        throw new RuntimeException('Waktu quiz sudah habis. Jawaban ditolak.');
+        throw new DlsQuizException('Waktu quiz sudah habis. Jawaban ditolak.');
     }
 }
 

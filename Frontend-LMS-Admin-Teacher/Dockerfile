@@ -5,9 +5,13 @@ WORKDIR /app/Frontend-LMS-Admin-Teacher
 COPY package*.json ./
 RUN npm install --no-audit --no-fund
 
-COPY . .
+COPY index.html vite.config.js ./
+COPY public ./public
+COPY src ./src
 
-RUN npm run build
+RUN npm run build && chown -R node:node /app/Frontend-LMS-Admin-Teacher
+
+USER node
 
 EXPOSE 5173
 

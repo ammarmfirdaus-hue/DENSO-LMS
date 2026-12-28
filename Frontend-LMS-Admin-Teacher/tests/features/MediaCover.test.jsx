@@ -207,13 +207,13 @@ describe('frontend translator, components, and helpers', () => {
     });
     const pdfView = render(<StudentAnswerFilePreview answer={{ fileUrl: '/ans/2.pdf', originalName: 'ans.pdf', mimeType: 'application/pdf', size: 4096 }} />);
     fireEvent.click(screen.getByRole('button', { name: /Pratinjau Canvas/i }));
-    await waitFor(() => expect(screen.getByTestId('pdf-canvas-stub')).toBeTruthy());
+    expect(await screen.findByTestId('pdf-canvas-stub')).toBeTruthy();
     pdfView.unmount();
 
     mock_fetchApiMock.mockResolvedValue({ ok: false, headers: { get: () => '' } });
     const errView = render(<StudentAnswerFilePreview answer={{ fileUrl: '/ans/err.pdf', originalName: 'err.pdf', mimeType: 'application/pdf' }} />);
     fireEvent.click(screen.getByRole('button', { name: /Pratinjau Canvas/i }));
-    await waitFor(() => expect(screen.getByText(/Gagal memuat file/i)).toBeTruthy());
+    expect(await screen.findByText(/Gagal memuat file/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Unduh/i }));
     await waitFor(() => expect(mock_alertMock.error).toHaveBeenCalled());
     errView.unmount();

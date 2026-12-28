@@ -1,7 +1,69 @@
+import PropTypes from 'prop-types';
 import { CheckCircle2, ClipboardCheck, Pencil, Plus } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
 import StatusBadge from '../../../components/StatusBadge';
+
+function renderQuizDetailQuestions(loading, questions) {
+  if (loading) {
+    return (
+      <div className="space-y-2 py-4">
+        {[1, 2].map((idx) => (
+          <div key={idx} className="h-16 animate-pulse rounded-lg bg-surface-container" />
+        ))}
+      </div>
+    );
+  }
+  if (!questions?.length) {
+    return (
+      <div className="rounded-lg border border-dashed border-outline/60 p-4 text-center text-xs text-muted">
+        Rincian butir soal belum dimuat. Buka editor untuk meninjau opsi soal.
+      </div>
+    );
+  }
+  const questionRows = questions.map((q, qIdx) => ({
+    q,
+    qIdx,
+    rowKey: q.question_id || q.id || `detail-q-${qIdx + 1}`,
+    optionRows: (Array.isArray(q.options) ? q.options : []).map((opt, oIdx) => ({
+      opt,
+      oIdx,
+      letter: String.fromCodePoint(65 + oIdx),
+      optKey: `detail-opt-${qIdx}-${String.fromCodePoint(65 + oIdx)}`,
+    })),
+  }));
+  return (
+    <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
+      {questionRows.map(({ q, qIdx, rowKey, optionRows }) => (
+        <div key={rowKey} className="rounded-lg border border-outline/40 bg-surface-low/80 p-3.5 text-xs dark:border-[#2e2e2e] dark:bg-[#242424]/40">
+          <p className="font-semibold text-on-surface">
+            <span className="text-primary font-bold">#{qIdx + 1}. </span>
+            {q.text}
+          </p>
+          <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {optionRows.map(({ opt, oIdx, letter, optKey }) => {
+              const isCorrect = Number(q.correct_option) === oIdx;
+              return (
+                <div
+                  key={optKey}
+                  className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs ${
+                    isCorrect
+                      ? 'border border-emerald-300 bg-emerald-50 font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                      : 'border border-outline/30 bg-white text-muted dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
+                  }`}
+                >
+                  <span className="font-mono font-bold">{letter}.</span>
+                  <span className="truncate">{opt}</span>
+                  {isCorrect && <CheckCircle2 className="ml-auto size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // Read-only detail modal displaying quiz thresholds, attempt counts, and question answer keys.
 export default function QuizDetailModal({ course, details, loading, canManageQuiz, onClose, onEdit }) {
@@ -74,47 +136,7 @@ export default function QuizDetailModal({ course, details, loading, canManageQui
                 {loading && <span className="text-xs text-muted">Memuat pertanyaan...</span>}
               </div>
 
-              {loading ? (
-                <div className="space-y-2 py-4">
-                  {[1, 2].map((idx) => (
-                    <div key={idx} className="h-16 animate-pulse rounded-lg bg-surface-container" />
-                  ))}
-                </div>
-              ) : details?.questions?.length ? (
-                <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
-                  {details.questions.map((q, qIdx) => (
-                    <div key={qIdx} className="rounded-lg border border-outline/40 bg-surface-low/80 p-3.5 text-xs dark:border-[#2e2e2e] dark:bg-[#242424]/40">
-                      <p className="font-semibold text-on-surface">
-                        <span className="text-primary font-bold">#{qIdx + 1}. </span>
-                        {q.text}
-                      </p>
-                      <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                        {(Array.isArray(q.options) ? q.options : []).map((opt, oIdx) => {
-                          const isCorrect = Number(q.correct_option) === oIdx;
-                          return (
-                            <div
-                              key={oIdx}
-                              className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs ${
-                                isCorrect
-                                  ? 'border border-emerald-300 bg-emerald-50 font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                                  : 'border border-outline/30 bg-white text-muted dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
-                              }`}
-                            >
-                              <span className="font-mono font-bold">{String.fromCharCode(65 + oIdx)}.</span>
-                              <span className="truncate">{opt}</span>
-                              {isCorrect && <CheckCircle2 className="ml-auto size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-lg border border-dashed border-outline/60 p-4 text-center text-xs text-muted">
-                  Rincian butir soal belum dimuat. Buka editor untuk meninjau opsi soal.
-                </div>
-              )}
+              {renderQuizDetailQuestions(loading, details?.questions)}
             </div>
           </>
         ) : (
@@ -145,4 +167,27 @@ export default function QuizDetailModal({ course, details, loading, canManageQui
     </Modal>
   );
 }
+
+QuizDetailModal.propTypes = {
+  course: PropTypes.shape({
+    course_code: PropTypes.string,
+    title: PropTypes.string,
+    quiz: PropTypes.shape({
+      title: PropTypes.string,
+      status: PropTypes.string,
+      passing_score: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+      question_count: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+      attempt_count: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+      updated_at: PropTypes.string,
+    }),
+  }),
+  details: PropTypes.shape({
+    description: PropTypes.string,
+    questions: PropTypes.array,
+  }),
+  loading: PropTypes.bool,
+  canManageQuiz: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  onEdit: PropTypes.func.isRequired,
+};
 

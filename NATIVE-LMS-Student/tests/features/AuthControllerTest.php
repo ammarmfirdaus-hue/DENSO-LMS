@@ -28,7 +28,7 @@ final class AuthControllerTest extends TestCase
         require_once APP_ROOT . '/includes/EmailOtp2FA.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
 
-        $auth = new DX_LMS_M_Auth();
+        $auth = new DxLmsMAuth();
         $level = ob_get_level();
 
         // 1. GET login page renders cleanly when unauthenticated
@@ -119,7 +119,7 @@ final class AuthControllerTest extends TestCase
             'user' => ['id' => 1, 'npk' => '400001', 'name' => 'Dina Student', 'role' => 'student'],
         ];
 
-        $ctrl = new DX_LMS_T_Student_Quiz();
+        $ctrl = new DxLmsTStudentQuiz();
         $level = ob_get_level();
         $_GET = ['id' => 'DX-K3-001', 'type' => 'quiz', 'quiz_id' => '301', 'session_id' => '101'];
         $_SERVER['REQUEST_METHOD'] = 'GET';
@@ -185,7 +185,7 @@ final class AuthControllerTest extends TestCase
         $pdo->exec("INSERT OR REPLACE INTO material_progress (student_id, material_id, progress_status) VALUES (1, 201, 'completed')");
         $pdo->exec("INSERT INTO course_quiz_attempts (quiz_id, student_id, score, score_released, correct_count, total_questions, answers) VALUES (301, 1, 100, 1, 1, 1, '{\"401\":\"0\"}')");
 
-        $learn = new DX_LMS_T_Student_Learning();
+        $learn = new DxLmsTStudentLearning();
         $level = ob_get_level();
         // Material index 1 is video type in seeded fixtures
         $_GET = ['id' => 'DX-K3-001', 'session_id' => '102', 'material_index' => '1'];
@@ -215,7 +215,7 @@ final class AuthControllerTest extends TestCase
         }
 
         // Certificate file controller invalid ID & missing token guards
-        $certCtrl = new DX_LMS_T_Student_Certificate_File();
+        $certCtrl = new DxLmsTStudentCertificateFile();
         $_GET = ['id' => '0'];
         try {
             ob_start();

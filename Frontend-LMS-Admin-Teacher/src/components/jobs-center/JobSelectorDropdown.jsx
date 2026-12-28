@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { jobTypeLabels, statusLabels } from './utils';
 
 // Dropdown panel listing active and completed background jobs with delete/clear actions.
@@ -25,7 +26,7 @@ export default function JobSelectorDropdown({
             title="Hapus semua antrean yang sudah selesai"
           >
             <span className="material-symbol text-xs">delete_sweep</span>
-            Bersihkan Selesai
+            <span>Bersihkan Selesai</span>
           </button>
         )}
       </div>
@@ -66,35 +67,32 @@ export default function JobSelectorDropdown({
               return (
                 <div
                   key={item.job_id}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectJob(item);
-                    }
-                  }}
-                  onClick={() => onSelectJob(item)}
-                  className={`group flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[11px] cursor-pointer transition ${
+                  className={`group flex w-full items-center justify-between rounded-lg px-2 py-1 text-[11px] transition ${
                     isSelected
                       ? 'bg-slate-200 dark:bg-[#242424] font-semibold text-slate-900 dark:text-white'
                       : 'text-slate-600 hover:bg-slate-200/70 dark:text-[#b8b8b8] dark:hover:bg-[#242424]/70'
                   }`}
                 >
-                  <span className="truncate">#{item.job_id} · {jobTypeLabels[item.job_type] || item.job_type}</span>
-                  <div className="flex items-center gap-1.5 shrink-0 ml-1.5">
-                    <span className="text-[10px] opacity-75">{statusLabels[item.status] || item.status}</span>
-                    <button
-                      type="button"
-                      data-dls-action-ignore="true"
-                      disabled={busy}
-                      onClick={(e) => onDeleteJob(e, item.job_id)}
-                      title="Hapus riwayat antrean ini"
-                      className="rounded p-0.5 text-slate-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/50 dark:hover:text-red-300 transition"
-                    >
-                      <span className="material-symbol text-xs">delete</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    data-dls-action-ignore="true"
+                    onClick={() => onSelectJob(item)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center justify-between text-left"
+                  >
+                    <span className="truncate">#{item.job_id} · {jobTypeLabels[item.job_type] || item.job_type}</span>
+                    <span className="ml-1.5 shrink-0 text-[10px] opacity-75">{statusLabels[item.status] || item.status}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-dls-action-ignore="true"
+                    disabled={busy}
+                    onClick={(e) => onDeleteJob(e, item.job_id)}
+                    title="Hapus riwayat antrean ini"
+                    aria-label="Hapus riwayat antrean ini"
+                    className="ml-1.5 shrink-0 rounded p-0.5 text-slate-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/50 dark:hover:text-red-300 transition"
+                  >
+                    <span className="material-symbol text-xs">delete</span>
+                  </button>
                 </div>
               );
             })}
@@ -104,4 +102,15 @@ export default function JobSelectorDropdown({
     </div>
   );
 }
+
+JobSelectorDropdown.propTypes = {
+  jobs: PropTypes.array,
+  activeJobList: PropTypes.array,
+  completedJobList: PropTypes.array,
+  currentJob: PropTypes.object,
+  busy: PropTypes.bool,
+  onSelectJob: PropTypes.func,
+  onClearCompleted: PropTypes.func,
+  onDeleteJob: PropTypes.func,
+};
 

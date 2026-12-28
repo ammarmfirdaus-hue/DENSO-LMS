@@ -4,6 +4,43 @@ const { requirePermission } = require('../../middleware/auth');
 const { paginateCollection } = require('../../middleware/pagination');
 const { listStudentAccounts, getStudentManagementPool } = require('../../services/student-auth');
 
+async function fetchStudentDetailPayload(mPool, npkValue) {
+  if (!mPool) return null;
+  const [stuRows] = await mPool.execute(
+    `SELECT student_id, npk AS employee_npk, fullname, email, 'student' AS role, status, department,
+            position_name AS position, phone_number, birth_date, birth_place, plant, avatar_path, created_at, updated_at
+     FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1`,
+    [npkValue]
+  );
+  if (!stuRows.length) return null;
+  const stu = stuRows[0];
+  const [[enrollRows], [actRows], certRes] = await Promise.all([
+    mPool.execute(
+      `SELECT c.course_code, c.title, c.category, e.progress, e.enrollment_status, e.score, e.quiz_score, e.completed_at, e.updated_at
+       FROM course_enrollments e JOIN courses c ON c.course_id = e.course_id
+       WHERE e.student_id = ? ORDER BY e.updated_at DESC, c.title ASC`,
+      [stu.student_id]
+    ),
+    mPool.execute(
+      `SELECT activity_id, activity_type, description, created_at FROM activity_logs WHERE student_id = ? ORDER BY created_at DESC LIMIT 8`,
+      [stu.student_id]
+    ),
+    pool.request().input('npk', sql.VarChar(50), npkValue)
+      .query(`SELECT COUNT(*) AS total FROM dbo.student_certificates WHERE student_npk = @npk`)
+  ]);
+  const totalCourses = enrollRows.length;
+  const completedCourses = enrollRows.filter((r) => r.enrollment_status === 'completed').length;
+  const avgProgress = totalCourses ? Math.round(enrollRows.reduce((sum, r) => sum + Number(r.progress || 0), 0) / totalCourses) : 0;
+  const scored = enrollRows.filter((r) => r.score !== null && r.score !== undefined);
+  const avgScore = scored.length ? Number((scored.reduce((sum, r) => sum + Number(r.score), 0) / scored.length).toFixed(1)) : null;
+  return {
+    user: { ...stu, profileComplete: Boolean(stu.fullname && stu.email && stu.department && stu.position && stu.phone_number) },
+    stats: { totalCourses, completedCourses, avgProgress, avgScore, certificatesCount: Number(certRes.recordset[0]?.total || 0) },
+    courses: enrollRows,
+    activities: actRows
+  };
+}
+
 // Registers user listing and multi-database user detail routes.
 function registerUserQueryRoutes(router) {
   router.get('/', requirePermission('users.view'), async (req, res, next) => {
@@ -46,41 +83,8 @@ function registerUserQueryRoutes(router) {
     const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
     if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
     try {
-      const mPool = getStudentManagementPool();
-      if (mPool) {
-        const [stuRows] = await mPool.execute(
-          `SELECT student_id, npk AS employee_npk, fullname, email, 'student' AS role, status, department,
-                  position_name AS position, phone_number, birth_date, birth_place, plant, avatar_path, created_at, updated_at
-           FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1`,
-          [npk.data]
-        );
-        if (stuRows.length) {
-          const stu = stuRows[0];
-          const [enrollRows] = await mPool.execute(
-            `SELECT c.course_code, c.title, c.category, e.progress, e.enrollment_status, e.score, e.quiz_score, e.completed_at, e.updated_at
-             FROM course_enrollments e JOIN courses c ON c.course_id = e.course_id
-             WHERE e.student_id = ? ORDER BY e.updated_at DESC, c.title ASC`,
-            [stu.student_id]
-          );
-          const [actRows] = await mPool.execute(
-            `SELECT activity_id, activity_type, description, created_at FROM activity_logs WHERE student_id = ? ORDER BY created_at DESC LIMIT 8`,
-            [stu.student_id]
-          );
-          const certRes = await pool.request().input('npk', sql.VarChar(50), npk.data)
-            .query(`SELECT COUNT(*) AS total FROM dbo.student_certificates WHERE student_npk = @npk`);
-          const totalCourses = enrollRows.length;
-          const completedCourses = enrollRows.filter((r) => r.enrollment_status === 'completed').length;
-          const avgProgress = totalCourses ? Math.round(enrollRows.reduce((sum, r) => sum + Number(r.progress || 0), 0) / totalCourses) : 0;
-          const scored = enrollRows.filter((r) => r.score !== null && r.score !== undefined);
-          const avgScore = scored.length ? Number((scored.reduce((sum, r) => sum + Number(r.score), 0) / scored.length).toFixed(1)) : null;
-          return res.json({
-            user: { ...stu, profileComplete: Boolean(stu.fullname && stu.email && stu.department && stu.position && stu.phone_number) },
-            stats: { totalCourses, completedCourses, avgProgress, avgScore, certificatesCount: Number(certRes.recordset[0]?.total || 0) },
-            courses: enrollRows,
-            activities: actRows
-          });
-        }
-      }
+      const studentDetail = await fetchStudentDetailPayload(getStudentManagementPool(), npk.data);
+      if (studentDetail) return res.json(studentDetail);
 
       if (req.user.role === 'teacher') {
         return res.status(403).json({ error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat melihat detail akun Student.' } });

@@ -1,9 +1,11 @@
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import { renderHook, act } from '@testing-library/react';
 
+const REV_EMAIL = 'rev@denso.co.id';
+
 const mock_apiMock = jest.fn(async (url) => {
-  if (url.includes('verify-reviewer-email')) return { email: 'rev@denso.co.id', deliverable: true, message: 'OK' };
-  if (url.includes('send-to-reviewer')) return { emailSent: true, reviewer_name: 'Rini', reviewer_email: 'rev@denso.co.id' };
+  if (url.includes('verify-reviewer-email')) return { email: REV_EMAIL, deliverable: true, message: 'OK' };
+  if (url.includes('send-to-reviewer')) return { emailSent: true, reviewer_name: 'Rini', reviewer_email: REV_EMAIL };
   return { ok: true, reviewReset: false };
 });
 const mock_fetchApiMock = jest.fn(async () => ({ blob: async () => new Blob(['pdf'], { type: 'application/pdf' }) }));
@@ -52,7 +54,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
         course: { course_id: 10, course_code: 'DX-01', title: 'Safety', review_status: 'draft' },
         activeLearnersCount: 0,
         contentCompleteness: { isComplete: true, missing: [] },
-        selectedReviewerEmail: 'rev@denso.co.id',
+        selectedReviewerEmail: REV_EMAIL,
         adminReviewComment: 'Mohon cek',
         rejectingSubmission: { submission_id: 5, title: 'Sub' },
         rejectComment: 'Perbaiki gambar',
@@ -72,7 +74,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
     const reviewForm = document.createElement('form');
     const emailInput = document.createElement('input');
     emailInput.name = 'reviewerEmail';
-    emailInput.value = 'rev@denso.co.id';
+    emailInput.value = REV_EMAIL;
     reviewForm.appendChild(emailInput);
 
     await act(async () => {
@@ -221,7 +223,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
         course: { course_id: 10, course_code: 'DX-01', title: 'Safety', review_status: 'approved' },
         activeLearnersCount: 0,
         contentCompleteness: { isComplete: true, missing: [] },
-        selectedReviewerEmail: 'rev@denso.co.id',
+        selectedReviewerEmail: REV_EMAIL,
         setBusy,
         setError,
         setNotice,

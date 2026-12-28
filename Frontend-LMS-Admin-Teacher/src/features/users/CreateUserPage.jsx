@@ -98,10 +98,19 @@ export default function CreateUserPage() {
   // Routes creation through /jobs/users when emailing initial credentials so SMTP runs in the background.
   async function createUser(event) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
-    values.role = selectedRole;
-    values.sendEmail = sendEmail;
+    const fd = new FormData(event.currentTarget);
+    const readStr = (key) => {
+      const val = fd.get(key);
+      return typeof val === 'string' ? val : '';
+    };
+    const values = {
+      npk: readStr('npk'),
+      fullname: readStr('fullname'),
+      email: readStr('email'),
+      password: readStr('password'),
+      role: selectedRole,
+      sendEmail
+    };
     setBusy(true);
     setError('');
 
@@ -172,9 +181,10 @@ export default function CreateUserPage() {
         })
       });
       const skippedCount = importRows.length - validRows.length;
+      const skippedNote = skippedCount > 0 ? `; ${skippedCount} baris dilewati karena tidak valid` : '';
       void showAlert.success(
         'Impor Masuk Antrean',
-        `Antrean #${result?.jobId || '-'} berjalan untuk ${validRows.length} akun secara real-time${skippedCount > 0 ? `; ${skippedCount} baris dilewati karena tidak valid` : ''}.`
+        `Antrean #${result?.jobId || '-'} berjalan untuk ${validRows.length} akun secara real-time${skippedNote}.`
       );
       setImportRows([]); setImportName(''); void navigate('/users#users-list');
     } catch (e) { setError(e.message || 'Impor pengguna gagal diproses.'); void showAlert.error('Impor Gagal', e.message || 'Silakan periksa data dan coba lagi.'); }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { CheckCircle2, FilePlus2, PlusCircle, Send, X } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
@@ -7,6 +8,91 @@ import usePersistentDraft from '../../hooks/usePersistentDraft';
 import showAlert from '../../utils/alert';
 import ContentSourceFields from './submit-modal/ContentSourceFields';
 import CourseSessionPicker from './submit-modal/CourseSessionPicker';
+
+function resolveMaterialModalDraftKey(initialCourseId, initialSessionId) {
+  if (initialSessionId) return `dls_draft_submit_material_modal_s_${initialSessionId}`;
+  if (initialCourseId) return `dls_draft_submit_material_modal_c_${initialCourseId}`;
+  return 'dls_draft_submit_material_modal_global';
+}
+
+function resolveMaterialVideoUrl(urlInput, setUrlInput) {
+  let normalized = urlInput.trim();
+  if (!normalized) {
+    void showAlert.warning('URL Video Diperlukan', 'Silakan masukkan URL video yang valid (YouTube, Vimeo, atau tautan MP4).');
+    return null;
+  }
+  if (!/^https?:\/\//i.test(normalized)) {
+    normalized = `https://${normalized}`;
+    setUrlInput(normalized);
+  }
+  try {
+    new URL(normalized);
+    return normalized;
+  } catch {
+    void showAlert.warning('URL Tidak Valid', 'Format URL video tidak valid.');
+    return null;
+  }
+}
+
+function resolveContentAndType({ type, videoSource, htmlContent, urlInput, setUrlInput, file }) {
+  if (type === 'text') {
+    if (!htmlContent.trim()) {
+      void showAlert.warning('Isi Materi Diperlukan', 'Silakan ketikkan konten materi pada editor teks TinyMCE.');
+      return null;
+    }
+    return { finalContent: htmlContent, resolvedType: type };
+  }
+  if (type === 'video' && videoSource === 'url') {
+    const finalContent = resolveMaterialVideoUrl(urlInput, setUrlInput);
+    return finalContent ? { finalContent, resolvedType: type } : null;
+  }
+  if (type === 'video' && videoSource === 'file' && !file) {
+    void showAlert.warning('File Video Diperlukan', 'Silakan pilih file video (MP4/WebM/MOV) dari komputer.');
+    return null;
+  }
+  if (type === 'document') {
+    if (!file) {
+      void showAlert.warning('File Dokumen Diperlukan', 'Silakan unggah file dokumen (PDF/Word/PPT/Excel).');
+      return null;
+    }
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    return { finalContent: '', resolvedType: isPdf ? 'pdf' : 'document' };
+  }
+  return { finalContent: '', resolvedType: type };
+}
+
+function validateAndPrepareMaterialPayload({
+  selectedCourseId,
+  selectedSessionId,
+  title,
+  type,
+  videoSource,
+  htmlContent,
+  urlInput,
+  setUrlInput,
+  file,
+  minReadMinutes,
+  titleInputRef,
+}) {
+  if (!selectedCourseId) { void showAlert.warning('Course Belum Dipilih', 'Silakan pilih course terlebih dahulu.'); return null; }
+  if (!selectedSessionId) { void showAlert.warning('Sesi Belum Dipilih', 'Silakan pilih atau buat sesi pembelajaran terlebih dahulu.'); return null; }
+  const trimmedTitle = title.trim();
+  if (!trimmedTitle) { void showAlert.warning('Judul Wajib Diisi', 'Silakan masukkan judul materi pembelajaran.'); titleInputRef.current?.focus(); return null; }
+
+  const resolved = resolveContentAndType({ type, videoSource, htmlContent, urlInput, setUrlInput, file });
+  if (!resolved) return null;
+
+  const needsFile = type === 'document' || (type === 'video' && videoSource === 'file');
+  const formData = new FormData();
+  formData.set('title', trimmedTitle);
+  formData.set('type', resolved.resolvedType);
+  formData.set('content', resolved.finalContent);
+  formData.set('minReadMinutes', String(Math.max(0, Math.min(180, Number(minReadMinutes || 0)))));
+  formData.set('sortOrder', '0');
+  if (needsFile && file) formData.set('file', file);
+
+  return { trimmedTitle, formData };
+}
 
 // Material creation/submission modal supporting direct course-session writes and queued admin review submissions.
 export default function SubmitMaterialModal({
@@ -18,11 +104,7 @@ export default function SubmitMaterialModal({
   initialSessionTitle = '',
   directCourseMode = Boolean(initialCourseId && initialSessionId),
 }) {
-  const modalDraftKey = initialSessionId
-    ? `dls_draft_submit_material_modal_s_${initialSessionId}`
-    : initialCourseId
-      ? `dls_draft_submit_material_modal_c_${initialCourseId}`
-      : 'dls_draft_submit_material_modal_global';
+  const modalDraftKey = resolveMaterialModalDraftKey(initialCourseId, initialSessionId);
   const [modalDraft, setModalDraft, clearModalDraft] = usePersistentDraft(modalDraftKey, () => ({
     selectedCourseId: initialCourseId ? String(initialCourseId) : '',
     selectedSessionId: initialSessionId ? String(initialSessionId) : '',
@@ -102,15 +184,10 @@ export default function SubmitMaterialModal({
   }, [initialCourseId, setSelectedCourseId]);
 
   useEffect(() => {
-    if (!selectedCourseId) {
-      setSessions([]);
-      setSelectedSessionId('');
-      return undefined;
-    }
+    if (!selectedCourseId) return undefined;
     let active = true;
     async function loadSessions() {
       try {
-        setLoadingSessions(true);
         const res = await api(`/courses/${selectedCourseId}/detail`);
         if (!active) return;
         const sessList = res.sessions || [];
@@ -137,6 +214,17 @@ export default function SubmitMaterialModal({
     return () => { active = false; };
   }, [selectedCourseId, initialCourseId, initialSessionId, setSelectedSessionId]);
 
+  const handleSelectCourse = useCallback((nextCourseId) => {
+    setSelectedCourseId(nextCourseId);
+    if (!nextCourseId) {
+      setSessions([]);
+      setSelectedSessionId('');
+      setLoadingSessions(false);
+      return;
+    }
+    setLoadingSessions(true);
+  }, [setSelectedCourseId, setSelectedSessionId]);
+
   async function handleCreateSession(e) {
     e.preventDefault();
     if (!selectedCourseId || !newSessionTitle.trim()) return;
@@ -156,48 +244,26 @@ export default function SubmitMaterialModal({
     } finally { setCreatingSession(false); }
   }
 
-  const isText = type === 'text';
-  const needsFile = type === 'document' || (type === 'video' && videoSource === 'file');
-
   async function handleSubmit(e, continueAdding = false) {
     e.preventDefault();
-    if (!selectedCourseId) { void showAlert.warning('Course Belum Dipilih', 'Silakan pilih course terlebih dahulu.'); return; }
-    if (!selectedSessionId) { void showAlert.warning('Sesi Belum Dipilih', 'Silakan pilih atau buat sesi pembelajaran terlebih dahulu.'); return; }
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) { void showAlert.warning('Judul Wajib Diisi', 'Silakan masukkan judul materi pembelajaran.'); titleInputRef.current?.focus(); return; }
-    if (isText && !htmlContent.trim()) { void showAlert.warning('Isi Materi Diperlukan', 'Silakan ketikkan konten materi pada editor teks TinyMCE.'); return; }
+    const prepared = validateAndPrepareMaterialPayload({
+      selectedCourseId,
+      selectedSessionId,
+      title,
+      type,
+      videoSource,
+      htmlContent,
+      urlInput,
+      setUrlInput,
+      file,
+      minReadMinutes,
+      titleInputRef,
+    });
+    if (!prepared) return;
 
-    let finalContent = isText ? htmlContent : '';
-    let resolvedType = type;
-
-    if (type === 'video') {
-      if (videoSource === 'url') {
-        let normalized = urlInput.trim();
-        if (!normalized) { void showAlert.warning('URL Video Diperlukan', 'Silakan masukkan URL video yang valid (YouTube, Vimeo, atau tautan MP4).'); return; }
-        if (!/^https?:\/\//i.test(normalized)) { normalized = `https://${normalized}`; setUrlInput(normalized); }
-        try { new URL(normalized); } catch { void showAlert.warning('URL Tidak Valid', 'Format URL video tidak valid.'); return; }
-        finalContent = normalized;
-      } else if (videoSource === 'file' && !file) {
-        void showAlert.warning('File Video Diperlukan', 'Silakan pilih file video (MP4/WebM/MOV) dari komputer.');
-        return;
-      }
-    }
-
-    if (type === 'document') {
-      if (!file) { void showAlert.warning('File Dokumen Diperlukan', 'Silakan unggah file dokumen (PDF/Word/PPT/Excel).'); return; }
-      if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) resolvedType = 'pdf';
-    }
-
+    const { trimmedTitle, formData } = prepared;
     setBusy(true); setError('');
     try {
-      const formData = new FormData();
-      formData.set('title', trimmedTitle);
-      formData.set('type', resolvedType);
-      formData.set('content', finalContent);
-      formData.set('minReadMinutes', String(Math.max(0, Math.min(180, Number(minReadMinutes || 0)))));
-      formData.set('sortOrder', '0');
-      if (needsFile && file) formData.set('file', file);
-
       const endpoint = directCourseMode ? `/courses/sessions/${selectedSessionId}/materials` : `/material-workflow/sessions/${selectedSessionId}/submissions`;
       await api(endpoint, { method: 'POST', body: formData });
 
@@ -223,9 +289,21 @@ export default function SubmitMaterialModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Tambah materi pembelajaran">
-      <div className="dls-modal-backdrop absolute inset-0" onClick={onClose} aria-hidden="true" />
-      <div className="dls-modal-panel absolute inset-x-0 bottom-0 flex max-h-[88dvh] w-full flex-col overflow-hidden !rounded-b-none sm:inset-0 sm:m-auto sm:max-h-[85dvh] sm:max-w-5xl sm:!rounded-[14px] lg:max-w-6xl">
+    <div className="fixed inset-0 z-50">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Area luar modal"
+        data-dls-action-ignore="true"
+        onClick={onClose}
+        className="dls-modal-backdrop absolute inset-0 cursor-default border-0"
+      />
+      <dialog
+        open
+        aria-modal="true"
+        aria-label="Tambah materi pembelajaran"
+        className="dls-modal-panel absolute inset-x-0 bottom-0 m-0 flex max-h-[88dvh] w-full flex-col overflow-hidden border-0 p-0 text-inherit !rounded-b-none sm:inset-0 sm:m-auto sm:max-h-[85dvh] sm:max-w-5xl sm:!rounded-[14px] lg:max-w-6xl"
+      >
         <div className="flex shrink-0 justify-center pb-1 pt-2.5 sm:hidden" aria-hidden="true">
           <div className="h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
         </div>
@@ -274,11 +352,11 @@ export default function SubmitMaterialModal({
             initialCourseTitle={initialCourseTitle}
             initialSessionTitle={initialSessionTitle}
             selectedCourseId={selectedCourseId}
-            setSelectedCourseId={setSelectedCourseId}
-            selectedSessionId={selectedSessionId}
+            setSelectedCourseId={handleSelectCourse}
+            selectedSessionId={selectedCourseId ? selectedSessionId : ''}
             setSelectedSessionId={setSelectedSessionId}
             courses={courses}
-            sessions={sessions}
+            sessions={selectedCourseId ? sessions : []}
             loadingCourses={loadingCourses}
             loadingSessions={loadingSessions}
             busy={busy}
@@ -357,7 +435,17 @@ export default function SubmitMaterialModal({
             </Button>
           </div>
         </div>
-      </div>
+      </dialog>
     </div>
   );
 }
+
+SubmitMaterialModal.propTypes = {
+  onClose: PropTypes.func.isRequired,
+  onSuccess: PropTypes.func,
+  initialCourseId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  initialSessionId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  initialCourseTitle: PropTypes.string,
+  initialSessionTitle: PropTypes.string,
+  directCourseMode: PropTypes.bool,
+};

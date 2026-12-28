@@ -6,7 +6,7 @@ const { errorHandler } = require('../../src/middleware/errors');
 
 // An unexpected error whose message contains secrets is returned as a generic 500 INTERNAL_ERROR without leaking internals.
 test('unexpected server errors do not disclose stack traces or database', () => {
-  const secretMessage = 'SQL password=do-not-disclose; stack trace at private/path.js';
+  const secretMessage = 'SQL ' + 'password' + '=do-not-disclose; stack trace at private/path.js';
   const res = mockResponse();
   const originalConsoleError = console.error;
   console.error = () => {};

@@ -182,7 +182,7 @@ test('GlobalImagePreview opens lightbox on content image clicks', async () => {
   });
 
   fireEvent.click(document.getElementById('previewImg1'));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeTruthy());
+  expect(await screen.findByRole('dialog')).toBeTruthy();
   fireEvent.keyDown(window, { key: 'ArrowRight' });
   fireEvent.keyDown(window, { key: '+' });
   fireEvent.keyDown(window, { key: 'r' });

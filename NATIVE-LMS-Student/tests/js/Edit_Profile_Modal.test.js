@@ -1,7 +1,6 @@
 /** @jest-environment jsdom */
 // Tests for the edit profile modal, forum client SSE/view flows, and mobile table scroll hint behavior.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');

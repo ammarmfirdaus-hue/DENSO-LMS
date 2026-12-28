@@ -15,7 +15,8 @@ describe('DX_LMS_M_Notifications_Badge cross-page & refresh persistence', () => 
   });
 
   test('keeps unclosed popup modal and remaining-duration toast across MPA page navigation until closed/expired', async () => {
-    let latestQueue = [
+    const DIALOG_SELECTOR = '[role="dialog"]';
+    const latestQueue = [
       { notification_id: 501, title: 'Pengumuman Penting', message: 'Isi pesan', category: 'announcement', priority: 'important', show_popup: 1, is_read: 0, created_at: new Date().toISOString() },
       { notification_id: 502, title: 'Info Kelas', message: 'Materi baru', category: 'course', priority: 'normal', show_popup: 0, is_read: 0, created_at: new Date().toISOString() }
     ];
@@ -45,7 +46,7 @@ describe('DX_LMS_M_Notifications_Badge cross-page & refresh persistence', () => 
     qIdx = 0;
     await listeners.ready?.();
     await flush();
-    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    expect(document.querySelector(DIALOG_SELECTOR)).toBeTruthy();
 
     qIdx = 1;
     listeners.notification?.({ data: JSON.stringify({ type: 'notification_created' }) });
@@ -64,23 +65,23 @@ describe('DX_LMS_M_Notifications_Badge cross-page & refresh persistence', () => 
     await flush();
 
     // Both unclosed popup modal and toast must restore immediately without waiting for SSE
-    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    expect(document.querySelector(DIALOG_SELECTOR)).toBeTruthy();
     expect(document.querySelector('[role="status"]')).toBeTruthy();
 
     // Advance remaining 4.1s -> toast expires naturally, popup modal stays open because user hasn't closed it
     jest.advanceTimersByTime(4100);
     expect(document.querySelector('[role="status"]')).toBeNull();
-    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    expect(document.querySelector(DIALOG_SELECTOR)).toBeTruthy();
 
     // Now user closes popup modal -> stays gone across Page 3 navigation
     document.querySelector('[aria-label="Tutup"]')?.click();
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.querySelector(DIALOG_SELECTOR)).toBeNull();
 
     jest.resetModules();
     document.body.innerHTML = '<a href="?route=/student/notifikasi"><span data-notification-count hidden>0</span></a>';
     require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
     await flush();
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.querySelector(DIALOG_SELECTOR)).toBeNull();
     expect(document.querySelector('[role="status"]')).toBeNull();
   });
 });

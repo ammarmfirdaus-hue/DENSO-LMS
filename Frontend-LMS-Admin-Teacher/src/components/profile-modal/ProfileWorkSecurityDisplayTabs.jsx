@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { ChevronDown, Eye, EyeOff, Moon, Sun } from 'lucide-react';
 import ToggleSwitch from '../ToggleSwitch';
 import { INPUT_CLASS, LABEL_CLASS, READONLY_CLASS, formatRoleLabel } from './utils';
@@ -118,4 +119,38 @@ export function ProfileDisplayTab({ isDark, onToggleTheme, fullname, email, depa
     </div>
   );
 }
+
+ProfileWorkTab.propTypes = {
+  user: PropTypes.object,
+  department: PropTypes.string,
+  setDepartment: PropTypes.func,
+  position: PropTypes.string,
+  setPosition: PropTypes.func,
+  departments: PropTypes.array,
+  availablePositions: PropTypes.array,
+};
+
+ProfileSecurityTab.propTypes = {
+  currentPassword: PropTypes.string,
+  setCurrentPassword: PropTypes.func,
+  newPassword: PropTypes.string,
+  setNewPassword: PropTypes.func,
+  confirmPassword: PropTypes.string,
+  setConfirmPassword: PropTypes.func,
+  showCurrentPw: PropTypes.bool,
+  setShowCurrentPw: PropTypes.func,
+  showNewPw: PropTypes.bool,
+  setShowNewPw: PropTypes.func,
+  showConfirmPw: PropTypes.bool,
+  setShowConfirmPw: PropTypes.func,
+};
+
+ProfileDisplayTab.propTypes = {
+  isDark: PropTypes.bool,
+  onToggleTheme: PropTypes.func,
+  fullname: PropTypes.string,
+  email: PropTypes.string,
+  department: PropTypes.string,
+  position: PropTypes.string,
+};
 

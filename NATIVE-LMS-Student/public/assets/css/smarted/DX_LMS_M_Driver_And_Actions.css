@@ -22,7 +22,7 @@ html.dark .driver-popover {
     font-size: 15px !important;
     font-weight: 700 !important;
     line-height: 1.35 !important;
-    letter-spacing: -0.01em !important;
+    letter-spacing: -0.01em;
     color: var(--se-ink) !important;
 }
 .driver-popover-description {

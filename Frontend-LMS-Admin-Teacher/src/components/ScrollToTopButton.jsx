@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 // Floating scroll-to-top button that fades in after scrolling past 200px.
 export default function ScrollToTopButton() {
   const [visible, setVisible] = useState(false);
@@ -14,10 +18,6 @@ export default function ScrollToTopButton() {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
-
-  function scrollToTop() {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
 
   return (
     <button

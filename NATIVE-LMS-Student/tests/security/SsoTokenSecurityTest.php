@@ -86,4 +86,3 @@ final class SsoTokenSecurityTest extends TestCase
         $this->assertNull(verifySsoToken(self::makeToken(['sub' => ''])));
     }
 }
-

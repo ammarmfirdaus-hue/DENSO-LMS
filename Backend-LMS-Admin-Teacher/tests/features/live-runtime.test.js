@@ -5,6 +5,7 @@ const path = require('node:path');
 const { test } = require('@jest/globals');
 
 const enabled = process.env.DLS_RUN_LOCAL_SMOKE === '1';
+const NOTIFICATIONS_PATH = '/notifications';
 let env;
 let jwt;
 
@@ -104,7 +105,7 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
     '/auth/me', '/dashboard/summary', '/dashboard/courses', '/dashboard/activity', '/courses', '/users',
     '/reviewers', '/grades', '/material-workflow/reviewers', '/material-workflow/trainers',
     '/material-workflow/submissions', '/material-workflow/published', '/forum/management/courses',
-    '/notifications', '/notifications/unread-count', '/jobs'
+    NOTIFICATIONS_PATH, '/notifications/unread-count', '/jobs'
   ];
   for (const pathname of adminPaths) {
     await (async () => {
@@ -116,7 +117,7 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
     })();
   }
 
-  for (const pathname of ['/dashboard/summary', '/courses', '/grades', '/users', '/material-workflow/submissions', '/material-workflow/published', '/forum/management/courses', '/notifications']) {
+  for (const pathname of ['/dashboard/summary', '/courses', '/grades', '/users', '/material-workflow/submissions', '/material-workflow/published', '/forum/management/courses', NOTIFICATIONS_PATH]) {
     const result = await apiRequest(pathname, teacher);
     assert.equal(result.status, 200, `Teacher GET ${pathname}`);
   }
@@ -129,7 +130,7 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
   assert.equal(reviewerSubmissions.status, 200);
   const teacherReviewAttempt = await apiRequest('/material-workflow/reviewer/submissions', teacher);
   assert.equal(teacherReviewAttempt.status, 403);
-  assert.equal((await apiRequest('/notifications', student)).status, 200);
+  assert.equal((await apiRequest(NOTIFICATIONS_PATH, student)).status, 200);
 
   await (async () => {
     const cookieName = setup().SSO_COOKIE_NAME;
@@ -222,7 +223,7 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
   const teacher = makeToken('teacher');
   const anonymousWrites = [
     ['/courses', 'POST'],
-    ['/notifications', 'POST'],
+    [NOTIFICATIONS_PATH, 'POST'],
     ['/forum/management/sessions/DLS-QA-NOOP/1', 'PATCH'],
     ['/material-workflow/sessions/1/submissions', 'POST']
   ];
@@ -238,13 +239,13 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
   });
   assert.equal(forbiddenUserCreate.status, 403, 'Teacher cannot create staff accounts');
 
-  const forbiddenAudience = await apiRequest('/notifications', teacher, {
+  const forbiddenAudience = await apiRequest(NOTIFICATIONS_PATH, teacher, {
     method: 'POST', headers: { Origin: config.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: 'DLS QA', message: 'No data should be written', targetRoles: ['admin'], sendEmail: false })
   });
   assert.equal(forbiddenAudience.status, 403, 'Teacher cannot send notification to admin');
 
-  const invalidNotification = await apiRequest('/notifications', makeToken('admin'), {
+  const invalidNotification = await apiRequest(NOTIFICATIONS_PATH, makeToken('admin'), {
     method: 'POST', headers: { Origin: config.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: '', message: '', targetRoles: ['student'], sendEmail: false })
   });
@@ -271,7 +272,7 @@ function parseStudentEnv() {
   const values = {};
   if (!fs.existsSync(envPath)) return values;
   for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
-    const match = line.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
+    const match = line.match(/^([A-Za-z_]\w*)=(.*)$/);
     if (match) values[match[1]] = match[2].trim().replace(/^['"]|['"]$/g, '');
   }
   return values;

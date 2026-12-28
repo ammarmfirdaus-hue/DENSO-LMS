@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import Modal from './Modal';
@@ -136,3 +137,18 @@ export default function SearchableSelect({
     </>
   );
 }
+
+SearchableSelect.propTypes = {
+  options: PropTypes.array,
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  onChange: PropTypes.func,
+  name: PropTypes.string,
+  id: PropTypes.string,
+  placeholder: PropTypes.string,
+  className: PropTypes.string,
+  required: PropTypes.bool,
+  disabled: PropTypes.bool,
+  title: PropTypes.string,
+  clearable: PropTypes.bool,
+  'aria-label': PropTypes.string,
+};

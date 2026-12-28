@@ -13,13 +13,14 @@ const sharedRules = {
   ...reactHooks.configs.recommended.rules,
   // React 17+ JSX transform handles scope without manual React imports.
   'react/react-in-jsx-scope': 'off',
-  'react/prop-types': 'off',
+  'react/prop-types': 'warn',
+  'react/jsx-child-element-spacing': 'warn',
   'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
   // Allow intentional empty catch blocks in resilient browser fallback paths.
   'no-empty': ['error', { allowEmptyCatch: true }],
   'no-console': ['warn', { allow: ['warn', 'error'] }],
-  // React Hooks v7 compiler guidance rules (`set-state-in-effect` disabled to allow standard async fetch/reset effects).
-  'react-hooks/set-state-in-effect': 'off',
+  // React Hooks v7 compiler guidance rules kept as warnings and satisfied in source code.
+  'react-hooks/set-state-in-effect': 'warn',
   'react-hooks/refs': 'warn',
   'react-hooks/static-components': 'warn',
   'react-hooks/purity': 'warn'

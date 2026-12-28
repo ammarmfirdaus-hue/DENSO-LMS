@@ -1,7 +1,57 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { AlertCircle, CheckCircle2, FileText, Sparkles, Trash2, Users, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { parseTargetStudentEntries, resolveTargetStudentMatches } from './targetStudentHelpers';
+
+function getTextareaValidationBorder(analysis) {
+  if (analysis.invalidEntries.length > 0) return 'border-amber-500/80 focus:border-amber-600';
+  if (analysis.validStudents.length > 0) return 'border-emerald-500/70 focus:border-emerald-600';
+  return 'border-outline focus:border-primary dark:border-[#3f3f3f]';
+}
+
+function SelectedStudentsChips({ validStudents, remoteSearching, disabled, onRemoveStudent }) {
+  if (validStudents.length > 0) {
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {validStudents.map(({ student }) => (
+          <span
+            key={student.npk}
+            className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-on-surface dark:border-primary/40 dark:bg-primary/20 dark:text-[#ededed]"
+          >
+            <span>
+              <strong>{student.fullname}</strong>{' '}
+              <span className="font-mono text-muted dark:text-[#b8b8b8]">({student.npk})</span>
+            </span>
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              disabled={disabled}
+              onClick={() => onRemoveStudent(student.npk)}
+              aria-label={`Hapus ${student.fullname}`}
+              className="grid size-4 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-red-500/15 hover:text-red-600 disabled:opacity-50"
+            >
+              <X className="size-3" />
+            </button>
+          </span>
+        ))}
+      </div>
+    );
+  }
+  if (remoteSearching) return null;
+  return (
+    <p className="text-[11px] text-amber-700 dark:text-amber-400">
+      Belum ada student valid terdeteksi. Ketik minimal 1 NPK atau nama lengkap student yang aktif.
+    </p>
+  );
+}
+
+SelectedStudentsChips.propTypes = {
+  validStudents: PropTypes.array.isRequired,
+  remoteSearching: PropTypes.bool,
+  disabled: PropTypes.bool,
+  onRemoveStudent: PropTypes.func.isRequired,
+};
 
 // Course target selector: all active students or bulk-entered NPK/name list with live validation.
 export default function TargetStudentSelector({
@@ -15,9 +65,10 @@ export default function TargetStudentSelector({
   disabled = false
 }) {
   const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [studentsLoaded, setStudentsLoaded] = useState(false);
   const [remoteSearching, setRemoteSearching] = useState(false);
   const [lookupError, setLookupError] = useState('');
+  const [hasUserEdited, setHasUserEdited] = useState(false);
   const searchedTermsRef = useRef(new Set());
   const [internalBulkText, setInternalBulkText] = useState(() => {
     if (!storageKey || typeof window === 'undefined') return '';
@@ -28,8 +79,10 @@ export default function TargetStudentSelector({
     }
   });
   const isBulkControlled = controlledBulkText !== undefined && typeof onBulkTextChange === 'function';
-  const bulkText = isBulkControlled ? controlledBulkText : internalBulkText;
+  const rawBulkText = isBulkControlled ? controlledBulkText : internalBulkText;
+  const bulkText = !hasUserEdited && rawBulkText === '' && selectedNpks.length > 0 ? selectedNpks.join('\n') : rawBulkText;
   const setBulkText = useCallback((nextVal) => {
+    setHasUserEdited(true);
     if (isBulkControlled) {
       onBulkTextChange(nextVal);
       return;
@@ -45,26 +98,20 @@ export default function TargetStudentSelector({
     }
   }, [isBulkControlled, onBulkTextChange, storageKey]);
   const [activeLineIndex, setActiveLineIndex] = useState(0);
-  const dirtyRef = useRef(Boolean(bulkText));
+  const dirtyRef = useRef(Boolean(rawBulkText));
   const textareaRef = useRef(null);
+  const loading = scope === 'specific' && students.length === 0 && !studentsLoaded;
 
   // Lazily fetch active students only when switching to specific targeting mode.
   useEffect(() => {
-    if (scope !== 'specific' || students.length > 0) return;
-    setLoading(true);
+    if (scope !== 'specific' || students.length > 0) return undefined;
+    let active = true;
     api('/enrollments/options?studentSearch=')
-      .then((res) => setStudents(res.students || []))
+      .then((res) => { if (active) setStudents(res.students || []); })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => { if (active) setStudentsLoaded(true); });
+    return () => { active = false; };
   }, [scope, students.length]);
-
-  // Seed the textarea once from pre-selected NPKs unless the user has started editing.
-  useEffect(() => {
-    if (scope !== 'specific') return;
-    if (!dirtyRef.current && bulkText === '' && selectedNpks.length > 0) {
-      setBulkText(selectedNpks.join('\n'));
-    }
-  }, [scope, selectedNpks, bulkText, setBulkText]);
 
   // Build case-insensitive NPK and full-name lookup maps for O(1) bulk validation.
   const studentLookup = useMemo(() => {
@@ -315,13 +362,7 @@ export default function TargetStudentSelector({
             onClick={(e) => updateCursorLine(e.target)}
             onKeyUp={(e) => updateCursorLine(e.target)}
             placeholder={'Contoh, satu data per baris:\n400001\nDina Rahmawati\nRahmawati'}
-            className={`w-full rounded-lg border bg-surface-lowest px-3 py-2.5 font-mono text-xs leading-relaxed text-on-surface outline-none transition dark:bg-[#1a1a1a] dark:text-[#ededed] ${
-              analysis.invalidEntries.length > 0
-                ? 'border-amber-500/80 focus:border-amber-600'
-                : analysis.validStudents.length > 0
-                  ? 'border-emerald-500/70 focus:border-emerald-600'
-                  : 'border-outline focus:border-primary dark:border-[#3f3f3f]'
-            }`}
+            className={`w-full rounded-lg border bg-surface-lowest px-3 py-2.5 font-mono text-xs leading-relaxed text-on-surface outline-none transition dark:bg-[#1a1a1a] dark:text-[#ededed] ${getTextareaValidationBorder(analysis)}`}
           />
 
           {lineSuggestions.length > 0 && (
@@ -348,7 +389,7 @@ export default function TargetStudentSelector({
             <p className="text-xs text-muted">Memuat daftar student aktif untuk validasi otomatis...</p>
           ) : (
             <div className="space-y-2">
-              {remoteSearching && <p role="status" className="text-xs text-muted">Mencari NPK atau nama di seluruh student aktif...</p>}
+              {remoteSearching && <output className="block text-xs text-muted">Mencari NPK atau nama di seluruh student aktif...</output>}
               {lookupError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{lookupError}</p>}
               {analysis.totalEntries > 0 && (
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
@@ -404,35 +445,12 @@ export default function TargetStudentSelector({
                 </p>
               )}
 
-              {analysis.validStudents.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {analysis.validStudents.map(({ student }) => (
-                    <span
-                      key={student.npk}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-on-surface dark:border-primary/40 dark:bg-primary/20 dark:text-[#ededed]"
-                    >
-                      <span>
-                        <strong>{student.fullname}</strong>{' '}
-                        <span className="font-mono text-muted dark:text-[#b8b8b8]">({student.npk})</span>
-                      </span>
-                      <button
-                        type="button"
-                        data-dls-action-ignore="true"
-                        disabled={disabled}
-                        onClick={() => removeStudentByNpk(student.npk)}
-                        aria-label={`Hapus ${student.fullname}`}
-                        className="grid size-4 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-red-500/15 hover:text-red-600 disabled:opacity-50"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              ) : remoteSearching ? null : (
-                <p className="text-[11px] text-amber-700 dark:text-amber-400">
-                  Belum ada student valid terdeteksi. Ketik minimal 1 NPK atau nama lengkap student yang aktif.
-                </p>
-              )}
+              <SelectedStudentsChips
+                validStudents={analysis.validStudents}
+                remoteSearching={remoteSearching}
+                disabled={disabled}
+                onRemoveStudent={removeStudentByNpk}
+              />
             </div>
           )}
         </div>
@@ -440,3 +458,14 @@ export default function TargetStudentSelector({
     </div>
   );
 }
+
+TargetStudentSelector.propTypes = {
+  scope: PropTypes.string,
+  onScopeChange: PropTypes.func.isRequired,
+  selectedNpks: PropTypes.array,
+  onSelectedNpksChange: PropTypes.func.isRequired,
+  bulkText: PropTypes.string,
+  onBulkTextChange: PropTypes.func,
+  storageKey: PropTypes.string,
+  disabled: PropTypes.bool,
+};

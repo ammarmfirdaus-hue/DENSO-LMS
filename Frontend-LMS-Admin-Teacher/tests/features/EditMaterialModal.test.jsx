@@ -73,7 +73,7 @@ test('JobsCenter displays SSE running/settled events and edge cases', async () =
   }));
 
   render(<JobsCenter />);
-  await waitFor(() => expect(screen.getByText(/Antrean #7/)).toBeTruthy());
+  expect(await screen.findByText(/Antrean #7/)).toBeTruthy();
 
   // SSE item, progress & settled events
   act(() => {

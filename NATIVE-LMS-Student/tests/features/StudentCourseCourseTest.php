@@ -56,7 +56,7 @@ final class StudentCourseCourseTest extends TestCase
         }
         $pdo->prepare("INSERT IGNORE INTO course_enrollments (course_id, student_id, enrollment_status) VALUES (?, 1, 'active')")->execute([$courseId]);
 
-        $courseCtrl = new DX_LMS_M_Student_Course();
+        $courseCtrl = new DxLmsMStudentCourse();
         ob_start();
         try {
             $courseCtrl->index();
@@ -66,7 +66,7 @@ final class StudentCourseCourseTest extends TestCase
         }
         $this->assertNotEmpty($catalogHtml);
 
-        $detailCtrl = new DX_LMS_M_Student_Course_Detail();
+        $detailCtrl = new DxLmsMStudentCourseDetail();
         $_GET = ['id' => 'DX-K3-001', 'tab' => 'materi'];
         ob_start();
         try {
@@ -77,7 +77,7 @@ final class StudentCourseCourseTest extends TestCase
         }
         $this->assertStringContainsString('Keselamatan Kerja LOTO', $detailHtml);
 
-        $profilCtrl = new DX_LMS_M_Student_Profil();
+        $profilCtrl = new DxLmsMStudentProfil();
         $_GET = [];
         foreach (['index', 'detail', 'pengaturan'] as $method) {
             ob_start();
@@ -116,19 +116,18 @@ final class StudentCourseCourseTest extends TestCase
         $this->assertSame(64, strlen($hash));
 
         // Render DX_LMS_M_Student_Course_Detail view directly with completed sessions & evaluations
-        $ctrl = new class () extends DX_LMS_M_Controller {
-            public function renderPublic(string $viewName, array $data = []): string
-            {
-                ob_start();
-                try {
-                    $this->view($viewName, $data);
-                    return (string) ob_get_contents();
-                } finally {
-                    ob_end_clean();
-                }
+        $baseCtrl = new DxLmsMController();
+        $viewMethod = new ReflectionMethod($baseCtrl, 'view');
+        $renderPublic = static function (string $viewName, array $data = []) use ($baseCtrl, $viewMethod): string {
+            ob_start();
+            try {
+                $viewMethod->invoke($baseCtrl, $viewName, $data);
+                return (string) ob_get_contents();
+            } finally {
+                ob_end_clean();
             }
         };
-        $html = $ctrl->renderPublic('DX_LMS_M_Student_Course_Detail', [
+        $html = $renderPublic('DX_LMS_M_Student_Course_Detail', [
             'course' => [
                 'id' => 'DX-K3-001',
                 'public_id' => 'pub_k3',

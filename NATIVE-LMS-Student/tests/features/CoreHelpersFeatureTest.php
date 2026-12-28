@@ -54,7 +54,7 @@ final class CoreHelpersFeatureTest extends TestCase
         $this->assertTrue(is_array(Lang::all('en')));
         $switcher = Lang::switcherHtml();
         $this->assertTrue(str_contains($switcher, 'lang=id') || str_contains($switcher, 'lang=en') || $switcher !== '');
-        $this->assertSame('5 modules', __(':count modules', ['count' => 5]));
+        $this->assertSame('5 modules', Lang::get(':count modules', ['count' => 5]));
         Lang::setLocale('id');
         $this->assertSame('id', Lang::locale());
     }
@@ -87,25 +87,18 @@ final class CoreHelpersFeatureTest extends TestCase
     public function testDxLmsMControllerResolvesViews(): void
     {
 
-        $ctrl = new class extends DX_LMS_M_Controller {
-            public function callRender(string $v, array $d): void
-            {
-                $this->view($v, $d);
-            }
-            public function callModel(string $m): object
-            {
-                return $this->model($m);
-            }
-        };
+        $ctrl = new DxLmsMController();
+        $viewMethod = new ReflectionMethod($ctrl, 'view');
+        $modelMethod = new ReflectionMethod($ctrl, 'model');
         ob_start();
-        $ctrl->callRender('DX_LMS_M_Auth_Login', ['csrf_token' => 'test-csrf-token']);
+        $viewMethod->invoke($ctrl, 'DX_LMS_M_Auth_Login', ['csrf_token' => 'test-csrf-token']);
         $html = (string) ob_get_clean();
         $this->assertTrue(str_contains($html, 'test-csrf-token'));
 
         $threwInvalidModel = false;
         try {
-            $ctrl->callModel('../bad');
-        } catch (InvalidArgumentException $e) {
+            $modelMethod->invoke($ctrl, '../bad');
+        } catch (InvalidArgumentException) {
             $threwInvalidModel = true;
         }
         $this->assertTrue($threwInvalidModel);
@@ -114,7 +107,7 @@ final class CoreHelpersFeatureTest extends TestCase
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
         unset($_SERVER['HTTP_ORIGIN'], $_SERVER['HTTP_REFERER']);
-        @DX_LMS_M_Request_Middleware::handle();
+        @DxLmsMRequestMiddleware::handle();
         $this->assertTrue(isset($_SESSION['_request_limit']['count']) && (int) $_SESSION['_request_limit']['count'] >= 1);
     }
 

@@ -17,10 +17,10 @@ export function applyTheme(theme, persist = false) {
   const root = document.documentElement;
   if (theme === 'dark') {
     root.classList.add('dark');
-    root.setAttribute('data-theme', 'dark');
+    root.dataset.theme = 'dark';
   } else {
     root.classList.remove('dark');
-    root.setAttribute('data-theme', 'light');
+    root.dataset.theme = 'light';
   }
   if (persist) {
     localStorage.setItem(THEME_STORAGE_KEY, theme);

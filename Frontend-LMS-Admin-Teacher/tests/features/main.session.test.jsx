@@ -29,15 +29,20 @@ jest.mock('../../src/features/auth/DX_LMS_M_Auth_Login', () => function MockLogi
   return <div>LoginScreen</div>;
 });
 
-jest.mock('../../src/layouts/AppLayout', () => function MockLayout({ user, onLogout }) {
-  const { Outlet } = require('react-router-dom');
-  return (
-    <div>
-      <span>Layout:{user?.npk}</span>
-      <button type="button" onClick={onLogout}>Logout</button>
-      <Outlet />
-    </div>
-  );
+jest.mock('../../src/layouts/AppLayout', () => {
+  const PropTypes = require('prop-types');
+  function MockLayout({ user, onLogout }) {
+    const { Outlet } = require('react-router-dom');
+    return (
+      <div>
+        <span>Layout:{user?.npk}</span>
+        <button type="button" onClick={onLogout}>Logout</button>
+        <Outlet />
+      </div>
+    );
+  }
+  MockLayout.propTypes = { user: PropTypes.object, onLogout: PropTypes.func };
+  return MockLayout;
 });
 
 jest.mock('../../src/features/courses/DX_LMS_T_Courses', () => function MockCourses() {
@@ -88,8 +93,8 @@ describe('main Application session lifecycle and fallback routes', () => {
         </MemoryRouter>
       );
 
-      await waitFor(() => expect(screen.getByText('Layout:T01')).toBeTruthy());
-      await waitFor(() => expect(screen.getByText('CoursesScreen')).toBeTruthy());
+      expect(await screen.findByText('Layout:T01')).toBeTruthy();
+      expect(await screen.findByText('CoursesScreen')).toBeTruthy();
 
       // Advance >15s and trigger window focus to execute refreshSession (returns 401 -> forceLogout)
       nowVal += 20_000;
@@ -119,7 +124,7 @@ describe('main Application session lifecycle and fallback routes', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => expect(screen.getByText('Layout:ADM01')).toBeTruthy());
+    expect(await screen.findByText('Layout:ADM01')).toBeTruthy();
 
     await act(async () => {
       window.dispatchEvent(new CustomEvent('dls_session_expired', { detail: { message: 'Token kedaluwarsa' } }));
@@ -149,6 +154,6 @@ describe('main Application session lifecycle and fallback routes', () => {
     );
 
     await waitFor(() => expect(mockClear).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText('LoginScreen')).toBeTruthy());
+    expect(await screen.findByText('LoginScreen')).toBeTruthy();
   });
 });

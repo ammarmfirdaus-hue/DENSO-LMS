@@ -2,6 +2,16 @@ import { api } from '../../../api/client';
 import showAlert from '../../../utils/alert';
 import { compressImageToWebP } from '../../../utils/compress-forum-image';
 
+function resolveSessionStatusMessage({ nextStatus, title, reviewReset }) {
+  const statusWord = nextStatus === 'draft' ? 'Draft' : 'Aktif';
+  if (reviewReset) {
+    return `Sesi "${title}" kini berstatus ${statusWord}. Karena ada perubahan oleh Teacher, status course dikembalikan ke Draft dan wajib dikirim ulang ke Reviewer.`;
+  }
+  return nextStatus === 'draft'
+    ? `Sesi "${title}" berstatus Draft dan tidak akan muncul di Reviewer maupun Student.`
+    : `Sesi "${title}" kini berstatus Aktif dan akan tampil saat diajukan ke Reviewer.`;
+}
+
 // Encapsulates course session, material, enrollment target, and cover image mutations.
 export function useCourseContentActions({
   id,
@@ -60,11 +70,7 @@ export function useCourseContentActions({
       });
       void showAlert.success(
         nextStatus === 'draft' ? 'Sesi Diubah ke Draft' : 'Sesi Diaktifkan',
-        res?.reviewReset
-          ? `Sesi "${session.title}" kini berstatus ${nextStatus === 'draft' ? 'Draft' : 'Aktif'}. Karena ada perubahan oleh Teacher, status course dikembalikan ke Draft dan wajib dikirim ulang ke Reviewer.`
-          : nextStatus === 'draft'
-            ? `Sesi "${session.title}" berstatus Draft dan tidak akan muncul di Reviewer maupun Student.`
-            : `Sesi "${session.title}" kini berstatus Aktif dan akan tampil saat diajukan ke Reviewer.`
+        resolveSessionStatusMessage({ nextStatus, title: session.title, reviewReset: res?.reviewReset })
       );
       await load();
     } catch (e) {
@@ -193,7 +199,8 @@ export function useCourseContentActions({
       return;
     }
     const form = event.currentTarget;
-    const title = new FormData(form).get('title');
+    const rawTitle = new FormData(form).get('title');
+    const title = (typeof rawTitle === 'string' ? rawTitle : '').trim();
     setBusy(true);
     setError('');
     try {
@@ -201,12 +208,13 @@ export function useCourseContentActions({
         method: 'POST',
         body: JSON.stringify({ title, sessionCategory: newSessionCategory, status: newSessionStatus })
       });
-      void showAlert.success(
-        'Sesi Pembelajaran Dibuat',
-        res?.reviewReset
-          ? `Sesi "${title}" ditambahkan. Karena course diubah oleh Teacher, status course dikembalikan ke Draft dan wajib diajukan ulang ke Reviewer sebelum publikasi.`
-          : `Sesi "${title}" (${newSessionStatus === 'draft' ? 'Draft — disembunyikan dari Reviewer' : 'Aktif — tampil di Reviewer'}) berhasil ditambahkan.`
-      );
+      const statusNote = newSessionStatus === 'draft'
+        ? 'Draft — disembunyikan dari Reviewer'
+        : 'Aktif — tampil di Reviewer';
+      const createdMsg = res?.reviewReset
+        ? `Sesi "${title}" ditambahkan. Karena course diubah oleh Teacher, status course dikembalikan ke Draft dan wajib diajukan ulang ke Reviewer sebelum publikasi.`
+        : `Sesi "${title}" (${statusNote}) berhasil ditambahkan.`;
+      void showAlert.success('Sesi Pembelajaran Dibuat', createdMsg);
       form.reset();
       setNewSessionCategory('modul');
       setNewSessionStatus('active');

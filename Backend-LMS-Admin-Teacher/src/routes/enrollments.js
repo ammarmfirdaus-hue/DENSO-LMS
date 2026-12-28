@@ -122,10 +122,11 @@ router.post('/bulk', requirePermission('enrollments.decide', 'enrollments.recomm
 
     if (scope === 'specific') {
       await pool.request().input('cid', sql.BigInt, course.course_id).query('DELETE FROM dbo.course_target_students WHERE course_id=@cid');
-      for (const sNpk of Array.from(new Set(studentNpks))) {
-        await pool.request().input('cid', sql.BigInt, course.course_id).input('snpk', sql.VarChar(50), sNpk).input('by', sql.VarChar(50), req.user.sub)
-          .query('INSERT INTO dbo.course_target_students(course_id, student_npk, added_by) VALUES(@cid, @snpk, @by)');
-      }
+      await Promise.all(Array.from(new Set(studentNpks), (sNpk) => pool.request()
+        .input('cid', sql.BigInt, course.course_id)
+        .input('snpk', sql.VarChar(50), sNpk)
+        .input('by', sql.VarChar(50), req.user.sub)
+        .query('INSERT INTO dbo.course_target_students(course_id, student_npk, added_by) VALUES(@cid, @snpk, @by)')));
     }
 
     let result = { enrolled: 0 };

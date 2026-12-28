@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import {
   Camera,
   File,
@@ -31,27 +32,43 @@ export const TYPE_ICON = {
   link: Link2,
 };
 
+const YOUTUBE_HOSTS = new Set(['youtu.be', 'youtube.com', 'm.youtube.com', 'youtube-nocookie.com']);
+
+function extractYoutubeId(host, url) {
+  if (host === 'youtu.be') return url.pathname.split('/').find(Boolean) || '';
+  return url.searchParams.get('v') || /\/(?:embed|shorts)\/([^/?]+)/.exec(url.pathname)?.[1] || '';
+}
+
+const COVER_TONE_BY_PLATFORM = {
+  TikTok: 'bg-slate-950 text-white',
+  Instagram: 'bg-fuchsia-700 text-white',
+};
+
+function resolveFallbackCoverLabel(preview, item) {
+  if (preview?.platform) return preview.platform;
+  if (item.material_type === 'video') return 'Video materi';
+  if (item.material_type === 'link') return 'Tautan materi';
+  return item.original_file_name || 'Konten materi';
+}
+
 // Parses HTTPS external links into thumbnail/embed metadata for YouTube, TikTok, and Instagram.
 export function externalPreview(value = '') {
   try {
     const url = new URL(value);
     if (url.protocol !== 'https:') return null;
     const host = url.hostname.toLowerCase().replace(/^www\./, '');
-    if (host === 'youtu.be' || host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
-      const id =
-        host === 'youtu.be'
-          ? url.pathname.split('/').filter(Boolean)[0]
-          : url.searchParams.get('v') || url.pathname.match(/\/(?:embed|shorts)\/([^/?]+)/)?.[1];
+    if (YOUTUBE_HOSTS.has(host)) {
+      const id = extractYoutubeId(host, url);
       if (id && /^[A-Za-z0-9_-]{6,20}$/.test(id)) {
         return { platform: 'YouTube', Icon: PlayCircle, image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, url: value };
       }
     }
     if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
-      const id = url.pathname.match(/\/video\/(\d+)/)?.[1];
+      const id = /\/video\/(\d+)/.exec(url.pathname)?.[1];
       return { platform: 'TikTok', Icon: Music, embed: id ? `https://www.tiktok.com/player/v1/${id}?description=0&music_info=0` : null, url: value };
     }
     if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
-      const match = url.pathname.match(/^\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
+      const match = /^\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)/.exec(url.pathname);
       const pathType = match?.[1] === 'reels' ? 'reel' : match?.[1];
       return { platform: 'Instagram', Icon: Camera, embed: match ? `https://www.instagram.com/${pathType}/${match[2]}/embed/` : null, url: value };
     }
@@ -104,14 +121,11 @@ export default function MediaCover({ item, onPreview }) {
     );
   }
 
-  const label = preview?.platform || (item.material_type === 'video' ? 'Video materi' : item.material_type === 'link' ? 'Tautan materi' : item.original_file_name || 'Konten materi');
+  const label = resolveFallbackCoverLabel(preview, item);
   const CoverIcon = preview?.Icon || TYPE_ICON[item.material_type] || FileText;
   const color =
-    preview?.platform === 'TikTok'
-      ? 'bg-slate-950 text-white'
-      : preview?.platform === 'Instagram'
-        ? 'bg-fuchsia-700 text-white'
-        : 'bg-surface-low text-on-surface-variant dark:bg-[#242424] dark:text-[#dedede]';
+    COVER_TONE_BY_PLATFORM[preview?.platform] ||
+    'bg-surface-low text-on-surface-variant dark:bg-[#242424] dark:text-[#dedede]';
 
   return (
     <button type="button" data-dls-action-ignore="true" onClick={onPreview} className={`group flex flex-col items-center justify-center gap-2 px-4 text-center ${color} ${wrapClass}`} aria-label={`Buka pratinjau ${item.title}`}>
@@ -123,4 +137,15 @@ export default function MediaCover({ item, onPreview }) {
     </button>
   );
 }
+
+MediaCover.propTypes = {
+  item: PropTypes.shape({
+    title: PropTypes.string,
+    content: PropTypes.string,
+    material_type: PropTypes.string,
+    file_path: PropTypes.string,
+    original_file_name: PropTypes.string,
+  }).isRequired,
+  onPreview: PropTypes.func.isRequired,
+};
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { RefreshCw } from 'lucide-react';
 import Button from './Button';
 
@@ -50,4 +51,15 @@ export default function RefreshButton({
     </Button>
   );
 }
+
+RefreshButton.propTypes = {
+  onClick: PropTypes.func,
+  loading: PropTypes.bool,
+  disabled: PropTypes.bool,
+  label: PropTypes.string,
+  size: PropTypes.string,
+  variant: PropTypes.string,
+  className: PropTypes.string,
+  title: PropTypes.string,
+};
 

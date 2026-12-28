@@ -9,24 +9,24 @@ require_once APP_ROOT . '/Core/DX_LMS_M_Controller.php';
 require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
 
 if (!function_exists('signStudentCookieForTest')) {
-function signStudentCookieForTest(): string
-{
-    $now = time();
-    $enc = static fn (array $d): string => rtrim(strtr(base64_encode((string) json_encode($d)), '+/', '-_'), '=');
-    $h = $enc(['alg' => 'HS256', 'typ' => 'JWT']);
-    $p = $enc([
-        'sub' => '400001',
-        'student_id' => 1,
-        'name' => 'Dina Rahmawati',
-        'role' => 'student',
-        'iss' => SSO_JWT_ISSUER,
-        'aud' => SSO_JWT_AUDIENCE,
-        'iat' => $now - 5,
-        'exp' => $now + 3600,
-    ]);
-    $s = rtrim(strtr(base64_encode(hash_hmac('sha256', "$h.$p", SSO_JWT_SECRET, true)), '+/', '-_'), '=');
-    return "$h.$p.$s";
-}
+    function signStudentCookieForTest(): string
+    {
+        $now = time();
+        $enc = static fn (array $d): string => rtrim(strtr(base64_encode((string) json_encode($d)), '+/', '-_'), '=');
+        $h = $enc(['alg' => 'HS256', 'typ' => 'JWT']);
+        $p = $enc([
+            'sub' => '400001',
+            'student_id' => 1,
+            'name' => 'Dina Rahmawati',
+            'role' => 'student',
+            'iss' => SSO_JWT_ISSUER,
+            'aud' => SSO_JWT_AUDIENCE,
+            'iat' => $now - 5,
+            'exp' => $now + 3600,
+        ]);
+        $s = rtrim(strtr(base64_encode(hash_hmac('sha256', "$h.$p", SSO_JWT_SECRET, true)), '+/', '-_'), '=');
+        return "$h.$p.$s";
+    }
 }
 
 final class StudentControllersFeatureTest extends TestCase
@@ -54,80 +54,80 @@ final class StudentControllersFeatureTest extends TestCase
         };
 
         require_once APP_ROOT . '/Controllers/Student/Dashboard/DX_LMS_T_Student_Dashboard.php';
-        $dashHtml = $renderCapture(static fn () => (new DX_LMS_T_Student_Dashboard())->index());
+        $dashHtml = $renderCapture(static fn () => (new DxLmsTStudentDashboard())->index());
         $this->assertTrue(str_contains($dashHtml, 'Dina') && str_contains($dashHtml, 'html'));
 
         require_once APP_ROOT . '/Controllers/Student/Courses/DX_LMS_M_Student_Course.php';
-        $myCourseHtml = $renderCapture(static fn () => (new DX_LMS_M_Student_Course())->index());
-        $renderCapture(static fn () => (new DX_LMS_M_Student_Course())->catalog());
+        $myCourseHtml = $renderCapture(static fn () => (new DxLmsMStudentCourse())->index());
+        $renderCapture(static fn () => (new DxLmsMStudentCourse())->catalog());
         $this->assertTrue(str_contains($myCourseHtml, 'Course'));
 
         require_once APP_ROOT . '/Controllers/Student/Courses/DX_LMS_M_Student_Filters.php';
-        $filtersHtml = $renderCapture(static fn () => (new DX_LMS_M_Student_Filters())->index());
+        $filtersHtml = $renderCapture(static fn () => (new DxLmsMStudentFilters())->index());
         $this->assertTrue(str_contains($filtersHtml, '<html'));
 
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Riwayat.php';
-        $riwayatHtml = $renderCapture(static fn () => (new DX_LMS_T_Student_Riwayat())->index());
-        $this->assertTrue($riwayatHtml !== '');
+        $riwayatHtml = $renderCapture(static fn () => (new DxLmsTStudentRiwayat())->index());
+        $this->assertNotSame('', $riwayatHtml);
 
         require_once APP_ROOT . '/Controllers/Student/Notifications/DX_LMS_T_Student_Notifikasi.php';
-        $notifHtml = $renderCapture(static fn () => (new DX_LMS_T_Student_Notifikasi())->index());
+        $notifHtml = $renderCapture(static fn () => (new DxLmsTStudentNotifikasi())->index());
         $this->assertTrue(str_contains($notifHtml, '<html') || $notifHtml === '');
 
         require_once APP_ROOT . '/Controllers/Student/Profile/DX_LMS_M_Student_Profil.php';
-        $profilCtrl = new DX_LMS_M_Student_Profil();
-        $this->assertTrue($renderCapture(static fn () => $profilCtrl->index()) !== '');
-        $this->assertTrue($renderCapture(static fn () => $profilCtrl->detail()) !== '');
-        $this->assertTrue($renderCapture(static fn () => $profilCtrl->pengaturan()) !== '');
-        $this->assertTrue($renderCapture(static fn () => $profilCtrl->bantuan()) !== '');
+        $profilCtrl = new DxLmsMStudentProfil();
+        $this->assertNotSame('', $renderCapture(static fn () => $profilCtrl->index()));
+        $this->assertNotSame('', $renderCapture(static fn () => $profilCtrl->detail()));
+        $this->assertNotSame('', $renderCapture(static fn () => $profilCtrl->pengaturan()));
+        $this->assertNotSame('', $renderCapture(static fn () => $profilCtrl->bantuan()));
 
         require_once APP_ROOT . '/Controllers/Student/Courses/DX_LMS_M_Student_Course_Detail.php';
         $_GET = ['id' => 'DX-K3-001', 'tab' => 'materi'];
-        $cdHtml = $renderCapture(static fn () => (new DX_LMS_M_Student_Course_Detail())->index());
+        $cdHtml = $renderCapture(static fn () => (new DxLmsMStudentCourseDetail())->index());
         $this->assertTrue(str_contains($cdHtml, 'Detail Course'));
 
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Riwayat_Detail.php';
         $_GET = ['id' => 'DX-6SIG-009', 'tab' => 'materi'];
-        $rdHtml = $renderCapture(static fn () => (new DX_LMS_T_Student_Riwayat_Detail())->index());
+        $rdHtml = $renderCapture(static fn () => (new DxLmsTStudentRiwayatDetail())->index());
         $this->assertTrue(str_contains($rdHtml, 'Detail Riwayat'));
 
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Learning.php';
         $_GET = ['id' => 'DX-K3-001', 'session_id' => '102', 'material_index' => '0'];
-        $learnHtml = $renderCapture(static fn () => (new DX_LMS_T_Student_Learning())->index());
+        $learnHtml = $renderCapture(static fn () => (new DxLmsTStudentLearning())->index());
         $this->assertTrue(str_contains($learnHtml, 'Materi'));
 
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Quiz.php';
         $_GET = ['id' => 'DX-K3-001', 'type' => 'quiz', 'quiz_id' => '302'];
-        $quizHtml = $renderCapture(static fn () => (new DX_LMS_T_Student_Quiz())->index());
+        $quizHtml = $renderCapture(static fn () => (new DxLmsTStudentQuiz())->index());
         $this->assertTrue(str_contains($quizHtml, 'Post Test'));
 
         require_once APP_ROOT . '/Controllers/Student/Forum/DX_LMS_T_Student_Forum_Category.php';
         $_GET = ['course_id' => 'DX-K3-001', 'category_type' => 'materi', 'session_id' => '102'];
-        $this->assertTrue($renderCapture(static fn () => (new DX_LMS_T_Student_Forum_Category())->index()) !== '');
+        $this->assertNotSame('', $renderCapture(static fn () => (new DxLmsTStudentForumCategory())->index()));
 
         require_once APP_ROOT . '/Controllers/Student/Forum/DX_LMS_T_Student_Forum_New.php';
         $_GET = ['course_id' => 'DX-K3-001', 'category_type' => 'materi', 'session_id' => '102'];
-        $this->assertTrue($renderCapture(static fn () => (new DX_LMS_T_Student_Forum_New())->index()) !== '');
+        $this->assertNotSame('', $renderCapture(static fn () => (new DxLmsTStudentForumNew())->index()));
 
         require_once APP_ROOT . '/Controllers/Student/Forum/DX_LMS_T_Student_Forum_Thread.php';
         $_GET = ['id' => '77', 'course_id' => 'DX-K3-001', 'session_id' => '102'];
-        $this->assertTrue($renderCapture(static fn () => (new DX_LMS_T_Student_Forum_Thread())->index()) !== '');
+        $this->assertNotSame('', $renderCapture(static fn () => (new DxLmsTStudentForumThread())->index()));
 
         // Exercise additional View tabs directly (quiz, forum, capaian, riwayat) & Error View & Nilai Controller.
-        $course = DX_LMS_M_Student_Data::getCourseById('DX-K3-001', false);
-        $stats = DX_LMS_M_Student_Data::getStats();
+        $course = DxLmsMStudentData::getCourseById('DX-K3-001', false);
+        $stats = DxLmsMStudentData::getStats();
         $base_path = '';
         foreach (['quiz', 'forum', 'capaian'] as $tab) {
             ob_start();
-            include APP_ROOT . '/Views/Student/Courses/DX_LMS_M_Student_Course_Detail.php';
-            $this->assertTrue(ob_get_clean() !== '');
+            dlsRenderViewFile(APP_ROOT . '/Views/Student/Courses/DX_LMS_M_Student_Course_Detail.php', 'DX_LMS_M_Student_Course_Detail', get_defined_vars());
+            $this->assertNotSame('', ob_get_clean());
         }
-        $course = DX_LMS_M_Student_Data::getCourseById('DX-6SIG-009', false);
+        $course = DxLmsMStudentData::getCourseById('DX-6SIG-009', false);
         $courseCertificates = [];
         foreach (['quiz', 'forum', 'riwayat', 'capaian'] as $tab) {
             ob_start();
-            include APP_ROOT . '/Views/Student/History/DX_LMS_T_Student_Riwayat_Detail.php';
-            $this->assertTrue(ob_get_clean() !== '');
+            dlsRenderViewFile(APP_ROOT . '/Views/Student/History/DX_LMS_T_Student_Riwayat_Detail.php', 'DX_LMS_T_Student_Riwayat_Detail', get_defined_vars());
+            $this->assertNotSame('', ob_get_clean());
         }
 
         $_COOKIE[studentSsoCookieName()] = signStudentCookieForTest();
@@ -135,19 +135,19 @@ final class StudentControllersFeatureTest extends TestCase
         $_SESSION['_session_created'] = time();
         $_SESSION['_last_rotated'] = time();
         require_once APP_ROOT . '/Controllers/Student/Grades/DX_LMS_T_Student_Nilai.php';
-        $nilaiHtml = @$renderCapture(static fn () => (new DX_LMS_T_Student_Nilai())->index());
+        $nilaiHtml = @$renderCapture(static fn () => (new DxLmsTStudentNilai())->index());
         $this->assertTrue(str_contains($nilaiHtml, 'Nilai'));
 
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
         $_GET = ['logged_out' => '1'];
-        $renderCapture(static fn () => (new DX_LMS_M_Auth())->login());
+        $renderCapture(static fn () => (new DxLmsMAuth())->login());
         $this->assertTrue(!empty($_SESSION['csrf_token']));
 
         $error_code = 419;
         $error_title = 'Sesi Kedaluwarsa';
         $error_message = 'Muat ulang halaman.';
         ob_start();
-        include APP_ROOT . '/Views/Errors/DX_LMS_M_Error_Page.php';
+        dlsRenderViewFile(APP_ROOT . '/Views/Errors/DX_LMS_M_Error_Page.php', 'DX_LMS_M_Error_Page', compact('error_code', 'error_title', 'error_message'));
         $this->assertTrue(str_contains((string) ob_get_clean(), '419'));
 
         $_GET = [];

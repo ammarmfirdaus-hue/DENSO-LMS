@@ -146,7 +146,7 @@ async function getDashboardAnalytics({ user, days = 7 }) {
   const scopeKey = isAdmin ? 'global' : `teacher:${npk.slice(0, 50)}`;
   const dateWindow = buildDateWindow(normalizedDays);
   const startIso = dateWindow[0].isoDate;
-  const endIso = dateWindow[dateWindow.length - 1].isoDate;
+  const endIso = dateWindow.at(-1).isoDate;
 
   const corePromise = pool.request()
     .input('isAdmin', sql.Bit, isAdmin)
@@ -335,11 +335,21 @@ async function getDashboardAnalytics({ user, days = 7 }) {
     days: normalizedDays
   });
 
+function roundOneDecimalOrNull(value) {
+  if (value === null || value === undefined) return null;
+  return Math.round(Number(value) * 10) / 10;
+}
+
+function buildAnalyticsPipelineMap(statusRows) {
   const pipelineMap = { draft: 0, pending_review: 0, approved: 0, revision_requested: 0, published: 0 };
-  for (const row of breakdownResult.recordsets[0] || []) {
+  for (const row of statusRows || []) {
     const key = row.status === 'rejected' ? 'revision_requested' : row.status;
     if (key in pipelineMap) pipelineMap[key] = Number(row.total || 0);
   }
+  return pipelineMap;
+}
+
+  const pipelineMap = buildAnalyticsPipelineMap(breakdownResult.recordsets[0]);
   const pendingSubmissions = pipelineMap.pending_review;
 
   const activeCourses = Number(courseCounts.active_courses || 0);
@@ -353,12 +363,8 @@ async function getDashboardAnalytics({ user, days = 7 }) {
   const publishedMaterials = Number(assetCounts.published_materials || 0);
   const completedEnrollments = Number(progressAgg.completed_enrollments || 0);
   const avgProgress = Math.round(Number(progressAgg.avg_progress || 0) * 10) / 10;
-  const avgScore = progressAgg.avg_score === null || progressAgg.avg_score === undefined
-    ? null
-    : Math.round(Number(progressAgg.avg_score) * 10) / 10;
-  const avgQuizScore = progressAgg.avg_quiz_score === null || progressAgg.avg_quiz_score === undefined
-    ? null
-    : Math.round(Number(progressAgg.avg_quiz_score) * 10) / 10;
+  const avgScore = roundOneDecimalOrNull(progressAgg.avg_score);
+  const avgQuizScore = roundOneDecimalOrNull(progressAgg.avg_quiz_score);
 
   const dailyActivityMap = new Map((timeSeriesResult.recordsets[0] || []).map(r => [r.d, Number(r.total || 0)]));
   const dailyStudentMap = new Map((timeSeriesResult.recordsets[1] || []).map(r => [r.d, {
@@ -391,9 +397,12 @@ async function getDashboardAnalytics({ user, days = 7 }) {
     const activities = isoDate === endIso ? liveActivityCount : Math.max(liveActivityCount, snapActivities);
     const snapCourses = snap ? Number(snap.active_courses || 0) : cumulativeCoursesFn(isoDate);
     const snapSessions = snap ? Number(snap.active_sessions || 0) : cumulativeSessionsFn(isoDate);
-    const snapUsers = snap
-      ? (isAdmin ? Number(snap.active_employees || 0) + Number(snap.active_students || 0) : Number(snap.active_students || 0))
-      : (isAdmin ? cumulativeEmployeesFn(isoDate) + activeStudents : activeStudents);
+    const snapUsersFallback = isAdmin ? cumulativeEmployeesFn(isoDate) + activeStudents : activeStudents;
+    let snapUsers = snapUsersFallback;
+    if (snap) {
+      const employeeCount = isAdmin ? Number(snap.active_employees || 0) : 0;
+      snapUsers = employeeCount + Number(snap.active_students || 0);
+    }
 
     return {
       date: isoDate,
@@ -435,7 +444,7 @@ async function getDashboardAnalytics({ user, days = 7 }) {
     pendingEnrollmentRequests: mysqlTelemetry.available ? mysqlTelemetry.pendingEnrollmentRequests : 0
   };
 
-  const todayActivities = trends[trends.length - 1]?.activities || 0;
+  const todayActivities = trends.at(-1)?.activities || 0;
   void upsertTodaySnapshot({ scopeKey, summary: summaryPayload, dailyActivities: todayActivities });
 
   return {

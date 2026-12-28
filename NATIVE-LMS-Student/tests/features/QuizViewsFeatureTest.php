@@ -74,7 +74,7 @@ final class QuizViewsFeatureTest extends TestCase
 
         // Render DX_LMS_M_Auth logout confirmation form (GET when logged in -> no exit())
         ob_start();
-        (new DX_LMS_M_Auth())->logout();
+        (new DxLmsMAuth())->logout();
         $logoutHtml = (string) ob_get_clean();
         $this->assertTrue(str_contains($logoutHtml, 'csrf') || str_contains($logoutHtml, 'Keluar') || strlen($logoutHtml) > 20);
 
@@ -93,7 +93,7 @@ final class QuizViewsFeatureTest extends TestCase
         ] as [$quizError, $realQuiz]) {
             $_GET['auto_submitted'] = '1';
             ob_start();
-            include APP_ROOT . '/Views/Student/Learning/partials/quiz/DX_LMS_T_Quiz_Real.php';
+            dlsRenderPartial('Student/Learning/partials/quiz/DX_LMS_T_Quiz_Real', get_defined_vars());
             $this->assertTrue(strlen((string) ob_get_clean()) > 20);
         }
         unset($_GET['auto_submitted']);
@@ -110,7 +110,7 @@ final class QuizViewsFeatureTest extends TestCase
             [false, [], 0],
         ] as [$isHistoryMode, $historyAttempt, $totalQuestions]) {
             ob_start();
-            include APP_ROOT . '/Views/Student/Learning/partials/quiz/DX_LMS_T_Quiz_Legacy.php';
+            dlsRenderPartial('Student/Learning/partials/quiz/DX_LMS_T_Quiz_Legacy', get_defined_vars());
             $this->assertTrue(strlen((string) ob_get_clean()) > 20);
         }
 
@@ -122,7 +122,7 @@ final class QuizViewsFeatureTest extends TestCase
         $courseEvalScores = [['quiz_id' => 303, 'has_attempt' => true, 'eval_type' => 'Post Test', 'quiz_title' => 'Post Test DMAIC', 'passing_score' => 75, 'submitted_at' => '2026-12-20 09:00:00', 'score_released' => 1, 'score' => 92, 'released_at' => '2026-12-20 09:15:00']];
         $rawCompletedAt = '2026-12-20 09:30:00';
         ob_start();
-        include APP_ROOT . '/Views/Student/History/partials/DX_LMS_T_Riwayat_Timeline.php';
+        dlsRenderPartial('Student/History/partials/DX_LMS_T_Riwayat_Timeline', get_defined_vars());
         $tlHtml = (string) ob_get_clean();
         $this->assertTrue(str_contains($tlHtml, 'Membuka Course') && str_contains($tlHtml, 'DMAIC'));
     }

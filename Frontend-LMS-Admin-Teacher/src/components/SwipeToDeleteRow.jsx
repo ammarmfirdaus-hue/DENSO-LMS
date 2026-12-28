@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Trash2 } from 'lucide-react';
 
 const REVEAL_WIDTH = 96;
@@ -142,3 +143,12 @@ export default function SwipeToDeleteRow({
     </div>
   );
 }
+
+SwipeToDeleteRow.propTypes = {
+  children: PropTypes.node,
+  onDelete: PropTypes.func,
+  disabled: PropTypes.bool,
+  deleteLabel: PropTypes.string,
+  ariaLabel: PropTypes.string,
+  className: PropTypes.string,
+};

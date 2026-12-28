@@ -103,8 +103,26 @@ export default function ReviewerPortalPage() {
   }, [sessionToken]);
 
   useEffect(() => {
-    if (!queryToken && !linkToken && sessionToken) void loadQueue(sessionToken);
-  }, [sessionToken, queryToken, linkToken, loadQueue]);
+    if (queryToken || linkToken || !sessionToken) return undefined;
+    let active = true;
+    void (async () => {
+      try {
+        const result = await api('/courses/reviewer/queue', { token: sessionToken });
+        if (!active) return;
+        setCourses(result.courses || []);
+        setError('');
+      } catch (e) {
+        if (!active) return;
+        setError(e.message);
+        void showAlert.error('Sesi Reviewer Berakhir', e.message);
+        sessionStorage.removeItem(REVIEW_TOKEN_KEY);
+        setSessionToken(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [sessionToken, queryToken, linkToken]);
 
   useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
 
@@ -187,24 +205,22 @@ export default function ReviewerPortalPage() {
     void navigate('/review', { replace: true });
   }
 
+  const pendingCount = courses.filter((c) => c.review_status === 'pending_review').length;
+  const effectiveStatus = (!loading && status === 'pending_review' && pendingCount === 0 && courses.length > 0) ? 'all' : status;
+
   const filteredCourses = useMemo(
     () =>
       courses.filter(
         (c) =>
-          (status === 'all' || c.review_status === status) &&
+          (effectiveStatus === 'all' || c.review_status === effectiveStatus) &&
           `${c.title} ${c.course_code} ${c.category} ${c.review_status}`.toLowerCase().includes(search.trim().toLowerCase())
       ),
-    [courses, status, search]
+    [courses, effectiveStatus, search]
   );
   const reviewerPage = usePagination(filteredCourses, 8);
-  const pendingCount = courses.filter((c) => c.review_status === 'pending_review').length;
   const approvedCount = courses.filter((c) => c.review_status === 'approved').length;
   const revisionCount = courses.filter((c) => c.review_status === 'revision_requested').length;
   const publishedCount = courses.filter((c) => c.review_status === 'published').length;
-
-  useEffect(() => {
-    if (!loading && status === 'pending_review' && pendingCount === 0 && courses.length > 0) setStatus('all');
-  }, [loading, status, pendingCount, courses.length]);
 
   if ((queryToken || linkToken) && !sessionToken && !error) {
     return <PortalMessage title="Menyiapkan sesi review course" message="Tautan sedang diverifikasi dengan aman…" loading />;

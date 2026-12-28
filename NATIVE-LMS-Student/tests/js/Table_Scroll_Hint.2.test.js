@@ -158,6 +158,7 @@ test('DX_LMS_M_Student_User_Guide handles route variations, fallback DOM', async
     '/student/profil/bantuan',
     '/student/profil'
   ];
+  let visited = 0;
   for (const r of routes) {
     const dom = new JSDOM(`<!doctype html><html><body>
       <main><section><h3>Section ${r}</h3></section></main>
@@ -171,6 +172,7 @@ test('DX_LMS_M_Student_User_Guide handles route variations, fallback DOM', async
     require('../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
     win.document.getElementById('tour-student-guide-btn').click();
     win.document.getElementById('dls-guide-close')?.click();
+    visited += 1;
   }
-  assert.ok(true);
+  assert.strictEqual(visited, routes.length);
 });

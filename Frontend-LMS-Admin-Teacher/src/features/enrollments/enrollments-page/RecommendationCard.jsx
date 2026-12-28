@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Send } from 'lucide-react';
 import Button from '../../../components/Button';
 import Card from '../../../components/Card';
@@ -107,4 +108,23 @@ export default function RecommendationCard({
     </div>
   );
 }
+
+RecommendationCard.propTypes = {
+  selectedStudent: PropTypes.shape({
+    npk: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    name: PropTypes.string,
+    fullname: PropTypes.string,
+  }),
+  setSelectedStudent: PropTypes.func.isRequired,
+  studentSearch: PropTypes.string.isRequired,
+  setStudentSearch: PropTypes.func.isRequired,
+  students: PropTypes.array.isRequired,
+  courses: PropTypes.array.isRequired,
+  courseCode: PropTypes.string.isRequired,
+  setCourseCode: PropTypes.func.isRequired,
+  note: PropTypes.string.isRequired,
+  setNote: PropTypes.func.isRequired,
+  busy: PropTypes.bool,
+  onSubmit: PropTypes.func.isRequired,
+};
 

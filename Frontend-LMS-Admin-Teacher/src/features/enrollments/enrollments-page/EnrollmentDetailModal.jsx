@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Check, X } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
@@ -92,4 +93,29 @@ export default function EnrollmentDetailModal({ viewingRequest, canDecide, busy,
     </Modal>
   );
 }
+
+EnrollmentDetailModal.propTypes = {
+  viewingRequest: PropTypes.shape({
+    request_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    student_name: PropTypes.string,
+    student_npk: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    course_title: PropTypes.string,
+    course_code: PropTypes.string,
+    status: PropTypes.string,
+    request_type: PropTypes.string,
+    requested_by_npk: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    requested_at: PropTypes.string,
+    request_note: PropTypes.string,
+    decision_note: PropTypes.string,
+    decision_by_npk: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    notes: PropTypes.string,
+    created_at: PropTypes.string,
+    reviewed_at: PropTypes.string,
+    reviewer_name: PropTypes.string,
+  }),
+  canDecide: PropTypes.bool,
+  busy: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  onDecide: PropTypes.func.isRequired,
+};
 

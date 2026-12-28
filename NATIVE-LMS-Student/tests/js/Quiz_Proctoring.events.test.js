@@ -44,7 +44,7 @@ describe('DX_LMS_T_Quiz_Proctoring focus, visibility, and edge cases', () => {
     }));
 
     let hiddenFlag = false;
-    let hasFocusFlag = false;
+    const hasFocusFlag = false;
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => hiddenFlag });
     document.hasFocus = jest.fn(() => hasFocusFlag);
     window.Swal = { fire: jest.fn(async () => ({ isConfirmed: false })) };

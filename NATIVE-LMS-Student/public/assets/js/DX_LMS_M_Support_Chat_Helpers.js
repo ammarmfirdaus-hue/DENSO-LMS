@@ -23,7 +23,9 @@
       result.lastActivityAt = savedActivity;
       result.cutoffAt = savedCutoff;
       result.messages = Array.isArray(parsed.messages) ? parsed.messages : [];
-    } catch (_e) {}
+    } catch {
+      // Ignore unavailable or malformed localStorage cache.
+    }
     return result;
   }
 
@@ -34,11 +36,13 @@
         cutoffAt: state.cutoffAt,
         messages: (state.messages || []).slice(-100)
       }));
-    } catch (_e) {}
+    } catch {
+      // Ignore storage quota errors.
+    }
   }
 
   function requestApi(url, options) {
-    var opts = Object.assign({ credentials: 'include' }, options || {});
+    var opts = { credentials: 'include', ...options };
     if (typeof window.dlsFetch === 'function') {
       return window.dlsFetch(url, opts);
     }
@@ -126,14 +130,14 @@
     if (!isStudent) {
       var senderEl = document.createElement('div');
       senderEl.className = 'dls-chat-sender';
-      if (msg.sender_name) senderEl.setAttribute('data-no-i18n', 'true');
+      if (msg.sender_name) senderEl.dataset.noI18n = 'true';
       senderEl.textContent = msg.sender_name || 'Admin Support';
       bubble.appendChild(senderEl);
     }
 
     var bodyEl = document.createElement('div');
     bodyEl.className = 'dls-chat-text';
-    bodyEl.setAttribute('data-no-i18n', 'true');
+    bodyEl.dataset.noI18n = 'true';
     bodyEl.textContent = String(msg.message_text || '');
     bubble.appendChild(bodyEl);
 
@@ -175,7 +179,9 @@
     try {
       var rawPos = localStorage.getItem(CHAT_POS_KEY);
       if (rawPos) savedPos = JSON.parse(rawPos);
-    } catch (_e) {}
+    } catch {
+      // Ignore invalid or inaccessible stored launcher position.
+    }
 
     if (savedPos && typeof savedPos.x === 'number' && typeof savedPos.y === 'number') {
       var initialClamped = clampPosition(toggleBtn, savedPos.x, savedPos.y);
@@ -201,7 +207,7 @@
         initialTop: rect.top,
         hasMoved: false
       };
-      try { toggleBtn.setPointerCapture(e.pointerId); } catch (_err) {}
+      try { toggleBtn.setPointerCapture(e.pointerId); } catch { /* Ignore unsupported pointer capture. */ }
     });
 
     toggleBtn.addEventListener('pointermove', function (e) {
@@ -229,7 +235,7 @@
         if (toggleBtn.hasPointerCapture(e.pointerId)) {
           toggleBtn.releasePointerCapture(e.pointerId);
         }
-      } catch (_err) {}
+      } catch { /* Ignore unsupported pointer release. */ }
       toggleBtn.classList.remove('is-dragging');
       drag = null;
 
@@ -239,7 +245,7 @@
         var rect = toggleBtn.getBoundingClientRect();
         try {
           localStorage.setItem(CHAT_POS_KEY, JSON.stringify({ x: rect.left, y: rect.top }));
-        } catch (_err) {}
+        } catch { /* Ignore storage quota errors. */ }
       } else {
         setOpenState(!isOpenFn());
       }
@@ -295,6 +301,8 @@
       });
     } else if (window.confirm('Tutup & bersihkan tampilan sesi chat? Draf akan dihapus (riwayat di server tetap aman).')) {
       onConfirm();
+    } else {
+      // User declined clearing the chat session.
     }
   }
 

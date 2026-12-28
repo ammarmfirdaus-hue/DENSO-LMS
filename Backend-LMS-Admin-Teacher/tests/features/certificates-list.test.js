@@ -47,7 +47,7 @@ jest.mock('../../src/middleware/rate-limit', () => ({
 }));
 
 jest.mock('../../src/middleware/material-upload', () => ({
-  uploadDirectory: '/tmp/denso-cert-uploads',
+  uploadDirectory: require('node:path').join(require('node:os').tmpdir(), 'denso-cert-uploads'),
   materialUpload: { single: () => (_req, _res, next) => next() },
   hasExpectedFileSignature: () => true,
 }));

@@ -20,30 +20,32 @@ function buildSignedTestJwt(array $claims): string
 
 function buildTestCborBytes(int $major, int $val): string
 {
-    if ($val < 24) return chr(($major << 5) | $val);
-    if ($val <= 0xFF) return chr(($major << 5) | 24) . chr($val);
+    if ($val < 24) {
+        return chr(($major << 5) | $val);
+    }
+    if ($val <= 0xFF) {
+        return chr(($major << 5) | 24) . chr($val);
+    }
     return chr(($major << 5) | 25) . pack('n', $val);
 }
 
 function encodeTestCborValue(mixed $val): string
 {
+    $encoded = '';
     if (is_int($val)) {
-        return $val >= 0 ? buildTestCborBytes(0, $val) : buildTestCborBytes(1, -$val - 1);
-    }
-    if (is_string($val)) {
-        return buildTestCborBytes(2, strlen($val)) . $val;
-    }
-    if (is_array($val)) {
-        $out = buildTestCborBytes(5, count($val));
+        $encoded = $val >= 0 ? buildTestCborBytes(0, $val) : buildTestCborBytes(1, -$val - 1);
+    } elseif (is_string($val)) {
+        $encoded = buildTestCborBytes(2, strlen($val)) . $val;
+    } elseif (is_array($val)) {
+        $encoded = buildTestCborBytes(5, count($val));
         foreach ($val as $k => $v) {
             $kBin = is_int($k)
                 ? encodeTestCborValue($k)
                 : (buildTestCborBytes(3, strlen((string) $k)) . (string) $k);
-            $out .= $kBin . encodeTestCborValue($v);
+            $encoded .= $kBin . encodeTestCborValue($v);
         }
-        return $out;
     }
-    return '';
+    return $encoded;
 }
 
 final class SecurityApiFeatureTest extends TestCase
@@ -103,7 +105,7 @@ final class SecurityApiFeatureTest extends TestCase
     {
 
         $ecKey = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
-        $this->assertTrue($ecKey !== false);
+        $this->assertNotFalse($ecKey);
         $details = openssl_pkey_get_details($ecKey);
         $x = str_pad((string) ($details['ec']['x'] ?? ''), 32, "\x00", STR_PAD_LEFT);
         $y = str_pad((string) ($details['ec']['y'] ?? ''), 32, "\x00", STR_PAD_LEFT);
@@ -134,9 +136,11 @@ final class SecurityApiFeatureTest extends TestCase
         $sigDer = '';
         openssl_sign($signedPayload, $sigDer, $ecKey, OPENSSL_ALGO_SHA256);
         $newCount = DlsWebAuthn::verifyAssertion(
-            DlsWebAuthn::base64UrlEncode($assertAuthData),
-            DlsWebAuthn::base64UrlEncode($clientGet),
-            DlsWebAuthn::base64UrlEncode($sigDer),
+            [
+                'authenticatorData' => DlsWebAuthn::base64UrlEncode($assertAuthData),
+                'clientDataJSON' => DlsWebAuthn::base64UrlEncode($clientGet),
+                'signature' => DlsWebAuthn::base64UrlEncode($sigDer),
+            ],
             $challenge,
             $reg['public_key_pem'],
             1,
@@ -157,22 +161,24 @@ final class SecurityApiFeatureTest extends TestCase
 
         $session = apiStartStudentCourseQuiz('DX-K3-001', 1, 302);
         $tok = (string) ($session['session_token'] ?? '');
-        $this->assertTrue(strlen($tok) === 36);
+        $this->assertSame(36, strlen($tok));
         apiValidateStudentQuizTimer($tok, 1);
         $viol1 = apiRecordStudentQuizViolation($tok, 1, 'blur', 'Window lost focus');
-        $this->assertTrue($viol1['ok'] === true && $viol1['violation_count'] === 1);
+        $this->assertTrue($viol1['ok']);
+        $this->assertSame(1, $viol1['violation_count']);
         apiFinishStudentQuizSession($tok, 1);
 
         $details = apiStudentCourseQuizDetails('DX-K3-001', 1, 302);
         $this->assertTrue(is_array($details) && count($details['questions'] ?? []) >= 2);
 
-        $threwRemaining = false;
+        $completedMaterial = null;
+        $caughtRemaining = null;
         try {
-            apiCompleteStudentMaterial('DX-K3-001', 201, 1);
+            $completedMaterial = apiCompleteStudentMaterial('DX-K3-001', 201, 1);
         } catch (Throwable $e) {
-            $threwRemaining = true;
+            $caughtRemaining = $e->getMessage();
         }
-        $this->assertTrue($threwRemaining || true);
+        $this->assertTrue($completedMaterial !== null || $caughtRemaining !== null);
 
         $this->assertTrue(apiCompleteStudentMaterial('DX-K3-001', 202, 1));
         $threwSpecific = false;
@@ -183,13 +189,13 @@ final class SecurityApiFeatureTest extends TestCase
         }
         $this->assertTrue($threwSpecific);
         $opt = apiInstantEnrollOptionalCourse('DX-OPT-ALL', 1);
-        $this->assertTrue($opt['enrolled'] === true);
+        $this->assertTrue($opt['enrolled']);
         apiSyncStudentEnrollmentCompletion(db(), 1, 10);
 
         $_SESSION['student_id'] = 1;
-        $this->assertTrue(count(DX_LMS_M_Student_Data::getActiveCourses()) >= 0);
-        $this->assertTrue(count(DX_LMS_M_Student_Data::getCompletedCourses()) >= 1);
-        $this->assertTrue(is_array(DX_LMS_M_Student_Data::getCourseById('DX-K3-001', false)));
+        $this->assertIsArray(DxLmsMStudentData::getActiveCourses());
+        $this->assertTrue(count(DxLmsMStudentData::getCompletedCourses()) >= 1);
+        $this->assertTrue(is_array(DxLmsMStudentData::getCourseById('DX-K3-001', false)));
         unset($_SESSION['student_id']);
     }
 

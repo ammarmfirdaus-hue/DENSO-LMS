@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import PropTypes from 'prop-types';
 import {
   File,
   FileBadge,
@@ -72,6 +73,93 @@ const ACCEPT_MAP = {
 const FIELD_CLASS =
   'mt-1.5 h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]';
 
+const YOUTUBE_VALID_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtu.be',
+  'www.youtube-nocookie.com',
+  'youtube-nocookie.com'
+]);
+
+function validateYoutubeMaterialUrl(urlInput, setUrlInput) {
+  let normalizedUrl = urlInput.trim();
+  if (!normalizedUrl) {
+    void showAlert.warning(
+      'Tautan YouTube Diperlukan',
+      'Silakan masukkan URL YouTube yang valid (diawali https://).'
+    );
+    return false;
+  }
+  if (!/^https?:\/\//i.test(normalizedUrl)) {
+    normalizedUrl = `https://${normalizedUrl}`;
+    setUrlInput(normalizedUrl);
+  }
+  try {
+    const parsed = new URL(normalizedUrl);
+    if (!YOUTUBE_VALID_HOSTS.has(parsed.hostname.toLowerCase())) {
+      void showAlert.warning(
+        'URL YouTube Tidak Valid',
+        'Pastikan URL berasal dari YouTube (youtube.com atau youtu.be).'
+      );
+      return false;
+    }
+    return true;
+  } catch {
+    void showAlert.warning(
+      'Tautan Tidak Valid',
+      'Silakan periksa kembali format URL YouTube Anda.'
+    );
+    return false;
+  }
+}
+
+function validateExternalLinkUrl(urlInput, setUrlInput) {
+  const normalizedUrl = urlInput.trim();
+  if (!normalizedUrl) {
+    void showAlert.warning(
+      'Tautan URL Diperlukan',
+      'Silakan masukkan tautan eksternal yang valid (diawali https://).'
+    );
+    return false;
+  }
+  if (!/^https?:\/\//i.test(normalizedUrl)) {
+    setUrlInput(`https://${normalizedUrl}`);
+  }
+  return true;
+}
+
+function validateSubmitMaterialForm({ type, videoSource, isText, htmlContent, urlInput, setUrlInput, formEl }) {
+  if (isText) {
+    if (!htmlContent.trim()) {
+      void showAlert.warning(
+        'Isi Materi Diperlukan',
+        'Silakan ketikkan konten materi pembelajaran pada editor teks TinyMCE.'
+      );
+      return false;
+    }
+    return true;
+  }
+  if (type === 'video' && videoSource === 'youtube') {
+    return validateYoutubeMaterialUrl(urlInput, setUrlInput);
+  }
+  if (type === 'link') {
+    return validateExternalLinkUrl(urlInput, setUrlInput);
+  }
+  const requiresFile =
+    (type === 'video' && videoSource === 'file') ||
+    ['pdf', 'image', 'document', 'audio'].includes(type);
+  if (requiresFile && !formEl?.querySelector('input[name="file"]')?.files?.length) {
+    const title = type === 'video' ? 'File Video Diperlukan' : 'File Materi Diperlukan';
+    const message = type === 'video'
+      ? 'Silakan pilih file video (MP4/WebM) dari perangkat Anda.'
+      : 'Silakan pilih file materi yang ingin diunggah.';
+    void showAlert.warning(title, message);
+    return false;
+  }
+  return true;
+}
+
 // Dynamic per-session material submission form with per-session draft persistence and TinyMCE for text.
 export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
   const [matDraft, setMatDraft, clearMatDraft] = usePersistentDraft(
@@ -99,86 +187,19 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
   const needsUrl = type === 'link' || (type === 'video' && videoSource === 'youtube');
   const isText = type === 'text';
 
-  // Validates material content/URL/file per type and syncs TinyMCE HTML into the hidden input.
+// Validates material content/URL/file per type and syncs TinyMCE HTML into the hidden input.
   function handleSubmit(e) {
     e.preventDefault();
-    if (isText && !htmlContent.trim()) {
-      void showAlert.warning(
-        'Isi Materi Diperlukan',
-        'Silakan ketikkan konten materi pembelajaran pada editor teks TinyMCE.'
-      );
-      return;
-    }
-    if (type === 'video') {
-      if (videoSource === 'youtube') {
-        let normalizedUrl = urlInput.trim();
-        if (!normalizedUrl) {
-          void showAlert.warning(
-            'Tautan YouTube Diperlukan',
-            'Silakan masukkan URL YouTube yang valid (diawali https://).'
-          );
-          return;
-        }
-        if (!/^https?:\/\//i.test(normalizedUrl)) {
-          normalizedUrl = 'https://' + normalizedUrl;
-          setUrlInput(normalizedUrl);
-        }
-        try {
-          const parsed = new URL(normalizedUrl);
-          const validHosts = [
-            'youtube.com',
-            'www.youtube.com',
-            'm.youtube.com',
-            'youtu.be',
-            'www.youtube-nocookie.com',
-            'youtube-nocookie.com'
-          ];
-          if (!validHosts.includes(parsed.hostname.toLowerCase())) {
-            void showAlert.warning(
-              'URL YouTube Tidak Valid',
-              'Pastikan URL berasal dari YouTube (youtube.com atau youtu.be).'
-            );
-            return;
-          }
-        } catch {
-          void showAlert.warning(
-            'Tautan Tidak Valid',
-            'Silakan periksa kembali format URL YouTube Anda.'
-          );
-          return;
-        }
-      } else if (videoSource === 'file') {
-        const fileInput = formRef.current?.querySelector('input[name="file"]');
-        if (!fileInput?.files?.length) {
-          void showAlert.warning(
-            'File Video Diperlukan',
-            'Silakan pilih file video (MP4/WebM) dari perangkat Anda.'
-          );
-          return;
-        }
-      }
-    }
-    if (type === 'link') {
-      let normalizedUrl = urlInput.trim();
-      if (!normalizedUrl) {
-        void showAlert.warning(
-          'Tautan URL Diperlukan',
-          'Silakan masukkan tautan eksternal yang valid (diawali https://).'
-        );
-        return;
-      }
-      if (!/^https?:\/\//i.test(normalizedUrl)) {
-        normalizedUrl = 'https://' + normalizedUrl;
-        setUrlInput(normalizedUrl);
-      }
-    }
-    if (['pdf', 'image', 'document', 'audio'].includes(type)) {
-      const fileInput = formRef.current?.querySelector('input[name="file"]');
-      if (!fileInput?.files?.length) {
-        void showAlert.warning('File Materi Diperlukan', 'Silakan pilih file materi yang ingin diunggah.');
-        return;
-      }
-    }
+    const ok = validateSubmitMaterialForm({
+      type,
+      videoSource,
+      isText,
+      htmlContent,
+      urlInput,
+      setUrlInput,
+      formEl: formRef.current,
+    });
+    if (!ok) return;
     const hidden = formRef.current?.querySelector('input[name="content"]');
     if (hidden && isText) hidden.value = htmlContent;
     onSubmit(e, sessionId);
@@ -413,3 +434,9 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
     </div>
   );
 }
+
+SubmitMaterialForm.propTypes = {
+  sessionId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  busy: PropTypes.bool,
+  onSubmit: PropTypes.func.isRequired,
+};

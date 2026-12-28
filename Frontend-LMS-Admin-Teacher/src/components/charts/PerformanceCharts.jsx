@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { useLang } from '../../utils/i18n';
 import { EmptyChartState, MATERIAL_TYPE_LABELS, useChartTheme } from './chartTheme';
@@ -164,4 +165,20 @@ export function MaterialTypeChart({ materialTypes = [] }) {
 
   return <Bar data={data} options={options} />;
 }
+
+CoursePerformanceChart.propTypes = {
+  courses: PropTypes.array,
+};
+
+MaterialPipelineChart.propTypes = {
+  pipeline: PropTypes.object,
+};
+
+ProgressBucketChart.propTypes = {
+  buckets: PropTypes.array,
+};
+
+MaterialTypeChart.propTypes = {
+  materialTypes: PropTypes.array,
+};
 

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, Search, X } from 'lucide-react';
 import ProfileModal from './ProfileModal';
 import showAlert from '../utils/alert';
 import { getInitialTheme, toggleTheme } from '../utils/theme';
 import { hasPermission } from '../utils/access-control';
-import { MENU_GROUPS, getChildBadge, isParentRouteActive, isSubmenuMatch } from './sidebar/menuConfig';
+import { MENU_GROUPS, getChildBadge, isMenuLinkActive, isParentRouteActive, isSubmenuMatch } from './sidebar/menuConfig';
 import SidebarNavItem from './sidebar/SidebarNavItem';
 import SidebarProfileDropup from './sidebar/SidebarProfileDropup';
 
@@ -43,12 +44,7 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
   useEffect(() => {
     MENU_GROUPS.forEach((group) => {
       group.links.forEach((link) => {
-        const isCurrentRouteActive = !link.children?.length
-          ? link.to === '/'
-            ? location.pathname === '/'
-            : location.pathname === link.to || location.pathname.startsWith(`${link.to}/`)
-          : isParentRouteActive(link, location);
-        if (isCurrentRouteActive && badges?.[link.id]) dismissBadge(link.id, badges[link.id]);
+        if (isMenuLinkActive(link, location) && badges?.[link.id]) dismissBadge(link.id, badges[link.id]);
 
         if (link.children?.length) {
           link.children.forEach((child) => {
@@ -88,7 +84,7 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
         shouldAutoScrollRef.current = false;
         return;
       }
-      if (activeEl.hasAttribute('data-sidebar-active-parent') && activeEl.getAttribute('aria-expanded') === 'false') return;
+      if (activeEl.dataset.sidebarActiveParent !== undefined && activeEl.getAttribute('aria-expanded') === 'false') return;
       shouldAutoScrollRef.current = false;
 
       const navRect = navEl.getBoundingClientRect();
@@ -102,7 +98,10 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
     return () => window.cancelAnimationFrame(rafId);
   }, [location.pathname, location.search, location.hash, isExpanded, openMenus]);
 
-  useEffect(() => {
+  const locationKey = `${location.pathname}${location.search}${location.hash}`;
+  const [lastMenuLocationKey, setLastMenuLocationKey] = useState(locationKey);
+  if (lastMenuLocationKey !== locationKey) {
+    setLastMenuLocationKey(locationKey);
     setOpenMenus((prev) => {
       let changed = false;
       const next = { ...prev };
@@ -116,7 +115,7 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
       });
       return changed ? next : prev;
     });
-  }, [location]);
+  }
 
   useEffect(() => {
     const handleThemeChange = (e) => setIsDark(e.detail.theme === 'dark');
@@ -293,3 +292,14 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
     </>
   );
 }
+
+Sidebar.propTypes = {
+  user: PropTypes.object,
+  onLogout: PropTypes.func,
+  open: PropTypes.bool,
+  onClose: PropTypes.func,
+  collapsed: PropTypes.bool,
+  onToggleCollapse: PropTypes.func,
+  onUserUpdated: PropTypes.func,
+  badges: PropTypes.object,
+};

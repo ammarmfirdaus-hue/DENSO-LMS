@@ -4,7 +4,7 @@ const http = require('node:http');
 const mysql = require('mysql2/promise');
 const express = require('express');
 
-let mysqlHandler = async () => [[]];
+let mysqlHandler = async (_q, _p) => [[]];
 const mockConn = {
   async beginTransaction() {},
   async execute(q, p) { return mysqlHandler(q, p); },

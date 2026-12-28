@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Award, Download, Eye, FileText, Plus, Trash2 } from 'lucide-react';
 import { API_BASE } from '../../api/client';
 import Button from '../../components/Button';
@@ -238,4 +239,13 @@ export default function StudentCertificateDetailModal({
     </Modal>
   );
 }
+
+StudentCertificateDetailModal.propTypes = {
+  student: PropTypes.object,
+  onClose: PropTypes.func,
+  onSendForCourse: PropTypes.func.isRequired,
+  onPreviewCert: PropTypes.func.isRequired,
+  onDeleteCert: PropTypes.func.isRequired,
+  canDeleteCert: PropTypes.func.isRequired,
+};
 

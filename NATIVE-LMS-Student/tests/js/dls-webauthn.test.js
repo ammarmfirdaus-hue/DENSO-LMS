@@ -8,7 +8,7 @@ describe('dls-webauthn flows', () => {
     delete window.DLSWebAuthn;
     Object.defineProperty(global.navigator, 'credentials', {
       configurable: true,
-      value: undefined
+      value: null
     });
     global.fetch = jest.fn();
   });

@@ -11,7 +11,7 @@
     background: #f8fafc;
     text-align: center;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 .eb-dropzone:hover {
     border-color: #d71920;
@@ -31,7 +31,7 @@ html.dark .eb-dropzone {
     font-size: 13px;
 }
 html.dark .eb-file-preview {
-    background: rgba(22, 163, 74, 0.14);
+    background: #132a1d;
     border-color: rgba(74, 222, 128, 0.35);
     color: #bbf7d0;
 }
@@ -60,14 +60,14 @@ html.dark .eb-q-actions {
     font-size: 12.5px;
     font-weight: 700;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .eb-clear-btn:hover {
     background: #fee2e2;
     border-color: #f87171;
 }
 html.dark .eb-clear-btn {
-    background: rgba(220, 38, 38, 0.15);
+    background: #35191d;
     border-color: rgba(248, 113, 113, 0.4);
     color: #fca5a5;
 }
@@ -255,15 +255,15 @@ html.dark .eb-nav-card {
     text-decoration: none;
     cursor: pointer;
     padding: 0;
-    transition: all 0.15s ease;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 .eb-nav-btn:hover {
     border-color: #d71920;
     color: #d71920;
 }
 .eb-nav-btn.is-answered {
-    background: #16a34a;
-    border-color: #16a34a;
+    background: #15803d;
+    border-color: #15803d;
     color: #ffffff;
 }
 .eb-nav-btn.is-current {
@@ -424,16 +424,16 @@ html.dark body.eb-body .eb-result-stat-sub {
     color: #8f8f8f;
 }
 html.dark body.eb-body .eb-result-badge-pending {
-    background: rgba(217, 119, 6, 0.2);
+    background: #392813;
     color: #fbbf24;
 }
 html.dark body.eb-body .eb-result-badge-pass {
-    background: rgba(22, 163, 74, 0.2);
+    background: #122d1e;
     color: #4ade80;
 }
 html.dark body.eb-body .eb-result-badge-fail {
-    background: rgba(215, 25, 32, 0.2);
-    color: #ff5f63;
+    background: #3a181c;
+    color: #fca5a5;
 }
 html.dark body.eb-body .eb-btn-secondary {
     background: #242424;
@@ -449,8 +449,12 @@ html.dark body.eb-body .eb-btn-secondary:hover {
 .dls-quiz-protected * { -webkit-user-select: none; user-select: none; }
 .dls-quiz-protected input,
 .dls-quiz-protected textarea { -webkit-user-select: text; user-select: text; }
-.dls-quiz-protected img { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
+.dls-quiz-protected img { -webkit-user-drag: none; pointer-events: none; }
 html.dls-quiz-away body.dls-quiz-protected main,
 html.dls-quiz-away body.dls-quiz-protected header { filter: blur(18px); }
 @media print { body.dls-quiz-protected { display: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+    .eb-btn-primary,
+    .eb-btn-next { transition: none; }
+}
 

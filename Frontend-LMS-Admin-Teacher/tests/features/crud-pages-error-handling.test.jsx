@@ -71,7 +71,7 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
   // Verifies exercises UsersPage & ReviewersPage exact aria-label.
   it('exercises UsersPage & ReviewersPage exact aria-label', async () => {
     wrapOutlet(<UsersPage />);
-    await waitFor(() => expect(screen.getByText('Dina Rahmawati')).toBeTruthy());
+    expect(await screen.findByText('Dina Rahmawati')).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText('Edit Dina Rahmawati'));
     await waitFor(() => expect(document.querySelector('form')).toBeTruthy());
@@ -100,12 +100,12 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
 
     cleanup();
     wrapOutlet(<UsersPage />);
-    await waitFor(() => expect(screen.getByText('Dina Rahmawati')).toBeTruthy());
+    expect(await screen.findByText('Dina Rahmawati')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Nonaktifkan Dina Rahmawati'));
     fireEvent.click(screen.getByLabelText('Hapus Dina Rahmawati'));
     fireEvent.click(screen.getByLabelText('Email Dina Rahmawati'));
-    await waitFor(() => expect(document.querySelector('[role="dialog"] input[name="password"]')).toBeTruthy());
-    const pwdEl = document.querySelector('[role="dialog"] input[name="password"]');
+    await waitFor(() => expect(document.querySelector('dialog input[name="password"]')).toBeTruthy());
+    const pwdEl = document.querySelector('dialog input[name="password"]');
     const emailForm = pwdEl?.closest('form');
     if (pwdEl && emailForm) {
       fireEvent.change(pwdEl, { target: { value: 'short' } });
@@ -116,7 +116,7 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
 
     cleanup();
     wrapOutlet(<ReviewersPage />);
-    await waitFor(() => expect(screen.getByText('Rini Reviewer')).toBeTruthy());
+    expect(await screen.findByText('Rini Reviewer')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Edit Rini Reviewer'));
     const revEditForm = document.querySelector('form');
     if (revEditForm) {
@@ -127,7 +127,7 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
     }
     cleanup();
     wrapOutlet(<ReviewersPage />);
-    await waitFor(() => expect(screen.getByText('Andi Reviewer')).toBeTruthy());
+    expect(await screen.findByText('Andi Reviewer')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Nonaktifkan Andi Reviewer'));
     state.failMethods.add('DELETE');
     fireEvent.click(screen.getByLabelText('Nonaktifkan Andi Reviewer'));
@@ -145,7 +145,7 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
 
     cleanup();
     wrapOutlet(<EnrollmentsPage />, SUITE_ADMIN_USER);
-    await waitFor(() => expect(screen.getByText('Dina')).toBeTruthy());
+    expect(await screen.findByText('Dina')).toBeTruthy();
     state.failMethods.add('POST');
     for (const pattern of [/Setujui/i, /Tolak/i, /Antrean/i]) {
       const b = screen.queryAllByRole('button').find((x) => pattern.test((x.title || '') + ' ' + (x.textContent || '')));
@@ -155,7 +155,7 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
 
     cleanup();
     wrapOutlet(<CoursesPage />);
-    await waitFor(() => expect(screen.getByText('Safety LOTO')).toBeTruthy());
+    expect(await screen.findByText('Safety LOTO')).toBeTruthy();
     const coverInput = document.querySelector('input[type="file"]');
     if (coverInput) {
       fireEvent.change(coverInput, { target: { files: [new File(['x'], 'bad.txt', { type: 'text/plain' })] } });
@@ -188,7 +188,7 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
         onSuccess={jest.fn()}
       />
     );
-    await waitFor(() => expect(screen.getByText(/Simpan & Selesai/i)).toBeTruthy());
+    expect(await screen.findByText(/Simpan & Selesai/i)).toBeTruthy();
     const mTitle = document.querySelector('input[placeholder*="Contoh:"]');
     if (mTitle) fireEvent.change(mTitle, { target: { value: 'Doc Materi' } });
     const docBtn = screen.getAllByRole('button').find((b) => /Dokumen/i.test(b.textContent || ''));
@@ -197,7 +197,7 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
 
     cleanup();
     wrapOutlet(<CreateCoursePage />);
-    await waitFor(() => expect(screen.getByText(/Buat Course/i)).toBeTruthy());
+    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
     const ccFile = document.querySelector('input[type="file"]');
     if (ccFile) {
       fireEvent.change(ccFile, { target: { files: [new File(['x'], 'bad.txt', { type: 'text/plain' })] } });

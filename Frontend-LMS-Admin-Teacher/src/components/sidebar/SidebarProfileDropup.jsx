@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { ChevronUp, LogOut, Moon, Sun, UserCog } from 'lucide-react';
 import { resolveRoleLabel } from '../../utils/access-control';
 import UserAvatar from '../UserAvatar';
@@ -119,4 +120,15 @@ export default function SidebarProfileDropup({
     </div>
   );
 }
+
+SidebarProfileDropup.propTypes = {
+  user: PropTypes.object,
+  isExpanded: PropTypes.bool,
+  isDark: PropTypes.bool,
+  showDropup: PropTypes.bool,
+  setShowDropup: PropTypes.func,
+  onThemeSwitch: PropTypes.func,
+  onOpenProfile: PropTypes.func,
+  onConfirmLogout: PropTypes.func,
+};
 

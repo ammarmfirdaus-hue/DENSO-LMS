@@ -18,18 +18,34 @@ function inlineCell(ref, value, style = 0) {
   return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
 }
 
+const CENTER_DATA_COLUMNS = new Set([0, 3, 4, 5, 6, 9, 10, 11]);
+
+function buildBlankDataRowsXml() {
+  return Array.from({ length: 50 }, (_, idx) => {
+    const row = idx + 2;
+    const cells = USER_IMPORT_HEADERS
+      .map((_, col) => {
+        const ref = `${columnName(col)}${row}`;
+        return inlineCell(ref, '', CENTER_DATA_COLUMNS.has(col) ? 3 : 0);
+      })
+      .join('');
+    return `<row r="${row}" ht="30" customHeight="1">${cells}</row>`;
+  }).join('');
+}
+
+function buildColWidthsXml() {
+  return widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+}
+
 function buildDataSheet() {
   const headers = USER_COLUMN_TITLES.map((title, i) => inlineCell(`${columnName(i)}1`, title, 1)).join('');
-  const blankRows = Array.from({ length: 50 }, (_, idx) => {
-    const row = idx + 2;
-    const centerColumns = new Set([0, 3, 4, 5, 6, 9, 10, 11]);
-    return `<row r="${row}" ht="30" customHeight="1">${USER_IMPORT_HEADERS.map((_, col) => inlineCell(`${columnName(col)}${row}`, '', centerColumns.has(col) ? 3 : 0)).join('')}</row>`;
-  }).join('');
+  const blankRows = buildBlankDataRowsXml();
+  const colDefs = buildColWidthsXml();
   const validations = [
     ['RoleOptions', 'E'], ['DepartmentOptions', 'F'], ['PositionOptions', 'G'],
     ['PlantOptions', 'K'], ['EmailOptions', 'L']
   ].map(([name, col]) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Pilihan tidak tersedia" error="Pilih salah satu nilai pada daftar." promptTitle="Pilih nilai" prompt="Gunakan dropdown untuk memilih nilai." sqref="${col}2:${col}501"><formula1>${name}</formula1></dataValidation>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:L501"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData><row r="1" ht="36" customHeight="1">${headers}</row>${blankRows}</sheetData><autoFilter ref="A1:L501"/><dataValidations count="5">${validations}</dataValidations><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:L501"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${colDefs}</cols><sheetData><row r="1" ht="36" customHeight="1">${headers}</row>${blankRows}</sheetData><autoFilter ref="A1:L501"/><dataValidations count="5">${validations}</dataValidations><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
 }
 
 function buildGuideSheet() {
@@ -45,7 +61,17 @@ function buildGuideSheet() {
     ['Impor', 'Simpan sebagai .xlsx lalu unggah melalui modal Tambah Pengguna Baru.'],
     ['Catatan', 'Daftar pilihan adalah snapshot saat template diunduh; unduh ulang setelah master data berubah.']
   ];
-  const xmlRows = rows.map((row, idx) => `<row r="${idx + 1}" ht="${idx === 0 ? 34 : 30}" customHeight="1">${row.map((value, col) => inlineCell(`${columnName(col)}${idx + 1}`, value, idx === 0 ? 1 : (col === 0 ? 2 : 0))).join('')}</row>`).join('');
+  const xmlRows = rows.map((row, idx) => {
+    const height = idx === 0 ? 34 : 30;
+    const cells = row.map((value, col) => {
+      let style = 0;
+      if (idx === 0) style = 1;
+      else if (col === 0) style = 2;
+      const ref = `${columnName(col)}${idx + 1}`;
+      return inlineCell(ref, value, style);
+    }).join('');
+    return `<row r="${idx + 1}" ht="${height}" customHeight="1">${cells}</row>`;
+  }).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:B${rows.length}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="105" customWidth="1"/></cols><sheetData>${xmlRows}</sheetData></worksheet>`;
 }
 
@@ -58,7 +84,17 @@ function buildOptionsSheet({ departments, positions, plants }) {
     ['EmailOptions', ['Ya', 'Tidak']]
   ];
   const max = Math.max(...options.map(([, values]) => Math.max(values.length, 1)));
-  const rows = Array.from({ length: max + 1 }, (_, r) => `<row r="${r + 1}"${r === 0 ? ' ht="28" customHeight="1"' : ''}>${options.map(([, values], c) => r === 0 ? inlineCell(`${columnName(c)}1`, options[c][0], 1) : (values[r - 1] ? inlineCell(`${columnName(c)}${r + 1}`, values[r - 1], 3) : '')).join('')}</row>`).join('');
+  const rows = Array.from({ length: max + 1 }, (_, r) => {
+    const heightAttr = r === 0 ? ' ht="28" customHeight="1"' : '';
+    const cells = options.map(([, values], c) => {
+      const colLetter = columnName(c);
+      if (r === 0) return inlineCell(`${colLetter}1`, options[c][0], 1);
+      if (!values[r - 1]) return '';
+      const ref = `${colLetter}${r + 1}`;
+      return inlineCell(ref, values[r - 1], 3);
+    }).join('');
+    return `<row r="${r + 1}"${heightAttr}>${cells}</row>`;
+  }).join('');
   const names = options.map(([name, values], idx) => `<definedName name="${name}">'_Pilihan'!$${columnName(idx)}$2:$${columnName(idx)}$${Math.max(values.length + 1, 2)}</definedName>`).join('');
   return {
     xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetData>${rows}</sheetData></worksheet>`,
@@ -126,7 +162,7 @@ function isValidEmailAddress(value) {
   const s = String(value || '').trim();
   if (s.length < 3 || s.length > 254 || /\s/.test(s)) return false;
   const at = s.indexOf('@');
-  if (at <= 0 || s.indexOf('@', at + 1) !== -1) return false;
+  if (at <= 0 || s.includes('@', at + 1)) return false;
   const dot = s.indexOf('.', at + 2);
   return dot > at + 1 && !s.endsWith('.');
 }

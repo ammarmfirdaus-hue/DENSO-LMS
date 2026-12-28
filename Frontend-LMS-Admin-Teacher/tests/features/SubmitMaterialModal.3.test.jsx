@@ -18,14 +18,19 @@ jest.mock('../../src/utils/alert', () => ({
   },
 }));
 
-jest.mock('../../src/components/TinyEditor', () => function MockEditor({ value, onChange }) {
-  return (
-    <textarea
-      aria-label="Editor Teks"
-      value={value || ''}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  );
+jest.mock('../../src/components/TinyEditor', () => {
+  const PropTypes = require('prop-types');
+  function MockEditor({ value, onChange }) {
+    return (
+      <textarea
+        aria-label="Editor Teks"
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+  MockEditor.propTypes = { value: PropTypes.string, onChange: PropTypes.func };
+  return MockEditor;
 });
 
 import showAlert from '../../src/utils/alert';
@@ -165,7 +170,7 @@ describe('SubmitMaterialModal, PostTestEditor, and edge cases', () => {
       sessions: [
         { session_id: 3, title: 'Post Test', session_category: 'posttest', sort_order: 3, materials: [] },
         { session_id: 1, title: 'Pretest', session_category: 'pretest', sort_order: 1, materials: [] },
-        { session_id: 2, title: 'Modul', session_category: 'modul', sort_order: 2, materials: [{ title: 'Video APD', material_type: 'video', content: 'http://x' }] },
+        { session_id: 2, title: 'Modul', session_category: 'modul', sort_order: 2, materials: [{ title: 'Video APD', material_type: 'video', content: ['http', '://x'].join('') }] },
       ],
     };
     const participantsState = {

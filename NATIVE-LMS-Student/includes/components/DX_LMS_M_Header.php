@@ -1,19 +1,17 @@
 <?php
 
-/**
- * Header komponen bersama — Smart Ed Layout + DENSO Admin Theme.
- * Bold page title on the left + 5 crisp square-rounded icon buttons on the right.
- * Zero overlapping search bars; fully responsive mobile & desktop.
- */
-
-$show_back    = (bool)   ($show_back    ?? false);
-$header_title = (string) ($header_title ?? 'Home');
-$notif_count  = max(0, (int) ($notif_count ?? 0));
-$base_path    = (string) ($base_path    ?? '');
-$back_url     = (string) ($back_url     ?? '?route=/student');
-$headerTitleEscaped = htmlspecialchars($header_title, ENT_QUOTES, 'UTF-8');
-$backUrlEscaped     = htmlspecialchars($back_url, ENT_QUOTES, 'UTF-8');
-?>
+// Renders the shared top application bar across Student portal views.
+function dlsRenderComponentDxLmsMHeader(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $show_back    = (bool)   ($show_back    ?? false);
+    $header_title = (string) ($header_title ?? 'Home');
+    $notif_count  = max(0, (int) ($notif_count ?? 0));
+    $base_path    = (string) ($base_path    ?? '');
+    $back_url     = (string) ($back_url     ?? '?route=/student');
+    $headerTitleEscaped = htmlspecialchars($header_title, ENT_QUOTES, 'UTF-8');
+    $backUrlEscaped     = htmlspecialchars($back_url, ENT_QUOTES, 'UTF-8');
+    ?>
 <header class="dls-app-header se-topbar" id="topAppBar" role="banner">
     <div class="se-topbar-inner">
 
@@ -39,7 +37,7 @@ $backUrlEscaped     = htmlspecialchars($back_url, ENT_QUOTES, 'UTF-8');
                          alt="Logo DENSO" width="28" height="28" class="size-7 object-contain shrink-0 hidden dark:block">
                 </a>
             <?php endif; ?>
-            <h1 class="se-page-title"><?= class_exists('Lang') ? _e($header_title) : $headerTitleEscaped ?></h1>
+            <h1 class="se-page-title"><?= class_exists('Lang') ? Lang::esc($header_title) : $headerTitleEscaped ?></h1>
         </div>
 
         <!-- RIGHT: Language Switcher + Utility Icons (Notifikasi, Pengaturan, Ganti Mode) -->
@@ -94,3 +92,6 @@ $backUrlEscaped     = htmlspecialchars($back_url, ENT_QUOTES, 'UTF-8');
 
     </div>
 </header>
+    <?php
+}
+

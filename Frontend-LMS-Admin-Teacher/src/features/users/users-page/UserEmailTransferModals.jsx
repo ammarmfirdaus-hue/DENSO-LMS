@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
 import ReviewerTransferModalBase from '../../../components/ReviewerTransferModalBase';
@@ -52,4 +53,19 @@ export function TransferUserTasksModal({ transferTarget, activeReviewers, busy, 
     />
   );
 }
+
+SendUserEmailModal.propTypes = {
+  emailTarget: PropTypes.object,
+  busy: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  onSubmit: PropTypes.func.isRequired,
+};
+
+TransferUserTasksModal.propTypes = {
+  transferTarget: PropTypes.object,
+  activeReviewers: PropTypes.array.isRequired,
+  busy: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  onSubmit: PropTypes.func.isRequired,
+};
 

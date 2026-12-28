@@ -77,14 +77,14 @@ const questionSchema = z.object({
   if (question.questionType === 'pg') {
     const cleanOpts = (question.options || []).map(o => o.trim()).filter(Boolean);
     if (cleanOpts.length < 2) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Pilihan ganda minimal memiliki 2 opsi jawaban.' });
+      ctx.addIssue({ code: 'custom', message: 'Pilihan ganda minimal memiliki 2 opsi jawaban.' });
     }
     if (question.correctOption >= question.options.length) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Pilih jawaban benar dari opsi yang tersedia.' });
+      ctx.addIssue({ code: 'custom', message: 'Pilih jawaban benar dari opsi yang tersedia.' });
     }
   }
   if (question.imagePath && resolveQuizImagePath(question.imagePath) === null) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Path gambar soal tidak valid.' });
+    ctx.addIssue({ code: 'custom', message: 'Path gambar soal tidak valid.' });
   }
 });
 const quizSchema = z.object({
@@ -92,7 +92,7 @@ const quizSchema = z.object({
   description: z.string().trim().max(2000).default(''),
   passingScore: z.coerce.number().min(0).max(100).default(75),
   maxTabViolations: z.coerce
-    .number({ invalid_type_error: 'Batas peringatan pelanggaran harus berupa angka.' })
+    .number({ error: 'Batas peringatan pelanggaran harus berupa angka.' })
     .int('Batas peringatan pelanggaran harus berupa bilangan bulat.')
     .min(0, 'Batas peringatan pelanggaran minimal 0.')
     .max(20, 'Batas peringatan pelanggaran maksimal 20.')
@@ -104,7 +104,7 @@ const quizSchema = z.object({
   const totalPoints = Number((quiz.questions || []).reduce((sum, q) => sum + Number(q.points ?? 0), 0).toFixed(2));
   if (Math.abs(totalPoints - 100) > 0.01) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: `Total skor seluruh soal harus tepat 100 (saat ini: ${totalPoints}). Sesuaikan bobot masing-masing soal atau gunakan tombol Bagi Rata 100.`
     });
   }
@@ -214,6 +214,67 @@ router.get('/:courseCode', requirePermission('quizzes.view'), async (req, res, n
   } catch (error) { next(error); }
 });
 
+async function ensureMysqlQuizCourseRow(store, course) {
+  let [courseRows] = await store.execute('SELECT course_id FROM courses WHERE course_code=? LIMIT 1', [course.course_code]);
+  if (courseRows.length) return courseRows[0].course_id;
+  const isPublished = (course.review_status || 'draft') === 'published';
+  const category = ['Wajib', 'Pilihan'].includes(course.category) ? course.category : 'Wajib';
+  const scope = course.enrollment_scope === 'specific' ? 'specific' : 'all';
+  await store.execute(
+    `INSERT INTO courses(course_code,title,description,category,enrollment_scope,status)
+     VALUES(?,?,?,?,?,?)
+     ON DUPLICATE KEY UPDATE title=VALUES(title),description=VALUES(description),category=VALUES(category),enrollment_scope=VALUES(enrollment_scope)`,
+    [course.course_code, course.title, course.description || '', category, scope, isPublished ? 'active' : 'inactive']
+  );
+  [courseRows] = await store.execute('SELECT course_id FROM courses WHERE course_code=? LIMIT 1', [course.course_code]);
+  return courseRows[0].course_id;
+}
+
+async function replaceQuizRecordAndQuestions({ connection, method, mysqlCourseId, quizType, sessionId, data, actorNpk }) {
+  const [existingRows] = await connection.execute(
+    'SELECT quiz_id FROM course_quizzes WHERE course_id=? AND quiz_type=? AND session_id=? FOR UPDATE',
+    [mysqlCourseId, quizType, sessionId]
+  );
+  if (method === 'POST' && existingRows.length) {
+    return { conflict: { status: 409, code: 'QUIZ_EXISTS', message: 'Quiz ini sudah ada. Gunakan aksi edit.' } };
+  }
+  if (method === 'PUT' && !existingRows.length) {
+    return { conflict: { status: 404, code: 'QUIZ_NOT_FOUND', message: 'Quiz belum dibuat.' } };
+  }
+
+  let quizId;
+  if (existingRows.length) {
+    quizId = existingRows[0].quiz_id;
+    await connection.execute(`UPDATE course_quizzes SET title=?,description=?,passing_score=?,max_tab_violations=?,status=?,updated_by=? WHERE quiz_id=?`,
+      [data.title, data.description || null, data.passingScore, data.maxTabViolations, data.status, actorNpk, quizId]);
+    await connection.execute('DELETE FROM course_quiz_questions WHERE quiz_id=?', [quizId]);
+  } else {
+    const [created] = await connection.execute(`INSERT INTO course_quizzes(course_id,session_id,quiz_type,title,description,passing_score,max_tab_violations,status,created_by,updated_by)
+      VALUES(?,?,?,?,?,?,?,?,?,?)`, [mysqlCourseId, sessionId, quizType, data.title, data.description || null,
+      data.passingScore, data.maxTabViolations, data.status, actorNpk, actorNpk]);
+    quizId = created.insertId;
+  }
+
+  await connection.execute('UPDATE course_quizzes SET max_tab_violations=?,updated_by=? WHERE course_id=?', [data.maxTabViolations, actorNpk, mysqlCourseId]);
+  const qValues = [];
+  const qParams = [];
+  for (const [index, question] of data.questions.entries()) {
+    const qType = question.questionType || 'pg';
+    const qOptions = qType === 'pg' ? question.options : [];
+    const qCorrect = qType === 'pg' ? question.correctOption : 0;
+    const qPoints = Number(question.points ?? 10);
+    qValues.push('(?,?,?,?,?,?,?,?,?)');
+    qParams.push(quizId, qType, question.text, question.imagePath || null, JSON.stringify(qOptions), qCorrect, question.answerKey || null, qPoints, index + 1);
+  }
+  if (qValues.length) {
+    await connection.execute(
+      `INSERT INTO course_quiz_questions(quiz_id,question_type,question_text,image_path,options,correct_option,answer_key,points,sort_order) VALUES ${qValues.join(',')}`,
+      qParams
+    );
+  }
+  return { quizId, isUpdate: existingRows.length > 0 };
+}
+
 // Creates or replaces a Post Test or module quiz in MySQL; locks edits while course is in review or published,
 // and resets a teacher-edited approved course back to draft so changes go through review again.
 async function saveQuiz(req, res, next) {
@@ -230,61 +291,26 @@ async function saveQuiz(req, res, next) {
     const course = await accessibleCourse(parsedCode.data, req.user);
     if (!guardEditableQuizCourse(course, res, 'mengubah')) return;
     const store = getQuizStore();
-    let [courseRows] = await store.execute('SELECT course_id FROM courses WHERE course_code=? LIMIT 1', [course.course_code]);
-    if (!courseRows.length) {
-      const isPublished = (course.review_status || 'draft') === 'published';
-      await store.execute(
-        `INSERT INTO courses(course_code,title,description,category,enrollment_scope,status)
-         VALUES(?,?,?,?,?,?)
-         ON DUPLICATE KEY UPDATE title=VALUES(title),description=VALUES(description),category=VALUES(category),enrollment_scope=VALUES(enrollment_scope)`,
-        [course.course_code, course.title, course.description || '', ['Wajib', 'Pilihan'].includes(course.category) ? course.category : 'Wajib', course.enrollment_scope === 'specific' ? 'specific' : 'all', isPublished ? 'active' : 'inactive']
-      );
-      [courseRows] = await store.execute('SELECT course_id FROM courses WHERE course_code=? LIMIT 1', [course.course_code]);
-    }
+    const mysqlCourseId = await ensureMysqlQuizCourseRow(store, course);
 
     const connection = await store.getConnection();
     try {
       await connection.beginTransaction();
-      const [existingRows] = await connection.execute(
-        'SELECT quiz_id FROM course_quizzes WHERE course_id=? AND quiz_type=? AND session_id=? FOR UPDATE',
-        [courseRows[0].course_id, quizType, sessionId]
-      );
-      if (req.method === 'POST' && existingRows.length) {
+      const saved = await replaceQuizRecordAndQuestions({
+        connection,
+        method: req.method,
+        mysqlCourseId,
+        quizType,
+        sessionId,
+        data: parsedQuiz.data,
+        actorNpk: req.user.sub
+      });
+      if (saved.conflict) {
         await connection.rollback();
-        return res.status(409).json({ error: { code: 'QUIZ_EXISTS', message: 'Quiz ini sudah ada. Gunakan aksi edit.' } });
-      }
-      if (req.method === 'PUT' && !existingRows.length) {
-        await connection.rollback();
-        return res.status(404).json({ error: { code: 'QUIZ_NOT_FOUND', message: 'Quiz belum dibuat.' } });
-      }
-      let quizId;
-      if (existingRows.length) {
-        quizId = existingRows[0].quiz_id;
-        await connection.execute(`UPDATE course_quizzes SET title=?,description=?,passing_score=?,max_tab_violations=?,status=?,updated_by=? WHERE quiz_id=?`,
-          [parsedQuiz.data.title, parsedQuiz.data.description || null, parsedQuiz.data.passingScore, parsedQuiz.data.maxTabViolations, parsedQuiz.data.status, req.user.sub, quizId]);
-        await connection.execute('DELETE FROM course_quiz_questions WHERE quiz_id=?', [quizId]);
-      } else {
-        const [created] = await connection.execute(`INSERT INTO course_quizzes(course_id,session_id,quiz_type,title,description,passing_score,max_tab_violations,status,created_by,updated_by)
-          VALUES(?,?,?,?,?,?,?,?,?,?)`, [courseRows[0].course_id, sessionId, quizType, parsedQuiz.data.title, parsedQuiz.data.description || null,
-          parsedQuiz.data.passingScore, parsedQuiz.data.maxTabViolations, parsedQuiz.data.status, req.user.sub, req.user.sub]);
-        quizId = created.insertId;
-      }
-      await connection.execute(
-        'UPDATE course_quizzes SET max_tab_violations=?,updated_by=? WHERE course_id=?',
-        [parsedQuiz.data.maxTabViolations, req.user.sub, courseRows[0].course_id]
-      );
-      for (const [index, question] of parsedQuiz.data.questions.entries()) {
-        const qType = question.questionType || 'pg';
-        const qOptions = qType === 'pg' ? question.options : [];
-        const qCorrect = qType === 'pg' ? question.correctOption : 0;
-        const qPoints = Number(question.points ?? 10);
-        await connection.execute(
-          `INSERT INTO course_quiz_questions(quiz_id,question_type,question_text,image_path,options,correct_option,answer_key,points,sort_order)
-           VALUES(?,?,?,?,?,?,?,?,?)`,
-          [quizId, qType, question.text, question.imagePath || null, JSON.stringify(qOptions), qCorrect, question.answerKey || null, qPoints, index + 1]
-        );
+        return res.status(saved.conflict.status).json({ error: { code: saved.conflict.code, message: saved.conflict.message } });
       }
       await connection.commit();
+
       let reviewReset = false;
       if (req.user.role === 'teacher' && course?.course_id) {
         const resetRes = await pool.request()
@@ -296,7 +322,7 @@ async function saveQuiz(req, res, next) {
             SELECT @@ROWCOUNT AS affected;`);
         reviewReset = Number(resetRes.recordset?.[0]?.affected || 0) > 0;
       }
-      res.status(existingRows.length ? 200 : 201).json({ saved: true, quizId, quizType, sessionId, status: parsedQuiz.data.status, reviewReset });
+      res.status(saved.isUpdate ? 200 : 201).json({ saved: true, quizId: saved.quizId, quizType, sessionId, status: parsedQuiz.data.status, reviewReset });
     } catch (error) {
       await connection.rollback().catch(() => {});
       throw error;

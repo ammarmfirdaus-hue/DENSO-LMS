@@ -18,7 +18,7 @@ function registerQueryRoutes(router) {
         const code = String(row.course_code || '').trim().toUpperCase();
         if (!code) continue;
         existing.add(code);
-        const match = code.match(/-(\d+)$/);
+        const match = /-(\d+)$/.exec(code);
         if (match) {
           const num = Number(match[1]);
           if (Number.isFinite(num) && num > maxSeq) maxSeq = num;

@@ -83,6 +83,9 @@ test('sanitizeHtml strips dangerous tags, event handlers, and edge cases', () =>
       removeAttribute(name) { attrMap.delete(name); },
       getAttribute(name) { return attrMap.get(name) ?? null; },
       setAttribute(name, value) { attrMap.set(name, value); },
+      remove() {
+        if (node.parentNode) node.parentNode.removeChild(node);
+      },
       removeChild(child) {
         const idx = node.childNodes.indexOf(child);
         if (idx >= 0) node.childNodes.splice(idx, 1);
@@ -231,6 +234,7 @@ test('theme helpers safely handle SSR and browser toggle lifecycle', () => {
     getItem: (k) => store.get(k) ?? null,
     setItem: (k, v) => store.set(k, String(v))
   };
+  const dataset = {};
   globalThis.document = {
     documentElement: {
       classList: {
@@ -238,6 +242,7 @@ test('theme helpers safely handle SSR and browser toggle lifecycle', () => {
         remove: (c) => classes.delete(c),
         contains: (c) => classes.has(c)
       },
+      dataset,
       setAttribute: (k, v) => attrs.set(k, v)
     }
   };
@@ -248,11 +253,11 @@ test('theme helpers safely handle SSR and browser toggle lifecycle', () => {
     assert.equal(getInitialTheme(), 'light');
     applyTheme('dark', true);
     assert.equal(classes.has('dark'), true);
-    assert.equal(attrs.get('data-theme'), 'dark');
+    assert.equal(dataset.theme, 'dark');
     assert.equal(getInitialTheme(), 'dark');
     assert.equal(toggleTheme(), 'light');
     assert.equal(classes.has('dark'), false);
-    assert.equal(attrs.get('data-theme'), 'light');
+    assert.equal(dataset.theme, 'light');
     assert.equal(toggleTheme(), 'dark');
     assert.equal(dispatched.length, 3);
   } finally {

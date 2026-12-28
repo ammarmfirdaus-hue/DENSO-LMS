@@ -1,16 +1,16 @@
 <?php
 
 // Manages the student profile hub, editable employee detail form, notification settings, and help center.
-class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
+class DxLmsMStudentProfil extends DxLmsMController
 {
     // Renders the main profile hub with summary learning stats and grade mappings.
     public function index()
     {
         startAppSession();
-        $stats = DX_LMS_M_Student_Data::getStats();
-        $profile = DX_LMS_M_Student_Data::getEmployeeProfile();
-        $learningStats = DX_LMS_M_Student_Data::getLearningStats();
-        $golonganMap = DX_LMS_M_Student_Data::getGolonganMap();
+        $stats = DxLmsMStudentData::getStats();
+        $profile = DxLmsMStudentData::getEmployeeProfile();
+        $learningStats = DxLmsMStudentData::getLearningStats();
+        $golonganMap = DxLmsMStudentData::getGolonganMap();
         $data = [
             'stats' => $stats,
             'profile' => $profile,
@@ -20,114 +20,122 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
         $this->view('DX_LMS_M_Student_Profil', $data);
     }
 
-    // Displays and saves the student profile form (supports both standard POST and AJAX JSON responses + avatar upload).
-    public function detail()
+    private function processProfileAvatarUpload(string &$profileError): array
     {
-        startAppSession();
-        $profileError = '';
-        $profileSaved = ($_GET['saved'] ?? '') === '1';
-
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SESSION['student_id'])) {
-            $isAjax = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
-                || stripos((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false;
-
-            if (!verifyCsrf()) {
-                if ($isAjax) {
-                    header('Content-Type: application/json; charset=utf-8');
-                    http_response_code(403);
-                    echo json_encode(['ok' => false, 'message' => 'Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.']);
-                    exit();
-                }
-                http_response_code(403);
-                exit('Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.');
-            }
-            $studentId = (int) $_SESSION['student_id'];
-            $fullname = trim((string) ($_POST['fullname'] ?? ''));
-            $email = trim((string) ($_POST['email'] ?? ''));
-            $department = trim((string) ($_POST['department'] ?? ''));
-            $position = trim((string) ($_POST['position'] ?? ''));
-            $phoneNumber = substr(trim((string) ($_POST['phone_number'] ?? '')), 0, 30);
-            $birthDate = trim((string) ($_POST['birth_date'] ?? ''));
-            $birthDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthDate) ? $birthDate : '';
-            $birthPlace = substr(trim((string) ($_POST['birth_place'] ?? '')), 0, 120);
-            $plant = substr(trim((string) ($_POST['plant'] ?? '')), 0, 80);
-
-            if ($fullname === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $department === '' || $position === '') {
-                $profileError = 'Nama lengkap, email valid, departemen, dan jabatan wajib diisi.';
+        $uploadResult = ['', null];
+        if (!empty($_FILES['avatar']['tmp_name']) && ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            $mime = mime_content_type($_FILES['avatar']['tmp_name']) ?: '';
+            $extMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+            if (!isset($extMap[$mime])) {
+                $profileError = 'Format foto profil harus JPG, PNG, GIF, atau WebP.';
+            } elseif ((int) ($_FILES['avatar']['size'] ?? 0) > 5 * 1024 * 1024) {
+                $profileError = 'Ukuran foto profil maksimal 5 MB.';
             } else {
-                require_once APP_ROOT . '/includes/Database.php';
-                $avatarSql = '';
-                $params = [
-                    'fullname' => $fullname,
-                    'email' => $email,
-                    'department' => $department,
-                    'position_name' => $position,
-                    'phone_number' => $phoneNumber !== '' ? $phoneNumber : null,
-                    'birth_date' => $birthDate !== '' ? $birthDate : null,
-                    'birth_place' => $birthPlace !== '' ? $birthPlace : null,
-                    'plant' => $plant !== '' ? $plant : null,
-                    'student_id' => $studentId,
-                ];
-                if (!empty($_FILES['avatar']['tmp_name']) && ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
-                    $mime = mime_content_type($_FILES['avatar']['tmp_name']) ?: '';
-                    $extMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
-                    if (!isset($extMap[$mime])) {
-                        $profileError = 'Format foto profil harus JPG, PNG, GIF, atau WebP.';
-                    } elseif ((int) ($_FILES['avatar']['size'] ?? 0) > 5 * 1024 * 1024) {
-                        $profileError = 'Ukuran foto profil maksimal 5 MB.';
-                    } else {
-                        $uploadDir = APP_ROOT . '/public/uploads/avatars';
-                        if (!is_dir($uploadDir)) {
-                            mkdir($uploadDir, 0775, true);
-                        }
-                        $filename = bin2hex(random_bytes(16)) . '.' . $extMap[$mime];
-                        $dest = $uploadDir . '/' . $filename;
-                        if (move_uploaded_file($_FILES['avatar']['tmp_name'], $dest)) {
-                            $avatarSql = ', avatar_path=:avatar_path';
-                            $params['avatar_path'] = '/uploads/avatars/' . $filename;
-                        }
-                    }
+                $uploadDir = APP_ROOT . '/public/uploads/avatars';
+                if (!is_dir($uploadDir)) {
+                    mkdir($uploadDir, 0775, true);
                 }
-                if ($profileError === '') {
-                    $stmt = db()->prepare("UPDATE student_accounts SET fullname=:fullname, email=:email, department=:department, position_name=:position_name, phone_number=:phone_number, birth_date=:birth_date, birth_place=:birth_place, plant=:plant{$avatarSql} WHERE student_id=:student_id");
-                    $stmt->execute($params);
-                    $_SESSION['student_name'] = $fullname;
-                    if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
-                        $_SESSION['user']['name'] = $fullname;
-                        if (!empty($params['avatar_path'])) {
-                            $_SESSION['user']['photo_url'] = $params['avatar_path'];
-                        }
-                    }
-                    if ($isAjax) {
-                        jsonResponse([
-                            'ok' => true,
-                            'message' => 'Profil berhasil diperbarui.',
-                            'profile' => [
-                                'fullname' => $fullname,
-                                'email' => $email,
-                                'department' => $department,
-                                'position' => $position,
-                                'phone_number' => $phoneNumber,
-                                'birth_date' => $birthDate,
-                                'birth_place' => $birthPlace,
-                                'plant' => $plant,
-                                'photo_url' => $params['avatar_path'] ?? ($_SESSION['user']['photo_url'] ?? ''),
-                            ],
-                        ], 200);
-                    }
-                    redirectTo('?route=/student/profil/detail&saved=1', 303);
+                $filename = bin2hex(random_bytes(16)) . '.' . $extMap[$mime];
+                $dest = $uploadDir . '/' . $filename;
+                if (move_uploaded_file($_FILES['avatar']['tmp_name'], $dest)) {
+                    $uploadResult = [', avatar_path=:avatar_path', '/uploads/avatars/' . $filename];
                 }
-            }
-            if ($isAjax && $profileError !== '') {
-                jsonResponse(['ok' => false, 'message' => $profileError], 422);
             }
         }
+        return $uploadResult;
+    }
 
-        $stats = DX_LMS_M_Student_Data::getStats();
-        $profile = DX_LMS_M_Student_Data::getEmployeeProfile();
-        $careerHistory = DX_LMS_M_Student_Data::getCareerHistory();
-        $golonganMap = DX_LMS_M_Student_Data::getGolonganMap();
-        $learningStats = DX_LMS_M_Student_Data::getLearningStats();
+    private function extractValidatedProfileInput(): array
+    {
+        $fullname = trim((string) ($_POST['fullname'] ?? ''));
+        $email = trim((string) ($_POST['email'] ?? ''));
+        $department = trim((string) ($_POST['department'] ?? ''));
+        $position = trim((string) ($_POST['position'] ?? ''));
+        $phoneNumber = substr(trim((string) ($_POST['phone_number'] ?? '')), 0, 30);
+        $rawBirthDate = trim((string) ($_POST['birth_date'] ?? ''));
+        $birthDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawBirthDate) ? $rawBirthDate : '';
+        $birthPlace = substr(trim((string) ($_POST['birth_place'] ?? '')), 0, 120);
+        $plant = substr(trim((string) ($_POST['plant'] ?? '')), 0, 80);
+
+        $isValid = $fullname !== '' && $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)
+            && $department !== '' && $position !== '';
+        return [
+            'valid' => $isValid,
+            'fields' => [
+                'fullname' => $fullname,
+                'email' => $email,
+                'department' => $department,
+                'position_name' => $position,
+                'phone_number' => $phoneNumber !== '' ? $phoneNumber : null,
+                'birth_date' => $birthDate !== '' ? $birthDate : null,
+                'birth_place' => $birthPlace !== '' ? $birthPlace : null,
+                'plant' => $plant !== '' ? $plant : null,
+            ],
+        ];
+    }
+
+    private function handleProfileDetailPost(bool $isAjax): string
+    {
+        if (!verifyCsrf()) {
+            if ($isAjax) {
+                jsonResponse(['ok' => false, 'message' => 'Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.'], 403);
+            }
+            http_response_code(403);
+            exit('Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.');
+        }
+        $input = $this->extractValidatedProfileInput();
+        if (!$input['valid']) {
+            return 'Nama lengkap, email valid, departemen, dan jabatan wajib diisi.';
+        }
+
+        $studentId = (int) $_SESSION['student_id'];
+        require_once APP_ROOT . '/includes/Database.php';
+        $profileError = '';
+        [$avatarSql, $avatarPath] = $this->processProfileAvatarUpload($profileError);
+        if ($profileError !== '') {
+            return $profileError;
+        }
+
+        $fields = $input['fields'];
+        $params = array_merge($fields, ['student_id' => $studentId]);
+        if ($avatarPath !== null) {
+            $params['avatar_path'] = $avatarPath;
+        }
+        $updateSql = 'UPDATE student_accounts SET fullname=:fullname, email=:email, '
+            . 'department=:department, position_name=:position_name, phone_number=:phone_number, '
+            . "birth_date=:birth_date, birth_place=:birth_place, plant=:plant{$avatarSql} "
+            . 'WHERE student_id=:student_id';
+        db()->prepare($updateSql)->execute($params);
+
+        $_SESSION['student_name'] = $fields['fullname'];
+        if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
+            $_SESSION['user']['name'] = $fields['fullname'];
+            if ($avatarPath !== null) {
+                $_SESSION['user']['photo_url'] = $avatarPath;
+            }
+        }
+        if ($isAjax) {
+            jsonResponse([
+                'ok' => true,
+                'message' => 'Profil berhasil diperbarui.',
+                'profile' => [
+                    'fullname' => $fields['fullname'],
+                    'email' => $fields['email'],
+                    'department' => $fields['department'],
+                    'position' => $fields['position_name'],
+                    'phone_number' => (string) ($fields['phone_number'] ?? ''),
+                    'birth_date' => (string) ($fields['birth_date'] ?? ''),
+                    'birth_place' => (string) ($fields['birth_place'] ?? ''),
+                    'plant' => (string) ($fields['plant'] ?? ''),
+                    'photo_url' => $avatarPath ?? ($_SESSION['user']['photo_url'] ?? ''),
+                ],
+            ], 200);
+        }
+        redirectTo('?route=/student/profil/detail&saved=1', 303);
+    }
+
+    private function loadProfileOrgUnits(): array
+    {
         $orgDepartments = [];
         $orgPositions = [];
         try {
@@ -141,19 +149,37 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
         } catch (Throwable $e) {
             error_log('Org units query failed: ' . $e->getMessage());
         }
+        return [$orgDepartments, $orgPositions];
+    }
 
-        $data = [
-            'stats' => $stats,
-            'profile' => $profile,
-            'careerHistory' => $careerHistory,
-            'golonganMap' => $golonganMap,
-            'learningStats' => $learningStats,
+    // Displays and saves the student profile form (supports both standard POST and AJAX JSON responses + avatar upload).
+    public function detail()
+    {
+        startAppSession();
+        $profileError = '';
+        $profileSaved = ($_GET['saved'] ?? '') === '1';
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SESSION['student_id'])) {
+            $isAjax = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
+                || stripos((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false;
+            $profileError = $this->handleProfileDetailPost($isAjax);
+            if ($isAjax && $profileError !== '') {
+                jsonResponse(['ok' => false, 'message' => $profileError], 422);
+            }
+        }
+
+        [$orgDepartments, $orgPositions] = $this->loadProfileOrgUnits();
+        $this->view('DX_LMS_M_Student_Profil_Detail', [
+            'stats' => DxLmsMStudentData::getStats(),
+            'profile' => DxLmsMStudentData::getEmployeeProfile(),
+            'careerHistory' => DxLmsMStudentData::getCareerHistory(),
+            'golonganMap' => DxLmsMStudentData::getGolonganMap(),
+            'learningStats' => DxLmsMStudentData::getLearningStats(),
             'profileError' => $profileError,
             'profileSaved' => $profileSaved,
             'orgDepartments' => $orgDepartments,
             'orgPositions' => $orgPositions,
-        ];
-        $this->view('DX_LMS_M_Student_Profil_Detail', $data);
+        ]);
     }
 
     // Renders account settings and login history; persists notification preferences via CSRF-protected JSON POST.
@@ -181,16 +207,16 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
             try {
                 $saved = dlsSaveNotificationPrefs($studentId, $input);
                 echo json_encode(['ok' => true, 'preferences' => $saved]);
-            } catch (Throwable $e) {
+            } catch (Throwable) {
                 http_response_code(500);
                 echo json_encode(['ok' => false, 'message' => 'Gagal menyimpan preferensi notifikasi.']);
             }
             exit();
         }
 
-        $stats = DX_LMS_M_Student_Data::getStats();
-        $profile = DX_LMS_M_Student_Data::getEmployeeProfile();
-        $loginHistory = DX_LMS_M_Student_Data::getLoginHistory();
+        $stats = DxLmsMStudentData::getStats();
+        $profile = DxLmsMStudentData::getEmployeeProfile();
+        $loginHistory = DxLmsMStudentData::getLoginHistory();
         $notificationPrefs = dlsGetNotificationPrefs($studentId);
         $data = [
             'stats' => $stats,
@@ -205,7 +231,7 @@ class DX_LMS_M_Student_Profil extends DX_LMS_M_Controller
     public function bantuan()
     {
         startAppSession();
-        $stats = DX_LMS_M_Student_Data::getStats();
+        $stats = DxLmsMStudentData::getStats();
         $data = [
             'stats' => $stats,
         ];

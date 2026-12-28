@@ -172,7 +172,7 @@ test('DX_LMS_T_Learning_Video and DX_LMS_M_Forum_Client handle video', async () 
 
   win.DLS_FORUM_API_BASE = 'http://127.0.0.1:3001/api/v1';
   win.DlsForumUtils = {
-    icon: (n) => win.document.createElement('span'),
+    icon: () => win.document.createElement('span'),
     make: (t, c, txt) => { const el = win.document.createElement(t); el.textContent = txt || ''; return el; },
     formBody: async () => new FormData()
   };

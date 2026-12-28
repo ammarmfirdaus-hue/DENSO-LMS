@@ -42,37 +42,36 @@ if (!function_exists('dlsGetNotificationPrefs')) {
     // Loads saved preference flags for a student, falling back to defaults on error.
     function dlsGetNotificationPrefs(int $studentId): array
     {
-        $defaults = dlsDefaultNotificationPrefs();
-        if ($studentId <= 0) {
-            return $defaults;
-        }
-        try {
-            if (!function_exists('db')) {
-                require_once APP_ROOT . '/includes/Database.php';
+        $prefs = dlsDefaultNotificationPrefs();
+        if ($studentId > 0) {
+            try {
+                if (!function_exists('db')) {
+                    require_once APP_ROOT . '/includes/Database.php';
+                }
+                $pdo = db();
+                dlsEnsureNotificationPrefsTable($pdo);
+                $stmt = $pdo->prepare(
+                    'SELECT notif_course, notif_remind, notif_quiz, notif_system, notif_forum
+                     FROM student_notification_preferences
+                     WHERE student_id = :sid
+                     LIMIT 1'
+                );
+                $stmt->execute(['sid' => $studentId]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                if ($row) {
+                    $prefs = [
+                        'notif_course' => (int) $row['notif_course'] === 1,
+                        'notif_remind' => (int) $row['notif_remind'] === 1,
+                        'notif_quiz'   => (int) $row['notif_quiz'] === 1,
+                        'notif_system' => (int) $row['notif_system'] === 1,
+                        'notif_forum'  => (int) $row['notif_forum'] === 1,
+                    ];
+                }
+            } catch (Throwable) {
+                return $prefs;
             }
-            $pdo = db();
-            dlsEnsureNotificationPrefsTable($pdo);
-            $stmt = $pdo->prepare(
-                'SELECT notif_course, notif_remind, notif_quiz, notif_system, notif_forum
-                 FROM student_notification_preferences
-                 WHERE student_id = :sid
-                 LIMIT 1'
-            );
-            $stmt->execute(['sid' => $studentId]);
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            if (!$row) {
-                return $defaults;
-            }
-            return [
-                'notif_course' => (int) $row['notif_course'] === 1,
-                'notif_remind' => (int) $row['notif_remind'] === 1,
-                'notif_quiz'   => (int) $row['notif_quiz'] === 1,
-                'notif_system' => (int) $row['notif_system'] === 1,
-                'notif_forum'  => (int) $row['notif_forum'] === 1,
-            ];
-        } catch (Throwable $e) {
-            return $defaults;
         }
+        return $prefs;
     }
 }
 

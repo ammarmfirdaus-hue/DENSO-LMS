@@ -8,7 +8,6 @@ const VALID_PNG = Buffer.from(
   'hex'
 );
 
-const mockSqlRequests = [];
 let mockMysqlConn = null;
 
 function mockMakeSqlRequest() {
@@ -19,7 +18,6 @@ function mockMakeSqlRequest() {
       return req;
     },
     async query(sqlText) {
-      mockSqlRequests.push({ sqlText, inputs: { ...inputs } });
       if (sqlText.includes('SELECT course_code, thumbnail_path FROM dbo.courses')) {
         return { recordset: inputs.id === 404 ? [] : [{ course_code: 'CRS-10', thumbnail_path: '/uploads/courses/old-cover.webp' }] };
       }
@@ -103,21 +101,27 @@ jest.mock('../../src/services/course-enrollments', () => ({
   enrollCourseAudience: jest.fn(async () => ({ enrolled: 1 })),
 }));
 
-jest.mock('../../src/routes/courses/helpers', () => ({
-  courseUploadDir: '/tmp/denso-test-course-uploads',
-  THUMBNAIL_PATH_PREFIX: '/uploads/courses/',
-  courseInput: require('zod').z.object({ title: require('zod').z.string() }),
-  materialFileOnDisk: (p) => `/tmp/denso-test-materials/${p}`,
-  parseCourseRouteId: (raw) => {
-    const n = Number(raw);
-    return Number.isInteger(n) && n > 0 ? { success: true, data: n } : { success: false };
-  },
-  resolveStoredThumbnailPath: (p) => (p ? `/tmp/denso-test-course-uploads/${p.split('/').pop()}` : null),
-  saveCourseTargetStudents: jest.fn(async () => {}),
-  courseAccess: jest.fn(async (id) => id !== 999),
-  getCourseEditLock: jest.fn(async (id) => (id === 888 ? { reason: 'published' } : null)),
-  sendCoursePublishedLock: (res) => res.status(409).json({ error: { code: 'COURSE_PUBLISHED' } }),
-}));
+jest.mock('../../src/routes/courses/helpers', () => {
+  const path = require('node:path');
+  const os = require('node:os');
+  const uploadRoot = path.join(os.tmpdir(), 'denso-test-course-uploads');
+  const matRoot = path.join(os.tmpdir(), 'denso-test-materials');
+  return {
+    courseUploadDir: uploadRoot,
+    THUMBNAIL_PATH_PREFIX: '/uploads/courses/',
+    courseInput: require('zod').z.object({ title: require('zod').z.string() }),
+    materialFileOnDisk: (p) => path.join(matRoot, p),
+    parseCourseRouteId: (raw) => {
+      const n = Number(raw);
+      return Number.isInteger(n) && n > 0 ? { success: true, data: n } : { success: false };
+    },
+    resolveStoredThumbnailPath: (p) => (p ? path.join(uploadRoot, p.split('/').pop()) : null),
+    saveCourseTargetStudents: jest.fn(async () => {}),
+    courseAccess: jest.fn(async (id) => id !== 999),
+    getCourseEditLock: jest.fn(async (id) => (id === 888 ? { reason: 'published' } : null)),
+    sendCoursePublishedLock: (res) => res.status(409).json({ error: { code: 'COURSE_PUBLISHED' } }),
+  };
+});
 
 jest.mock('../../src/routes/courses/overview', () => ({
   upsertCourseQuizInline: jest.fn(async () => {}),
@@ -145,7 +149,6 @@ async function startServer(role = 'admin') {
 
 describe('routes/courses/mutations cover, trainer, and delete', () => {
   beforeEach(() => {
-    mockSqlRequests.length = 0;
     mockNextUploadedFile = null;
     jest.spyOn(fs, 'mkdir').mockResolvedValue(undefined);
     jest.spyOn(fs, 'writeFile').mockResolvedValue(undefined);

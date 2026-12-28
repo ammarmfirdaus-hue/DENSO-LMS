@@ -71,7 +71,7 @@ final class StudentLearningViewTest extends TestCase
         ];
 
         ob_start();
-        include APP_ROOT . '/Views/Student/Learning/DX_LMS_T_Student_Learning.php';
+        dlsRenderViewFile(APP_ROOT . '/Views/Student/Learning/DX_LMS_T_Student_Learning.php', 'DX_LMS_T_Student_Learning', get_defined_vars());
         $html1 = (string) ob_get_clean();
         $this->assertStringContainsString('Lanjut ke Quiz Modul', $html1);
         $this->assertStringContainsString('Durasi belajar minimum belum terpenuhi.', $html1);
@@ -95,7 +95,7 @@ final class StudentLearningViewTest extends TestCase
         ];
 
         ob_start();
-        include APP_ROOT . '/Views/Student/Learning/DX_LMS_T_Student_Learning.php';
+        dlsRenderViewFile(APP_ROOT . '/Views/Student/Learning/DX_LMS_T_Student_Learning.php', 'DX_LMS_T_Student_Learning', get_defined_vars());
         $html2 = (string) ob_get_clean();
         $this->assertStringContainsString('Tunggu (', $html2);
     }

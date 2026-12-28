@@ -53,6 +53,7 @@ export function exportUsersExcel(filteredUsers, { selectedOnly = false } = {}) {
     return acc;
   }, {});
   const roleSummary = Object.entries(roleCounts).map(([k, v]) => `${k}: ${v}`).join('   |   ');
+  const roleSuffix = roleSummary ? `   |   ${roleSummary}` : '';
   const filePrefix = selectedOnly ? 'pengguna-terpilih-denso-lms' : 'pengguna-denso-lms';
 
   downloadStyledXlsx(`${filePrefix}-${exportedAt.toISOString().slice(0, 10)}.xlsx`, {
@@ -60,7 +61,7 @@ export function exportUsersExcel(filteredUsers, { selectedOnly = false } = {}) {
     tableName: 'DaftarPengguna',
     title: selectedOnly ? 'DAFTAR PENGGUNA TERPILIH — DENSO LMS' : 'DAFTAR PENGGUNA — DENSO LMS',
     subtitle: `Diekspor pada ${exportTime}`,
-    summary: `RINGKASAN:  TOTAL: ${list.length}   |   AKTIF: ${activeCount}   |   NONAKTIF: ${inactiveCount}${roleSummary ? `   |   ${roleSummary}` : ''}`,
+    summary: `RINGKASAN:  TOTAL: ${list.length}   |   AKTIF: ${activeCount}   |   NONAKTIF: ${inactiveCount}${roleSuffix}`,
     columns: [
       { header: 'NO', width: 7, type: 'int', align: 'center' },
       { header: 'NPK / NAMA', width: 32, align: 'left' },

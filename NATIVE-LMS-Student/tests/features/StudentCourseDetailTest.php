@@ -63,7 +63,7 @@ final class StudentCourseDetailTest extends TestCase
         require_once APP_ROOT . '/Controllers/Student/Courses/DX_LMS_M_Student_Course_Detail.php';
 
         $this->seedStudentSession();
-        $ctrl = new DX_LMS_M_Student_Course_Detail();
+        $ctrl = new DxLmsMStudentCourseDetail();
 
         // Missing course ID redirects to course catalog
         $_GET = ['id' => ''];
@@ -110,11 +110,11 @@ final class StudentCourseDetailTest extends TestCase
         require_once APP_ROOT . '/Controllers/Student/Profile/DX_LMS_M_Student_Profil.php';
 
         $this->seedStudentSession();
-        $riwayat = new DX_LMS_T_Student_Riwayat();
+        $riwayat = new DxLmsTStudentRiwayat();
         $riwayatHtml = $this->captureOutput(fn () => $riwayat->index());
         $this->assertStringContainsString('Riwayat', $riwayatHtml);
 
-        $rDetail = new DX_LMS_T_Student_Riwayat_Detail();
+        $rDetail = new DxLmsTStudentRiwayatDetail();
         $_GET = ['id' => ''];
         try {
             $rDetail->index();
@@ -127,11 +127,11 @@ final class StudentCourseDetailTest extends TestCase
         $rDetailHtml = $this->captureOutput(fn () => $rDetail->index());
         $this->assertStringContainsString('Keselamatan Kerja LOTO', $rDetailHtml);
 
-        $nilai = new DX_LMS_T_Student_Nilai();
+        $nilai = new DxLmsTStudentNilai();
         $nilaiHtml = $this->captureOutput(fn () => $nilai->index());
         $this->assertStringContainsString('Nilai', $nilaiHtml);
 
-        $profil = new DX_LMS_M_Student_Profil();
+        $profil = new DxLmsMStudentProfil();
         $profilHtml = $this->captureOutput(fn () => $profil->index());
         $this->assertStringContainsString('400001', $profilHtml);
 
@@ -181,7 +181,7 @@ final class StudentCourseDetailTest extends TestCase
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Learning.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
 
-        $learn = new DX_LMS_T_Student_Learning();
+        $learn = new DxLmsTStudentLearning();
         $_SERVER['REQUEST_METHOD'] = 'GET';
         try {
             $learn->heartbeat();
@@ -208,7 +208,7 @@ final class StudentCourseDetailTest extends TestCase
         }
 
         // Auth login page paths: logged_out=1, active session redirect, and guest login view
-        $auth = new DX_LMS_M_Auth();
+        $auth = new DxLmsMAuth();
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_GET = ['logged_out' => '1'];
         $loginHtml = $this->captureOutput(fn () => $auth->login());

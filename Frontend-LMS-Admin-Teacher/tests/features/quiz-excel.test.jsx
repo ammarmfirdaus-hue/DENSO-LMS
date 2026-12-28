@@ -1,6 +1,6 @@
 import { jest, test, beforeEach } from '@jest/globals';
 import assert from 'node:assert/strict';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const mockApi = jest.fn();
@@ -27,7 +27,10 @@ const SupportChatPage = require('../../src/features/support-chat/DX_LMS_M_Suppor
 
 class MockEventSource {
   constructor(url) { this.url = url; this.listeners = {}; }
-  addEventListener(n, fn) { (this.listeners[n] = this.listeners[n] || []).push(fn); }
+  addEventListener(n, fn) {
+    if (!this.listeners[n]) this.listeners[n] = [];
+    this.listeners[n].push(fn);
+  }
   close() {}
 }
 globalThis.EventSource = MockEventSource;
@@ -174,5 +177,5 @@ test('JobsCenter and SupportChat render live data and edge cases', async () => {
 
   // Click RefreshButton on SupportChat header
   const refreshBtn = screen.getAllByRole('button').find((b) => /muat ulang|refresh/i.test(b.getAttribute('aria-label') || b.textContent || ''));
-  if (refreshBtn) await act(async () => { fireEvent.click(refreshBtn); });
+  if (refreshBtn) fireEvent.click(refreshBtn);
 });

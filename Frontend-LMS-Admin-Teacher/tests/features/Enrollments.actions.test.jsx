@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 
 const mockApi = jest.fn();
@@ -78,11 +78,11 @@ describe('DX_LMS_T_Enrollments decisions, batch queue, and bulk actions', () => 
   test('executes approve, reject short-reason validation, and edge cases', async () => {
     renderWithUser({ npk: 'ADM01', role: 'admin', permissions: ['enrollments.view', 'enrollments.decide'] });
 
-    await waitFor(() => expect(screen.getByText(/Siswa Satu/i)).toBeTruthy());
+    expect(await screen.findByText(/Siswa Satu/i)).toBeTruthy();
 
     // Batch approve all pending requests
     const batchBtn = screen.getByRole('button', { name: /Setujui Semua/i });
-    await act(async () => { fireEvent.click(batchBtn); });
+    fireEvent.click(batchBtn);
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/jobs/enrollments', expect.objectContaining({ method: 'POST' })));
     expect(localStorage.getItem('dls_active_job_id')).toBe('88');
 
@@ -91,18 +91,18 @@ describe('DX_LMS_T_Enrollments decisions, batch queue, and bulk actions', () => 
     const rejectBtn = document.querySelector('button[title*="Tolak"], button[aria-label*="Tolak"]') ||
       screen.getAllByRole('button').find((b) => /Tolak/i.test(b.textContent || b.title || ''));
     if (rejectBtn) {
-      await act(async () => { fireEvent.click(rejectBtn); });
-      expect(mockError).toHaveBeenCalledWith('Alasan Belum Cukup', expect.any(String));
+      fireEvent.click(rejectBtn);
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith('Alasan Belum Cukup', expect.any(String)));
 
       mockPrompt.mockResolvedValueOnce('Data tidak lengkap');
-      await act(async () => { fireEvent.click(rejectBtn); });
+      fireEvent.click(rejectBtn);
       await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/enrollments/11/decision', expect.objectContaining({ method: 'POST' })));
     }
 
     // Approve single request
     const approveBtn = document.querySelector('button[title*="Setujui"], button[aria-label*="Setujui"]');
     if (approveBtn) {
-      await act(async () => { fireEvent.click(approveBtn); });
+      fireEvent.click(approveBtn);
       await waitFor(() => expect(mockSuccess).toHaveBeenCalled());
     }
   });
@@ -114,7 +114,7 @@ describe('DX_LMS_T_Enrollments decisions, batch queue, and bulk actions', () => 
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/enrollments/options'));
     const forms = document.querySelectorAll('form');
     for (const f of forms) {
-      await act(async () => { fireEvent.submit(f); });
+      fireEvent.submit(f);
     }
     expect(mockWarning).toHaveBeenCalled();
   });

@@ -1,8 +1,15 @@
+import PropTypes from 'prop-types';
 import { Eye, Lock, Send, Upload } from 'lucide-react';
 import { sanitizeHtml } from '../../../utils/sanitizeHtml';
 import Button from '../../../components/Button';
 import StatusBadge from '../../../components/StatusBadge';
 import { STATUS_LABEL } from './utils';
+
+function resolveSubmissionPreviewText(item) {
+  if (item.material_type === 'text') return item.content;
+  if (item.material_type === 'video' || item.material_type === 'link') return item.content;
+  return '';
+}
 
 // Legacy submission workflow row showing moderation status, reviewer comments, and approve/reject/publish actions.
 export default function SubmissionRow({
@@ -20,12 +27,7 @@ export default function SubmissionRow({
 }) {
   const allowSendReview = canSendToReviewer ?? isAdmin;
   const allowPublish = canPublishMaterial ?? isAdmin;
-  const previewText =
-    item.material_type === 'text'
-      ? item.content
-      : item.material_type === 'video' || item.material_type === 'link'
-        ? item.content
-        : '';
+  const previewText = resolveSubmissionPreviewText(item);
   const isSubmitter = item.submitted_by === currentUser?.npk;
   const canTeacherEdit = !allowSendReview && isSubmitter && item.status === 'rejected';
   const canAdminEdit = allowSendReview && (item.status === 'pending_admin' || item.status === 'rejected');
@@ -160,3 +162,17 @@ export default function SubmissionRow({
     </div>
   );
 }
+
+SubmissionRow.propTypes = {
+  item: PropTypes.object.isRequired,
+  currentUser: PropTypes.object,
+  isAdmin: PropTypes.bool,
+  canSendToReviewer: PropTypes.bool,
+  canPublishMaterial: PropTypes.bool,
+  busy: PropTypes.bool,
+  onFile: PropTypes.func,
+  onSendReview: PropTypes.func.isRequired,
+  onPublish: PropTypes.func.isRequired,
+  onEdit: PropTypes.func.isRequired,
+  onReject: PropTypes.func.isRequired,
+};

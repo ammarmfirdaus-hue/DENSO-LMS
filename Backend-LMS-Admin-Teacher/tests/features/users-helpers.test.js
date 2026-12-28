@@ -107,7 +107,6 @@ describe('users helpers, quizzes CRUD, and edge cases', () => {
   // Quiz list, detail, create (with review reset), update, archive, and hard delete all behave per spec.
   test('quizzes CRUD covers list, detail, and edge cases', async () => {
     jest.resetModules();
-    const mysqlQueries = [];
     let existingQuiz = [];
     let attemptCount = 1;
 
@@ -117,7 +116,6 @@ describe('users helpers, quizzes CRUD, and edge cases', () => {
       rollback: jest.fn(async () => {}),
       release: jest.fn(),
       execute: jest.fn(async (sqlStr) => {
-        mysqlQueries.push(sqlStr);
         if (sqlStr.includes('SELECT quiz_id FROM course_quizzes')) return [existingQuiz];
         if (sqlStr.includes('INSERT INTO course_quizzes')) return [{ insertId: 55 }];
         return [[]];
@@ -127,7 +125,6 @@ describe('users helpers, quizzes CRUD, and edge cases', () => {
     const mockStore = {
       getConnection: jest.fn(async () => mockConn),
       execute: jest.fn(async (sqlStr) => {
-        mysqlQueries.push(sqlStr);
         if (sqlStr.includes('COUNT(a.attempt_id) AS attempt_count')) {
           return [[{ quiz_id: 55, attempt_count: attemptCount }]];
         }

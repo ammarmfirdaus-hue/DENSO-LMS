@@ -1,7 +1,50 @@
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 const { sql, pool: defaultPool } = require('../config/database');
 const { sendReviewInvitation } = require('./review-mail');
 const env = require('../config/env');
+
+async function loadTransferParticipants(transaction, sourceNpk, targetReviewerNpk) {
+  const source = await new sql.Request(transaction).input('npk', sql.VarChar(50), sourceNpk).query(`
+    SELECT employee_npk, fullname FROM dbo.employee_accounts WITH (UPDLOCK, HOLDLOCK)
+    WHERE employee_npk = @npk AND role = 'reviewer'
+  `);
+  if (!source.recordset[0]) {
+    const error = new Error('Reviewer asal tidak ditemukan.');
+    error.status = 404;
+    error.code = 'REVIEWER_NOT_FOUND';
+    throw error;
+  }
+
+  const target = await new sql.Request(transaction).input('npk', sql.VarChar(50), targetReviewerNpk).query(`
+    SELECT employee_npk, fullname, email FROM dbo.employee_accounts WITH (UPDLOCK, HOLDLOCK)
+    WHERE employee_npk = @npk AND role = 'reviewer' AND status = 'active'
+  `);
+  if (!target.recordset[0]) {
+    const error = new Error('Reviewer tujuan tidak ditemukan atau tidak aktif.');
+    error.status = 409;
+    error.code = 'TARGET_REVIEWER_NOT_READY';
+    throw error;
+  }
+  return { sourceRow: source.recordset[0], targetRow: target.recordset[0] };
+}
+
+async function sendTransferredReviewEmail({ targetRow, tasks, rawToken, expiresAt }) {
+  const reviewUrl = `${env.REVIEW_PORTAL_URL.replace(/\/$/, '')}/review/${rawToken}`;
+  try {
+    await sendReviewInvitation({
+      to: targetRow.email,
+      reviewerName: targetRow.fullname,
+      materialTitle: `${tasks.length} tugas review yang dialihkan`,
+      courseTitle: tasks[0].course_title,
+      reviewUrl,
+      expiresAt
+    });
+    return true;
+  } catch (mailErr) {
+    console.error('Transferred reviewer invitation email failed:', mailErr.message);
+    return false;
+  }
+}
 
 // Atomically moves all pending_review submissions from sourceNpk to targetReviewerNpk, revokes old review links,
 // issues a fresh 48h token for the target reviewer, and sends an invitation email after commit (best-effort).
@@ -32,56 +75,35 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
   const revokedAt = new Date();
 
   try {
-    const sourceReq = new sql.Request(transaction).input('npk', sql.VarChar(50), sourceNpk);
-    const source = await sourceReq.query(`
-      SELECT employee_npk, fullname FROM dbo.employee_accounts WITH (UPDLOCK, HOLDLOCK)
-      WHERE employee_npk = @npk AND role = 'reviewer'
-    `);
-    if (!source.recordset[0]) {
-      const error = new Error('Reviewer asal tidak ditemukan.');
-      error.status = 404;
-      error.code = 'REVIEWER_NOT_FOUND';
-      throw error;
-    }
+    const { sourceRow, targetRow } = await loadTransferParticipants(transaction, sourceNpk, targetReviewerNpk);
+    const [tasksRes, courseTasksRes] = await Promise.all([
+      new sql.Request(transaction).input('source', sql.VarChar(50), sourceNpk).query(`
+        SELECT ms.submission_id, ms.title, c.title AS course_title
+        FROM dbo.material_submissions ms WITH (UPDLOCK, HOLDLOCK)
+        JOIN dbo.course_sessions s ON s.session_id = ms.session_id
+        JOIN dbo.courses c ON c.course_id = s.course_id
+        WHERE ms.reviewer_npk = @source AND ms.status = 'pending_review'
+        ORDER BY ms.submission_id
+      `),
+      new sql.Request(transaction).input('source', sql.VarChar(50), sourceNpk).query(`
+        SELECT course_id, title
+        FROM dbo.courses WITH (UPDLOCK, HOLDLOCK)
+        WHERE reviewer_npk = @source AND review_status IN ('pending_review', 'pending_admin')
+        ORDER BY course_id
+      `)
+    ]);
 
-    const targetReq = new sql.Request(transaction).input('npk', sql.VarChar(50), targetReviewerNpk);
-    const target = await targetReq.query(`
-      SELECT employee_npk, fullname, email FROM dbo.employee_accounts WITH (UPDLOCK, HOLDLOCK)
-      WHERE employee_npk = @npk AND role = 'reviewer' AND status = 'active'
-    `);
-    if (!target.recordset[0]) {
-      const error = new Error('Reviewer tujuan tidak ditemukan atau tidak aktif.');
-      error.status = 409;
-      error.code = 'TARGET_REVIEWER_NOT_READY';
-      throw error;
-    }
-
-    const tasksReq = new sql.Request(transaction).input('source', sql.VarChar(50), sourceNpk);
-    const tasks = await tasksReq.query(`
-      SELECT ms.submission_id, ms.title, c.title AS course_title
-      FROM dbo.material_submissions ms WITH (UPDLOCK, HOLDLOCK)
-      JOIN dbo.course_sessions s ON s.session_id = ms.session_id
-      JOIN dbo.courses c ON c.course_id = s.course_id
-      WHERE ms.reviewer_npk = @source AND ms.status = 'pending_review'
-      ORDER BY ms.submission_id
-    `);
-    const courseTasksReq = new sql.Request(transaction).input('source', sql.VarChar(50), sourceNpk);
-    const courseTasks = await courseTasksReq.query(`
-      SELECT course_id, title
-      FROM dbo.courses WITH (UPDLOCK, HOLDLOCK)
-      WHERE reviewer_npk = @source AND review_status IN ('pending_review', 'pending_admin')
-      ORDER BY course_id
-    `);
-
-    if (!tasks.recordset.length && !courseTasks.recordset.length) {
+    const tasks = tasksRes.recordset;
+    const courseTasks = courseTasksRes.recordset;
+    if (!tasks.length && !courseTasks.length) {
       if (ownsTransaction) await transaction.commit();
       return { transferred: 0, message: 'Tidak ada tugas review aktif yang perlu dialihkan.' };
     }
 
-    if (courseTasks.recordset.length) {
+    if (courseTasks.length) {
       await new sql.Request(transaction)
         .input('source', sql.VarChar(50), sourceNpk)
-        .input('target', sql.VarChar(50), target.recordset[0].employee_npk)
+        .input('target', sql.VarChar(50), targetRow.employee_npk)
         .input('revokedAt', sql.DateTime2, revokedAt)
         .query(`
           IF OBJECT_ID(N'dbo.course_review_links', N'U') IS NOT NULL
@@ -95,22 +117,21 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
         `);
     }
 
-    const totalTransferred = tasks.recordset.length + courseTasks.recordset.length;
-    if (!tasks.recordset.length) {
+    const totalTransferred = tasks.length + courseTasks.length;
+    if (!tasks.length) {
       if (ownsTransaction) await transaction.commit();
       return {
         transferred: totalTransferred,
         emailSent: false,
-        target: target.recordset[0],
-        source: source.recordset[0],
-        message: `${totalTransferred} tugas review berhasil dialihkan ke ${target.recordset[0].fullname}.`
+        target: targetRow,
+        source: sourceRow,
+        message: `${totalTransferred} tugas review berhasil dialihkan ke ${targetRow.fullname}.`
       };
     }
 
-    const firstTask = tasks.recordset[0];
     await new sql.Request(transaction)
       .input('source', sql.VarChar(50), sourceNpk)
-      .input('target', sql.VarChar(50), target.recordset[0].employee_npk)
+      .input('target', sql.VarChar(50), targetRow.employee_npk)
       .input('revokedAt', sql.DateTime2, revokedAt)
       .query(`
         UPDATE rl SET revoked_at = @revokedAt
@@ -123,8 +144,8 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
       `);
 
     await new sql.Request(transaction)
-      .input('submissionId', sql.BigInt, firstTask.submission_id)
-      .input('target', sql.VarChar(50), target.recordset[0].employee_npk)
+      .input('submissionId', sql.BigInt, tasks[0].submission_id)
+      .input('target', sql.VarChar(50), targetRow.employee_npk)
       .input('hash', sql.Char(64), tokenHash)
       .input('expires', sql.DateTime2, expiresAt)
       .query(`
@@ -132,38 +153,19 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
         VALUES (@submissionId, @target, @hash, @expires)
       `);
 
-    if (ownsTransaction) {
-      await transaction.commit();
-    }
-
-    const reviewUrl = `${env.REVIEW_PORTAL_URL.replace(/\/$/, '')}/review/${rawToken}`;
-    let emailSent = false;
-    try {
-      await sendReviewInvitation({
-        to: target.recordset[0].email,
-        reviewerName: target.recordset[0].fullname,
-        materialTitle: `${tasks.recordset.length} tugas review yang dialihkan`,
-        courseTitle: firstTask.course_title,
-        reviewUrl,
-        expiresAt
-      });
-      emailSent = true;
-    } catch (mailErr) {
-      console.error('Transferred reviewer invitation email failed:', mailErr.message);
-    }
+    if (ownsTransaction) await transaction.commit();
+    const emailSent = await sendTransferredReviewEmail({ targetRow, tasks, rawToken, expiresAt });
 
     return {
-      transferred: tasks.recordset.length,
+      transferred: tasks.length,
       emailSent,
       expiresAt,
-      target: target.recordset[0],
-      source: source.recordset[0],
-      message: `${tasks.recordset.length} tugas review berhasil dialihkan ke ${target.recordset[0].fullname}.`
+      target: targetRow,
+      source: sourceRow,
+      message: `${tasks.length} tugas review berhasil dialihkan ke ${targetRow.fullname}.`
     };
   } catch (err) {
-    if (ownsTransaction) {
-      await transaction.rollback().catch(() => {});
-    }
+    if (ownsTransaction) await transaction.rollback().catch(() => {});
     throw err;
   }
 }

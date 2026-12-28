@@ -4,7 +4,7 @@ const env = require('../config/env');
 
 let transporter;
 let running = false;
-let inFlight = false;
+let inFlightPromise = null;
 let lastQueueErrorAt = 0;
 
 function isMailConfigured() {
@@ -31,7 +31,7 @@ function getTransporter() {
 
 // Escapes HTML entities before embedding notification fields in email markup.
 function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
+  return String(value).replaceAll(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[character]);
 }
@@ -39,7 +39,7 @@ function escapeHtml(value) {
 async function sendNotificationEmail(job) {
   const safeName = escapeHtml(job.recipient_name || 'Pengguna DENSO');
   const safeTitle = escapeHtml(job.notification_title);
-  const safeMessage = escapeHtml(job.notification_message).replace(/\r?\n/g, '<br>');
+  const safeMessage = escapeHtml(job.notification_message).replaceAll(/\r?\n/g, '<br>');
   const safeSender = escapeHtml(job.sender_name || 'DENSO LMS');
   const safeCategory = escapeHtml(job.notification_category);
   await getTransporter().sendMail({
@@ -92,30 +92,34 @@ async function updateJob(jobId, status, errorMessage = null, attempts = 0) {
       WHERE email_id=@id`);
 }
 
-// Drains one claimed batch sequentially; stops retrying after 5 failed attempts and throttles queue error logs.
+// Drains one claimed batch using the pooled SMTP transporter and updates rows; throttles queue error logs.
 async function drainEmailQueue() {
-  if (!running || inFlight || !isMailConfigured()) return;
-  inFlight = true;
-  try {
-    const jobs = await claimEmailBatch();
-    for (const job of jobs) {
-      try {
-        await sendNotificationEmail(job);
-        await updateJob(job.email_id, 'sent');
-      } catch (error) {
-        const attempts = Number(job.attempts || 1);
-        const status = attempts >= 5 ? 'failed' : 'retry';
-        const safeError = String(error.code || 'SMTP_ERROR').slice(0, 500);
-        await updateJob(job.email_id, status, safeError, attempts).catch(() => {});
-        console.error('Notification email delivery failed:', error.code || 'SMTP_ERROR');
+  if (!running || inFlightPromise || !isMailConfigured()) return;
+  inFlightPromise = (async () => {
+    try {
+      const jobs = await claimEmailBatch();
+      await Promise.all(jobs.map(async (job) => {
+        try {
+          await sendNotificationEmail(job);
+          await updateJob(job.email_id, 'sent');
+        } catch (error) {
+          const attempts = Number(job.attempts || 1);
+          const status = attempts >= 5 ? 'failed' : 'retry';
+          const safeError = String(error.code || 'SMTP_ERROR').slice(0, 500);
+          await updateJob(job.email_id, status, safeError, attempts).catch(() => {});
+          console.error('Notification email delivery failed:', error.code || 'SMTP_ERROR');
+        }
+      }));
+    } catch (error) {
+      if (Date.now() - lastQueueErrorAt > 60000) {
+        lastQueueErrorAt = Date.now();
+        console.error('Notification email queue unavailable:', error.code || 'DATABASE_ERROR', process.env.NODE_ENV !== 'production' ? error.message : '');
       }
+    } finally {
+      inFlightPromise = null;
     }
-  } catch (error) {
-    if (Date.now() - lastQueueErrorAt > 60000) {
-      lastQueueErrorAt = Date.now();
-      console.error('Notification email queue unavailable:', error.code || 'DATABASE_ERROR', process.env.NODE_ENV !== 'production' ? error.message : '');
-    }
-  } finally { inFlight = false; }
+  })();
+  await inFlightPromise;
 }
 
 // Starts the background outbox poller (5s interval) and returns an async shutdown function that drains in-flight sends.
@@ -128,7 +132,7 @@ function startNotificationMailWorker() {
   return async () => {
     running = false;
     clearInterval(timer);
-    while (inFlight) await new Promise(resolve => setTimeout(resolve, 50));
+    if (inFlightPromise) await inFlightPromise;
     if (transporter) await transporter.close();
     transporter = undefined;
   };

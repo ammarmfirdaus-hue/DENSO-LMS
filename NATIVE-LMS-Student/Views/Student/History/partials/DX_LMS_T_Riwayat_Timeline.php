@@ -1,28 +1,17 @@
 <?php
+
 /**
- * @var callable $toLocalTimestamp
- * @var mixed $course
- * @var mixed $courseSessions
- * @var mixed $courseEvalScores
- * @var string $rawCompletedAt
- * @var string $coursePublicId
+ * Learning activity timeline & submitted evaluation history partial.
  */
-$activities = [];
-if (!empty($course['opened_at'])) {
-    $tsOpen = $toLocalTimestamp((string) $course['opened_at']);
-    if ($tsOpen !== null) {
-        $activities[] = [
-            'title' => 'Membuka Course Pertama Kali',
-            'desc' => (string) ($course['title'] ?? ''),
-            'ts' => $tsOpen,
-            'date_label' => $formatLocalDateTime((string) $course['opened_at']),
-            'dot_class' => 'bg-[#2c5282] dark:bg-[#5b8fd9]',
-        ];
-    }
-}
-foreach ($courseSessions as $session) {
-    foreach (($session['materials'] ?? []) as $mat) {
-        if (($mat['status'] ?? '') === 'selesai') {
+
+// Appends completed material timeline events across all course sessions.
+function dlsAppendCompletedMaterialActivities(array &$activities, array $courseSessions, callable $toLocalTimestamp, callable $formatLocalDateTime, string $doneDotCls): void
+{
+    foreach ($courseSessions as $session) {
+        foreach (($session['materials'] ?? []) as $mat) {
+            if (($mat['status'] ?? '') !== 'selesai') {
+                continue;
+            }
             $rawMatTime = $mat['completed_at'] ?? ($mat['opened_at'] ?? null);
             $tsMat = $toLocalTimestamp($rawMatTime);
             $activities[] = [
@@ -30,14 +19,20 @@ foreach ($courseSessions as $session) {
                 'desc' => (string) ($session['title'] ?? ''),
                 'ts' => $tsMat ?? 0,
                 'date_label' => $formatLocalDateTime($rawMatTime) ?? 'Tercatat selesai',
-                'dot_class' => 'bg-[#15803d] dark:bg-[#22c55e]',
+                'dot_class' => $doneDotCls,
             ];
         }
     }
 }
-$attemptedEvals = [];
-foreach ($courseEvalScores as $ev) {
-    if (!empty($ev['has_attempt'])) {
+
+// Collects attempted evaluation records and records submission/release events on the timeline.
+function dlsCollectAttemptedEvaluationActivities(array &$activities, array $courseEvalScores, callable $toLocalTimestamp, callable $formatLocalDateTime, string $doneDotCls): array
+{
+    $attemptedEvals = [];
+    foreach ($courseEvalScores as $ev) {
+        if (empty($ev['has_attempt'])) {
+            continue;
+        }
         $attemptedEvals[] = $ev;
         $tsSub = $toLocalTimestamp($ev['submitted_at'] ?? null);
         $activities[] = [
@@ -56,26 +51,96 @@ foreach ($courseEvalScores as $ev) {
                 'desc' => ($ev['quiz_title'] ?? '') . ' · Skor ' . number_format((float) ($ev['score'] ?? 0), 2, ',', '.') . ' / 100',
                 'ts' => $tsRel ?? 0,
                 'date_label' => $formatLocalDateTime((string) $ev['released_at']) ?? '-',
-                'dot_class' => 'bg-[#15803d] dark:bg-[#22c55e]',
+                'dot_class' => $doneDotCls,
             ];
         }
     }
+    return $attemptedEvals;
 }
-if (!empty($rawCompletedAt)) {
-    $tsDone = $toLocalTimestamp((string) $rawCompletedAt);
-    if ($tsDone !== null) {
-        $activities[] = [
-            'title' => 'Menyelesaikan Seluruh Course (100%)',
-            'desc' => (string) ($course['title'] ?? ''),
-            'ts' => $tsDone,
-            'date_label' => $formatLocalDateTime((string) $rawCompletedAt) ?? '-',
-            'dot_class' => 'bg-[#15803d] dark:bg-[#22c55e]',
-        ];
+
+// Collects chronological timeline activities and attempted evaluations for a completed course.
+function dlsCollectRiwayatTimelineData(array $dlsVars): array
+{
+    $course = $dlsVars['course'] ?? [];
+    $courseSessions = is_array($dlsVars['courseSessions'] ?? null) ? $dlsVars['courseSessions'] : [];
+    $courseEvalScores = is_array($dlsVars['courseEvalScores'] ?? null) ? $dlsVars['courseEvalScores'] : [];
+    $rawCompletedAt = (string) ($dlsVars['rawCompletedAt'] ?? '');
+    $toLocalTimestamp = $dlsVars['toLocalTimestamp'];
+    $formatLocalDateTime = $dlsVars['formatLocalDateTime'];
+    $doneDotCls = 'bg-[#15803d] dark:bg-[#22c55e]';
+
+    $activities = [];
+    if (!empty($course['opened_at'])) {
+        $tsOpen = $toLocalTimestamp((string) $course['opened_at']);
+        if ($tsOpen !== null) {
+            $activities[] = [
+                'title' => 'Membuka Course Pertama Kali',
+                'desc' => (string) ($course['title'] ?? ''),
+                'ts' => $tsOpen,
+                'date_label' => $formatLocalDateTime((string) $course['opened_at']),
+                'dot_class' => 'bg-[#2c5282] dark:bg-[#5b8fd9]',
+            ];
+        }
     }
+
+    dlsAppendCompletedMaterialActivities($activities, $courseSessions, $toLocalTimestamp, $formatLocalDateTime, $doneDotCls);
+    $attemptedEvals = dlsCollectAttemptedEvaluationActivities($activities, $courseEvalScores, $toLocalTimestamp, $formatLocalDateTime, $doneDotCls);
+
+    if ($rawCompletedAt !== '') {
+        $tsDone = $toLocalTimestamp($rawCompletedAt);
+        if ($tsDone !== null) {
+            $activities[] = [
+                'title' => 'Menyelesaikan Seluruh Course (100%)',
+                'desc' => (string) ($course['title'] ?? ''),
+                'ts' => $tsDone,
+                'date_label' => $formatLocalDateTime($rawCompletedAt) ?? '-',
+                'dot_class' => $doneDotCls,
+            ];
+        }
+    }
+
+    usort($activities, static fn ($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
+    return [$activities, $attemptedEvals];
 }
-usort($activities, static fn ($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
-?>
-<!-- Aktivitas Timeline -->
+
+// Renders one attempted evaluation score row inside the timeline section.
+function dlsRenderRiwayatEvaluatedAttemptRow(array $ev, string $coursePublicId, callable $formatLocalDateTime): void
+{
+    $evReleased = !empty($ev['score_released']);
+    $evVal = (float) ($ev['score'] ?? 0);
+    $evPassed = $evReleased && $evVal >= (float) ($ev['passing_score'] ?? 75);
+    $evSubLabel = $formatLocalDateTime($ev['submitted_at'] ?? null) ?? '-';
+    $passBadgeCls = $evPassed
+        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+        : 'bg-[#fff1f2] text-[#d71920] dark:bg-red-950/40 dark:text-[#ff5f63]';
+    $passTextCls = $evPassed ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#d71920] dark:text-[#ff5f63]';
+    ?>
+        <a href="?route=/student/quiz&amp;id=<?= urlencode($coursePublicId) ?>&amp;type=quiz&amp;quiz_id=<?= (int) $ev['quiz_id'] ?>"
+           class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3.5 sm:px-5 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424]">
+            <div class="min-w-0">
+                <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed] truncate"><?= e($ev['quiz_title']) ?></p>
+                <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums mt-0.5"><?= e($ev['eval_type']) ?> &middot; Dikirim <?= e($evSubLabel) ?> &middot; KKM <?= e((string) $ev['passing_score']) ?></p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <?php if ($evReleased) : ?>
+                <span class="rounded px-2 py-0.5 text-[10.5px] font-semibold <?= $passBadgeCls ?>"><?= $evPassed ? 'Lulus' : 'Belum KKM' ?></span>
+                <span class="text-base font-bold tabular-nums <?= $passTextCls ?>"><?= e(number_format($evVal, 2, ',', '.')) ?></span>
+                <?php else : ?>
+                <span class="rounded bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">Menunggu Publikasi</span>
+                <?php endif; ?>
+            </div>
+        </a>
+    <?php
+}
+
+// Renders the learning timeline and evaluation submission history partial.
+function dlsRenderPartialDxLmsTRiwayatTimeline(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $coursePublicId = (string) ($coursePublicId ?? '');
+    $formatLocalDateTime = $formatLocalDateTime ?? static fn ($v) => $v;
+    [$activities, $attemptedEvals] = dlsCollectRiwayatTimelineData($dlsVars);
+    ?>
 <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] overflow-hidden">
     <button type="button" onclick="window.toggleSessionCard('rd-riwayat-aktivitas')" aria-expanded="true" class="w-full flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 text-left hover:bg-[#f8f7f5] dark:hover:bg-[#242424] transition cursor-pointer">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -110,7 +175,6 @@ usort($activities, static fn ($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
     </div>
 </section>
 
-<!-- Evaluasi Submitted -->
 <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] overflow-hidden">
     <button type="button" onclick="window.toggleSessionCard('rd-riwayat-qa')" aria-expanded="true" class="w-full flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 text-left hover:bg-[#f8f7f5] dark:hover:bg-[#242424] transition cursor-pointer">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -124,29 +188,11 @@ usort($activities, static fn ($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
         <?php if (empty($attemptedEvals)) : ?>
         <p class="p-4 sm:p-5 text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada evaluasi yang dikerjakan pada course ini.</p>
         <?php else :
-            foreach ($attemptedEvals as $ev) :
-                $evReleased = !empty($ev['score_released']);
-                $evVal = (float) ($ev['score'] ?? 0);
-                $evPassed = $evReleased && $evVal >= (float) ($ev['passing_score'] ?? 75);
-                $evSubLabel = $formatLocalDateTime($ev['submitted_at'] ?? null) ?? '-';
-                ?>
-        <a href="?route=/student/quiz&amp;id=<?= urlencode($coursePublicId) ?>&amp;type=quiz&amp;quiz_id=<?= (int) $ev['quiz_id'] ?>"
-           class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3.5 sm:px-5 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424]">
-            <div class="min-w-0">
-                <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed] truncate"><?= e($ev['quiz_title']) ?></p>
-                <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums mt-0.5"><?= e($ev['eval_type']) ?> &middot; Dikirim <?= e($evSubLabel) ?> &middot; KKM <?= e((string) $ev['passing_score']) ?></p>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-                <?php if ($evReleased) : ?>
-                <span class="rounded px-2 py-0.5 text-[10.5px] font-semibold <?= $evPassed ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400' : 'bg-[#fff1f2] text-[#d71920] dark:bg-red-950/40 dark:text-[#ff5f63]' ?>"><?= $evPassed ? 'Lulus' : 'Belum KKM' ?></span>
-                <span class="text-base font-bold tabular-nums <?= $evPassed ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#d71920] dark:text-[#ff5f63]' ?>"><?= e(number_format($evVal, 2, ',', '.')) ?></span>
-                <?php else : ?>
-                <span class="rounded bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">Menunggu Publikasi</span>
-                <?php endif; ?>
-            </div>
-        </a>
-            <?php endforeach;
+            foreach ($attemptedEvals as $ev) {
+                dlsRenderRiwayatEvaluatedAttemptRow($ev, $coursePublicId, $formatLocalDateTime);
+            }
         endif; ?>
     </div>
 </section>
-
+    <?php
+}

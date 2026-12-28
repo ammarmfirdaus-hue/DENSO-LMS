@@ -93,6 +93,166 @@ async function fetchStudentMysqlState() {
   }
 }
 
+async function seedStaffAccounts(transaction, sharedHash, avatarMap) {
+  for (const member of staff) {
+    const hash = sharedHash || (await bcrypt.hash(member.birthDate, 12));
+    const avatarPath = member.avatarPath || avatarMap[member.npk] || null;
+    await transaction
+      .request()
+      .input('npk', sql.VarChar(50), member.npk)
+      .input('name', sql.NVarChar(150), member.name)
+      .input('email', sql.NVarChar(254), member.email)
+      .input('hash', sql.VarChar(255), hash)
+      .input('role', sql.VarChar(20), member.role)
+      .input('department', sql.NVarChar(100), member.department)
+      .input('position', sql.NVarChar(100), member.position)
+      .input('phone', sql.VarChar(30), member.phone)
+      .input('birthDate', sql.Date, member.birthDate)
+      .input('birthPlace', sql.NVarChar(120), member.birthPlace)
+      .input('plant', sql.NVarChar(80), member.plant)
+      .input('avatarPath', sql.NVarChar(500), avatarPath)
+      .query(`
+        INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,department,position,phone_number,birth_date,birth_place,plant,avatar_path,status)
+        VALUES(@npk,@name,@email,@hash,@role,@department,@position,@phone,@birthDate,@birthPlace,@plant,@avatarPath,'active');
+      `);
+  }
+}
+
+async function seedTargetStudents(transaction, courseId, course) {
+  if (course.scope !== 'specific' || !Array.isArray(course.targetStudents)) return;
+  for (const studentNpk of course.targetStudents) {
+    await transaction
+      .request()
+      .input('cid', sql.BigInt, courseId)
+      .input('npk', sql.VarChar(50), studentNpk)
+      .input('addedBy', sql.VarChar(50), '100001')
+      .query('INSERT INTO dbo.course_target_students(course_id,student_npk,added_by) VALUES(@cid,@npk,@addedBy);');
+  }
+}
+
+async function seedCourseSessionsAndMaterials(transaction, courseId, course, sessionIdsByCourse) {
+  let sessionCount = 0;
+  let materialCount = 0;
+  for (let sIdx = 0; sIdx < course.sessions.length; sIdx += 1) {
+    const sess = course.sessions[sIdx];
+    const sCreated = await transaction
+      .request()
+      .input('cid', sql.BigInt, courseId)
+      .input('title', sql.NVarChar(200), sess.title)
+      .input('cat', sql.VarChar(30), sess.category)
+      .input('sort', sql.Int, sIdx + 1)
+      .query(`
+        INSERT INTO dbo.course_sessions(course_id,title,session_category,sort_order,status)
+        OUTPUT INSERTED.session_id
+        VALUES(@cid,@title,@cat,@sort,'active');
+      `);
+    const sessionId = sCreated.recordset[0].session_id;
+    sessionIdsByCourse[course.code].push({ sessionId, title: sess.title, category: sess.category });
+    sessionCount += 1;
+
+    for (let mIdx = 0; mIdx < sess.materials.length; mIdx += 1) {
+      const mat = sess.materials[mIdx];
+      await transaction
+        .request()
+        .input('sid', sql.BigInt, sessionId)
+        .input('title', sql.NVarChar(200), mat.title)
+        .input('type', sql.VarChar(20), mat.type)
+        .input('content', sql.NVarChar(sql.MAX), mat.content)
+        .input('filePath', sql.NVarChar(500), mat.filePath || null)
+        .input('origName', sql.NVarChar(255), mat.originalFileName || null)
+        .input('sort', sql.Int, mIdx + 1)
+        .query(`
+          INSERT INTO dbo.course_materials(session_id,title,material_type,content,file_path,original_file_name,sort_order)
+          VALUES(@sid,@title,@type,@content,@filePath,@origName,@sort);
+        `);
+      materialCount += 1;
+    }
+  }
+  return { sessionCount, materialCount };
+}
+
+async function seedCoursesAndMaterials(transaction, courses) {
+  const sessionIdsByCourse = {};
+  const courseIdMap = new Map();
+  let totalMaterials = 0;
+  let totalSessions = 0;
+
+  for (const course of courses) {
+    const isPublished = course.reviewStatus === 'published';
+    const created = await transaction
+      .request()
+      .input('code', sql.VarChar(30), course.code)
+      .input('title', sql.NVarChar(200), course.title)
+      .input('description', sql.NVarChar(4000), course.summary)
+      .input('category', sql.VarChar(20), course.category)
+      .input('targetDiv', sql.NVarChar(120), course.targetDivision || null)
+      .input('scope', sql.VarChar(20), course.scope)
+      .input('thumbnail', sql.NVarChar(500), course.thumbnailPath || null)
+      .input('reviewStatus', sql.VarChar(30), course.reviewStatus)
+      .input('reviewer', sql.VarChar(50), course.reviewerNpk || null)
+      .input('publishedBy', sql.VarChar(50), isPublished ? '100001' : null)
+      .input('admin', sql.VarChar(50), '100001')
+      .input('trainer', sql.VarChar(50), course.trainerNpk)
+      .query(`
+        INSERT INTO dbo.courses(
+          course_code,title,description,category,target_division,enrollment_scope,thumbnail_path,status,
+          review_status,reviewer_npk,published_by,published_at,created_by,updated_by,assigned_trainer_npk
+        )
+        OUTPUT INSERTED.course_id
+        VALUES(
+          @code,@title,@description,@category,@targetDiv,@scope,@thumbnail,'active',
+          @reviewStatus,@reviewer,@publishedBy,CASE WHEN @publishedBy IS NULL THEN NULL ELSE SYSUTCDATETIME() END,
+          @admin,@admin,@trainer
+        );
+      `);
+    const courseId = created.recordset[0].course_id;
+    courseIdMap.set(course.code, courseId);
+    sessionIdsByCourse[course.code] = [];
+
+    await seedTargetStudents(transaction, courseId, course);
+    const counts = await seedCourseSessionsAndMaterials(transaction, courseId, course, sessionIdsByCourse);
+    totalSessions += counts.sessionCount;
+    totalMaterials += counts.materialCount;
+  }
+
+  return { sessionIdsByCourse, courseIdMap, totalMaterials, totalSessions };
+}
+
+async function insertStudentProgressSnapshot(transaction, row) {
+  const progress = Number(row.progress || 0);
+  await transaction
+    .request()
+    .input('npk', sql.VarChar(50), String(row.npk))
+    .input('code', sql.VarChar(30), row.course_code)
+    .input('progress', sql.Decimal(5, 2), progress)
+    .input('status', sql.VarChar(20), row.enrollment_status || 'active')
+    .input('score', sql.Decimal(5, 2), row.score !== null ? Number(row.score) : null)
+    .input('quizScore', sql.Decimal(5, 2), row.quiz_score !== null ? Number(row.quiz_score) : null)
+    .input('feedback', sql.NVarChar(1000), row.grade_feedback || null)
+    .input('gradedBy', sql.VarChar(50), row.graded_at ? '300002' : null)
+    .input('gradedAt', sql.DateTime2, row.graded_at ? new Date(row.graded_at) : null)
+    .input('updatedAt', sql.DateTime2, row.updated_at ? new Date(row.updated_at) : new Date())
+    .query(`
+      INSERT INTO dbo.student_progress_snapshots(
+        student_npk,course_code,progress,enrollment_status,score,quiz_score,grade_feedback,graded_by,graded_at,source_updated_at
+      )
+      VALUES(@npk,@code,@progress,@status,@score,@quizScore,@feedback,@gradedBy,@gradedAt,@updatedAt);
+    `);
+}
+
+async function mirrorEnrollmentSnapshots(transaction, enrollments) {
+  let completedEnrollments = 0;
+  let progressSum = 0;
+  const quizScores = [];
+  for (const row of enrollments) {
+    progressSum += Number(row.progress || 0);
+    if (row.enrollment_status === 'completed') completedEnrollments += 1;
+    if (row.quiz_score !== null && row.quiz_score !== undefined) quizScores.push(Number(row.quiz_score));
+    await insertStudentProgressSnapshot(transaction, row);
+  }
+  return { completedEnrollments, progressSum, quizScores };
+}
+
 async function runAdminDatabaseSeeder() {
   if (/(^|[_-])(prod|production|live)([_-]|$)/i.test(env.DB_NAME)) {
     throw new Error(`Refusing to seed production-like database '${env.DB_NAME}'.`);
@@ -111,146 +271,10 @@ async function runAdminDatabaseSeeder() {
   try {
     await clearOperationalTables(transaction);
     await seedOrgUnits(transaction, sql);
+    await seedStaffAccounts(transaction, sharedHash, avatarMap);
 
-    // 1. Seed 7 varied Staff accounts (2 Admins, 2 Reviewers, 3 Teachers)
-    for (const member of staff) {
-      const hash = sharedHash || (await bcrypt.hash(member.birthDate, 12));
-      const avatarPath = member.avatarPath || avatarMap[member.npk] || null;
-      await transaction
-        .request()
-        .input('npk', sql.VarChar(50), member.npk)
-        .input('name', sql.NVarChar(150), member.name)
-        .input('email', sql.NVarChar(254), member.email)
-        .input('hash', sql.VarChar(255), hash)
-        .input('role', sql.VarChar(20), member.role)
-        .input('department', sql.NVarChar(100), member.department)
-        .input('position', sql.NVarChar(100), member.position)
-        .input('phone', sql.VarChar(30), member.phone)
-        .input('birthDate', sql.Date, member.birthDate)
-        .input('birthPlace', sql.NVarChar(120), member.birthPlace)
-        .input('plant', sql.NVarChar(80), member.plant)
-        .input('avatarPath', sql.NVarChar(500), avatarPath)
-        .query(`
-          INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,department,position,phone_number,birth_date,birth_place,plant,avatar_path,status)
-          VALUES(@npk,@name,@email,@hash,@role,@department,@position,@phone,@birthDate,@birthPlace,@plant,@avatarPath,'active');
-        `);
-    }
-
-    // 2. Seed 12 Courses (10 published, 1 pending_review, 1 draft) + Sessions + Materials
-    const sessionIdsByCourse = {};
-    const courseIdMap = new Map();
-    let totalMaterials = 0;
-    let totalSessions = 0;
-
-    for (const course of courses) {
-      const isPublished = course.reviewStatus === 'published';
-      const created = await transaction
-        .request()
-        .input('code', sql.VarChar(30), course.code)
-        .input('title', sql.NVarChar(200), course.title)
-        .input('description', sql.NVarChar(4000), course.summary)
-        .input('category', sql.VarChar(20), course.category)
-        .input('targetDiv', sql.NVarChar(120), course.targetDivision || null)
-        .input('scope', sql.VarChar(20), course.scope)
-        .input('thumbnail', sql.NVarChar(500), course.thumbnailPath || null)
-        .input('reviewStatus', sql.VarChar(30), course.reviewStatus)
-        .input('reviewer', sql.VarChar(50), course.reviewerNpk || null)
-        .input('publishedBy', sql.VarChar(50), isPublished ? '100001' : null)
-        .input('admin', sql.VarChar(50), '100001')
-        .input('trainer', sql.VarChar(50), course.trainerNpk)
-        .query(`
-          INSERT INTO dbo.courses(
-            course_code,title,description,category,target_division,enrollment_scope,thumbnail_path,status,
-            review_status,reviewer_npk,published_by,published_at,created_by,updated_by,assigned_trainer_npk
-          )
-          OUTPUT INSERTED.course_id
-          VALUES(
-            @code,@title,@description,@category,@targetDiv,@scope,@thumbnail,'active',
-            @reviewStatus,@reviewer,@publishedBy,CASE WHEN @publishedBy IS NULL THEN NULL ELSE SYSUTCDATETIME() END,
-            @admin,@admin,@trainer
-          );
-        `);
-      const courseId = created.recordset[0].course_id;
-      courseIdMap.set(course.code, courseId);
-      sessionIdsByCourse[course.code] = [];
-
-      if (course.scope === 'specific' && Array.isArray(course.targetStudents)) {
-        for (const studentNpk of course.targetStudents) {
-          await transaction
-            .request()
-            .input('cid', sql.BigInt, courseId)
-            .input('npk', sql.VarChar(50), studentNpk)
-            .input('addedBy', sql.VarChar(50), '100001')
-            .query('INSERT INTO dbo.course_target_students(course_id,student_npk,added_by) VALUES(@cid,@npk,@addedBy);');
-        }
-      }
-
-      for (let sIdx = 0; sIdx < course.sessions.length; sIdx += 1) {
-        const sess = course.sessions[sIdx];
-        const sCreated = await transaction
-          .request()
-          .input('cid', sql.BigInt, courseId)
-          .input('title', sql.NVarChar(200), sess.title)
-          .input('cat', sql.VarChar(30), sess.category)
-          .input('sort', sql.Int, sIdx + 1)
-          .query(`
-            INSERT INTO dbo.course_sessions(course_id,title,session_category,sort_order,status)
-            OUTPUT INSERTED.session_id
-            VALUES(@cid,@title,@cat,@sort,'active');
-          `);
-        const sessionId = sCreated.recordset[0].session_id;
-        sessionIdsByCourse[course.code].push({ sessionId, title: sess.title, category: sess.category });
-        totalSessions += 1;
-
-        for (let mIdx = 0; mIdx < sess.materials.length; mIdx += 1) {
-          const mat = sess.materials[mIdx];
-          await transaction
-            .request()
-            .input('sid', sql.BigInt, sessionId)
-            .input('title', sql.NVarChar(200), mat.title)
-            .input('type', sql.VarChar(20), mat.type)
-            .input('content', sql.NVarChar(sql.MAX), mat.content)
-            .input('filePath', sql.NVarChar(500), mat.filePath || null)
-            .input('origName', sql.NVarChar(255), mat.originalFileName || null)
-            .input('sort', sql.Int, mIdx + 1)
-            .query(`
-              INSERT INTO dbo.course_materials(session_id,title,material_type,content,file_path,original_file_name,sort_order)
-              VALUES(@sid,@title,@type,@content,@filePath,@origName,@sort);
-            `);
-          totalMaterials += 1;
-        }
-      }
-    }
-
-    // 3. Mirror live MySQL enrollments into dbo.student_progress_snapshots
-    let completedEnrollments = 0;
-    let progressSum = 0;
-    const quizScores = [];
-    for (const row of enrollments) {
-      const progress = Number(row.progress || 0);
-      progressSum += progress;
-      if (row.enrollment_status === 'completed') completedEnrollments += 1;
-      if (row.quiz_score !== null && row.quiz_score !== undefined) quizScores.push(Number(row.quiz_score));
-
-      await transaction
-        .request()
-        .input('npk', sql.VarChar(50), String(row.npk))
-        .input('code', sql.VarChar(30), row.course_code)
-        .input('progress', sql.Decimal(5, 2), progress)
-        .input('status', sql.VarChar(20), row.enrollment_status || 'active')
-        .input('score', sql.Decimal(5, 2), row.score !== null ? Number(row.score) : null)
-        .input('quizScore', sql.Decimal(5, 2), row.quiz_score !== null ? Number(row.quiz_score) : null)
-        .input('feedback', sql.NVarChar(1000), row.grade_feedback || null)
-        .input('gradedBy', sql.VarChar(50), row.graded_at ? '300002' : null)
-        .input('gradedAt', sql.DateTime2, row.graded_at ? new Date(row.graded_at) : null)
-        .input('updatedAt', sql.DateTime2, row.updated_at ? new Date(row.updated_at) : new Date())
-        .query(`
-          INSERT INTO dbo.student_progress_snapshots(
-            student_npk,course_code,progress,enrollment_status,score,quiz_score,grade_feedback,graded_by,graded_at,source_updated_at
-          )
-          VALUES(@npk,@code,@progress,@status,@score,@quizScore,@feedback,@gradedBy,@gradedAt,@updatedAt);
-        `);
-    }
+    const { sessionIdsByCourse, courseIdMap, totalMaterials, totalSessions } = await seedCoursesAndMaterials(transaction, courses);
+    const { completedEnrollments, progressSum, quizScores } = await mirrorEnrollmentSnapshots(transaction, enrollments);
 
     // 4. Certificates for verified 100% completed courses
     const eligibleCompleted = enrollments.filter(

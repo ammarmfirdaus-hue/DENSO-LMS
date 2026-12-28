@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Award, CheckCircle2, FileText, Trash2, Upload } from 'lucide-react';
 import Button from '../../components/Button';
 import Modal from '../../components/Modal';
@@ -22,7 +23,7 @@ export default function CertificateSendModal({
   submitting,
   onSubmit
 }) {
-  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewState, setPreviewState] = useState({ file: null, url: '' });
 
   const studentId = certDraft.studentId || '';
   const courseId = certDraft.courseId || '';
@@ -33,14 +34,13 @@ export default function CertificateSendModal({
 
   // Generates a temporary object URL for selected image files and revokes it on change/unmount.
   useEffect(() => {
-    if (!file || !isImageFile(file)) {
-      setPreviewUrl('');
-      return undefined;
-    }
+    if (!file || !isImageFile(file)) return undefined;
     const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
+    queueMicrotask(() => setPreviewState({ file, url }));
     return () => URL.revokeObjectURL(url);
   }, [file]);
+
+  const previewUrl = previewState.file === file ? previewState.url : '';
 
   const selectedStudent = useMemo(
     () => eligibleStudents.find((s) => String(s.student_id) === String(studentId)) || null,
@@ -234,7 +234,7 @@ export default function CertificateSendModal({
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <label className="cursor-pointer rounded-md border border-outline bg-white px-2.5 py-1 text-xs font-semibold text-on-surface transition hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:hover:bg-[#2e2e2e]">
-                      Ganti File
+                      <span>Ganti File</span>
                       <input
                         type="file"
                         accept={ACCEPTED_CERT_FILES}
@@ -276,4 +276,16 @@ export default function CertificateSendModal({
     </Modal>
   );
 }
+
+CertificateSendModal.propTypes = {
+  isOpen: PropTypes.bool,
+  onClose: PropTypes.func,
+  eligibleStudents: PropTypes.array,
+  certDraft: PropTypes.object,
+  setCertDraft: PropTypes.func,
+  file: PropTypes.any,
+  setFile: PropTypes.func,
+  submitting: PropTypes.bool,
+  onSubmit: PropTypes.func,
+};
 

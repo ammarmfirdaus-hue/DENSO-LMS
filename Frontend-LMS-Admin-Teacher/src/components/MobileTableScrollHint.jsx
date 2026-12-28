@@ -18,7 +18,7 @@ function hasRealTableRows(table) {
   if (!rows.length) return false;
   if (rows.length === 1) {
     const firstTd = rows[0].querySelector('td');
-    if (firstTd && firstTd.hasAttribute('colspan')) return false;
+    if (firstTd?.hasAttribute('colspan')) return false;
     if (rows[0].querySelector('.animate-pulse, .dls-skel-box')) return false;
   }
   const visibleSkeletonOnly = Array.from(rows).every((r) => Boolean(r.querySelector('.dls-skel-box')));
@@ -52,7 +52,8 @@ function getTableSessionKey(table, wrap, pathname) {
     .join('|')
     .slice(0, 60);
   const sig = explicitLabel || headers || 'table';
-  return `${SESSION_PREFIX}${pathname}${dialogTitle ? `|${dialogTitle}` : ''}::${sig}`;
+  const dialogPart = dialogTitle ? `|${dialogTitle}` : '';
+  return `${SESSION_PREFIX}${pathname}${dialogPart}::${sig}`;
 }
 
 function showFloatingHintPill(wrap) {
@@ -174,9 +175,9 @@ export default function MobileTableScrollHint() {
       const canScrollRight =
         isMobileViewport() && wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft > 8;
       if (canScrollRight) {
-        wrap.setAttribute('data-dls-can-scroll-right', 'true');
+        wrap.dataset.dlsCanScrollRight = 'true';
       } else {
-        wrap.removeAttribute('data-dls-can-scroll-right');
+        delete wrap.dataset.dlsCanScrollRight;
       }
     };
 

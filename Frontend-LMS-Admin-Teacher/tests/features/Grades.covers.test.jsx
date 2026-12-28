@@ -65,7 +65,7 @@ describe('GradesPage detail modal actions and edge cases', () => {
         </Routes>
       </MemoryRouter>
     );
-    await waitFor(() => expect(screen.getByText('Dina')).toBeTruthy());
+    expect(await screen.findByText('Dina')).toBeTruthy();
     const rowBtns = screen.getByText('Dina').closest('tr').querySelectorAll('button');
     if (rowBtns[1]) fireEvent.click(rowBtns[1]);
     await waitFor(() => expect(screen.getAllByText(/Dina/).length).toBeGreaterThan(0));

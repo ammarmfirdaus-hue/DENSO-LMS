@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/DlsExceptions.php';
+
 /**
  * Email OTP 2FA engine for Student Portal:
  * - 6-digit CSPRNG code hashed with HMAC-SHA256 (never stored plaintext)
@@ -12,6 +14,7 @@ class DlsEmailOtp2FA
 {
     public const EXPIRES_MINUTES = 5;
     public const RESEND_COOLDOWN_SECONDS = 60;
+    private const SQL_DATETIME_FORMAT = 'Y-m-d H:i:s';
 
     public static function hashCode(int $studentId, string $code, string $purpose): string
     {
@@ -54,18 +57,18 @@ class DlsEmailOtp2FA
         $studentId = (int) ($student['student_id'] ?? 0);
         $email = trim((string) ($student['email'] ?? ''));
         if ($studentId < 1 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new RuntimeException('Email akun belum valid. Perbarui email profil Anda terlebih dahulu.');
+            throw new DlsSecurityException('Email akun belum valid. Perbarui email profil Anda terlebih dahulu.');
         }
 
         $cooldown = self::resendRemainingSeconds($pdo, $studentId, $purpose);
         if ($cooldown > 0) {
-            throw new RuntimeException("Tunggu {$cooldown} detik sebelum mengirim ulang kode OTP.");
+            throw new DlsSecurityException("Tunggu {$cooldown} detik sebelum mengirim ulang kode OTP.");
         }
 
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $hash = self::hashCode($studentId, $code, $purpose);
-        $nowUtc = gmdate('Y-m-d H:i:s');
-        $expiresUtc = gmdate('Y-m-d H:i:s', time() + (self::EXPIRES_MINUTES * 60));
+        $nowUtc = gmdate(self::SQL_DATETIME_FORMAT);
+        $expiresUtc = gmdate(self::SQL_DATETIME_FORMAT, time() + (self::EXPIRES_MINUTES * 60));
 
         // Send via backend SMTP first so failed delivery never consumes user's cooldown or old valid OTP.
         $secret = hash_hmac('sha256', 'dls-internal-2fa-otp', SSO_JWT_SECRET);
@@ -98,7 +101,7 @@ class DlsEmailOtp2FA
         if ($status !== 200) {
             $decoded = is_string($respBody) ? json_decode($respBody, true) : null;
             $errMsg = (string) ($decoded['error']['message'] ?? 'Layanan email OTP sedang tidak tersedia.');
-            throw new RuntimeException($errMsg);
+            throw new DlsSecurityException($errMsg);
         }
 
         // Invalidate previous unconsumed OTPs for this purpose and save the new hashed code.
@@ -131,36 +134,26 @@ class DlsEmailOtp2FA
     public static function verifyAndConsume(PDO $pdo, int $studentId, string $code, string $purpose = 'login'): bool
     {
         $code = preg_replace('/\D+/', '', $code) ?? '';
-        if (!preg_match('/^\d{6}$/', $code)) {
-            return false;
+        $isValid = false;
+        if (preg_match('/^\d{6}$/', $code)) {
+            $expectedHash = self::hashCode($studentId, $code, $purpose);
+            $nowUtc = gmdate(self::SQL_DATETIME_FORMAT);
+            $stmt = $pdo->prepare(
+                'SELECT id, code_hash, expires_at FROM student_2fa_email_otps
+                 WHERE student_id = :sid AND purpose = :purpose AND consumed_at IS NULL
+                 ORDER BY id DESC LIMIT 1'
+            );
+            $stmt->execute(['sid' => $studentId, 'purpose' => $purpose]);
+            $row = $stmt->fetch();
+            if ($row && strtotime((string) $row['expires_at'] . ' UTC') < time()) {
+                $pdo->prepare('UPDATE student_2fa_email_otps SET consumed_at = :now WHERE id = :id')
+                    ->execute(['now' => $nowUtc, 'id' => (int) $row['id']]);
+            } elseif ($row && hash_equals((string) $row['code_hash'], $expectedHash)) {
+                $upd = $pdo->prepare('UPDATE student_2fa_email_otps SET consumed_at = :now WHERE id = :id AND consumed_at IS NULL');
+                $upd->execute(['now' => $nowUtc, 'id' => (int) $row['id']]);
+                $isValid = $upd->rowCount() === 1;
+            }
         }
-
-        $expectedHash = self::hashCode($studentId, $code, $purpose);
-        $nowUtc = gmdate('Y-m-d H:i:s');
-
-        $stmt = $pdo->prepare(
-            'SELECT id, code_hash, expires_at FROM student_2fa_email_otps
-             WHERE student_id = :sid AND purpose = :purpose AND consumed_at IS NULL
-             ORDER BY id DESC LIMIT 1'
-        );
-        $stmt->execute(['sid' => $studentId, 'purpose' => $purpose]);
-        $row = $stmt->fetch();
-        if (!$row) {
-            return false;
-        }
-
-        if (strtotime((string) $row['expires_at'] . ' UTC') < time()) {
-            $pdo->prepare('UPDATE student_2fa_email_otps SET consumed_at = :now WHERE id = :id')
-                ->execute(['now' => $nowUtc, 'id' => (int) $row['id']]);
-            return false;
-        }
-
-        if (!hash_equals((string) $row['code_hash'], $expectedHash)) {
-            return false;
-        }
-
-        $upd = $pdo->prepare('UPDATE student_2fa_email_otps SET consumed_at = :now WHERE id = :id AND consumed_at IS NULL');
-        $upd->execute(['now' => $nowUtc, 'id' => (int) $row['id']]);
-        return $upd->rowCount() === 1;
+        return $isValid;
     }
 }

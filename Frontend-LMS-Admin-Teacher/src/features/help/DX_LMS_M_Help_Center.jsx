@@ -364,7 +364,7 @@ export default function HelpCenterPage() {
                     <div className="grid gap-3 sm:grid-cols-2">
                       {guide.steps.map((step, idx) => (
                         <div
-                          key={idx}
+                          key={`${guide.id}-${step.title}`}
                           className="rounded-lg border border-outline/40 bg-surface-lowest p-4 text-xs dark:border-[#2e2e2e] dark:bg-[#1a1a1a]"
                         >
                           <div className="flex items-center gap-2 font-bold text-on-surface">
@@ -401,16 +401,16 @@ export default function HelpCenterPage() {
         </div>
 
         <div className="space-y-2.5">
-          {filteredFaqs.map((faq, index) => {
-            const isOpen = expandedFaq === index;
+          {filteredFaqs.map((faq) => {
+            const isOpen = expandedFaq === faq.q;
             return (
               <div
-                key={index}
+                key={faq.q}
                 className="dls-card-surface rounded-xl border border-outline/40 overflow-hidden"
               >
                 <button
                   type="button"
-                  onClick={() => setExpandedFaq(isOpen ? null : index)}
+                  onClick={() => setExpandedFaq(isOpen ? null : faq.q)}
                   className="w-full flex items-center justify-between gap-3 p-4 text-left cursor-pointer hover:bg-surface-low/50 transition"
                 >
                   <span className="text-xs sm:text-sm font-semibold text-on-surface">

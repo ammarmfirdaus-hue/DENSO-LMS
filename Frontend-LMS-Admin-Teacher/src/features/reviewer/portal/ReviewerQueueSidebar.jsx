@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { BookOpen } from 'lucide-react';
 import ListSkeleton from '../../../components/ListSkeleton';
 import Pagination from '../../../components/Pagination';
@@ -117,4 +118,25 @@ export default function ReviewerQueueSidebar({
     </section>
   );
 }
+
+ReviewerQueueSidebar.propTypes = {
+  coursesCount: PropTypes.number.isRequired,
+  filteredCoursesCount: PropTypes.number.isRequired,
+  search: PropTypes.string.isRequired,
+  setSearch: PropTypes.func.isRequired,
+  status: PropTypes.string.isRequired,
+  setStatus: PropTypes.func.isRequired,
+  loading: PropTypes.bool,
+  reviewerPage: PropTypes.shape({
+    listLoading: PropTypes.bool,
+    pagedItems: PropTypes.array,
+    setPage: PropTypes.func,
+    setPageSize: PropTypes.func,
+  }).isRequired,
+  selectedCourse: PropTypes.shape({
+    course_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  }),
+  onSelectCourse: PropTypes.func.isRequired,
+};
 

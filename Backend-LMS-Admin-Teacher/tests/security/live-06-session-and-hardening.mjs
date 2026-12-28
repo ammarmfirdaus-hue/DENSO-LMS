@@ -175,7 +175,8 @@ report.check('spoofed-MIME upload rejected (not silently accepted)', [400, 415].
 // --- 10. XFF rotation vs write limiter (executed last; batched for cluster workers) ---
 let limited = 0;
 let xffSent = 0;
-for (let offset = 0; offset < 1200 && limited === 0; offset += 40) {
+async function probeXffRotation(offset = 0) {
+  if (offset >= 1200 || limited > 0) return;
   const batch = Array.from({ length: 40 }, (_, k) => {
     const i = offset + k;
     return fetch(`${API}/forum/management/threads`, {
@@ -191,7 +192,9 @@ for (let offset = 0; offset < 1200 && limited === 0; offset += 40) {
   const statuses = await Promise.all(batch);
   xffSent += statuses.length;
   limited += statuses.filter(s => s === 429).length;
+  await probeXffRotation(offset + 40);
 }
+await probeXffRotation(0);
 report.check('write limiter survives X-Forwarded-For rotation', limited > 0, `${limited} x 429 across ${xffSent} rotated-XFF writes`);
 
 report.finish();

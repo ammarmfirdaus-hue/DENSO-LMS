@@ -64,10 +64,11 @@ export function useCourseWorkflowActions({
         body: JSON.stringify({ reviewerEmail: selectedReviewerEmail, adminComment: adminReviewComment })
       });
       const delivery = res.emailDelivery || {};
+      const messageIdSuffix = delivery.messageId ? ` (Message-ID: ${delivery.messageId})` : '';
       if (res.emailSent) {
         void showAlert.success(
           'Undangan Email Reviewer Terkirim',
-          `Course dikirim ke ${res.reviewer_name} (${res.reviewer_email || selectedReviewerEmail}). Server SMTP menerima email${delivery.messageId ? ` (Message-ID: ${delivery.messageId})` : ''}.`
+          `Course dikirim ke ${res.reviewer_name} (${res.reviewer_email || selectedReviewerEmail}). Server SMTP menerima email${messageIdSuffix}.`
         );
       } else {
         void showAlert.warning(
@@ -301,22 +302,32 @@ export function useCourseWorkflowActions({
         method: 'POST',
         body: JSON.stringify({})
       });
+function buildUnpublishFeedback(isInReviewerQueue, affected) {
+  if (isInReviewerQueue) {
+    return {
+      notice: 'Course berhasil ditarik dari antrean Reviewer ke status Draft. Anda sekarang dapat mengedit course ini.',
+      alertTitle: 'Course Ditarik dari Reviewer',
+      alertText: 'Course kini dalam mode Draft dan siap diedit. Setelah selesai, ajukan kembali untuk review.',
+    };
+  }
+  if (affected > 0) {
+    return {
+      notice: `Course berhasil ditarik dari publikasi (${affected} student aktif telah dinotifikasi). Anda sekarang dapat mengedit course ini.`,
+      alertTitle: 'Publikasi Ditarik',
+      alertText: `Course kini dalam mode Draft dan siap diedit. ${affected} student aktif menerima notifikasi pembaruan.`,
+    };
+  }
+  return {
+    notice: 'Course berhasil ditarik dari publikasi ke status Draft. Anda sekarang dapat mengedit course ini.',
+    alertTitle: 'Publikasi Ditarik',
+    alertText: 'Course kini dalam mode Draft dan semua menu penyuntingan sudah terbuka.',
+  };
+}
+
       const affected = Number(res.active_students_affected || 0);
-      setNotice(
-        isInReviewerQueue
-          ? 'Course berhasil ditarik dari antrean Reviewer ke status Draft. Anda sekarang dapat mengedit course ini.'
-          : affected > 0
-          ? `Course berhasil ditarik dari publikasi (${affected} student aktif telah dinotifikasi). Anda sekarang dapat mengedit course ini.`
-          : 'Course berhasil ditarik dari publikasi ke status Draft. Anda sekarang dapat mengedit course ini.'
-      );
-      void showAlert.success(
-        isInReviewerQueue ? 'Course Ditarik dari Reviewer' : 'Publikasi Ditarik',
-        isInReviewerQueue
-          ? 'Course kini dalam mode Draft dan siap diedit. Setelah selesai, ajukan kembali untuk review.'
-          : affected > 0
-          ? `Course kini dalam mode Draft dan siap diedit. ${affected} student aktif menerima notifikasi pembaruan.`
-          : 'Course kini dalam mode Draft dan semua menu penyuntingan sudah terbuka.'
-      );
+      const feedback = buildUnpublishFeedback(isInReviewerQueue, affected);
+      setNotice(feedback.notice);
+      void showAlert.success(feedback.alertTitle, feedback.alertText);
       await load();
     } catch (e) {
       setError(e.message);

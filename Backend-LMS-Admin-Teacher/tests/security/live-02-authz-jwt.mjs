@@ -20,11 +20,13 @@ function signJwt(payload, secret, algorithm = 'HS256') {
 }
 
 const tokens = {};
-for (const [role, acc] of Object.entries(ACCOUNTS)) {
-  const session = await login(acc.npk, acc.password, role === 'student' ? 'student' : 'staff');
-  tokens[role] = session.token;
-  report.check(`issued token for ${role}`, Boolean(session.token), `role claim=${session.user?.role || '?'}`);
-}
+await Promise.all(
+  Object.entries(ACCOUNTS).map(async ([role, acc]) => {
+    const session = await login(acc.npk, acc.password, role === 'student' ? 'student' : 'staff');
+    tokens[role] = session.token;
+    report.check(`issued token for ${role}`, Boolean(session.token), `role claim=${session.user?.role || '?'}`);
+  })
+);
 
 const anon = await api('/courses');
 report.check('anonymous blocked from /courses', anon.status === 401, `HTTP ${anon.status}`);

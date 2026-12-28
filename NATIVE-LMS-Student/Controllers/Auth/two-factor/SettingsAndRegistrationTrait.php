@@ -49,6 +49,19 @@ trait TwoFactorSettingsAndRegistrationTrait
         ]);
     }
 
+    private function countWebAuthnDevices(PDO $pdo, int $studentId): int
+    {
+        $cntStmt = $pdo->prepare('SELECT COUNT(*) FROM student_webauthn_credentials WHERE student_id = :id');
+        $cntStmt->execute(['id' => $studentId]);
+        return (int) $cntStmt->fetchColumn();
+    }
+
+    private function setAccountTwoFactorState(PDO $pdo, int $studentId, int $enabled, string $method): void
+    {
+        $pdo->prepare('UPDATE student_accounts SET two_factor_enabled = :en, two_factor_method = :method WHERE student_id = :id')
+            ->execute(['en' => $enabled, 'method' => $method, 'id' => $studentId]);
+    }
+
     // Switches active 2FA method mutually exclusively ('none' | 'webauthn' | 'email_otp').
     // Enabling 'email_otp' sends a confirmation OTP first to prevent self-lockout.
     public function setMethod(): void
@@ -66,20 +79,16 @@ trait TwoFactorSettingsAndRegistrationTrait
         }
 
         if ($method === 'none') {
-            $pdo->prepare("UPDATE student_accounts SET two_factor_enabled = 0, two_factor_method = 'none' WHERE student_id = :id")
-                ->execute(['id' => $studentId]);
+            $this->setAccountTwoFactorState($pdo, $studentId, 0, 'none');
             DlsWebAuthn::resetLockout($pdo, $studentId);
             jsonResponse(['ok' => true, 'enabled' => false, 'method' => 'none', 'message' => 'Verifikasi 2FA dinonaktifkan.']);
         }
 
         if ($method === self::METHOD_WEBAUTHN) {
-            $cntStmt = $pdo->prepare('SELECT COUNT(*) FROM student_webauthn_credentials WHERE student_id = :id');
-            $cntStmt->execute(['id' => $studentId]);
-            if ((int) $cntStmt->fetchColumn() < 1) {
+            if ($this->countWebAuthnDevices($pdo, $studentId) < 1) {
                 jsonResponse(['error' => 'Daftarkan minimal 1 perangkat sidik jari terlebih dahulu.'], 400);
             }
-            $pdo->prepare("UPDATE student_accounts SET two_factor_enabled = 1, two_factor_method = 'webauthn' WHERE student_id = :id")
-                ->execute(['id' => $studentId]);
+            $this->setAccountTwoFactorState($pdo, $studentId, 1, self::METHOD_WEBAUTHN);
             DlsWebAuthn::resetLockout($pdo, $studentId);
             jsonResponse(['ok' => true, 'enabled' => true, 'method' => self::METHOD_WEBAUTHN, 'message' => '2FA Sidik Jari diaktifkan. (OTP Email otomatis nonaktif)']);
         }
@@ -109,8 +118,7 @@ trait TwoFactorSettingsAndRegistrationTrait
         if (!DlsEmailOtp2FA::verifyAndConsume($pdo, $studentId, $code, 'enable_verify')) {
             jsonResponse(['error' => 'Kode OTP salah atau sudah kedaluwarsa.'], 400);
         }
-        $pdo->prepare("UPDATE student_accounts SET two_factor_enabled = 1, two_factor_method = 'email_otp' WHERE student_id = :id")
-            ->execute(['id' => $studentId]);
+        $this->setAccountTwoFactorState($pdo, $studentId, 1, self::METHOD_EMAIL_OTP);
         DlsWebAuthn::resetLockout($pdo, $studentId);
         jsonResponse(['ok' => true, 'enabled' => true, 'method' => self::METHOD_EMAIL_OTP, 'message' => '2FA OTP Email berhasil diaktifkan. (Sidik Jari otomatis nonaktif)']);
     }
@@ -122,19 +130,16 @@ trait TwoFactorSettingsAndRegistrationTrait
         $body = $this->readJsonBody();
         $enable = !empty($body['enabled']);
         $_SERVER['REQUEST_METHOD'] = 'POST';
+        $pdo = db();
         if (!$enable) {
-            db()->prepare("UPDATE student_accounts SET two_factor_enabled = 0, two_factor_method = 'none' WHERE student_id = :id")
-                ->execute(['id' => $studentId]);
-            DlsWebAuthn::resetLockout(db(), $studentId);
+            $this->setAccountTwoFactorState($pdo, $studentId, 0, 'none');
+            DlsWebAuthn::resetLockout($pdo, $studentId);
             jsonResponse(['ok' => true, 'enabled' => false, 'method' => 'none', 'message' => '2FA dinonaktifkan.']);
         }
-        $cntStmt = db()->prepare('SELECT COUNT(*) FROM student_webauthn_credentials WHERE student_id = :id');
-        $cntStmt->execute(['id' => $studentId]);
-        if ((int) $cntStmt->fetchColumn() < 1) {
+        if ($this->countWebAuthnDevices($pdo, $studentId) < 1) {
             jsonResponse(['error' => 'Pilih metode dan daftarkan sidik jari atau verifikasi email terlebih dahulu.'], 400);
         }
-        db()->prepare("UPDATE student_accounts SET two_factor_enabled = 1, two_factor_method = 'webauthn' WHERE student_id = :id")
-            ->execute(['id' => $studentId]);
+        $this->setAccountTwoFactorState($pdo, $studentId, 1, self::METHOD_WEBAUTHN);
         jsonResponse(['ok' => true, 'enabled' => true, 'method' => self::METHOD_WEBAUTHN, 'message' => '2FA Sidik Jari diaktifkan.']);
     }
 

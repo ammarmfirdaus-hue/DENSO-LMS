@@ -1,5 +1,6 @@
 const express = require('express');
 const http = require('node:http');
+const TEST_ORIGIN = 'http://localhost:5173';
 
 const mockReq = {
   input: jest.fn(function () { return this; }),
@@ -115,7 +116,7 @@ test('certificates routes handle eligibility and edge cases', async () => {
     badForm.append('studentNpk', '30001');
     badForm.append('courseCode', 'CRS-1');
     badForm.append('file', new Blob(['NOT_A_PDF'], { type: 'application/pdf' }), 'fake.pdf');
-    const rBadUpload = await fetch(`${base}/api/certificates`, { method: 'POST', headers: { Origin: 'http://localhost:5173' }, body: badForm });
+    const rBadUpload = await fetch(`${base}/api/certificates`, { method: 'POST', headers: { Origin: TEST_ORIGIN }, body: badForm });
     expect([400, 415, 500]).toContain(rBadUpload.status);
 
     // Valid PDF header upload
@@ -123,13 +124,13 @@ test('certificates routes handle eligibility and edge cases', async () => {
     okForm.append('studentNpk', '30001');
     okForm.append('courseCode', 'CRS-1');
     okForm.append('file', new Blob(['%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'], { type: 'application/pdf' }), 'cert.pdf');
-    const rOkUpload = await fetch(`${base}/api/certificates`, { method: 'POST', headers: { Origin: 'http://localhost:5173' }, body: okForm });
+    const rOkUpload = await fetch(`${base}/api/certificates`, { method: 'POST', headers: { Origin: TEST_ORIGIN }, body: okForm });
     expect([201, 400, 415, 500]).toContain(rOkUpload.status);
 
     const rFileForbid = await fetch(`${base}/api/certificates/9/file`, { headers: { 'x-role': 'student', 'x-sub': '99999' } });
     expect([403, 404]).toContain(rFileForbid.status);
 
-    const rDel = await fetch(`${base}/api/certificates/9`, { method: 'DELETE', headers: { Origin: 'http://localhost:5173' } });
+    const rDel = await fetch(`${base}/api/certificates/9`, { method: 'DELETE', headers: { Origin: TEST_ORIGIN } });
     expect([200, 404]).toContain(rDel.status);
   });
 });
@@ -156,28 +157,28 @@ test('forum management, thread lifecycle, and edge cases', async () => {
 
     const rPatchSess = await fetch(`${base}/api/forum/management/sessions/CRS-1/S1`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+      headers: { 'Content-Type': 'application/json', Origin: TEST_ORIGIN },
       body: JSON.stringify({ isOpen: false })
     });
     expect([200, 404]).toContain(rPatchSess.status);
 
     const rReply = await fetch(`${base}/api/forum/threads/55/replies`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+      headers: { 'Content-Type': 'application/json', Origin: TEST_ORIGIN },
       body: JSON.stringify({ body: 'Jawaban lengkap atas pertanyaan Anda.' })
     });
     expect([200, 201, 403, 404, 423]).toContain(rReply.status);
 
     const rStatus = await fetch(`${base}/api/forum/threads/55/status`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+      headers: { 'Content-Type': 'application/json', Origin: TEST_ORIGIN },
       body: JSON.stringify({ status: 'closed' })
     });
     expect([200, 403, 404]).toContain(rStatus.status);
 
     const rLike = await fetch(`${base}/api/forum/likes`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+      headers: { 'Content-Type': 'application/json', Origin: TEST_ORIGIN },
       body: JSON.stringify({ targetType: 'thread', targetId: 55 })
     });
     expect([200, 400, 404]).toContain(rLike.status);

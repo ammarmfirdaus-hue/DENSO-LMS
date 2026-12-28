@@ -69,7 +69,7 @@ describe('TargetStudentSelector and targetStudentHelpers', () => {
     await waitFor(() =>
       expect(mockApi).toHaveBeenCalledWith(expect.stringContaining('studentSearch=400009'))
     );
-    await waitFor(() => expect(screen.getByText('Lina Marlina')).toBeTruthy());
+    expect(await screen.findByText('Lina Marlina')).toBeTruthy();
 
     const removeBtn = screen.getByLabelText('Hapus Lina Marlina');
     fireEvent.click(removeBtn);

@@ -22,6 +22,31 @@ import { useCreateCourseState } from './create-course/useCreateCourseState';
 import { downloadCourseTemplateXlsx, parseCourseWorkbook } from './create-course/course-excel';
 import { readXlsxWorkbookMatrices } from '../quizzes/quiz-excel';
 
+function formatCreateCourseSuccessMsg({ effectivePublishMode, cleanTitle, totalPreparedMaterials, reviewerEmail }) {
+  if (effectivePublishMode === 'publish_now') {
+    return `Course "${cleanTitle}" beserta ${totalPreparedMaterials} materi berhasil dibuat dan langsung dipublikasikan ke portal Student.`;
+  }
+  if (effectivePublishMode === 'submit_review') {
+    return `Course "${cleanTitle}" beserta ${totalPreparedMaterials} materi berhasil dibuat dan undangan email telah diterima server SMTP untuk ${reviewerEmail}.`;
+  }
+  const materialsNote = totalPreparedMaterials ? ` (${totalPreparedMaterials} materi tersimpan)` : '';
+  return `Course "${cleanTitle}" tersimpan sebagai Draft${materialsNote}.`;
+}
+
+function getPublishFooterInfo(effectivePublishMode, isComplete) {
+  let footerHint = 'Lengkapi seluruh syarat wajib sebelum mengirim ke Reviewer atau Publish.';
+  if (effectivePublishMode === 'draft') {
+    footerHint = 'Draft course tersimpan otomatis di browser dan dapat dilanjutkan kapan saja.';
+  } else if (isComplete) {
+    footerHint = 'Semua syarat kelengkapan sudah terpenuhi. Course siap dikirim.';
+  }
+
+  let buttonLabel = 'Simpan sebagai Draft & Tambah Konten';
+  if (effectivePublishMode === 'publish_now') buttonLabel = 'Buat & Langsung Publish ke Student';
+  else if (effectivePublishMode === 'submit_review') buttonLabel = 'Buat Course & Ajukan ke Reviewer';
+  return { footerHint, buttonLabel };
+}
+
 // Full course builder wizard: persists draft state, validates exact-100 scoring, creates sessions/materials/quizzes sequentially, then triggers review or publish.
 export default function CreateCoursePage() {
   const user = useOutletContext();
@@ -43,6 +68,7 @@ export default function CreateCoursePage() {
   const courseImportRef = useRef(null);
   const coverInputRef = useRef(null);
   const [draft, setDraft, clearDraft, hasSavedDraft] = usePersistentDraft(CREATE_COURSE_DRAFT_KEY, createInitialCourseDraft);
+  const initialHasCodeRef = useRef(Boolean(draft?.courseCode));
 
   const {
     courseCode, title, category, targetDivision, trainerNpk, description,
@@ -64,20 +90,32 @@ export default function CreateCoursePage() {
   }
 
   useEffect(() => {
-    if (!canCreateCourse) {
-      setLoading(false);
-      return;
-    }
-    if (!draft.courseCode) void generateNextCode();
-    api('/material-workflow/reviewers').then((result) => setReviewers(result.reviewers || [])).catch(() => {});
-    api('/org-units').then((result) => setDepartments((result.departments || []).filter((d) => d.is_active !== false))).catch(() => {});
-    if (!canAssignTrainer) {
-      setLoading(false);
-      return;
-    }
-    api('/material-workflow/trainers').then((result) => setTrainers(result.trainers || [])).catch((e) => setError(e.message)).finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canCreateCourse, canAssignTrainer]);
+    if (!canCreateCourse) return undefined;
+    let active = true;
+    void (async () => {
+      if (!initialHasCodeRef.current) {
+        try {
+          const res = await api('/courses/next-code');
+          if (active && res?.code) setDraft({ courseCode: res.code });
+        } catch {
+          /* keep current input if offline */
+        } finally {
+          if (active) setGeneratingCode(false);
+        }
+      }
+      api('/material-workflow/reviewers').then((result) => { if (active) setReviewers(result.reviewers || []); }).catch(() => {});
+      api('/org-units').then((result) => { if (active) setDepartments((result.departments || []).filter((d) => d.is_active !== false)); }).catch(() => {});
+      if (!canAssignTrainer) {
+        if (active) setLoading(false);
+        return;
+      }
+      api('/material-workflow/trainers')
+        .then((result) => { if (active) setTrainers(result.trainers || []); })
+        .catch((e) => { if (active) setError(e.message); })
+        .finally(() => { if (active) setLoading(false); });
+    })();
+    return () => { active = false; };
+  }, [canCreateCourse, canAssignTrainer, setDraft]);
 
   useEffect(() => () => coverPreview && URL.revokeObjectURL(coverPreview), [coverPreview]);
 
@@ -202,12 +240,7 @@ export default function CreateCoursePage() {
           `Course "${cleanTitle}" sudah masuk antrean portal Reviewer, namun email ke ${reviewerEmail} GAGAL dikirim: ${reviewSendResult.emailDelivery?.error || 'Periksa alamat email reviewer & konfigurasi SMTP.'}`
         );
       } else {
-        const successMsg =
-          effectivePublishMode === 'publish_now'
-            ? `Course "${cleanTitle}" beserta ${totalPreparedMaterials} materi berhasil dibuat dan langsung dipublikasikan ke portal Student.`
-            : effectivePublishMode === 'submit_review'
-              ? `Course "${cleanTitle}" beserta ${totalPreparedMaterials} materi berhasil dibuat dan undangan email telah diterima server SMTP untuk ${reviewerEmail}.`
-              : `Course "${cleanTitle}" tersimpan sebagai Draft${totalPreparedMaterials ? ` (${totalPreparedMaterials} materi tersimpan)` : ''}.`;
+        const successMsg = formatCreateCourseSuccessMsg({ effectivePublishMode, cleanTitle, totalPreparedMaterials, reviewerEmail });
         void showAlert.success('Course Berhasil Dibuat', successMsg);
       }
       void navigate(`/courses/view/${publicId}`);
@@ -220,6 +253,7 @@ export default function CreateCoursePage() {
   }
 
   if (!canCreateCourse) return null;
+  const { footerHint, buttonLabel } = getPublishFooterInfo(effectivePublishMode, builder.contentCompleteness.isComplete);
 
   return (
     <div className="w-full max-w-none min-w-0 space-y-4 sm:space-y-6">
@@ -342,13 +376,7 @@ export default function CreateCoursePage() {
         />
 
         <div className="flex flex-col gap-3 rounded-xl border border-outline/75 bg-surface-lowest px-4 py-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
-          <p className="text-xs text-muted">
-            {effectivePublishMode === 'draft'
-              ? 'Draft course tersimpan otomatis di browser dan dapat dilanjutkan kapan saja.'
-              : builder.contentCompleteness.isComplete
-                ? 'Semua syarat kelengkapan sudah terpenuhi. Course siap dikirim.'
-                : 'Lengkapi seluruh syarat wajib sebelum mengirim ke Reviewer atau Publish.'}
-          </p>
+          <p className="text-xs text-muted">{footerHint}</p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
             <Link
               to="/courses"
@@ -357,11 +385,7 @@ export default function CreateCoursePage() {
               Batal
             </Link>
             <Button type="submit" disabled={busy} loading={busy} icon={<Plus className="size-4" />} className="w-full sm:w-auto sm:min-w-56">
-              {effectivePublishMode === 'publish_now'
-                ? 'Buat & Langsung Publish ke Student'
-                : effectivePublishMode === 'submit_review'
-                  ? 'Buat Course & Ajukan ke Reviewer'
-                  : 'Simpan sebagai Draft & Tambah Konten'}
+              {buttonLabel}
             </Button>
           </div>
         </div>

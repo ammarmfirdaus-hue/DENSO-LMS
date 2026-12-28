@@ -18,14 +18,19 @@ jest.mock('../../src/utils/alert', () => ({
   }
 }));
 
-jest.mock('../../src/components/TinyEditor', () => function MockTinyEditor({ value, onChange }) {
-  return (
-    <textarea
-      aria-label="Editor Teks"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  );
+jest.mock('../../src/components/TinyEditor', () => {
+  const PropTypes = require('prop-types');
+  function MockTinyEditor({ value, onChange }) {
+    return (
+      <textarea
+        aria-label="Editor Teks"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+  MockTinyEditor.propTypes = { value: PropTypes.string, onChange: PropTypes.func };
+  return MockTinyEditor;
 });
 
 const { api, fetchApi } = require('../../src/api/client');

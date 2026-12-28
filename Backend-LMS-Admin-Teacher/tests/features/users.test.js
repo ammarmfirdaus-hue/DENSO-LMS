@@ -102,7 +102,7 @@ test('users mutations cover employee NPK rename and edge cases', async () => {
   pool.request = () => {
     let npkParam = '';
     const reqObj = {
-      input(k, _t, v) { if (k === 'npk') npkParam = v; return reqObj; },
+      input(k, _t, v) { if (k === 'npk') { npkParam = v; } return reqObj; },
       async query(q) {
         if (q.includes('SELECT role,status,password_hash') && npkParam !== '400001') return { recordset: [{ role: 'teacher', status: 'active', password_hash: 'h' }] };
         if (q.includes('FROM dbo.employee_accounts WHERE employee_npk=@npk') && !q.includes('exists_flag') && npkParam !== '400001') {

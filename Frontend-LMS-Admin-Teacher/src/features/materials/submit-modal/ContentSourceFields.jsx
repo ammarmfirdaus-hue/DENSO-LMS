@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { FileBadge, FileText, Film, PlayCircle, UploadCloud } from 'lucide-react';
 import TinyEditor from '../../../components/TinyEditor';
 import VideoPreviewBox from '../VideoPreviewBox';
@@ -140,17 +141,10 @@ export default function ContentSourceFields({
           <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
             Unggah File {type === 'video' ? 'Video (MP4 / WebM / MOV)' : 'Dokumen (PDF / Word / PPT / Excel)'} <span className="text-red-600">*</span>
           </label>
-          <div
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                fileInputRef.current?.click();
-              }
-            }}
+          <button
+            type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex cursor-pointer items-center gap-3.5 rounded-xl border-2 border-dashed border-outline bg-surface-low/50 p-5 transition hover:border-primary/60 dark:border-[#3f3f3f] dark:bg-[#242424]/40"
+            className="flex w-full cursor-pointer items-center gap-3.5 rounded-xl border-2 border-dashed border-outline bg-surface-low/50 p-5 text-left transition hover:border-primary/60 dark:border-[#3f3f3f] dark:bg-[#242424]/40"
           >
             <UploadCloud className="size-8 shrink-0 text-primary dark:text-red-400" />
             <div className="min-w-0 flex-1">
@@ -159,8 +153,8 @@ export default function ContentSourceFields({
                 {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : `Format didukung: ${ACCEPT_MAP[type] || '*'} · Maksimal 50 MB`}
               </p>
             </div>
-            <input ref={fileInputRef} type="file" accept={ACCEPT_MAP[type] || ''} onChange={(e) => setFile(e.target.files?.[0] || null)} className="hidden" />
-          </div>
+          </button>
+          <input ref={fileInputRef} type="file" accept={ACCEPT_MAP[type] || ''} onChange={(e) => setFile(e.target.files?.[0] || null)} className="hidden" />
           {type === 'video' && file && (
             <VideoPreviewBox
               file={file}
@@ -175,4 +169,23 @@ export default function ContentSourceFields({
     </>
   );
 }
+
+ContentSourceFields.propTypes = {
+  type: PropTypes.string.isRequired,
+  setType: PropTypes.func.isRequired,
+  videoSource: PropTypes.string.isRequired,
+  setVideoSource: PropTypes.func.isRequired,
+  htmlContent: PropTypes.string.isRequired,
+  setHtmlContent: PropTypes.func.isRequired,
+  urlInput: PropTypes.string.isRequired,
+  setUrlInput: PropTypes.func.isRequired,
+  file: PropTypes.shape({
+    name: PropTypes.string,
+    size: PropTypes.number,
+  }),
+  setFile: PropTypes.func.isRequired,
+  fileInputRef: PropTypes.shape({
+    current: PropTypes.any,
+  }).isRequired,
+};
 

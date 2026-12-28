@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { Award, Download, ExternalLink, FileText, Trash2 } from 'lucide-react';
 import { API_BASE } from '../../api/client';
 import Button from '../../components/Button';
@@ -10,6 +11,47 @@ import {
   isImageFile,
   isPdfFile
 } from './certificate-utils';
+
+function CertificatePreviewFrame({ imgPreview, pdfPreview, viewUrl, cert }) {
+  if (imgPreview) {
+    return (
+      <img
+        src={viewUrl}
+        alt={cert.title}
+        className="mx-auto max-h-[380px] w-full object-contain bg-white dark:bg-[#121212]"
+      />
+    );
+  }
+  if (pdfPreview) {
+    return (
+      <iframe
+        src={viewUrl}
+        title={`Pratinjau ${cert.title}`}
+        className="h-[380px] w-full border-0 bg-white"
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+      <span className="grid size-14 place-items-center rounded-xl border border-outline bg-white text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
+        <FileText className="size-7" />
+      </span>
+      <p className="mt-3 text-sm font-semibold text-on-surface">
+        {cert.original_filename || 'Dokumen Lampiran'}
+      </p>
+      <p className="mt-1 text-xs text-muted">
+        {formatFileSize(cert.file_size)} — klik Unduh untuk membuka dokumen ini.
+      </p>
+    </div>
+  );
+}
+
+CertificatePreviewFrame.propTypes = {
+  imgPreview: PropTypes.bool,
+  pdfPreview: PropTypes.bool,
+  viewUrl: PropTypes.string,
+  cert: PropTypes.object.isRequired,
+};
 
 // Preview modal displaying inline image/PDF preview, metadata, download, and optional delete.
 export default function CertificatePreviewModal({
@@ -68,31 +110,7 @@ export default function CertificatePreviewModal({
       <div className="space-y-4">
         {/* Inline preview frame for images and PDFs */}
         <div className="overflow-hidden rounded-xl border border-outline bg-surface-low/60 dark:border-[#2e2e2e] dark:bg-[#121212]">
-          {imgPreview ? (
-            <img
-              src={viewUrl}
-              alt={cert.title}
-              className="mx-auto max-h-[380px] w-full object-contain bg-white dark:bg-[#121212]"
-            />
-          ) : pdfPreview ? (
-            <iframe
-              src={viewUrl}
-              title={`Pratinjau ${cert.title}`}
-              className="h-[380px] w-full border-0 bg-white"
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
-              <span className="grid size-14 place-items-center rounded-xl border border-outline bg-white text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
-                <FileText className="size-7" />
-              </span>
-              <p className="mt-3 text-sm font-semibold text-on-surface">
-                {cert.original_filename || 'Dokumen Lampiran'}
-              </p>
-              <p className="mt-1 text-xs text-muted">
-                {formatFileSize(cert.file_size)} — klik Unduh untuk membuka dokumen ini.
-              </p>
-            </div>
-          )}
+          <CertificatePreviewFrame imgPreview={imgPreview} pdfPreview={pdfPreview} viewUrl={viewUrl} cert={cert} />
         </div>
 
         <div className="flex items-start gap-3 rounded-xl border border-outline bg-surface-low/50 p-4 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
@@ -154,4 +172,11 @@ export default function CertificatePreviewModal({
     </Modal>
   );
 }
+
+CertificatePreviewModal.propTypes = {
+  cert: PropTypes.object,
+  onClose: PropTypes.func,
+  canDelete: PropTypes.bool,
+  onDelete: PropTypes.func,
+};
 

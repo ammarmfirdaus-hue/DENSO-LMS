@@ -1,7 +1,6 @@
 import { BookOpen, ClipboardCheck, HelpCircle } from 'lucide-react';
-import { FIELD_CLASS } from '../../../utils/form-classes';
 
-export { FIELD_CLASS };
+export { FIELD_CLASS } from '../../../utils/form-classes';
 export const CREATE_COURSE_DRAFT_KEY = 'dls_draft_create_course_v3';
 
 export const SESSION_CATEGORIES = [
@@ -51,17 +50,22 @@ export function createEmptyMaterial(seq = 1) {
   };
 }
 
+function resolveDefaultSessionTitle(seq, category, titleOverride) {
+  if (titleOverride) return titleOverride;
+  if (category === 'pretest') return 'Pretest — Evaluasi Awal';
+  if (category === 'posttest') return 'Post Test — Evaluasi Akhir';
+  return seq === 1 ? 'Modul 1: Pengenalan & Materi Utama' : `Modul ${seq}`;
+}
+
+function resolveDefaultSessionQuizTitle(category, defaultTitle) {
+  if (category === 'pretest') return 'Pretest';
+  if (category === 'posttest') return 'Post Test Evaluasi Akhir';
+  return `Quiz ${defaultTitle}`;
+}
+
 // Creates an initial session object matching the selected category.
 export function createEmptySession(seq = 1, category = 'modul', titleOverride = '', status = 'active') {
-  const defaultTitle =
-    titleOverride ||
-    (category === 'pretest'
-      ? 'Pretest — Evaluasi Awal'
-      : category === 'posttest'
-        ? 'Post Test — Evaluasi Akhir'
-        : seq === 1
-          ? 'Modul 1: Pengenalan & Materi Utama'
-          : `Modul ${seq}`);
+  const defaultTitle = resolveDefaultSessionTitle(seq, category, titleOverride);
   return {
     key: `sess-${Date.now()}-${seq}-${Math.random().toString(36).slice(2, 6)}`,
     title: defaultTitle,
@@ -69,9 +73,7 @@ export function createEmptySession(seq = 1, category = 'modul', titleOverride = 
     status,
     materials: [],
     hasQuiz: category === 'pretest' || category === 'posttest',
-    quiz: createDefaultQuizState(
-      category === 'pretest' ? 'Pretest' : category === 'posttest' ? 'Post Test Evaluasi Akhir' : `Quiz ${defaultTitle}`
-    )
+    quiz: createDefaultQuizState(resolveDefaultSessionQuizTitle(category, defaultTitle))
   };
 }
 

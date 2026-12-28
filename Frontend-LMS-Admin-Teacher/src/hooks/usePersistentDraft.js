@@ -41,7 +41,7 @@ export default function usePersistentDraft(storageKey, getInitialValue) {
 
   const [hasSavedDraft, setHasSavedDraft] = useState(() => Boolean(readStoredDraft(storageKey)));
 
-  const [draft, setDraftState] = useState(() => {
+  const [draft, setDraft] = useState(() => {
     const defaults =
       typeof getInitialValue === 'function'
         ? getInitialValue()
@@ -57,15 +57,13 @@ export default function usePersistentDraft(storageKey, getInitialValue) {
     writeStoredDraft(storageKey, draft);
   }, [storageKey, draft]);
 
-  const setDraft = useCallback((updater) => {
-    setDraftState((prev) => {
-      const next =
-        typeof updater === 'function'
-          ? updater(prev)
-          : updater && typeof updater === 'object' && !Array.isArray(updater)
-            ? { ...prev, ...updater }
-            : updater;
-      return next;
+  const updateDraft = useCallback((updater) => {
+    setDraft((prev) => {
+      if (typeof updater === 'function') return updater(prev);
+      if (updater && typeof updater === 'object' && !Array.isArray(updater)) {
+        return { ...prev, ...updater };
+      }
+      return updater;
     });
     setHasSavedDraft(true);
   }, []);
@@ -77,9 +75,9 @@ export default function usePersistentDraft(storageKey, getInitialValue) {
       typeof initialFactoryRef.current === 'function'
         ? initialFactoryRef.current()
         : initialFactoryRef.current;
-    setDraftState(defaults);
+    setDraft(defaults);
   }, [storageKey]);
 
-  return [draft, setDraft, clearDraft, hasSavedDraft];
+  return [draft, updateDraft, clearDraft, hasSavedDraft];
 }
 

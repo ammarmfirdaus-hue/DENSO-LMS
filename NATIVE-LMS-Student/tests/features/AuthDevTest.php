@@ -80,7 +80,7 @@ final class AuthDevTest extends TestCase
     {
         require_once APP_ROOT . '/Core/DX_LMS_M_Controller.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
-        $auth = new DX_LMS_M_Auth();
+        $auth = new DxLmsMAuth();
 
         $_GET['logged_out'] = '1';
         ob_start();
@@ -157,7 +157,7 @@ final class AuthDevTest extends TestCase
     {
         require_once APP_ROOT . '/Core/DX_LMS_M_Controller.php';
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Certificate_File.php';
-        $ctrl = new DX_LMS_T_Student_Certificate_File();
+        $ctrl = new DxLmsTStudentCertificateFile();
 
         $_SESSION['student_id'] = 1;
         $_SESSION['role'] = 'student';

@@ -1,7 +1,7 @@
 <?php
 
 // Renders a single forum thread view; replies are hydrated client-side via DX_LMS_M_Forum_Client.js.
-class DX_LMS_T_Student_Forum_Thread extends DX_LMS_M_Controller
+class DxLmsTStudentForumThread extends DxLmsMController
 {
     // Validates thread/course/session tokens and checks enrollment before rendering.
     public function index()
@@ -14,7 +14,7 @@ class DX_LMS_T_Student_Forum_Thread extends DX_LMS_M_Controller
         if (!$threadId || !is_string($courseId) || $courseId === '' || $sessionId === '') {
             redirectTo('?route=/student/courses', 303);
         }
-        $course = DX_LMS_M_Student_Data::getCourseById($courseId);
+        $course = DxLmsMStudentData::getCourseById($courseId);
         if (!$course || empty($course['has_access'])) {
             redirectTo('?route=/student/courses', 303);
         }

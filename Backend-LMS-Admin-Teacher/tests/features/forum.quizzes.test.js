@@ -9,7 +9,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const sharp = require('sharp');
 
-let mysqlHandler = async () => [[]];
+let mysqlHandler = async (_q, _p) => [[]];
 const mockConn = {
   async beginTransaction() {},
   async execute(q, p) { return mysqlHandler(q, p); },
@@ -83,48 +83,60 @@ test('forum, quizzes, and edge cases', async () => {
 
   passHash = await bcrypt.hash('OldPass123!', 4);
 
+  function resolveAuthAndAccountSql(s) {
+    if (s.includes('session_version')) {
+      return { recordset: employeeActive ? [{ employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 }] : [] };
+    }
+    if (forceMeSqlError && s.includes('department, position, phone_number')) {
+      throw new Error('forced db error');
+    }
+    if (s.includes('role_permissions')) return { recordset: [] };
+    if (s.includes('SELECT 1 AS allowed FROM dbo.courses') || s.includes('SELECT 1 AS allowed FROM dbo.course_sessions')) {
+      return { recordset: [{ allowed: 1 }] };
+    }
+    if (s.includes("WHERE employee_npk=@npk AND role='teacher'")) {
+      return { recordset: teacherStudentModeOk ? [{ employee_npk: '300001', fullname: 'Trainer Satu', email: 't@denso.co.id' }] : [] };
+    }
+    if (s.includes("role IN ('admin','teacher','reviewer')")) {
+      return { recordset: [{ npk: '100001', name: 'Admin Test', role: 'admin' }] };
+    }
+    if (s.includes('SELECT employee_npk, fullname, email, role')) {
+      return { recordset: [{ employee_npk: '100001', fullname: 'Admin Test', email: 'a@denso.co.id', role: 'admin', status: 'active', department: 'IT', position: 'Staff', phone_number: '081234567', avatar_path: null }] };
+    }
+    if (s.includes('SELECT password_hash, avatar_path')) {
+      return { recordset: teacherStudentModeOk ? [{ password_hash: passHash, avatar_path: null }] : [] };
+    }
+    return null;
+  }
+
+  function resolveForumAndCourseSql(s) {
+    if (s.includes('FROM dbo.forum_threads') && s.includes('WHERE thread_id=@id')) {
+      return { recordset: [{ thread_id: 7, course_code: 'DX-K3-001', session_code: '101', status: threadStatus }] };
+    }
+    if (s.includes('INSERT INTO dbo.forum_threads')) return { recordset: [{ thread_id: 7 }] };
+    if (s.includes('FROM dbo.forum_replies') && s.includes('WHERE reply_id=@id')) return { recordset: [{ thread_id: 7 }] };
+    if (s.includes('FROM dbo.forum_likes')) return { recordset: [{ liked: 1, likes_count: 1 }] };
+    if (s.includes('COALESCE((SELECT TOP 1 is_open')) return { recordset: [{ is_open: forumOpen }] };
+    if (s.includes('FROM dbo.courses c JOIN dbo.course_sessions')) return { recordset: [{ course_code: 'DX-K3-001', course_title: 'K3', session_code: 101, session_title: 'Intro', is_open: forumOpen }] };
+    if (s.includes('FROM dbo.forum_threads t')) return { recordset: [{ thread_id: 7, title: 'Topik 1', status: threadStatus }] };
+    if (s.includes('FROM dbo.forum_replies r')) return { recordset: [{ reply_id: 11, body: 'Balasan' }] };
+    if (s.includes('FROM dbo.courses') && s.includes('WHERE course_code=@code')) {
+      return { recordset: [{ course_id: 10, course_code: 'DX-K3-001', title: 'K3', description: '', category: 'Wajib', enrollment_scope: 'all', review_status: courseReviewStatus }] };
+    }
+    if (s.includes('FROM dbo.courses') && s.includes('ORDER BY created_at DESC')) {
+      return { recordset: [{ course_code: 'DX-K3-001', title: 'K3' }] };
+    }
+    return null;
+  }
+
   const mockReq = () => ({
     input() { return this; },
     async query(q) {
       const s = String(q);
-      if (s.includes('session_version')) {
-        return { recordset: employeeActive ? [{ employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 }] : [] };
-      }
-      if (forceMeSqlError && s.includes('department, position, phone_number')) {
-        throw new Error('forced db error');
-      }
-      if (s.includes('role_permissions')) return { recordset: [] };
-      if (s.includes('SELECT 1 AS allowed FROM dbo.courses') || s.includes('SELECT 1 AS allowed FROM dbo.course_sessions')) {
-        return { recordset: [{ allowed: 1 }] };
-      }
-      if (s.includes("WHERE employee_npk=@npk AND role='teacher'")) {
-        return { recordset: teacherStudentModeOk ? [{ employee_npk: '300001', fullname: 'Trainer Satu', email: 't@denso.co.id' }] : [] };
-      }
-      if (s.includes("role IN ('admin','teacher','reviewer')")) {
-        return { recordset: [{ npk: '100001', name: 'Admin Test', role: 'admin' }] };
-      }
-      if (s.includes('SELECT employee_npk, fullname, email, role')) {
-        return { recordset: [{ employee_npk: '100001', fullname: 'Admin Test', email: 'a@denso.co.id', role: 'admin', status: 'active', department: 'IT', position: 'Staff', phone_number: '081234567', avatar_path: null }] };
-      }
-      if (s.includes('SELECT password_hash, avatar_path')) {
-        return { recordset: teacherStudentModeOk ? [{ password_hash: passHash, avatar_path: null }] : [] };
-      }
-      if (s.includes('FROM dbo.forum_threads') && s.includes('WHERE thread_id=@id')) {
-        return { recordset: [{ thread_id: 7, course_code: 'DX-K3-001', session_code: '101', status: threadStatus }] };
-      }
-      if (s.includes('INSERT INTO dbo.forum_threads')) return { recordset: [{ thread_id: 7 }] };
-      if (s.includes('FROM dbo.forum_replies') && s.includes('WHERE reply_id=@id')) return { recordset: [{ thread_id: 7 }] };
-      if (s.includes('FROM dbo.forum_likes')) return { recordset: [{ liked: 1, likes_count: 1 }] };
-      if (s.includes('COALESCE((SELECT TOP 1 is_open')) return { recordset: [{ is_open: forumOpen }] };
-      if (s.includes('FROM dbo.courses c JOIN dbo.course_sessions')) return { recordset: [{ course_code: 'DX-K3-001', course_title: 'K3', session_code: 101, session_title: 'Intro', is_open: forumOpen }] };
-      if (s.includes('FROM dbo.forum_threads t')) return { recordset: [{ thread_id: 7, title: 'Topik 1', status: threadStatus }] };
-      if (s.includes('FROM dbo.forum_replies r')) return { recordset: [{ reply_id: 11, body: 'Balasan' }] };
-      if (s.includes('FROM dbo.courses') && s.includes('WHERE course_code=@code')) {
-        return { recordset: [{ course_id: 10, course_code: 'DX-K3-001', title: 'K3', description: '', category: 'Wajib', enrollment_scope: 'all', review_status: courseReviewStatus }] };
-      }
-      if (s.includes('FROM dbo.courses') && s.includes('ORDER BY created_at DESC')) {
-        return { recordset: [{ course_code: 'DX-K3-001', title: 'K3' }] };
-      }
+      const authRes = resolveAuthAndAccountSql(s);
+      if (authRes) return authRes;
+      const forumRes = resolveForumAndCourseSql(s);
+      if (forumRes) return forumRes;
       if (s.includes('FROM dbo.support_admin_presence')) {
         return { recordset: [{ admin_npk: '100001', admin_name: 'Admin Test', last_seen_at: new Date().toISOString() }] };
       }

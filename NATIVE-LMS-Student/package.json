@@ -8,14 +8,20 @@
     "test": "jest --maxWorkers=4",
     "test:coverage": "jest --coverage --maxWorkers=4",
     "test:security": "php tools/phpunit.phar -c phpunit.xml --testsuite Security",
-    "test:security:live": "node tests/security/live-portal-security.mjs"
+    "test:security:live": "node tests/security/live-portal-security.mjs",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
   },
   "devDependencies": {
     "@babel/core": "^8.1.9",
     "@babel/preset-env": "^8.1.5",
+    "@eslint/js": "^10.0.1",
     "@jest/globals": "^30.5.2",
     "@tailwindcss/cli": "^4.3.3",
     "babel-jest": "^30.5.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "globals": "^17.15.1",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "tailwindcss": "^4.3.3"

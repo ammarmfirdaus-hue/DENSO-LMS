@@ -103,9 +103,9 @@ const PATTERN_RULES = [
   [/^(\d+)\s+dinilai$/i, (m) => `${m[1]} graded`],
   [/^(\d+)\/(\d+)\s+benar$/i, (m) => `${m[1]}/${m[2]} correct`],
   // JobsCenter & queue patterns
-  [/^Antrean\s*#([A-Za-z0-9-]+)\s*·\s*(\d+)%$/i, (m) => `Queue #${m[1]} · ${m[2]}%`],
-  [/^Antrean\s*#([A-Za-z0-9-]+)$/i, (m) => `Queue #${m[1]}`],
-  [/^Tampilkan\s+antrean\s+([A-Za-z0-9-]+),\s*progres\s+(\d+)%$/i, (m) => `Show queue #${m[1]}, progress ${m[2]}%`],
+  [/^Antrean\s*#([a-z0-9-]+)\s*·\s*(\d+)%$/i, (m) => `Queue #${m[1]} · ${m[2]}%`],
+  [/^Antrean\s*#([a-z0-9-]+)$/i, (m) => `Queue #${m[1]}`],
+  [/^Tampilkan\s+antrean\s+([a-z0-9-]+),\s*progres\s+(\d+)%$/i, (m) => `Show queue #${m[1]}, progress ${m[2]}%`],
   [/^(\d+)\s+dari\s+(\d+)\s+diproses$/i, (m) => `${m[1]} of ${m[2]} processed`],
   [/^Seluruh\s+(\d+)\s+item\s+berhasil\s+selesai\.?$/i, (m) => `All ${m[1]} item(s) completed successfully.`],
   [/^Selesai\s*\((\d+)\s+kendala,\s*(\d+)\s+berhasil\)\.?$/i, (m) => `Completed (${m[1]} failed, ${m[2]} succeeded).`],
@@ -140,7 +140,15 @@ const PATTERN_RULES = [
   [/^(\d+)\s+course\s+dipilih\s+untuk\s+dihapus\s+lewat\s+antrean\.?$/i, (m) => `${m[1]} course(s) selected for queue deletion.`],
   [/^(\d+)\s+akun\s+dipilih\s+untuk\s+diproses\s+dalam\s+antrean\s+hapus\.?$/i, (m) => `${m[1]} account(s) selected for queue deletion.`],
   [/^(\d+)\s+reviewer\s+dipilih\s+untuk\s+diproses\s+dalam\s+antrean\s+hapus\.?$/i, (m) => `${m[1]} reviewer(s) selected for queue deletion.`],
-  [/^Hapus\s+(\d+)\s+(Course|Akun|reviewer|quiz)\s*(Permanen|Terpilih)?\??$/i, (m) => `Delete ${m[1]} ${m[2].toLowerCase() === 'akun' ? 'Account(s)' : m[2]}${m[3] ? (m[3].toLowerCase() === 'permanen' ? ' Permanently' : ' Selected') : ''}${m[0].endsWith('?') ? '?' : ''}`],
+  [/^Hapus\s+(\d+)\s+(Course|Akun|reviewer|quiz)\s*(Permanen|Terpilih)?\??$/i, (m) => {
+    const targetLabel = m[2].toLowerCase() === 'akun' ? 'Account(s)' : m[2];
+    let modeLabel = '';
+    if (m[3]) {
+      modeLabel = m[3].toLowerCase() === 'permanen' ? ' Permanently' : ' Selected';
+    }
+    const suffix = m[0].endsWith('?') ? '?' : '';
+    return `Delete ${m[1]} ${targetLabel}${modeLabel}${suffix}`;
+  }],
   // Reviewer & User workflow & Bulk jobs
   [/^([^()\n]{1,120})\((\d+)\s+tugas\s+aktif\)$/i, (m) => `${m[1].trim()} (${m[2]} active tasks)`],
   [/^(\d+)\s+aktif$/i, (m) => `${m[1]} active`],
@@ -185,10 +193,10 @@ const PATTERN_RULES = [
   [/^Backend\s+terhubung\s+dengan\s+baik\s+di\s([^\n]{1,160})$/i, (m) => `Backend connected successfully at ${m[1]}`],
   [/^(\d+)\s+student\s+aktif$/i, (m) => `${m[1]} active students`],
   // Dynamic alerts, confirms, and queue notifications
-  [/^Antrean\s+#([A-Za-z0-9-]+)\s+memproses\s+penghapusan\s+(\d+)\s+course\s+secara\s+bertahap\s+dan\s+real-time\.?$/i, (m) => `Queue #${m[1]} is deleting ${m[2]} course(s) incrementally in real time.`],
-  [/^Antrean\s+#([A-Za-z0-9-]+)\s+memproses\s+(\d+)\s+akun\s+secara\s+bertahap\s+dan\s+real-time\.?$/i, (m) => `Queue #${m[1]} is processing ${m[2]} account(s) incrementally in real time.`],
-  [/^Antrean\s+#([A-Za-z0-9-]+)\s+berjalan\s+untuk\s+(\d+)\s+akun\s+secara\s+real-time(.*)$/i, (m) => `Queue #${m[1]} running for ${m[2]} account(s) in real time${m[3].replace(/baris dilewati karena tidak valid/i, 'rows skipped as invalid')}`],
-  [/^Antrean\s+#([A-Za-z0-9-]+)\s+untuk\s+(\d+)\s+pendaftaran\s+course\s+sedang\s+diproses\s+secara\s+realtime\.?$/i, (m) => `Queue #${m[1]} for ${m[2]} course enrollment(s) is processing in real time.`],
+  [/^Antrean\s+#([a-z0-9-]+)\s+memproses\s+penghapusan\s+(\d+)\s+course\s+secara\s+bertahap\s+dan\s+real-time\.?$/i, (m) => `Queue #${m[1]} is deleting ${m[2]} course(s) incrementally in real time.`],
+  [/^Antrean\s+#([a-z0-9-]+)\s+memproses\s+(\d+)\s+akun\s+secara\s+bertahap\s+dan\s+real-time\.?$/i, (m) => `Queue #${m[1]} is processing ${m[2]} account(s) incrementally in real time.`],
+  [/^Antrean\s+#([a-z0-9-]+)\s+berjalan\s+untuk\s+(\d+)\s+akun\s+secara\s+real-time(.*)$/i, (m) => `Queue #${m[1]} running for ${m[2]} account(s) in real time${m[3].replace(/baris dilewati karena tidak valid/i, 'rows skipped as invalid')}`],
+  [/^Antrean\s+#([a-z0-9-]+)\s+untuk\s+(\d+)\s+pendaftaran\s+course\s+sedang\s+diproses\s+secara\s+realtime\.?$/i, (m) => `Queue #${m[1]} for ${m[2]} course enrollment(s) is processing in real time.`],
   [/^(\d+)\s+permintaan\s+pending\s+akan\s+diproses\s+di\s+latar\s+belakang\s+secara\s+realtime\.?$/i, (m) => `${m[1]} pending request(s) will be processed in the background in real time.`],
   [/^Penugasan\s+teacher\s+untuk\s+course\s+"(.+)"\s+telah\s+diperbarui\.?$/i, (m) => `Instructor assignment for course "${m[1]}" has been updated.`],
   [/^Course\s+"(.+)"\s+\(([^)]+)\)\s+berhasil\s+dihapus\.?$/i, (m) => `Course "${m[1]}" (${m[2]}) deleted successfully.`],
@@ -224,7 +232,12 @@ const PATTERN_RULES = [
   [/^Apakah\s+Anda\s+yakin\s+ingin\s+menghapus\s+konten\s+"(.+)"\??$/i, (m) => `Are you sure you want to delete "${m[1]}"?`],
   [/^"(.+)"\s+telah\s+dihapus\s+dari\s+sesi\.?$/i, (m) => `"${m[1]}" has been removed from the session.`],
   [/^Pengaturan\s+disimpan\s+dan\s+(\d+)\s+student\s+langsung\s+terdaftar\.?$/i, (m) => `Settings saved and ${m[1]} student(s) enrolled immediately.`],
-  [/^(\d+)\s+soal\s+berhasil\s+(dimuat|diimpor|ditambahkan\s+ke\s+daftar)\s*\((.+)\)\.?$/i, (m) => `${m[1]} question(s) successfully ${m[2].includes('diimpor') ? 'imported' : m[2].includes('ditambahkan') ? 'added' : 'loaded'} (${m[3].replace(/Total\s+Skor/i, 'Total Score')}).`],
+  [/^(\d+)\s+soal\s+berhasil\s+(dimuat|diimpor|ditambahkan\s+ke\s+daftar)\s*\((.+)\)\.?$/i, (m) => {
+    let verb = 'loaded';
+    if (m[2].includes('diimpor')) verb = 'imported';
+    else if (m[2].includes('ditambahkan')) verb = 'added';
+    return `${m[1]} question(s) successfully ${verb} (${m[3].replace(/Total\s+Skor/i, 'Total Score')}).`;
+  }],
   [/^Total\s+skor\s+soal\s+wajib\s+tepat\s+100\s+pada:\s?([^\n]{1,160})$/i, (m) => `Question score weights must total 100 for: ${m[1].trim()}`],
   [/^Validasi\s+Import\s+Gagal\s*\((\d+)\s+Kesalahan\)$/i, (m) => `Import Validation Failed (${m[1]} Errors)`],
   [/^Impor\s+(\d+)\s+Soal\s*\((\d+)\s+Poin\)$/i, (m) => `Import ${m[1]} Questions (${m[2]} Points)`],
@@ -286,7 +299,7 @@ const PATTERN_RULES = [
   [/^Aktivitas\s+baru\s*·\s*(\d+)$/i, (m) => `New activities · ${m[1]}`],
   [/^Notifikasi\s+baru$/i, () => 'New notification'],
   [/^Aktivitas\s+baru$/i, () => 'New activity'],
-  [/^Antrean\s*#([A-Za-z0-9-]+)$/i, (m) => `Queue #${m[1]}`],
+  [/^Antrean\s*#([a-z0-9-]+)$/i, (m) => `Queue #${m[1]}`],
   [/^Sinkronisasi terakhir gagal: ([^\n]{1,200})$/i, (m) => `Last sync failed: ${m[1]}`],
   [/^DENSO\s+Learning\s+Management\s+System\s*·\s*Kode\s+Status\s+HTTP\s+(\d+)$/i, (m) => `DENSO Learning Management System · HTTP Status Code ${m[1]}`],
   [/^(\d{1,2})\s+(Mei|Agu|Okt|Des)\s+(\d{4})(.*)$/i, (m) => { const mon = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' }; return `${m[1]} ${mon[m[2].toLowerCase()] || m[2]} ${m[3]}${m[4]}`; }],
@@ -310,6 +323,32 @@ const PATTERN_RULES = [
   [/^Pilih\s+([^\n]{1,120})$/i, (m) => `Select ${m[1]}`],
 ];
 
+function translateForTargetPhrase(trimmed, raw) {
+  const lowerTrimmed = trimmed.toLowerCase();
+  let sepIdx = lowerTrimmed.indexOf(' untuk ');
+  let sepLen = 7;
+  if (sepIdx <= 0) {
+    sepIdx = lowerTrimmed.indexOf(' for ');
+    sepLen = 5;
+  }
+  if (sepIdx <= 0) return null;
+
+  let left = trimmed.slice(0, sepIdx).trim();
+  const right = trimmed.slice(sepIdx + sepLen).trim();
+  if (!left || !right || right.length > 120) return null;
+
+  let prefix = '';
+  const lm = left.match(/^(Aktifkan|Nonaktifkan|Disable|Enable)\s+/i);
+  if (lm) {
+    prefix = /^(?:nonaktif|disable)/i.test(lm[1]) ? 'Disable ' : 'Enable ';
+    left = left.slice(lm[0].length).trim();
+  }
+  const mappedLeft = lookupDict(left);
+  const mappedRight = lookupDict(right);
+  if (!prefix && !mappedLeft && !mappedRight) return null;
+  return raw.replace(trimmed, `${prefix}${mappedLeft || left} for ${mappedRight || right}`);
+}
+
 // Translates a raw UI string into English via dictionary lookup and dynamic pattern rules.
 export function translateRaw(raw) {
   if (!raw) return null;
@@ -319,38 +358,17 @@ export function translateRaw(raw) {
   const direct = lookupDict(trimmed);
   if (direct !== null) return raw.replace(trimmed, direct);
 
-  let m;
   for (const [regex, formatter] of PATTERN_RULES) {
-    m = trimmed.match(regex);
-    if (m) return raw.replace(trimmed, formatter(m));
+    const match = trimmed.match(regex);
+    if (match) return raw.replace(trimmed, formatter(match));
   }
 
-  if ((m = trimmed.match(/^(Buka|Unduh|Hapus)\s+([^\n]{1,160})$/i)) && !/^Hapus\s+(Akun|Course|Nilai|Quiz|Riwayat|Departemen|Jabatan|Penempatan|Sertifikat|Reviewer)/i.test(trimmed)) {
+  const actionMatch = trimmed.match(/^(Buka|Unduh|Hapus)\s+([^\n]{1,160})$/i);
+  if (actionMatch && !/^Hapus\s+(Akun|Course|Nilai|Quiz|Riwayat|Departemen|Jabatan|Penempatan|Sertifikat|Reviewer)/i.test(trimmed)) {
     const verb = { buka: 'Open', unduh: 'Download', hapus: 'Delete' };
-    return raw.replace(trimmed, `${verb[m[1].toLowerCase()]} ${m[2]}`);
+    return raw.replace(trimmed, `${verb[actionMatch[1].toLowerCase()]} ${actionMatch[2]}`);
   }
 
-  const lowerTrimmed = trimmed.toLowerCase();
-  const splitIdx = lowerTrimmed.indexOf(' untuk ') !== -1 ? lowerTrimmed.indexOf(' untuk ') : lowerTrimmed.indexOf(' for ');
-  if (splitIdx > 0) {
-    const sepLen = lowerTrimmed.slice(splitIdx).startsWith(' untuk ') ? 7 : 5;
-    let left = trimmed.slice(0, splitIdx).trim();
-    const right = trimmed.slice(splitIdx + sepLen).trim();
-    if (left && right && right.length <= 120) {
-      let prefix = '';
-      const lm = left.match(/^(Aktifkan|Nonaktifkan|Disable|Enable)\s+/i);
-      if (lm) {
-        prefix = /^(?:nonaktif|disable)/i.test(lm[1]) ? 'Disable ' : 'Enable ';
-        left = left.slice(lm[0].length).trim();
-      }
-      const mappedLeft = lookupDict(left);
-      const mappedRight = lookupDict(right);
-      if (prefix || mappedLeft || mappedRight) {
-        return raw.replace(trimmed, `${prefix}${mappedLeft || left} for ${mappedRight || right}`);
-      }
-    }
-  }
-
-  return null;
+  return translateForTargetPhrase(trimmed, raw);
 }
 

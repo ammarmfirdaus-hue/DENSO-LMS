@@ -97,7 +97,7 @@ export function browseScenario() {
   if (!token) { sleep(1); return; }
 
   const params = { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } };
-  const endpoint = BROWSE_ENDPOINTS[Math.floor(Math.random() * BROWSE_ENDPOINTS.length)];
+  const endpoint = BROWSE_ENDPOINTS[(__VU + __ITER) % BROWSE_ENDPOINTS.length];
   const api = http.get(`${BASE_URL}${endpoint}`, params);
   apiDuration.add(api.timings.duration);
   const ok = check(api, { 'browse status 200': (r) => r.status === 200 });

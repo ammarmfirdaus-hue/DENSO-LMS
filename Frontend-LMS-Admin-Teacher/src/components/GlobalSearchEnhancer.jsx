@@ -13,7 +13,7 @@ function extractNearbySuggestions(input) {
 
   for (const el of candidates) {
     if (el.closest('header, nav, [data-search-dropdown]')) continue;
-    const raw = (el.getAttribute('data-search-label') || el.textContent || '').replace(/\s+/g, ' ').trim();
+    const raw = (el.dataset.searchLabel || el.textContent || '').replace(/\s+/g, ' ').trim();
     if (!raw || raw.length < 2 || raw.length > 90) continue;
     const key = raw.toLowerCase();
     if (seen.has(key)) continue;
@@ -49,7 +49,7 @@ export default function GlobalSearchEnhancer() {
     }
 
     function isEligibleSearchInput(el) {
-      if (!el || el.tagName !== 'INPUT') return false;
+      if (el?.tagName !== 'INPUT') return false;
       if (el.dataset.hasSuggestions === 'true' || el.getAttribute('role') === 'combobox') return false;
       const type = (el.type || '').toLowerCase();
       const ph = (el.placeholder || '').toLowerCase();
@@ -77,7 +77,7 @@ export default function GlobalSearchEnhancer() {
       const rect = input.getBoundingClientRect();
       if (!activeDropdown) {
         activeDropdown = document.createElement('div');
-        activeDropdown.setAttribute('data-search-dropdown', 'true');
+        activeDropdown.dataset.searchDropdown = 'true';
         activeDropdown.setAttribute('role', 'listbox');
         activeDropdown.className =
           'fixed z-[90] max-h-64 overflow-y-auto rounded-xl border border-red-200 bg-white p-1.5 shadow-xl dark:border-[#3f3f3f] dark:bg-[#1a1a1a]';
@@ -156,7 +156,7 @@ export default function GlobalSearchEnhancer() {
     }
 
     function onMouseDown(e) {
-      if (activeInput && e.target !== activeInput && (!activeDropdown || !activeDropdown.contains(e.target))) {
+      if (activeInput && e.target !== activeInput && !activeDropdown?.contains(e.target)) {
         closeDropdown();
       }
     }

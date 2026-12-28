@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { ChevronDown, Loader2, Pencil, Trash2 } from 'lucide-react';
 import UserAvatar from '../UserAvatar';
 import { COUNTRY_CODES, INPUT_CLASS, LABEL_CLASS, formatRoleLabel } from './utils';
@@ -110,4 +111,24 @@ export default function ProfileIdentityTab({
     </div>
   );
 }
+
+ProfileIdentityTab.propTypes = {
+  user: PropTypes.object,
+  requiredMode: PropTypes.bool,
+  fullname: PropTypes.string,
+  avatarPath: PropTypes.string,
+  uploadingAvatar: PropTypes.bool,
+  onAvatarUpload: PropTypes.func,
+  onRemoveAvatar: PropTypes.func,
+  firstName: PropTypes.string,
+  setFirstName: PropTypes.func,
+  lastName: PropTypes.string,
+  setLastName: PropTypes.func,
+  email: PropTypes.string,
+  setEmail: PropTypes.func,
+  phoneCode: PropTypes.string,
+  setPhoneCode: PropTypes.func,
+  phoneLocal: PropTypes.string,
+  setPhoneLocal: PropTypes.func,
+};
 

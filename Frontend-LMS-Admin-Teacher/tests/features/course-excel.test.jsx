@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { downloadCourseTemplateXlsx, parseCourseWorkbook } from '../../src/features/courses/create-course/course-excel';
 import * as quizExcel from '../../src/features/quizzes/quiz-excel';
@@ -77,18 +77,14 @@ describe('course-excel template, workbook parser, and edge cases', () => {
         </MemoryRouter>
       );
 
-      await waitFor(() => expect(screen.getByText('Import Excel')).toBeTruthy());
+      expect(await screen.findByText('Import Excel')).toBeTruthy();
       const fileInput = document.querySelector('input[accept*=".xlsx"]');
       const xlsxFile = new File(['ZIP'], 'course.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      await act(async () => {
-        fireEvent.change(fileInput, { target: { files: [xlsxFile] } });
-      });
+      fireEvent.change(fileInput, { target: { files: [xlsxFile] } });
 
-      await waitFor(() => expect(screen.getByText(/Data siap dimuat/i)).toBeTruthy());
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Muat ke Form' }));
-      });
-      await waitFor(() => expect(screen.getByDisplayValue('CRS-XLS')).toBeTruthy());
+      expect(await screen.findByText(/Data siap dimuat/i)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Muat ke Form' }));
+      expect(await screen.findByDisplayValue('CRS-XLS')).toBeTruthy();
     } finally {
       spyRead.mockRestore();
     }

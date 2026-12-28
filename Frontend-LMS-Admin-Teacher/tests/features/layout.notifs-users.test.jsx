@@ -146,25 +146,64 @@ describe('AppLayout, Notifications, Users', () => {
     await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
   });
 
+async function submitReviewerCreationForm() {
+  const revForm = document.querySelector('form');
+  if (!revForm) return;
+  const fieldValues = [
+    ['npk', '200099'],
+    ['fullname', 'Budi Reviewer'],
+    ['email', 'budi.rev@denso-lms.co.id'],
+    ['password', 'PasswordKuat123!']
+  ];
+  for (const [name, value] of fieldValues) {
+    const inp = revForm.querySelector(`input[name="${name}"]`);
+    if (inp) fireEvent.change(inp, { target: { value } });
+  }
+  const sendCb = revForm.querySelector('input[name="sendEmail"]');
+  if (sendCb && !sendCb.checked) fireEvent.click(sendCb);
+  fireEvent.submit(revForm);
+  await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
+}
+
+async function exerciseEditUserFormValidation() {
+  const editForm = document.getElementById('edit-user-account-form');
+  const editSendCb = editForm.querySelector('input[name="sendEmail"]');
+  const editPw = editForm.querySelector('input[name="password"]');
+  if (editSendCb && !editSendCb.checked) fireEvent.click(editSendCb);
+  if (editPw) fireEvent.change(editPw, { target: { value: 'short' } });
+  fireEvent.submit(editForm);
+  await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
+
+  mockAlert.success.mockClear();
+  mockAlert.error.mockClear();
+  if (editPw) fireEvent.change(editPw, { target: { value: 'PasswordKuat123!' } });
+  const editNpk = editForm.querySelector('input[name="newNpk"]');
+  if (editNpk) fireEvent.change(editNpk, { target: { value: '400099' } });
+  fireEvent.submit(editForm);
+  await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
+  await waitFor(() => expect(document.getElementById('edit-user-account-form')).toBeFalsy());
+}
+
+async function exerciseReviewerTransferAndDeactivate() {
+  fireEvent.click(screen.getByRole('button', { name: /Nonaktifkan Dina Rahmawati/i }));
+  await tick();
+  fireEvent.click(screen.getByRole('button', { name: /Nonaktifkan Rini Reviewer/i }));
+  await tick();
+  const transferForm = document.querySelector('select[name="targetReviewerNpk"]')?.closest('form');
+  if (!transferForm) return;
+  fireEvent.submit(transferForm);
+  await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
+  const sel = transferForm.querySelector('select[name="targetReviewerNpk"]');
+  fireEvent.change(sel, { target: { value: '200002' } });
+  fireEvent.submit(transferForm);
+  await tick();
+}
+
   // covers Users create-reviewer, remove avatar, and edge cases.
   it('covers Users create-reviewer, remove avatar, and edge cases', async () => {
     renderWithUser(<UsersPage />, '/users?action=create-reviewer');
     await screen.findByText('Tambah Reviewer Baru');
-    const revForm = document.querySelector('form');
-    if (revForm) {
-      const npkIn = revForm.querySelector('input[name="npk"]');
-      const nameIn = revForm.querySelector('input[name="fullname"]');
-      const mailIn = revForm.querySelector('input[name="email"]');
-      const pwIn = revForm.querySelector('input[name="password"]');
-      const sendCb = revForm.querySelector('input[name="sendEmail"]');
-      if (npkIn) fireEvent.change(npkIn, { target: { value: '200099' } });
-      if (nameIn) fireEvent.change(nameIn, { target: { value: 'Budi Reviewer' } });
-      if (mailIn) fireEvent.change(mailIn, { target: { value: 'budi.rev@denso-lms.co.id' } });
-      if (pwIn) fireEvent.change(pwIn, { target: { value: 'PasswordKuat123!' } });
-      if (sendCb && !sendCb.checked) fireEvent.click(sendCb);
-      fireEvent.submit(revForm);
-      await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
-    }
+    await submitReviewerCreationForm();
 
     fireEvent.click(screen.getByRole('button', { name: /Edit Dina Rahmawati/i }));
     await tick();
@@ -174,53 +213,22 @@ describe('AppLayout, Notifications, Users', () => {
       await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
     }
 
-    const editForm = document.getElementById('edit-user-account-form');
-    const editSendCb = editForm.querySelector('input[name="sendEmail"]');
-    const editPw = editForm.querySelector('input[name="password"]');
-    if (editSendCb && !editSendCb.checked) fireEvent.click(editSendCb);
-    if (editPw) fireEvent.change(editPw, { target: { value: 'short' } });
-    fireEvent.submit(editForm);
-    await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
-
-    mockAlert.success.mockClear();
-    mockAlert.error.mockClear();
-    if (editPw) fireEvent.change(editPw, { target: { value: 'PasswordKuat123!' } });
-    const editNpk = editForm.querySelector('input[name="newNpk"]');
-    if (editNpk) fireEvent.change(editNpk, { target: { value: '400099' } });
-    fireEvent.submit(editForm);
-    await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
-    await waitFor(() => expect(document.getElementById('edit-user-account-form')).toBeFalsy());
+    await exerciseEditUserFormValidation();
 
     cleanup();
     renderWithUser(<UsersPage />);
-    const editBtn2 = await screen.findByRole('button', { name: /Edit Dina Rahmawati/i });
-    fireEvent.click(editBtn2);
+    fireEvent.click(await screen.findByRole('button', { name: /Edit Dina Rahmawati/i }));
     const editForm2 = await waitFor(() => {
       const f = document.getElementById('edit-user-account-form');
       if (!f) throw new Error('missing form2');
       return f;
     });
-    const roleSel = editForm2.querySelector('select[name="role"]');
-    fireEvent.change(roleSel, { target: { value: 'teacher' } });
+    fireEvent.change(editForm2.querySelector('select[name="role"]'), { target: { value: 'teacher' } });
     fireEvent.submit(editForm2);
     await waitFor(() => expect(mockAlert.confirm).toHaveBeenCalled());
     await waitFor(() => expect(document.getElementById('edit-user-account-form')).toBeFalsy());
 
-    fireEvent.click(screen.getByRole('button', { name: /Nonaktifkan Dina Rahmawati/i }));
-    await tick();
-
-    fireEvent.click(screen.getByRole('button', { name: /Nonaktifkan Rini Reviewer/i }));
-    await tick();
-    const transferForm = document.querySelector('select[name="targetReviewerNpk"]')?.closest('form');
-    if (transferForm) {
-      fireEvent.submit(transferForm);
-      await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
-      const sel = transferForm.querySelector('select[name="targetReviewerNpk"]');
-      fireEvent.change(sel, { target: { value: '200002' } });
-      fireEvent.submit(transferForm);
-      await tick();
-    }
-
+    await exerciseReviewerTransferAndDeactivate();
     fireEvent.click(screen.getByRole('button', { name: /Hapus Rini Reviewer/i }));
     await tick();
     const transferDelForm = document.querySelector('select[name="targetReviewerNpk"]')?.closest('form');

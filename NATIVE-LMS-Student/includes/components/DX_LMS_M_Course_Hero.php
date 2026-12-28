@@ -1,24 +1,17 @@
 <?php
 
-/**
- * Komponen Hero Card Bersama untuk Detail Course & Detail Riwayat.
- * Single source of truth agar tampilan selalu konsisten di kedua halaman.
- *
- * Variabel yang diharapkan:
- * - $heroCourse (array): data course (title, description, category, thumbnail, thumbnail_path)
- * - $heroIsCompleted (bool): true jika halaman Detail Riwayat / course 100% selesai
- * - $heroBadgeText (string): teks badge status hijau (opsional)
- * - $heroMetaItems (array<int, array{icon:string, html:string}>): daftar meta inline
- */
-
-$heroCourse = is_array($heroCourse ?? null) ? $heroCourse : [];
-$heroThumb = trim((string) ($heroCourse['thumbnail'] ?? ($heroCourse['thumbnail_path'] ?? '')));
-$heroCategory = (string) ($heroCourse['category'] ?? 'Wajib');
-$heroIsPilihan = strcasecmp(trim($heroCategory), 'Pilihan') === 0;
-$heroIsCompleted = !empty($heroIsCompleted);
-$heroBadgeText = (string) ($heroBadgeText ?? 'Selesai');
-$heroMetaItems = is_array($heroMetaItems ?? null) ? $heroMetaItems : [];
-?>
+// Renders the shared hero banner card for Detail Course and Detail Riwayat.
+function dlsRenderComponentDxLmsMCourseHero(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $heroCourse = is_array($heroCourse ?? null) ? $heroCourse : [];
+    $heroThumb = trim((string) ($heroCourse['thumbnail'] ?? ($heroCourse['thumbnail_path'] ?? '')));
+    $heroCategory = (string) ($heroCourse['category'] ?? 'Wajib');
+    $heroIsPilihan = strcasecmp(trim($heroCategory), 'Pilihan') === 0;
+    $heroIsCompleted = !empty($heroIsCompleted);
+    $heroBadgeText = (string) ($heroBadgeText ?? 'Selesai');
+    $heroMetaItems = is_array($heroMetaItems ?? null) ? $heroMetaItems : [];
+    ?>
 <section class="dls-course-hero relative overflow-hidden rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#173e67]">
     <?php if ($heroThumb !== '') : ?>
     <img src="<?= e($heroThumb) ?>"
@@ -30,7 +23,7 @@ $heroMetaItems = is_array($heroMetaItems ?? null) ? $heroMetaItems : [];
          fetchpriority="high"
          decoding="async"
          class="absolute inset-0 h-full w-full object-cover"
-         onerror="this.style.display='none';">
+         data-img-fallback="hide">
     <?php endif; ?>
     <div class="absolute inset-0 bg-linear-to-t from-black/85 via-black/65 to-black/45" aria-hidden="true"></div>
 
@@ -69,4 +62,7 @@ $heroMetaItems = is_array($heroMetaItems ?? null) ? $heroMetaItems : [];
         <?php endif; ?>
     </div>
 </section>
+    <?php
+}
+
 

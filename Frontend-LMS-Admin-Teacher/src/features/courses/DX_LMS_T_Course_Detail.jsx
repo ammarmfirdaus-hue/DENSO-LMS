@@ -84,25 +84,29 @@ export default function CourseDetailPage() {
     }
   }, [id]);
 
+  const applyDetailResponse = useCallback((response) => {
+    setDetail(response);
+    setEnrollmentScope(response.course?.enrollment_scope || 'all');
+    setTargetStudentNpks((response.targetStudents || []).map((s) => s.npk));
+    hydrateQuizzesRef.current?.(response);
+    void loadParticipants();
+    if (canSendToReviewer || hasPermission(user, 'courses.create')) {
+      api('/material-workflow/reviewers').then((r) => setReviewers(r.reviewers || [])).catch(() => {});
+    }
+    setCoverImgFailed(false);
+    setError('');
+  }, [canSendToReviewer, user, loadParticipants]);
+
   // Fetches full course detail, enrollment target, module quizzes, reviewer list, and participant progress.
   const load = useCallback(async () => {
     try {
       const response = await api(`/courses/${id}/detail`);
-      setDetail(response);
-      setEnrollmentScope(response.course?.enrollment_scope || 'all');
-      setTargetStudentNpks((response.targetStudents || []).map((s) => s.npk));
-      hydrateQuizzesRef.current?.(response);
-      void loadParticipants();
-      if (canSendToReviewer || hasPermission(user, 'courses.create')) {
-        api('/material-workflow/reviewers').then((r) => setReviewers(r.reviewers || [])).catch(() => {});
-      }
-      setCoverImgFailed(false);
-      setError('');
+      applyDetailResponse(response);
     } catch (e) {
       setError(e.message);
       void showAlert.error('Gagal Memuat Detail Course', e.message);
     }
-  }, [id, canSendToReviewer, user, loadParticipants]);
+  }, [id, applyDetailResponse]);
 
   const {
     postTest,
@@ -124,8 +128,20 @@ export default function CourseDetailPage() {
   }, [hydrateQuizzes]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    void (async () => {
+      try {
+        const response = await api(`/courses/${id}/detail`);
+        if (!active) return;
+        applyDetailResponse(response);
+      } catch (e) {
+        if (!active) return;
+        setError(e.message);
+        void showAlert.error('Gagal Memuat Detail Course', e.message);
+      }
+    })();
+    return () => { active = false; };
+  }, [id, applyDetailResponse]);
 
   useQueueRefresh(load, { includeItemSettled: true });
 
@@ -297,11 +313,11 @@ export default function CourseDetailPage() {
           },
           {
             value: 'post-test',
-            label: `Post Test (${hasExistingQuiz ? `${(postTest.questions || []).length} soal` : 'Belum diatur'})`
+            label: `Post Test (${hasExistingQuiz ? (postTest.questions || []).length + ' soal' : 'Belum diatur'})`
           },
           {
             value: 'enrollment',
-            label: `Target Peserta (${enrollmentScope === 'specific' ? `Specific (${targetStudentNpks.length})` : 'All Student'})`
+            label: `Target Peserta (${enrollmentScope === 'specific' ? 'Specific (' + targetStudentNpks.length + ')' : 'All Student'})`
           },
           {
             value: 'review',

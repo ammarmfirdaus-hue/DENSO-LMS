@@ -10,19 +10,19 @@
     function getActiveTab() {
         var urlParams = new URLSearchParams(window.location.search);
         var route = urlParams.get('route') || '/student';
-        if (route.indexOf('/courses/detail') !== -1) return 'course-detail';
-        if (route.indexOf('/courses/access') !== -1) return 'course-access';
-        if (route.indexOf('/courses') !== -1) return 'courses';
-        if (route.indexOf('/filters') !== -1) return 'filters';
-        if (route.indexOf('/nilai') !== -1) return 'nilai';
-        if (route.indexOf('/riwayat/detail') !== -1) return 'riwayat-detail';
-        if (route.indexOf('/riwayat') !== -1) return 'riwayat';
-        if (route.indexOf('/notifikasi') !== -1) return 'notifikasi';
-        if (route.indexOf('/forum') !== -1) return 'forum';
-        if (route.indexOf('/profil/detail') !== -1) return 'profil-detail';
-        if (route.indexOf('/profil/pengaturan') !== -1) return 'profil-pengaturan';
-        if (route.indexOf('/profil/bantuan') !== -1) return 'profil-bantuan';
-        if (route.indexOf('/profil') !== -1) return 'profil';
+        if (route.includes('/courses/detail')) return 'course-detail';
+        if (route.includes('/courses/access')) return 'course-access';
+        if (route.includes('/courses')) return 'courses';
+        if (route.includes('/filters')) return 'filters';
+        if (route.includes('/nilai')) return 'nilai';
+        if (route.includes('/riwayat/detail')) return 'riwayat-detail';
+        if (route.includes('/riwayat')) return 'riwayat';
+        if (route.includes('/notifikasi')) return 'notifikasi';
+        if (route.includes('/forum')) return 'forum';
+        if (route.includes('/profil/detail')) return 'profil-detail';
+        if (route.includes('/profil/pengaturan')) return 'profil-pengaturan';
+        if (route.includes('/profil/bantuan')) return 'profil-bantuan';
+        if (route.includes('/profil')) return 'profil';
         return 'beranda';
     }
 
@@ -42,8 +42,8 @@
             return isElementVisible(selectorOrEl) ? selectorOrEl : null;
         }
         var nodes = document.querySelectorAll(selectorOrEl);
-        for (var i = 0; i < nodes.length; i++) {
-            if (isElementVisible(nodes[i])) return nodes[i];
+        for (var node of nodes) {
+            if (isElementVisible(node)) return node;
         }
         return null;
     }
@@ -63,8 +63,7 @@
     function getAvailableSteps(activeTab) {
         var raw = STUDENT_GUIDES[activeTab] || STUDENT_GUIDES['beranda'] || [];
         var steps = [];
-        for (var i = 0; i < raw.length; i++) {
-            var s = raw[i];
+        for (var s of raw) {
             var el = s.element ? findVisibleElement(s.element) : null;
             if (!s.element || el) {
                 steps.push({
@@ -84,7 +83,7 @@
             secs.forEach(function(sec) {
                 if (!isElementVisible(sec)) return;
                 var h = sec.querySelector('h1, h2, h3');
-                var label = (h && h.textContent) ? h.textContent.trim() : ('Bagian ' + (steps.length + 1));
+                var label = h?.textContent ? h.textContent.trim() : ('Bagian ' + (steps.length + 1));
                 steps.push({
                     label: label,
                     element: sec,
@@ -122,7 +121,7 @@
         isDestroyingStudentTour = true;
 
         var finishDestroy = function() {
-            try { driverInstance.destroy(); } catch (e) {}
+            try { driverInstance.destroy(); } catch { /* Ignore destroy errors during teardown. */ }
             if (activeStudentDriver === driverInstance) activeStudentDriver = null;
             isDestroyingStudentTour = false;
         };
@@ -175,12 +174,12 @@
     }
 
     window.startStudentUserGuide = function(startIndex, includeBubble) {
-        if (typeof window.driver === 'undefined' || typeof window.driver.js === 'undefined') {
+        if (window.driver === undefined || window.driver.js === undefined) {
             console.warn('Driver.js belum siap atau gagal dimuat.');
             return;
         }
         if (activeStudentDriver) {
-            try { activeStudentDriver.destroy(); } catch (e) {}
+            try { activeStudentDriver.destroy(); } catch { /* Ignore stale instance cleanup errors. */ }
             activeStudentDriver = null;
         }
         isDestroyingStudentTour = false;
@@ -212,7 +211,7 @@
                 if (element && typeof element.scrollIntoView === 'function') {
                     try {
                         element.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-                    } catch (e) {}
+                    } catch { /* Ignore unsupported smooth scroll options. */ }
                 }
             },
             onDestroyStarted: function() {
@@ -225,6 +224,18 @@
         driverInstance.drive(idx);
     };
 
+    function buildGuideStepsHtml(steps) {
+        if (!steps.length) return '';
+        var listHtml = steps.map(function(s, i) {
+            var lbl = (s.label || s.popover?.title || ('Bagian ' + (i + 1))).replaceAll('<', '&lt;');
+            return '<button type="button" data-guide-step="' + i + '" style="display:flex;width:100%;align-items:center;justify-content:space-between;padding:7px 10px;margin-bottom:4px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;color:#0f172a;font-size:12px;font-weight:500;cursor:pointer;text-align:left;">' +
+                '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + lbl + '</span>' +
+                '<span style="margin-left:8px;color:#b91c1c;font-size:11px;font-weight:600;">Lihat &rarr;</span>' +
+                '</button>';
+        }).join('');
+        return '<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px;">Sorot Bagian Halaman (Interaktif)</div><div style="max-height:185px;overflow-y:auto;">' + listHtml + '</div>';
+    }
+
     // Wires the header guide button to a floating section-picker menu and keyboard dismissal.
     function initStudentFloatingBubble() {
         var existingHeaderBtn = document.getElementById('tour-student-guide-btn');
@@ -233,7 +244,7 @@
 
         var menu = document.createElement('div');
         menu.id = 'dls-student-guide-menu';
-        menu.setAttribute('data-dls-action-ignore', 'true');
+        menu.dataset.dlsActionIgnore = 'true';
         menu.style.cssText = [
             'display:none', 'position:fixed', 'z-index:10050',
             'width:min(330px, calc(100vw - 24px))', 'background:#ffffff',
@@ -265,17 +276,13 @@
             var done = function() {
                 isClosingMenu = false;
                 menu.style.display = 'none';
-                try { anim.cancel(); } catch (e) {}
+                try { anim.cancel(); } catch { /* Ignore Web Animations cancel errors. */ }
             };
             anim.onfinish = done;
             anim.oncancel = done;
         }
 
-        function openMenu() {
-            var activeTab = getActiveTab();
-            var meta = PAGE_META[activeTab] || { title: 'Portal Siswa', summary: 'Panduan bagian halaman aktif.' };
-            var steps = getAvailableSteps(activeTab);
-
+        function positionGuideMenu() {
             var rect = bubble.getBoundingClientRect();
             var isSmallScreen = window.innerWidth < 640;
             var openUp = rect.top > window.innerHeight / 2;
@@ -285,22 +292,22 @@
                 menu.style.width = 'auto';
                 menu.style.top = openUp ? 'auto' : Math.max(12, rect.bottom + 8) + 'px';
                 menu.style.bottom = openUp ? Math.max(84, window.innerHeight - rect.top + 10) + 'px' : 'auto';
-            } else {
-                var openLeft = rect.left > window.innerWidth / 2;
-                menu.style.width = 'min(330px, calc(100vw - 24px))';
-                menu.style.left = openLeft ? 'auto' : Math.max(12, rect.left) + 'px';
-                menu.style.right = openLeft ? Math.max(12, window.innerWidth - rect.right) + 'px' : 'auto';
-                menu.style.top = openUp ? 'auto' : Math.max(12, rect.bottom + 10) + 'px';
-                menu.style.bottom = openUp ? Math.max(12, window.innerHeight - rect.top + 10) + 'px' : 'auto';
+                return;
             }
+            var openLeft = rect.left > window.innerWidth / 2;
+            menu.style.width = 'min(330px, calc(100vw - 24px))';
+            menu.style.left = openLeft ? 'auto' : Math.max(12, rect.left) + 'px';
+            menu.style.right = openLeft ? Math.max(12, window.innerWidth - rect.right) + 'px' : 'auto';
+            menu.style.top = openUp ? 'auto' : Math.max(12, rect.bottom + 10) + 'px';
+            menu.style.bottom = openUp ? Math.max(12, window.innerHeight - rect.top + 10) + 'px' : 'auto';
+        }
 
-            var listHtml = steps.map(function(s, i) {
-                var lbl = (s.label || (s.popover && s.popover.title) || ('Bagian ' + (i + 1))).replace(/</g, '&lt;');
-                return '<button type="button" data-guide-step="' + i + '" style="display:flex;width:100%;align-items:center;justify-content:space-between;padding:7px 10px;margin-bottom:4px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;color:#0f172a;font-size:12px;font-weight:500;cursor:pointer;text-align:left;">' +
-                    '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + lbl + '</span>' +
-                    '<span style="margin-left:8px;color:#b91c1c;font-size:11px;font-weight:600;">Lihat &rarr;</span>' +
-                    '</button>';
-            }).join('');
+        function openMenu() {
+            var activeTab = getActiveTab();
+            var meta = PAGE_META[activeTab] || { title: 'Portal Siswa', summary: 'Panduan bagian halaman aktif.' };
+            var steps = getAvailableSteps(activeTab);
+
+            positionGuideMenu();
 
             menu.innerHTML =
                 '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">' +
@@ -308,7 +315,7 @@
                     '<button type="button" id="dls-guide-close" data-dls-action-ignore="true" aria-label="Tutup" style="border:none;background:transparent;font-size:14px;cursor:pointer;color:#64748b;padding:2px 6px;">&#10005;</button>' +
                 '</div>' +
                 '<p style="margin:6px 0 10px;font-size:12px;line-height:1.45;color:#475569;">' + meta.summary + '</p>' +
-                (steps.length ? '<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px;">Sorot Bagian Halaman (Interaktif)</div><div style="max-height:185px;overflow-y:auto;">' + listHtml + '</div>' : '') +
+                buildGuideStepsHtml(steps) +
                 '<button type="button" id="dls-guide-start-all" style="margin-top:8px;width:100%;padding:8px 12px;border:none;border-radius:8px;background:#dc2626;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">Mulai Tur Lengkap Halaman Ini</button>';
 
             menu.style.display = 'block';
@@ -326,7 +333,7 @@
 
             Array.prototype.forEach.call(menu.querySelectorAll('[data-guide-step]'), function(btn) {
                 btn.addEventListener('click', function() {
-                    var idx = Number.parseInt(btn.getAttribute('data-guide-step'), 10) || 0;
+                    var idx = Number.parseInt(btn.dataset.guideStep, 10) || 0;
                     closeMenu(true);
                     window.startStudentUserGuide(idx, false);
                 });

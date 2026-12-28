@@ -91,19 +91,16 @@ test('course-enrollments and student-sync execute SQL queries cleanly', async ()
   const cePath = require.resolve('../../src/services/course-enrollments');
   const syncPath = require.resolve('../../src/services/student-sync');
 
-  const queriesRun = [];
   const fakeConn = {
     async beginTransaction() {},
     async commit() {},
     async rollback() {},
     release() {},
     async query(q) {
-      queriesRun.push(q);
       if (String(q).includes('SHOW TABLES')) return [[{ Tables_in_db: 'plants' }]];
       return [[]];
     },
     async execute(q) {
-      queriesRun.push(q);
       if (String(q).includes('FROM student_accounts')) return [[{ student_id: 1 }]];
       if (String(q).includes('FROM courses')) return [[{ course_id: 10 }]];
       if (String(q).includes('FROM course_enrollments')) return [[]];

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { AlertCircle, Film, PlayCircle, Trash2 } from 'lucide-react';
 import { resolveDirectVideoUrl, resolveVideoEmbed } from './MaterialContentPreview';
 
@@ -9,6 +10,79 @@ function formatVideoDuration(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+function renderVideoPreviewPlayer({
+  sourceKey,
+  videoRef,
+  externalSrc,
+  hasFile,
+  embed,
+  playbackError,
+  displayName,
+  onMetaLoaded,
+  onPlaybackError,
+}) {
+  if (embed) {
+    return (
+      <div className="aspect-video max-h-[340px] w-full bg-black">
+        <iframe
+          src={embed.embedUrl}
+          title={`Pratinjau ${displayName}`}
+          className="size-full border-0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+        />
+      </div>
+    );
+  }
+  if (playbackError) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 p-6 text-center text-slate-300">
+        <AlertCircle className="size-7 text-amber-400" />
+        <p className="text-xs font-semibold text-white">Pratinjau video tidak dapat diputar di browser ini</p>
+        <p className="max-w-md text-[11px] text-slate-400">
+          Codec atau format video mungkin tidak didukung langsung oleh pemutar HTML5 (disarankan MP4 H.264 / WebM). File tetap dapat diunggah jika diinginkan.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <video
+      key={sourceKey}
+      ref={videoRef}
+      src={hasFile ? undefined : externalSrc}
+      controls
+      preload="metadata"
+      onLoadedMetadata={(e) => {
+        const v = e.currentTarget;
+        onMetaLoaded({
+          sourceKey,
+          duration: v.duration,
+          width: v.videoWidth,
+          height: v.videoHeight
+        });
+      }}
+      onError={() => onPlaybackError(sourceKey)}
+      className="aspect-video max-h-[340px] w-full bg-black object-contain"
+    >
+      <track kind="captions" label="Teks bahasa Indonesia" default />
+      Browser Anda tidak mendukung pemutar video HTML5.
+    </video>
+  );
+}
+
+function buildVideoSubParts(file, meta) {
+  const sizeLabel = file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : null;
+  const durationLabel = meta?.duration ? formatVideoDuration(meta.duration) : null;
+  const resolutionLabel = meta?.width && meta?.height ? `${meta.width}×${meta.height}` : null;
+  return [sizeLabel, durationLabel, resolutionLabel].filter(Boolean);
+}
+
+function resolveVideoDisplayName(file, existingFileName, embed) {
+  if (file?.name) return file.name;
+  if (existingFileName) return existingFileName;
+  return embed ? `${embed.provider} Embed` : 'Video';
+}
+
 // Inline video preview for local File selections (blob URL), existing uploads, or YouTube/Vimeo/MP4 links.
 export default function VideoPreviewBox({
   file = null,
@@ -17,36 +91,35 @@ export default function VideoPreviewBox({
   existingFileName = '',
   onClearFile = null
 }) {
-  const [objectUrl, setObjectUrl] = useState('');
-  const [meta, setMeta] = useState(null);
-  const [playbackError, setPlaybackError] = useState(false);
-
-  // Manage blob URL lifecycle for newly selected local files to avoid memory leaks.
-  useEffect(() => {
-    setMeta(null);
-    setPlaybackError(false);
-    if (!file) {
-      setObjectUrl('');
-      return undefined;
-    }
-    const created = URL.createObjectURL(file);
-    setObjectUrl(created);
-    return () => {
-      URL.revokeObjectURL(created);
-    };
-  }, [file]);
+  const videoRef = useRef(null);
+  const [metaState, setMetaState] = useState(null);
+  const [errorSourceKey, setErrorSourceKey] = useState('');
 
   const embed = !file && url ? resolveVideoEmbed(url) : null;
   const directUrl = !file && !embed && url ? resolveDirectVideoUrl(url) : null;
-  const playableSrc = objectUrl || directUrl || (!file && !url ? existingFileUrl : '');
+  const externalSrc = directUrl || (!file && !url ? existingFileUrl : '');
+  const sourceKey = file
+    ? `file:${file.name || ''}:${file.size || 0}:${file.lastModified || 0}`
+    : externalSrc;
+  const playbackError = Boolean(sourceKey) && errorSourceKey === sourceKey;
 
-  if (!playableSrc && !embed) return null;
+  // Bind blob object URL directly to the <video> element and revoke it on cleanup.
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!file || !el || playbackError) return undefined;
+    const created = URL.createObjectURL(file);
+    el.src = created;
+    return () => {
+      el.removeAttribute('src');
+      URL.revokeObjectURL(created);
+    };
+  }, [file, playbackError]);
 
-  const displayName = file?.name || existingFileName || (embed ? `${embed.provider} Embed` : 'Video');
-  const sizeLabel = file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : null;
-  const durationLabel = meta?.duration ? formatVideoDuration(meta.duration) : null;
-  const resolutionLabel = meta?.width && meta?.height ? `${meta.width}×${meta.height}` : null;
-  const subParts = [sizeLabel, durationLabel, resolutionLabel].filter(Boolean);
+  if (!file && !externalSrc && !embed) return null;
+
+  const meta = metaState?.sourceKey === sourceKey ? metaState : null;
+  const displayName = resolveVideoDisplayName(file, existingFileName, embed);
+  const subParts = buildVideoSubParts(file, meta);
 
   return (
     <div className="mt-3 overflow-hidden rounded-xl border border-outline/60 bg-slate-950 shadow-xs dark:border-[#3f3f3f]">
@@ -80,45 +153,29 @@ export default function VideoPreviewBox({
         )}
       </div>
 
-      {embed ? (
-        <div className="aspect-video max-h-[340px] w-full bg-black">
-          <iframe
-            src={embed.embedUrl}
-            title={`Pratinjau ${displayName}`}
-            className="size-full border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
-      ) : playbackError ? (
-        <div className="flex flex-col items-center justify-center gap-2 p-6 text-center text-slate-300">
-          <AlertCircle className="size-7 text-amber-400" />
-          <p className="text-xs font-semibold text-white">Pratinjau video tidak dapat diputar di browser ini</p>
-          <p className="max-w-md text-[11px] text-slate-400">
-            Codec atau format video mungkin tidak didukung langsung oleh pemutar HTML5 (disarankan MP4 H.264 / WebM). File tetap dapat diunggah jika diinginkan.
-          </p>
-        </div>
-      ) : (
-        <video
-          key={playableSrc}
-          src={playableSrc}
-          controls
-          preload="metadata"
-          onLoadedMetadata={(e) => {
-            const v = e.currentTarget;
-            setMeta({
-              duration: v.duration,
-              width: v.videoWidth,
-              height: v.videoHeight
-            });
-          }}
-          onError={() => setPlaybackError(true)}
-          className="aspect-video max-h-[340px] w-full bg-black object-contain"
-        >
-          Browser Anda tidak mendukung pemutar video HTML5.
-        </video>
-      )}
+      {renderVideoPreviewPlayer({
+        sourceKey,
+        videoRef,
+        externalSrc,
+        hasFile: Boolean(file),
+        embed,
+        playbackError,
+        displayName,
+        onMetaLoaded: setMetaState,
+        onPlaybackError: setErrorSourceKey,
+      })}
     </div>
   );
 }
+
+VideoPreviewBox.propTypes = {
+  file: PropTypes.shape({
+    name: PropTypes.string,
+    size: PropTypes.number,
+  }),
+  url: PropTypes.string,
+  existingFileUrl: PropTypes.string,
+  existingFileName: PropTypes.string,
+  onClearFile: PropTypes.func,
+};
 

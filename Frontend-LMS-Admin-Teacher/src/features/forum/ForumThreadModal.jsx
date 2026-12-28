@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { ImagePlus, MessagesSquare, Send, X } from 'lucide-react';
 import Modal from '../../components/Modal';
 import Button from '../../components/Button';
@@ -21,17 +22,15 @@ export default function ForumThreadModal({ isOpen, onClose, session, busy, onSub
     };
   }, [previewUrl]);
 
-  useEffect(() => {
-    if (!isOpen && previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-      setPreviewUrl('');
-    }
-  }, [isOpen, previewUrl]);
-
   const clearPreview = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl('');
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleClose = () => {
+    clearPreview();
+    onClose();
   };
 
   const handleSubmit = async (event) => {
@@ -48,7 +47,7 @@ export default function ForumThreadModal({ isOpen, onClose, session, busy, onSub
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
       maxWidth="lg"
       eyebrow={session ? `${session.course_code} · ${session.session_title}` : 'Forum Diskusi'}
       title="Tambah Topik Diskusi"
@@ -56,7 +55,7 @@ export default function ForumThreadModal({ isOpen, onClose, session, busy, onSub
       icon={<MessagesSquare className="size-4" />}
       footer={
         <div className="flex w-full items-center justify-end gap-2.5">
-          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+          <Button type="button" variant="outline" disabled={busy} onClick={handleClose}>
             Batal
           </Button>
           <Button
@@ -169,4 +168,16 @@ export default function ForumThreadModal({ isOpen, onClose, session, busy, onSub
     </Modal>
   );
 }
+
+ForumThreadModal.propTypes = {
+  isOpen: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+  session: PropTypes.shape({
+    course_code: PropTypes.string,
+    session_code: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    session_title: PropTypes.string,
+  }),
+  busy: PropTypes.bool,
+  onSubmit: PropTypes.func.isRequired,
+};
 

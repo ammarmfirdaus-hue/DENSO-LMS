@@ -39,10 +39,12 @@ async function restoreMysqlStudentsBatch(rows) {
   const conn = await sp.getConnection();
   try {
     await conn.beginTransaction();
-    for (const row of rows) {
+    async function restoreStudentRow(index) {
+      if (index >= rows.length) return;
+      const row = rows[index];
       const npk = String(row.npk || '').trim();
       if (!npk) throw new Error('Baris backup student tidak memiliki NPK.');
-      const colList = MYSQL_STUDENT_RESTORE_COLS.filter((c) => Object.prototype.hasOwnProperty.call(row, c) || c === 'npk');
+      const colList = MYSQL_STUDENT_RESTORE_COLS.filter((c) => Object.hasOwn(row, c) || c === 'npk');
       if (!colList.includes('npk')) colList.unshift('npk');
       const values = colList.map((col) => {
         if (col === 'npk') return npk;
@@ -57,8 +59,9 @@ async function restoreMysqlStudentsBatch(rows) {
         .map((c) => `\`${c}\`=VALUES(\`${c}\`)`)
         .join(',');
       const updateClause = updates ? `${updates}, ` : '';
+      const columnNames = colList.map((c) => `\`${c}\``).join(',');
       const [insRes] = await conn.execute(
-        `INSERT INTO student_accounts (${colList.map((c) => `\`${c}\``).join(',')}) VALUES (${placeholders})
+        `INSERT INTO student_accounts (${columnNames}) VALUES (${placeholders})
          ON DUPLICATE KEY UPDATE ${updateClause}student_id=LAST_INSERT_ID(student_id)`,
         values
       );
@@ -66,7 +69,9 @@ async function restoreMysqlStudentsBatch(rows) {
       if (restoredId > 0) {
         await reattachOrphanedStudentHistory(conn, restoredId, npk);
       }
+      await restoreStudentRow(index + 1);
     }
+    await restoreStudentRow(0);
     await conn.commit();
     resetLearnerStatsCache();
     return `${rows.length} akun student dipulihkan dan riwayat disambungkan.`;
@@ -86,7 +91,7 @@ async function restoreBatch(item) {
     return restoreMysqlStudentsBatch(item.rows);
   }
   const table = quoteBackupIdentifier(dataset.table);
-  const columns = [...new Set(item.rows.flatMap(row => Object.keys(row)))].filter(name => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
+  const columns = [...new Set(item.rows.flatMap(row => Object.keys(row)))].filter(name => /^[A-Za-z_]\w*$/.test(name));
   if (!columns.length || dataset.keys.some(key => !columns.includes(key))) throw new Error('Struktur backup tidak cocok dengan dataset.');
   const quotedColumns = columns.map(quoteBackupIdentifier).join(',');
   const transaction = new sql.Transaction(pool);
@@ -104,10 +109,12 @@ async function restoreBatch(item) {
       identityInsertEnabled = true;
     }
 
-    for (const row of item.rows) {
+    async function mergeNextRow(index) {
+      if (index >= item.rows.length) return;
+      const row = item.rows[index];
       const request = new sql.Request(transaction);
-      const values = columns.map((column, index) => {
-        const name = `v${index}`;
+      const values = columns.map((column, colIdx) => {
+        const name = `v${colIdx}`;
         const rawVal = row[column] === undefined ? null : row[column];
         const decodedVal = (column === 'password_hash' || column === 'token_hash') ? decryptBackupField(rawVal) : rawVal;
         request.input(name, decodedVal);
@@ -119,7 +126,9 @@ async function restoreBatch(item) {
         ON ${dataset.keys.map(key => `target.${quoteBackupIdentifier(key)}=source.${quoteBackupIdentifier(key)}`).join(' AND ')}
         ${updateClause}
         WHEN NOT MATCHED BY TARGET THEN INSERT (${quotedColumns}) VALUES (${insertValues});`);
+      await mergeNextRow(index + 1);
     }
+    await mergeNextRow(0);
 
     if (identityInsertEnabled) {
       await new sql.Request(transaction).query(`SET IDENTITY_INSERT dbo.${table} OFF;`);

@@ -14,7 +14,7 @@ final class ConfigTest extends TestCase
         require_once APP_ROOT . '/includes/Config.php';
 
         // Invalid schemes, userinfo, query/fragment fall back safely
-        $this->assertSame('http://127.0.0.1:3001/api/v1', resolveConfiguredApiUrl('ftp://bad.local/api'));
+        $this->assertSame('http://127.0.0.1:3001/api/v1', resolveConfiguredApiUrl('sftp://bad.local/api'));
         $this->assertSame('http://127.0.0.1:3001/api/v1', resolveConfiguredApiUrl('https://user:pass@evil.local/api'));
         $this->assertSame('http://127.0.0.1:3001/api/v1', resolveConfiguredApiUrl('https://evil.local/api?x=1#frag'));
 

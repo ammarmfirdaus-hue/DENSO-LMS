@@ -21,9 +21,33 @@ const {
   parseAndProcessMaterialUpload
 } = require('./helpers');
 
+const MANAGE_SESSIONS_PERM = 'courses.manage_sessions';
+
+function validateSessionMaterialPayload({ type, content, file }) {
+  if (type === 'text' && content.trim().length < 5) {
+    return { code: 'INVALID_CONTENT', message: 'Isi teks materi minimal 5 karakter.' };
+  }
+  if (type === 'link' && !/^https:\/\//i.test(content)) {
+    return { code: 'INVALID_URL', message: 'Masukkan URL HTTPS yang valid.' };
+  }
+  if (type === 'video' && !file && !isYouTubeUrl(content)) {
+    return { code: 'INVALID_VIDEO', message: 'Unggah video atau masukkan link YouTube HTTPS yang valid.' };
+  }
+  if (typeExtensions[type] && type !== 'video' && !file) {
+    return { code: 'FILE_REQUIRED', message: `Unggah file yang sesuai untuk konten bertipe ${type}.` };
+  }
+  return null;
+}
+
+function cleanupStaleMaterialFile(previousFilePath, nextFilePath, uploadedFile) {
+  if (!uploadedFile || !previousFilePath || previousFilePath === nextFilePath) return;
+  const oldPath = materialFileOnDisk(previousFilePath);
+  if (oldPath) fs.unlink(oldPath).catch(() => {});
+}
+
 // Registers CRUD and reorder routes for course sessions and course materials.
 function registerSessionMaterialRoutes(router) {
-  router.post('/:id/sessions', requirePermission('courses.manage_sessions'), async (req, res, next) => {
+  router.post('/:id/sessions', requirePermission(MANAGE_SESSIONS_PERM), async (req, res, next) => {
     const id = parseCourseRouteId(req.params.id);
     const input = z.object({
       title: z.string().trim().min(2).max(200),
@@ -61,10 +85,13 @@ function registerSessionMaterialRoutes(router) {
       const reviewReset = await resetCourseReviewForTeacherEdit(id.data, req.user, `Menambah sesi "${input.data.title}"`);
       await syncStudentNow().catch(() => {});
       res.status(201).json({ session: result.recordset[0], reviewReset });
-    } catch (error) { if (error.number === 547) error.status = 404; next(error); }
+    } catch (error) {
+      if (error.number === 547) error.status = 404;
+      next(error);
+    }
   });
 
-  router.put('/sessions/:sessionId', requirePermission('courses.manage_sessions'), async (req, res, next) => {
+  router.put('/sessions/:sessionId', requirePermission(MANAGE_SESSIONS_PERM), async (req, res, next) => {
     const sessionId = z.coerce.number().int().positive().safeParse(req.params.sessionId);
     const input = z.object({
       title: z.string().trim().min(2).max(200).optional(),
@@ -115,7 +142,7 @@ function registerSessionMaterialRoutes(router) {
     } catch (error) { next(error); }
   });
 
-  router.delete('/sessions/:sessionId', requirePermission('courses.manage_sessions'), async (req, res, next) => {
+  router.delete('/sessions/:sessionId', requirePermission(MANAGE_SESSIONS_PERM), async (req, res, next) => {
     const sessionId = z.coerce.number().int().positive().safeParse(req.params.sessionId);
     if (!sessionId.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID sesi tidak valid.' } });
     try {
@@ -130,20 +157,20 @@ function registerSessionMaterialRoutes(router) {
       await pool.request().input('sid', sql.BigInt, sessionId.data).query(`
         DELETE FROM dbo.course_materials WHERE session_id=@sid;
         DELETE FROM dbo.course_sessions WHERE session_id=@sid;`);
-      for (const m of matsRes.recordset) {
+      await Promise.all(matsRes.recordset.map((m) => {
         if (m.file_path) {
           const local = materialFileOnDisk(m.file_path);
-          if (local && fsSync.existsSync(local)) fs.unlink(local).catch(() => {});
+          if (local) fs.unlink(local).catch(() => {});
         }
-        await deleteStudentMaterial(m.material_id).catch(() => {});
-      }
+        return deleteStudentMaterial(m.material_id).catch(() => {});
+      }));
       const reviewReset = await resetCourseReviewForTeacherEdit(row.course_id, req.user, `Menghapus sesi "${row.title}"`);
       await syncStudentNow().catch(() => {});
       res.json({ deleted: true, reviewReset });
     } catch (error) { next(error); }
   });
 
-  router.post('/sessions/:sessionId/materials', requirePermission('courses.manage_sessions', 'materials.submit'), uploadLimiter, materialUpload.single('file'), async (req, res, next) => {
+  router.post('/sessions/:sessionId/materials', requirePermission(MANAGE_SESSIONS_PERM, 'materials.submit'), uploadLimiter, materialUpload.single('file'), async (req, res, next) => {
     const sessionId = z.coerce.number().int().positive().safeParse(req.params.sessionId);
     if (!sessionId.success) {
       cleanUploadedFile(req.file);
@@ -159,24 +186,11 @@ function registerSessionMaterialRoutes(router) {
     if (parsedUpload.error) return res.status(parsedUpload.status).json({ error: parsedUpload.error });
     const { title, type, content: rawContent, minReadMinutes } = parsedUpload.data;
     const content = type === 'text' ? sanitizeRichHtml(rawContent) : rawContent;
-    const input = { data: parsedUpload.data };
 
-    const contentIsUrl = /^https:\/\//i.test(content);
-    if (type === 'text' && content.trim().length < 5) {
+    const validationErr = validateSessionMaterialPayload({ type, content, file: req.file });
+    if (validationErr) {
       cleanUploadedFile(req.file);
-      return res.status(400).json({ error: { code: 'INVALID_CONTENT', message: 'Isi teks materi minimal 5 karakter.' } });
-    }
-    if (type === 'link' && !contentIsUrl) {
-      cleanUploadedFile(req.file);
-      return res.status(400).json({ error: { code: 'INVALID_URL', message: 'Masukkan URL HTTPS yang valid.' } });
-    }
-    if (type === 'video' && !req.file && !isYouTubeUrl(content)) {
-      cleanUploadedFile(req.file);
-      return res.status(400).json({ error: { code: 'INVALID_VIDEO', message: 'Unggah video atau masukkan link YouTube HTTPS yang valid.' } });
-    }
-    if (typeExtensions[type] && type !== 'video' && !req.file) {
-      cleanUploadedFile(req.file);
-      return res.status(400).json({ error: { code: 'FILE_REQUIRED', message: `Unggah file yang sesuai untuk konten bertipe ${type}.` } });
+      return res.status(400).json({ error: validationErr });
     }
 
     try {
@@ -194,7 +208,7 @@ function registerSessionMaterialRoutes(router) {
 
       const orderRes = await pool.request().input('sid', sql.BigInt, sessionId.data)
         .query('SELECT ISNULL(MAX(sort_order), 0) + 1 AS next_order FROM dbo.course_materials WHERE session_id=@sid');
-      const nextOrder = input.data.sortOrder ?? Number(orderRes.recordset[0]?.next_order || 1);
+      const nextOrder = parsedUpload.data.sortOrder ?? Number(orderRes.recordset[0]?.next_order || 1);
 
       const created = await pool.request()
         .input('sid', sql.BigInt, sessionId.data)
@@ -220,7 +234,7 @@ function registerSessionMaterialRoutes(router) {
     }
   });
 
-  router.put('/sessions/:sessionId/materials/reorder', requirePermission('courses.manage_sessions', 'materials.submit'), async (req, res, next) => {
+  router.put('/sessions/:sessionId/materials/reorder', requirePermission(MANAGE_SESSIONS_PERM, 'materials.submit'), async (req, res, next) => {
     const sessionId = z.coerce.number().int().positive().safeParse(req.params.sessionId);
     const input = z.object({ materialIds: z.array(z.coerce.number().int().positive()).min(1).max(500) }).safeParse(req.body);
     if (!sessionId.success || !input.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Daftar urutan materi tidak valid.' } });
@@ -237,10 +251,17 @@ function registerSessionMaterialRoutes(router) {
       const tx = new sql.Transaction(pool);
       await tx.begin();
       try {
-        for (const [idx, matId] of input.data.materialIds.entries()) {
-          await new sql.Request(tx).input('mid', sql.BigInt, matId).input('sid', sql.BigInt, sessionId.data).input('ord', sql.Int, idx + 1)
-            .query('UPDATE dbo.course_materials SET sort_order=@ord WHERE material_id=@mid AND session_id=@sid');
-        }
+        const reorderReq = new sql.Request(tx).input('sid', sql.BigInt, sessionId.data);
+        const valueTuples = input.data.materialIds.map((matId, idx) => {
+          reorderReq.input(`mid${idx}`, sql.BigInt, matId).input(`ord${idx}`, sql.Int, idx + 1);
+          return `(@mid${idx}, @ord${idx})`;
+        });
+        await reorderReq.query(
+          `UPDATE cm SET cm.sort_order = v.ord
+           FROM dbo.course_materials cm
+           JOIN (VALUES ${valueTuples.join(',')}) AS v(mid, ord)
+             ON cm.material_id = v.mid AND cm.session_id = @sid`
+        );
         await tx.commit();
       } catch (err) {
         if (tx._aborted !== true) await tx.rollback().catch(() => {});
@@ -254,7 +275,7 @@ function registerSessionMaterialRoutes(router) {
     } catch (error) { next(error); }
   });
 
-  router.put('/materials/:materialId', requirePermission('courses.manage_sessions', 'materials.submit'), uploadLimiter, materialUpload.single('file'), async (req, res, next) => {
+  router.put('/materials/:materialId', requirePermission(MANAGE_SESSIONS_PERM, 'materials.submit'), uploadLimiter, materialUpload.single('file'), async (req, res, next) => {
     const materialId = z.coerce.number().int().positive().safeParse(req.params.materialId);
     if (!materialId.success) {
       cleanUploadedFile(req.file);
@@ -284,8 +305,13 @@ function registerSessionMaterialRoutes(router) {
         cleanUploadedFile(req.file);
         return sendCoursePublishedLock(res, existing.review_status);
       }
-      const nextFilePath = req.file ? req.file.filename : (['text', 'link'].includes(type) ? null : existing.file_path);
-      const nextOrigName = req.file ? req.file.originalname : (['text', 'link'].includes(type) ? null : existing.original_file_name);
+      const keepExistingAttachment = !['text', 'link'].includes(type);
+      let nextFilePath = keepExistingAttachment ? existing.file_path : null;
+      let nextOrigName = keepExistingAttachment ? existing.original_file_name : null;
+      if (req.file) {
+        nextFilePath = req.file.filename;
+        nextOrigName = req.file.originalname;
+      }
 
       await pool.request().input('mid', sql.BigInt, materialId.data).input('title', sql.NVarChar(200), title)
         .input('type', sql.VarChar(20), type).input('content', sql.NVarChar(sql.MAX), content || null)
@@ -293,10 +319,7 @@ function registerSessionMaterialRoutes(router) {
         .input('minRead', sql.Int, minReadMinutes)
         .query(`UPDATE dbo.course_materials SET title=@title,material_type=@type,content=@content,file_path=@filePath,original_file_name=@origName,min_read_minutes=@minRead WHERE material_id=@mid`);
 
-      if (req.file && existing.file_path && existing.file_path !== nextFilePath) {
-        const oldPath = materialFileOnDisk(existing.file_path);
-        if (oldPath && fsSync.existsSync(oldPath)) fs.unlink(oldPath).catch(() => {});
-      }
+      cleanupStaleMaterialFile(existing.file_path, nextFilePath, req.file);
       const reviewReset = await resetCourseReviewForTeacherEdit(existing.course_id, req.user, `Mengubah materi "${title}"`);
       if ((existing.review_status || 'draft') === 'published') {
         await syncStudentNow().catch(() => {});
@@ -308,7 +331,7 @@ function registerSessionMaterialRoutes(router) {
     }
   });
 
-  router.delete('/materials/:materialId', requirePermission('courses.manage_sessions', 'materials.submit'), async (req, res, next) => {
+  router.delete('/materials/:materialId', requirePermission(MANAGE_SESSIONS_PERM, 'materials.submit'), async (req, res, next) => {
     const materialId = z.coerce.number().int().positive().safeParse(req.params.materialId);
     if (!materialId.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID materi tidak valid.' } });
     try {

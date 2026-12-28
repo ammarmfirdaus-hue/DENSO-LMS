@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { jest } from '@jest/globals';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ForumCourseHub from '../../src/features/forum/ForumCourseHub';
 import ForumCourseDetail from '../../src/features/forum/ForumCourseDetail';
@@ -49,7 +49,7 @@ test('ForumCourseHub filters by tab, category, and edge cases', async () => {
   fireEvent.click(screen.getByRole('tab', { name: /Sesi Ditutup/i }));
   fireEvent.change(screen.getByLabelText('Filter kategori kursus'), { target: { value: 'Wajib' } });
   fireEvent.change(screen.getByLabelText('Cari kode atau nama kursus'), { target: { value: 'LOTO' } });
-  await waitFor(() => expect(screen.getByText('Forum Aktif')).toBeTruthy());
+  expect(await screen.findByText('Forum Aktif')).toBeTruthy();
 });
 
 // Verifies forumCourseDetail filters & sorts threads and edge cases.

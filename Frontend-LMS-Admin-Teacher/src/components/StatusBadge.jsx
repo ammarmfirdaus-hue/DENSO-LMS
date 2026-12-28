@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import { Eye, GraduationCap, ShieldCheck, UserCog } from 'lucide-react';
 
 const ROLE_ICON_MAP = {
@@ -8,105 +9,116 @@ const ROLE_ICON_MAP = {
   student: { Icon: GraduationCap, title: 'Student' }
 };
 
+const GHOST_SLATE_CLS = 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600';
+const DRAFT_SKY_CLS = 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800/60';
+const AMBER_CLS = 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60';
+const BLUE_CLS = 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60';
+const PURPLE_CLS = 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-200 dark:border-purple-800/60';
+const EMERALD_CLS = 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60';
+const RED_SOFT_CLS = 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60';
+const RED_PRIMARY_CLS = 'bg-red-50 text-primary border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60';
+const SLATE_SOLID_CLS = 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600';
+const SLATE_MUTED_CLS = 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#b8b8b8] dark:border-[#3f3f3f]';
+
 export const STATUS_STYLE_MAP = {
   // Ghost Dashed Slate (Belum dibuat, Belum dimulai, Kosong, Belum ditugaskan)
-  not_created: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
-  belum_dibuat: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
-  belum_ada: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
-  not_started: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
-  belum_mulai: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
-  unassigned: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
-  empty: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
-  none: 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600',
+  not_created: GHOST_SLATE_CLS,
+  belum_dibuat: GHOST_SLATE_CLS,
+  belum_ada: GHOST_SLATE_CLS,
+  not_started: GHOST_SLATE_CLS,
+  belum_mulai: GHOST_SLATE_CLS,
+  unassigned: GHOST_SLATE_CLS,
+  empty: GHOST_SLATE_CLS,
+  none: GHOST_SLATE_CLS,
 
   // Sky / Indigo (Draft)
-  draft: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800/60',
-  draf: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800/60',
+  draft: DRAFT_SKY_CLS,
+  draf: DRAFT_SKY_CLS,
 
   // Amber / Yellow (Pending, Menunggu, Antrean, Retry, Warning, Pilihan, Terjadwal)
-  pending: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-  pending_admin: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-  waiting: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-  menunggu: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-  retry: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-  warning: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-  pilihan: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-  scheduled: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-  terjadwal: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-  under_review: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
-  award: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60',
+  pending: AMBER_CLS,
+  pending_admin: AMBER_CLS,
+  waiting: AMBER_CLS,
+  menunggu: AMBER_CLS,
+  retry: AMBER_CLS,
+  warning: AMBER_CLS,
+  pilihan: AMBER_CLS,
+  scheduled: AMBER_CLS,
+  terjadwal: AMBER_CLS,
+  under_review: AMBER_CLS,
+  award: AMBER_CLS,
 
   // Blue (In Review, In Progress, Running, Info, Teacher, Dokumen)
-  pending_review: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60',
-  in_review: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60',
-  in_progress: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60',
-  processing: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60',
-  running: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60',
-  berjalan: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60',
-  syncing: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60',
-  info: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60',
-  teacher: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60',
-  document: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60',
+  pending_review: BLUE_CLS,
+  in_review: BLUE_CLS,
+  in_progress: BLUE_CLS,
+  processing: BLUE_CLS,
+  running: BLUE_CLS,
+  berjalan: BLUE_CLS,
+  syncing: BLUE_CLS,
+  info: BLUE_CLS,
+  teacher: BLUE_CLS,
+  document: BLUE_CLS,
 
   // Purple / Lavender (Approved, Reviewer, Integrated)
-  approved: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-200 dark:border-purple-800/60',
-  reviewer: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-200 dark:border-purple-800/60',
-  integrated: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-200 dark:border-purple-800/60',
+  approved: PURPLE_CLS,
+  reviewer: PURPLE_CLS,
+  integrated: PURPLE_CLS,
 
   // Emerald Green (Active, Open, Published, Completed, Sent, Success, Visible, Lulus)
-  active: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  aktif: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  open: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  terbuka: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  published: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  terbit: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  completed: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  selesai: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  sent: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  terkirim: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  success: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  berhasil: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  visible: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  tampil: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  lulus: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
-  passed: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60',
+  active: EMERALD_CLS,
+  aktif: EMERALD_CLS,
+  open: EMERALD_CLS,
+  terbuka: EMERALD_CLS,
+  published: EMERALD_CLS,
+  terbit: EMERALD_CLS,
+  completed: EMERALD_CLS,
+  selesai: EMERALD_CLS,
+  sent: EMERALD_CLS,
+  terkirim: EMERALD_CLS,
+  success: EMERALD_CLS,
+  berhasil: EMERALD_CLS,
+  visible: EMERALD_CLS,
+  tampil: EMERALD_CLS,
+  lulus: EMERALD_CLS,
+  passed: EMERALD_CLS,
 
   // Soft Red (Rejected, Failed, Remedial, Locked, Important, Wajib, Admin, Certificate)
-  rejected: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  ditolak: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  failed: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  gagal: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  remedial: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  admin: 'bg-red-50 text-primary border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  wajib: 'bg-red-50 text-primary border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  important: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  penting: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  locked: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  terkunci: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  error: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  danger: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  revoked: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  suspended: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
-  certificate: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60',
+  rejected: RED_SOFT_CLS,
+  ditolak: RED_SOFT_CLS,
+  failed: RED_SOFT_CLS,
+  gagal: RED_SOFT_CLS,
+  remedial: RED_SOFT_CLS,
+  admin: RED_PRIMARY_CLS,
+  wajib: RED_PRIMARY_CLS,
+  important: RED_SOFT_CLS,
+  penting: RED_SOFT_CLS,
+  locked: RED_SOFT_CLS,
+  terkunci: RED_SOFT_CLS,
+  error: RED_SOFT_CLS,
+  danger: RED_SOFT_CLS,
+  revoked: RED_SOFT_CLS,
+  suspended: RED_SOFT_CLS,
+  certificate: RED_SOFT_CLS,
 
   // Solid Cool Slate (Inactive/Nonaktif, Closed, Stopped, Hidden, Dropped, Archived, Student)
-  inactive: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  nonaktif: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  non_aktif: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  disabled: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  off: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  closed: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  ditutup: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  stopped: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  dihentikan: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  hidden: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  disembunyikan: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  dropped: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  archived: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  diarsipkan: 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600',
-  student: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#b8b8b8] dark:border-[#3f3f3f]',
-  neutral: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#b8b8b8] dark:border-[#3f3f3f]',
-  default: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#b8b8b8] dark:border-[#3f3f3f]'
+  inactive: SLATE_SOLID_CLS,
+  nonaktif: SLATE_SOLID_CLS,
+  non_aktif: SLATE_SOLID_CLS,
+  disabled: SLATE_SOLID_CLS,
+  off: SLATE_SOLID_CLS,
+  closed: SLATE_SOLID_CLS,
+  ditutup: SLATE_SOLID_CLS,
+  stopped: SLATE_SOLID_CLS,
+  dihentikan: SLATE_SOLID_CLS,
+  hidden: SLATE_SOLID_CLS,
+  disembunyikan: SLATE_SOLID_CLS,
+  dropped: SLATE_SOLID_CLS,
+  archived: SLATE_SOLID_CLS,
+  diarsipkan: SLATE_SOLID_CLS,
+  student: SLATE_MUTED_CLS,
+  neutral: SLATE_MUTED_CLS,
+  default: SLATE_MUTED_CLS
 };
 
 export const LABEL_MAP = {
@@ -191,3 +203,10 @@ export default function StatusBadge({
     </span>
   );
 }
+
+StatusBadge.propTypes = {
+  status: PropTypes.string,
+  label: PropTypes.string,
+  showRoleLabel: PropTypes.bool,
+  className: PropTypes.string,
+};

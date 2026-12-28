@@ -7,6 +7,8 @@ declare(strict_types=1);
  */
 final class TestSqlShimPdo extends PDO
 {
+    private const ON_DUPLICATE_KEY_PATTERN = '/\bON\s+DUPLICATE\s+KEY\s+UPDATE\b/i';
+
     public function __construct()
     {
         parent::__construct('sqlite::memory:', null, null, [
@@ -45,7 +47,9 @@ final class TestSqlShimPdo extends PDO
     // Translates MySQL CREATE/INSERT/locking syntax variants into valid SQLite statements.
     private static function translateSql(string $sql): string
     {
-        $out = preg_replace('/\bENGINE\s*=\s*\w+(\s+DEFAULT\s+CHARSET\s*=\s*\w+)?(\s+COLLATE\s*=\s*\w+)?/i', '', $sql) ?? $sql;
+        $out = preg_replace('/\bENGINE\s*=\s*\w+/i', '', $sql) ?? $sql;
+        $out = preg_replace('/\bDEFAULT\s+CHARSET\s*=\s*\w+/i', '', $out) ?? $out;
+        $out = preg_replace('/\bCOLLATE\s*=\s*\w+/i', '', $out) ?? $out;
         $out = preg_replace('/\bON\s+UPDATE\s+CURRENT_TIMESTAMP\b/i', '', $out) ?? $out;
         $out = preg_replace('/\bINT(\(\d+\))?\s+NOT\s+NULL\s+AUTO_INCREMENT\s+PRIMARY\s+KEY\b/i', 'INTEGER PRIMARY KEY AUTOINCREMENT', $out) ?? $out;
         $out = preg_replace('/\bBIGINT\s+UNSIGNED\s+NOT\s+NULL\s+AUTO_INCREMENT\s+PRIMARY\s+KEY\b/i', 'INTEGER PRIMARY KEY AUTOINCREMENT', $out) ?? $out;
@@ -59,11 +63,11 @@ final class TestSqlShimPdo extends PDO
         $out = preg_replace('/\bTIMESTAMPDIFF\s*\(\s*(SECOND|MINUTE)\s*,/i', "TIMESTAMPDIFF('$1',", $out) ?? $out;
         $out = preg_replace('/VALUES\s*\((\w+)\)/i', 'excluded.$1', $out) ?? $out;
         if (str_contains(strtolower($out), 'material_progress')) {
-            $out = preg_replace('/\bON\s+DUPLICATE\s+KEY\s+UPDATE\b/i', 'ON CONFLICT(student_id, material_id) DO UPDATE SET', $out) ?? $out;
+            $out = preg_replace(self::ON_DUPLICATE_KEY_PATTERN, 'ON CONFLICT(student_id, material_id) DO UPDATE SET', $out) ?? $out;
         } elseif (str_contains(strtolower($out), 'course_enrollments')) {
-            $out = preg_replace('/\bON\s+DUPLICATE\s+KEY\s+UPDATE\b/i', 'ON CONFLICT(student_id, course_id) DO UPDATE SET', $out) ?? $out;
+            $out = preg_replace(self::ON_DUPLICATE_KEY_PATTERN, 'ON CONFLICT(student_id, course_id) DO UPDATE SET', $out) ?? $out;
         } else {
-            $out = preg_replace('/\bON\s+DUPLICATE\s+KEY\s+UPDATE\b/i', 'ON CONFLICT(student_id) DO UPDATE SET', $out) ?? $out;
+            $out = preg_replace(self::ON_DUPLICATE_KEY_PATTERN, 'ON CONFLICT(student_id) DO UPDATE SET', $out) ?? $out;
         }
         $out = str_ireplace('INSERT IGNORE INTO', 'INSERT OR IGNORE INTO', $out);
         return $out;
@@ -79,10 +83,27 @@ final class TestSqlShimPdo extends PDO
         return parent::prepare(self::translateSql($query), $options);
     }
 
+    // Executes semicolon-delimited SQL statements on the underlying SQLite connection.
+    private function executeDdlStatements(string $ddl): void
+    {
+        foreach (explode(";\n", $ddl) as $stmt) {
+            if (trim($stmt) !== '') {
+                parent::exec($stmt);
+            }
+        }
+    }
+
     // Creates SQLite tables matching all columns queried across Student Models, Includes, and Controllers.
     private function bootstrapSchema(): void
     {
-        $ddl = <<<'SQL'
+        $this->bootstrapIdentityAndCourseSchema();
+        $this->bootstrapProgressAndQuizSchema();
+        $this->bootstrapSecurityAndOrgSchema();
+    }
+
+    private function bootstrapIdentityAndCourseSchema(): void
+    {
+        $this->executeDdlStatements(<<<'SQL'
 CREATE TABLE student_accounts (
   student_id INTEGER PRIMARY KEY AUTOINCREMENT,
   npk TEXT NOT NULL UNIQUE,
@@ -147,6 +168,12 @@ CREATE TABLE course_materials (
   sort_order INTEGER NOT NULL DEFAULT 1,
   is_active INTEGER NOT NULL DEFAULT 1
 );
+SQL);
+    }
+
+    private function bootstrapProgressAndQuizSchema(): void
+    {
+        $this->executeDdlStatements(<<<'SQL'
 CREATE TABLE material_progress (
   progress_id INTEGER PRIMARY KEY AUTOINCREMENT,
   student_id INTEGER NOT NULL,
@@ -241,6 +268,12 @@ CREATE TABLE course_quiz_attempt_sessions (
   violation_count INTEGER NOT NULL DEFAULT 0,
   violation_logs TEXT NULL
 );
+SQL);
+    }
+
+    private function bootstrapSecurityAndOrgSchema(): void
+    {
+        $this->executeDdlStatements(<<<'SQL'
 CREATE TABLE activity_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL,
@@ -288,12 +321,7 @@ CREATE TABLE student_notification_preferences (
   notif_forum INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
-SQL;
-        foreach (explode(";\n", $ddl) as $stmt) {
-            if (trim($stmt) !== '') {
-                parent::exec($stmt);
-            }
-        }
+SQL);
     }
 
     // Seeds deterministic student, course, evaluation, and org-unit rows.

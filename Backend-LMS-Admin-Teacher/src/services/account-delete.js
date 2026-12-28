@@ -2,44 +2,48 @@ const { sql } = require('../config/database');
 const { deleteAccountAvatar } = require('./avatar');
 const { resetLearnerStatsCache } = require('./learner-stats');
 
+async function fetchDeletedStudentSnapshotRow(conn, cleanNpk, accountTypes) {
+  const typePlaceholders = accountTypes.map(() => '?').join(',');
+  const [foundRows] = await conn.execute(
+    `SELECT student_id, npk, fullname, department, position_name, avatar_path
+     FROM student_accounts WHERE npk=? AND account_type IN (${typePlaceholders}) LIMIT 1 FOR UPDATE`,
+    [cleanNpk, ...accountTypes]
+  );
+  if (!Array.isArray(foundRows)) return { outcome: null };
+  if (!foundRows.length) return { outcome: false };
+  if (!Number(foundRows[0]?.student_id) || !foundRows[0]?.npk) return { outcome: null };
+  return { student: foundRows[0] };
+}
+
+async function openStudentDeleteConnection(studentPool) {
+  if (!studentPool || typeof studentPool.getConnection !== 'function') return null;
+  try {
+    const conn = await studentPool.getConnection();
+    return (conn && typeof conn.beginTransaction === 'function') ? conn : null;
+  } catch {
+    return null;
+  }
+}
+
 // Cleans empty auto-enrollment scaffolding, snapshots student identity onto historical records,
 // and hard-deletes the student_accounts row inside a MySQL transaction while preserving MSSQL certificates & snapshots.
 async function preserveAndDeleteStudentAccount(npk, { studentPool, mssqlPool = null, accountTypes = ['student'] } = {}) {
   const cleanNpk = String(npk || '').trim();
-  if (!cleanNpk || !studentPool || typeof studentPool.getConnection !== 'function') return null;
+  if (!cleanNpk) return null;
+  const conn = await openStudentDeleteConnection(studentPool);
+  if (!conn) return null;
 
-  let conn;
-  try {
-    conn = await studentPool.getConnection();
-  } catch {
-    return null;
-  }
-  if (!conn || typeof conn.beginTransaction !== 'function') return null;
-
-  const typePlaceholders = accountTypes.map(() => '?').join(',');
   let student = null;
   let preservedCount = 0;
 
   try {
     await conn.beginTransaction();
-    const [foundRows] = await conn.execute(
-      `SELECT student_id, npk, fullname, department, position_name, avatar_path
-       FROM student_accounts WHERE npk=? AND account_type IN (${typePlaceholders}) LIMIT 1 FOR UPDATE`,
-      [cleanNpk, ...accountTypes]
-    );
-    if (!Array.isArray(foundRows)) {
+    const lookup = await fetchDeletedStudentSnapshotRow(conn, cleanNpk, accountTypes);
+    if (!lookup.student) {
       await conn.rollback().catch(() => {});
-      return null;
+      return lookup.outcome;
     }
-    if (!foundRows.length) {
-      await conn.rollback().catch(() => {});
-      return false;
-    }
-    if (!Number(foundRows[0]?.student_id) || !foundRows[0]?.npk) {
-      await conn.rollback().catch(() => {});
-      return null;
-    }
-    student = foundRows[0];
+    student = lookup.student;
     const studentId = student.student_id;
     const studentName = String(student.fullname || cleanNpk).slice(0, 150);
     const studentDept = student.department ? String(student.department).slice(0, 100) : null;
@@ -111,39 +115,41 @@ async function preserveAndDeleteStudentAccount(npk, { studentPool, mssqlPool = n
     if (typeof conn.release === 'function') conn.release();
   }
 
-  // 4. Mirror identity snapshot onto meaningful SQL Server progress rows, keep certificates/forum intact, clean targeting/push tokens.
-  if (mssqlPool && student) {
-    const studentName = String(student.fullname || cleanNpk).slice(0, 150);
-    const studentDept = student.department ? String(student.department).slice(0, 100) : null;
-    const studentPos = student.position_name ? String(student.position_name).slice(0, 100) : null;
-    try {
-      await mssqlPool.request()
-        .input('npk', sql.VarChar(50), cleanNpk)
-        .input('name', sql.NVarChar(150), studentName)
-        .input('dept', sql.NVarChar(100), studentDept)
-        .input('pos', sql.NVarChar(100), studentPos)
-        .query(`
-          IF COL_LENGTH(N'dbo.student_progress_snapshots', N'student_name') IS NOT NULL
-          BEGIN
-            UPDATE dbo.student_progress_snapshots
-            SET student_name = COALESCE(student_name, @name),
-                student_department = COALESCE(student_department, @dept),
-                student_position = COALESCE(student_position, @pos)
-            WHERE student_npk = @npk
-              AND (COALESCE(progress, 0) > 0 OR enrollment_status = 'completed' OR score IS NOT NULL OR quiz_score IS NOT NULL OR graded_at IS NOT NULL);
-          END;
-          DELETE FROM dbo.student_progress_snapshots
+async function snapshotStudentIntoMssql(mssqlPool, cleanNpk, student) {
+  if (!mssqlPool || !student) return;
+  const studentName = String(student.fullname || cleanNpk).slice(0, 150);
+  const studentDept = student.department ? String(student.department).slice(0, 100) : null;
+  const studentPos = student.position_name ? String(student.position_name).slice(0, 100) : null;
+  try {
+    await mssqlPool.request()
+      .input('npk', sql.VarChar(50), cleanNpk)
+      .input('name', sql.NVarChar(150), studentName)
+      .input('dept', sql.NVarChar(100), studentDept)
+      .input('pos', sql.NVarChar(100), studentPos)
+      .query(`
+        IF COL_LENGTH(N'dbo.student_progress_snapshots', N'student_name') IS NOT NULL
+        BEGIN
+          UPDATE dbo.student_progress_snapshots
+          SET student_name = COALESCE(student_name, @name),
+              student_department = COALESCE(student_department, @dept),
+              student_position = COALESCE(student_position, @pos)
           WHERE student_npk = @npk
-            AND COALESCE(progress, 0) = 0 AND enrollment_status = 'active'
-            AND score IS NULL AND quiz_score IS NULL AND graded_at IS NULL;
-          DELETE FROM dbo.course_target_students WHERE student_npk = @npk;
-          IF OBJECT_ID(N'dbo.push_subscriptions', N'U') IS NOT NULL
-            DELETE FROM dbo.push_subscriptions WHERE user_npk = @npk AND user_role = 'student';
-        `);
-    } catch (syncErr) {
-      console.warn('[account-delete] MSSQL snapshot cleanup warning:', syncErr.message);
-    }
+            AND (COALESCE(progress, 0) > 0 OR enrollment_status = 'completed' OR score IS NOT NULL OR quiz_score IS NOT NULL OR graded_at IS NOT NULL);
+        END;
+        DELETE FROM dbo.student_progress_snapshots
+        WHERE student_npk = @npk
+          AND COALESCE(progress, 0) = 0 AND enrollment_status = 'active'
+          AND score IS NULL AND quiz_score IS NULL AND graded_at IS NULL;
+        DELETE FROM dbo.course_target_students WHERE student_npk = @npk;
+        IF OBJECT_ID(N'dbo.push_subscriptions', N'U') IS NOT NULL
+          DELETE FROM dbo.push_subscriptions WHERE user_npk = @npk AND user_role = 'student';
+      `);
+  } catch (syncErr) {
+    console.warn('[account-delete] MSSQL snapshot cleanup warning:', syncErr.message);
   }
+}
+
+  await snapshotStudentIntoMssql(mssqlPool, cleanNpk, student);
 
   await deleteAccountAvatar({ npk: cleanNpk, isStudent: true }).catch(() => {});
   resetLearnerStatsCache();

@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { RotateCcw, Search, X } from 'lucide-react';
 import SearchableSelect from './SearchableSelect';
 
@@ -89,20 +90,20 @@ export default function ListFilterBar({
   const showResetBtn =
     Boolean(onReset) &&
     (Boolean(hasActiveFilters) || Boolean(search) || (options.length > 0 && filter != null && filter !== defaultFilterVal));
+  let gridColsClass = 'grid-cols-1';
+  if (options.length > 0 && showResetBtn) {
+    gridColsClass = 'sm:grid-cols-[minmax(0,1fr)_220px_auto]';
+  } else if (options.length > 0) {
+    gridColsClass = 'sm:grid-cols-[minmax(0,1fr)_220px]';
+  } else if (showResetBtn) {
+    gridColsClass = 'sm:grid-cols-[minmax(0,1fr)_auto]';
+  }
 
   return (
     <div
       role="search"
       aria-label="Pencarian dan filter daftar data"
-      className={`mb-4 grid gap-3 ${
-        options.length > 0 && showResetBtn
-          ? 'sm:grid-cols-[minmax(0,1fr)_220px_auto]'
-          : options.length > 0
-            ? 'sm:grid-cols-[minmax(0,1fr)_220px]'
-            : showResetBtn
-              ? 'sm:grid-cols-[minmax(0,1fr)_auto]'
-              : 'grid-cols-1'
-      }`}
+      className={`mb-4 grid gap-3 ${gridColsClass}`}
     >
       <div className="relative block" ref={wrapRef}>
         <label htmlFor={searchInputId} className="sr-only">
@@ -214,3 +215,16 @@ export default function ListFilterBar({
     </div>
   );
 }
+
+ListFilterBar.propTypes = {
+  search: PropTypes.string,
+  onSearch: PropTypes.func,
+  placeholder: PropTypes.string,
+  filter: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  onFilter: PropTypes.func,
+  options: PropTypes.array,
+  label: PropTypes.string,
+  suggestions: PropTypes.array,
+  hasActiveFilters: PropTypes.bool,
+  onReset: PropTypes.func,
+};

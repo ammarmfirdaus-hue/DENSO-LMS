@@ -43,43 +43,54 @@ async function checkStudentSessionActiveCached(claims) {
   return active;
 }
 
-// Validates the JWT from Bearer header, HttpOnly SSO cookie, or query token and populates req.user.
-// Prefers the dedicated student cookie for student-portal requests and checks DB session revocation for students.
-async function authenticate(req, res, next) {
+function extractAuthTokens(req) {
   const value = req.get('authorization') || '';
   const [scheme, token] = value.split(' ');
   const origin = `${req.get('origin') || ''} ${req.get('referer') || ''}`.toLowerCase();
   const isStudentPortal = origin.includes(':8082') || origin.includes('/?route=/') || origin.includes('/denso_student');
   const studentCookieToken = readCookie(req, `${env.SSO_COOKIE_NAME}_student`);
   const sharedCookieToken = readCookie(req, env.SSO_COOKIE_NAME);
-  const cookieToken = isStudentPortal
-    ? (studentCookieToken || sharedCookieToken)
-    : sharedCookieToken;
+  const cookieToken = isStudentPortal ? (studentCookieToken || sharedCookieToken) : sharedCookieToken;
   const queryToken = typeof req.query?.token === 'string' ? req.query.token : '';
-  const tokens = [scheme === 'Bearer' ? token : '', cookieToken, queryToken].filter(Boolean);
+  return [scheme === 'Bearer' ? token : '', cookieToken, queryToken].filter(Boolean);
+}
+
+async function verifyStudentClaims(claims) {
+  const hasModeMismatch = Boolean(claims.mode || claims.source_role)
+    && (claims.mode !== 'teacher_student' || claims.source_role !== 'teacher');
+  if (!Number.isSafeInteger(Number(claims.student_id)) || Number(claims.student_id) < 1 || hasModeMismatch) {
+    return { ok: false, status: 401, code: 'INVALID_STUDENT_SESSION', message: 'Sesi Student tidak valid. Silakan masuk kembali.' };
+  }
+  try {
+    const active = await checkStudentSessionActiveCached(claims);
+    if (!active) {
+      return { ok: false, status: 401, code: 'STUDENT_SESSION_REVOKED', message: 'Akun atau sesi Student sudah tidak aktif. Silakan masuk kembali.' };
+    }
+    return { ok: true };
+  } catch (error) {
+    console.error('Student SSO identity check failed:', error.code || 'STUDENT_DB_UNAVAILABLE');
+    return { ok: false, status: 503, code: 'STUDENT_IDENTITY_UNAVAILABLE', message: 'Identitas Student belum dapat diverifikasi. Coba kembali sebentar lagi.' };
+  }
+}
+
+// Validates the JWT from Bearer header, HttpOnly SSO cookie, or query token and populates req.user.
+// Prefers the dedicated student cookie for student-portal requests and checks DB session revocation for students.
+async function authenticate(req, res, next) {
+  const tokens = extractAuthTokens(req);
   if (!tokens.length) return res.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Silakan masuk kembali.' } });
   for (const candidate of tokens) {
+    let claims;
     try {
-      const claims = jwt.verify(candidate, env.JWT_SECRET, {
+      claims = jwt.verify(candidate, env.JWT_SECRET, {
         algorithms: ['HS256'], issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
       });
-      if (claims.role === 'student') {
-        if (!Number.isSafeInteger(Number(claims.student_id)) || Number(claims.student_id) < 1
-          || ((claims.mode || claims.source_role)
-            && (claims.mode !== 'teacher_student' || claims.source_role !== 'teacher'))) {
-          return res.status(401).json({ error: { code: 'INVALID_STUDENT_SESSION', message: 'Sesi Student tidak valid. Silakan masuk kembali.' } });
-        }
-        try {
-          const active = await checkStudentSessionActiveCached(claims);
-          if (!active) return res.status(401).json({ error: { code: 'STUDENT_SESSION_REVOKED', message: 'Akun atau sesi Student sudah tidak aktif. Silakan masuk kembali.' } });
-        } catch (error) {
-          console.error('Student SSO identity check failed:', error.code || 'STUDENT_DB_UNAVAILABLE');
-          return res.status(503).json({ error: { code: 'STUDENT_IDENTITY_UNAVAILABLE', message: 'Identitas Student belum dapat diverifikasi. Coba kembali sebentar lagi.' } });
-        }
-      }
-      req.user = claims;
-      return next();
-    } catch { /* Fall back to the SSO cookie after the short bearer token expires. */ }
+    } catch { continue; }
+    if (claims.role === 'student') {
+      const check = await verifyStudentClaims(claims);
+      if (!check.ok) return res.status(check.status).json({ error: { code: check.code, message: check.message } });
+    }
+    req.user = claims;
+    return next();
   }
   return res.status(401).json({ error: { code: 'INVALID_TOKEN', message: 'Sesi tidak valid atau telah berakhir.' } });
 }

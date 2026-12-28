@@ -6,24 +6,28 @@ const path = require('node:path');
 const PDFDocument = require('pdfkit');
 const sharp = require('sharp');
 
+const QA_DEPT = 'Quality Assurance';
+const ALL_DIVISIONS = 'Semua Divisi';
+const FONT_HELVETICA_BOLD = 'Helvetica-Bold';
+
 const staff = [
   { npk: '100001', name: 'Hendra Wijaya', email: 'hendra.wijaya@denso-lms.co.id', role: 'admin', department: 'IT & Digitalisasi', position: 'Administrator', phone: '08118001001', birthDate: '1988-04-12', birthPlace: 'Jakarta', plant: 'Sunter' },
   { npk: '100002', name: 'Dewi Lestari', email: 'dewi.lestari@denso-lms.co.id', role: 'admin', department: 'HRD & GA', position: 'Manager', phone: '08118001002', birthDate: '1986-09-18', birthPlace: 'Bandung', plant: 'Bekasi' },
   { npk: '200001', name: 'Rini Kusumawardani', email: 'rini.kusuma@denso-lms.co.id', role: 'reviewer', department: 'HRD & GA', position: 'HRD Staff', phone: '08118002001', birthDate: '1991-08-23', birthPlace: 'Bekasi', plant: 'Bekasi' },
-  { npk: '200002', name: 'Agung Santoso', email: 'agung.santoso@denso-lms.co.id', role: 'reviewer', department: 'Quality Assurance', position: 'QA Staff', phone: '08118002002', birthDate: '1987-02-14', birthPlace: 'Surabaya', plant: 'Fajar' },
+  { npk: '200002', name: 'Agung Santoso', email: 'agung.santoso@denso-lms.co.id', role: 'reviewer', department: QA_DEPT, position: 'QA Staff', phone: '08118002002', birthDate: '1987-02-14', birthPlace: 'Surabaya', plant: 'Fajar' },
   { npk: '300001', name: 'Raka Pratama', email: 'raka.pratama@denso-lms.co.id', role: 'teacher', department: 'HSE & Safety', position: 'Safety Officer', phone: '08118003001', birthDate: '1989-11-05', birthPlace: 'Bandung', plant: 'Fajar' },
-  { npk: '300002', name: 'Maya Anggraini', email: 'maya.anggraini@denso-lms.co.id', role: 'teacher', department: 'Quality Assurance', position: 'Supervisor', phone: '08118003002', birthDate: '1990-05-21', birthPlace: 'Jakarta', plant: 'Bekasi' },
+  { npk: '300002', name: 'Maya Anggraini', email: 'maya.anggraini@denso-lms.co.id', role: 'teacher', department: QA_DEPT, position: 'Supervisor', phone: '08118003002', birthDate: '1990-05-21', birthPlace: 'Jakarta', plant: 'Bekasi' },
   { npk: '300003', name: 'Fajar Nugroho', email: 'fajar.nugroho@denso-lms.co.id', role: 'teacher', department: 'Engineering', position: 'Process Engineer', phone: '08118003003', birthDate: '1988-12-09', birthPlace: 'Semarang', plant: 'Sunter' }
 ];
 
 const students = [
   { npk: '400001', name: 'Dina Rahmawati', department: 'Produksi', position: 'Operator' },
-  { npk: '400002', name: 'Bima Prasetyo', department: 'Quality Assurance', position: 'QC Inspector' },
+  { npk: '400002', name: 'Bima Prasetyo', department: QA_DEPT, position: 'QC Inspector' },
   { npk: '400003', name: 'Sari Wulandari', department: 'Engineering', position: 'Process Engineer' },
   { npk: '400004', name: 'Rizky Ramadhan', department: 'Produksi', position: 'Operator' },
   { npk: '400005', name: 'Nadia Putri', department: 'PPIC & Warehouse', position: 'Warehouse Staff' },
   { npk: '400006', name: 'Ilham Saputra', department: 'Engineering', position: 'Process Engineer' },
-  { npk: '400007', name: 'Putri Maharani', department: 'Quality Assurance', position: 'QA Staff' },
+  { npk: '400007', name: 'Putri Maharani', department: QA_DEPT, position: 'QA Staff' },
   { npk: '400008', name: 'Arif Hidayat', department: 'Produksi', position: 'Line Leader' },
   { npk: '400009', name: 'Lina Marlina', department: 'PPIC & Warehouse', position: 'Warehouse Staff' },
   { npk: '400010', name: 'Yoga Mahendra', department: 'Maintenance', position: 'Mechanical Technician' },
@@ -40,7 +44,7 @@ const courseSpecs = [
     code: 'DX-K3-001',
     title: 'Keselamatan Kerja Manufaktur & LOTO (OSHA 1910.147)',
     category: 'Wajib',
-    targetDivision: 'Semua Divisi',
+    targetDivision: ALL_DIVISIONS,
     scope: 'all',
     reviewStatus: 'published',
     reviewerNpk: '200001',
@@ -56,7 +60,7 @@ const courseSpecs = [
     code: 'DX-QA-002',
     title: 'Pengendalian Kualitas & Implementasi 5S Area Kerja',
     category: 'Wajib',
-    targetDivision: 'Semua Divisi',
+    targetDivision: ALL_DIVISIONS,
     scope: 'all',
     reviewStatus: 'published',
     reviewerNpk: '200002',
@@ -105,7 +109,7 @@ const courseSpecs = [
     code: 'DX-MNT-005',
     title: 'Autonomous Maintenance & TPM (Jishu Hozen)',
     category: 'Wajib',
-    targetDivision: 'Semua Divisi',
+    targetDivision: ALL_DIVISIONS,
     scope: 'all',
     reviewStatus: 'published',
     reviewerNpk: '200001',
@@ -121,7 +125,7 @@ const courseSpecs = [
     code: 'DX-FMEA-006',
     title: 'Process FMEA (AIAG-VDA) & Mitigasi Risiko',
     category: 'Pilihan',
-    targetDivision: 'Quality Assurance',
+    targetDivision: QA_DEPT,
     scope: 'specific',
     targetStudents: ['400002', '400003', '400007', '400013'],
     reviewStatus: 'published',
@@ -138,7 +142,7 @@ const courseSpecs = [
     code: 'DX-POKA-007',
     title: 'Poka-Yoke (Error Proofing) di Lini Perakitan',
     category: 'Wajib',
-    targetDivision: 'Semua Divisi',
+    targetDivision: ALL_DIVISIONS,
     scope: 'all',
     reviewStatus: 'published',
     reviewerNpk: '200001',
@@ -154,7 +158,7 @@ const courseSpecs = [
     code: 'DX-SPC-008',
     title: 'Statistical Process Control (SPC) & Cp/Cpk',
     category: 'Pilihan',
-    targetDivision: 'Quality Assurance',
+    targetDivision: QA_DEPT,
     scope: 'specific',
     targetStudents: ['400002', '400003', '400007', '400014'],
     reviewStatus: 'published',
@@ -187,7 +191,7 @@ const courseSpecs = [
     code: 'DX-ISO9-010',
     title: 'Sistem Manajemen Mutu ISO 9001:2015 & IATF 16949',
     category: 'Wajib',
-    targetDivision: 'Semua Divisi',
+    targetDivision: ALL_DIVISIONS,
     scope: 'all',
     reviewStatus: 'published',
     reviewerNpk: '200002',
@@ -261,31 +265,31 @@ function generateMultiPagePdf(filePath, course, docTitle, moduleIndex) {
     doc.pipe(stream);
 
     doc.rect(0, 0, doc.page.width, 95).fill('#c8102e');
-    doc.fillColor('#ffffff').fontSize(10).font('Helvetica-Bold').text('PT DENSO MANUFACTURING INDONESIA  |  LEARNING MANAGEMENT SYSTEM', 50, 28);
+    doc.fillColor('#ffffff').fontSize(10).font(FONT_HELVETICA_BOLD).text('PT DENSO MANUFACTURING INDONESIA  |  LEARNING MANAGEMENT SYSTEM', 50, 28);
     doc.fontSize(17).text(docTitle, 50, 48, { width: doc.page.width - 100 });
 
-    doc.fillColor('#1e293b').fontSize(11).font('Helvetica-Bold').text(`Kode Course: ${course.code}`, 50, 120);
+    doc.fillColor('#1e293b').fontSize(11).font(FONT_HELVETICA_BOLD).text(`Kode Course: ${course.code}`, 50, 120);
     doc.font('Helvetica').fontSize(10).fillColor('#475569').text(`Kategori: ${course.category}  |  Divisi: ${course.targetDivision}  |  Modul ${moduleIndex}`, 50, 138);
     doc.moveTo(50, 160).lineTo(doc.page.width - 50, 160).strokeColor('#cbd5e1').stroke();
 
-    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(13).text('1. Latar Belakang & Ruang Lingkup', 50, 178);
+    doc.fillColor('#0f172a').font(FONT_HELVETICA_BOLD).fontSize(13).text('1. Latar Belakang & Ruang Lingkup', 50, 178);
     doc.font('Helvetica').fontSize(10.5).fillColor('#334155').text(course.summary, 50, 200, { align: 'justify', lineGap: 4 });
 
-    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(13).text('2. Tujuan Kompetensi Peserta', 50, 275);
+    doc.fillColor('#0f172a').font(FONT_HELVETICA_BOLD).fontSize(13).text('2. Tujuan Kompetensi Peserta', 50, 275);
     let y = 298;
     course.objectives.forEach((obj, idx) => {
-      doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#c8102e').text(`${idx + 1}.`, 50, y);
+      doc.font(FONT_HELVETICA_BOLD).fontSize(10.5).fillColor('#c8102e').text(`${idx + 1}.`, 50, y);
       doc.font('Helvetica').fillColor('#334155').text(obj, 70, y, { width: doc.page.width - 120, lineGap: 3 });
       y += 28;
     });
 
     doc.addPage();
     doc.rect(0, 0, doc.page.width, 60).fill('#25292e');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(13).text(`${course.code} - Checklist Verifikasi Lapangan`, 50, 22);
+    doc.fillColor('#ffffff').font(FONT_HELVETICA_BOLD).fontSize(13).text(`${course.code} - Checklist Verifikasi Lapangan`, 50, 22);
     let cy = 90;
     course.checklist.forEach((step, idx) => {
       doc.roundedRect(50, cy, doc.page.width - 100, 48, 6).fillAndStroke('#f8fafc', '#cbd5e1');
-      doc.fillColor('#c8102e').font('Helvetica-Bold').fontSize(11).text(`Langkah ${idx + 1}`, 64, cy + 10);
+      doc.fillColor('#c8102e').font(FONT_HELVETICA_BOLD).fontSize(11).text(`Langkah ${idx + 1}`, 64, cy + 10);
       doc.fillColor('#1e293b').font('Helvetica').fontSize(10.5).text(step, 64, cy + 26, { width: doc.page.width - 140 });
       cy += 60;
     });

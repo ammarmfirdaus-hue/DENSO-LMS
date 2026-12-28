@@ -83,6 +83,9 @@ describe('ErrorPage, HelpCenterPage, ListFilterBar & GlobalSearchEnhancer', () =
         <GlobalSearchEnhancer />
         <input id="tblSearch" type="search" placeholder="Cari kursus..." defaultValue="" />
         <table>
+          <thead>
+            <tr><th>Kursus</th><th>Kategori</th></tr>
+          </thead>
           <tbody>
             <tr><td>Keselamatan LOTO</td><td>Wajib</td></tr>
             <tr><td>Produktivitas 5S</td><td>Opsional</td></tr>

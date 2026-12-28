@@ -5,6 +5,8 @@
     var EXCLUDED_SRC_RE = /(denso-vector-logo|dls-admin-teacher-|dls-student-pwa-|brand-placeholder)/i;
     var MIN_ZOOM = 0.5;
     var MAX_ZOOM = 3;
+    var DEFAULT_PREVIEW_TITLE = 'Pratinjau Gambar';
+    var ATTR_ACTION_IGNORE = 'data-dls-action-ignore';
 
     var state = {
         items: [],
@@ -31,12 +33,12 @@
     }
 
     function isPreviewableImage(img) {
-        if (!img || img.tagName !== 'IMG') return false;
+        if (img?.tagName !== 'IMG') return false;
         if (!img.complete || img.naturalWidth === 0) return false;
         if (img.closest('[data-dls-image-preview-modal], [data-no-preview="true"], .dls-pwa-banner, .dls-mobile-brand, .dls-chat-widget, footer, .driver-popover')) {
             return false;
         }
-        if (img.closest('header, aside, nav') && !img.closest('[role="dialog"], .dls-rt-card, .dls-ep-modal')) {
+        if (img.closest('header, aside, nav') && !img.closest('dialog, [role="dialog"], .dls-rt-card, .dls-ep-modal')) {
             return false;
         }
         var rawSrc = img.currentSrc || img.getAttribute('src') || '';
@@ -50,25 +52,24 @@
 
     function resolveLabel(img) {
         return String(
-            img.getAttribute('data-preview-title') ||
+            img.dataset.previewTitle ||
             img.getAttribute('alt') ||
             img.getAttribute('title') ||
-            'Pratinjau Gambar'
+            DEFAULT_PREVIEW_TITLE
         ).trim();
     }
 
     // Collects unique previewable sibling images inside the same modal/main scope for next/prev navigation.
     function collectGallery(clickedImg) {
         var scope =
-            clickedImg.closest('[role="dialog"], .dls-rt-card, .dls-ep-modal') ||
+            clickedImg.closest('dialog, [role="dialog"], .dls-rt-card, .dls-ep-modal') ||
             clickedImg.closest('main') ||
             document.body;
         var all = scope.querySelectorAll('img');
         var items = [];
         var seen = Object.create(null);
 
-        for (var i = 0; i < all.length; i += 1) {
-            var el = all[i];
+        for (var el of all) {
             if (!isPreviewableImage(el)) continue;
             var src = el.currentSrc || el.getAttribute('src') || '';
             if (!src || seen[src]) continue;
@@ -107,6 +108,7 @@
         style.id = 'dlsImgPreviewStyles';
         style.textContent =
             'main img:not([data-no-preview="true"]):not(.dls-pwa-icon):not([alt^="Logo"]),' +
+            'dialog:not([data-dls-image-preview-modal="true"]) img:not([data-no-preview="true"]):not(.dls-pwa-icon):not([alt^="Logo"]),' +
             '[role="dialog"]:not([data-dls-image-preview-modal="true"]) img:not([data-no-preview="true"]):not(.dls-pwa-icon):not([alt^="Logo"]),' +
             '.dls-rt-card img:not([data-no-preview="true"]):not([alt^="Logo"]),' +
             '.dls-ep-modal img:not([data-no-preview="true"]):not([alt^="Logo"]) { cursor: zoom-in; }' +
@@ -168,7 +170,7 @@
     function createIconBtn(iconName, label, extraClass) {
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.setAttribute('data-dls-action-ignore', 'true');
+        btn.setAttribute(ATTR_ACTION_IGNORE, 'true');
         btn.setAttribute('aria-label', label);
         btn.title = label;
         btn.className = 'dls-ip-btn' + (extraClass ? ' ' + extraClass : '');
@@ -181,7 +183,7 @@
         var current = state.items[state.index] || state.items[0];
         if (!current) return;
 
-        state.titleEl.textContent = current.alt || 'Pratinjau Gambar';
+        state.titleEl.textContent = current.alt || DEFAULT_PREVIEW_TITLE;
         var w = state.width || current.width || 0;
         var h = state.height || current.height || 0;
         var parts = [];
@@ -196,7 +198,7 @@
             state.height = current.height || 0;
             state.imgEl.src = current.src;
         }
-        state.imgEl.alt = current.alt || 'Pratinjau Gambar';
+        state.imgEl.alt = current.alt || DEFAULT_PREVIEW_TITLE;
         state.imgEl.style.transform = 'scale(' + state.zoom + ') rotate(' + state.rotation + 'deg)';
         state.imgEl.style.cursor = state.zoom > 1 ? 'zoom-out' : 'zoom-in';
 
@@ -236,7 +238,7 @@
     // Downloads the active image as a blob (with new-tab fallback for cross-origin restrictions).
     function handleDownload() {
         var current = state.items[state.index];
-        if (!current || !current.src) return;
+        if (!current?.src) return;
         fetch(current.src, { credentials: 'include' })
             .then(function (res) {
                 if (!res.ok) throw new Error('download');
@@ -289,6 +291,8 @@
             e.preventDefault();
             state.rotation = (state.rotation + 90) % 360;
             renderState();
+        } else {
+            // Ignore unrelated keyboard shortcuts while preview modal is open.
         }
     }
 
@@ -299,10 +303,10 @@
 
         var backdrop = document.createElement('div');
         backdrop.id = 'dlsImgPreviewBackdrop';
-        backdrop.setAttribute('data-dls-image-preview-modal', 'true');
+        backdrop.dataset.dlsImagePreviewModal = 'true';
         backdrop.setAttribute('role', 'dialog');
         backdrop.setAttribute('aria-modal', 'true');
-        backdrop.setAttribute('aria-label', 'Pratinjau Gambar');
+        backdrop.setAttribute('aria-label', DEFAULT_PREVIEW_TITLE);
 
         var bar = document.createElement('div');
         bar.className = 'dls-ip-bar';
@@ -325,12 +329,12 @@
 
         var actions = document.createElement('div');
         actions.className = 'dls-ip-actions';
-        actions.setAttribute('data-dls-action-ignore', 'true');
+        actions.setAttribute(ATTR_ACTION_IGNORE, 'true');
 
         var zoomOutBtn = createIconBtn('zoom_out', 'Perkecil (-)');
         var zoomBtn = document.createElement('button');
         zoomBtn.type = 'button';
-        zoomBtn.setAttribute('data-dls-action-ignore', 'true');
+        zoomBtn.setAttribute(ATTR_ACTION_IGNORE, 'true');
         zoomBtn.className = 'dls-ip-btn';
         zoomBtn.title = 'Reset zoom & rotasi (0)';
         zoomBtn.style.minWidth = '50px';
@@ -365,7 +369,7 @@
 
         var prevBtn = document.createElement('button');
         prevBtn.type = 'button';
-        prevBtn.setAttribute('data-dls-action-ignore', 'true');
+        prevBtn.setAttribute(ATTR_ACTION_IGNORE, 'true');
         prevBtn.setAttribute('aria-label', 'Gambar sebelumnya');
         prevBtn.className = 'dls-ip-nav is-prev';
         prevBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:22px;">chevron_left</span>';
@@ -376,7 +380,7 @@
 
         var nextBtn = document.createElement('button');
         nextBtn.type = 'button';
-        nextBtn.setAttribute('data-dls-action-ignore', 'true');
+        nextBtn.setAttribute(ATTR_ACTION_IGNORE, 'true');
         nextBtn.setAttribute('aria-label', 'Gambar berikutnya');
         nextBtn.className = 'dls-ip-nav is-next';
         nextBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:22px;">chevron_right</span>';
@@ -431,7 +435,7 @@
     }
 
     function openWithGallery(items, index) {
-        if (!items || !items.length) return;
+        if (!items?.length) return;
         state.items = items;
         state.index = Math.max(0, Math.min(index || 0, items.length - 1));
         state.zoom = 1;
@@ -446,7 +450,7 @@
     window.DLS_IMAGE_PREVIEW = {
         open: function (src, alt) {
             if (!src) return;
-            openWithGallery([{ src: src, alt: alt || 'Pratinjau Gambar', width: 0, height: 0 }], 0);
+            openWithGallery([{ src: src, alt: alt || DEFAULT_PREVIEW_TITLE, width: 0, height: 0 }], 0);
         },
         close: closeModal
     };
@@ -457,7 +461,7 @@
             if (event.defaultPrevented || event.button !== 0) return;
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             var target = event.target;
-            var img = target && target.tagName === 'IMG' ? target : null;
+            var img = target?.tagName === 'IMG' ? target : null;
             if (!isPreviewableImage(img)) return;
 
             event.preventDefault();

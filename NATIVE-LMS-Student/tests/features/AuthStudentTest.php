@@ -42,7 +42,7 @@ final class AuthStudentTest extends TestCase
     public function testStudentAuthGuardBranchesAndLearningViewRender(): void
     {
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
-        $auth = new DX_LMS_M_Auth();
+        $auth = new DxLmsMAuth();
 
         // processLogin rejects >200 char password & NUL byte via redirect 303
         $_SERVER['REQUEST_METHOD'] = 'POST';
@@ -64,27 +64,35 @@ final class AuthStudentTest extends TestCase
 
         // Render DX_LMS_T_Student_Learning view across material types (video youtube, pdf, image, text)
         $_SERVER['REQUEST_METHOD'] = 'GET';
-        $learningCtrl = new class () extends DX_LMS_M_Controller {
-            public function renderPublic(string $viewName, array $data = []): string
-            {
-                ob_start();
-                try {
-                    $this->view($viewName, $data);
-                    return (string) ob_get_contents();
-                } finally {
-                    ob_end_clean();
-                }
+        $baseCtrl = new DxLmsMController();
+        $viewMethod = new ReflectionMethod($baseCtrl, 'view');
+        $renderPublic = static function (string $viewName, array $data = []) use ($baseCtrl, $viewMethod): string {
+            ob_start();
+            try {
+                $viewMethod->invoke($baseCtrl, $viewName, $data);
+                return (string) ob_get_contents();
+            } finally {
+                ob_end_clean();
             }
         };
         foreach (['video', 'pdf', 'image', 'text'] as $idx => $matType) {
-            $content = $matType === 'video' ? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' : ($matType === 'text' ? '<p>Bacaan</p>' : '');
+            $content = match ($matType) {
+                'video' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                'text' => '<p>Bacaan</p>',
+                default => '',
+            };
+            $fileUrl = match ($matType) {
+                'pdf' => '/file.pdf',
+                'image' => '/img.png',
+                default => '',
+            };
             $matItem = [
                 'id' => (string) ($idx + 1),
                 'public_id' => 'mat_' . ($idx + 1),
                 'title' => 'Materi ' . $matType,
                 'type' => $matType,
                 'content' => $content,
-                'file_url' => $matType === 'pdf' ? '/file.pdf' : ($matType === 'image' ? '/img.png' : ''),
+                'file_url' => $fileUrl,
                 'min_read_minutes' => 1,
                 'reading_seconds' => 10,
                 'status' => $idx === 3 ? 'selesai' : 'berjalan',
@@ -97,7 +105,7 @@ final class AuthStudentTest extends TestCase
                 'status' => 'berjalan',
                 'materials' => [$matItem],
             ];
-            $html = $learningCtrl->renderPublic('DX_LMS_T_Student_Learning', [
+            $html = $renderPublic('DX_LMS_T_Student_Learning', [
                 'course' => [
                     'id' => 'DX-K3-001',
                     'public_id' => 'pub_k3',
@@ -119,21 +127,20 @@ final class AuthStudentTest extends TestCase
     // Verifies grades, profile detail, and course history detail views render seeded evaluation and career data.
     public function testGradesProfileAndCourseDetailViews(): void
     {
-        $ctrl = new class () extends DX_LMS_M_Controller {
-            public function renderPublic(string $viewName, array $data = []): string
-            {
-                ob_start();
-                try {
-                    $this->view($viewName, $data);
-                    return (string) ob_get_contents();
-                } finally {
-                    ob_end_clean();
-                }
+        $baseCtrl = new DxLmsMController();
+        $viewMethod = new ReflectionMethod($baseCtrl, 'view');
+        $renderPublic = static function (string $viewName, array $data = []) use ($baseCtrl, $viewMethod): string {
+            ob_start();
+            try {
+                $viewMethod->invoke($baseCtrl, $viewName, $data);
+                return (string) ob_get_contents();
+            } finally {
+                ob_end_clean();
             }
         };
 
         // Grades view with completed row
-        $nilaiHtml = $ctrl->renderPublic('DX_LMS_T_Student_Nilai', [
+        $nilaiHtml = $renderPublic('DX_LMS_T_Student_Nilai', [
             'grades' => [
                 [
                     'course_id' => '10',
@@ -157,7 +164,7 @@ final class AuthStudentTest extends TestCase
         $this->assertStringContainsString('Safety LOTO', $nilaiHtml);
 
         // Profile detail view
-        $profilHtml = $ctrl->renderPublic('DX_LMS_M_Student_Profil_Detail', [
+        $profilHtml = $renderPublic('DX_LMS_M_Student_Profil_Detail', [
             'profile' => [
                 'name' => 'Dina Rahmawati',
                 'fullname' => 'Dina Rahmawati',
@@ -178,7 +185,7 @@ final class AuthStudentTest extends TestCase
         $this->assertStringContainsString('Dina Rahmawati', $profilHtml);
 
         // History detail view
-        $riwayatHtml = $ctrl->renderPublic('DX_LMS_T_Student_Riwayat_Detail', [
+        $riwayatHtml = $renderPublic('DX_LMS_T_Student_Riwayat_Detail', [
             'course' => ['id' => '10', 'public_id' => 'pub_10', 'code' => 'DX-01', 'title' => 'Safety LOTO', 'category' => 'Wajib', 'progress' => 100],
             'sessions' => [['title' => 'Modul 1', 'status' => 'selesai', 'materials' => [['title' => 'PDF 1', 'type' => 'pdf', 'completed' => true]]]],
             'attempt' => ['score' => 90, 'passed' => true, 'passing_score' => 75, 'submitted_at' => '2026-12-02 09:00:00'],

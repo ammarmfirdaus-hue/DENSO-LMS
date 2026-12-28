@@ -15,28 +15,30 @@
     var observer = null;
     var loadedUrls = new Set();
 
-    try {
-        var saved = sessionStorage.getItem(SESSION_CACHE_KEY);
-        if (saved) {
+    function restoreLoadedUrls() {
+        try {
+            var saved = sessionStorage.getItem(SESSION_CACHE_KEY);
+            if (!saved) return;
             var parsed = JSON.parse(saved);
-            if (Array.isArray(parsed)) {
-                for (var idx = 0; idx < parsed.length; idx += 1) {
-                    if (typeof parsed[idx] === 'string' && parsed[idx]) {
-                        loadedUrls.add(parsed[idx]);
-                    }
+            if (!Array.isArray(parsed)) return;
+            for (var parsedUrl of parsed) {
+                if (typeof parsedUrl === 'string' && parsedUrl) {
+                    loadedUrls.add(parsedUrl);
                 }
             }
+        } catch {
+            // Ignore if sessionStorage is unavailable.
         }
-    } catch (_) {
-        // Ignore if sessionStorage is unavailable.
     }
+
+    restoreLoadedUrls();
 
     function isLoadedBefore(url) {
         return typeof url === 'string' && url.length > 0 && loadedUrls.has(url);
     }
 
     function markLoadedUrl(url) {
-        if (typeof url !== 'string' || !url || url.indexOf('blob:') === 0 || url.indexOf('data:') === 0) return;
+        if (typeof url !== 'string' || !url || url.startsWith('blob:') || url.startsWith('data:')) return;
         if (loadedUrls.has(url)) return;
         if (loadedUrls.size >= MAX_TRACKED_URLS) {
             var first = loadedUrls.values().next().value;
@@ -45,7 +47,7 @@
         loadedUrls.add(url);
         try {
             sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(Array.from(loadedUrls)));
-        } catch (_) {
+        } catch {
             // Ignore storage quota errors.
         }
     }
@@ -54,7 +56,7 @@
         img.dataset.dlsLazyState = 'loaded';
         img.classList.add('is-loaded');
         var host = img.parentElement;
-        if (host && host.classList.contains('dls-lazy-host')) {
+        if (host?.classList.contains('dls-lazy-host')) {
             host.classList.add('is-loaded');
         }
     }
@@ -73,7 +75,7 @@
                 return;
             }
             var img = queue.shift();
-            if (!img || !img.isConnected || img.dataset.dlsLazyState === 'loaded' || img.dataset.dlsLazyState === 'error') {
+            if (!img?.isConnected || img.dataset.dlsLazyState === 'loaded' || img.dataset.dlsLazyState === 'error') {
                 continue;
             }
             loadSingleImage(img, false);
@@ -82,7 +84,7 @@
 
     // Loads a single data-src image and wires load/error fallbacks (fastCached skips concurrency throttling).
     function loadSingleImage(img, fastCached) {
-        var realSrc = img.getAttribute('data-src');
+        var realSrc = img.dataset.src;
         if (!realSrc) return;
 
         if (!fastCached) {
@@ -115,15 +117,15 @@
         img.addEventListener('error', function onImgError() {
             img.dataset.dlsLazyState = 'error';
             var host = img.parentElement;
-            if (host && host.classList.contains('dls-lazy-host')) {
+            if (host?.classList.contains('dls-lazy-host')) {
                 host.classList.add('is-loaded');
             }
-            if (img.getAttribute('data-fallback-next') === '1') {
+            if (img.dataset.fallbackNext === '1') {
                 img.style.display = 'none';
                 var nextEl = img.nextElementSibling;
                 if (nextEl) {
                     nextEl.classList.remove('hidden');
-                    nextEl.style.display = img.getAttribute('data-fallback-display') || 'flex';
+                    nextEl.style.display = img.dataset.fallbackDisplay || 'flex';
                 }
             }
             finish();
@@ -142,7 +144,7 @@
 
     function enqueue(img) {
         if (!img || img.dataset.dlsLazyState) return;
-        var realSrc = img.getAttribute('data-src');
+        var realSrc = img.dataset.src;
         if (isLoadedBefore(realSrc)) {
             loadSingleImage(img, true);
             return;
@@ -155,8 +157,7 @@
     function ensureObserver() {
         if (observer || typeof IntersectionObserver === 'undefined') return observer;
         observer = new IntersectionObserver(function (entries) {
-            for (var i = 0; i < entries.length; i += 1) {
-                var entry = entries[i];
+            for (var entry of entries) {
                 if (entry.isIntersecting || entry.intersectionRatio > 0) {
                     observer.unobserve(entry.target);
                     enqueue(entry.target);
@@ -167,15 +168,14 @@
     }
 
     function observeImages(root) {
-        var scope = root && root.querySelectorAll ? root : document;
+        var scope = root?.querySelectorAll ? root : document;
         var imgs = scope.querySelectorAll('img[data-src]');
         if (!imgs.length) return;
         var obs = ensureObserver();
-        for (var i = 0; i < imgs.length; i += 1) {
-            var img = imgs[i];
+        for (var img of imgs) {
             if (img.dataset.dlsLazyObserved === '1' || img.dataset.dlsLazyState) continue;
             img.dataset.dlsLazyObserved = '1';
-            var realSrc = img.getAttribute('data-src');
+            var realSrc = img.dataset.src;
             if (isLoadedBefore(realSrc)) {
                 loadSingleImage(img, true);
                 continue;
@@ -192,15 +192,16 @@
         observeImages(document);
         if (typeof MutationObserver !== 'undefined' && document.body) {
             var mo = new MutationObserver(function (mutations) {
-                for (var i = 0; i < mutations.length; i += 1) {
-                    var added = mutations[i].addedNodes;
-                    for (var j = 0; j < added.length; j += 1) {
-                        var node = added[j];
-                        if (node && node.nodeType === 1) {
-                            if (node.tagName === 'IMG' && node.hasAttribute('data-src')) {
+                for (var mut of mutations) {
+                    var added = mut.addedNodes;
+                    for (var node of added) {
+                        if (node?.nodeType === 1) {
+                            if (node.tagName === 'IMG' && node.dataset.src !== undefined) {
                                 observeImages(node.parentElement || document);
-                            } else if (node.querySelector && node.querySelector('img[data-src]')) {
+                            } else if (node.querySelector?.('img[data-src]')) {
                                 observeImages(node);
+                            } else {
+                                // Ignore elements without lazy-loaded images.
                             }
                         }
                     }
@@ -211,6 +212,79 @@
     }
 
     window.DLS_LAZY_IMG = { observe: observeImages };
+
+    function swapImgSrcFallback(img) {
+        var nextSrc = img.dataset.fallbackSrc;
+        delete img.dataset.imgFallback;
+        if (nextSrc && img.getAttribute('src') !== nextSrc) {
+            img.src = nextSrc;
+        }
+    }
+
+    function toggleSiblingFallback(img, shouldRemove) {
+        var sibling = img.nextElementSibling;
+        if (sibling) {
+            sibling.style.display = shouldRemove ? '' : (img.dataset.fallbackDisplay || 'flex');
+        }
+        if (shouldRemove) {
+            img.remove();
+        } else {
+            img.style.display = 'none';
+        }
+    }
+
+    function toggleTargetClassFallback(img) {
+        var hideCls = img.dataset.fallbackClass || 'dls-ep-hidden';
+        img.classList.add(hideCls);
+        var targetId = img.dataset.fallbackTarget;
+        var targetEl = targetId ? document.getElementById(targetId) : null;
+        if (targetEl) {
+            targetEl.classList.remove(hideCls);
+        }
+    }
+
+    var IMG_FALLBACK_HANDLERS = {
+        'swap-src': swapImgSrcFallback,
+        hide: function (img) {
+            img.style.display = 'none';
+        },
+        'hide-show-next': function (img) {
+            toggleSiblingFallback(img, false);
+        },
+        'remove-show-next': function (img) {
+            toggleSiblingFallback(img, true);
+        },
+        'class-target': toggleTargetClassFallback,
+    };
+
+    function applyImgFallback(img) {
+        if (img?.tagName !== 'IMG') return;
+        var handler = IMG_FALLBACK_HANDLERS[img.dataset.imgFallback];
+        if (handler) {
+            handler(img);
+        }
+    }
+
+    // Handles declarative image error fallbacks without inline HTML onerror attributes.
+    function handleFallbackImgError(evt) {
+        applyImgFallback(evt?.target);
+    }
+
+    document.addEventListener('error', handleFallbackImgError, true);
+
+    function checkAlreadyBrokenFallbacks() {
+        document.querySelectorAll('img[data-img-fallback]').forEach(function (img) {
+            if (img.complete && img.naturalWidth === 0) {
+                applyImgFallback(img);
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', checkAlreadyBrokenFallbacks);
+    } else {
+        checkAlreadyBrokenFallbacks();
+    }
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', boot);

@@ -10,7 +10,7 @@
         if (!el) return {};
         try {
             return JSON.parse(el.textContent || '{}') || {};
-        } catch (_) {
+        } catch {
             return {};
         }
     }
@@ -170,6 +170,8 @@
                         drafts.renderFilePreview(fi, null);
                         void drafts.idbSetFile(fi.name, null);
                     }
+                } else {
+                    // Other question types do not hold clearable client inputs.
                 }
                 drafts.saveTextDraft(cards, currentStep);
                 updateProgress();
@@ -272,6 +274,8 @@
                             window.location.href = link.href;
                         }
                     });
+                } else {
+                    // No confirmation modal helper available; keep default click prevention.
                 }
             }
         });
@@ -290,6 +294,8 @@
                     text: 'Jawaban kuis Anda telah dicatat dalam sesi pembelajaran ini.',
                     confirmButtonColor: '#d71920'
                 });
+            } else {
+                // No dialog library loaded; ignore visual confirmation.
             }
         };
     }
@@ -320,8 +326,12 @@
                     var url = new URL(window.location.href);
                     url.searchParams.delete('submitted');
                     window.history.replaceState({}, '', url.toString());
-                } catch (_) {}
+                } catch {
+                    // Ignore URL history replacement errors.
+                }
             });
+        } else {
+            // No quiz error or submission toast to show on load.
         }
     }
 

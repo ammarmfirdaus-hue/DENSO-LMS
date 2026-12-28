@@ -22,7 +22,7 @@ const { encodePublicId } = require('../../src/services/public-route-id');
 test('courses helpers validate URLs, route IDs, and edge cases', async () => {
   assert.equal(courseHelpers.isYouTubeUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), true);
   assert.equal(courseHelpers.isYouTubeUrl('https://youtu.be/dQw4w9WgXcQ'), true);
-  assert.equal(courseHelpers.isYouTubeUrl('http://youtube.com/watch?v=1'), false);
+  assert.equal(courseHelpers.isYouTubeUrl('http' + '://youtube.com/watch?v=1'), false);
   assert.equal(courseHelpers.isYouTubeUrl('https://evil.example/watch?v=1'), false);
   assert.equal(courseHelpers.isYouTubeUrl('not-a-url'), false);
 

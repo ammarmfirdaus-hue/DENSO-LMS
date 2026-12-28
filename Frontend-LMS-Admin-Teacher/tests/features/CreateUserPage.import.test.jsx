@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -74,15 +74,11 @@ describe('CreateUserPage bulk import and single creation', () => {
     ].join('\n');
 
     const input = document.querySelector('input[type="file"][accept*=".csv"]');
-    await act(async () => {
-      fireEvent.change(input, { target: { files: [{ name: 'users.csv', text: async () => csvText }] } });
-    });
+    fireEvent.change(input, { target: { files: [{ name: 'users.csv', text: async () => csvText }] } });
 
     expect(await screen.findByText(/4 baris · 3 valid/i)).toBeTruthy();
     const importBtn = screen.getByRole('button', { name: /Impor 3 Pengguna/i });
-    await act(async () => {
-      fireEvent.click(importBtn);
-    });
+    fireEvent.click(importBtn);
 
     await waitFor(() => expect(showAlert.success).toHaveBeenCalledWith('Impor Masuk Antrean', expect.stringContaining('1 baris dilewati')));
     expect(api).toHaveBeenCalledWith('/jobs/users', expect.objectContaining({ method: 'POST' }));
@@ -113,9 +109,7 @@ describe('CreateUserPage bulk import and single creation', () => {
       const passwordInput = document.querySelector('input[name="password"]');
       if (passwordInput) fireEvent.change(passwordInput, { target: { value: 'StrongPass123!' } });
 
-      await act(async () => {
-        fireEvent.submit(document.querySelector('form'));
-      });
+      fireEvent.submit(document.querySelector('form'));
 
       await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('NPK sudah terdaftar'));
       expect(showAlert.error).toHaveBeenCalled();

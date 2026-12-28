@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { registerModalLayer } from '../utils/modalStack';
 import { api } from '../api/client';
@@ -24,7 +25,16 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
   const [department, setDepartment] = useState(user?.department || '');
   const [position, setPosition] = useState(user?.position || '');
   const { departments, getPositionsForDepartment } = useOrgUnits();
-  const [avatarPath, setAvatarPath] = useState(user?.avatar_path || null);
+  const [avatarState, setAvatarState] = useState(() => ({
+    base: user?.avatar_path || null,
+    value: user?.avatar_path || null,
+  }));
+  const incomingAvatar = user?.avatar_path || null;
+  if (avatarState.base !== incomingAvatar) {
+    setAvatarState({ base: incomingAvatar, value: incomingAvatar });
+  }
+  const avatarPath = avatarState.value;
+  const setAvatarPath = (next) => setAvatarState({ base: incomingAvatar, value: next });
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -36,8 +46,6 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
   const [busy, setBusy] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [isDark, setIsDark] = useState(() => getInitialTheme() === 'dark');
-
-  useEffect(() => { setAvatarPath(user?.avatar_path || null); }, [user?.avatar_path]);
 
   const modalId = useId();
   const onCloseRef = useRef(onClose);
@@ -93,6 +101,31 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
     } finally { setUploadingAvatar(false); }
   }
 
+  function validatePasswordFields() {
+    if (!newPassword && !confirmPassword && !currentPassword) return true;
+    if (!newPassword) {
+      setActiveTab('security');
+      void showAlert.warning('Kata Sandi Baru Kosong', 'Masukkan kata sandi baru atau kosongkan seluruh kolom kata sandi.');
+      return false;
+    }
+    if (newPassword.length < 8) {
+      setActiveTab('security');
+      void showAlert.warning('Kata Sandi Terlalu Pendek', 'Kata sandi baru minimal harus 8 karakter.');
+      return false;
+    }
+    if (newPassword !== confirmPassword) {
+      setActiveTab('security');
+      void showAlert.warning('Kata Sandi Tidak Cocok', 'Konfirmasi kata sandi baru tidak cocok.');
+      return false;
+    }
+    if (!currentPassword) {
+      setActiveTab('security');
+      void showAlert.warning('Kata Sandi Saat Ini Diperlukan', 'Masukkan kata sandi saat ini untuk memverifikasi penggantian kata sandi.');
+      return false;
+    }
+    return true;
+  }
+
   async function handleSave(e) {
     e.preventDefault();
     if (requiredMode && activeTab === 'profile' && !profileTabIncomplete && workTabIncomplete) {
@@ -109,12 +142,7 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
       void showAlert.warning('Data Pekerjaan Belum Lengkap', 'Pilih Departemen dan Jabatan / Posisi Anda.');
       return;
     }
-    if (newPassword || confirmPassword || currentPassword) {
-      if (!newPassword) { setActiveTab('security'); void showAlert.warning('Kata Sandi Baru Kosong', 'Masukkan kata sandi baru atau kosongkan seluruh kolom kata sandi.'); return; }
-      if (newPassword.length < 8) { setActiveTab('security'); void showAlert.warning('Kata Sandi Terlalu Pendek', 'Kata sandi baru minimal harus 8 karakter.'); return; }
-      if (newPassword !== confirmPassword) { setActiveTab('security'); void showAlert.warning('Kata Sandi Tidak Cocok', 'Konfirmasi kata sandi baru tidak cocok.'); return; }
-      if (!currentPassword) { setActiveTab('security'); void showAlert.warning('Kata Sandi Saat Ini Diperlukan', 'Masukkan kata sandi saat ini untuk memverifikasi penggantian kata sandi.'); return; }
-    }
+    if (!validatePasswordFields()) return;
 
     setBusy(true);
     try {
@@ -131,18 +159,33 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
 
   const isStepForwardInRequired = requiredMode && activeTab === 'profile' && !profileTabIncomplete && workTabIncomplete;
   const activeTabIndex = TABS.findIndex((t) => t.id === activeTab);
+  let submitContent = 'Simpan Perubahan';
+  if (busy) submitContent = <><Loader2 className="size-4 animate-spin" aria-hidden="true" />Menyimpan...</>;
+  else if (isStepForwardInRequired) submitContent = 'Langkah Berikutnya';
+  else if (requiredMode) submitContent = 'Simpan & Lanjutkan';
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Edit Profil Akun"
       data-no-persist="true"
       style={{ zIndex }}
       className="dls-modal-backdrop fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-6 md:p-10"
-      onClick={(e) => { if (!requiredMode && e.target === e.currentTarget) onClose?.(); }}
     >
-      <div className="dls-modal-panel relative my-0 flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-2xl rounded-b-none sm:max-h-[85dvh] sm:rounded-[12px]">
+      {!requiredMode && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Area luar profil"
+          data-dls-action-ignore="true"
+          className="absolute inset-0 cursor-default border-0 bg-transparent"
+          onClick={() => onClose?.()}
+        />
+      )}
+      <dialog
+        open
+        aria-modal="true"
+        aria-label="Edit Profil Akun"
+        className="dls-modal-panel relative z-10 m-0 my-0 flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-2xl rounded-b-none border-0 p-0 text-inherit sm:max-h-[85dvh] sm:rounded-[12px]"
+      >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300/80 sm:hidden dark:bg-slate-700" aria-hidden="true" />
         <div className="flex items-center justify-between gap-2 border-b border-[#EBECEF] px-4 dark:border-[#2e2e2e] sm:px-7">
           <div className="flex items-center gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6">
@@ -252,20 +295,19 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
                 </button>
               )}
               <button type="submit" data-dls-action-ignore="true" disabled={busy || uploadingAvatar} className="inline-flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-primary px-5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(215,25,32,0.22)] transition hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-55">
-                {busy ? (
-                  <><Loader2 className="size-4 animate-spin" aria-hidden="true" />Menyimpan...</>
-                ) : isStepForwardInRequired ? (
-                  'Langkah Berikutnya'
-                ) : requiredMode ? (
-                  'Simpan & Lanjutkan'
-                ) : (
-                  'Simpan Perubahan'
-                )}
+                {submitContent}
               </button>
             </div>
           </div>
         </form>
-      </div>
+      </dialog>
     </div>
   );
 }
+
+ProfileModal.propTypes = {
+  user: PropTypes.object,
+  requiredMode: PropTypes.bool,
+  onClose: PropTypes.func,
+  onUserUpdated: PropTypes.func,
+};

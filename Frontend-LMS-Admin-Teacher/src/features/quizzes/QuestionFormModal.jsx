@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { CheckCircle2, FileText, ImagePlus, ListChecks, Plus, Trash2, Upload, X } from 'lucide-react';
 import Modal from '../../components/Modal';
 import Button from '../../components/Button';
@@ -32,8 +33,257 @@ function resolveImgUrl(imagePath) {
   if (/^https?:\/\//i.test(imagePath)) return imagePath;
   let base = String(API_BASE || '');
   while (base.endsWith('/')) base = base.slice(0, -1);
-  return `${base}${imagePath.startsWith('/') ? imagePath : `/${imagePath}`}`;
+  const normalizedPath = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
+  return `${base}${normalizedPath}`;
 }
+
+function deriveInitialQuestionValues(initialQuestion, remainingPoints) {
+  if (!initialQuestion) {
+    return {
+      questionType: 'pg',
+      text: '',
+      imagePath: null,
+      options: ['', '', '', ''],
+      correctOption: 0,
+      answerKey: '',
+      points: String(Math.max(0, Math.min(10, remainingPoints))),
+    };
+  }
+  const opts = Array.isArray(initialQuestion.options) && initialQuestion.options.length >= 2
+    ? initialQuestion.options
+    : ['', '', '', ''];
+  return {
+    questionType: initialQuestion.questionType || initialQuestion.question_type || 'pg',
+    text: initialQuestion.text || '',
+    imagePath: initialQuestion.imagePath ?? initialQuestion.image_path ?? null,
+    options: opts,
+    correctOption: Number(initialQuestion.correctOption ?? initialQuestion.correct_option ?? 0),
+    answerKey: initialQuestion.answerKey ?? initialQuestion.answer_key ?? '',
+    points: String(initialQuestion.points ?? 10),
+  };
+}
+
+function buildValidatedQuestionPayload({
+  questionType,
+  text,
+  imagePath,
+  options,
+  correctOption,
+  answerKey,
+  points,
+  remainingPoints,
+}) {
+  const cleanText = text.trim();
+  if (cleanText.length < 2) {
+    void showAlert.warning('Pertanyaan Wajib Diisi', 'Masukkan teks pertanyaan atau instruksi soal minimal 2 karakter.');
+    return null;
+  }
+  const numericPoints = Number(points);
+  if (!Number.isFinite(numericPoints) || numericPoints < 0 || numericPoints > 100) {
+    void showAlert.warning('Skor Soal Tidak Valid', 'Masukkan skor soal antara 0 hingga 100.');
+    return null;
+  }
+  if (numericPoints > remainingPoints + 0.001) {
+    void showAlert.warning(
+      'Total Skor Melebihi 100',
+      `Sisa skor yang tersedia adalah ${remainingPoints} poin (total skor seluruh soal maksimal 100).`
+    );
+    return null;
+  }
+  if (questionType === 'pg') {
+    const cleanOpts = options.map((o) => o.trim());
+    const filled = cleanOpts.filter(Boolean);
+    if (filled.length < 2 || !cleanOpts[correctOption]) {
+      void showAlert.warning('Opsi Belum Lengkap', 'Isi minimal 2 opsi jawaban dan pastikan jawaban benar tidak kosong.');
+      return null;
+    }
+    return {
+      questionType: 'pg',
+      text: cleanText,
+      imagePath: imagePath || null,
+      options: filled,
+      correctOption: Math.min(correctOption, filled.length - 1),
+      answerKey: null,
+      points: Number(numericPoints.toFixed(2)),
+    };
+  }
+  return {
+    questionType,
+    text: cleanText,
+    imagePath: imagePath || null,
+    options: [],
+    correctOption: 0,
+    answerKey: answerKey.trim() || null,
+    points: Number(numericPoints.toFixed(2)),
+  };
+}
+
+function PgOptionsEditor({ options, correctOption, setOptions, setCorrectOption }) {
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-bold uppercase tracking-wider text-muted">
+          3. Opsi Jawaban &amp; Kunci Benar <span className="text-red-600">*</span>
+        </span>
+        {options.length < 6 && (
+          <button
+            type="button"
+            onClick={() => setOptions([...options, ''])}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-primary/10"
+          >
+            <Plus className="size-3.5" /> Tambah Opsi
+          </button>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        {options.map((opt, optIdx) => ({
+          opt,
+          optIdx,
+          letter: String.fromCodePoint(65 + optIdx),
+          rowKey: `pg-opt-${String.fromCodePoint(65 + optIdx)}`,
+        })).map(({ opt, optIdx, letter, rowKey }) => {
+          const isCorrect = Number(correctOption) === optIdx;
+          return (
+            <div
+              key={rowKey}
+              className={`flex items-center gap-2.5 rounded-xl border p-2 transition ${
+                isCorrect
+                  ? 'border-emerald-500/70 bg-emerald-50/60 dark:border-emerald-700 dark:bg-emerald-950/25'
+                  : 'border-outline/70 bg-surface-lowest dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setCorrectOption(optIdx)}
+                title={`Jadikan Opsi ${letter} sebagai kunci jawaban benar`}
+                className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-bold transition ${
+                  isCorrect
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'bg-surface-low text-muted hover:bg-surface-container dark:bg-[#242424]'
+                }`}
+              >
+                {isCorrect && <CheckCircle2 className="size-3.5" />}
+                <span>{letter}</span>
+              </button>
+
+              <input
+                type="text"
+                value={opt}
+                onChange={(e) => {
+                  const nextOpts = [...options];
+                  nextOpts[optIdx] = e.target.value;
+                  setOptions(nextOpts);
+                }}
+                placeholder={`Ketik jawaban opsi ${letter}...`}
+                className="h-9 flex-1 bg-transparent px-1 text-sm text-on-surface outline-none placeholder:text-muted/60 dark:text-[#ededed]"
+              />
+
+              {options.length > 2 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextOpts = options.filter((_, idx) => idx !== optIdx);
+                    setOptions(nextOpts);
+                    if (correctOption >= nextOpts.length) setCorrectOption(0);
+                  }}
+                  title="Hapus opsi"
+                  className="rounded-lg p-1.5 text-muted hover:bg-red-500/10 hover:text-red-500"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-muted">
+        Klik huruf opsi (A, B, C, D) di sebelah kiri untuk menandai kunci jawaban yang benar.
+      </p>
+    </div>
+  );
+}
+
+PgOptionsEditor.propTypes = {
+  options: PropTypes.array.isRequired,
+  correctOption: PropTypes.number.isRequired,
+  setOptions: PropTypes.func.isRequired,
+  setCorrectOption: PropTypes.func.isRequired,
+};
+
+function QuestionAttachmentPanel({ resolvedImg, uploading, onUpload, onClear }) {
+  return (
+    <div className="rounded-xl border border-outline/70 bg-surface-low/50 p-4 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-muted">
+          Gambar Pendukung (Opsional)
+        </span>
+      </div>
+
+      {resolvedImg ? (
+        <div className="relative mt-3 overflow-hidden rounded-xl border border-outline/60 bg-white dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
+          <img
+            src={resolvedImg}
+            alt="Pratinjau gambar soal"
+            className="max-h-52 w-full object-contain p-2"
+          />
+          <div className="flex items-center justify-between border-t border-outline/40 bg-surface-low/50 px-3 py-2 dark:border-[#2e2e2e]">
+            <label className="cursor-pointer text-xs font-semibold text-primary hover:underline">
+              <span>Ganti Gambar</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                disabled={uploading}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void onUpload(file);
+                }}
+                className="sr-only"
+              />
+            </label>
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              onClick={onClear}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-red-600 hover:underline"
+            >
+              <X className="size-3.5" /> Hapus
+            </button>
+          </div>
+        </div>
+      ) : (
+        <label className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline/70 bg-surface-lowest px-4 py-8 text-center transition hover:border-primary/60 hover:bg-primary/[0.03] dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
+          <span className="grid size-11 place-items-center rounded-full bg-primary/10 text-primary">
+            <ImagePlus className="size-5" />
+          </span>
+          <span className="text-xs font-semibold text-on-surface">
+            {uploading ? 'Mengunggah gambar…' : 'Klik untuk pilih gambar soal'}
+          </span>
+          <span className="text-[11px] text-muted">JPG, PNG, GIF, atau WebP</span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            disabled={uploading}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void onUpload(file);
+            }}
+            className="sr-only"
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
+QuestionAttachmentPanel.propTypes = {
+  resolvedImg: PropTypes.string,
+  uploading: PropTypes.bool,
+  onUpload: PropTypes.func.isRequired,
+  onClear: PropTypes.func.isRequired,
+};
 
 // Modal for adding/editing quiz questions (multiple choice, essay, or file upload) with a 100-point budget.
 export default function QuestionFormModal({
@@ -54,32 +304,25 @@ export default function QuestionFormModal({
   const [uploading, setUploading] = useState(false);
 
   const remainingPoints = Math.max(0, Number((100 - Number(usedOtherPoints || 0)).toFixed(2)));
+  const syncToken = isOpen
+    ? `${questionIndex ?? 'new'}:${remainingPoints}:${initialQuestion?.questionType || initialQuestion?.question_type || ''}:${initialQuestion?.text || ''}`
+    : '';
+  const [prevSyncToken, setPrevSyncToken] = useState('');
 
-  // Hydrate form state on open; default new questions to fit within the remaining 100-point cap.
-  useEffect(() => {
-    if (!isOpen) return;
-    if (initialQuestion) {
-      setQuestionType(initialQuestion.questionType || initialQuestion.question_type || 'pg');
-      setText(initialQuestion.text || '');
-      setImagePath(initialQuestion.imagePath ?? initialQuestion.image_path ?? null);
-      const opts = Array.isArray(initialQuestion.options) && initialQuestion.options.length >= 2
-        ? initialQuestion.options
-        : ['', '', '', ''];
-      setOptions(opts);
-      setCorrectOption(Number(initialQuestion.correctOption ?? initialQuestion.correct_option ?? 0));
-      setAnswerKey(initialQuestion.answerKey ?? initialQuestion.answer_key ?? '');
-      setPoints(String(initialQuestion.points ?? 10));
-    } else {
-      setQuestionType('pg');
-      setText('');
-      setImagePath(null);
-      setOptions(['', '', '', '']);
-      setCorrectOption(0);
-      setAnswerKey('');
-      const defaultPts = Math.min(10, remainingPoints);
-      setPoints(String(defaultPts > 0 ? defaultPts : 0));
-    }
-  }, [isOpen, initialQuestion, remainingPoints]);
+  // Hydrate form state when opening or switching questions without an effect cascading render.
+  if (isOpen && syncToken !== prevSyncToken) {
+    setPrevSyncToken(syncToken);
+    const initial = deriveInitialQuestionValues(initialQuestion, remainingPoints);
+    setQuestionType(initial.questionType);
+    setText(initial.text);
+    setImagePath(initial.imagePath);
+    setOptions(initial.options);
+    setCorrectOption(initial.correctOption);
+    setAnswerKey(initial.answerKey);
+    setPoints(initial.points);
+  } else if (!isOpen && prevSyncToken !== '') {
+    setPrevSyncToken('');
+  }
 
   // Compresses selected question image to WebP before uploading to /quizzes/images.
   async function handleUploadImage(file) {
@@ -106,50 +349,18 @@ export default function QuestionFormModal({
   function handleSubmit(e) {
     e.preventDefault();
     e.stopPropagation();
-    const cleanText = text.trim();
-    if (cleanText.length < 2) {
-      void showAlert.warning('Pertanyaan Wajib Diisi', 'Masukkan teks pertanyaan atau instruksi soal minimal 2 karakter.');
-      return;
-    }
-    const numericPoints = Number(points);
-    if (!Number.isFinite(numericPoints) || numericPoints < 0 || numericPoints > 100) {
-      void showAlert.warning('Skor Soal Tidak Valid', 'Masukkan skor soal antara 0 hingga 100.');
-      return;
-    }
-    if (numericPoints > remainingPoints + 0.001) {
-      void showAlert.warning(
-        'Total Skor Melebihi 100',
-        `Sisa skor yang tersedia adalah ${remainingPoints} poin (total skor seluruh soal maksimal 100).`
-      );
-      return;
-    }
-    if (questionType === 'pg') {
-      const cleanOpts = options.map((o) => o.trim());
-      const filled = cleanOpts.filter(Boolean);
-      if (filled.length < 2 || !cleanOpts[correctOption]) {
-        void showAlert.warning('Opsi Belum Lengkap', 'Isi minimal 2 opsi jawaban dan pastikan jawaban benar tidak kosong.');
-        return;
-      }
-      onSave({
-        questionType: 'pg',
-        text: cleanText,
-        imagePath: imagePath || null,
-        options: filled,
-        correctOption: Math.min(correctOption, filled.length - 1),
-        answerKey: null,
-        points: Number(numericPoints.toFixed(2))
-      });
-    } else {
-      onSave({
-        questionType,
-        text: cleanText,
-        imagePath: imagePath || null,
-        options: [],
-        correctOption: 0,
-        answerKey: answerKey.trim() || null,
-        points: Number(numericPoints.toFixed(2))
-      });
-    }
+    const payload = buildValidatedQuestionPayload({
+      questionType,
+      text,
+      imagePath,
+      options,
+      correctOption,
+      answerKey,
+      points,
+      remainingPoints,
+    });
+    if (!payload) return;
+    onSave(payload);
     onClose();
   }
 
@@ -224,83 +435,12 @@ export default function QuestionFormModal({
             </div>
 
             {questionType === 'pg' ? (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted">
-                    3. Opsi Jawaban &amp; Kunci Benar <span className="text-red-600">*</span>
-                  </span>
-                  {options.length < 6 && (
-                    <button
-                      type="button"
-                      onClick={() => setOptions([...options, ''])}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-primary/10"
-                    >
-                      <Plus className="size-3.5" /> Tambah Opsi
-                    </button>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  {options.map((opt, optIdx) => {
-                    const isCorrect = Number(correctOption) === optIdx;
-                    const letter = String.fromCharCode(65 + optIdx);
-                    return (
-                      <div
-                        key={optIdx}
-                        className={`flex items-center gap-2.5 rounded-xl border p-2 transition ${
-                          isCorrect
-                            ? 'border-emerald-500/70 bg-emerald-50/60 dark:border-emerald-700 dark:bg-emerald-950/25'
-                            : 'border-outline/70 bg-surface-lowest dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setCorrectOption(optIdx)}
-                          title={`Jadikan Opsi ${letter} sebagai kunci jawaban benar`}
-                          className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-bold transition ${
-                            isCorrect
-                              ? 'bg-emerald-600 text-white shadow-2xs'
-                              : 'bg-surface-low text-muted hover:bg-surface-container dark:bg-[#242424]'
-                          }`}
-                        >
-                          {isCorrect && <CheckCircle2 className="size-3.5" />}
-                          <span>{letter}</span>
-                        </button>
-
-                        <input
-                          type="text"
-                          value={opt}
-                          onChange={(e) => {
-                            const nextOpts = [...options];
-                            nextOpts[optIdx] = e.target.value;
-                            setOptions(nextOpts);
-                          }}
-                          placeholder={`Ketik jawaban opsi ${letter}...`}
-                          className="h-9 flex-1 bg-transparent px-1 text-sm text-on-surface outline-none placeholder:text-muted/60 dark:text-[#ededed]"
-                        />
-
-                        {options.length > 2 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const nextOpts = options.filter((_, idx) => idx !== optIdx);
-                              setOptions(nextOpts);
-                              if (correctOption >= nextOpts.length) setCorrectOption(0);
-                            }}
-                            title="Hapus opsi"
-                            className="rounded-lg p-1.5 text-muted hover:bg-red-500/10 hover:text-red-500"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="text-[11px] text-muted">
-                  Klik huruf opsi (A, B, C, D) di sebelah kiri untuk menandai kunci jawaban yang benar.
-                </p>
-              </div>
+              <PgOptionsEditor
+                options={options}
+                correctOption={correctOption}
+                setOptions={setOptions}
+                setCorrectOption={setCorrectOption}
+              />
             ) : (
               <div>
                 <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
@@ -348,68 +488,12 @@ export default function QuestionFormModal({
               </p>
             </div>
 
-            <div className="rounded-xl border border-outline/70 bg-surface-low/50 p-4 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-muted">
-                  Gambar Pendukung (Opsional)
-                </span>
-              </div>
-
-              {resolvedImg ? (
-                <div className="relative mt-3 overflow-hidden rounded-xl border border-outline/60 bg-white dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
-                  <img
-                    src={resolvedImg}
-                    alt="Pratinjau gambar soal"
-                    className="max-h-52 w-full object-contain p-2"
-                  />
-                  <div className="flex items-center justify-between border-t border-outline/40 bg-surface-low/50 px-3 py-2 dark:border-[#2e2e2e]">
-                    <label className="cursor-pointer text-xs font-semibold text-primary hover:underline">
-                      Ganti Gambar
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/gif,image/webp"
-                        disabled={uploading}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = '';
-                          if (file) void handleUploadImage(file);
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      data-dls-action-ignore="true"
-                      onClick={() => setImagePath(null)}
-                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-red-600 hover:underline"
-                    >
-                      <X className="size-3.5" /> Hapus
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <label className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline/70 bg-surface-lowest px-4 py-8 text-center transition hover:border-primary/60 hover:bg-primary/[0.03] dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
-                  <span className="grid size-11 place-items-center rounded-full bg-primary/10 text-primary">
-                    <ImagePlus className="size-5" />
-                  </span>
-                  <span className="text-xs font-semibold text-on-surface">
-                    {uploading ? 'Mengunggah gambar…' : 'Klik untuk pilih gambar soal'}
-                  </span>
-                  <span className="text-[11px] text-muted">JPG, PNG, GIF, atau WebP</span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/gif,image/webp"
-                    disabled={uploading}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (file) void handleUploadImage(file);
-                    }}
-                    className="sr-only"
-                  />
-                </label>
-              )}
-            </div>
+            <QuestionAttachmentPanel
+              resolvedImg={resolvedImg}
+              uploading={uploading}
+              onUpload={handleUploadImage}
+              onClear={() => setImagePath(null)}
+            />
           </div>
         </div>
 
@@ -425,3 +509,24 @@ export default function QuestionFormModal({
     </Modal>
   );
 }
+
+QuestionFormModal.propTypes = {
+  isOpen: PropTypes.bool.isRequired,
+  initialQuestion: PropTypes.shape({
+    questionType: PropTypes.string,
+    question_type: PropTypes.string,
+    text: PropTypes.string,
+    imagePath: PropTypes.string,
+    image_path: PropTypes.string,
+    options: PropTypes.array,
+    correctOption: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    correct_option: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    answerKey: PropTypes.string,
+    answer_key: PropTypes.string,
+    points: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  }),
+  questionIndex: PropTypes.number,
+  usedOtherPoints: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  onClose: PropTypes.func.isRequired,
+  onSave: PropTypes.func.isRequired,
+};

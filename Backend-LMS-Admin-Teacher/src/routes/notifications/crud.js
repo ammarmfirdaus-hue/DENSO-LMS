@@ -6,9 +6,11 @@ const { publishNotificationEvent } = require('../../services/notification-events
 const { paginateCollection } = require('../../middleware/pagination');
 const { trustedWriteOrigin } = require('./helpers');
 
+const NOTIFICATIONS_VIEW_PERM = 'notifications.view';
+
 // Registers notification listing, unread count, member lookup, read receipts, and soft-delete tombstones.
 function registerNotificationCrudRoutes(router) {
-  router.get('/unread-count', requirePermission('notifications.view'), async (req, res, next) => {
+  router.get('/unread-count', requirePermission(NOTIFICATIONS_VIEW_PERM), async (req, res, next) => {
     try {
       const result = await pool.request()
         .input('role', sql.VarChar(20), req.user.role)
@@ -35,15 +37,16 @@ function registerNotificationCrudRoutes(router) {
       if (req.user.role === 'teacher') return res.json({ members: activeStudents });
 
       const employeesResult = await pool.request().query(`SELECT employee_npk, fullname, email, role, department FROM dbo.employee_accounts WHERE status = 'active' ORDER BY fullname ASC`);
+      const defaultDeptByRole = { admin: 'Administrator', teacher: 'Instructor' };
       const employees = (employeesResult.recordset || []).map((e) => ({
         npk: String(e.employee_npk), name: e.fullname, email: e.email || null, role: e.role,
-        department: e.department || (e.role === 'admin' ? 'Administrator' : e.role === 'teacher' ? 'Instructor' : 'Employee')
+        department: e.department || defaultDeptByRole[e.role] || 'Employee'
       }));
       res.json({ members: [...employees, ...activeStudents] });
     } catch (error) { next(error); }
   });
 
-  router.get('/', requirePermission('notifications.view'), async (req, res, next) => {
+  router.get('/', requirePermission(NOTIFICATIONS_VIEW_PERM), async (req, res, next) => {
     const parsed = z.coerce.number().int().min(1).max(500).default(50).safeParse(req.query.limit ?? 50);
     if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Batas notifikasi tidak valid.' } });
     try {
@@ -76,7 +79,7 @@ function registerNotificationCrudRoutes(router) {
     } catch (error) { next(error); }
   });
 
-  router.post('/read-all', requirePermission('notifications.view'), trustedWriteOrigin, async (req, res, next) => {
+  router.post('/read-all', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
     try {
       await pool.request().input('role', sql.VarChar(20), req.user.role).input('npk', sql.VarChar(50), req.user.sub)
         .query(`MERGE dbo.lms_notification_reads WITH (HOLDLOCK) AS target
@@ -91,7 +94,7 @@ function registerNotificationCrudRoutes(router) {
     } catch (error) { next(error); }
   });
 
-  router.post('/:id/read', requirePermission('notifications.view'), trustedWriteOrigin, async (req, res, next) => {
+  router.post('/:id/read', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
     const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
     if (!id.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'ID notifikasi tidak valid.' } });
     try {
@@ -112,7 +115,7 @@ function registerNotificationCrudRoutes(router) {
     } catch (error) { next(error); }
   });
 
-  router.delete('/', requirePermission('notifications.view'), trustedWriteOrigin, async (req, res, next) => {
+  router.delete('/', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
     try {
       await pool.request().input('role', sql.VarChar(20), req.user.role).input('npk', sql.VarChar(50), req.user.sub)
         .query(`MERGE dbo.lms_notification_deletes WITH (HOLDLOCK) AS target
@@ -125,7 +128,7 @@ function registerNotificationCrudRoutes(router) {
     } catch (error) { next(error); }
   });
 
-  router.delete('/:id', requirePermission('notifications.view'), trustedWriteOrigin, async (req, res, next) => {
+  router.delete('/:id', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
     const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
     if (!id.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'ID notifikasi tidak valid.' } });
     try {

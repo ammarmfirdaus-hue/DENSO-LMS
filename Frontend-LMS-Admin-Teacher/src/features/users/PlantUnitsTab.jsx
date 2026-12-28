@@ -1,8 +1,98 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import Button from '../../components/Button';
 import { api } from '../../api/client';
 import showAlert from '../../utils/alert';
+
+function renderPlantListContent({ loading, plants, editingPlant, setEditingPlant, busy, onSave, onToggle, onDelete }) {
+  if (loading) return <p className="p-4 text-center text-xs text-muted">Memuat daftar penempatan plant...</p>;
+  if (plants.length === 0) return <p className="p-4 text-center text-xs text-muted">Belum ada data penempatan plant.</p>;
+  return plants.map((plant) => {
+    const isEditing = editingPlant?.plant_id === plant.plant_id;
+    return (
+      <div key={plant.plant_id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+        {isEditing ? (
+          <input
+            type="text"
+            maxLength={80}
+            data-no-persist="true"
+            value={editingPlant.name}
+            onChange={(e) => setEditingPlant({ ...editingPlant, name: e.target.value })}
+            className="h-8 flex-1 rounded-md border border-primary bg-white px-2.5 text-sm dark:bg-[#1a1a1a]"
+          />
+        ) : (
+          <div className="flex min-w-0 items-center gap-2">
+            <span className={`truncate font-medium ${plant.is_active ? 'text-on-surface' : 'text-muted line-through'}`}>
+              {plant.name}
+            </span>
+            {!plant.is_active && (
+              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-[#242424] dark:text-[#8f8f8f]">
+                Nonaktif
+              </span>
+            )}
+          </div>
+        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isEditing ? (
+            <>
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                disabled={busy}
+                onClick={() => onSave(plant)}
+                className="inline-flex size-8 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                title="Simpan"
+              >
+                <Check className="size-4" />
+              </button>
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                onClick={() => setEditingPlant(null)}
+                className="inline-flex size-8 items-center justify-center rounded-lg border border-outline text-muted hover:bg-surface-low cursor-pointer"
+                title="Batal"
+              >
+                <X className="size-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                disabled={busy}
+                onClick={() => onToggle(plant)}
+                className="rounded-lg border border-outline/60 px-2 py-1 text-[11px] font-semibold text-on-surface hover:bg-surface-low cursor-pointer dark:border-[#3f3f3f]"
+              >
+                {plant.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+              </button>
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                onClick={() => setEditingPlant({ ...plant })}
+                className="inline-flex size-8 items-center justify-center rounded-lg border border-outline/60 text-on-surface hover:bg-surface-low cursor-pointer dark:border-[#3f3f3f]"
+                title="Edit"
+              >
+                <Pencil className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                disabled={busy}
+                onClick={() => onDelete(plant)}
+                className="inline-flex size-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer dark:border-red-900/50 dark:hover:bg-red-950/30"
+                title="Hapus"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  });
+}
 
 // Inline CRUD tab for managing Penempatan Plant dropdown options.
 export default function PlantUnitsTab({ plants, loading, onChanged }) {
@@ -100,98 +190,24 @@ export default function PlantUnitsTab({ plants, loading, onChanged }) {
       </form>
 
       <div className="max-h-80 divide-y divide-outline/30 overflow-y-auto rounded-xl border border-outline/40 dark:divide-[#2e2e2e] dark:border-[#2e2e2e]">
-        {loading ? (
-          <p className="p-4 text-center text-xs text-muted">Memuat daftar penempatan plant...</p>
-        ) : plants.length === 0 ? (
-          <p className="p-4 text-center text-xs text-muted">Belum ada data penempatan plant.</p>
-        ) : (
-          plants.map((plant) => {
-            const isEditing = editingPlant?.plant_id === plant.plant_id;
-            return (
-              <div key={plant.plant_id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                {isEditing ? (
-                  <input
-                    type="text"
-                    maxLength={80}
-                    data-no-persist="true"
-                    value={editingPlant.name}
-                    onChange={(e) => setEditingPlant({ ...editingPlant, name: e.target.value })}
-                    className="h-8 flex-1 rounded-md border border-primary bg-white px-2.5 text-sm dark:bg-[#1a1a1a]"
-                  />
-                ) : (
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className={`truncate font-medium ${plant.is_active ? 'text-on-surface' : 'text-muted line-through'}`}>
-                      {plant.name}
-                    </span>
-                    {!plant.is_active && (
-                      <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-[#242424] dark:text-[#8f8f8f]">
-                        Nonaktif
-                      </span>
-                    )}
-                  </div>
-                )}
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {isEditing ? (
-                    <>
-                      <button
-                        type="button"
-                        data-dls-action-ignore="true"
-                        disabled={busy}
-                        onClick={() => handleSavePlant(plant)}
-                        className="inline-flex size-8 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
-                        title="Simpan"
-                      >
-                        <Check className="size-4" />
-                      </button>
-                      <button
-                        type="button"
-                        data-dls-action-ignore="true"
-                        onClick={() => setEditingPlant(null)}
-                        className="inline-flex size-8 items-center justify-center rounded-lg border border-outline text-muted hover:bg-surface-low cursor-pointer"
-                        title="Batal"
-                      >
-                        <X className="size-4" />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        data-dls-action-ignore="true"
-                        disabled={busy}
-                        onClick={() => handleTogglePlant(plant)}
-                        className="rounded-lg border border-outline/60 px-2 py-1 text-[11px] font-semibold text-on-surface hover:bg-surface-low cursor-pointer dark:border-[#3f3f3f]"
-                      >
-                        {plant.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                      </button>
-                      <button
-                        type="button"
-                        data-dls-action-ignore="true"
-                        onClick={() => setEditingPlant({ ...plant })}
-                        className="inline-flex size-8 items-center justify-center rounded-lg border border-outline/60 text-on-surface hover:bg-surface-low cursor-pointer dark:border-[#3f3f3f]"
-                        title="Edit"
-                      >
-                        <Pencil className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        data-dls-action-ignore="true"
-                        disabled={busy}
-                        onClick={() => handleDeletePlant(plant)}
-                        className="inline-flex size-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer dark:border-red-900/50 dark:hover:bg-red-950/30"
-                        title="Hapus"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })
-        )}
+        {renderPlantListContent({
+          loading,
+          plants,
+          editingPlant,
+          setEditingPlant,
+          busy,
+          onSave: handleSavePlant,
+          onToggle: handleTogglePlant,
+          onDelete: handleDeletePlant,
+        })}
       </div>
     </div>
   );
 }
+
+PlantUnitsTab.propTypes = {
+  plants: PropTypes.array.isRequired,
+  loading: PropTypes.bool,
+  onChanged: PropTypes.func,
+};
 

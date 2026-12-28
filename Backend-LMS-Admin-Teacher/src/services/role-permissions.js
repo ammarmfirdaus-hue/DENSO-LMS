@@ -45,7 +45,7 @@ async function ensureSeeded() {
   const existing = await pool.request().query(`SELECT COUNT(*) AS total FROM dbo.lms_role_definitions`);
   if (Number(existing.recordset[0]?.total || 0) >= ROLE_KEYS.length) return;
 
-  for (const roleKey of ROLE_KEYS) {
+  await Promise.all(ROLE_KEYS.map(async (roleKey) => {
     const def = DEFAULT_ROLE_DEFINITIONS[roleKey];
     await pool.request()
       .input('key', sql.VarChar(30), def.role_key)
@@ -58,15 +58,49 @@ async function ensureSeeded() {
         VALUES(@key,@name,@desc,@portal,@staff);`);
 
     const defaultAllowed = new Set(DEFAULT_ROLE_PERMISSIONS[roleKey] || []);
+    await Promise.all(PERMISSION_KEYS.map((permKey) => pool.request()
+      .input('role', sql.VarChar(30), roleKey)
+      .input('perm', sql.VarChar(80), permKey)
+      .input('allowed', sql.Bit, defaultAllowed.has(permKey) ? 1 : 0)
+      .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_role_permissions WHERE role_key=@role AND permission_key=@perm)
+        INSERT INTO dbo.lms_role_permissions(role_key,permission_key,is_allowed)
+        VALUES(@role,@perm,@allowed);`)));
+  }));
+}
+
+function mergeRoleDefinitionsIntoMatrix(matrix, defRows) {
+  for (const row of defRows) {
+    if (!matrix[row.role_key]) continue;
+    matrix[row.role_key] = {
+      ...matrix[row.role_key],
+      role_key: row.role_key,
+      display_name: row.display_name,
+      description: row.description,
+      portal_target: row.portal_target,
+      can_access_staff_portal: Boolean(row.can_access_staff_portal),
+      updated_by: row.updated_by || null,
+      updated_at: row.updated_at || null,
+      permissions: new Set()
+    };
+  }
+}
+
+function mergePermissionsIntoMatrix(matrix, permRows) {
+  const seenByRole = new Map(ROLE_KEYS.map(k => [k, new Set()]));
+  for (const row of permRows) {
+    if (!matrix[row.role_key] || !PERMISSION_KEY_SET.has(row.permission_key)) continue;
+    seenByRole.get(row.role_key).add(row.permission_key);
+    if (row.is_allowed) matrix[row.role_key].permissions.add(row.permission_key);
+  }
+  for (const roleKey of ROLE_KEYS) {
+    const seen = seenByRole.get(roleKey);
+    const defaults = new Set(DEFAULT_ROLE_PERMISSIONS[roleKey] || []);
     for (const permKey of PERMISSION_KEYS) {
-      await pool.request()
-        .input('role', sql.VarChar(30), roleKey)
-        .input('perm', sql.VarChar(80), permKey)
-        .input('allowed', sql.Bit, defaultAllowed.has(permKey) ? 1 : 0)
-        .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_role_permissions WHERE role_key=@role AND permission_key=@perm)
-          INSERT INTO dbo.lms_role_permissions(role_key,permission_key,is_allowed)
-          VALUES(@role,@perm,@allowed);`);
+      if (!seen.has(permKey) && defaults.has(permKey)) {
+        matrix[roleKey].permissions.add(permKey);
+      }
     }
+    matrix[roleKey] = enforceSystemSafeguards(roleKey, matrix[roleKey]);
   }
 }
 
@@ -78,9 +112,7 @@ async function loadRoleMatrix({ forceRefresh = false } = {}) {
   }
 
   try {
-    if (!pool.connected) {
-      return buildDefaultMatrix();
-    }
+    if (!pool.connected) return buildDefaultMatrix();
     await ensureSeeded();
     const [defsRes, permsRes] = await Promise.all([
       pool.request().query(`SELECT role_key,display_name,description,portal_target,can_access_staff_portal,updated_by,updated_at FROM dbo.lms_role_definitions`),
@@ -88,41 +120,8 @@ async function loadRoleMatrix({ forceRefresh = false } = {}) {
     ]);
 
     const matrix = buildDefaultMatrix();
-    for (const row of defsRes.recordset) {
-      if (!matrix[row.role_key]) continue;
-      matrix[row.role_key] = {
-        ...matrix[row.role_key],
-        role_key: row.role_key,
-        display_name: row.display_name,
-        description: row.description,
-        portal_target: row.portal_target,
-        can_access_staff_portal: Boolean(row.can_access_staff_portal),
-        updated_by: row.updated_by || null,
-        updated_at: row.updated_at || null,
-        permissions: new Set()
-      };
-    }
-
-    const seenByRole = new Map(ROLE_KEYS.map(k => [k, new Set()]));
-    for (const row of permsRes.recordset) {
-      if (!matrix[row.role_key] || !PERMISSION_KEY_SET.has(row.permission_key)) continue;
-      seenByRole.get(row.role_key).add(row.permission_key);
-      if (row.is_allowed) {
-        matrix[row.role_key].permissions.add(row.permission_key);
-      }
-    }
-
-    // Inherit default value for newly added catalog permissions not yet persisted in DB.
-    for (const roleKey of ROLE_KEYS) {
-      const seen = seenByRole.get(roleKey);
-      const defaults = new Set(DEFAULT_ROLE_PERMISSIONS[roleKey] || []);
-      for (const permKey of PERMISSION_KEYS) {
-        if (!seen.has(permKey) && defaults.has(permKey)) {
-          matrix[roleKey].permissions.add(permKey);
-        }
-      }
-      matrix[roleKey] = enforceSystemSafeguards(roleKey, matrix[roleKey]);
-    }
+    mergeRoleDefinitionsIntoMatrix(matrix, defsRes.recordset);
+    mergePermissionsIntoMatrix(matrix, permsRes.recordset);
 
     cache = { loadedAt: now, roles: matrix };
     return matrix;
@@ -216,7 +215,8 @@ async function updateRolePermissions({
     summaryParts.push(nextSafe.can_access_staff_portal ? 'Portal Staff dibuka' : 'Portal Staff ditutup');
   }
   if (!summaryParts.length) summaryParts.push('Profil role diperbarui');
-  const summary = `${summaryParts.join(', ')}${note ? ` · ${note}` : ''}`.slice(0, 500);
+  const noteSuffix = note ? ` · ${note}` : '';
+  const summary = `${summaryParts.join(', ')}${noteSuffix}`.slice(0, 500);
 
   const tx = new sql.Transaction(pool);
   await tx.begin();
@@ -231,19 +231,19 @@ async function updateRolePermissions({
         SET display_name=@name, description=@desc, can_access_staff_portal=@staff, updated_by=@actor, updated_at=SYSUTCDATETIME()
         WHERE role_key=@key;`);
 
-    for (const permKey of PERMISSION_KEYS) {
-      const allowed = nextSafe.permissions.has(permKey) ? 1 : 0;
-      await new sql.Request(tx)
-        .input('role', sql.VarChar(30), roleKey)
-        .input('perm', sql.VarChar(80), permKey)
-        .input('allowed', sql.Bit, allowed)
-        .input('actor', sql.VarChar(50), actorNpk)
-        .query(`MERGE dbo.lms_role_permissions AS target
-          USING (SELECT @role AS role_key, @perm AS permission_key) AS source
-          ON target.role_key = source.role_key AND target.permission_key = source.permission_key
-          WHEN MATCHED THEN UPDATE SET is_allowed=@allowed, updated_by=@actor, updated_at=SYSUTCDATETIME()
-          WHEN NOT MATCHED THEN INSERT(role_key, permission_key, is_allowed, updated_by) VALUES(@role, @perm, @allowed, @actor);`);
-    }
+    const mergeReq = new sql.Request(tx)
+      .input('role', sql.VarChar(30), roleKey)
+      .input('actor', sql.VarChar(50), actorNpk);
+    const mergeValues = PERMISSION_KEYS.map((permKey, idx) => {
+      mergeReq.input(`perm${idx}`, sql.VarChar(80), permKey)
+        .input(`allowed${idx}`, sql.Bit, nextSafe.permissions.has(permKey) ? 1 : 0);
+      return `(@role, @perm${idx}, @allowed${idx})`;
+    });
+    await mergeReq.query(`MERGE dbo.lms_role_permissions AS target
+      USING (VALUES ${mergeValues.join(',')}) AS source(role_key, permission_key, is_allowed)
+      ON target.role_key = source.role_key AND target.permission_key = source.permission_key
+      WHEN MATCHED THEN UPDATE SET is_allowed=source.is_allowed, updated_by=@actor, updated_at=SYSUTCDATETIME()
+      WHEN NOT MATCHED THEN INSERT(role_key, permission_key, is_allowed, updated_by) VALUES(source.role_key, source.permission_key, source.is_allowed, @actor);`);
 
     await new sql.Request(tx)
       .input('role', sql.VarChar(30), roleKey)

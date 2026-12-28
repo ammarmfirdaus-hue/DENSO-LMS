@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 
 const mockApi = jest.fn();
@@ -40,13 +40,11 @@ jest.mock('../../src/features/courses/create-course/course-excel', () => ({
 }));
 
 jest.mock('../../src/features/quizzes/quiz-excel', () => ({
-  readXlsxWorkbookMatrices: jest.fn(async (file) => (
-    file.name === 'incomplete.xlsx'
-      ? [[['A']]]
-      : file.name === 'bad-data.xlsx'
-        ? [[['ERR']], [], [], []]
-        : [[['OK']], [], [], []]
-  ))
+  readXlsxWorkbookMatrices: jest.fn(async (file) => {
+    if (file.name === 'incomplete.xlsx') return [[['A']]];
+    if (file.name === 'bad-data.xlsx') return [[['ERR']], [], [], []];
+    return [[['OK']], [], [], []];
+  })
 }));
 
 const CreateCoursePage = require('../../src/features/courses/CreateCoursePage').default;
@@ -107,9 +105,7 @@ describe('CreateCoursePage cover selection and Excel workbook import', () => {
 
     // Valid PNG -> compresses to WebP and shows preview + clear button
     const okFile = new File(['png'], 'cover.png', { type: 'image/png' });
-    await act(async () => {
-      fireEvent.change(coverInput, { target: { files: [okFile] } });
-    });
+    fireEvent.change(coverInput, { target: { files: [okFile] } });
     expect(await screen.findByAltText(/Sampul|Pratinjau/i)).toBeTruthy();
   });
 
@@ -125,27 +121,19 @@ describe('CreateCoursePage cover selection and Excel workbook import', () => {
     fireEvent.click(screen.getByRole('button', { name: /Unduh Template Excel/i }));
 
     // 1. Wrong extension
-    await act(async () => {
-      fireEvent.change(xlsxInput, { target: { files: [{ name: 'course.csv' }] } });
-    });
-    expect(screen.getByText(/Gunakan file template Excel \.xlsx/i)).toBeTruthy();
+    fireEvent.change(xlsxInput, { target: { files: [{ name: 'course.csv' }] } });
+    expect(await screen.findByText(/Gunakan file template Excel \.xlsx/i)).toBeTruthy();
 
     // 2. Workbook with < 4 sheets
-    await act(async () => {
-      fireEvent.change(xlsxInput, { target: { files: [{ name: 'incomplete.xlsx' }] } });
-    });
-    expect(screen.getByText(/Workbook tidak lengkap/i)).toBeTruthy();
+    fireEvent.change(xlsxInput, { target: { files: [{ name: 'incomplete.xlsx' }] } });
+    expect(await screen.findByText(/Workbook tidak lengkap/i)).toBeTruthy();
 
     // 3. Workbook validation errors
-    await act(async () => {
-      fireEvent.change(xlsxInput, { target: { files: [{ name: 'bad-data.xlsx' }] } });
-    });
-    expect(screen.getByText(/Judul course wajib diisi/i)).toBeTruthy();
+    fireEvent.change(xlsxInput, { target: { files: [{ name: 'bad-data.xlsx' }] } });
+    expect(await screen.findByText(/Judul course wajib diisi/i)).toBeTruthy();
 
     // 4. Valid workbook -> shows summary & apply button ("Load to Form")
-    await act(async () => {
-      fireEvent.change(xlsxInput, { target: { files: [{ name: 'valid.xlsx' }] } });
-    });
+    fireEvent.change(xlsxInput, { target: { files: [{ name: 'valid.xlsx' }] } });
     const applyBtn = await screen.findByRole('button', { name: /Muat ke Form/i });
     fireEvent.click(applyBtn);
     await waitFor(() => expect(screen.queryByRole('button', { name: /Muat ke Form/i })).toBeNull());

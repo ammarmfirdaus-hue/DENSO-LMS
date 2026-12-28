@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/DlsExceptions.php';
+require_once __DIR__ . '/webauthn/WebAuthnCrypto.php';
+
 /**
  * Pure-PHP WebAuthn (FIDO2) verifier & progressive exponential lockout engine.
  * Supports ES256 (ECDSA P-256 SHA-256) and RS256 (RSA SHA-256) using ext-openssl.
@@ -69,18 +72,18 @@ class DlsWebAuthn
     {
         $clientData = json_decode($clientDataJsonRaw, true);
         if (!is_array($clientData)) {
-            throw new RuntimeException('Data klien WebAuthn tidak valid.');
+            throw new DlsWebAuthnException('Data klien WebAuthn tidak valid.');
         }
         if (($clientData['type'] ?? '') !== $expectedType) {
-            throw new RuntimeException('Tipe respons WebAuthn tidak sesuai.');
+            throw new DlsWebAuthnException('Tipe respons WebAuthn tidak sesuai.');
         }
         $receivedChallenge = (string) ($clientData['challenge'] ?? '');
         if ($receivedChallenge === '' || !hash_equals($expectedChallenge, $receivedChallenge)) {
-            throw new RuntimeException('Challenge keamanan tidak cocok atau kedaluwarsa.');
+            throw new DlsWebAuthnException('Challenge keamanan tidak cocok atau kedaluwarsa.');
         }
         $origin = strtolower(rtrim((string) ($clientData['origin'] ?? ''), '/'));
         if ($origin === '' || !in_array($origin, self::allowedOrigins(), true)) {
-            throw new RuntimeException('Origin permintaan WebAuthn tidak diizinkan.');
+            throw new DlsWebAuthnException('Origin permintaan WebAuthn tidak diizinkan.');
         }
         return $clientData;
     }
@@ -99,25 +102,25 @@ class DlsWebAuthn
         $clientDataJson = self::base64UrlDecode($clientDataJsonB64);
         $attestationBin = self::base64UrlDecode($attestationObjectB64);
         if ($clientDataJson === null || $attestationBin === null) {
-            throw new RuntimeException('Payload registrasi biometrik tidak valid.');
+            throw new DlsWebAuthnException('Payload registrasi biometrik tidak valid.');
         }
 
         self::verifyClientData($clientDataJson, 'webauthn.create', $expectedChallenge);
 
         $offset = 0;
-        $attObj = self::cborDecode($attestationBin, $offset);
+        $attObj = DlsWebAuthnCrypto::cborDecode($attestationBin, $offset);
         if (!is_array($attObj) || !isset($attObj['authData']) || !is_string($attObj['authData'])) {
-            throw new RuntimeException('Struktur attestationObject tidak dapat dibaca.');
+            throw new DlsWebAuthnException('Struktur attestationObject tidak dapat dibaca.');
         }
 
         $authData = $attObj['authData'];
         if (strlen($authData) < 55) {
-            throw new RuntimeException('Authenticator data terlalu pendek.');
+            throw new DlsWebAuthnException('Authenticator data terlalu pendek.');
         }
 
         $rpIdHash = substr($authData, 0, 32);
         if (!hash_equals(hash('sha256', $rpId, true), $rpIdHash)) {
-            throw new RuntimeException('Domain RP ID tidak cocok.');
+            throw new DlsWebAuthnException('Domain RP ID tidak cocok.');
         }
 
         $flags = ord($authData[32]);
@@ -126,31 +129,31 @@ class DlsWebAuthn
         $attestedCredData = ($flags & 0x40) !== 0;
 
         if (!$userPresent) {
-            throw new RuntimeException('Kehadiran pengguna (User Present) tidak terverifikasi.');
+            throw new DlsWebAuthnException('Kehadiran pengguna (User Present) tidak terverifikasi.');
         }
         if ($requireUserVerification && !$userVerified) {
-            throw new RuntimeException('Verifikasi sidik jari/biometrik (User Verification) wajib dilakukan.');
+            throw new DlsWebAuthnException('Verifikasi sidik jari/biometrik (User Verification) wajib dilakukan.');
         }
         if (!$attestedCredData) {
-            throw new RuntimeException('Data kredensial perangkat tidak ditemukan.');
+            throw new DlsWebAuthnException('Data kredensial perangkat tidak ditemukan.');
         }
 
         $signCount = unpack('N', substr($authData, 33, 4))[1];
         // Skip 16-byte AAGUID (bytes 37..52), read 2-byte big-endian credential ID length.
         $credIdLen = unpack('n', substr($authData, 53, 2))[1];
         if ($credIdLen < 1 || strlen($authData) < 55 + $credIdLen) {
-            throw new RuntimeException('Panjang ID kredensial tidak valid.');
+            throw new DlsWebAuthnException('Panjang ID kredensial tidak valid.');
         }
         $credIdBin = substr($authData, 55, $credIdLen);
         $coseKeyBin = substr($authData, 55 + $credIdLen);
 
         $coseOffset = 0;
-        $coseKey = self::cborDecode($coseKeyBin, $coseOffset);
+        $coseKey = DlsWebAuthnCrypto::cborDecode($coseKeyBin, $coseOffset);
         if (!is_array($coseKey)) {
-            throw new RuntimeException('Kunci publik perangkat tidak valid.');
+            throw new DlsWebAuthnException('Kunci publik perangkat tidak valid.');
         }
 
-        [$pem, $alg] = self::coseKeyToPem($coseKey);
+        [$pem, $alg] = DlsWebAuthnCrypto::coseKeyToPem($coseKey);
 
         return [
             'credential_id' => self::base64UrlEncode($credIdBin),
@@ -165,200 +168,49 @@ class DlsWebAuthn
      * and returns the updated signCount.
      */
     public static function verifyAssertion(
-        string $authenticatorDataB64,
-        string $clientDataJsonB64,
-        string $signatureB64,
+        array $assertion,
         string $expectedChallenge,
         string $publicKeyPem,
         int $storedSignCount,
         string $rpId,
         bool $requireUserVerification = true
     ): int {
-        $authData = self::base64UrlDecode($authenticatorDataB64);
-        $clientDataJson = self::base64UrlDecode($clientDataJsonB64);
-        $signature = self::base64UrlDecode($signatureB64);
+        $authData = self::base64UrlDecode((string) ($assertion['authenticatorData'] ?? ''));
+        $clientDataJson = self::base64UrlDecode((string) ($assertion['clientDataJSON'] ?? ''));
+        $signature = self::base64UrlDecode((string) ($assertion['signature'] ?? ''));
         if ($authData === null || $clientDataJson === null || $signature === null) {
-            throw new RuntimeException('Payload verifikasi sidik jari tidak lengkap.');
+            throw new DlsWebAuthnException('Payload verifikasi sidik jari tidak lengkap.');
         }
 
         self::verifyClientData($clientDataJson, 'webauthn.get', $expectedChallenge);
 
         if (strlen($authData) < 37) {
-            throw new RuntimeException('Authenticator data tidak valid.');
+            throw new DlsWebAuthnException('Authenticator data tidak valid.');
         }
         $rpIdHash = substr($authData, 0, 32);
         if (!hash_equals(hash('sha256', $rpId, true), $rpIdHash)) {
-            throw new RuntimeException('Domain RP ID tidak cocok.');
+            throw new DlsWebAuthnException('Domain RP ID tidak cocok.');
         }
         $flags = ord($authData[32]);
         if (($flags & 0x01) === 0) {
-            throw new RuntimeException('Kehadiran pengguna tidak terverifikasi.');
+            throw new DlsWebAuthnException('Kehadiran pengguna tidak terverifikasi.');
         }
         if ($requireUserVerification && ($flags & 0x04) === 0) {
-            throw new RuntimeException('Verifikasi sidik jari wajib diselesaikan.');
+            throw new DlsWebAuthnException('Verifikasi sidik jari wajib diselesaikan.');
         }
 
         $signCount = unpack('N', substr($authData, 33, 4))[1];
         if ($storedSignCount > 0 && $signCount > 0 && $signCount <= $storedSignCount) {
-            throw new RuntimeException('Terdeteksi anomali counter perangkat (duplikasi kredensial).');
+            throw new DlsWebAuthnException('Terdeteksi anomali counter perangkat (duplikasi kredensial).');
         }
 
         $signedData = $authData . hash('sha256', $clientDataJson, true);
         $verify = openssl_verify($signedData, $signature, $publicKeyPem, OPENSSL_ALGO_SHA256);
         if ($verify !== 1) {
-            throw new RuntimeException('Tanda tangan biometrik tidak valid.');
+            throw new DlsWebAuthnException('Tanda tangan biometrik tidak valid.');
         }
 
         return (int) $signCount;
-    }
-
-    // Converts a COSE_Key map (ES256 P-256 or RS256) into a standard X.509 SPKI PEM public key.
-    private static function coseKeyToPem(array $cose): array
-    {
-        $kty = (int) ($cose[1] ?? 0);
-        $alg = (int) ($cose[3] ?? 0);
-
-        if ($kty === 2 && ($alg === -7 || $alg === 0)) {
-            // EC2 P-256
-            $crv = (int) ($cose[-1] ?? 0);
-            $x = $cose[-2] ?? null;
-            $y = $cose[-3] ?? null;
-            if ($crv !== 1 || !is_string($x) || !is_string($y) || strlen($x) !== 32 || strlen($y) !== 32) {
-                throw new RuntimeException('Parameter kunci publik ES256 (P-256) tidak valid.');
-            }
-            $uncompressedPoint = "\x04" . $x . $y;
-            // Fixed ASN.1 DER SubjectPublicKeyInfo header for EC id-ecPublicKey + prime256v1
-            $derHeader = hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200');
-            $der = $derHeader . $uncompressedPoint;
-            return [self::derToPem($der, 'PUBLIC KEY'), -7];
-        }
-
-        if ($kty === 3 && ($alg === -257 || $alg === 0)) {
-            // RSA RS256
-            $n = $cose[-1] ?? null;
-            $e = $cose[-2] ?? null;
-            if (!is_string($n) || !is_string($e)) {
-                throw new RuntimeException('Parameter kunci publik RS256 tidak valid.');
-            }
-            $rsaPub = self::asn1Seq(self::asn1Int($n) . self::asn1Int($e));
-            $algId = self::asn1Seq(hex2bin('06092a864886f70d0101010500')); // rsaEncryption + NULL
-            $bitString = "\x03" . self::asn1Len(strlen($rsaPub) + 1) . "\x00" . $rsaPub;
-            $der = self::asn1Seq($algId . $bitString);
-            return [self::derToPem($der, 'PUBLIC KEY'), -257];
-        }
-
-        throw new RuntimeException('Algoritma kunci publik belum didukung (gunakan ES256 atau RS256).');
-    }
-
-    private static function derToPem(string $der, string $label): string
-    {
-        return "-----BEGIN {$label}-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END {$label}-----\n";
-    }
-
-    private static function asn1Len(int $len): string
-    {
-        if ($len < 0x80) {
-            return chr($len);
-        }
-        $bin = ltrim(pack('N', $len), "\x00");
-        return chr(0x80 | strlen($bin)) . $bin;
-    }
-
-    private static function asn1Seq(string $data): string
-    {
-        return "\x30" . self::asn1Len(strlen($data)) . $data;
-    }
-
-    private static function asn1Int(string $bytes): string
-    {
-        $bytes = ltrim($bytes, "\x00");
-        if ($bytes === '' || (ord($bytes[0]) & 0x80) !== 0) {
-            $bytes = "\x00" . $bytes;
-        }
-        return "\x02" . self::asn1Len(strlen($bytes)) . $bytes;
-    }
-
-    // Minimal RFC 8949 CBOR decoder covering WebAuthn attestation & COSE key types.
-    private static function cborDecode(string $data, int &$offset): mixed
-    {
-        $len = strlen($data);
-        if ($offset >= $len) {
-            throw new RuntimeException('Data CBOR terpotong.');
-        }
-        $initial = ord($data[$offset++]);
-        $major = $initial >> 5;
-        $info = $initial & 0x1F;
-
-        $readLen = static function (int $add) use ($data, &$offset, $len): int {
-            if ($add < 24) {
-                return $add;
-            }
-            $specs = [
-                24 => [1, 'C', 'uint8'],
-                25 => [2, 'n', 'uint16'],
-                26 => [4, 'N', 'uint32'],
-                27 => [8, 'J', 'uint64'],
-            ];
-            if (isset($specs[$add])) {
-                [$size, $format, $label] = $specs[$add];
-                if ($offset + $size > $len) {
-                    throw new RuntimeException('CBOR ' . $label . ' terpotong.');
-                }
-                $val = unpack($format, substr($data, $offset, $size))[1];
-                $offset += $size;
-                return $val;
-            }
-            throw new RuntimeException('Encoding panjang CBOR tidak didukung.');
-        };
-
-        return match ($major) {
-            0 => $readLen($info),
-            1 => -1 - $readLen($info),
-            2 => (static function () use ($data, &$offset, $info, $readLen, $len): string {
-                $n = $readLen($info);
-                if ($offset + $n > $len) {
-                    throw new RuntimeException('CBOR bstr terpotong.');
-                }
-                $out = substr($data, $offset, $n);
-                $offset += $n;
-                return $out;
-            })(),
-            3 => (static function () use ($data, &$offset, $info, $readLen, $len): string {
-                $n = $readLen($info);
-                if ($offset + $n > $len) {
-                    throw new RuntimeException('CBOR tstr terpotong.');
-                }
-                $out = substr($data, $offset, $n);
-                $offset += $n;
-                return $out;
-            })(),
-            4 => (static function () use ($data, &$offset, $info, $readLen): array {
-                $n = $readLen($info);
-                $arr = [];
-                for ($i = 0; $i < $n; $i++) {
-                    $arr[] = self::cborDecode($data, $offset);
-                }
-                return $arr;
-            })(),
-            5 => (static function () use ($data, &$offset, $info, $readLen): array {
-                $n = $readLen($info);
-                $map = [];
-                for ($i = 0; $i < $n; $i++) {
-                    $k = self::cborDecode($data, $offset);
-                    $v = self::cborDecode($data, $offset);
-                    $map[$k] = $v;
-                }
-                return $map;
-            })(),
-            7 => match ($info) {
-                20 => false,
-                21 => true,
-                22 => null,
-                23 => null,
-                default => null,
-            },
-            default => throw new RuntimeException('Tipe data CBOR tidak didukung.'),
-        };
     }
 
     /**

@@ -19,13 +19,14 @@ const results = [];
 function check(label, pass, detail = '') {
   const ok = Boolean(pass);
   results.push({ label, pass: ok, detail });
-  console.log(`  ${ok ? '[PASS]' : '[FAIL]'} ${label}${detail ? ` — ${detail}` : ''}`);
+  const suffix = detail ? ` — ${detail}` : '';
+  console.log(`  ${ok ? '[PASS]' : '[FAIL]'} ${label}${suffix}`);
 }
 
 async function getCsrf(route = '/login') {
   const res = await fetch(`${PORTAL}/?route=${route}`);
   const html = await res.text();
-  const match = html.match(/name="_csrf" value="([^"]+)"/);
+  const match = /name="_csrf" value="([^"]+)"/.exec(html);
   const setCookie = res.headers.getSetCookie?.() ?? [];
   const session = setCookie.find(c => c.startsWith('DLS_STUDENT='))?.split(';')[0];
   return { token: match?.[1], session, status: res.status };
@@ -99,7 +100,7 @@ check('valid login succeeds (redirect to /student or /auth/2fa)',
 const preRes = await fetch(`${PORTAL}/?route=/login`);
 const preCookie = (preRes.headers.getSetCookie?.() ?? []).find(c => c.startsWith('DLS_STUDENT='))?.split(';')[0];
 const preHtml = await preRes.text();
-const preToken = preHtml.match(/name="_csrf" value="([^"]+)"/)?.[1] ?? '';
+const preToken = /name="_csrf" value="([^"]+)"/.exec(preHtml)?.[1] ?? '';
 const postRes = await postLogin(STUDENT.npk, STUDENT.password, preToken, preCookie);
 const postCookie = (postRes.headers.getSetCookie?.() ?? []).find(c => c.startsWith('DLS_STUDENT='))?.split(';')[0];
 const rotated = Boolean(preCookie && postCookie) && preCookie.split('=')[1] !== postCookie.split('=')[1];

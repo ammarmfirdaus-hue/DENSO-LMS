@@ -13,7 +13,7 @@ describe('DX_LMS_M_Notifications_Badge popup modal and edge cases', () => {
     document.head.innerHTML = '<meta name="dls-api-base" content="http://127.0.0.1:3001/api/v1">';
     document.body.innerHTML = '<a href="?route=/student/notifikasi"><span data-notification-count hidden>0</span></a>';
 
-    let latestQueue = [
+    const latestQueue = [
       {
         notification_id: 77,
         title: 'Hasil Nilai Rilis',

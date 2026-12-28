@@ -71,7 +71,13 @@ final class StudentQuizTest extends TestCase
 
         // CBOR map {"authData": bstr} -> key tstr(8) = 0x68 . 'authData'
         $lenAuth = strlen($authData);
-        $bstrHeader = $lenAuth < 24 ? chr(0x40 | $lenAuth) : ($lenAuth < 256 ? "\x58" . chr($lenAuth) : "\x59" . pack('n', $lenAuth));
+        if ($lenAuth < 24) {
+            $bstrHeader = chr(0x40 | $lenAuth);
+        } elseif ($lenAuth < 256) {
+            $bstrHeader = "\x58" . chr($lenAuth);
+        } else {
+            $bstrHeader = "\x59" . pack('n', $lenAuth);
+        }
         $attObjBin = "\xA1\x68authData" . $bstrHeader . $authData;
 
         $reg = DlsWebAuthn::verifyRegistration(
@@ -92,9 +98,11 @@ final class StudentQuizTest extends TestCase
         openssl_sign($signedPayload, $sig, $ecKey, OPENSSL_ALGO_SHA256);
 
         $newCount = DlsWebAuthn::verifyAssertion(
-            DlsWebAuthn::base64UrlEncode($assertAuthData),
-            DlsWebAuthn::base64UrlEncode($getClient),
-            DlsWebAuthn::base64UrlEncode($sig),
+            [
+                'authenticatorData' => DlsWebAuthn::base64UrlEncode($assertAuthData),
+                'clientDataJSON' => DlsWebAuthn::base64UrlEncode($getClient),
+                'signature' => DlsWebAuthn::base64UrlEncode($sig),
+            ],
             $getChallenge,
             $pem,
             1,
@@ -143,7 +151,7 @@ final class StudentQuizTest extends TestCase
 
         // Logger secret redaction + request middleware clean handle()
         dlsPhpLog('INFO', 'READ', 'TEST', 'token=secret123 password=abc ok');
-        DX_LMS_M_Request_Middleware::handle();
+        DxLmsMRequestMiddleware::handle();
 
         // Violation tracking + auto-submit on quiz controller
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
@@ -164,7 +172,7 @@ final class StudentQuizTest extends TestCase
             ->execute([$vTok, gmdate('Y-m-d H:i:s'), gmdate('Y-m-d H:i:s', time() + 900)]);
         unset($_SERVER['HTTP_X_CSRF_TOKEN']);
         $_POST = ['_csrf' => $_SESSION['csrf_token'], '_quiz_session' => $vTok, 'violation_type' => 'tab_switch', 'reason' => 'Window blur'];
-        $quizCtrl = new DX_LMS_T_Student_Quiz();
+        $quizCtrl = new DxLmsTStudentQuiz();
         try {
             $quizCtrl->index();
             $this->fail('Expected jsonResponse');

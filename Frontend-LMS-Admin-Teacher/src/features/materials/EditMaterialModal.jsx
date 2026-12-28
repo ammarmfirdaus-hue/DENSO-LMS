@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Film, PlayCircle, Save, X } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
@@ -16,6 +17,74 @@ const MATERIAL_TYPES = [
 const FIELD_CLASS =
   'mt-1.5 h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]';
 
+function resolveInitialEditVideoSource(submission, isInitialUrl) {
+  if (isInitialUrl) return 'youtube';
+  return submission?.file_path ? 'file' : 'youtube';
+}
+
+function normalizeMaterialExternalUrl(rawValue, onNormalized) {
+  let normalized = rawValue.trim();
+  if (!normalized) return '';
+  if (!/^https?:\/\//i.test(normalized)) {
+    normalized = `https://${normalized}`;
+    onNormalized(normalized);
+  }
+  return normalized;
+}
+
+function validateAndBuildEditContent({ type, videoSource, isText, htmlContent, urlInput, setUrlInput }) {
+  if (isText) {
+    if (!htmlContent.trim()) {
+      void showAlert.warning(
+        'Isi Materi Diperlukan',
+        'Silakan ketikkan konten materi pembelajaran pada editor teks TinyMCE.'
+      );
+      return { ok: false, content: '' };
+    }
+    return { ok: true, content: htmlContent };
+  }
+  if (type === 'video' && videoSource === 'youtube') {
+    const normalized = normalizeMaterialExternalUrl(urlInput, setUrlInput);
+    if (!normalized) {
+      void showAlert.warning(
+        'Tautan YouTube Diperlukan',
+        'Silakan masukkan URL YouTube yang valid (diawali https://).'
+      );
+      return { ok: false, content: '' };
+    }
+    try {
+      new URL(normalized);
+    } catch {
+      void showAlert.warning('URL Tidak Valid', 'Format URL video tidak valid.');
+      return { ok: false, content: '' };
+    }
+    return { ok: true, content: normalized };
+  }
+  if (type === 'link') {
+    const normalized = normalizeMaterialExternalUrl(urlInput, setUrlInput);
+    if (!normalized) {
+      void showAlert.warning('Tautan Diperlukan', 'Silakan masukkan tautan eksternal yang valid.');
+      return { ok: false, content: '' };
+    }
+    return { ok: true, content: normalized };
+  }
+  return { ok: true, content: '' };
+}
+
+function applyEditSubmissionPayload(formData, { type, isText, showUrlInput, finalContent, submission }) {
+  if (isText || showUrlInput) {
+    formData.set('content', finalContent);
+  }
+  if (type !== 'document') return;
+  const uploadedFile = formData.get('file');
+  if (uploadedFile instanceof File && uploadedFile.size > 0) {
+    const isPdf = uploadedFile.type === 'application/pdf' || /\.pdf$/i.test(uploadedFile.name);
+    formData.set('type', isPdf ? 'pdf' : 'document');
+  } else if (submission?.material_type === 'pdf') {
+    formData.set('type', 'pdf');
+  }
+}
+
 // Modal for editing rejected or pending-admin submissions and direct published course materials.
 export default function EditMaterialModal({ submission, onClose, onSuccess }) {
   // Normalizes PDF/document types to a single dropdown value and infers initial video source.
@@ -24,7 +93,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
   const isInitialUrl = Boolean(
     submission?.content && /^https?:\/\//i.test(submission.content.trim())
   );
-  const defaultVideoSource = isInitialUrl ? 'youtube' : submission?.file_path ? 'file' : 'youtube';
+  const defaultVideoSource = resolveInitialEditVideoSource(submission, isInitialUrl);
   const [type, setType] = useState(defaultType);
   const [videoSource, setVideoSource] = useState(defaultVideoSource);
   const [htmlContent, setHtmlContent] = useState(submission?.content || '');
@@ -45,64 +114,27 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
   // Normalizes URL/HTML content and maps uploaded PDF files back to type "pdf" before PUT.
   async function handleSubmit(e) {
     e.preventDefault();
-    if (isText && !htmlContent.trim()) {
-      void showAlert.warning(
-        'Isi Materi Diperlukan',
-        'Silakan ketikkan konten materi pembelajaran pada editor teks TinyMCE.'
-      );
-      return;
-    }
-
-    let finalContent = isText ? htmlContent : '';
-
-    if (type === 'video' && videoSource === 'youtube') {
-      let normalized = urlInput.trim();
-      if (!normalized) {
-        void showAlert.warning(
-          'Tautan YouTube Diperlukan',
-          'Silakan masukkan URL YouTube yang valid (diawali https://).'
-        );
-        return;
-      }
-      if (!/^https?:\/\//i.test(normalized)) {
-        normalized = 'https://' + normalized;
-        setUrlInput(normalized);
-      }
-      try {
-        new URL(normalized);
-      } catch {
-        void showAlert.warning('URL Tidak Valid', 'Format URL video tidak valid.');
-        return;
-      }
-      finalContent = normalized;
-    } else if (type === 'link') {
-      let normalized = urlInput.trim();
-      if (!normalized) {
-        void showAlert.warning('Tautan Diperlukan', 'Silakan masukkan tautan eksternal yang valid.');
-        return;
-      }
-      if (!/^https?:\/\//i.test(normalized)) {
-        normalized = 'https://' + normalized;
-        setUrlInput(normalized);
-      }
-      finalContent = normalized;
-    }
+    const resolved = validateAndBuildEditContent({
+      type,
+      videoSource,
+      isText,
+      htmlContent,
+      urlInput,
+      setUrlInput,
+    });
+    if (!resolved.ok) return;
 
     setBusy(true);
     setError('');
 
     const formData = new FormData(e.currentTarget);
-    if (isText || showUrlInput) {
-      formData.set('content', finalContent);
-    }
-    const uploadedFile = formData.get('file');
-    if (type === 'document') {
-      if (uploadedFile instanceof File && uploadedFile.size > 0) {
-        formData.set('type', uploadedFile.type === 'application/pdf' || /\.pdf$/i.test(uploadedFile.name) ? 'pdf' : 'document');
-      } else if (submission?.material_type === 'pdf') {
-        formData.set('type', 'pdf');
-      }
-    }
+    applyEditSubmissionPayload(formData, {
+      type,
+      isText,
+      showUrlInput,
+      finalContent: resolved.content,
+      submission,
+    });
 
     // Published course materials edit directly; workflow items update the submission record.
     try {
@@ -126,14 +158,22 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
   return (
     <div
       className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10"
-      role="dialog"
-      aria-modal="true"
       data-no-persist="true"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
     >
-      <div className="dls-modal-panel flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden sm:max-h-[85dvh]">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Area luar edit materi"
+        data-dls-action-ignore="true"
+        onClick={onClose}
+        className="absolute inset-0 cursor-default border-0 bg-transparent"
+      />
+      <dialog
+        open
+        aria-modal="true"
+        aria-label="Edit Materi Pembelajaran"
+        className="dls-modal-panel relative z-10 m-0 flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden border-0 p-0 text-inherit sm:max-h-[85dvh]"
+      >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EBECEF] px-6 py-4 sm:px-7 sm:py-5 dark:border-[#2e2e2e]">
           <div className="min-w-0">
             <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-primary dark:text-red-400">
@@ -312,11 +352,11 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
                 </label>
                 {submission.original_file_name && (
                   <p className="mt-1 text-xs text-muted">
-                    File saat ini:{' '}
+                    <span>File saat ini: </span>
                     <span className="font-semibold text-primary">
                       {submission.original_file_name}
                     </span>
-                    . Unggah berkas baru jika ingin mengganti.
+                    <span>. Unggah berkas baru jika ingin mengganti.</span>
                   </p>
                 )}
                 <input
@@ -363,7 +403,26 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
             </div>
           </form>
         </div>
-      </div>
+      </dialog>
     </div>
   );
 }
+
+EditMaterialModal.propTypes = {
+  submission: PropTypes.shape({
+    material_type: PropTypes.string,
+    content: PropTypes.string,
+    file_path: PropTypes.string,
+    directCourseMaterial: PropTypes.bool,
+    material_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    submission_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    status: PropTypes.string,
+    reviewer_comment: PropTypes.string,
+    admin_comment: PropTypes.string,
+    title: PropTypes.string,
+    min_read_minutes: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    original_file_name: PropTypes.string,
+  }),
+  onClose: PropTypes.func.isRequired,
+  onSuccess: PropTypes.func.isRequired,
+};

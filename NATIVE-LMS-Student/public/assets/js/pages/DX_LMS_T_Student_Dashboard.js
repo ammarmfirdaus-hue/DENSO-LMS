@@ -70,7 +70,8 @@
                 courses: Array.isArray(parsed.courses) ? parsed.courses : [],
                 summary: parsed.summary || {}
             };
-        } catch (_) {
+        } catch {
+            // Ignore malformed dashboard JSON config.
             return { courses: [], summary: {} };
         }
     }
@@ -176,77 +177,131 @@
             document.body.style.overflow = '';
         }
 
-        window.dlsOpenStatModal = function (kind, payload) {
-            if (!statModal || !statTitle || !statSub || !statBody || !statCta || !statFilterBtn) return;
-            pendingFilterStatus = '';
-            statFilterBtn.classList.add('hidden');
+        function resolveCourseCtaText(payload) {
+            if (payload.status === 'selesai') return 'Lihat Detail Course';
+            return payload.progress > 0 ? 'Lanjutkan Belajar' : 'Mulai Course';
+        }
 
-            if (kind === 'course' && payload) {
-                var sm = statusLabel(payload.status);
-                statTitle.textContent = payload.title || 'Detail Course';
-                statSub.textContent = (payload.category || 'Wajib') + ' · Ringkasan progres belajar';
-                statBody.innerHTML =
+        function buildCourseStatContent(payload) {
+            var sm = statusLabel(payload.status);
+            var pct = Number(payload.progress || 0);
+            return {
+                title: payload.title || 'Detail Course',
+                sub: (payload.category || 'Wajib') + ' · Ringkasan progres belajar',
+                body:
                     '<div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] p-4 space-y-3">' +
                         '<div class="flex items-center justify-between gap-2">' +
                             '<span class="inline-flex items-center rounded-md px-2.5 py-0.5 text-[11px] font-semibold ' + sm.cls + '">' + escHtml(sm.text) + '</span>' +
-                            '<span class="text-2xl font-bold tabular-nums text-[#25292e] dark:text-[#ededed]">' + Number(payload.progress || 0) + '%</span>' +
+                            '<span class="text-2xl font-bold tabular-nums text-[#25292e] dark:text-[#ededed]">' + pct + '%</span>' +
                         '</div>' +
                         '<div class="h-2 w-full rounded-full bg-[#e2dfda] dark:bg-[#2e2e2e] overflow-hidden">' +
-                            '<div class="h-full rounded-full ' + sm.bar + '" style="width:' + Number(payload.progress || 0) + '%"></div>' +
+                            '<div class="h-full rounded-full ' + sm.bar + '" style="width:' + pct + '%"></div>' +
                         '</div>' +
                         '<p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums">' + Number(payload.done || 0) + ' dari ' + Number(payload.total || 0) + ' modul selesai</p>' +
-                    '</div>';
-                statCta.textContent = payload.status === 'selesai' ? 'Lihat Detail Course' : (payload.progress > 0 ? 'Lanjutkan Belajar' : 'Mulai Course');
-                statCta.setAttribute('href', payload.url || '?route=/student/courses');
-            } else if (kind === 'status_selesai' || kind === 'completed') {
-                var doneList = courseData.filter(function (c) { return c.status === 'selesai'; });
-                statTitle.textContent = 'Course Selesai';
-                statSub.textContent = completedCountVal + ' course telah tuntas';
-                statBody.innerHTML = renderCourseRows(doneList, 'Belum ada course yang selesai. Lanjutkan belajarmu untuk menuntaskan modul.');
-                statCta.textContent = 'Lihat Riwayat & Sertifikat';
-                statCta.setAttribute('href', '?route=/student/riwayat');
-                pendingFilterStatus = 'selesai';
-                statFilterBtn.classList.remove('hidden');
-            } else if (kind === 'status_berjalan' || kind === 'active') {
-                var activeList = kind === 'active'
-                    ? courseData.filter(function (c) { return c.status !== 'selesai'; })
-                    : courseData.filter(function (c) { return c.status === 'berjalan'; });
-                statTitle.textContent = kind === 'active' ? 'Course Aktif' : 'Sedang Berjalan';
-                statSub.textContent = (kind === 'active' ? activeCountVal : activeList.length) + ' course dalam daftar belajarmu';
-                statBody.innerHTML = renderCourseRows(activeList, 'Tidak ada course yang sedang berjalan saat ini.');
-                statCta.textContent = 'Buka Course Saya';
-                statCta.setAttribute('href', '?route=/student/courses');
-                pendingFilterStatus = 'berjalan';
-                statFilterBtn.classList.remove('hidden');
-            } else if (kind === 'status_belum') {
-                var notStartedList = courseData.filter(function (c) { return c.status === 'belum'; });
-                statTitle.textContent = 'Belum Dimulai';
-                statSub.textContent = notStartedList.length + ' course siap untuk dimulai';
-                statBody.innerHTML = renderCourseRows(notStartedList, 'Semua course sudah kamu mulai.');
-                statCta.textContent = 'Buka Course Saya';
-                statCta.setAttribute('href', '?route=/student/courses');
-                pendingFilterStatus = 'belum';
-                statFilterBtn.classList.remove('hidden');
-            } else if (kind === 'avg_score') {
-                statTitle.textContent = 'Rata-Rata Nilai';
-                statSub.textContent = 'Ringkasan capaian evaluasi & Post Test';
-                statBody.innerHTML =
+                    '</div>',
+                ctaText: resolveCourseCtaText(payload),
+                ctaHref: payload.url || '?route=/student/courses',
+                filterStatus: ''
+            };
+        }
+
+        function buildActiveStatContent(kind) {
+            var activeList = kind === 'active'
+                ? courseData.filter(function (c) { return c.status !== 'selesai'; })
+                : courseData.filter(function (c) { return c.status === 'berjalan'; });
+            return {
+                title: kind === 'active' ? 'Course Aktif' : 'Sedang Berjalan',
+                sub: (kind === 'active' ? activeCountVal : activeList.length) + ' course dalam daftar belajarmu',
+                body: renderCourseRows(activeList, 'Tidak ada course yang sedang berjalan saat ini.'),
+                ctaText: 'Buka Course Saya',
+                ctaHref: '?route=/student/courses',
+                filterStatus: 'berjalan'
+            };
+        }
+
+        function buildAvgScoreStatContent() {
+            var scoreNote = avgScoreVal === '—'
+                ? 'Nilai akan terhitung otomatis setelah evaluasi dipublikasikan.'
+                : 'Dihitung dari evaluasi yang telah dipublikasikan.';
+            return {
+                title: 'Rata-Rata Nilai',
+                sub: 'Ringkasan capaian evaluasi & Post Test',
+                body:
                     '<div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] p-5 text-center space-y-1.5">' +
                         '<p class="text-xs font-medium text-[#666d75] dark:text-[#8f8f8f]">Skor Rata-Rata Saat Ini</p>' +
                         '<p class="text-3xl font-bold tabular-nums text-[#25292e] dark:text-[#ededed]">' + escHtml(avgScoreVal) + '</p>' +
-                        '<p class="text-xs text-[#666d75] dark:text-[#8f8f8f]">' + (avgScoreVal === '—' ? 'Nilai akan terhitung otomatis setelah evaluasi dipublikasikan.' : 'Dihitung dari evaluasi yang telah dipublikasikan.') + '</p>' +
-                    '</div>';
-                statCta.textContent = 'Buka Nilai & Evaluasi';
-                statCta.setAttribute('href', '?route=/student/nilai');
-            } else if (kind === 'certificates') {
-                var certCourses = courseData.filter(function (c) { return c.status === 'selesai'; });
-                statTitle.textContent = 'Sertifikat Diperoleh';
-                statSub.textContent = certCountVal + ' sertifikat tersedia';
-                statBody.innerHTML = certCountVal > 0
-                    ? renderCourseRows(certCourses, 'Sertifikat dapat diunduh dari halaman Riwayat & Sertifikat.')
-                    : '<div class="rounded-lg border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] p-6 text-center text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada sertifikat. Selesaikan course dan lulus Post Test untuk memperoleh sertifikat.</div>';
-                statCta.textContent = 'Buka Riwayat & Sertifikat';
-                statCta.setAttribute('href', '?route=/student/riwayat');
+                        '<p class="text-xs text-[#666d75] dark:text-[#8f8f8f]">' + scoreNote + '</p>' +
+                    '</div>',
+                ctaText: 'Buka Nilai & Evaluasi',
+                ctaHref: '?route=/student/nilai',
+                filterStatus: ''
+            };
+        }
+
+        function buildCertificatesStatContent() {
+            var certCourses = courseData.filter(function (c) { return c.status === 'selesai'; });
+            var certBody = certCountVal > 0
+                ? renderCourseRows(certCourses, 'Sertifikat dapat diunduh dari halaman Riwayat & Sertifikat.')
+                : '<div class="rounded-lg border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] p-6 text-center text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada sertifikat. Selesaikan course dan lulus Post Test untuk memperoleh sertifikat.</div>';
+            return {
+                title: 'Sertifikat Diperoleh',
+                sub: certCountVal + ' sertifikat tersedia',
+                body: certBody,
+                ctaText: 'Buka Riwayat & Sertifikat',
+                ctaHref: '?route=/student/riwayat',
+                filterStatus: ''
+            };
+        }
+
+        function buildStatModalContent(kind, payload) {
+            if (kind === 'course' && payload) {
+                return buildCourseStatContent(payload);
+            }
+            if (kind === 'status_selesai' || kind === 'completed') {
+                var doneList = courseData.filter(function (c) { return c.status === 'selesai'; });
+                return {
+                    title: 'Course Selesai',
+                    sub: completedCountVal + ' course telah tuntas',
+                    body: renderCourseRows(doneList, 'Belum ada course yang selesai. Lanjutkan belajarmu untuk menuntaskan modul.'),
+                    ctaText: 'Lihat Riwayat & Sertifikat',
+                    ctaHref: '?route=/student/riwayat',
+                    filterStatus: 'selesai'
+                };
+            }
+            if (kind === 'status_berjalan' || kind === 'active') {
+                return buildActiveStatContent(kind);
+            }
+            if (kind === 'status_belum') {
+                var notStartedList = courseData.filter(function (c) { return c.status === 'belum'; });
+                return {
+                    title: 'Belum Dimulai',
+                    sub: notStartedList.length + ' course siap untuk dimulai',
+                    body: renderCourseRows(notStartedList, 'Semua course sudah kamu mulai.'),
+                    ctaText: 'Buka Course Saya',
+                    ctaHref: '?route=/student/courses',
+                    filterStatus: 'belum'
+                };
+            }
+            if (kind === 'avg_score') {
+                return buildAvgScoreStatContent();
+            }
+            if (kind === 'certificates') {
+                return buildCertificatesStatContent();
+            }
+            return null;
+        }
+
+        window.dlsOpenStatModal = function (kind, payload) {
+            if (!statModal || !statTitle || !statSub || !statBody || !statCta || !statFilterBtn) return;
+            var content = buildStatModalContent(kind, payload);
+            pendingFilterStatus = content ? content.filterStatus : '';
+            statFilterBtn.classList.toggle('hidden', !pendingFilterStatus);
+            if (content) {
+                statTitle.textContent = content.title;
+                statSub.textContent = content.sub;
+                statBody.innerHTML = content.body;
+                statCta.textContent = content.ctaText;
+                statCta.setAttribute('href', content.ctaHref);
             }
 
             statModal.classList.remove('hidden');

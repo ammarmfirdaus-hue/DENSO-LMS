@@ -25,15 +25,15 @@ final class StudentProfilWebTest extends TestCase
     {
         $m = $major << 5;
         if ($n < 24) {
-            return chr($m | $n);
+            $encoded = chr($m | $n);
+        } elseif ($n <= 0xFF) {
+            $encoded = chr($m | 24) . chr($n);
+        } elseif ($n <= 0xFFFF) {
+            $encoded = chr($m | 25) . pack('n', $n);
+        } else {
+            $encoded = chr($m | 26) . pack('N', $n);
         }
-        if ($n <= 0xFF) {
-            return chr($m | 24) . chr($n);
-        }
-        if ($n <= 0xFFFF) {
-            return chr($m | 25) . pack('n', $n);
-        }
-        return chr($m | 26) . pack('N', $n);
+        return $encoded;
     }
 
     private function cborInt(int $v): string
@@ -64,7 +64,7 @@ final class StudentProfilWebTest extends TestCase
         $y = str_pad((string) $ecDetails['ec']['y'], 32, "\x00", STR_PAD_LEFT);
 
         // COSE EC2 map: {1: 2, 3: -7, -1: 1, -2: x, -3: y}
-        $coseEc = chr((5 << 5) | 5)
+        $coseEc = $this->cborUint(5, 5)
             . $this->cborInt(1) . $this->cborInt(2)
             . $this->cborInt(3) . $this->cborInt(-7)
             . $this->cborInt(-1) . $this->cborInt(1)
@@ -80,7 +80,7 @@ final class StudentProfilWebTest extends TestCase
             . $credId
             . $coseEc;
 
-        $attObj = chr((5 << 5) | 2)
+        $attObj = $this->cborUint(5, 2)
             . $this->cborText('fmt') . $this->cborText('none')
             . $this->cborText('authData') . $this->cborBytes($authData);
 
@@ -111,9 +111,11 @@ final class StudentProfilWebTest extends TestCase
         openssl_sign($signedPayload, $sigBin, $ecKey, OPENSSL_ALGO_SHA256);
 
         $newCount = DlsWebAuthn::verifyAssertion(
-            DlsWebAuthn::base64UrlEncode($assertAuthData),
-            DlsWebAuthn::base64UrlEncode($clientDataGet),
-            DlsWebAuthn::base64UrlEncode($sigBin),
+            [
+                'authenticatorData' => DlsWebAuthn::base64UrlEncode($assertAuthData),
+                'clientDataJSON' => DlsWebAuthn::base64UrlEncode($clientDataGet),
+                'signature' => DlsWebAuthn::base64UrlEncode($sigBin),
+            ],
             $challenge,
             $regResult['public_key_pem'],
             5,
@@ -123,16 +125,16 @@ final class StudentProfilWebTest extends TestCase
         $this->assertSame(6, $newCount);
 
         // RS256 registration
-        $rsaKey = openssl_pkey_new(['private_key_bits' => 1024, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $rsaKey = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
         $rsaDetails = openssl_pkey_get_details($rsaKey);
-        $coseRsa = chr((5 << 5) | 4)
+        $coseRsa = $this->cborUint(5, 4)
             . $this->cborInt(1) . $this->cborInt(3)
             . $this->cborInt(3) . $this->cborInt(-257)
             . $this->cborInt(-1) . $this->cborBytes($rsaDetails['rsa']['n'])
             . $this->cborInt(-2) . $this->cborBytes($rsaDetails['rsa']['e']);
         $rsaAuthData = hash('sha256', $rpId, true)
             . chr(0x45) . pack('N', 1) . str_repeat("\x11", 16) . pack('n', 8) . '12345678' . $coseRsa;
-        $rsaAtt = chr((5 << 5) | 2)
+        $rsaAtt = $this->cborUint(5, 2)
             . $this->cborText('flags') . chr((4 << 5) | 3) . chr((7 << 5) | 20) . chr((7 << 5) | 21) . chr((7 << 5) | 22)
             . $this->cborText('authData') . $this->cborBytes($rsaAuthData);
         $rsaReg = DlsWebAuthn::verifyRegistration(
@@ -148,9 +150,11 @@ final class StudentProfilWebTest extends TestCase
         $badSignCountException = null;
         try {
             DlsWebAuthn::verifyAssertion(
-                DlsWebAuthn::base64UrlEncode($assertAuthData),
-                DlsWebAuthn::base64UrlEncode($clientDataGet),
-                DlsWebAuthn::base64UrlEncode($sigBin),
+                [
+                    'authenticatorData' => DlsWebAuthn::base64UrlEncode($assertAuthData),
+                    'clientDataJSON' => DlsWebAuthn::base64UrlEncode($clientDataGet),
+                    'signature' => DlsWebAuthn::base64UrlEncode($sigBin),
+                ],
                 $challenge,
                 $regResult['public_key_pem'],
                 10,

@@ -46,9 +46,7 @@ async function trimMediaCache(cache) {
   const keys = await cache.keys();
   if (keys.length <= MAX_MEDIA_ENTRIES) return;
   const excess = keys.length - MAX_MEDIA_ENTRIES;
-  for (let i = 0; i < excess; i += 1) {
-    await cache.delete(keys[i]);
-  }
+  await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)));
 }
 
 async function handleImageCacheFirst(request) {
@@ -156,7 +154,7 @@ self.addEventListener('push', (event) => {
 // Focuses an existing portal window or opens the notification target URL when clicked.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || SCOPE_PATH + 'notifications';
+  const targetUrl = event.notification.data?.url || SCOPE_PATH + 'notifications';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {

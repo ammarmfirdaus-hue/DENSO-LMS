@@ -18,10 +18,10 @@ function verifiedUserOrIpKey(req) {
     let token = scheme === 'Bearer' ? bearer : '';
     if (!token) {
       const cookieHeader = req.get?.('cookie') || req.headers?.cookie || '';
-      const cookieNames = [env.SSO_COOKIE_NAME, `${env.SSO_COOKIE_NAME}_student`];
+      const cookieNames = new Set([env.SSO_COOKIE_NAME, `${env.SSO_COOKIE_NAME}_student`]);
       for (const part of String(cookieHeader).split(';')) {
         const eq = part.indexOf('=');
-        if (eq > 0 && cookieNames.includes(part.slice(0, eq).trim())) {
+        if (eq > 0 && cookieNames.has(part.slice(0, eq).trim())) {
           token = decodeURIComponent(part.slice(eq + 1).trim());
           break;
         }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Server, RefreshCw, Save, Cable, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api, API_BASE, storeApiBaseUrl } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
@@ -14,6 +15,39 @@ function editableApiBase() {
     : API_BASE;
 }
 
+function resolveWorkerStatusText(sync) {
+  if (!sync?.running) return 'Tidak aktif';
+  return sync.inFlight ? 'Sinkronisasi berjalan' : 'Aktif';
+}
+
+function renderSyncBody(loading, sync) {
+  if (loading) {
+    return (
+      <div className="space-y-3 animate-pulse">
+        <div className="h-14 rounded-lg bg-surface-container" />
+        <div className="h-14 rounded-lg bg-surface-container" />
+      </div>
+    );
+  }
+  const statusText = resolveWorkerStatusText(sync);
+  const targetText = sync?.configured ? `${sync.host} / ${sync.database}` : 'Belum dikonfigurasi';
+  const scheduleText = sync?.enabled ? `Tiap ${Math.round((sync.intervalMs || 0) / 1000)} detik` : 'Nonaktif';
+  const lastSyncText = sync?.lastSyncAt ? new Date(sync.lastSyncAt).toLocaleString('id-ID') : 'Belum ada data';
+  return (
+    <dl className="grid gap-3 sm:grid-cols-2">
+      <InfoItem label="Status Worker" value={statusText} />
+      <InfoItem label="Target MySQL" value={targetText} />
+      <InfoItem label="Jadwal Berkala" value={scheduleText} />
+      <InfoItem label="Sinkronisasi Terakhir" value={lastSyncText} />
+    </dl>
+  );
+}
+
+function getSyncBadgeProps(sync) {
+  if (!sync?.running) return { status: 'inactive', label: 'Nonaktif' };
+  return { status: 'active', label: sync.inFlight ? 'Sedang Sinkron' : 'Worker Aktif' };
+}
+
 // Admin settings page for shared backend API base URL and manual MySQL student sync triggers.
 export default function ApiSettingsPage() {
   const [apiBaseUrl, setApiBaseUrl] = useState('');
@@ -24,13 +58,17 @@ export default function ApiSettingsPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  async function fetchApiConfig() {
+    const config = await api('/settings/api');
+    setApiBaseUrl(config.apiBaseUrl || editableApiBase());
+    setSync(config.studentSync || null);
+    setError('');
+  }
+
   async function load() {
     setLoading(true);
     try {
-      const config = await api('/settings/api');
-      setApiBaseUrl(config.apiBaseUrl || editableApiBase());
-      setSync(config.studentSync || null);
-      setError('');
+      await fetchApiConfig();
     } catch (loadError) {
       setError(loadError.message);
       void showAlert.error('Gagal Memuat Pengaturan API', loadError.message);
@@ -39,7 +77,25 @@ export default function ApiSettingsPage() {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const config = await api('/settings/api');
+        if (!active) return;
+        setApiBaseUrl(config.apiBaseUrl || editableApiBase());
+        setSync(config.studentSync || null);
+        setError('');
+      } catch (loadError) {
+        if (!active) return;
+        setError(loadError.message);
+        void showAlert.error('Gagal Memuat Pengaturan API', loadError.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   // Probes the backend /health endpoint directly with a 7s timeout before saving.
   async function testApi() {
@@ -123,10 +179,10 @@ export default function ApiSettingsPage() {
       )}
 
       {message && (
-        <div role="status" className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+        <output className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{message}</span>
-        </div>
+        </output>
       )}
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -141,7 +197,7 @@ export default function ApiSettingsPage() {
         >
           <form onSubmit={save} data-no-persist="true" className="flex h-full flex-col gap-4">
             <label className="block text-sm font-semibold text-on-surface">
-              URL API Backend
+              <span>URL API Backend</span>
               <input
                 required
                 type="url"
@@ -155,8 +211,9 @@ export default function ApiSettingsPage() {
             </label>
 
             <p className="text-xs leading-relaxed text-muted">
-              Contoh lokal: <code className="rounded bg-surface-low px-1.5 py-0.5 font-mono">http://127.0.0.1:3001/api/v1</code>.{' '}
-              Pastikan domain tersebut mendukung CORS serta cookie SSO untuk browser pengguna.
+              <span>Contoh lokal: </span>
+              <code className="rounded bg-surface-low px-1.5 py-0.5 font-mono">http://127.0.0.1:3001/api/v1</code>
+              <span>. Pastikan domain tersebut mendukung CORS serta cookie SSO untuk browser pengguna.</span>
             </p>
 
             <div className="mt-auto flex flex-wrap gap-2.5 border-t border-outline pt-4">
@@ -183,32 +240,9 @@ export default function ApiSettingsPage() {
         <Card
           title="Sinkronisasi Native Student"
           subtitle="Sinkronisasi dua arah course, sesi, materi, progres belajar, dan nilai antara SQL Server & MySQL."
-          action={
-            <StatusBadge
-              status={sync?.running ? 'active' : 'inactive'}
-              label={sync?.running ? (sync.inFlight ? 'Sedang Sinkron' : 'Worker Aktif') : 'Nonaktif'}
-            />
-          }
+          action={<StatusBadge {...getSyncBadgeProps(sync)} />}
         >
-          {loading ? (
-            <div className="space-y-3 animate-pulse">
-              <div className="h-14 rounded-lg bg-surface-container" />
-              <div className="h-14 rounded-lg bg-surface-container" />
-            </div>
-          ) : (
-            <dl className="grid gap-3 sm:grid-cols-2">
-              <InfoItem label="Status Worker" value={sync?.running ? (sync.inFlight ? 'Sinkronisasi berjalan' : 'Aktif') : 'Tidak aktif'} />
-              <InfoItem label="Target MySQL" value={sync?.configured ? `${sync.host} / ${sync.database}` : 'Belum dikonfigurasi'} />
-              <InfoItem
-                label="Jadwal Berkala"
-                value={sync?.enabled ? `Tiap ${Math.round((sync.intervalMs || 0) / 1000)} detik` : 'Nonaktif'}
-              />
-              <InfoItem
-                label="Sinkronisasi Terakhir"
-                value={sync?.lastSyncAt ? new Date(sync.lastSyncAt).toLocaleString('id-ID') : 'Belum ada data'}
-              />
-            </dl>
-          )}
+          {renderSyncBody(loading, sync)}
 
           {sync?.lastSyncError && (
             <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
@@ -243,3 +277,8 @@ function InfoItem({ label, value }) {
     </div>
   );
 }
+
+InfoItem.propTypes = {
+  label: PropTypes.string.isRequired,
+  value: PropTypes.string,
+};

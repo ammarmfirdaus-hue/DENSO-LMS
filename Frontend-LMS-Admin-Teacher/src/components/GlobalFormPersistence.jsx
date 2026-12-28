@@ -45,7 +45,7 @@ try {
 // Opt-in filter: only persists inputs inside [data-persist-form="true"] or [data-persist-scope],
 // excluding edit dialogs, search boxes, passwords, files, and TinyMCE internals.
 function isExcludedElement(el) {
-  if (!el || !el.tagName) return true;
+  if (!el?.tagName) return true;
   if (typeof window !== 'undefined' && window.location.pathname === '/login') return true;
   const tag = el.tagName.toUpperCase();
   if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return true;
@@ -79,7 +79,7 @@ function isExcludedElement(el) {
 
 // Builds a storage scope from data-persist-scope or route + entity query params (+ modal title).
 function getScopeKey(el, location) {
-  const customScope = el.closest('[data-persist-scope]')?.getAttribute('data-persist-scope');
+  const customScope = el.closest('[data-persist-scope]')?.dataset.persistScope;
   if (customScope) return `custom:${customScope}`;
 
   const params = new URLSearchParams(location.search || '');
@@ -88,7 +88,8 @@ function getScopeKey(el, location) {
     const val = params.get(key);
     if (val) kept.push(`${key}=${val}`);
   }
-  const routeKey = `${location.pathname || '/'}${kept.length ? `?${kept.join('&')}` : ''}`;
+  const keptQuery = kept.length ? `?${kept.join('&')}` : '';
+  const routeKey = `${location.pathname || '/'}${keptQuery}`;
 
   const dialog = el.closest('[role="dialog"]');
   if (dialog) {
@@ -100,7 +101,7 @@ function getScopeKey(el, location) {
 }
 
 function getFieldKey(el) {
-  const explicit = el.getAttribute('data-persist-key');
+  const explicit = el.dataset.persistKey;
   if (explicit) return explicit;
   const type = String(el.type || '').toLowerCase();
   if (el.id) return `#${el.id}`;
@@ -111,7 +112,9 @@ function getFieldKey(el) {
   const container = el.closest('form, [role="dialog"], section, main') || document.body;
   const sameSelector = Array.from(container.querySelectorAll(el.tagName.toLowerCase()));
   const idx = Math.max(0, sameSelector.indexOf(el));
-  return `${el.tagName.toLowerCase()}:${type}:${aria.slice(0, 32)}:${idx}`;
+  const tagLower = el.tagName.toLowerCase();
+  const shortAria = aria.slice(0, 32);
+  return `${tagLower}:${type}:${shortAria}:${idx}`;
 }
 
 function getStorageKey(el, location) {
@@ -183,7 +186,7 @@ function setNativeControlValue(el, nextValue, isCheck, nextChecked) {
 
 function restoreElement(el, location) {
   if (isExcludedElement(el)) return;
-  if (el.getAttribute('data-persist-managed') === 'true' || el.closest('[data-persist-managed="true"]')) return;
+  if (el.dataset.persistManaged === 'true' || el.closest('[data-persist-managed="true"]')) return;
   const key = getStorageKey(el, location);
   if (el.dataset.dlsPersistKey === key && el.dataset.dlsPersistRestored === '1') return;
   el.dataset.dlsPersistKey = key;
@@ -235,7 +238,7 @@ export default function GlobalFormPersistence() {
       if (!event?.isTrusted) return;
       const el = event.target;
       if (isExcludedElement(el)) return;
-      if (el.getAttribute('data-persist-managed') === 'true' || el.closest('[data-persist-managed="true"]')) return;
+      if (el.dataset.persistManaged === 'true' || el.closest('[data-persist-managed="true"]')) return;
 
       const key = getStorageKey(el, window.location);
       el.dataset.dlsPersistKey = key;

@@ -7,6 +7,26 @@ import {
   validateMaterialDraftPayload
 } from './constants';
 
+function resolveSessionQuizLabel(cat) {
+  if (cat === 'pretest') return 'Pretest';
+  if (cat === 'posttest') return 'Post Test';
+  return 'Quiz Modul';
+}
+
+function collectInvalidScoreQuizzes(activeSessions) {
+  const invalidScoreQuizzes = [];
+  for (const s of activeSessions) {
+    const qs = normalizeQuizQuestionsForApi(s.quiz?.questions);
+    if (!qs.length) continue;
+    const sumPts = Math.round(qs.reduce((acc, q) => acc + Number(q.points || 0), 0) * 100) / 100;
+    if (Math.abs(sumPts - 100) > 0.01) {
+      const kindLabel = resolveSessionQuizLabel(s.sessionCategory || 'modul');
+      invalidScoreQuizzes.push(`${kindLabel} "${s.title || 'Tanpa Judul'}" (saat ini ${sumPts}/100)`);
+    }
+  }
+  return invalidScoreQuizzes;
+}
+
 // Manages draft sessions, materials staging, completeness checks, and modal state for CreateCoursePage.
 export function useCreateCourseState({ draft, setDraft, trainerNpk, canAssignTrainer }) {
   const [materialFiles, setMaterialFiles] = useState({});
@@ -192,18 +212,7 @@ export function useCreateCourseState({ draft, setDraft, trainerNpk, canAssignTra
       (s) => (s.sessionCategory || 'modul') === 'posttest' && normalizeQuizQuestionsForApi(s.quiz?.questions).length > 0
     );
 
-    const invalidScoreQuizzes = [];
-    for (const s of activeSessions) {
-      const qs = normalizeQuizQuestionsForApi(s.quiz?.questions);
-      if (qs.length > 0) {
-        const sumPts = Math.round(qs.reduce((acc, q) => acc + Number(q.points || 0), 0) * 100) / 100;
-        if (Math.abs(sumPts - 100) > 0.01) {
-          const cat = s.sessionCategory || 'modul';
-          const kindLabel = cat === 'pretest' ? 'Pretest' : cat === 'posttest' ? 'Post Test' : 'Quiz Modul';
-          invalidScoreQuizzes.push(`${kindLabel} "${s.title || 'Tanpa Judul'}" (saat ini ${sumPts}/100)`);
-        }
-      }
-    }
+    const invalidScoreQuizzes = collectInvalidScoreQuizzes(activeSessions);
     const missing = [];
     if (!hasTeacher) missing.push('Teacher Penanggung Jawab (wajib dipilih sebelum kirim ke Reviewer / Publish)');
     if (!hasPretest) missing.push('Pretest (minimal 1 sesi Pretest berstatus Aktif beserta minimal 1 soal)');

@@ -55,24 +55,24 @@ final class StudentApiModelsFeatureTest extends TestCase
         $this->assertSame(100.0, (float) ($submitted['score'] ?? 0));
 
         unset($_SESSION['student_id']);
-        $this->assertTrue(count(DX_LMS_M_Student_Data::getCourses()) > 0);
-        $this->assertTrue(count(DX_LMS_M_Student_Data::getActiveCourses()) >= 0);
-        $this->assertTrue(count(DX_LMS_M_Student_Data::getCompletedCourses()) >= 0);
-        $this->assertTrue(count(DX_LMS_M_Student_Data::getNotices()) > 0);
-        $this->assertTrue(count(DX_LMS_M_Student_Data::getForumThreads()) > 0);
-        $this->assertTrue(count(DX_LMS_M_Student_Data::getNotifications()) > 0);
-        $this->assertTrue(count(DX_LMS_M_Student_Data::getQuestionBank()) >= 10);
-        $this->assertTrue(count(DX_LMS_M_Student_Data::getCareerHistory()) >= 1);
-        $this->assertTrue(isset(DX_LMS_M_Student_Data::getGolonganMap()['Operator']));
-        $demoProfile = DX_LMS_M_Student_Data::getEmployeeProfile();
-        $this->assertTrue(($demoProfile['npk'] ?? '') !== '');
+        $this->assertTrue(count(DxLmsMStudentData::getCourses()) > 0);
+        $this->assertIsArray(DxLmsMStudentData::getActiveCourses());
+        $this->assertIsArray(DxLmsMStudentData::getCompletedCourses());
+        $this->assertTrue(count(DxLmsMStudentData::getNotices()) > 0);
+        $this->assertTrue(count(DxLmsMStudentData::getForumThreads()) > 0);
+        $this->assertTrue(count(DxLmsMStudentData::getNotifications()) > 0);
+        $this->assertTrue(count(DxLmsMStudentData::getQuestionBank()) >= 10);
+        $this->assertTrue(count(DxLmsMStudentData::getCareerHistory()) >= 1);
+        $this->assertTrue(isset(DxLmsMStudentData::getGolonganMap()['Operator']));
+        $demoProfile = DxLmsMStudentData::getEmployeeProfile();
+        $this->assertNotSame('', $demoProfile['npk'] ?? '');
 
         $_SESSION['student_id'] = 1;
-        $liveProfile = DX_LMS_M_Student_Data::getEmployeeProfile();
+        $liveProfile = DxLmsMStudentData::getEmployeeProfile();
         $this->assertSame('400001', (string) ($liveProfile['npk'] ?? ''));
-        $stats = DX_LMS_M_Student_Data::getStats();
+        $stats = DxLmsMStudentData::getStats();
         $this->assertTrue(isset($stats['active_count']));
-        $learningStats = DX_LMS_M_Student_Data::getLearningStats();
+        $learningStats = DxLmsMStudentData::getLearningStats();
         $this->assertTrue(isset($learningStats['active_count']));
         unset($_SESSION['student_id']);
     }

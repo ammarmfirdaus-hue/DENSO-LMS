@@ -49,7 +49,7 @@ final class AuthLoginTest extends TestCase
         require_once APP_ROOT . '/includes/WebAuthn.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
 
-        $auth = new DX_LMS_M_Auth();
+        $auth = new DxLmsMAuth();
         $pdo = db();
         $pdo->exec('DELETE FROM login_rate_limits');
 
@@ -145,7 +145,7 @@ final class AuthLoginTest extends TestCase
             'user' => ['id' => 1, 'npk' => '400001', 'role' => 'student'],
         ];
 
-        $certCtrl = new DX_LMS_T_Student_Certificate_File();
+        $certCtrl = new DxLmsTStudentCertificateFile();
         $_GET = ['id' => '0'];
         try {
             $certCtrl->file();

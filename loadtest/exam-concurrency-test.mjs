@@ -15,8 +15,8 @@ import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
-const require = createRequire(import.meta.url);
-const bcrypt = require('../Backend-LMS-Admin-Teacher/node_modules/bcryptjs');
+const require = createRequire(new URL('../Backend-LMS-Admin-Teacher/package.json', import.meta.url));
+const bcrypt = require('bcryptjs');
 
 const VUS = Math.max(10, Math.min(500, Number(process.env.VUS || 150)));
 const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:3001';
@@ -32,7 +32,7 @@ const agent = new http.Agent({ keepAlive: true, maxSockets: VUS + 64 });
 
 function runSql(sqlText) {
   return execFileSync(
-    'docker',
+    '/usr/bin/docker',
     ['exec', '-i', MYSQL_CONTAINER, 'mariadb', `-u${MYSQL_USER}`, `-p${MYSQL_PASS}`, '-N', '-B', MYSQL_DB],
     { input: sqlText, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }
   );
@@ -204,14 +204,15 @@ async function main() {
     const healthSt = new Map();
     const healthErr = { count: 0 };
 
-    let stopHealth = false;
-    const healthLoop = (async () => {
-      while (!stopHealth) {
-        const h = await httpReq(BACKEND_URL, 'GET', '/health');
-        track(healthLat, healthSt, healthErr, h, r => r.status !== 200);
-        await new Promise(r => setTimeout(r, 80));
-      }
-    })();
+    const healthState = { stop: false };
+    const pollHealth = async () => {
+      if (healthState.stop) return;
+      const h = await httpReq(BACKEND_URL, 'GET', '/health');
+      track(healthLat, healthSt, healthErr, h, r => r.status !== 200);
+      await new Promise(r => setTimeout(r, 80));
+      await pollHealth();
+    };
+    const healthLoop = pollHealth();
 
     const t1 = Date.now();
     const tokens = await Promise.all(npks.map(async (npk) => {
@@ -222,7 +223,7 @@ async function main() {
       try { return JSON.parse(res.body).token || null; } catch { return null; }
     }));
     const s1Ms = Date.now() - t1;
-    stopHealth = true;
+    healthState.stop = true;
     await healthLoop;
 
     console.log(`\n[STAGE 1] ${VUS} Concurrent Logins (:3001/api/v1/auth/login) finished in ${s1Ms}ms`);
@@ -238,12 +239,12 @@ async function main() {
     const t2 = Date.now();
     await Promise.all(tokens.filter(Boolean).map(async (token) => {
       const eps = ['/api/v1/auth/me', '/api/v1/notifications', '/api/v1/notifications/unread-count'];
-      for (const ep of eps) {
+      await Promise.all(eps.map(async (ep) => {
         const r = await httpReq(BACKEND_URL, 'GET', ep, {
           headers: { Authorization: `Bearer ${token}`, 'Accept-Encoding': 'gzip' }
         });
         track(apiLat, apiSt, apiErr, r, res => res.status !== 200);
-      }
+      }));
     }));
     console.log(`\n[STAGE 2] ${tokens.filter(Boolean).length * 3} Concurrent Authenticated API Requests finished in ${Date.now() - t2}ms`);
     summarize('Authenticated API GETs', apiLat, apiErr.count, apiSt);
@@ -336,4 +337,9 @@ async function main() {
   }
 }
 
-main().catch((err) => { console.error(err); process.exit(1); });
+try {
+  await main();
+} catch (err) {
+  console.error(err);
+  process.exit(1);
+}

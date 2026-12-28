@@ -1,4 +1,16 @@
-<nav id="paginationContainer" aria-label="Navigasi halaman daftar" class="hidden flex flex-col items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+<?php
+
+/**
+ * Pagination controls component.
+ */
+function dlsRenderComponentDxLmsMPagination(array $dlsVars = []): void
+{
+    unset($dlsVars);
+    ?>
+<nav
+    id="paginationContainer"
+    aria-label="Navigasi halaman daftar"
+    class="hidden flex flex-col items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between sm:px-4">
     <label class="flex items-center justify-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
         <span>Tampilkan:</span>
         <select id="pageSizeSelect" class="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-red-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" aria-label="Jumlah baris per halaman">
@@ -30,3 +42,5 @@
         select.addEventListener('change', () => localStorage.setItem('dls-list-page-size', select.value));
     })();
 </script>
+    <?php
+}

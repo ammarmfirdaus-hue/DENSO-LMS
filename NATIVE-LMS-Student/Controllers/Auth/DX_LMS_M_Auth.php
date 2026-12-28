@@ -4,8 +4,11 @@ require_once __DIR__ . '/../../includes/Database.php';
 require_once __DIR__ . '/../../includes/Security.php';
 
 // Handles student login, SSO cookie hydration, teacher-mode return, and CSRF-protected logout.
-class DX_LMS_M_Auth extends DX_LMS_M_Controller
+class DxLmsMAuth extends DxLmsMController
 {
+    private const ROUTE_STUDENT_HOME = '/?route=/student';
+    private const ROUTE_LOGIN = '/?route=/login';
+
     // Renders the student login page, redirecting active student sessions straight to the dashboard.
     public function login(): void
     {
@@ -19,14 +22,14 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         if (!empty($_SESSION['student_id'])) {
             $claims = verifySsoToken(readStudentSsoToken());
             if ($claims && ($claims['role'] ?? '') === 'student' && isSsoStudentIdentityActive($claims)) {
-                redirectTo(APP_BASE_PATH . '/?route=/student', 303);
+                redirectTo(APP_BASE_PATH . self::ROUTE_STUDENT_HOME, 303);
             }
             destroyStudentSessionAndCookies();
         }
         $claims = verifySsoToken(readStudentSsoToken());
         if ($claims && ($claims['role'] ?? '') === 'student' && isSsoStudentIdentityActive($claims)) {
             createStudentSession($claims, !empty($claims['remember_me']));
-            redirectTo(APP_BASE_PATH . '/?route=/student', 303);
+            redirectTo(APP_BASE_PATH . self::ROUTE_STUDENT_HOME, 303);
         }
         // Admin/Teacher sessions on port 5173 share the 127.0.0.1 host cookie in dev;
         // never redirect /?route=/login away from the Student login page for those roles.
@@ -34,6 +37,107 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
             clearSsoBrowserCookie();
         }
         $this->view('DX_LMS_M_Auth_Login', ['csrf_token' => csrfToken()]);
+    }
+
+    // Checks DB lockout state for the IP + NPK bucket inside a row lock.
+    private function assertLoginRateLimitUnlocked(PDO $pdo, string $ipHash): void
+    {
+        $pdo->beginTransaction();
+        $pdo->prepare('INSERT IGNORE INTO login_rate_limits(ip_hash) VALUES(:ip)')->execute(['ip' => $ipHash]);
+        $rate = $pdo->prepare('SELECT attempts,window_started_at,locked_until FROM login_rate_limits WHERE ip_hash=:ip FOR UPDATE');
+        $rate->execute(['ip' => $ipHash]);
+        $rateState = $rate->fetch();
+        $pdo->commit();
+        if ($rateState && $rateState['locked_until'] && strtotime($rateState['locked_until'] . ' UTC') > time()) {
+            redirectTo(APP_BASE_PATH . self::ROUTE_LOGIN . '&error=rate', 303);
+        }
+    }
+
+    // Sends login credentials to backend SSO API and extracts HTTP status, JSON payload, and SSO cookie.
+    private function requestBackendSsoLogin(string $npk, string $password, bool $rememberMe): array
+    {
+        $requestBody = json_encode(['npk' => $npk, 'password' => $password, 'rememberMe' => $rememberMe], JSON_THROW_ON_ERROR);
+        $context = stream_context_create(['http' => [
+            'method' => 'POST',
+            'header' => "Content-Type: application/json\r\nAccept: application/json\r\nConnection: close\r\n",
+            'content' => $requestBody,
+            'timeout' => 60,
+            'ignore_errors' => true
+        ], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
+        $responseBody = @file_get_contents(SSO_INTERNAL_API_URL . '/auth/login', false, $context);
+        $response = is_string($responseBody) ? json_decode($responseBody, true) : null;
+        $ssoToken = '';
+        $upstreamStatus = 0;
+        foreach (($http_response_header ?? []) as $responseHeader) {
+            if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $responseHeader, $statusMatches)) {
+                $upstreamStatus = (int) $statusMatches[1];
+            }
+            if (preg_match('/^Set-Cookie:\s*' . preg_quote(SSO_COOKIE_NAME, '/') . '=([^;]*)/i', $responseHeader, $matches)) {
+                $ssoToken = rawurldecode($matches[1]);
+                break;
+            }
+        }
+        return [$responseBody, $response, $upstreamStatus, $ssoToken];
+    }
+
+    // Evaluates active 2FA requirements (email_otp or webauthn) and dispatches initial email OTP if due.
+    private function resolveActiveTwoFactorChallenge(PDO $pdo, int $studentId): array
+    {
+        $twoFaMethod = 'none';
+        $otpError = '';
+        try {
+            $tfStmt = $pdo->prepare(
+                'SELECT sa.student_id, sa.npk, sa.fullname, sa.email, sa.two_factor_enabled, sa.two_factor_method,
+                        sa.two_factor_failed_attempts, sa.two_factor_lockout_level, sa.two_factor_locked_until,
+                        (SELECT COUNT(*) FROM student_webauthn_credentials c WHERE c.student_id = sa.student_id) AS cred_count
+                 FROM student_accounts sa WHERE sa.student_id = :id LIMIT 1'
+            );
+            $tfStmt->execute(['id' => $studentId]);
+            $tfRow = $tfStmt->fetch();
+            if ($tfRow && !empty($tfRow['two_factor_enabled'])) {
+                $configured = (string) ($tfRow['two_factor_method'] ?? 'none');
+                if ($configured === 'email_otp' && filter_var((string) ($tfRow['email'] ?? ''), FILTER_VALIDATE_EMAIL)) {
+                    $twoFaMethod = 'email_otp';
+                    $otpError = $this->dispatchInitialLoginOtp($pdo, $tfRow);
+                } elseif ($configured === 'webauthn' && (int) ($tfRow['cred_count'] ?? 0) > 0) {
+                    $twoFaMethod = 'webauthn';
+                }
+            }
+        } catch (Throwable) {
+            $twoFaMethod = 'none';
+        }
+        return [$twoFaMethod, $otpError];
+    }
+
+    private function dispatchInitialLoginOtp(PDO $pdo, array $tfRow): string
+    {
+        require_once __DIR__ . '/../../includes/EmailOtp2FA.php';
+        require_once __DIR__ . '/../../includes/WebAuthn.php';
+        $lock = DlsWebAuthn::getLockoutState($tfRow);
+        if ($lock['locked'] || DlsEmailOtp2FA::resendRemainingSeconds($pdo, (int) $tfRow['student_id'], 'login') !== 0) {
+            return '';
+        }
+        try {
+            DlsEmailOtp2FA::issueAndSend($pdo, $tfRow, 'login');
+            return '';
+        } catch (Throwable $mailErr) {
+            return $mailErr->getMessage();
+        }
+    }
+
+    private function handleInvalidSsoCredentials(PDO $pdo, array $response, string $ipHash): never
+    {
+        if (($response['error']['code'] ?? '') === 'INVALID_CREDENTIALS') {
+            $rateLimitSql = 'UPDATE login_rate_limits SET '
+                . 'attempts=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,1,attempts+1),'
+                . 'window_started_at=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,'
+                . 'UTC_TIMESTAMP(),window_started_at),'
+                . 'locked_until=IF(attempts+1>=8,UTC_TIMESTAMP() + INTERVAL 15 MINUTE,NULL) '
+                . 'WHERE ip_hash=:ip';
+            $pdo->prepare($rateLimitSql)->execute(['ip' => $ipHash]);
+            redirectTo(APP_BASE_PATH . self::ROUTE_LOGIN . '&error=1', 303);
+        }
+        redirectTo(APP_BASE_PATH . self::ROUTE_LOGIN . '&error=sso', 303);
     }
 
     // Authenticates credentials against the backend SSO API with per-IP+account DB rate limiting.
@@ -47,102 +151,33 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         $npkInput = $_POST['npk'] ?? '';
         $passwordInput = $_POST['password'] ?? '';
         if (!is_string($npkInput) || !is_string($passwordInput)) {
-            redirectTo(APP_BASE_PATH . '/?route=/login&error=invalid', 303);
+            redirectTo(APP_BASE_PATH . self::ROUTE_LOGIN . '&error=invalid', 303);
         }
         $npk = trim($npkInput);
         $password = $passwordInput;
         $rememberMe = (($_POST['remember_me'] ?? '') === '1');
-        // Bcrypt rejects NUL bytes; reject them before either password_hash() or
-        // password_verify() can receive attacker-controlled input.
         if ($npk === '' || strlen($npk) > 254 || $password === '' || strlen($password) > 200 || str_contains($password, "\0")) {
-            redirectTo(APP_BASE_PATH . '/?route=/login&error=invalid', 303);
+            redirectTo(APP_BASE_PATH . self::ROUTE_LOGIN . '&error=invalid', 303);
         }
         $pdo = db();
         $ipAndAccount = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown') . "\0" . strtolower($npk);
         $ipHash = hash_hmac('sha256', $ipAndAccount, DB_NAME . DB_PASSWORD);
-        $pdo->beginTransaction();
-        $pdo->prepare('INSERT IGNORE INTO login_rate_limits(ip_hash) VALUES(:ip)')->execute(['ip' => $ipHash]);
-        $rate = $pdo->prepare('SELECT attempts,window_started_at,locked_until FROM login_rate_limits WHERE ip_hash=:ip FOR UPDATE');
-        $rate->execute(['ip' => $ipHash]);
-        $rateState = $rate->fetch();
-        if ($rateState && $rateState['locked_until'] && strtotime($rateState['locked_until'] . ' UTC') > time()) {
-            $pdo->commit();
-            redirectTo(APP_BASE_PATH . '/?route=/login&error=rate', 303);
-        }
-        $pdo->commit();
-        $requestBody = json_encode(['npk' => $npk, 'password' => $password, 'rememberMe' => $rememberMe], JSON_THROW_ON_ERROR);
-        $context = stream_context_create(['http' => [
-            'method' => 'POST',
-            'header' => "Content-Type: application/json\r\nAccept: application/json\r\nConnection: close\r\n",
-            'content' => $requestBody,
-            'timeout' => 60,
-            'ignore_errors' => true
-        ], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
-        $responseBody = @file_get_contents(SSO_INTERNAL_API_URL . '/auth/login', false, $context);
-        $response = is_string($responseBody) ? json_decode($responseBody, true) : null;
-        $ssoToken = '';
-        foreach (($http_response_header ?? []) as $responseHeader) {
-            if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $responseHeader, $statusMatches)) {
-                $upstreamStatus = (int) $statusMatches[1];
-            }
-            if (preg_match('/^Set-Cookie:\s*' . preg_quote(SSO_COOKIE_NAME, '/') . '=([^;]*)/i', $responseHeader, $matches)) {
-                $ssoToken = rawurldecode($matches[1]);
-                break;
-            }
-        }
-        // An unavailable API is a service error, not a bad password. Do not
-        // consume the student's login attempts while the backend is offline.
-        if (!is_string($responseBody) || !is_array($response) || ($upstreamStatus ?? 0) === 0 || ($upstreamStatus ?? 0) >= 500) {
-            redirectTo(APP_BASE_PATH . '/?route=/login&error=sso', 303);
+        $this->assertLoginRateLimitUnlocked($pdo, $ipHash);
+
+        [$responseBody, $response, $upstreamStatus, $ssoToken] = $this->requestBackendSsoLogin($npk, $password, $rememberMe);
+        if (!is_string($responseBody) || !is_array($response) || $upstreamStatus === 0 || $upstreamStatus >= 500) {
+            redirectTo(APP_BASE_PATH . self::ROUTE_LOGIN . '&error=sso', 303);
         }
         $claims = $ssoToken !== '' ? verifySsoToken($ssoToken) : null;
         if (
             !$claims || ($claims['role'] ?? '') !== 'student' || (int) ($claims['student_id'] ?? 0) < 1
             || !isSsoStudentIdentityActive($claims)
         ) {
-            if (($response['error']['code'] ?? '') === 'INVALID_CREDENTIALS') {
-                $pdo->prepare('UPDATE login_rate_limits SET attempts=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,1,attempts+1),window_started_at=IF(window_started_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE,UTC_TIMESTAMP(),window_started_at),locked_until=IF(attempts+1>=8,UTC_TIMESTAMP() + INTERVAL 15 MINUTE,NULL) WHERE ip_hash=:ip')
-                    ->execute(['ip' => $ipHash]);
-                redirectTo(APP_BASE_PATH . '/?route=/login&error=1', 303);
-            }
-            redirectTo(APP_BASE_PATH . '/?route=/login&error=sso', 303);
+            $this->handleInvalidSsoCredentials($pdo, $response, $ipHash);
         }
         $pdo->prepare('UPDATE login_rate_limits SET attempts=0,locked_until=NULL,window_started_at=UTC_TIMESTAMP() WHERE ip_hash=:ip')->execute(['ip' => $ipHash]);
 
-        // Enforce active 2FA gate ('webauthn' fingerprint OR 'email_otp') mutually exclusively.
-        $twoFaMethod = 'none';
-        $otpError = '';
-        try {
-            $tfStmt = $pdo->prepare(
-                'SELECT sa.student_id, sa.npk, sa.fullname, sa.email, sa.two_factor_enabled, sa.two_factor_method,
-                        sa.two_factor_failed_attempts, sa.two_factor_lockout_level, sa.two_factor_locked_until,
-                        (SELECT COUNT(*) FROM student_webauthn_credentials c WHERE c.student_id = sa.student_id) AS cred_count
-                 FROM student_accounts sa WHERE sa.student_id = :id LIMIT 1'
-            );
-            $tfStmt->execute(['id' => (int) $claims['student_id']]);
-            $tfRow = $tfStmt->fetch();
-            if ($tfRow && !empty($tfRow['two_factor_enabled'])) {
-                $configured = (string) ($tfRow['two_factor_method'] ?? 'none');
-                if ($configured === 'email_otp' && filter_var((string) ($tfRow['email'] ?? ''), FILTER_VALIDATE_EMAIL)) {
-                    $twoFaMethod = 'email_otp';
-                    require_once __DIR__ . '/../../includes/EmailOtp2FA.php';
-                    require_once __DIR__ . '/../../includes/WebAuthn.php';
-                    $lock = DlsWebAuthn::getLockoutState($tfRow);
-                    if (!$lock['locked'] && DlsEmailOtp2FA::resendRemainingSeconds($pdo, (int) $tfRow['student_id'], 'login') === 0) {
-                        try {
-                            DlsEmailOtp2FA::issueAndSend($pdo, $tfRow, 'login');
-                        } catch (Throwable $mailErr) {
-                            $otpError = $mailErr->getMessage();
-                        }
-                    }
-                } elseif ($configured === 'webauthn' && (int) ($tfRow['cred_count'] ?? 0) > 0) {
-                    $twoFaMethod = 'webauthn';
-                }
-            }
-        } catch (Throwable $e) {
-            $twoFaMethod = 'none';
-        }
-
+        [$twoFaMethod, $otpError] = $this->resolveActiveTwoFactorChallenge($pdo, (int) $claims['student_id']);
         if ($twoFaMethod !== 'none') {
             session_regenerate_id(true);
             $_SESSION['pending_2fa'] = [
@@ -168,7 +203,34 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
                 'samesite' => 'Lax',
             ]);
         }
-        redirectTo(APP_BASE_PATH . '/?route=/student', 303);
+        redirectTo(APP_BASE_PATH . self::ROUTE_STUDENT_HOME, 303);
+    }
+
+    // Calls backend /auth/teacher-mode endpoint to exchange a student preview cookie back for a teacher cookie.
+    private function requestTeacherModeExchange(string $origin): array
+    {
+        $cookieVal = rawurlencode((string) ($_COOKIE[SSO_COOKIE_NAME] ?? ''));
+        $requestHeaders = "Content-Type: application/json\r\nAccept: application/json\r\nOrigin: {$origin}\r\n"
+            . 'Cookie: ' . SSO_COOKIE_NAME . '=' . $cookieVal . "\r\nConnection: close\r\n";
+        $context = stream_context_create(['http' => [
+            'method' => 'POST',
+            'header' => $requestHeaders,
+            'content' => '{}',
+            'timeout' => 60,
+            'ignore_errors' => true,
+        ], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
+        $responseBody = @file_get_contents(SSO_INTERNAL_API_URL . '/auth/teacher-mode', false, $context);
+        $upstreamStatus = 0;
+        $ssoToken = '';
+        foreach (($http_response_header ?? []) as $responseHeader) {
+            if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $responseHeader, $statusMatches)) {
+                $upstreamStatus = (int) $statusMatches[1];
+            }
+            if (preg_match('/^Set-Cookie:\s*' . preg_quote(SSO_COOKIE_NAME, '/') . '=([^;]*)/i', $responseHeader, $matches)) {
+                $ssoToken = rawurldecode($matches[1]);
+            }
+        }
+        return [$responseBody, $upstreamStatus, $ssoToken];
     }
 
     // Exchanges a teacher-preview student cookie back for a teacher SSO cookie and redirects to the Teacher portal.
@@ -189,31 +251,15 @@ class DX_LMS_M_Auth extends DX_LMS_M_Controller
         }
 
         $appParts = parse_url(APP_URL);
+        $portSuffix = isset($appParts['port']) ? ':' . $appParts['port'] : '';
         $origin = isset($appParts['scheme'], $appParts['host'])
-            ? $appParts['scheme'] . '://' . $appParts['host'] . (isset($appParts['port']) ? ':' . $appParts['port'] : '')
+            ? $appParts['scheme'] . '://' . $appParts['host'] . $portSuffix
             : '';
         if ($origin === '') {
             http_response_code(500);
             exit('Konfigurasi portal Student belum lengkap.');
         }
-        $context = stream_context_create(['http' => [
-            'method' => 'POST',
-            'header' => "Content-Type: application/json\r\nAccept: application/json\r\nOrigin: {$origin}\r\nCookie: " . SSO_COOKIE_NAME . '=' . rawurlencode((string) ($_COOKIE[SSO_COOKIE_NAME] ?? '')) . "\r\nConnection: close\r\n",
-            'content' => '{}',
-            'timeout' => 60,
-            'ignore_errors' => true,
-        ], 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
-        $responseBody = @file_get_contents(SSO_INTERNAL_API_URL . '/auth/teacher-mode', false, $context);
-        $upstreamStatus = 0;
-        $ssoToken = '';
-        foreach (($http_response_header ?? []) as $responseHeader) {
-            if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $responseHeader, $statusMatches)) {
-                $upstreamStatus = (int) $statusMatches[1];
-            }
-            if (preg_match('/^Set-Cookie:\s*' . preg_quote(SSO_COOKIE_NAME, '/') . '=([^;]*)/i', $responseHeader, $matches)) {
-                $ssoToken = rawurldecode($matches[1]);
-            }
-        }
+        [$responseBody, $upstreamStatus, $ssoToken] = $this->requestTeacherModeExchange($origin);
         $teacherClaims = $ssoToken !== '' ? verifySsoToken($ssoToken) : null;
         if (
             !is_string($responseBody) || $upstreamStatus !== 200 || !$teacherClaims

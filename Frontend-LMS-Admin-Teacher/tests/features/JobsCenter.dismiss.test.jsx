@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const mockApi = jest.fn();
@@ -91,9 +91,7 @@ describe('JobsCenter banner dismiss, error filter, and active job switch', () =>
     // Open selector and delete completed job 1 -> calls DELETE /jobs/1
     fireEvent.click(screen.getByTitle('Pilih antrean lain'));
     const jobDelBtns = screen.getAllByTitle('Hapus riwayat antrean ini');
-    await act(async () => {
-      fireEvent.click(jobDelBtns[0]);
-    });
+    fireEvent.click(jobDelBtns[0]);
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/jobs/1', { method: 'DELETE' }));
   });
 });

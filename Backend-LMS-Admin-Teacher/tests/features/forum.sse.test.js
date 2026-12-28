@@ -4,7 +4,6 @@ const express = require('express');
 
 const mockForumEvents = new EventEmitter();
 let mockUser = { sub: 'ADM01', role: 'admin', exp: Math.floor(Date.now() / 1000) + 3600 };
-const _mockCanAccess = true;
 
 function mockMakeReq() {
   const req = {
@@ -57,7 +56,7 @@ jest.mock('../../src/middleware/rate-limit', () => ({
 }));
 
 jest.mock('../../src/middleware/forum-upload', () => ({
-  forumUploadDirectory: '/tmp/denso-forum-test',
+  forumUploadDirectory: require('node:path').join(require('node:os').tmpdir(), 'denso-forum-test'),
   forumImageUpload: { single: () => (_req, _res, next) => next() },
 }));
 

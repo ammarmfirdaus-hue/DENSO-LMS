@@ -1,4 +1,4 @@
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 
 const RESOURCE_MAP = [
   { prefix: '/api/v1/auth/login', resource: 'AUTH', action: 'LOGIN' },
@@ -33,7 +33,7 @@ function inferActionAndResource(method, originalUrl = '/') {
   const matched = RESOURCE_MAP.find((item) => cleanPath.startsWith(item.prefix));
   const resource = matched ? matched.resource : 'API';
 
-  let action = matched && matched.action ? matched.action : null;
+  let action = matched?.action || null;
   if (!action) {
     if (cleanPath.includes('upload')) action = 'UPLOAD';
     else if (cleanPath.includes('download') || cleanPath.includes('export')) action = 'DOWNLOAD';
@@ -49,8 +49,8 @@ function inferActionAndResource(method, originalUrl = '/') {
 // Redacts credential-like key/value pairs and collapses newlines to prevent log injection.
 function sanitizeMessage(text) {
   return String(text || '')
-    .replace(/(password|token|secret|apikey|api_key|authorization)\s*[:=]\s*\S+/gi, '$1=[REDACTED]')
-    .replace(/\r?\n+/g, ' ')
+    .replaceAll(/(password|token|secret|apikey|api_key|authorization)\s*[:=]\s*\S+/gi, '$1=[REDACTED]')
+    .replaceAll(/\r?\n+/g, ' ')
     .trim();
 }
 
@@ -80,7 +80,7 @@ function logAppEvent({
 
   if (lvl === 'ERROR' || lvl === 'CRITICAL') {
     console.error(line);
-    if (error && error.stack && process.env.NODE_ENV !== 'production') {
+    if (error?.stack && process.env.NODE_ENV !== 'production') {
       const stackLines = String(error.stack).split('\n').slice(1, 5).map((l) => `  ${l.trim()}`);
       if (stackLines.length) console.error(`[${ts}] [API] [TRACE] [${act}] [${res}] ${stackLines.join(' | ')}`);
     }
@@ -109,11 +109,9 @@ function requestLoggerMiddleware() {
         return;
       }
 
-      const level = res.statusCode >= 500
-        ? 'ERROR'
-        : res.statusCode >= 400
-          ? 'WARNING'
-          : 'INFO';
+      let level = 'INFO';
+      if (res.statusCode >= 500) level = 'ERROR';
+      else if (res.statusCode >= 400) level = 'WARNING';
 
       const user = req.user?.sub || req.user?.npk || req.user?.id || undefined;
       const message = `${req.method} ${cleanPath} -> ${res.statusCode}`;
@@ -139,7 +137,14 @@ function installProcessErrorHandlers() {
   global.__dlsErrorHandlersInstalled = true;
 
   process.on('unhandledRejection', (reason) => {
-    const err = reason instanceof Error ? reason : new Error(String(reason));
+    let err;
+    if (reason instanceof Error) {
+      err = reason;
+    } else if (typeof reason === 'string') {
+      err = new Error(reason);
+    } else {
+      err = new Error(reason?.message || 'Unhandled Promise Rejection');
+    }
     logAppEvent({
       level: 'ERROR',
       action: 'PROCESS',

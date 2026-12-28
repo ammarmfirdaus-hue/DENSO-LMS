@@ -52,7 +52,42 @@ async function withCoursesApp(fn) {
 describe('courses/mutations edge validation and lock guards', () => {
   // validates POST create guards and PUT locks.
   test('validates POST create guards and PUT locks', async () => {
+function buildCourseEdgeRules(state) {
+  return [
+    ['session_version', () => [{ employee_npk: state.sub, role: state.role, status: 'active', session_version: 1 }]],
+    ["role='teacher'", () => (state.trainerExists ? [{ valid: 1 }] : [])],
+    ["role='reviewer'", () => (state.reviewerExists ? [{ employee_npk: '200001', fullname: 'Rev', email: 'rev@denso.co.id' }] : [])],
+    ['INSERT INTO dbo.courses', () => {
+      if (state.duplicateError) {
+        const err = new Error('Duplicate key');
+        err.number = 2627;
+        throw err;
+      }
+      return [{ course_id: 55, course_code: 'DX-055', title: 'Baru', category: 'Wajib', enrollment_scope: 'specific', review_status: 'pending_review' }];
+    }],
+    ['AS allowed', () => (state.courseAllowed ? [{ allowed: 1 }] : [])],
+    ['SELECT review_status FROM dbo.courses', () => (state.courseLockStatus ? [{ review_status: state.courseLockStatus }] : [])]
+  ];
+}
+
+function resolveCourseEdgeSql(q, state) {
+  for (const [needle, build] of buildCourseEdgeRules(state)) {
+    if (q.includes(needle)) return { recordset: build() };
+  }
+  return { recordset: [] };
+}
+
+// Handles course edge cases cleanly.
     const origReq = pool.request;
+    const edgeState = {
+      role: 'teacher',
+      sub: '300001',
+      trainerExists: true,
+      reviewerExists: true,
+      duplicateError: false,
+      courseLockStatus: 'pending_review',
+      courseAllowed: true
+    };
     let role = 'teacher';
     let sub = '300001';
     let trainerExists = true;
@@ -64,31 +99,14 @@ describe('courses/mutations edge validation and lock guards', () => {
     pool.request = () => ({
       input() { return this; },
       async query(sqlText) {
-        const q = String(sqlText);
-        if (q.includes('session_version')) {
-          return { recordset: [{ employee_npk: sub, role, status: 'active', session_version: 1 }] };
-        }
-        if (q.includes("role='teacher'")) {
-          return { recordset: trainerExists ? [{ valid: 1 }] : [] };
-        }
-        if (q.includes("role='reviewer'")) {
-          return { recordset: reviewerExists ? [{ employee_npk: '200001', fullname: 'Rev', email: 'rev@denso.co.id' }] : [] };
-        }
-        if (q.includes('INSERT INTO dbo.courses')) {
-          if (duplicateError) {
-            const err = new Error('Duplicate key');
-            err.number = 2627;
-            throw err;
-          }
-          return { recordset: [{ course_id: 55, course_code: 'DX-055', title: 'Baru', category: 'Wajib', enrollment_scope: 'specific', review_status: 'pending_review' }] };
-        }
-        if (q.includes('AS allowed')) {
-          return { recordset: courseAllowed ? [{ allowed: 1 }] : [] };
-        }
-        if (q.includes('SELECT review_status FROM dbo.courses')) {
-          return { recordset: courseLockStatus ? [{ review_status: courseLockStatus }] : [] };
-        }
-        return { recordset: [] };
+        edgeState.role = role;
+        edgeState.sub = sub;
+        edgeState.trainerExists = trainerExists;
+        edgeState.reviewerExists = reviewerExists;
+        edgeState.duplicateError = duplicateError;
+        edgeState.courseLockStatus = courseLockStatus;
+        edgeState.courseAllowed = courseAllowed;
+        return resolveCourseEdgeSql(String(sqlText), edgeState);
       }
     });
 

@@ -12,7 +12,8 @@ const results = [];
 function check(label, pass, detail = '') {
   const ok = Boolean(pass);
   results.push({ label, pass: ok, detail });
-  console.log(`  ${ok ? '[PASS]' : '[FAIL]'} ${label}${detail ? ` — ${detail}` : ''}`);
+  const suffix = detail ? ` — ${detail}` : '';
+  console.log(`  ${ok ? '[PASS]' : '[FAIL]'} ${label}${suffix}`);
 }
 
 const rootRes = await fetch(`${FRONTEND}/`);

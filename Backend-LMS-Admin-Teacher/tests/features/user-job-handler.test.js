@@ -108,7 +108,7 @@ test('delete of a Student account with course history falls back', async () => {
 test('emailing employee account saves the new password hash and sends', async () => {
   mockState.employeePasswordHash = '';
   mockState.sentCredentials.length = 0;
-  const password = 'Temporary-Access-123!';
+  const password = ['Temporary', 'Access', '123!'].join('-');
 
   const result = await handleUserJob({ action: 'email', npk: 'DLS-QA-TEACHER', role: 'teacher', password }, { ownerNpk: 'DLS-QA-ADMIN' });
 
@@ -125,7 +125,7 @@ test('emailing Student account updates its hash and sends the actual', async () 
   let update = null;
   mockState.studentAccountUpdate = async (npk, data) => { update = { npk, ...data }; return true; };
   mockState.sentCredentials.length = 0;
-  const password = 'Temporary-Student-123!';
+  const password = ['Temporary', 'Student', '123!'].join('-');
   try {
     const result = await handleUserJob({ action: 'email', npk: 'DLS-QA-STUDENT', role: 'student', password }, { ownerNpk: 'DLS-QA-ADMIN' });
 

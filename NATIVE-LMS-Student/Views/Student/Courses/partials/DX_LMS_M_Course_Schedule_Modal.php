@@ -2,13 +2,18 @@
 
 /**
  * Schedule & Calendar modal partial for the Student Courses workspace.
- *
- * Expected variables: $scheduleItems (array)
-
- * @var mixed $scheduleItems
  */
-?>
-<div id="courseScheduleModal" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle">
+
+// Renders the Study Schedule modal dialog and embedded JSON payload.
+function dlsRenderPartialDxLmsMCourseScheduleModal(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $scheduleItems = $scheduleItems ?? [];
+    $wdLabels = (class_exists('Lang') && Lang::locale() === 'en')
+        ? ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
+        : ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
+    ?>
+<dialog id="courseScheduleModal" aria-modal="true" aria-labelledby="scheduleModalTitle">
     <div class="sched-dialog">
         <div class="sched-header">
             <div class="min-w-0">
@@ -59,8 +64,9 @@
             <div id="scheduleCalendarView">
                 <div class="sched-cal-wrap">
                     <div class="sched-weekdays">
-                        <?php $wdLabels = (class_exists('Lang') && Lang::locale() === 'en') ? ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] : ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
-                        foreach ($wdLabels as $wdLbl) : ?><div><?= $wdLbl ?></div><?php endforeach; ?>
+                        <?php foreach ($wdLabels as $wdLbl) : ?>
+                        <div><?= $wdLbl ?></div>
+                        <?php endforeach; ?>
                     </div>
                     <div id="scheduleCalendarGrid"></div>
                 </div>
@@ -78,5 +84,7 @@
             </div>
         </div>
     </div>
-</div>
+</dialog>
 <script type="application/json" id="dlsCourseScheduleData"><?= json_encode($scheduleItems, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
+    <?php
+}

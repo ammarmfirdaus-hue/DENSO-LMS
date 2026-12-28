@@ -19,7 +19,7 @@ final class StudentProfilDetailTest extends TestCase
         $_SESSION['user'] = ['id' => 1, 'name' => 'Siswa Uji', 'npk' => '400001', 'role' => 'student'];
         $token = csrfToken();
 
-        $controller = new DX_LMS_M_Student_Profil();
+        $controller = new DxLmsMStudentProfil();
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
 

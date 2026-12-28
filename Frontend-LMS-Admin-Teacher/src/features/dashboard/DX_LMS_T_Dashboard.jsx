@@ -38,11 +38,102 @@ const WINDOW_OPTIONS = [
 function computeSeriesDelta(values = []) {
   if (!Array.isArray(values) || values.length < 2) return null;
   const first = Number(values[0] || 0);
-  const last = Number(values[values.length - 1] || 0);
+  const last = Number(values.at(-1) || 0);
   const diff = last - first;
   if (diff > 0) return { text: `+${diff}`, tone: 'positive' };
   if (diff < 0) return { text: `${diff}`, tone: 'negative' };
   return { text: 'Stabil', tone: 'neutral' };
+}
+
+function buildDashboardQuickActions({
+  user,
+  isAdmin,
+  pipelinePendingTotal,
+  activeCoursesValue,
+  pendingEnrollmentRequests
+}) {
+  return [
+    hasPermission(user, 'materials.review') && {
+      key: 'materials',
+      to: '/courses?reviewStatus=pending_review#courses-list',
+      title: 'Tinjau course',
+      description: 'Periksa course yang menunggu persetujuan reviewer.',
+      count: pipelinePendingTotal,
+      countLabel: 'menunggu',
+      Icon: FileCheck2,
+      iconColor: 'text-blue-600 dark:text-blue-400'
+    },
+    hasPermission(user, 'courses.create') && {
+      key: 'course-create',
+      to: '/courses/new',
+      title: 'Buat course',
+      description: 'Tambahkan course baru ke katalog pembelajaran.',
+      Icon: PlusCircle,
+      iconColor: 'text-emerald-600 dark:text-emerald-400'
+    },
+    hasPermission(user, 'courses.view') && !hasPermission(user, 'courses.create') && {
+      key: 'courses',
+      to: '/courses#courses-list',
+      title: 'Buka katalog course',
+      description: 'Lihat course aktif dan sesi pembelajaran.',
+      count: activeCoursesValue,
+      countLabel: 'course aktif',
+      Icon: BookOpen,
+      iconColor: 'text-emerald-600 dark:text-emerald-400'
+    },
+    hasPermission(user, 'enrollments.view') && {
+      key: 'enrollments',
+      to: '/enrollments#enrollments-list',
+      title: 'Persetujuan peserta',
+      description: 'Tinjau permintaan akses ke course.',
+      count: Number(pendingEnrollmentRequests || 0),
+      countLabel: 'permintaan',
+      Icon: ClipboardCheck,
+      iconColor: 'text-amber-600 dark:text-amber-400'
+    },
+    isAdmin && hasPermission(user, 'users.manage') && {
+      key: 'users',
+      to: '/users/new',
+      title: 'Tambah pengguna',
+      description: 'Buat akun Student, Teacher, Admin, atau Reviewer.',
+      Icon: UserPlus,
+      iconColor: 'text-purple-600 dark:text-purple-400'
+    },
+    hasPermission(user, 'quizzes.view') && {
+      key: 'quizzes',
+      to: '/quizzes#quizzes-list',
+      title: 'Kelola quiz',
+      description: 'Buat atau periksa quiz dalam course.',
+      Icon: Award,
+      iconColor: 'text-indigo-600 dark:text-indigo-400'
+    },
+    hasPermission(user, 'grades.view') && {
+      key: 'grades',
+      to: '/grades#grades-list',
+      title: 'Lihat nilai',
+      description: 'Pantau nilai dan progres peserta.',
+      Icon: BarChart3,
+      iconColor: 'text-slate-600 dark:text-[#8f8f8f]'
+    }
+  ].filter(Boolean);
+}
+
+function renderDistributionChartContent(loading, distTab, analytics) {
+  if (loading) {
+    return <div className="h-56 animate-pulse rounded-lg bg-surface-container" />;
+  }
+  if (distTab === 'progress') {
+    return (
+      <div className="h-56 w-full">
+        <ProgressBucketChart buckets={analytics?.progressDistribution?.buckets || []} />
+      </div>
+    );
+  }
+  return (
+    <div className="h-56 w-full">
+      <MaterialTypeChart materialTypes={analytics?.materialTypes || []} />
+    </div>
+  );
 }
 
 // Operational dashboard combining analytics, course breakdown, live activity feed, and role-gated quick actions.
@@ -62,11 +153,8 @@ export default function DashboardPage() {
   // Loads analytics, summary fallback, recent courses, and activity in parallel without failing the whole view if one endpoint errors.
   // loadSeqRef discards stale responses when the time window changes mid-flight.
   const loadSeqRef = useRef(0);
-  const loadDashboard = useCallback(async ({ silent = false } = {}) => {
+  const fetchDashboardBundle = useCallback(async () => {
     const seq = ++loadSeqRef.current;
-    if (silent) setRefreshing(true);
-    else setLoading(true);
-
     try {
       const [analyticsRes, summaryRes, courseRes, activityRes] = await Promise.allSettled([
         api(`/dashboard/analytics?days=${days}`),
@@ -107,9 +195,15 @@ export default function DashboardPage() {
     }
   }, [days]);
 
+  const loadDashboard = useCallback(({ silent = false } = {}) => {
+    if (silent) setRefreshing(true);
+    else setLoading(true);
+    return fetchDashboardBundle();
+  }, [fetchDashboardBundle]);
+
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    void fetchDashboardBundle();
+  }, [fetchDashboardBundle]);
 
   useEffect(() => {
     const onActivity = () => loadDashboard({ silent: true });
@@ -131,70 +225,13 @@ export default function DashboardPage() {
   const pipeline = analytics?.materialPipeline || {};
   const pipelinePendingTotal = Number(pipeline.pending_review || 0);
 
-  const quickActions = [
-    hasPermission(user, 'materials.review') && {
-      key: 'materials',
-      to: '/courses?reviewStatus=pending_review#courses-list',
-      title: 'Tinjau course',
-      description: 'Periksa course yang menunggu persetujuan reviewer.',
-      count: pipelinePendingTotal,
-      countLabel: 'menunggu',
-      Icon: FileCheck2,
-      iconColor: 'text-blue-600 dark:text-blue-400'
-    },
-    hasPermission(user, 'courses.create') && {
-      key: 'course-create',
-      to: '/courses/new',
-      title: 'Buat course',
-      description: 'Tambahkan course baru ke katalog pembelajaran.',
-      Icon: PlusCircle,
-      iconColor: 'text-emerald-600 dark:text-emerald-400'
-    },
-    hasPermission(user, 'courses.view') && !hasPermission(user, 'courses.create') && {
-      key: 'courses',
-      to: '/courses#courses-list',
-      title: 'Buka katalog course',
-      description: 'Lihat course aktif dan sesi pembelajaran.',
-      count: activeCoursesValue,
-      countLabel: 'course aktif',
-      Icon: BookOpen,
-      iconColor: 'text-emerald-600 dark:text-emerald-400'
-    },
-    hasPermission(user, 'enrollments.view') && {
-      key: 'enrollments',
-      to: '/enrollments#enrollments-list',
-      title: 'Persetujuan peserta',
-      description: 'Tinjau permintaan akses ke course.',
-      count: Number(s.pendingEnrollmentRequests || 0),
-      countLabel: 'permintaan',
-      Icon: ClipboardCheck,
-      iconColor: 'text-amber-600 dark:text-amber-400'
-    },
-    isAdmin && hasPermission(user, 'users.manage') && {
-      key: 'users',
-      to: '/users/new',
-      title: 'Tambah pengguna',
-      description: 'Buat akun Student, Teacher, Admin, atau Reviewer.',
-      Icon: UserPlus,
-      iconColor: 'text-purple-600 dark:text-purple-400'
-    },
-    hasPermission(user, 'quizzes.view') && {
-      key: 'quizzes',
-      to: '/quizzes#quizzes-list',
-      title: 'Kelola quiz',
-      description: 'Buat atau periksa quiz dalam course.',
-      Icon: Award,
-      iconColor: 'text-indigo-600 dark:text-indigo-400'
-    },
-    hasPermission(user, 'grades.view') && {
-      key: 'grades',
-      to: '/grades#grades-list',
-      title: 'Lihat nilai',
-      description: 'Pantau nilai dan progres peserta.',
-      Icon: BarChart3,
-      iconColor: 'text-slate-600 dark:text-[#8f8f8f]'
-    }
-  ].filter(Boolean);
+  const quickActions = buildDashboardQuickActions({
+    user,
+    isAdmin,
+    pipelinePendingTotal,
+    activeCoursesValue,
+    pendingEnrollmentRequests: s.pendingEnrollmentRequests,
+  });
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-6">
@@ -206,9 +243,8 @@ export default function DashboardPage() {
         refreshing={loading || refreshing}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              className="inline-flex rounded-lg border border-outline bg-white p-1 dark:bg-[#1a1a1a]"
-              role="group"
+            <fieldset
+              className="m-0 min-w-0 inline-flex rounded-lg border border-outline bg-white p-1 dark:bg-[#1a1a1a]"
               aria-label="Rentang waktu grafik"
             >
               {WINDOW_OPTIONS.map(opt => (
@@ -217,7 +253,10 @@ export default function DashboardPage() {
                   type="button"
                   data-dls-action-ignore="true"
                   aria-pressed={days === opt.value}
-                  onClick={() => setDays(opt.value)}
+                  onClick={() => {
+                    setRefreshing(true);
+                    setDays(opt.value);
+                  }}
                   className={`h-9 sm:h-8 cursor-pointer rounded-md px-3 text-xs font-semibold transition ${
                     days === opt.value
                       ? 'bg-primary text-white shadow-xs'
@@ -227,7 +266,7 @@ export default function DashboardPage() {
                   {opt.label}
                 </button>
               ))}
-            </div>
+            </fieldset>
           </div>
         }
       />
@@ -451,17 +490,7 @@ export default function DashboardPage() {
             </div>
           }
         >
-          {loading ? (
-            <div className="h-56 animate-pulse rounded-lg bg-surface-container" />
-          ) : distTab === 'progress' ? (
-            <div className="h-56 w-full">
-              <ProgressBucketChart buckets={analytics?.progressDistribution?.buckets || []} />
-            </div>
-          ) : (
-            <div className="h-56 w-full">
-              <MaterialTypeChart materialTypes={analytics?.materialTypes || []} />
-            </div>
-          )}
+          {renderDistributionChartContent(loading, distTab, analytics)}
         </Card>
       </section>
 

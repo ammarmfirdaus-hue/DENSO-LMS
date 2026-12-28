@@ -9,7 +9,11 @@ RUN npm install --no-audit --no-fund
 # Runtime stage: production deps plus application code only.
 FROM node:22-slim
 WORKDIR /app/Backend-LMS-Admin-Teacher
-COPY --from=build /app/Backend-LMS-Admin-Teacher/node_modules ./node_modules
-COPY . .
+COPY --from=build --chown=node:node /app/Backend-LMS-Admin-Teacher/node_modules ./node_modules
+COPY --chown=node:node package*.json ./
+COPY --chown=node:node src ./src
+COPY --chown=node:node database ./database
+COPY --chown=node:node scripts ./scripts
+USER node
 EXPOSE 3001
 CMD ["npm", "start"]

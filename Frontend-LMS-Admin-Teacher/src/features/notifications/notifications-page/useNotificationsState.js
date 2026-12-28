@@ -10,6 +10,13 @@ import { useQueryParamState } from '../../../utils/useQueryParamState';
 // Upper bound for notification attachment images before WebP compression.
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
+function matchesNotificationFilter(item, filter) {
+  if (filter === 'all') return true;
+  if (filter === 'unread') return !item.is_read;
+  if (filter === 'important') return item.priority === 'important';
+  return item.category === filter;
+}
+
 // Encapsulates notification listing, filtering, compose draft persistence, image compression, and delivery/read actions.
 export function useNotificationsState({ canSendNotifications }) {
   const location = useLocation();
@@ -73,7 +80,7 @@ export function useNotificationsState({ canSendNotifications }) {
     setComposeDraft((prev) => ({ ...prev, showPopup: typeof val === 'function' ? val(prev.showPopup) : val }));
   const [selectedDetail, setSelectedDetail] = useState(null);
 
-  async function loadNotifications({ silent = false } = {}) {
+  const loadNotifications = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
     try {
       const result = await api('/notifications?limit=50');
@@ -86,49 +93,72 @@ export function useNotificationsState({ canSendNotifications }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  const fetchMembers = useCallback(async () => {
-    if (membersList.length > 0 || membersLoading) return;
-    setMembersLoading(true);
-    try {
-      const res = await api('/notifications/members');
-      setMembersList(res.members || []);
-    } catch (err) {
-      void showAlert.error('Gagal Memuat Daftar Anggota', err.message);
-    } finally {
-      setMembersLoading(false);
-    }
-  }, [membersList.length, membersLoading]);
-
-  useEffect(() => { void loadNotifications(); }, []);
+  useEffect(() => {
+    let active = true;
+    api('/notifications?limit=50')
+      .then((result) => {
+        if (!active) return;
+        setItems(result.notifications || []);
+        setUnreadCount(result.unreadCount || 0);
+        setError('');
+      })
+      .catch((e) => {
+        if (!active) return;
+        setError(e.message);
+        void showAlert.error('Gagal Memuat Notifikasi', e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const onChanged = () => { void loadNotifications({ silent: true }); };
     window.addEventListener('dls_notifications_changed', onChanged);
     return () => window.removeEventListener('dls_notifications_changed', onChanged);
-  }, []);
+  }, [loadNotifications]);
 
   useEffect(() => {
     if (canSendNotifications && location.hash === '#send-notification') {
-      setSendModalOpen(true);
-      void navigate(`${location.pathname}${location.search}`, { replace: true });
+      const timer = setTimeout(() => {
+        setSendModalOpen(true);
+        void navigate(`${location.pathname}${location.search}`, { replace: true });
+      }, 0);
+      return () => clearTimeout(timer);
     }
+    return undefined;
   }, [canSendNotifications, location.hash, location.pathname, location.search, navigate, setSendModalOpen]);
 
   useEffect(() => {
-    if (sendModalOpen && targetMode === 'members') void fetchMembers();
-  }, [sendModalOpen, targetMode, fetchMembers]);
+    if (!sendModalOpen || targetMode !== 'members' || membersList.length > 0 || membersLoading) {
+      return undefined;
+    }
+    let active = true;
+    api('/notifications/members')
+      .then((res) => {
+        if (active) setMembersList(res.members || []);
+      })
+      .catch((err) => {
+        if (active) void showAlert.error('Gagal Memuat Daftar Anggota', err.message);
+      })
+      .finally(() => {
+        if (active) setMembersLoading(false);
+      });
+    return () => { active = false; };
+  }, [sendModalOpen, targetMode, membersList.length, membersLoading]);
 
   const filteredMembers = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();
     if (!q) return membersList;
     return membersList.filter(
       (m) =>
-        (m.name && m.name.toLowerCase().includes(q)) ||
+        m.name?.toLowerCase().includes(q) ||
         (m.npk && String(m.npk).toLowerCase().includes(q)) ||
-        (m.department && m.department.toLowerCase().includes(q)) ||
-        (m.role && m.role.toLowerCase().includes(q))
+        m.department?.toLowerCase().includes(q) ||
+        m.role?.toLowerCase().includes(q)
     );
   }, [membersList, memberSearch]);
 
@@ -176,9 +206,7 @@ export function useNotificationsState({ canSendNotifications }) {
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('id');
     return items.filter((item) => {
-      const matchesFilter =
-        filter === 'all' ||
-        (filter === 'unread' ? !item.is_read : filter === 'important' ? item.priority === 'important' : item.category === filter);
+      const matchesFilter = matchesNotificationFilter(item, filter);
       const matchesSearch =
         !query || `${item.title} ${item.message} ${item.sender_name} ${item.category}`.toLocaleLowerCase('id').includes(query);
       return matchesFilter && matchesSearch;
@@ -217,8 +245,10 @@ export function useNotificationsState({ canSendNotifications }) {
     const form = event.currentTarget;
     // Client-side guard before any upload: title and message are required with sane bounds.
     const formData = new FormData(form);
-    const title = String(formData.get('title') || '').trim();
-    const message = String(formData.get('message') || '').trim();
+    const rawTitle = formData.get('title');
+    const rawMessage = formData.get('message');
+    const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+    const message = typeof rawMessage === 'string' ? rawMessage.trim() : '';
     if (!title || title.length < 3) {
       const msg = 'Judul notifikasi wajib diisi minimal 3 karakter.';
       setError(msg);

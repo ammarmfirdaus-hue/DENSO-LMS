@@ -27,44 +27,44 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: DENY');
 header('Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()');
-$apiParts = parse_url(SSO_API_URL);
-$apiOrigin = isset($apiParts['scheme'], $apiParts['host'])
-    ? $apiParts['scheme'] . '://' . $apiParts['host'] . (isset($apiParts['port']) ? ':' . $apiParts['port'] : '')
-    : "'self'";
-$apiOriginsList = [$apiOrigin];
-if (str_contains($apiOrigin, '://127.0.0.1')) {
-    $apiOriginsList[] = str_replace('://127.0.0.1', '://localhost', $apiOrigin);
-} elseif (str_contains($apiOrigin, '://localhost')) {
-    $apiOriginsList[] = str_replace('://localhost', '://127.0.0.1', $apiOrigin);
-}
-$apiOriginsCsp = implode(' ', array_unique($apiOriginsList));
-$frontendParts = parse_url(defined('SSO_FRONTEND_URL') ? SSO_FRONTEND_URL : '');
-$frontendOriginsList = [];
-if (isset($frontendParts['scheme'], $frontendParts['host'])) {
-    $feOrigin = $frontendParts['scheme'] . '://' . $frontendParts['host'] . (isset($frontendParts['port']) ? ':' . $frontendParts['port'] : '');
-    $frontendOriginsList[] = $feOrigin;
-    if (str_contains($feOrigin, '://127.0.0.1')) {
-        $frontendOriginsList[] = str_replace('://127.0.0.1', '://localhost', $feOrigin);
-    } elseif (str_contains($feOrigin, '://localhost')) {
-        $frontendOriginsList[] = str_replace('://localhost', '://127.0.0.1', $feOrigin);
+$buildOriginAliases = static function (string $urlValue, array $fallback): array {
+    $parts = parse_url($urlValue);
+    if (!isset($parts['scheme'], $parts['host'])) {
+        return $fallback;
     }
-}
-$formActionCsp = trim("'self' " . implode(' ', array_unique($frontendOriginsList)));
+    $port = isset($parts['port']) ? ':' . $parts['port'] : '';
+    $origin = $parts['scheme'] . '://' . $parts['host'] . $port;
+    $loopbackIp = '://127.0.0.1';
+    $loopbackHost = '://localhost';
+    $list = [$origin];
+    if (str_contains($origin, $loopbackIp)) {
+        $list[] = str_replace($loopbackIp, $loopbackHost, $origin);
+    } elseif (str_contains($origin, $loopbackHost)) {
+        $list[] = str_replace($loopbackHost, $loopbackIp, $origin);
+    }
+    return array_unique($list);
+};
+$apiOriginsList = $buildOriginAliases(SSO_API_URL, ["'self'"]);
+$apiOriginsCsp = implode(' ', $apiOriginsList);
+$frontendUrl = defined('SSO_FRONTEND_URL') ? SSO_FRONTEND_URL : '';
+$frontendOriginsList = $buildOriginAliases($frontendUrl, []);
+$formActionCsp = trim("'self' " . implode(' ', $frontendOriginsList));
 header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action {$formActionCsp}; connect-src 'self' {$apiOriginsCsp}; img-src 'self' data: blob: {$apiOriginsCsp} https://*.google.com https://*.googleapis.com; media-src 'self' data: blob: {$apiOriginsCsp}; frame-src 'self' blob: {$apiOriginsCsp} https://maps.google.com https://www.google.com https://youtube.com https://www.youtube.com https://youtube-nocookie.com https://www.youtube-nocookie.com https://youtu.be https://www.youtu.be https://vimeo.com https://www.vimeo.com https://player.vimeo.com");
 if (APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')) {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }
-DX_LMS_M_Request_Middleware::handle();
+DxLmsMRequestMiddleware::handle();
 
 date_default_timezone_set('Asia/Jakarta');
 dlsInstallDevErrorHandlers();
-$router = new DX_LMS_M_Router();
-$router->add('/', 'DX_LMS_M_Auth@login');
-$router->add('/login', 'DX_LMS_M_Auth@login');
+$authLoginAction = 'DX_LMS_M_Auth@login';
+$router = new DxLmsMRouter();
+$router->add('/', $authLoginAction);
+$router->add('/login', $authLoginAction);
 $router->add('/auth/process', 'DX_LMS_M_Auth@processLogin');
 $router->add('/auth/logout', 'DX_LMS_M_Auth@logout');
 $router->add('/auth/teacher-mode', 'DX_LMS_M_Auth@teacherMode');
-$router->add('/lang/switch', 'DX_LMS_M_Auth@login'); // handled below before auth guard
+$router->add('/lang/switch', $authLoginAction); // handled below before auth guard
 $router->add('/auth/2fa', 'DX_LMS_M_TwoFactor@verifyPage');
 $router->add('/auth/2fa/cancel', 'DX_LMS_M_TwoFactor@cancel');
 $router->add('/api/auth/2fa/assert-options', 'DX_LMS_M_TwoFactor@assertOptions');

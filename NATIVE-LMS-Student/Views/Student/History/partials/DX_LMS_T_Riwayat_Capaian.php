@@ -1,56 +1,71 @@
 <?php
+
 /**
- * @var int $pendingGradingCount
- * @var bool $hasPrimaryScore
- * @var bool $isPrimaryPassed
- * @var string $heroStatusSubtitle
- * @var string $completionDate
- * @var int|float $courseProgress
- * @var int|float $primaryPassingScore
- * @var string $primaryLabel
- * @var int|float $primaryScore
- * @var mixed $courseEvalScores
+ * Riwayat Capaian & Sertifikat tab partial.
  */
-?>
-<div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 flex items-start sm:items-center gap-3.5">
-    <span class="material-symbols-outlined text-[28px] shrink-0 <?= $pendingGradingCount > 0 ? 'text-amber-600 dark:text-amber-400' : ($hasPrimaryScore && !$isPrimaryPassed ? 'text-[#d71920]' : 'text-emerald-700 dark:text-emerald-400') ?>" aria-hidden="true"><?= $pendingGradingCount > 0 ? 'hourglass_top' : ($hasPrimaryScore && !$isPrimaryPassed ? 'assignment_late' : 'emoji_events') ?></span>
-    <div>
-        <h3 class="text-base font-bold text-[#25292e] dark:text-[#ededed]"><?= e($heroStatusSubtitle) ?></h3>
-        <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] mt-0.5">
-            <?= $pendingGradingCount > 0
-                ? ('Seluruh materi selesai' . ($completionDate ? ' pada ' . e($completionDate) : '') . '. Menunggu koreksi & publikasi ' . $pendingGradingCount . ' evaluasi.')
-                : ($completionDate ? 'Diselesaikan pada ' . e($completionDate) . '.' : 'Seluruh materi pada course ini telah diselesaikan.') ?>
-        </p>
-    </div>
-</div>
 
-<div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]">
-    <div class="flex items-center gap-3 p-4">
-        <span class="material-symbols-outlined text-[20px] text-emerald-700 dark:text-emerald-400" aria-hidden="true">check_circle</span>
-        <div class="flex-1">
-            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Selesaikan Semua Materi (100%)</p>
-            <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums">Progres tercapai: <?= $courseProgress ?>%</p>
-        </div>
-    </div>
-    <?php if (!empty($courseEvalScores)) : ?>
-    <div class="flex items-center gap-3 p-4">
-        <span class="material-symbols-outlined text-[20px] <?= $hasPrimaryScore && $isPrimaryPassed ? 'text-emerald-700 dark:text-emerald-400' : ($pendingGradingCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-[#d71920]') ?>" aria-hidden="true"><?= $hasPrimaryScore && $isPrimaryPassed ? 'check_circle' : ($pendingGradingCount > 0 ? 'schedule' : 'cancel') ?></span>
-        <div class="flex-1">
-            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Evaluasi Course (Min. Skor <?= e((string) $primaryPassingScore) ?>)</p>
-            <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums">
-                <?= $hasPrimaryScore ? (e($primaryLabel) . ': ' . e(number_format((float) $primaryScore, 2, ',', '.'))) : ($pendingGradingCount > 0 ? 'Menunggu Koreksi & Publikasi' : 'Belum dinilai') ?>
-            </p>
-        </div>
-    </div>
-    <?php endif; ?>
-</div>
+// Resolves banner description and evaluation row presentation for Capaian tab.
+function dlsResolveRiwayatCapaianEvalText(array $dlsVars, int $pendingCount, bool $hasPrimary, bool $isPassed, string $successTextCls): array
+{
+    $evalRowIconCls = 'text-[#d71920]';
+    $evalRowIconName = 'cancel';
+    if ($hasPrimary && $isPassed) {
+        $evalRowIconCls = $successTextCls;
+        $evalRowIconName = 'check_circle';
+    } elseif ($pendingCount > 0) {
+        $evalRowIconCls = 'text-amber-600 dark:text-amber-400';
+        $evalRowIconName = 'schedule';
+    }
+    if ($hasPrimary) {
+        $evalSummaryText = e((string) ($dlsVars['primaryLabel'] ?? '')) . ': ' . e(number_format((float) ($dlsVars['primaryScore'] ?? 0), 2, ',', '.'));
+    } else {
+        $evalSummaryText = $pendingCount > 0 ? 'Menunggu Koreksi & Publikasi' : 'Belum dinilai';
+    }
+    return [$evalRowIconCls, $evalRowIconName, $evalSummaryText];
+}
 
-<?php if (!empty($courseEvalScores)) : ?>
-<div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e] overflow-hidden">
-    <?php foreach ($courseEvalScores as $ev) :
-        $evReleased = !empty($ev['score_released']);
-        $evPassed = $evReleased && (float) ($ev['score'] ?? 0) >= (float) ($ev['passing_score'] ?? 75);
-        ?>
+// Computes banner styling, status description, and primary evaluation state for Capaian tab.
+function dlsResolveRiwayatCapaianMeta(array $dlsVars, string $successTextCls): array
+{
+    $pendingCount = (int) ($dlsVars['pendingGradingCount'] ?? 0);
+    $hasPrimary = !empty($dlsVars['hasPrimaryScore']);
+    $isPassed = !empty($dlsVars['isPrimaryPassed']);
+    $completionDateStr = (string) ($dlsVars['completionDate'] ?? '');
+
+    $bannerIconCls = $successTextCls;
+    $bannerIconName = 'emoji_events';
+    if ($pendingCount > 0) {
+        $bannerIconCls = 'text-amber-600 dark:text-amber-400';
+        $bannerIconName = 'hourglass_top';
+    } elseif ($hasPrimary && !$isPassed) {
+        $bannerIconCls = 'text-[#d71920]';
+        $bannerIconName = 'assignment_late';
+    }
+
+    $dateSuffix = $completionDateStr !== '' ? ' pada ' . e($completionDateStr) : '';
+    $doneDesc = $completionDateStr !== '' ? 'Diselesaikan pada ' . e($completionDateStr) . '.' : 'Seluruh materi pada course ini telah diselesaikan.';
+    $bannerDesc = $pendingCount > 0
+        ? 'Seluruh materi selesai' . $dateSuffix . '. Menunggu koreksi & publikasi ' . $pendingCount . ' evaluasi.'
+        : $doneDesc;
+
+    [$evalRowIconCls, $evalRowIconName, $evalSummaryText] = dlsResolveRiwayatCapaianEvalText($dlsVars, $pendingCount, $hasPrimary, $isPassed, $successTextCls);
+
+    return [
+        'banner_icon_cls' => $bannerIconCls,
+        'banner_icon_name' => $bannerIconName,
+        'banner_desc' => $bannerDesc,
+        'eval_row_icon_cls' => $evalRowIconCls,
+        'eval_row_icon_name' => $evalRowIconName,
+        'eval_summary_text' => $evalSummaryText,
+    ];
+}
+
+// Renders a single evaluation score row in the Capaian scorecard list.
+function dlsRenderRiwayatCapaianEvalItem(array $ev, string $successTextCls): void
+{
+    $evReleased = !empty($ev['score_released']);
+    $evPassed = $evReleased && (float) ($ev['score'] ?? 0) >= (float) ($ev['passing_score'] ?? 75);
+    ?>
     <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div class="min-w-0">
             <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]"><?= e($ev['quiz_title']) ?></p>
@@ -61,7 +76,7 @@
         </div>
         <div class="shrink-0">
             <?php if ($evReleased) : ?>
-            <span class="text-lg font-bold tabular-nums <?= $evPassed ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#d71920] dark:text-[#ff5f63]' ?>"><?= e(number_format((float) $ev['score'], 2, ',', '.')) ?></span>
+            <span class="text-lg font-bold tabular-nums <?= $evPassed ? $successTextCls : 'text-[#d71920] dark:text-[#ff5f63]' ?>"><?= e(number_format((float) $ev['score'], 2, ',', '.')) ?></span>
             <?php elseif (!empty($ev['has_attempt'])) : ?>
             <span class="rounded bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300">Menunggu Publikasi</span>
             <?php else : ?>
@@ -69,12 +84,53 @@
             <?php endif; ?>
         </div>
     </div>
-    <?php endforeach; ?>
-</div>
-<?php endif; ?>
+    <?php
+}
 
-<!-- Course Certificates & Awards Cards -->
-<?php $courseCertificates = is_array($courseCertificates ?? null) ? $courseCertificates : []; ?>
+// Renders the completion status, evaluation summary, and certificate grid.
+function dlsRenderPartialDxLmsTRiwayatCapaian(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $courseEvalList = is_array($courseEvalScores ?? null) ? $courseEvalScores : [];
+    $certList = is_array($courseCertificates ?? null) ? $courseCertificates : [];
+    $successTextCls = 'text-emerald-700 dark:text-emerald-400';
+    $meta = dlsResolveRiwayatCapaianMeta($dlsVars, $successTextCls);
+    ?>
+<div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 flex items-start sm:items-center gap-3.5">
+    <span class="material-symbols-outlined text-[28px] shrink-0 <?= $meta['banner_icon_cls'] ?>" aria-hidden="true"><?= $meta['banner_icon_name'] ?></span>
+    <div>
+        <h3 class="text-base font-bold text-[#25292e] dark:text-[#ededed]"><?= e((string) ($heroStatusSubtitle ?? '')) ?></h3>
+        <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] mt-0.5"><?= $meta['banner_desc'] ?></p>
+    </div>
+</div>
+
+<div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]">
+    <div class="flex items-center gap-3 p-4">
+        <span class="material-symbols-outlined text-[20px] <?= $successTextCls ?>" aria-hidden="true">check_circle</span>
+        <div class="flex-1">
+            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Selesaikan Semua Materi (100%)</p>
+            <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums">Progres tercapai: <?= (int) ($courseProgress ?? 0) ?>%</p>
+        </div>
+    </div>
+    <?php if (!empty($courseEvalList)) : ?>
+    <div class="flex items-center gap-3 p-4">
+        <span class="material-symbols-outlined text-[20px] <?= $meta['eval_row_icon_cls'] ?>" aria-hidden="true"><?= $meta['eval_row_icon_name'] ?></span>
+        <div class="flex-1">
+            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Evaluasi Course (Min. Skor <?= e((string) ($primaryPassingScore ?? 75)) ?>)</p>
+            <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums"><?= $meta['eval_summary_text'] ?></p>
+        </div>
+    </div>
+    <?php endif; ?>
+</div>
+
+    <?php if (!empty($courseEvalList)) : ?>
+<div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e] overflow-hidden">
+        <?php foreach ($courseEvalList as $ev) {
+            dlsRenderRiwayatCapaianEvalItem($ev, $successTextCls);
+        } ?>
+</div>
+    <?php endif; ?>
+
 <section id="course-certificates" class="space-y-3 pt-2 scroll-mt-24">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -86,14 +142,14 @@
             </p>
         </div>
         <span class="inline-flex items-center rounded-full border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#25292e] dark:text-[#ededed]">
-            <?= count($courseCertificates) ?> Dokumen
+            <?= count($certList) ?> Dokumen
         </span>
     </div>
 
-    <?php if (!empty($courseCertificates)) : ?>
+    <?php if (!empty($certList)) : ?>
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <?php foreach ($courseCertificates as $cert) :
-            include APP_ROOT . '/includes/components/DX_LMS_M_Certificate_Card.php';
+        <?php foreach ($certList as $cert) :
+            dlsRenderComponent('DX_LMS_M_Certificate_Card', ['cert' => $cert]);
         endforeach; ?>
     </div>
     <?php else : ?>
@@ -110,4 +166,5 @@
     </div>
     <?php endif; ?>
 </section>
-
+    <?php
+}

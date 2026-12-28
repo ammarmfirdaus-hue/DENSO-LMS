@@ -229,6 +229,7 @@ describe('Backup', () => {
 
   // covers CourseBuilderSessionsCard accordion and edge cases.
   it('covers CourseBuilderSessionsCard accordion and edge cases', async () => {
+    const firstMaterialTitle = 'Materi Pertama';
     localStorage.setItem('dls_draft_create_course_v3', JSON.stringify({
       courseCode: 'DX-TREE-01', title: 'Tree Connector Test Course', category: 'Wajib',
       targetDivision: 'Produksi', trainerNpk: '300001', description: 'Testing hierarchy',
@@ -236,25 +237,25 @@ describe('Backup', () => {
       publishMode: 'draft', reviewerEmail: '', reviewComment: '',
       sessions: [
         { key: 's-pre', title: 'Pretest Awal', sessionCategory: 'pretest', status: 'active', hasQuiz: true, materials: [], quiz: { title: 'Pretest', passingScore: 75, maxTabViolations: 3, questions: [{ questionType: 'pg', text: 'Soal 1?', options: ['Ya', 'Tidak'], correctOption: 0, points: 100 }] } },
-        { key: 's-mod', title: 'Modul Inti LOTO', sessionCategory: 'modul', status: 'active', hasQuiz: false, materials: [{ key: 'm1', title: 'Materi Pertama', type: 'text', minReadMinutes: 2, content: '<p>Paragraf <strong>pertama</strong></p>' }, { key: 'm2', title: 'Materi Kedua', type: 'link', minReadMinutes: 0, content: 'https://denso-lms.co.id/sop' }], quiz: { title: 'Quiz Modul', passingScore: 75, maxTabViolations: 3, questions: [] } },
+        { key: 's-mod', title: 'Modul Inti LOTO', sessionCategory: 'modul', status: 'active', hasQuiz: false, materials: [{ key: 'm1', title: firstMaterialTitle, type: 'text', minReadMinutes: 2, content: '<p>Paragraf <strong>pertama</strong></p>' }, { key: 'm2', title: 'Materi Kedua', type: 'link', minReadMinutes: 0, content: 'https://denso-lms.co.id/sop' }], quiz: { title: 'Quiz Modul', passingScore: 75, maxTabViolations: 3, questions: [] } },
         { key: 's-post', title: 'Post Test Evaluasi', sessionCategory: 'posttest', status: 'draft', hasQuiz: true, materials: [], quiz: { title: 'Post Test', passingScore: 75, maxTabViolations: 3, questions: [] } }
       ]
     }));
 
     renderWithUser(<CreateCoursePage />);
-    expect(await screen.findByText('Materi Pertama')).toBeTruthy();
+    expect(await screen.findByText(firstMaterialTitle)).toBeTruthy();
     expect(screen.getByText('Paragraf pertama')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Turunkan urutan Materi Pertama/i }));
     fireEvent.click(screen.getByRole('button', { name: /Naikkan urutan Materi Pertama/i }));
     fireEvent.click(screen.getByRole('button', { name: /Tutup Semua/i }));
-    expect(screen.queryByText('Materi Pertama')).toBeNull();
+    expect(screen.queryByText(firstMaterialTitle)).toBeNull();
     await new Promise((r) => setTimeout(r, 320));
     fireEvent.click(screen.getByRole('button', { name: /Buka Semua/i }));
-    expect(screen.getByText('Materi Pertama')).toBeTruthy();
+    expect(screen.getByText(firstMaterialTitle)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Sembunyikan konten Modul Inti LOTO/i }));
-    expect(screen.queryByText('Materi Pertama')).toBeNull();
+    expect(screen.queryByText(firstMaterialTitle)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Tampilkan konten Modul Inti LOTO/i }));
-    expect(screen.getByText('Materi Pertama')).toBeTruthy();
+    expect(screen.getByText(firstMaterialTitle)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Aktifkan$/i }));
     fireEvent.click(screen.getByRole('button', { name: /Atur Soal/i }));
     fireEvent.click(screen.getByRole('button', { name: /Selesai Kelola Soal/i }));

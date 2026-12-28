@@ -87,7 +87,7 @@ function registerNotificationMediaAndStreamRoutes(router) {
         return res.status(503).json({ error: { code: 'PUSH_DISABLED', message: 'Web Push belum dikonfigurasi pada server.' } });
       }
       const parsed = z.object({
-        endpoint: z.string().trim().url().max(1000),
+        endpoint: z.string().trim().pipe(z.url().max(1000)),
         keys: z.object({ p256dh: z.string().trim().min(10).max(255), auth: z.string().trim().min(6).max(255) })
       }).safeParse(req.body);
       if (!parsed.success) {

@@ -22,6 +22,13 @@
     if (node) node.textContent = String(value ?? 0);
   }
 
+  function resolveCourseActionLabel(course) {
+    if (course.has_access) return 'Buka course';
+    if (course.access_status === 'pending') return 'Menunggu persetujuan Admin';
+    if (course.access_status === 'rejected') return 'Lihat alasan & ajukan ulang';
+    return 'Minta akses course';
+  }
+
   // Builds fallback course cards via safe DOM APIs when the server did not render any.
   function renderCourses(target, courses) {
     if (!target) return;
@@ -73,7 +80,7 @@
       const action = document.createElement('a');
       action.className = 'dls-course-link mt-4 inline-flex items-center justify-center rounded-xl border border-primary bg-white px-4 py-3 text-sm font-semibold text-primary';
       action.href = `./?route=/student/course/detail&id=${encodeURIComponent(course.course_code)}`;
-      action.textContent = course.has_access ? 'Buka course' : course.access_status === 'pending' ? 'Menunggu persetujuan Admin' : course.access_status === 'rejected' ? 'Lihat alasan & ajukan ulang' : 'Minta akses course';
+      action.textContent = resolveCourseActionLabel(course);
       card.append(badge, title, code, description, progress, progressTrack, action);
       target.append(card);
     });
@@ -91,7 +98,7 @@
       const courseList = document.querySelector('[data-api-course-list]');
       // Keep the complete PHP-rendered cards (filters, status, links and progress).
       // The API card renderer is only a fallback for pages without server markup.
-      if (courseList && courseList.childElementCount === 0) renderCourses(courseList, courses);
+      if (courseList?.childElementCount === 0) renderCourses(courseList, courses);
     } catch (error) {
       const status = document.querySelector('[data-api-status]');
       if (status) { status.textContent = error.message; status.hidden = false; }

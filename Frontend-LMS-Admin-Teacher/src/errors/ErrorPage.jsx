@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import { ArrowLeft, Home } from 'lucide-react';
 
 const ERROR_CATALOG = {
@@ -105,6 +106,14 @@ export function ErrorPage({ status = 404, title, message, homeHref = '/', homeLa
   );
 }
 
+ErrorPage.propTypes = {
+  status: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  title: PropTypes.string,
+  message: PropTypes.string,
+  homeHref: PropTypes.string,
+  homeLabel: PropTypes.string,
+};
+
 // Top-level React error boundary rendering the branded 500 error screen on uncaught render failures.
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -127,5 +136,9 @@ export class ErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
+
+ErrorBoundary.propTypes = {
+  children: PropTypes.node,
+};
 
 export default ErrorPage;

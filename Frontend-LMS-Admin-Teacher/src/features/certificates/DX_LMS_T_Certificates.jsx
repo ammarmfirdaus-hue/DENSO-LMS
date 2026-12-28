@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import {
   Award,
   CheckCircle2,
@@ -71,9 +72,11 @@ export default function DX_LMS_T_Certificates({ session }) {
       if (searchQuery.trim()) eligibleParams.set('search', searchQuery.trim());
       if (studentStatusFilter !== 'all') eligibleParams.set('status', studentStatusFilter);
 
+      const eligibleSuffix = eligibleParams.toString() ? `?${eligibleParams}` : '';
+      const certSuffix = certParams.toString() ? `?${certParams}` : '';
       const [eligibleRes, certsRes] = await Promise.all([
-        api(`/certificates/eligible-students${eligibleParams.toString() ? `?${eligibleParams}` : ''}`),
-        api(`/certificates${certParams.toString() ? `?${certParams}` : ''}`)
+        api(`/certificates/eligible-students${eligibleSuffix}`),
+        api(`/certificates${certSuffix}`)
       ]);
       setEligibleStudents(Array.isArray(eligibleRes?.items) ? eligibleRes.items : []);
       setItems(Array.isArray(certsRes?.items) ? certsRes.items : []);
@@ -101,8 +104,16 @@ export default function DX_LMS_T_Certificates({ session }) {
   }, []);
 
   useEffect(() => {
-    loadEligibleLookup();
-  }, [loadEligibleLookup]);
+    let active = true;
+    api('/certificates/eligible-students')
+      .then((res) => {
+        if (active) setAllEligible(Array.isArray(res?.items) ? res.items : []);
+      })
+      .catch(() => {
+        // Keep fallback empty.
+      });
+    return () => { active = false; };
+  }, []);
 
   const viewingStudent = useMemo(
     () => allEligible.find((s) => Number(s.student_id) === Number(viewingStudentId)) || null,
@@ -467,3 +478,7 @@ export default function DX_LMS_T_Certificates({ session }) {
     </div>
   );
 }
+
+DX_LMS_T_Certificates.propTypes = {
+  session: PropTypes.object,
+};

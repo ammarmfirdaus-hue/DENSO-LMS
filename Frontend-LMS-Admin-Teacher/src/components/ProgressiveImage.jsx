@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 
 const MAX_CONCURRENT = 4;
 const STAGGER_MS = 40;
@@ -103,6 +104,17 @@ function enqueueImageLoad(onStart) {
 }
 
 // Staggered lazy-loading image wrapper with IntersectionObserver, session cache, and static placeholder.
+function createInitialImageState(src, priority) {
+  const cached = isImageCached(src);
+  const immediate = Boolean(priority || cached);
+  return {
+    key: `${src || ''}|${priority ? 1 : 0}`,
+    inView: immediate || typeof IntersectionObserver === 'undefined',
+    allowedSrc: immediate ? src : '',
+    loaded: cached,
+  };
+}
+
 export default function ProgressiveImage({
   src,
   alt = '',
@@ -117,39 +129,24 @@ export default function ProgressiveImage({
   const hostRef = useRef(null);
   const imgRef = useRef(null);
   const jobRef = useRef(null);
-  const initiallyCached = Boolean(priority || isImageCached(src));
-  const [inView, setInView] = useState(initiallyCached);
-  const [allowedSrc, setAllowedSrc] = useState(initiallyCached ? src : '');
-  const [loaded, setLoaded] = useState(() => isImageCached(src));
+  const nextKey = `${src || ''}|${priority ? 1 : 0}`;
+  const [imgState, setImgState] = useState(() => createInitialImageState(src, priority));
+  if (imgState.key !== nextKey) {
+    setImgState(createInitialImageState(src, priority));
+  }
+  const { inView, allowedSrc, loaded } = imgState;
 
-  // Reset hanya jika src berubah ke URL yang belum ada di cache sesi
-  useEffect(() => {
-    const cached = isImageCached(src);
-    const immediate = Boolean(priority || cached);
-    setLoaded(cached);
-    setAllowedSrc(immediate ? src : '');
-    setInView(immediate);
-  }, [src, priority]);
-
-  // Amati kapan elemen masuk dekat viewport (80px margin) untuk gambar baru
+  // Amati kapan elemen masuk dekat viewport (240px margin) untuk gambar baru
   useEffect(() => {
     if (priority || inView || !src) return undefined;
-    if (isImageCached(src)) {
-      setInView(true);
-      setAllowedSrc(src);
-      return undefined;
-    }
+    if (typeof IntersectionObserver === 'undefined') return undefined;
     const node = hostRef.current;
     if (!node) return undefined;
-    if (typeof IntersectionObserver === 'undefined') {
-      setInView(true);
-      return undefined;
-    }
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting || entry.intersectionRatio > 0) {
-            setInView(true);
+            setImgState((prev) => ({ ...prev, inView: true }));
             observer.disconnect();
             break;
           }
@@ -165,11 +162,11 @@ export default function ProgressiveImage({
   useEffect(() => {
     if (!src || !inView) return undefined;
     if (priority || isImageCached(src)) {
-      setAllowedSrc(src);
+      queueMicrotask(() => setImgState((prev) => (prev.allowedSrc === src ? prev : { ...prev, allowedSrc: src })));
       return undefined;
     }
     const job = enqueueImageLoad(() => {
-      setAllowedSrc(src);
+      setImgState((prev) => ({ ...prev, allowedSrc: src }));
     });
     jobRef.current = job;
     return () => {
@@ -182,23 +179,25 @@ export default function ProgressiveImage({
   useEffect(() => {
     if (!allowedSrc) return;
     const el = imgRef.current;
-    if (el && el.complete && el.naturalWidth > 0) {
-      markImageCached(allowedSrc);
-      setLoaded(true);
-      jobRef.current?.done();
+    if (el?.complete && el.naturalWidth > 0) {
+      queueMicrotask(() => {
+        markImageCached(allowedSrc);
+        setImgState((prev) => ({ ...prev, loaded: true }));
+        jobRef.current?.done();
+      });
     }
   }, [allowedSrc]);
 
   function handleLoad(event) {
     markImageCached(allowedSrc || src);
-    setLoaded(true);
+    setImgState((prev) => ({ ...prev, loaded: true }));
     jobRef.current?.done();
     onLoad?.(event);
   }
 
   function handleError(event) {
     jobRef.current?.done();
-    setLoaded(true);
+    setImgState((prev) => ({ ...prev, loaded: true }));
     onError?.(event);
   }
 
@@ -230,4 +229,15 @@ export default function ProgressiveImage({
     </span>
   );
 }
+
+ProgressiveImage.propTypes = {
+  src: PropTypes.string,
+  alt: PropTypes.string,
+  className: PropTypes.string,
+  wrapperClassName: PropTypes.string,
+  skeletonClassName: PropTypes.string,
+  onError: PropTypes.func,
+  onLoad: PropTypes.func,
+  priority: PropTypes.bool,
+};
 

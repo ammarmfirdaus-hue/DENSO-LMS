@@ -4,9 +4,10 @@ const { authenticate, requirePermission } = require('../middleware/auth');
 const { syncOrgUnitsToStudent } = require('../services/student-sync');
 
 const router = express.Router();
+const USERS_MANAGE_PERM = 'users.manage';
 
 function cleanName(value) {
-  return String(value || '').trim().replace(/\s+/g, ' ');
+  return String(value || '').trim().replaceAll(/\s+/g, ' ');
 }
 
 function parseOptionalInt(value) {
@@ -67,7 +68,7 @@ function registerSimpleUnitRoutes({
   invalidIdMsg,
   notFoundMsg
 }) {
-  router.post(routePath, authenticate, requirePermission('users.manage'), async (req, res, next) => {
+  router.post(routePath, authenticate, requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
     try {
       const name = cleanName(req.body?.name);
       const errMsg = validateUnitName(name, maxLen, label);
@@ -86,7 +87,7 @@ function registerSimpleUnitRoutes({
     }
   });
 
-  router.patch(`${routePath}/:id`, authenticate, requirePermission('users.manage'), async (req, res, next) => {
+  router.patch(`${routePath}/:id`, authenticate, requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
     try {
       const id = parseOptionalInt(req.params.id);
       if (!id) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: invalidIdMsg } });
@@ -96,7 +97,8 @@ function registerSimpleUnitRoutes({
 
       const current = existing.recordset[0];
       const name = req.body?.name !== undefined ? cleanName(req.body.name) : current.name;
-      const isActive = req.body?.is_active !== undefined ? (req.body.is_active ? 1 : 0) : (current.is_active ? 1 : 0);
+      const currentActive = current.is_active ? 1 : 0;
+      const isActive = req.body?.is_active !== undefined ? Number(Boolean(req.body.is_active)) : currentActive;
       const errMsg = validateUnitName(name, maxLen, label);
       if (errMsg) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: errMsg } });
 
@@ -120,7 +122,7 @@ function registerSimpleUnitRoutes({
     }
   });
 
-  router.delete(`${routePath}/:id`, authenticate, requirePermission('users.manage'), buildDeleteHandler({
+  router.delete(`${routePath}/:id`, authenticate, requirePermission(USERS_MANAGE_PERM), buildDeleteHandler({
     table,
     idColumn,
     invalidMsg: invalidIdMsg,
@@ -190,7 +192,7 @@ registerSimpleUnitRoutes({
 });
 
 // Create position (scoped optionally to a department)
-router.post('/positions', authenticate, requirePermission('users.manage'), async (req, res, next) => {
+router.post('/positions', authenticate, requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
   try {
     const name = cleanName(req.body?.name);
     const departmentId = parseOptionalInt(req.body?.department_id);
@@ -216,7 +218,7 @@ router.post('/positions', authenticate, requirePermission('users.manage'), async
 });
 
 // Update position
-router.patch('/positions/:id', authenticate, requirePermission('users.manage'), async (req, res, next) => {
+router.patch('/positions/:id', authenticate, requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
   try {
     const id = parseOptionalInt(req.params.id);
     if (!id) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'ID jabatan tidak valid.' } });
@@ -228,7 +230,8 @@ router.patch('/positions/:id', authenticate, requirePermission('users.manage'), 
     const current = existing.recordset[0];
     const name = req.body?.name !== undefined ? cleanName(req.body.name) : current.name;
     const departmentId = req.body?.department_id !== undefined ? parseOptionalInt(req.body.department_id) : current.department_id;
-    const isActive = req.body?.is_active !== undefined ? (req.body.is_active ? 1 : 0) : (current.is_active ? 1 : 0);
+    const currentActive = current.is_active ? 1 : 0;
+    const isActive = req.body?.is_active !== undefined ? Number(Boolean(req.body.is_active)) : currentActive;
     const errMsg = validateUnitName(name, 120, 'Nama jabatan/posisi');
     if (errMsg) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: errMsg } });
 
@@ -256,7 +259,7 @@ router.patch('/positions/:id', authenticate, requirePermission('users.manage'), 
   }
 });
 
-router.delete('/positions/:id', authenticate, requirePermission('users.manage'), buildDeleteHandler({
+router.delete('/positions/:id', authenticate, requirePermission(USERS_MANAGE_PERM), buildDeleteHandler({
   table: 'positions',
   idColumn: 'position_id',
   invalidMsg: 'ID jabatan tidak valid.',

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const mockApi = jest.fn();
@@ -20,8 +20,13 @@ jest.mock('../../src/utils/alert', () => ({
   },
 }));
 
-jest.mock('../../src/components/TinyEditor', () => function MockEditor({ value, onChange }) {
-  return <textarea aria-label="Editor materi" value={value} onChange={(e) => onChange(e.target.value)} />;
+jest.mock('../../src/components/TinyEditor', () => {
+  const PropTypes = require('prop-types');
+  function MockEditor({ value, onChange }) {
+    return <textarea aria-label="Editor materi" value={value} onChange={(e) => onChange(e.target.value)} />;
+  }
+  MockEditor.propTypes = { value: PropTypes.string, onChange: PropTypes.func };
+  return MockEditor;
 });
 
 import SubmitMaterialModal from '../../src/features/materials/SubmitMaterialModal';
@@ -62,9 +67,7 @@ describe('SubmitMaterialModal course/session lifecycle and error paths', () => {
     fireEvent.change(sessionInput, { target: { value: 'Sesi Baru Dibuat' } });
 
     const createBtn = screen.getByRole('button', { name: /Simpan Sesi/i });
-    await act(async () => {
-      fireEvent.click(createBtn);
-    });
+    fireEvent.click(createBtn);
 
     await waitFor(() => expect(mockSuccess).toHaveBeenCalledWith('Sesi Berhasil Dibuat', expect.any(String)));
   });

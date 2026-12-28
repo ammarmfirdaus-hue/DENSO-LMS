@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const { mock_apiMock, mock_alertMock, mock_orgUnitsMock } = ({
@@ -64,7 +64,7 @@ describe('Frontend JobsCenter interactions and GradesPage workflows', () => {
   it('covers JobsCenter pointer drag, keyboard nudge, and edge cases', async () => {
     window.localStorage.setItem('dls_active_job_id', '11');
     render(<JobsCenter />);
-    await waitFor(() => expect(screen.getByText(/Antrean #11/)).toBeTruthy());
+    expect(await screen.findByText(/Antrean #11/)).toBeTruthy();
 
     const moveBtn = screen.getByLabelText(/Pindahkan modal antrean/i);
     fireEvent.pointerDown(moveBtn, { button: 0, pointerType: 'mouse', pointerId: 1, clientX: 50, clientY: 50 });
@@ -74,9 +74,9 @@ describe('Frontend JobsCenter interactions and GradesPage workflows', () => {
 
     fireEvent.click(screen.getByLabelText(/Hentikan antrean/i));
     fireEvent.click(screen.getByLabelText(/Tutup modal antrean/i));
-    await waitFor(() => expect(screen.getByLabelText(/Tampilkan antrean 11/i)).toBeTruthy());
+    expect(await screen.findByLabelText(/Tampilkan antrean 11/i)).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/Tampilkan antrean 11/i));
-    await waitFor(() => expect(screen.getByLabelText(/Tutup modal antrean/i)).toBeTruthy());
+    expect(await screen.findByLabelText(/Tutup modal antrean/i)).toBeTruthy();
     expect(mock_apiMock).toHaveBeenCalledWith('/jobs/11/stop', expect.any(Object));
   });
 
@@ -100,10 +100,10 @@ describe('Frontend JobsCenter interactions and GradesPage workflows', () => {
         </Routes>
       </MemoryRouter>
     );
-    await waitFor(() => expect(screen.getByText('Dina')).toBeTruthy());
+    expect(await screen.findByText('Dina')).toBeTruthy();
     const search = screen.getByPlaceholderText(/Cari/i);
     fireEvent.change(search, { target: { value: 'Dina' } });
     fireEvent.click(screen.getByText('Dina').closest('tr').querySelector('button[title], button'));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Ekspor Excel/i })).toBeTruthy());
+    expect(await screen.findByRole('button', { name: /Ekspor Excel/i })).toBeTruthy();
   });
 });

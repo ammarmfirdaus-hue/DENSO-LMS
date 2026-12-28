@@ -19,6 +19,7 @@ const {
   deleteAccountAvatar
 } = require('../services/avatar');
 const { sendImmutableMediaFile } = require('../services/static-media');
+const { logAppEvent } = require('../services/app-logger');
 
 // Returns true when all required staff profile fields are populated.
 function isStaffProfileComplete(rec) {
@@ -144,7 +145,9 @@ router.get('/me', authenticate, async (req, res, _next) => {
         );
         stu = rows[0] || null;
       }
-    } catch {}
+    } catch (lookupErr) {
+      logAppEvent({ level: 'warn', action: 'AUTH', resource: 'USER', message: 'Student profile enrichment failed', user: req.user?.sub, error: lookupErr });
+    }
     return res.json({
       user: {
         npk: req.user.sub,
@@ -227,7 +230,7 @@ router.put('/profile', authenticate, allowRoles('admin', 'teacher', 'reviewer'),
   const { pool, sql } = require('../config/database');
   const profileSchema = z.object({
     fullname: z.string().trim().min(2).max(150),
-    email: z.string().trim().email().max(254),
+    email: z.string().trim().pipe(z.email().max(254)),
     department: z.string().trim().min(2).max(120),
     position: z.string().trim().min(2).max(120),
     phoneNumber: z.string().trim().min(6).max(30),
@@ -310,7 +313,7 @@ router.post('/logout', (_req, res) => {
 
 const internalOtpLimiter = buildLimiter({ windowMs: 60 * 1000, max: 30 });
 const internalOtpSchema = z.object({
-  to: z.string().email().max(254),
+  to: z.email().max(254),
   fullname: z.string().max(150).optional().default('Student'),
   npk: z.string().max(50).optional().default('-'),
   code: z.string().regex(/^\d{6}$/),

@@ -1,82 +1,16 @@
 <?php
+
 /**
  * Topbar Workspace Desktop di dalam kanvas tengah (#F4F6FA).
- * Menampilkan sapaan/judul halaman di kiri, serta kolom search interaktif (dengan dropdown suggestion)
- * dan tombol notifikasi merah tetap di pojok kanan atas tanpa background kontainer.
-
- * @var string $topbar_title
- * @var string $topbar_subtitle
- * @var bool $topbar_show_search
- * @var string $topbar_search_id
- * @var string $topbar_search_placeholder
- * @var int $notif_count
- * @var mixed $stats
+ * Menampilkan sapaan/judul halaman di kiri, serta kolom search interaktif dan notifikasi.
  */
-$wtUser = $_SESSION['user'] ?? [];
-$wtFirstName = trim((string) explode(' ', trim((string) ($wtUser['name'] ?? 'Siswa')))[0]);
-$wtTitle = $topbar_title ?? ('Halo, ' . $wtFirstName . ' 👋');
-$wtSubtitle = $topbar_subtitle ?? 'Mari pelajari hal baru hari ini!';
-$wtShowSearch = $topbar_show_search ?? true;
-$wtSearchId = $topbar_search_id ?? 'workspaceQuickSearch';
-$wtSearchPlaceholder = $topbar_search_placeholder ?? 'Cari course atau menu...';
-$wtNotifCount = (int) ($notif_count ?? ($stats['unread_notifs'] ?? 0));
-$wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
-    in_array(strtolower(trim((string) ($wtUser['role'] ?? ''))), ['admin', 'teacher', 'reviewer'], true)
-    || !empty($_SESSION['original_teacher_user'])
-);
-?>
-<div class="dls-workspace-topbar hidden lg:flex <?= $wtShowSearch ? 'has-search' : 'no-search' ?>">
-    <div class="min-w-0">
-        <p class="text-[22px] font-bold tracking-tight text-[#181824] dark:text-white leading-tight"><?= htmlspecialchars((string) $wtTitle, ENT_QUOTES, 'UTF-8') ?></p>
-        <p class="mt-0.5 text-[13px] text-[#64748B]"><?= htmlspecialchars((string) $wtSubtitle, ENT_QUOTES, 'UTF-8') ?></p>
-    </div>
 
-    <div id="dlsWorkspaceFloatingTools" class="dls-workspace-floating-tools hidden items-center gap-2.5 shrink-0" style="display:none !important;" aria-hidden="true">
-        <?php if ($wtCanReturnTeacher) : ?>
-        <form method="POST" action="?route=/auth/teacher-mode" class="inline-flex">
-            <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
-            <button type="submit" class="inline-flex h-[42px] items-center gap-1.5 rounded-[14px] border border-red-200 bg-white px-3.5 text-[12px] font-bold text-[#d71920] shadow-sm transition hover:bg-[#fff1f2] cursor-pointer">
-                <span class="material-symbols-outlined text-[17px]">swap_horiz</span>
-                <span>Mode Teacher</span>
-            </button>
-        </form>
-        <?php endif; ?>
-
-        <?php if ($wtShowSearch) : ?>
-        <div class="dls-workspace-search" id="dlsTopbarSearchWrap">
-            <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[19px] text-[#d71920]" aria-hidden="true">search</span>
-            <input type="search"
-                   id="<?= htmlspecialchars($wtSearchId, ENT_QUOTES, 'UTF-8') ?>"
-                   placeholder="<?= htmlspecialchars($wtSearchPlaceholder, ENT_QUOTES, 'UTF-8') ?>"
-                   aria-label="<?= htmlspecialchars($wtSearchPlaceholder, ENT_QUOTES, 'UTF-8') ?>"
-                   aria-autocomplete="list"
-                   aria-controls="dlsTopbarSuggestions"
-                   autocomplete="off">
-            <span id="dlsTopbarSearchKbd" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-red-200 bg-[#fff1f2] px-1.5 py-0.5 text-[10px] font-bold text-[#d71920]">/</span>
-            <button type="button"
-                    id="dlsTopbarSearchClear"
-                    class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex size-6 items-center justify-center rounded-lg text-[#d71920] hover:bg-[#fff1f2] cursor-pointer"
-                    aria-label="Hapus pencarian">
-                <span class="material-symbols-outlined text-[16px]">close</span>
-            </button>
-            <div id="dlsTopbarSuggestions" class="dls-workspace-search-dropdown hidden" role="listbox" aria-label="Saran pencarian"></div>
-        </div>
-        <?php endif; ?>
-
-        <a href="?route=/student/notifikasi"
-           class="dls-workspace-icon-btn"
-           title="Lihat Notifikasi"
-           aria-label="Lihat Notifikasi">
-            <span class="material-symbols-outlined text-[21px]" style="font-variation-settings:'FILL' 1;">notifications</span>
-            <span data-notification-count
-                  class="dls-topbar-notif-badge"
-                  <?= $wtNotifCount > 0 ? '' : 'hidden' ?>><?= $wtNotifCount > 99 ? '99+' : $wtNotifCount ?></span>
-        </a>
-    </div>
-</div>
+// Outputs the client-side quick search suggestion controller for the workspace topbar.
+function dlsRenderWorkspaceTopbarScript(): void
+{
+    ?>
 <script>
 (function() {
-    // Keep inline inside workspace only — never float over the sticky topbar
     var tools = document.getElementById('dlsWorkspaceFloatingTools');
     if (tools) tools.style.display = 'none';
 
@@ -87,20 +21,9 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
     var kbdHint = document.getElementById('dlsTopbarSearchKbd');
     if (!input || !dropdown) return;
 
-    var menuShortcuts = [
-        { type: 'menu', title: 'Beranda', subtitle: 'Ringkasan belajar & progres', icon: 'home', href: '?route=/student' },
-        { type: 'menu', title: 'Katalog Course', subtitle: 'Daftar pelatihan wajib & pilihan', icon: 'school', href: '?route=/student/courses' },
-        { type: 'menu', title: 'Nilai Saya', subtitle: 'Rekap nilai Quiz & evaluasi', icon: 'grade', href: '?route=/student/nilai' },
-        { type: 'menu', title: 'Riwayat Belajar', subtitle: 'Course selesai & sertifikat', icon: 'history', href: '?route=/student/riwayat' },
-        { type: 'menu', title: 'Notifikasi', subtitle: 'Pengumuman & pengingat terbaru', icon: 'notifications', href: '?route=/student/notifikasi' },
-        { type: 'menu', title: 'Profil Saya', subtitle: 'Data diri & pengaturan akun', icon: 'person', href: '?route=/student/profil' },
-        { type: 'menu', title: 'Pusat Bantuan', subtitle: 'Panduan penggunaan & FAQ', icon: 'help', href: '?route=/student/profil/bantuan' }
-    ];
-
     var cachedCourses = null;
     var activeIndex = -1;
 
-    // Scrapes visible course cards and grade rows on the current page for instant search suggestions.
     function getDomSuggestions() {
         var items = [];
         document.querySelectorAll('#course-results .course-card').forEach(function(card) {
@@ -129,7 +52,6 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
         return items;
     }
 
-    // Lazily fetches and caches course suggestions from api/index.php when no DOM cards exist.
     async function ensureApiCourses() {
         if (cachedCourses !== null) return cachedCourses;
         cachedCourses = [];
@@ -159,7 +81,6 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
         if (kbdHint) kbdHint.classList.toggle('hidden', hasVal);
     }
 
-    // Renders up to 7 autocomplete items into the topbar dropdown.
     function renderSuggestions(items) {
         dropdown.innerHTML = '';
         activeIndex = -1;
@@ -167,6 +88,7 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
             dropdown.classList.add('hidden');
             return;
         }
+        dropdown.setAttribute('role', 'listbox');
         items.slice(0, 7).forEach(function(item, idx) {
             var btn = document.createElement('button');
             btn.type = 'button';
@@ -211,7 +133,6 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
         dropdown.classList.remove('hidden');
     }
 
-    // Filters deduplicated DOM or API course suggestions as the user types.
     async function updateSuggestions() {
         syncIndicators();
         var q = input.value.trim().toLowerCase();
@@ -296,3 +217,78 @@ $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher']) || (
     syncIndicators();
 })();
 </script>
+    <?php
+}
+
+// Renders the desktop workspace topbar header.
+function dlsRenderComponentDxLmsMWorkspaceTopbar(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $wtUser = $_SESSION['user'] ?? [];
+    $wtFirstName = trim((string) explode(' ', trim((string) ($wtUser['name'] ?? 'Siswa')))[0]);
+    $wtTitle = $topbar_title ?? ('Halo, ' . $wtFirstName . ' 👋');
+    $wtSubtitle = $topbar_subtitle ?? 'Mari pelajari hal baru hari ini!';
+    $wtShowSearch = $topbar_show_search ?? true;
+    $wtSearchId = $topbar_search_id ?? 'workspaceQuickSearch';
+    $wtSearchPlaceholder = $topbar_search_placeholder ?? 'Cari course atau menu...';
+    $wtNotifCount = (int) ($notif_count ?? ($stats['unread_notifs'] ?? 0));
+    $wtCanReturnTeacher = !empty($_SESSION['can_return_teacher'])
+        || in_array(strtolower(trim((string) ($wtUser['role'] ?? ''))), ['admin', 'teacher', 'reviewer'], true)
+        || !empty($_SESSION['original_teacher_user']);
+    ?>
+<div class="dls-workspace-topbar hidden lg:flex <?= $wtShowSearch ? 'has-search' : 'no-search' ?>">
+    <div class="min-w-0">
+        <p class="text-[22px] font-bold tracking-tight text-[#181824] dark:text-white leading-tight"><?= htmlspecialchars((string) $wtTitle, ENT_QUOTES, 'UTF-8') ?></p>
+        <p class="mt-0.5 text-[13px] text-[#64748B]"><?= htmlspecialchars((string) $wtSubtitle, ENT_QUOTES, 'UTF-8') ?></p>
+    </div>
+
+    <div
+        id="dlsWorkspaceFloatingTools"
+        class="dls-workspace-floating-tools hidden items-center gap-2.5 shrink-0"
+        style="display:none !important;"
+        aria-hidden="true">
+        <?php if ($wtCanReturnTeacher) : ?>
+        <form method="POST" action="?route=/auth/teacher-mode" class="inline-flex">
+            <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
+            <button type="submit" class="inline-flex h-[42px] items-center gap-1.5 rounded-[14px] border border-red-200 bg-white px-3.5 text-[12px] font-bold text-[#d71920] shadow-sm transition hover:bg-[#fff1f2] cursor-pointer">
+                <span class="material-symbols-outlined text-[17px]">swap_horiz</span>
+                <span>Mode Teacher</span>
+            </button>
+        </form>
+        <?php endif; ?>
+
+        <?php if ($wtShowSearch) : ?>
+        <div class="dls-workspace-search" id="dlsTopbarSearchWrap">
+            <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[19px] text-[#d71920]" aria-hidden="true">search</span>
+            <input type="search"
+                   id="<?= htmlspecialchars($wtSearchId, ENT_QUOTES, 'UTF-8') ?>"
+                   placeholder="<?= htmlspecialchars($wtSearchPlaceholder, ENT_QUOTES, 'UTF-8') ?>"
+                   aria-label="<?= htmlspecialchars($wtSearchPlaceholder, ENT_QUOTES, 'UTF-8') ?>"
+                   aria-autocomplete="list"
+                   aria-controls="dlsTopbarSuggestions"
+                   autocomplete="off">
+            <span id="dlsTopbarSearchKbd" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-red-200 bg-[#fff1f2] px-1.5 py-0.5 text-[10px] font-bold text-[#d71920]">/</span>
+            <button type="button"
+                    id="dlsTopbarSearchClear"
+                    class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex size-6 items-center justify-center rounded-lg text-[#d71920] hover:bg-[#fff1f2] cursor-pointer"
+                    aria-label="Hapus pencarian">
+                <span class="material-symbols-outlined text-[16px]">close</span>
+            </button>
+            <div id="dlsTopbarSuggestions" class="dls-workspace-search-dropdown hidden" aria-label="Saran pencarian"></div>
+        </div>
+        <?php endif; ?>
+
+        <a href="?route=/student/notifikasi"
+           class="dls-workspace-icon-btn"
+           title="Lihat Notifikasi"
+           aria-label="Lihat Notifikasi">
+            <span class="material-symbols-outlined text-[21px]" style="font-variation-settings:'FILL' 1;">notifications</span>
+            <span data-notification-count
+                  class="dls-topbar-notif-badge"
+                  <?= $wtNotifCount > 0 ? '' : 'hidden' ?>><?= $wtNotifCount > 99 ? '99+' : $wtNotifCount ?></span>
+        </a>
+    </div>
+</div>
+    <?php
+    dlsRenderWorkspaceTopbarScript();
+}

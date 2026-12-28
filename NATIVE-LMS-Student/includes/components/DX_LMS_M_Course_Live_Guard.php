@@ -1,13 +1,16 @@
 <?php
-/**
- * @var mixed $course
- */
-// Polls live course publication status and redirects if the course is unpublished.
-$guardCoursePublicId = (string) ($course['public_id'] ?? publicCourseId((string) ($course['id'] ?? '')));
-$guardCourseTitle = (string) ($course['title'] ?? 'Course');
-$guardCourseIsLive = !empty($course['is_live']);
-$guardCourseCompleted = (($course['status'] ?? '') === 'selesai');
-if ($guardCourseIsLive && !$guardCourseCompleted && $guardCoursePublicId !== '') :
+
+// Renders the live course publication status guard script when applicable.
+function dlsRenderComponentDxLmsMCourseLiveGuard(array $dlsVars = []): void
+{
+    extract($dlsVars, EXTR_SKIP);
+    $guardCoursePublicId = (string) ($course['public_id'] ?? publicCourseId((string) ($course['id'] ?? '')));
+    $guardCourseTitle = (string) ($course['title'] ?? 'Course');
+    $guardCourseIsLive = !empty($course['is_live']);
+    $guardCourseCompleted = (($course['status'] ?? '') === 'selesai');
+    if (!$guardCourseIsLive || $guardCourseCompleted || $guardCoursePublicId === '') {
+        return;
+    }
     ?>
 <script>
 (function () {
@@ -97,5 +100,7 @@ if ($guardCourseIsLive && !$guardCourseCompleted && $guardCoursePublicId !== '')
     window.addEventListener('focus', checkStatus);
 })();
 </script>
-<?php endif; ?>
+    <?php
+}
+
 

@@ -118,7 +118,7 @@ PHP
             $pdo->exec('DELETE FROM login_rate_limits');
             $pdo->exec('UPDATE student_accounts SET two_factor_enabled = 0, two_factor_method = "none" WHERE student_id = 1');
 
-            $auth = new DX_LMS_M_Auth();
+            $auth = new DxLmsMAuth();
 
             // 1. Invalid credentials -> attempts SQL update (caught if SQLite shim lacks INTERVAL) -> covers line 98-99
             $_POST = ['_csrf' => 'csrf-mock-http', 'npk' => '400001', 'password' => 'bad-pass'];
@@ -165,7 +165,7 @@ PHP
             $_SESSION = ['student_id' => 1, 'student_npk' => '400001', 'role' => 'student'];
             $_COOKIE[studentSsoCookieName()] = $studentJwt;
             $_GET = ['id' => '9'];
-            $certCtrl = new DX_LMS_T_Student_Certificate_File();
+            $certCtrl = new DxLmsTStudentCertificateFile();
             try {
                 $certCtrl->file();
                 $this->fail('Expected 403 abort');

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import {
   ArrowLeft,
   Lock,
@@ -28,6 +29,40 @@ const STATUS_TABS = [
   { key: 'locked', label: 'Ditutup' },
   { key: 'hidden', label: 'Disembunyikan' }
 ];
+
+// Filters and sorts forum threads cleanly to keep component complexity low.
+function filterAndSortForumThreads(threads, statusFilter, searchQuery, sortBy) {
+  const q = searchQuery.trim().toLowerCase();
+  const list = threads.filter((t) => {
+    const repliesCount = Number(t.replies_count || 0);
+    if (statusFilter === 'unanswered' && (repliesCount > 0 || t.status !== 'visible')) return false;
+    if (statusFilter !== 'all' && statusFilter !== 'unanswered' && t.status !== statusFilter) return false;
+    if (!q) return true;
+    const text = `${t.title || ''} ${t.body || ''} ${t.author_name || ''}`.toLowerCase();
+    return text.includes(q);
+  });
+  return [...list].sort((a, b) => {
+    if (sortBy === 'replies') return Number(b.replies_count || 0) - Number(a.replies_count || 0);
+    if (sortBy === 'unanswered') {
+      const aUn = a.status === 'visible' && Number(a.replies_count || 0) === 0 ? 1 : 0;
+      const bUn = b.status === 'visible' && Number(b.replies_count || 0) === 0 ? 1 : 0;
+      if (bUn !== aUn) return bUn - aUn;
+    }
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  });
+}
+
+function getSessionCountBadgeClass(active, hasUnanswered, isRail) {
+  if (active) {
+    return isRail ? 'bg-primary/15 text-primary dark:bg-red-950/70 dark:text-red-200' : 'bg-white/20 text-white';
+  }
+  if (hasUnanswered) {
+    return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
+  }
+  return isRail
+    ? 'bg-surface-low text-muted dark:bg-[#242424] dark:text-[#9a9a9a]'
+    : 'bg-white/80 text-muted dark:bg-[#1a1a1a] dark:text-[#9a9a9a]';
+}
 
 // Inside-course forum detail view with session pills, thread filters, hairline feed, and summary rail.
 export default function ForumCourseDetail({
@@ -63,35 +98,10 @@ export default function ForumCourseDetail({
     replies: threads.reduce((sum, t) => sum + Number(t.replies_count || 0), 0)
   }), [threads]);
 
-  const filteredThreads = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = threads.filter((t) => {
-      if (statusFilter === 'unanswered' && (Number(t.replies_count || 0) > 0 || t.status !== 'visible')) {
-        return false;
-      }
-      if (statusFilter !== 'all' && statusFilter !== 'unanswered' && t.status !== statusFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        String(t.title || '').toLowerCase().includes(q) ||
-        String(t.body || '').toLowerCase().includes(q) ||
-        String(t.author_name || '').toLowerCase().includes(q)
-      );
-    });
-
-    return [...list].sort((a, b) => {
-      if (sortBy === 'replies') {
-        return Number(b.replies_count || 0) - Number(a.replies_count || 0);
-      }
-      if (sortBy === 'unanswered') {
-        const aUn = a.status === 'visible' && Number(a.replies_count || 0) === 0 ? 1 : 0;
-        const bUn = b.status === 'visible' && Number(b.replies_count || 0) === 0 ? 1 : 0;
-        if (bUn !== aUn) return bUn - aUn;
-      }
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-    });
-  }, [threads, searchQuery, statusFilter, sortBy]);
+  const filteredThreads = useMemo(
+    () => filterAndSortForumThreads(threads, statusFilter, searchQuery, sortBy),
+    [threads, statusFilter, searchQuery, sortBy]
+  );
 
   const threadPage = usePagination(filteredThreads, 10);
   const activeKey = sessionKey(selectedSession);
@@ -212,13 +222,7 @@ export default function ForumCourseDetail({
                   {!session.is_open && <Lock className="size-3.5 shrink-0 opacity-80" />}
                   <span className="max-w-[220px] truncate">{session.session_title}</span>
                   <span
-                    className={`rounded px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums ${
-                      active
-                        ? 'bg-white/20 text-white'
-                        : session.unanswered_count > 0
-                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                          : 'bg-white/80 text-muted dark:bg-[#1a1a1a] dark:text-[#9a9a9a]'
-                    }`}
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums ${getSessionCountBadgeClass(active, session.unanswered_count > 0, false)}`}
                   >
                     {session.threads_count}
                   </span>
@@ -282,7 +286,8 @@ export default function ForumCourseDetail({
           {/* Hairline-divided Thread List (GitHub Discussions + Discourse style) */}
           {loading || threadPage.listLoading ? (
             <ListSkeleton variant="rows" count={4} />
-          ) : filteredThreads.length ? (
+          ) : null}
+          {!(loading || threadPage.listLoading) && filteredThreads.length > 0 && (
             <div className="dls-card-surface divide-y divide-outline/60 overflow-x-clip rounded-xl dark:divide-[#2e2e2e]">
               {threadPage.pagedItems.map((thread) => (
                 <ForumThreadRow
@@ -301,7 +306,8 @@ export default function ForumCourseDetail({
                 />
               ))}
             </div>
-          ) : (
+          )}
+          {!(loading || threadPage.listLoading) && filteredThreads.length === 0 && (
             <Card className="border-dashed py-14 text-center">
               <MessagesSquare className="mx-auto mb-3 size-9 text-muted opacity-45" />
               <p className="text-sm font-semibold text-on-surface">
@@ -382,13 +388,7 @@ export default function ForumCourseDetail({
                       <span className="break-words">{session.session_title}</span>
                     </span>
                     <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
-                        active
-                          ? 'bg-primary/15 text-primary dark:bg-red-950/70 dark:text-red-200'
-                          : session.unanswered_count > 0
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                            : 'bg-surface-low text-muted dark:bg-[#242424] dark:text-[#9a9a9a]'
-                      }`}
+                      className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${getSessionCountBadgeClass(active, session.unanswered_count > 0, true)}`}
                     >
                       {session.threads_count}
                     </span>
@@ -417,3 +417,43 @@ function RailStat({ label, value, highlight }) {
     </div>
   );
 }
+
+RailStat.propTypes = {
+  label: PropTypes.string.isRequired,
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+  highlight: PropTypes.string,
+};
+
+ForumCourseDetail.propTypes = {
+  course: PropTypes.shape({
+    course_code: PropTypes.string,
+    course_title: PropTypes.string,
+    course_description: PropTypes.string,
+    category: PropTypes.string,
+    assigned_trainer_name: PropTypes.string,
+    sessions: PropTypes.array.isRequired,
+  }).isRequired,
+  selectedSession: PropTypes.shape({
+    course_code: PropTypes.string,
+    session_code: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    session_title: PropTypes.string,
+    is_open: PropTypes.bool,
+  }),
+  threads: PropTypes.array.isRequired,
+  details: PropTypes.object.isRequired,
+  expanded: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  loading: PropTypes.bool,
+  busy: PropTypes.bool,
+  canParticipate: PropTypes.bool,
+  canModerate: PropTypes.bool,
+  statusFilter: PropTypes.string.isRequired,
+  onStatusFilterChange: PropTypes.func.isRequired,
+  onBack: PropTypes.func.isRequired,
+  onSelectSession: PropTypes.func.isRequired,
+  onToggleSession: PropTypes.func.isRequired,
+  onOpenNewThread: PropTypes.func.isRequired,
+  onToggleExpand: PropTypes.func.isRequired,
+  onReply: PropTypes.func.isRequired,
+  onLike: PropTypes.func.isRequired,
+  onUpdateThreadStatus: PropTypes.func.isRequired,
+};

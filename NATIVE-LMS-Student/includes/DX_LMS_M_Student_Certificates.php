@@ -9,17 +9,7 @@ declare(strict_types=1);
 function studentFetchCertificates(?string $courseCode = null): array
 {
     $token = readStudentSsoToken();
-    if ($token === '') {
-        return [];
-    }
-
-    $base = rtrim((string) (defined('SSO_INTERNAL_API_URL') ? SSO_INTERNAL_API_URL : SSO_API_URL), '/');
-    $url = $base . '/certificates';
-    if ($courseCode !== null && trim($courseCode) !== '') {
-        $url .= '?course_code=' . rawurlencode(trim($courseCode));
-    }
-
-    $ch = curl_init($url);
+    $ch = $token !== '' ? curl_init(buildStudentCertificatesApiUrl($courseCode)) : false;
     if ($ch === false) {
         return [];
     }
@@ -36,18 +26,32 @@ function studentFetchCertificates(?string $courseCode = null): array
 
     $body = curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    $ch = null;
 
     if (!is_string($body) || $status < 200 || $status >= 300) {
         return [];
     }
 
     $decoded = json_decode($body, true);
-    $items = is_array($decoded['items'] ?? null)
-        ? $decoded['items']
-        : (is_array($decoded['data'] ?? null) ? $decoded['data'] : []);
+    $items = [];
+    if (is_array($decoded['items'] ?? null)) {
+        $items = $decoded['items'];
+    } elseif (is_array($decoded['data'] ?? null)) {
+        $items = $decoded['data'];
+    }
 
     return array_values(array_filter($items, 'is_array'));
+}
+
+// Builds the backend API endpoint URL for querying student certificates.
+function buildStudentCertificatesApiUrl(?string $courseCode = null): string
+{
+    $base = rtrim((string) (defined('SSO_INTERNAL_API_URL') ? SSO_INTERNAL_API_URL : SSO_API_URL), '/');
+    $url = $base . '/certificates';
+    if ($courseCode !== null && trim($courseCode) !== '') {
+        $url .= '?course_code=' . rawurlencode(trim($courseCode));
+    }
+    return $url;
 }
 
 /**
@@ -72,10 +76,9 @@ function studentCertificateFormatSize(int|float|string|null $bytes): string
     if ($num < 1024) {
         return (int) round($num) . ' B';
     }
-    if ($num < 1024 * 1024) {
-        return number_format($num / 1024, 1, ',', '.') . ' KB';
-    }
-    return number_format($num / (1024 * 1024), 2, ',', '.') . ' MB';
+    return $num < 1024 * 1024
+        ? number_format($num / 1024, 1, ',', '.') . ' KB'
+        : number_format($num / (1024 * 1024), 2, ',', '.') . ' MB';
 }
 
 /**
@@ -83,10 +86,7 @@ function studentCertificateFormatSize(int|float|string|null $bytes): string
  */
 function studentCertificateFormatDate(?string $value): string
 {
-    if (!$value) {
-        return '—';
-    }
-    $ts = strtotime($value);
+    $ts = $value ? strtotime($value) : false;
     if ($ts === false) {
         return '—';
     }

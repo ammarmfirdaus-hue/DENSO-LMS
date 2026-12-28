@@ -1,71 +1,57 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import PropTypes from 'prop-types';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { useLang } from '../utils/i18n';
 
 const DEFAULT_PAGE_SIZES = [10, 15, 25, 50, 100];
 
-function resolveItemSig(item) {
-  if (!item || typeof item !== 'object') return String(item ?? '');
-  return String(
-    item.course_id ??
-      item.student_id ??
-      item.employee_npk ??
-      item.notification_id ??
-      item.activity_id ??
-      item.thread_id ??
-      item.session_id ??
-      item.quiz_id ??
-      item.request_id ??
-      item.id ??
-      ''
-  );
-}
-
-// Client-side pagination hook that resets on dataset changes and emits a brief loading pulse on navigation.
+// Client-side pagination hook that resets on dataset changes and pulses briefly on page/size changes.
 export function usePagination(items, initialPageSize = 10) {
-  const location = useLocation();
   const [page, setPage] = useState(1);
+  const [prevItems, setPrevItems] = useState(items);
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [listLoading, setListLoading] = useState(false);
+  const pulseTimerRef = useRef(null);
+
+  if (prevItems !== items) {
+    setPrevItems(items);
+    setPage(1);
+  }
+
+  useEffect(() => () => {
+    if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+  }, []);
+
   const total = items.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const dataSig = `${total}:${resolveItemSig(items[0])}:${resolveItemSig(items[total - 1])}`;
-  const navSig = `${location.pathname}${location.search}|${page}|${pageSize}|${dataSig}`;
-  const prevNavSigRef = useRef(navSig);
-  const didMountWithDataRef = useRef(total > 0);
+  const currentPage = Math.min(page, pageCount);
 
-  useEffect(() => {
-    setPage(1);
-  }, [items]);
-
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
-
-  useEffect(() => {
-    if (prevNavSigRef.current === navSig) return undefined;
-    const hadDataBefore = didMountWithDataRef.current;
-    if (total > 0) didMountWithDataRef.current = true;
-    prevNavSigRef.current = navSig;
-    if (!hadDataBefore) return undefined;
+  const pulseListLoading = () => {
+    if (total <= 0) return;
+    if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
     setListLoading(true);
-    const timer = setTimeout(() => setListLoading(false), 110);
-    return () => clearTimeout(timer);
-  }, [navSig, total]);
+    pulseTimerRef.current = setTimeout(() => {
+      pulseTimerRef.current = null;
+      setListLoading(false);
+    }, 110);
+  };
 
   return {
-    page,
-    setPage,
+    page: currentPage,
+    setPage: (value) => {
+      setPage(value);
+      pulseListLoading();
+    },
     pageSize,
-    setPageSize: value => {
+    setPageSize: (value) => {
       setPageSize(Number(value));
       setPage(1);
+      pulseListLoading();
     },
     total,
     pageCount,
     listLoading,
-    pagedItems: items.slice((page - 1) * pageSize, page * pageSize)
+    pagedItems: items.slice((currentPage - 1) * pageSize, currentPage * pageSize)
   };
 }
 
@@ -75,12 +61,12 @@ function getPageNumbers(current, total) {
     return Array.from({ length: total }, (_, i) => i + 1);
   }
   if (current <= 4) {
-    return [1, 2, 3, 4, 5, '...', total];
+    return [1, 2, 3, 4, 5, 'ellipsis-end', total];
   }
   if (current >= total - 3) {
-    return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+    return [1, 'ellipsis-start', total - 4, total - 3, total - 2, total - 1, total];
   }
-  return [1, '...', current - 1, current, current + 1, '...', total];
+  return [1, 'ellipsis-start', current - 1, current, current + 1, 'ellipsis-end', total];
 }
 
 // Responsive pagination bar with page-size selector, direct page jump form, and numeric controls.
@@ -94,11 +80,12 @@ export default function Pagination({
   pageSizes = DEFAULT_PAGE_SIZES
 }) {
   const { locale } = useLang();
-  const [jumpPage, setJumpPage] = useState(String(page));
-
-  useEffect(() => {
-    setJumpPage(String(page));
-  }, [page]);
+  const [jumpState, setJumpState] = useState({ page, value: String(page) });
+  if (jumpState.page !== page) {
+    setJumpState({ page, value: String(page) });
+  }
+  const jumpPage = jumpState.value;
+  const setJumpPage = (value) => setJumpState({ page, value });
 
   if (total <= 0) return null;
 
@@ -188,7 +175,7 @@ export default function Pagination({
         )}
 
         {/* Tombol Nomor & Panah Navigasi */}
-        <div className="flex items-center gap-1" role="group" aria-label="Pilih nomor halaman">
+        <fieldset className="m-0 border-0 p-0 flex items-center gap-1" aria-label="Pilih nomor halaman">
           {/* Halaman Pertama (<<) */}
           <button
             type="button"
@@ -216,11 +203,11 @@ export default function Pagination({
           </button>
 
           {/* Deretan Nomor Halaman */}
-          {pages.map((value, idx) => {
-            if (value === '...') {
+          {pages.map((value) => {
+            if (value === 'ellipsis-start' || value === 'ellipsis-end') {
               return (
                 <span
-                  key={`ellipsis-${idx}`}
+                  key={value}
                   className="grid size-8 select-none place-items-center text-xs font-semibold text-muted"
                   aria-hidden="true"
                 >
@@ -274,8 +261,18 @@ export default function Pagination({
           >
             <ChevronsRight className="size-3.5" aria-hidden="true" />
           </button>
-        </div>
+        </fieldset>
       </div>
     </nav>
   );
 }
+
+Pagination.propTypes = {
+  page: PropTypes.number.isRequired,
+  pageSize: PropTypes.number.isRequired,
+  total: PropTypes.number.isRequired,
+  pageCount: PropTypes.number.isRequired,
+  onPageChange: PropTypes.func,
+  onPageSizeChange: PropTypes.func,
+  pageSizes: PropTypes.arrayOf(PropTypes.number),
+};

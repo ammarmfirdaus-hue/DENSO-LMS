@@ -50,12 +50,12 @@ if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
 
 if (!function_exists('signStudentCookieForTest')) {
     // Signs a valid HS256 student SSO cookie token for test requests.
-    function signStudentCookieForTest(): string
+    function signStudentCookieForTest(array $overrides = []): string
     {
         $now = time();
         $enc = static fn (array $d): string => rtrim(strtr(base64_encode((string) json_encode($d)), '+/', '-_'), '=');
         $h = $enc(['alg' => 'HS256', 'typ' => 'JWT']);
-        $p = $enc([
+        $p = $enc(array_merge([
             'sub' => '400001',
             'student_id' => 1,
             'name' => 'Dina Rahmawati',
@@ -64,7 +64,7 @@ if (!function_exists('signStudentCookieForTest')) {
             'aud' => SSO_JWT_AUDIENCE,
             'iat' => $now - 5,
             'exp' => $now + 3600,
-        ]);
+        ], $overrides));
         $s = rtrim(strtr(base64_encode(hash_hmac('sha256', "$h.$p", SSO_JWT_SECRET, true)), '+/', '-_'), '=');
         return "$h.$p.$s";
     }

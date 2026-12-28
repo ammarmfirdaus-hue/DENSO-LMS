@@ -32,7 +32,7 @@ import { registerPwaServiceWorker } from './pwa/registerServiceWorker';
 import './styles/index.css';
 
 if (typeof window !== 'undefined') {
-  const loadControls = () => { void import('./utils/action-controls.js'); };
+  const loadControls = () => { import('./utils/action-controls.js').catch(() => {}); };
   if (typeof window.requestIdleCallback === 'function') {
     window.requestIdleCallback(loadControls, { timeout: 1000 });
   } else {
@@ -70,12 +70,8 @@ export function Application() {
 
   // On startup, resolve API base and restore cookie session (redirects students to the student app).
   useEffect(() => {
-    if (isReviewerRoute) {
-      setAuthReady(true);
-      return undefined;
-    }
+    if (isReviewerRoute) return undefined;
     let mounted = true;
-    setAuthReady(false);
 
     async function restoreSession() {
       const hasSessionHint = (() => {
@@ -242,13 +238,16 @@ export function Application() {
   })();
 
   const protect = (perm, element) => (hasPermission(session, perm) ? element : <Navigate to={fallbackRoute || '/'} replace />);
+  const defaultHome = !fallbackRoute || hasPermission(session, 'dashboard.view')
+    ? <DashboardPage />
+    : <Navigate to={fallbackRoute} replace />;
 
   return (
     <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">Memuat portal LMS...</div>}>
       <Routes>
         <Route path="/login" element={<Navigate to={fallbackRoute || '/'} replace />} />
         <Route element={<AppLayout user={session} onLogout={logout} />}>
-          <Route index element={hasPermission(session, 'dashboard.view') ? <DashboardPage /> : (fallbackRoute ? <Navigate to={fallbackRoute} replace /> : <DashboardPage />)} />
+          <Route index element={defaultHome} />
           <Route path="courses" element={protect('courses.view', <CoursesPage />)} />
           <Route path="courses/new" element={protect('courses.create', <CreateCoursePage />)} />
           <Route path="courses/create" element={protect('courses.create', <CreateCoursePage />)} />

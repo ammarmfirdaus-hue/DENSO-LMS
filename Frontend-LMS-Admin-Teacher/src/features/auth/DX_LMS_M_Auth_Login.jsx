@@ -1,6 +1,26 @@
 import { useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Loader2 } from 'lucide-react';
 import { LangSwitcher } from '../../utils/i18n';
+
+// Validates credentials client-side before hitting the API; shows the first error inline.
+function validateCredentials(npkValue, passwordValue) {
+  const npk = npkValue.trim();
+  if (!npk) return 'NPK atau email wajib diisi.';
+  if (npk.length > 100) return 'NPK atau email maksimal 100 karakter.';
+  if (!/^[a-zA-Z0-9._@+-]+$/.test(npk)) return 'NPK atau email hanya boleh berisi huruf, angka, dan karakter . _ @ + -';
+  if (!passwordValue) return 'Kata sandi wajib diisi.';
+  if (passwordValue.length > 128) return 'Kata sandi maksimal 128 karakter.';
+  return '';
+}
+
+function handleContactAdmin(e) {
+  e.preventDefault();
+  void import('../../utils/alert').then((m) => m.default.info(
+    'Bantuan Akses LMS',
+    'Pembuatan akun dan hak akses dikelola terpusat oleh Admin LMS DENSO. Hubungi tim LMS untuk bantuan aktivasi.'
+  ));
+}
 
 // Portal login screen with remembered NPK persistence and password visibility toggle.
 export default function LoginPage({ onLogin }) {
@@ -22,17 +42,6 @@ export default function LoginPage({ onLogin }) {
       canonical.setAttribute('href', `${window.location.origin}/login`);
     }
   }, []);
-
-  // Validates credentials client-side before hitting the API; shows the first error inline.
-  function validateCredentials(npkValue, passwordValue) {
-    const npk = npkValue.trim();
-    if (!npk) return 'NPK atau email wajib diisi.';
-    if (npk.length > 100) return 'NPK atau email maksimal 100 karakter.';
-    if (!/^[a-zA-Z0-9._@+-]+$/.test(npk)) return 'NPK atau email hanya boleh berisi huruf, angka, dan karakter . _ @ + -';
-    if (!passwordValue) return 'Kata sandi wajib diisi.';
-    if (passwordValue.length > 128) return 'Kata sandi maksimal 128 karakter.';
-    return '';
-  }
 
   // Persists NPK in localStorage when "remember me" is checked before delegating auth to parent.
   async function submit(event) {
@@ -60,14 +69,6 @@ export default function LoginPage({ onLogin }) {
     } finally {
       setBusy(false);
     }
-  }
-
-  function handleContactAdmin(e) {
-    e.preventDefault();
-    void import('../../utils/alert').then((m) => m.default.info(
-      'Bantuan Akses LMS',
-      'Pembuatan akun dan hak akses dikelola terpusat oleh Admin LMS DENSO. Hubungi tim LMS untuk bantuan aktivasi.'
-    ));
   }
 
   return (
@@ -326,4 +327,8 @@ export default function LoginPage({ onLogin }) {
     </main>
   );
 }
+
+LoginPage.propTypes = {
+  onLogin: PropTypes.func,
+};
 
