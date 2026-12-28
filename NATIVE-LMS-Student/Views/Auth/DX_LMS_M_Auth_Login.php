@@ -5,60 +5,37 @@
  * Ref: login_screen_clean_header
  */
 
+function dlsAuthModalEntry(string $type, string $title, string $text, string $confirmText, ?string $footer = null): array
+{
+    $entry = ['type' => $type, 'title' => $title, 'text' => $text, 'confirmText' => $confirmText];
+    if ($footer !== null) {
+        $entry['footer'] = $footer;
+    }
+    return $entry;
+}
+
 // Builds the optional SweetAlert modal JSON payload from login query flags.
 function dlsLoginAuthModalPayload(): ?array
 {
     if (isset($_GET['logged_out'])) {
-        return [
-            'type' => 'success',
-            'title' => 'Anda Berhasil Logout',
-            'text' => 'Sesi pembelajaran Anda telah diakhiri dengan aman. Silakan masuk kembali kapan saja.',
-            'confirmText' => 'Oke, Mengerti',
-            'footer' => 'Terima kasih telah belajar di DENSO Learning Portal',
-        ];
+        return dlsAuthModalEntry(
+            'success',
+            'Anda Berhasil Logout',
+            'Sesi pembelajaran Anda telah diakhiri dengan aman. Silakan masuk kembali kapan saja.',
+            'Oke, Mengerti',
+            'Terima kasih telah belajar di DENSO Learning Portal'
+        );
     }
     if (!isset($_GET['error']) || !is_string($_GET['error']) || trim($_GET['error']) === '') {
         return null;
     }
     $errorMap = [
-        '1' => [
-            'type' => 'error',
-            'title' => 'NPK atau Kata Sandi Salah',
-            'text' => 'Kombinasi NPK/email dan kata sandi tidak cocok. Periksa kembali penulisan huruf besar/kecil Anda.',
-            'confirmText' => 'Coba Lagi',
-            'footer' => 'Pastikan Caps Lock tidak aktif sebelum mengetik kata sandi',
-        ],
-        'invalid' => [
-            'type' => 'warning',
-            'title' => 'Data Login Belum Lengkap',
-            'text' => 'Harap isi kolom NPK/email dan kata sandi dengan format yang benar.',
-            'confirmText' => 'Perbaiki Input',
-        ],
-        'rate' => [
-            'type' => 'warning',
-            'title' => 'Terlalu Banyak Percobaan Masuk',
-            'text' => 'Demi keamanan akun, akses login dibatasi sementara selama 15 menit setelah beberapa kali percobaan gagal.',
-            'confirmText' => 'Saya Mengerti',
-            'footer' => 'Silakan tunggu 15 menit atau hubungi Admin LMS',
-        ],
-        'sso' => [
-            'type' => 'error',
-            'title' => 'Layanan Autentikasi Sibuk',
-            'text' => 'Layanan masuk tunggal (SSO) sedang tidak dapat dihubungi. Mohon coba beberapa saat lagi.',
-            'confirmText' => 'Tutup',
-        ],
-        'timeout' => [
-            'type' => 'info',
-            'title' => 'Sesi Berakhir Otomatis',
-            'text' => 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali untuk melanjutkan belajar.',
-            'confirmText' => 'Masuk Kembali',
-        ],
-        'unauthorized' => [
-            'type' => 'info',
-            'title' => 'Perlu Masuk Terlebih Dahulu',
-            'text' => 'Silakan masuk menggunakan akun siswa Anda untuk mengakses halaman tersebut.',
-            'confirmText' => 'Baik',
-        ],
+        '1' => dlsAuthModalEntry('error', 'NPK atau Kata Sandi Salah', 'Kombinasi NPK/email dan kata sandi tidak cocok. Periksa kembali penulisan huruf besar/kecil Anda.', 'Coba Lagi', 'Pastikan Caps Lock tidak aktif sebelum mengetik kata sandi'),
+        'invalid' => dlsAuthModalEntry('warning', 'Data Login Belum Lengkap', 'Harap isi kolom NPK/email dan kata sandi dengan format yang benar.', 'Perbaiki Input'),
+        'rate' => dlsAuthModalEntry('warning', 'Terlalu Banyak Percobaan Masuk', 'Demi keamanan akun, akses login dibatasi sementara selama 15 menit setelah beberapa kali percobaan gagal.', 'Saya Mengerti', 'Silakan tunggu 15 menit atau hubungi Admin LMS'),
+        'sso' => dlsAuthModalEntry('error', 'Layanan Autentikasi Sibuk', 'Layanan masuk tunggal (SSO) sedang tidak dapat dihubungi. Mohon coba beberapa saat lagi.', 'Tutup'),
+        'timeout' => dlsAuthModalEntry('info', 'Sesi Berakhir Otomatis', 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali untuk melanjutkan belajar.', 'Masuk Kembali'),
+        'unauthorized' => dlsAuthModalEntry('info', 'Perlu Masuk Terlebih Dahulu', 'Silakan masuk menggunakan akun siswa Anda untuk mengakses halaman tersebut.', 'Baik'),
     ];
     return $errorMap[trim($_GET['error'])] ?? null;
 }

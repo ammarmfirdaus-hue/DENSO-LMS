@@ -40,28 +40,31 @@ export function useOverallGradingState({ studentRow, canEditGrades, refreshNonce
     }
   }
 
+  const applyLoadedAttempts = useCallback((list, preserveSelection) => {
+    setAttempts(list);
+    if (!preserveSelection) {
+      const defaultIds = list.filter((a) => !a.score_released && !a.invalid_weight && a.ungraded_manual_count === 0).map((a) => a.attempt_id);
+      setSelectedIds(defaultIds.length ? defaultIds : list.filter((a) => !a.score_released).map((a) => a.attempt_id));
+      setActiveCourseCode(list[0]?.course_code || '__ALL__');
+    } else {
+      const validSet = new Set(list.map((a) => a.attempt_id));
+      setSelectedIds((prev) => prev.filter((id) => validSet.has(id)));
+    }
+  }, []);
+
   const loadAttempts = useCallback(async (preserveSelection = false) => {
     if (!studentNpk) return;
     setLoading(true);
     setError('');
     try {
       const res = await api(`/grades/${encodeURIComponent(studentNpk)}/all-quiz-attempts`);
-      const list = Array.isArray(res.attempts) ? res.attempts : [];
-      setAttempts(list);
-      if (!preserveSelection) {
-        const defaultIds = list.filter((a) => !a.score_released && !a.invalid_weight && a.ungraded_manual_count === 0).map((a) => a.attempt_id);
-        setSelectedIds(defaultIds.length ? defaultIds : list.filter((a) => !a.score_released).map((a) => a.attempt_id));
-        setActiveCourseCode(list[0]?.course_code || '__ALL__');
-      } else {
-        const validSet = new Set(list.map((a) => a.attempt_id));
-        setSelectedIds((prev) => prev.filter((id) => validSet.has(id)));
-      }
+      applyLoadedAttempts(Array.isArray(res.attempts) ? res.attempts : [], preserveSelection);
     } catch (e) {
       setError(e.message || 'Gagal memuat daftar ujian student.');
     } finally {
       setLoading(false);
     }
-  }, [studentNpk]);
+  }, [studentNpk, applyLoadedAttempts]);
 
   useEffect(() => {
     if (!studentNpk) return undefined;
@@ -71,16 +74,7 @@ export function useOverallGradingState({ studentRow, canEditGrades, refreshNonce
       try {
         const res = await api(`/grades/${encodeURIComponent(studentNpk)}/all-quiz-attempts`);
         if (!active) return;
-        const list = Array.isArray(res.attempts) ? res.attempts : [];
-        setAttempts(list);
-        if (!preserveSelection) {
-          const defaultIds = list.filter((a) => !a.score_released && !a.invalid_weight && a.ungraded_manual_count === 0).map((a) => a.attempt_id);
-          setSelectedIds(defaultIds.length ? defaultIds : list.filter((a) => !a.score_released).map((a) => a.attempt_id));
-          setActiveCourseCode(list[0]?.course_code || '__ALL__');
-        } else {
-          const validSet = new Set(list.map((a) => a.attempt_id));
-          setSelectedIds((prev) => prev.filter((id) => validSet.has(id)));
-        }
+        applyLoadedAttempts(Array.isArray(res.attempts) ? res.attempts : [], preserveSelection);
         setError('');
       } catch (e) {
         if (active) setError(e.message || 'Gagal memuat daftar ujian student.');
@@ -89,7 +83,7 @@ export function useOverallGradingState({ studentRow, canEditGrades, refreshNonce
       }
     })();
     return () => { active = false; };
-  }, [studentNpk, refreshNonce]);
+  }, [studentNpk, refreshNonce, applyLoadedAttempts]);
 
   const validSelectedIds = useMemo(() => {
     const existing = new Set(attempts.map((a) => a.attempt_id));
