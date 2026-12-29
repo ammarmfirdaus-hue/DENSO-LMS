@@ -32,7 +32,6 @@ final class AuthProcessTest extends TestCase
     {
         require_once APP_ROOT . '/includes/Database.php';
         require_once APP_ROOT . '/includes/EmailOtp2FA.php';
-        require_once APP_ROOT . '/includes/WebAuthn.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Certificate_File.php';
 

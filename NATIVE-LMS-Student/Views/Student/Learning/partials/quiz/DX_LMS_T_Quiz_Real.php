@@ -116,7 +116,7 @@ function dlsRenderRealQuizQuestionInput(array $question, int $qId, string $qType
                     <label class="eb-dropzone">
                         <span class="material-symbols-outlined" style="font-size:34px;color:#d71920;">cloud_upload</span>
                         <span style="font-size:14px;font-weight:700;color:#0f172a;">Pilih File Jawaban untuk Diunggah</span>
-                        <span style="font-size:12px;color:#64748b;">Format didukung: PDF, JPG, PNG, WebP, DOC/DOCX, XLS/XLSX, PPT/PPTX (Maks. 10 MB)</span>
+                        <span style="font-size:12px;color:#64748b;">Format didukung: PDF, JPG, PNG, GIF, WebP, DOC/DOCX, XLS/XLSX, PPT/PPTX (Maks. 10 MB)</span>
                         <input
                             type="file"
                             name="answer_files[<?= $qId ?>]"
@@ -251,10 +251,9 @@ function dlsRenderPartialDxLmsTQuizReal(array $dlsVars = []): void
         return;
     }
 
-    $fallbackEnvUrl = getenv('SSO_API_URL') ?: 'http://127.0.0.1:3001/api/v1';
-    $apiBaseUrl = defined('SSO_API_URL')
-        ? rtrim((string) SSO_API_URL, '/')
-        : rtrim((string) $fallbackEnvUrl, '/');
+    $fallbackEnvUrl = getenv('SSO_API_URL') ?: '';
+    $defaultApiBase = defined('SSO_API_URL') ? rtrim((string) SSO_API_URL, '/') : rtrim((string) $fallbackEnvUrl, '/');
+    $apiBaseUrl = function_exists('dlsBrowserApiBase') ? dlsBrowserApiBase() : $defaultApiBase;
     $quizIdQuery = !empty($targetQuizIdVal) ? '&amp;quiz_id=' . (int) $targetQuizIdVal : '';
     $qList = $quizData['questions'] ?? [];
     ?>
@@ -284,7 +283,7 @@ function dlsRenderPartialDxLmsTQuizReal(array $dlsVars = []): void
         </div>
     </div>
 
-    <aside class="eb-nav-aside">
+    <aside class="eb-nav-aside" data-dls-spin-ignore="true">
         <div class="eb-nav-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#64748b;">Navigasi Soal</span>

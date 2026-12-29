@@ -206,7 +206,7 @@
         }
 
         function updateUI() {
-            var itemsPerPage = Number(pageSizeSelect?.value) || 15;
+            var itemsPerPage = Number(pageSizeSelect?.value) || 25;
             chips.forEach(function (chip) {
                 var f = chip.dataset.filter;
                 var isSelected = f === 'Semua' ? activeFilters.length === 0 : activeFilters.includes(f);

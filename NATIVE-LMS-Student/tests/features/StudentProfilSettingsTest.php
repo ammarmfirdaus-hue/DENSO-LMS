@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Feature tests for student profile settings views, avatar size limits, non-AJAX redirects, and WebAuthn lockout helpers.
+// Feature tests for student profile settings views, avatar size limits, non-AJAX redirects, and 2FA lockout helpers.
 
 use PHPUnit\Framework\TestCase;
 
@@ -100,16 +100,16 @@ final class StudentProfilSettingsTest extends TestCase
         }
     }
 
-    // Verifies progressive WebAuthn lockout minute calculations, lockout state parsing, and missing-student failure handling.
-    public function testWebAuthnCborAndLockoutHelpers(): void
+    // Verifies progressive 2FA lockout minute calculations, lockout state parsing, and missing-student failure handling.
+    public function testTwoFactorLockoutHelpers(): void
     {
-        require_once APP_ROOT . '/includes/WebAuthn.php';
+        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
 
         // Lockout progressive math: level 1=5m, level 2=10m, high level caps cleanly
-        $this->assertSame(5, DlsWebAuthn::calculateLockoutMinutes(1));
-        $this->assertSame(10, DlsWebAuthn::calculateLockoutMinutes(2));
+        $this->assertSame(5, DlsEmailOtp2FA::calculateLockoutMinutes(1));
+        $this->assertSame(10, DlsEmailOtp2FA::calculateLockoutMinutes(2));
 
-        $state = DlsWebAuthn::getLockoutState([
+        $state = DlsEmailOtp2FA::getLockoutState([
             'two_factor_locked_until' => gmdate('Y-m-d H:i:s', time() + 120),
             'two_factor_lockout_level' => 2,
             'two_factor_failed_attempts' => 1,
@@ -119,7 +119,7 @@ final class StudentProfilSettingsTest extends TestCase
 
         // Record failure cleanly returns empty lockout when student missing
         $pdo = db();
-        $missingRes = DlsWebAuthn::recordFailure($pdo, 999999);
+        $missingRes = DlsEmailOtp2FA::recordFailure($pdo, 999999);
         $this->assertFalse($missingRes['locked']);
     }
 }

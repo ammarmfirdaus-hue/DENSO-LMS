@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useOutletContext } from 'react-router-dom';
-import { Activity, CalendarCheck, CheckCircle2, ChevronsUpDown, Download, History, Trash2, XCircle } from 'lucide-react';
+import { Activity, CalendarCheck, CheckCircle2, ChevronsUpDown, Download, History, Trash2, Users, XCircle } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
@@ -15,6 +15,9 @@ import SwipeToDeleteRow from '../../components/SwipeToDeleteRow';
 import showAlert from '../../utils/alert';
 import { useQueryParamState } from '../../utils/useQueryParamState';
 import { ActivityDetailModal, ActivityFeedRow } from './activity-page/ActivityLogViews';
+import UserActivityDirectory from './activity-page/UserActivityDirectory';
+import UserActivityModal from './activity-page/UserActivityModal';
+import { exportUserDirectoryExcel } from './activity-page/userActivityUtils';
 import { exportActivityExcel, formatActivityTypeLabel } from './activity-page/utils';
 
 const ACTIVITY_CONTENT_HIDDEN_KEY = 'dls_activity_content_hidden';
@@ -56,6 +59,39 @@ ActivityEmptyState.propTypes = {
   hasItems: PropTypes.bool,
 };
 
+function hasNextServerPage(pagination) {
+  return Boolean(pagination?.hasMore || (pagination && pagination.page < pagination.totalPages));
+}
+
+function ActivityStatsSection({ total, todayCount, completedJobsCount, failedJobsCount, loading }) {
+  return (
+    <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <StatCard label="Total Log Tercatat" to="/activity?tab=all#activity-list" value={total} icon={<Activity className="size-5" />} tone="secondary" subtext="Hingga 100 aktivitas terbaru" loading={loading} />
+      <StatCard label="Aktivitas Hari Ini" to="/activity?tab=all#activity-list" value={todayCount} icon={<CalendarCheck className="size-5" />} tone="info" subtext="Log tercatat sejak 00.00 WIB" loading={loading} />
+      <StatCard label="Antrean Berhasil" to="/activity?tab=completed#activity-list" value={completedJobsCount} icon={<CheckCircle2 className="size-5" />} tone="tertiary" subtext="Proses latar belakang selesai" loading={loading} />
+      <StatCard label="Kendala / Gagal" to="/activity?tab=failed#activity-list" value={failedJobsCount} icon={<XCircle className="size-5" />} tone={failedJobsCount > 0 ? 'primary' : 'neutral'} subtext={failedJobsCount > 0 ? 'Perlu pemeriksaan ulang' : 'Semua proses berjalan lancar'} loading={loading} />
+    </section>
+  );
+}
+
+ActivityStatsSection.propTypes = {
+  total: PropTypes.number.isRequired,
+  todayCount: PropTypes.number.isRequired,
+  completedJobsCount: PropTypes.number.isRequired,
+  failedJobsCount: PropTypes.number.isRequired,
+  loading: PropTypes.bool,
+};
+
+function getActivityListSubtitle(shown, total, isAdmin) {
+  const swipeHint = isAdmin && shown > 0 ? ' Geser item ke kiri untuk menghapus.' : '';
+  return `Menampilkan ${shown} dari ${total} catatan aktivitas terbaru.${swipeHint}`;
+}
+
+function getExportButtonDisabled(isUserView, userLoading, userCount, loading, filteredCount) {
+  if (isUserView) return userLoading || userCount === 0;
+  return loading || filteredCount === 0;
+}
+
 // Activity and background-job monitor with live refresh via dls_activity_changed events.
 export default function ActivityPage() {
   const user = useOutletContext();
@@ -71,7 +107,18 @@ export default function ActivityPage() {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('all');
   const [statusTab, setStatusTab] = useQueryParamState('tab', 'all');
+  const [viewMode, setViewMode] = useQueryParamState('view', 'feed');
+  const isUserView = viewMode === 'users';
   const [viewingActivity, setViewingActivity] = useState(null);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [userRefreshSignal, setUserRefreshSignal] = useState(0);
+  const [userExportRows, setUserExportRows] = useState([]);
+  const [userLoading, setUserLoading] = useState(false);
+
+  const handleUserDataChange = useCallback(({ users: nextUsers, loading: nextLoading }) => {
+    setUserExportRows(nextUsers || []);
+    setUserLoading(Boolean(nextLoading));
+  }, []);
 
   const toggleAllContent = () => {
     setContentHiddenByDefault((prev) => {
@@ -93,11 +140,17 @@ export default function ActivityPage() {
     });
   }, []);
 
-  // Fetches the activity feed once and re-fetches on dls_activity_changed events.
+  const [serverPage, setServerPage] = useState(1);
+  const [hasMoreServer, setHasMoreServer] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  // Fetches the initial activity page progressively and re-fetches on dls_activity_changed events.
   const load = useCallback(() =>
-    api('/dashboard/activity?limit=100')
+    api('/dashboard/activity?page=1&limit=30')
       .then((value) => {
         setItems(value.activities || []);
+        setServerPage(1);
+        setHasMoreServer(hasNextServerPage(value.pagination));
         setError('');
       })
       .catch((e) => {
@@ -105,6 +158,26 @@ export default function ActivityPage() {
         void showAlert.error('Gagal Memuat Log Aktivitas', e.message);
       })
       .finally(() => setLoading(false)), []);
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMoreServer) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = serverPage + 1;
+      const value = await api(`/dashboard/activity?page=${nextPage}&limit=30`);
+      const incoming = value.activities || [];
+      setItems((prev) => {
+        const seen = new Set(prev.map((row) => String(row.activity_id)));
+        return [...prev, ...incoming.filter((row) => !seen.has(String(row.activity_id)))];
+      });
+      setServerPage(nextPage);
+      setHasMoreServer(Boolean(value.pagination?.hasMore || (value.pagination && value.pagination.page < value.pagination.totalPages)));
+    } catch (e) {
+      void showAlert.error('Gagal Memuat Log Berikutnya', e.message);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, hasMoreServer, serverPage]);
 
   useEffect(() => {
     let active = true;
@@ -142,7 +215,7 @@ export default function ActivityPage() {
     return items.filter((item) => matchesActivityFilter(item, statusTab, type, query));
   }, [items, statusTab, type, search]);
 
-  const page = usePagination(filtered, 10);
+  const page = usePagination(filtered, 25);
 
   const handleDeleteEntry = useCallback(async (item) => {
     if (!isAdmin || !item?.activity_id || deleting) return;
@@ -185,29 +258,72 @@ export default function ActivityPage() {
     }
   };
 
+  const handleHeaderRefresh = () => {
+    if (isUserView) {
+      setUserRefreshSignal((prev) => prev + 1);
+      return undefined;
+    }
+    setLoading(true);
+    return load();
+  };
+
+  const handleHeaderExport = () => {
+    if (isUserView) {
+      exportUserDirectoryExcel(userExportRows);
+      return;
+    }
+    exportActivityExcel(filtered);
+  };
+
+  const exportDisabled = getExportButtonDisabled(isUserView, userLoading, userExportRows.length, loading, filtered.length);
+  const headerButtonVariant = isUserView ? 'primary' : 'outline';
+  const headerButtonIcon = isUserView ? <History className="size-3.5" /> : <Users className="size-3.5" />;
+  const headerButtonLabel = isUserView ? 'Lihat Log Global' : 'Lihat Aktivitas User';
+  const toggleViewMode = () => setViewMode(isUserView ? 'feed' : 'users');
+  const activeRefreshing = isUserView ? userLoading : loading;
+
   return (
     <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Sistem & Pemeliharaan"
         title="Log Aktivitas"
         description="Log aktivitas pengguna & antrean proses."
-        onRefresh={() => { setLoading(true); return load(); }}
-        refreshing={loading}
+        onRefresh={handleHeaderRefresh}
+        refreshing={activeRefreshing}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            <Button type="button" variant="outline" size="sm" icon={<Download className="size-3.5" />} onClick={() => exportActivityExcel(filtered)} disabled={loading || !filtered.length}>
+            <Button
+              type="button"
+              variant={headerButtonVariant}
+              size="sm"
+              icon={headerButtonIcon}
+              onClick={toggleViewMode}
+            >
+              {headerButtonLabel}
+            </Button>
+            <Button type="button" variant="outline" size="sm" icon={<Download className="size-3.5" />} onClick={handleHeaderExport} disabled={exportDisabled}>
               Export Excel
             </Button>
           </div>
         }
       />
 
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Total Log Tercatat" to="/activity?tab=all#activity-list" value={items.length} icon={<Activity className="size-5" />} tone="secondary" subtext="Hingga 100 aktivitas terbaru" loading={loading} />
-        <StatCard label="Aktivitas Hari Ini" to="/activity?tab=all#activity-list" value={todayCount} icon={<CalendarCheck className="size-5" />} tone="info" subtext="Log tercatat sejak 00.00 WIB" loading={loading} />
-        <StatCard label="Antrean Berhasil" to="/activity?tab=completed#activity-list" value={completedJobsCount} icon={<CheckCircle2 className="size-5" />} tone="tertiary" subtext="Proses latar belakang selesai" loading={loading} />
-        <StatCard label="Kendala / Gagal" to="/activity?tab=failed#activity-list" value={failedJobsCount} icon={<XCircle className="size-5" />} tone={failedJobsCount > 0 ? 'primary' : 'neutral'} subtext={failedJobsCount > 0 ? 'Perlu pemeriksaan ulang' : 'Semua proses berjalan lancar'} loading={loading} />
-      </section>
+      {isUserView ? (
+        <UserActivityDirectory
+          isAdmin={isAdmin}
+          refreshSignal={userRefreshSignal}
+          onSelectUser={setSelectedUser}
+          onDataChange={handleUserDataChange}
+        />
+      ) : (
+      <>
+      <ActivityStatsSection
+        total={items.length}
+        todayCount={todayCount}
+        completedJobsCount={completedJobsCount}
+        failedJobsCount={failedJobsCount}
+        loading={loading}
+      />
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
 
@@ -216,7 +332,7 @@ export default function ActivityPage() {
         className="scroll-mt-20"
         noPadding
         title="Log Aktivitas & Antrean"
-        subtitle={`Menampilkan ${filtered.length} dari ${items.length} catatan aktivitas terbaru.${isAdmin && filtered.length ? ' Geser item ke kiri untuk menghapus.' : ''}`}
+        subtitle={getActivityListSubtitle(filtered.length, items.length, isAdmin)}
         action={
           <>
             <Button
@@ -278,6 +394,7 @@ export default function ActivityPage() {
         {loading || page.listLoading ? (
           <div className="p-4"><ListSkeleton variant="rows" count={5} /></div>
         ) : null}
+        <Pagination position="top" {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} />
         {!(loading || page.listLoading) && page.pagedItems.length > 0 && (
           <div className="divide-y divide-outline/30 dark:divide-[#2e2e2e]">
             {page.pagedItems.map((item, idx) => {
@@ -307,12 +424,26 @@ export default function ActivityPage() {
         )}
 
         <Pagination {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} />
+        {hasMoreServer && (
+          <div className="flex justify-center border-t border-outline/40 p-3 dark:border-[#2e2e2e]">
+            <Button type="button" variant="outline" size="sm" loading={loadingMore} onClick={loadMore}>
+              Muat Lebih Banyak Log
+            </Button>
+          </div>
+        )}
       </Card>
+      </>
+      )}
 
       <ActivityDetailModal
         activity={viewingActivity}
         onClose={() => setViewingActivity(null)}
         onDelete={isAdmin ? handleDeleteEntry : undefined}
+      />
+
+      <UserActivityModal
+        selectedUser={selectedUser}
+        onClose={() => setSelectedUser(null)}
       />
     </div>
   );

@@ -179,6 +179,17 @@ export default function ParticipantsPanel({
         </div>
 
         {/* Tabel Detail Student */}
+        {filteredParticipants.length > 0 && (
+          <Pagination
+            position="top"
+            page={participantsPage.page}
+            pageCount={participantsPage.pageCount}
+            total={participantsPage.total}
+            pageSize={participantsPage.pageSize}
+            onPageChange={participantsPage.setPage}
+            onPageSizeChange={participantsPage.setPageSize}
+          />
+        )}
         <ParticipantsTableSection
           participantsLoading={participantsLoading}
           participantsCount={participantsState.participants.length}

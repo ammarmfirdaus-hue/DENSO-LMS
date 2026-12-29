@@ -120,7 +120,7 @@ export default function ForumThreadModal({ isOpen, onClose, session, busy, onSub
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-on-surface hover:text-primary">
               <ImagePlus className="size-4 text-primary" />
-              <span>{previewUrl ? 'Ganti gambar lampiran' : 'Lampirkan gambar (opsional, maks. 5 MB)'}</span>
+              <span>{previewUrl ? 'Ganti gambar lampiran' : 'Lampirkan gambar (opsional)'}</span>
               <input
                 ref={fileInputRef}
                 name="image"
@@ -153,6 +153,9 @@ export default function ForumThreadModal({ isOpen, onClose, session, busy, onSub
               </button>
             )}
           </div>
+          <p className="mt-1.5 text-[11px] text-muted">
+            JPG, PNG, GIF, atau WebP · Maks. 1920 px · Maks. 5 MB
+          </p>
 
           {previewUrl && (
             <div className="mt-3 overflow-hidden rounded-lg border border-outline/60 bg-surface-lowest p-1.5 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">

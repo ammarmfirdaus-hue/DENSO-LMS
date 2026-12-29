@@ -138,6 +138,23 @@
         avatarInput.addEventListener('change', function () {
             var file = avatarInput.files?.[0];
             if (!file) return;
+            if (!/^image\/(jpeg|png|gif|webp)$/i.test(file.type)) {
+                avatarInput.value = '';
+                if (errorBox) {
+                    errorBox.textContent = 'Format foto profil harus JPG, PNG, GIF, atau WebP.';
+                    errorBox.classList.remove(HIDDEN_CLASS);
+                }
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                avatarInput.value = '';
+                if (errorBox) {
+                    errorBox.textContent = 'Ukuran foto profil maksimal 5 MB.';
+                    errorBox.classList.remove(HIDDEN_CLASS);
+                }
+                return;
+            }
+            if (errorBox) errorBox.classList.add(HIDDEN_CLASS);
             var reader = new FileReader();
             reader.onload = function (ev) {
                 if (avatarImg && ev.target?.result) {
@@ -185,8 +202,10 @@
             document.getElementById('dlsEpFullnameHidden').value = fullname;
             document.getElementById('dlsEpPhoneHidden').value = composedPhone;
 
-            if (submitBtn) submitBtn.disabled = true;
-            if (submitText) submitText.textContent = 'Menyimpan...';
+            if (submitBtn) {
+                if (window.dlsButtonLoading?.start) window.dlsButtonLoading.start(submitBtn, { minMs: 320 });
+                else submitBtn.disabled = true;
+            }
 
             var fd = new FormData(form);
             var shouldReload = false;
@@ -224,7 +243,10 @@
                 showErr('Terjadi gangguan koneksi saat menyimpan profil. Coba kembali.');
             })
             .finally(function () {
-                if (submitBtn) submitBtn.disabled = false;
+                if (submitBtn) {
+                    if (window.dlsButtonLoading?.stop) window.dlsButtonLoading.stop(submitBtn);
+                    else submitBtn.disabled = false;
+                }
                 if (submitText) submitText.textContent = 'Simpan Perubahan';
             });
         });

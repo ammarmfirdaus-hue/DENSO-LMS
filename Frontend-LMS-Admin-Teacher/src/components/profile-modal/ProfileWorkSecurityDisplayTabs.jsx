@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { ChevronDown, Eye, EyeOff, Moon, Sun } from 'lucide-react';
 import ToggleSwitch from '../ToggleSwitch';
+import SecurityControlsCard from './SecurityControlsCard';
 import { INPUT_CLASS, LABEL_CLASS, READONLY_CLASS, formatRoleLabel } from './utils';
 
 export function ProfileWorkTab({ user, department, setDepartment, position, setPosition, departments, availablePositions }) {
@@ -84,6 +85,7 @@ export function ProfileSecurityTab({
           </div>
         ))}
       </div>
+      <SecurityControlsCard currentPassword={currentPassword} />
     </div>
   );
 }

@@ -85,6 +85,7 @@ export function applyDomTreeLocale(root, locale) {
 
 export function syncDocumentTitle(locale) {
   if (locale !== 'en' || !document.title) return;
+  if (document.documentElement?.getAttribute('data-no-i18n') === 'true') return;
   let sep = null;
   if (document.title.includes(' | ')) sep = ' | ';
   else if (document.title.includes(' - ')) sep = ' - ';

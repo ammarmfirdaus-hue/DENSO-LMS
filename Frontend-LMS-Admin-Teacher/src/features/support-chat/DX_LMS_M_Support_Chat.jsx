@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MessageCircle, Send, Trash2, UserCheck } from 'lucide-react';
+import { ImagePlus, MessageCircle, Send, Trash2, UserCheck, X } from 'lucide-react';
 import { API_BASE, api } from '../../api/client';
 import Button from '../../components/Button';
 import RefreshButton from '../../components/RefreshButton';
-import StatusBadge from '../../components/StatusBadge';
 import showAlert from '../../utils/alert';
+import { compressImageToWebP } from '../../utils/compress-forum-image';
 import {
   clearStudentCacheEntry,
   filterMessagesAfterCutoff,
@@ -14,6 +14,9 @@ import {
   saveStudentCacheEntry,
   writeChatDrafts,
 } from './supportChatCache';
+
+const MAX_CHAT_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_CHAT_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
 
 // Admin live support chat workspace with SSE streaming, 8s background polling, draft persistence, and a 6-hour message cache TTL.
 export default function DX_LMS_M_Support_Chat() {
@@ -42,9 +45,13 @@ export default function DX_LMS_M_Support_Chat() {
   }, [selectedStudentId, draftsByStudent]);
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const imageInputRef = useRef(null);
   const [loadingConvos, setLoadingConvos] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [presence, setPresence] = useState({ online: true, online_count: 1 });
+  const [hasMoreOlder, setHasMoreOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const messagesContainerRef = useRef(null);
   const lastScrolledKeyRef = useRef('');
   const selectedRef = useRef(null);
@@ -79,13 +86,13 @@ export default function DX_LMS_M_Support_Chat() {
     }
 
     try {
-      const res = await api(`/support-chat/messages?student_id=${encodeURIComponent(studentId)}&mark_read=1`);
+      const res = await api(`/support-chat/messages?student_id=${encodeURIComponent(studentId)}&limit=40&mark_read=1`);
       const fresh = filterMessagesAfterCutoff(Array.isArray(res?.data) ? res.data : [], cached.cutoffAt);
       setMessages(fresh);
+      setHasMoreOlder(Boolean(res?.hasMore));
       if (fresh.length > 0 || touchActivity) {
         saveStudentCacheEntry(studentId, fresh, { touchActivity: touchActivity || fresh.length > 0 });
       }
-      if (res?.presence) setPresence(res.presence);
       setConversations(prev =>
         prev.map(c => (Number(c.student_id) === Number(studentId) ? { ...c, unread_count: 0 } : c))
       );
@@ -93,6 +100,33 @@ export default function DX_LMS_M_Support_Chat() {
       /* Keep cached view if message fetch fails transiently */
     }
   }, []);
+
+  const loadOlderMessages = useCallback(async () => {
+    if (!selectedStudentId || loadingOlder || !hasMoreOlder || messages.length === 0) return;
+    const oldestId = Number(messages[0]?.message_id || 0);
+    if (!oldestId) return;
+    setLoadingOlder(true);
+    const container = messagesContainerRef.current;
+    const prevScrollHeight = container?.scrollHeight || 0;
+    try {
+      const res = await api(`/support-chat/messages?student_id=${encodeURIComponent(selectedStudentId)}&before_id=${oldestId}&limit=40`);
+      const older = Array.isArray(res?.data) ? res.data : [];
+      setHasMoreOlder(Boolean(res?.hasMore));
+      if (older.length > 0) {
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => m.message_id));
+          return [...older.filter((m) => !seen.has(m.message_id)), ...prev];
+        });
+        window.requestAnimationFrame(() => {
+          if (container) container.scrollTop = container.scrollHeight - prevScrollHeight;
+        });
+      }
+    } catch {
+      /* Keep current messages on transient history fetch failure */
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [selectedStudentId, loadingOlder, hasMoreOlder, messages]);
 
   useEffect(() => {
     let active = true;
@@ -128,9 +162,9 @@ export default function DX_LMS_M_Support_Chat() {
   useEffect(() => {
     const poll = setInterval(() => {
       if (document.visibilityState === 'hidden') return;
-      loadConversations({ silent: true });
+      void loadConversations({ silent: true });
       if (selectedRef.current) {
-        loadMessages(selectedRef.current);
+        void loadMessages(selectedRef.current);
       }
     }, 8000);
     return () => clearInterval(poll);
@@ -165,25 +199,14 @@ export default function DX_LMS_M_Support_Chat() {
     }
   }, [messages, selectedStudentId]);
 
-  // Subscribes to /support-chat/stream SSE events for presence updates, live messages, and cleared histories.
+  // Subscribes to /support-chat/stream SSE events for live messages and cleared histories.
   useEffect(() => {
     const sse = new EventSource(`${API_BASE}/support-chat/stream`, { withCredentials: true });
-    sse.addEventListener('ready', event => {
-      try {
-        const data = JSON.parse(event.data || '{}');
-        if (data.presence) setPresence(data.presence);
-      } catch {}
-    });
-    sse.addEventListener('presence', event => {
-      try {
-        setPresence(JSON.parse(event.data || '{}'));
-      } catch {}
-    });
     sse.addEventListener('message', event => {
       try {
         const msg = JSON.parse(event.data || '{}');
         if (!msg?.message_id) return;
-        loadConversations();
+        void loadConversations();
         if (Number(msg.student_id) === Number(selectedRef.current)) {
           setMessages(prev => {
             const next = prev.some(m => m.message_id === msg.message_id) ? prev : [...prev, msg];
@@ -191,7 +214,7 @@ export default function DX_LMS_M_Support_Chat() {
             return next;
           });
           if (msg.sender_role === 'student') {
-            loadMessages(msg.student_id, { touchActivity: true });
+            void loadMessages(msg.student_id, { touchActivity: true });
           }
         } else if (msg.sender_role === 'student') {
           saveStudentCacheEntry(msg.student_id, [], { touchActivity: true, cutoffAt: 0 });
@@ -213,24 +236,62 @@ export default function DX_LMS_M_Support_Chat() {
     return () => sse.close();
   }, [loadConversations, loadMessages]);
 
+  useEffect(() => () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
+
+  const clearSelectedImage = useCallback(() => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setImageFile(null);
+    setImagePreview('');
+    if (imageInputRef.current) imageInputRef.current.value = '';
+  }, [imagePreview]);
+
+  const handleSelectImage = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!ALLOWED_CHAT_IMAGE_TYPES.has(file.type)) {
+      void showAlert.warning('Format Tidak Didukung', 'Pilih file gambar JPG, PNG, GIF, atau WebP.');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > MAX_CHAT_IMAGE_BYTES) {
+      void showAlert.warning('Ukuran Terlalu Besar', 'Ukuran lampiran gambar maksimal 5 MB.');
+      event.target.value = '';
+      return;
+    }
+    const optimized = await compressImageToWebP(file);
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setImageFile(optimized);
+    setImagePreview(URL.createObjectURL(optimized));
+  };
+
   const handleSend = async event => {
     event.preventDefault();
     const text = draft.trim();
-    if (!text || !selectedStudentId || sending) return;
+    if ((!text && !imageFile) || !selectedStudentId || sending) return;
     setSending(true);
     try {
-      const res = await api('/support-chat/messages', {
-        method: 'POST',
-        body: JSON.stringify({ student_id: Number(selectedStudentId), message_text: text }),
-      });
+      let body;
+      if (imageFile) {
+        const fd = new FormData();
+        fd.append('student_id', String(Number(selectedStudentId)));
+        fd.append('message_text', text);
+        fd.append('image', imageFile, imageFile.name || 'chat-image.webp');
+        body = fd;
+      } else {
+        body = JSON.stringify({ student_id: Number(selectedStudentId), message_text: text });
+      }
+      const res = await api('/support-chat/messages', { method: 'POST', body });
       setDraft('');
+      clearSelectedImage();
       if (res?.data) {
         setMessages(prev => {
           const next = prev.some(m => m.message_id === res.data.message_id) ? prev : [...prev, res.data];
           saveStudentCacheEntry(selectedStudentId, next, { touchActivity: true });
           return next;
         });
-        loadConversations();
+        void loadConversations();
       }
     } catch (error) {
       void showAlert.error('Gagal Mengirim Pesan', error.message || 'Pesan tidak dapat dikirim. Coba kembali.');
@@ -286,11 +347,6 @@ export default function DX_LMS_M_Support_Chat() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge
-            status={presence.online ? 'active' : 'pending'}
-            label={presence.online ? `Admin Online (${presence.online_count})` : 'Menghubungkan...'}
-            className="px-3 py-1.5"
-          />
           <RefreshButton
             loading={loadingConvos || refreshing}
             onClick={async () => {
@@ -382,19 +438,41 @@ export default function DX_LMS_M_Support_Chat() {
                 ref={messagesContainerRef}
                 className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 dark:bg-[#121212]/50"
               >
+                {hasMoreOlder && (
+                  <div className="flex justify-center pb-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      loading={loadingOlder}
+                      onClick={loadOlderMessages}
+                    >
+                      Muat pesan sebelumnya
+                    </Button>
+                  </div>
+                )}
                 {messages.map(m => {
                   const isMe = m.sender_role === 'admin';
                   return (
                     <div key={m.message_id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                       <div
                         data-no-i18n="true"
-                        className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed break-words shadow-xs ${
+                        className={`max-w-[78%] space-y-2 rounded-2xl px-3.5 py-2 text-xs leading-relaxed break-words shadow-xs ${
                           isMe
                             ? 'rounded-br-sm bg-red-600 text-white'
                             : 'rounded-bl-sm border border-slate-200 bg-white text-slate-900 dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#ededed]'
                         }`}
                       >
-                        {m.message_text}
+                        {m.attachment_path && (
+                          <img
+                            src={`${API_BASE}${m.attachment_path}`}
+                            crossOrigin="use-credentials"
+                            alt="Lampiran chat"
+                            loading="lazy"
+                            className="max-h-56 w-auto max-w-full cursor-zoom-in rounded-lg bg-black/10 object-contain"
+                          />
+                        )}
+                        {m.message_text && <p>{m.message_text}</p>}
                       </div>
                       <span className="mt-1 px-1 text-[10px] text-slate-600 dark:text-slate-400">
                         <span data-no-i18n="true">{m.sender_name}</span> · {formatClock(m.created_at)}
@@ -404,26 +482,59 @@ export default function DX_LMS_M_Support_Chat() {
                 })}
               </div>
 
-              <form onSubmit={handleSend} className="flex items-center gap-2 border-t border-slate-100 p-3 dark:border-[#2e2e2e]">
-                <input
-                  type="text"
-                  value={draft}
-                  onChange={e => setDraft(e.target.value)}
-                  maxLength={1000}
-                  id="support-chat-reply-input"
-                  name="support_chat_reply"
-                  aria-label="Tulis balasan untuk siswa"
-                  placeholder="Tulis balasan untuk siswa..."
-                  className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs text-slate-900 outline-none focus:border-red-500 dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-white"
-                />
-                <button
-                  type="submit"
-                  disabled={sending || !draft.trim()}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-red-600 px-4 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
-                >
-                  <Send className="size-4" />
-                  <span>Kirim</span>
-                </button>
+              <form onSubmit={handleSend} className="space-y-2 border-t border-slate-100 p-3 dark:border-[#2e2e2e]">
+                {imagePreview && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <img src={imagePreview} alt="Pratinjau lampiran chat" className="size-11 shrink-0 rounded-md object-cover" />
+                      <div className="min-w-0">
+                        <p className="truncate text-[11px] font-semibold text-slate-800 dark:text-slate-100">{imageFile?.name || 'lampiran.webp'}</p>
+                        <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                          {imageFile ? `${(imageFile.size / 1024).toFixed(1)} KB · ` : ''}JPG, PNG, GIF, WebP · Maks. 1920 px · Maks. 5 MB
+                        </p>
+                      </div>
+                    </div>
+                    <button type="button" onClick={clearSelectedImage} aria-label="Hapus lampiran" className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40">
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <label title="Lampirkan gambar (JPG, PNG, GIF, WebP · Maks. 1920 px · Maks. 5 MB)" className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:border-red-400 hover:text-red-600 dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-slate-300">
+                    <ImagePlus className="size-4" />
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif,image/webp"
+                      onChange={(e) => { void handleSelectImage(e); }}
+                      className="sr-only"
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={draft}
+                    onChange={e => setDraft(e.target.value)}
+                    maxLength={1000}
+                    id="support-chat-reply-input"
+                    name="support_chat_reply"
+                    aria-label="Tulis balasan untuk siswa"
+                    placeholder="Tulis balasan untuk siswa..."
+                    className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs text-slate-900 outline-none focus:border-red-500 dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending || (!draft.trim() && !imageFile)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-red-600 px-4 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
+                  >
+                    <Send className="size-4" />
+                    <span>Kirim</span>
+                  </button>
+                </div>
+                {!imagePreview && (
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                    Lampiran gambar: JPG, PNG, GIF, atau WebP · Maks. 1920 px · Maks. 5 MB
+                  </p>
+                )}
               </form>
             </>
           ) : (

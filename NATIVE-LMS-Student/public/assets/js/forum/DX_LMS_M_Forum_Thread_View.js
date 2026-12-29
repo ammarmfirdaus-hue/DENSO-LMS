@@ -158,10 +158,8 @@
           textarea.focus();
           return;
         }
-        submit.disabled = true;
-        const labelSpan = submit.querySelector('span:last-child');
-        const prevLabel = labelSpan?.textContent || 'Kirim Balasan';
-        if (labelSpan) labelSpan.textContent = 'Mengirim...';
+        if (window.dlsButtonLoading?.start) window.dlsButtonLoading.start(submit, { minMs: 320 });
+        else submit.disabled = true;
         try {
           await ctx.request(`/forum/threads/${thread.thread_id}/replies`, {
             method: 'POST',
@@ -176,8 +174,8 @@
         } catch (error) {
           ctx.showMessage(error.message);
         } finally {
-          submit.disabled = false;
-          if (labelSpan) labelSpan.textContent = prevLabel;
+          if (window.dlsButtonLoading?.stop) window.dlsButtonLoading.stop(submit);
+          else submit.disabled = false;
         }
       });
 

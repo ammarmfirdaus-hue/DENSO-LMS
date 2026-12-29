@@ -4,8 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import { api, authToken, initializeApiBase } from './api/client';
 import { I18nProvider } from './utils/i18n';
 import LoginPage from './features/auth/DX_LMS_M_Auth_Login';
-import { ErrorBoundary } from './errors/ErrorPage';
-const ErrorPage = React.lazy(() => import('./errors/ErrorPage'));
+import ErrorPage, { ErrorBoundary } from './errors/ErrorPage';
 const AppLayout = React.lazy(() => import('./layouts/AppLayout'));
 const DashboardPage = React.lazy(() => import('./features/dashboard/DX_LMS_T_Dashboard'));
 const CoursesPage = React.lazy(() => import('./features/courses/DX_LMS_T_Courses'));
@@ -22,6 +21,7 @@ const ApiSettingsPage = React.lazy(() => import('./features/settings/DX_LMS_M_Se
 const BackupPage = React.lazy(() => import('./features/settings/DX_LMS_M_Backup'));
 const BackupRestorePage = React.lazy(() => import('./features/settings/DX_LMS_M_Backup_Restore'));
 const CertificatesPage = React.lazy(() => import('./features/certificates/DX_LMS_T_Certificates'));
+const CertificateVerifyPage = React.lazy(() => import('./features/certificates/CertificateVerifyPage'));
 const ReviewerPortalPage = React.lazy(() => import('./features/reviewer/DX_LMS_M_Reviewer_Portal'));
 import { canAccessStaffPortal, hasPermission } from './utils/access-control';
 const PwaInstallPrompt = React.lazy(() => import('./components/PwaInstallPrompt'));
@@ -29,18 +29,12 @@ const GlobalImagePreview = React.lazy(() => import('./components/GlobalImagePrev
 const GlobalFormPersistence = React.lazy(() => import('./components/GlobalFormPersistence'));
 const MobileTableScrollHint = React.lazy(() => import('./components/MobileTableScrollHint'));
 import { registerPwaServiceWorker } from './pwa/registerServiceWorker';
+import { installFrontendSentryHandlers } from './utils/sentry';
+import './utils/action-controls.js';
 import './styles/index.css';
 
-if (typeof window !== 'undefined') {
-  const loadControls = () => { import('./utils/action-controls.js').catch(() => {}); };
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(loadControls, { timeout: 1000 });
-  } else {
-    setTimeout(loadControls, 50);
-  }
-}
-
 registerPwaServiceWorker();
+installFrontendSentryHandlers();
 
 // Root application shell handling auth restoration, reviewer-route isolation, and RBAC route guards.
 export function Application() {
@@ -49,6 +43,14 @@ export function Application() {
   const navigate = useNavigate();
   const location = useLocation();
   const isReviewerRoute = location.pathname === '/review' || location.pathname.startsWith('/review/');
+  const hasEmailReviewSession = (() => {
+    if (!isReviewerRoute) return false;
+    if (location.search.includes('token=')) return true;
+    if (location.pathname.startsWith('/review/') && location.pathname !== '/review/course') return true;
+    try { return Boolean(sessionStorage.getItem('dls_reviewer_portal_token')); } catch { return false; }
+  })();
+  const isVerifyRoute = location.pathname === '/verify' || location.pathname.startsWith('/verify/');
+  const isPublicRoute = (isReviewerRoute && (!session || hasEmailReviewSession)) || isVerifyRoute;
   const sessionExpiryHandledRef = useRef(false);
 
   const forceLogout = useCallback((message = '') => {
@@ -70,7 +72,7 @@ export function Application() {
 
   // On startup, resolve API base and restore cookie session (redirects students to the student app).
   useEffect(() => {
-    if (isReviewerRoute) return undefined;
+    if (isPublicRoute) return undefined;
     let mounted = true;
 
     async function restoreSession() {
@@ -83,7 +85,7 @@ export function Application() {
         return;
       }
       try {
-        await initializeApiBase();
+        void initializeApiBase();
         const result = await api('/auth/me');
         if (result.user.role === 'student') {
           authToken.clear();
@@ -107,7 +109,7 @@ export function Application() {
 
     void restoreSession();
     return () => { mounted = false; };
-  }, [isReviewerRoute]);
+  }, [isPublicRoute]);
 
   const refreshSession = useCallback(async () => {
     if (sessionExpiryHandledRef.current) return;
@@ -129,7 +131,7 @@ export function Application() {
 
   // Listen for 401 session expiry from any API request and sync logout across browser tabs.
   useEffect(() => {
-    if (isReviewerRoute) return undefined;
+    if (isPublicRoute) return undefined;
     const handleExpired = (event) => {
       if (!session) return;
       forceLogout(event?.detail?.message || 'Sesi Anda telah berakhir. Demi keamanan, silakan masuk kembali.');
@@ -147,11 +149,11 @@ export function Application() {
       window.removeEventListener('dls_session_expired', handleExpired);
       window.removeEventListener('storage', handleStorage);
     };
-  }, [session, isReviewerRoute, forceLogout, navigate]);
+  }, [session, isPublicRoute, forceLogout, navigate]);
 
   // Re-syncs permissions and checks session validity on tab focus, visibility return, and every 60s.
   useEffect(() => {
-    if (!session || isReviewerRoute) return undefined;
+    if (!session || isPublicRoute) return undefined;
     let lastCheckedAt = Date.now();
     const checkNow = (minIntervalMs = 15000) => {
       if (document.visibilityState === 'hidden') return;
@@ -168,7 +170,25 @@ export function Application() {
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleFocus);
     };
-  }, [session, isReviewerRoute, refreshSession]);
+  }, [session, isPublicRoute, refreshSession]);
+
+  async function finalizeStaffSession(resultUser) {
+    if (!resultUser) return;
+    if (resultUser.role === 'student') {
+      authToken.clear();
+      window.location.assign(import.meta.env.VITE_STUDENT_APP_URL || 'http://127.0.0.1:8082');
+      return;
+    }
+    if (!canAccessStaffPortal(resultUser)) {
+      try { await api('/auth/logout', { method: 'POST', body: '{}' }); } catch { /* ignore */ }
+      authToken.clear();
+      throw new Error('Akun tidak memiliki akses ke portal ini.');
+    }
+    sessionExpiryHandledRef.current = false;
+    try { localStorage.setItem('dls_staff_has_session', '1'); } catch { /* ignore */ }
+    setSession(resultUser);
+    void navigate('/');
+  }
 
   async function login(npk, password, rememberMe = false) {
     await initializeApiBase();
@@ -176,19 +196,10 @@ export function Application() {
       method: 'POST',
       body: JSON.stringify({ npk, password, rememberMe: Boolean(rememberMe), portal: 'staff' })
     });
-    if (result.user.role === 'student') {
-      authToken.clear();
-      window.location.assign(import.meta.env.VITE_STUDENT_APP_URL || 'http://127.0.0.1:8082');
-      return;
+    if (!result.requiresTwoFactor) {
+      await finalizeStaffSession(result.user);
     }
-    if (!canAccessStaffPortal(result.user)) {
-      try { await api('/auth/logout', { method: 'POST', body: '{}' }); } catch { /* ignore */ }
-      authToken.clear();
-      throw new Error('Akun tidak memiliki akses ke portal ini.');
-    }
-    sessionExpiryHandledRef.current = false;
-    try { localStorage.setItem('dls_staff_has_session', '1'); } catch { /* ignore */ }
-    setSession(result.user); void navigate('/');
+    return result;
   }
   async function logout() {
     sessionExpiryHandledRef.current = true;
@@ -201,7 +212,18 @@ export function Application() {
     void navigate('/login', { replace: true });
     try { await api('/auth/logout', { method: 'POST', body: '{}' }); } catch { /* local logout still proceeds */ }
   }
-  if (isReviewerRoute) {
+  if (isVerifyRoute) {
+    return (
+      <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">Memuat halaman verifikasi...</div>}>
+        <Routes>
+          <Route path="/verify" element={<CertificateVerifyPage />} />
+          <Route path="/verify/:code" element={<CertificateVerifyPage />} />
+          <Route path="*" element={<Navigate to="/verify" replace />} />
+        </Routes>
+      </React.Suspense>
+    );
+  }
+  if (isReviewerRoute && (!session || hasEmailReviewSession)) {
     return (
       <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">Memuat portal reviewer...</div>}>
         <Routes>
@@ -214,9 +236,16 @@ export function Application() {
     );
   }
   if (!authReady) {
-    return location.pathname === '/login' ? <LoginPage onLogin={login} /> : null;
+    return location.pathname === '/login' ? <LoginPage onLogin={login} onMfaVerified={finalizeStaffSession} /> : null;
   }
-  if (!session) return <Routes><Route path="/login" element={<LoginPage onLogin={login} />} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes>;
+  if (!session) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage onLogin={login} onMfaVerified={finalizeStaffSession} />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
 
   // Picks the first accessible route when the user lacks dashboard.view permission.
   const fallbackRoute = (() => {

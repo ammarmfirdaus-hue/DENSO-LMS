@@ -38,18 +38,19 @@ export default function NotificationCard({ item, isExpanded, onToggleExpand, onM
           : 'border-outline/60 dark:border-[#2e2e2e]'
       }`}
     >
-      <div className="flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-surface-low/70 dark:hover:bg-[#242424]/40">
+      <div className="flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-surface-low/60 dark:hover:bg-[#242424]/50">
         <button
           type="button"
+          data-dls-action-ignore="true"
           aria-expanded={isExpanded}
           onClick={() => onToggleExpand(item.notification_id)}
-          className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left"
+          className="group flex min-w-0 flex-1 cursor-pointer appearance-none items-start gap-3 border-0 bg-transparent p-0 text-left focus:outline-none focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           <span
-            className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg ${
+            className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg border ${
               item.is_read
-                ? 'bg-surface-low text-muted dark:bg-[#242424] dark:text-[#b8b8b8]'
-                : 'bg-red-50 text-primary dark:bg-red-950/50 dark:text-red-300'
+                ? 'border-outline/40 bg-surface-low text-muted dark:border-[#343434] dark:bg-[#242424] dark:text-[#b8b8b8]'
+                : 'border-red-200/80 bg-red-50 text-primary dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300'
             }`}
           >
             <IconComp className="size-[18px]" aria-hidden="true" />
@@ -63,14 +64,14 @@ export default function NotificationCard({ item, isExpanded, onToggleExpand, onM
                   <span className="sr-only">Belum dibaca</span>
                 </>
               )}
-              <h3 className="min-w-0 break-words text-sm font-bold text-on-surface" data-no-i18n="true">{item.title}</h3>
+              <h3 className="min-w-0 break-words text-sm font-bold text-on-surface transition-colors group-hover:text-primary dark:group-hover:text-red-400" data-no-i18n="true">{item.title}</h3>
               {item.priority === 'important' && <StatusBadge status="important" label="Penting" />}
-              <span className="rounded-md bg-surface-low px-2 py-0.5 text-[10.5px] font-semibold text-muted dark:bg-[#242424] dark:text-[#b8b8b8]">
+              <span className="rounded-md border border-outline/40 bg-surface-low px-2 py-0.5 text-[10.5px] font-semibold text-muted dark:border-[#343434] dark:bg-[#242424] dark:text-[#b8b8b8]">
                 {CATEGORY_NAME[item.category] || item.category}
               </span>
             </div>
 
-            <p className="mt-0.5 font-mono text-[11.5px] text-muted">
+            <p className="mt-1 font-mono text-[11.5px] text-muted">
               Dari {item.sender_name || 'Sistem'} ·{' '}
               {formatNotificationDate(item.created_at)}
             </p>
@@ -164,18 +165,6 @@ export default function NotificationCard({ item, isExpanded, onToggleExpand, onM
               <Button type="button" size="xs" variant="outline" icon={<Eye className="size-3.5" />} onClick={() => onOpenPopup(item)}>
                 Buka Popup
               </Button>
-              {!item.is_read && (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  icon={<Check className="size-3.5" />}
-                  onClick={() => onMarkRead(item.notification_id)}
-                  className="text-primary hover:bg-primary/10"
-                >
-                  Tandai Dibaca
-                </Button>
-              )}
             </div>
 
             <Button

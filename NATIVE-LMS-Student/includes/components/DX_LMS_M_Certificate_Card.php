@@ -39,6 +39,8 @@ function dlsRenderComponentDxLmsMCertificateCard(array $dlsVars = []): void
     $certIssuer = trim((string) ($cert['issued_by_name'] ?? 'Teacher / Admin'));
     $certFilename = trim((string) ($cert['original_filename'] ?? 'dokumen'));
     $certDesc = trim((string) ($cert['description'] ?? ''));
+    $certVerifyCode = trim((string) ($cert['verification_code'] ?? ''));
+    $certExpiresAt = trim((string) ($cert['expires_at'] ?? ''));
     $previewCertCls = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border '
         . 'border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-3 text-xs '
         . 'font-semibold text-[#25292e] dark:text-[#ededed] transition '
@@ -119,7 +121,7 @@ function dlsRenderComponentDxLmsMCertificateCard(array $dlsVars = []): void
         <?php endif; ?>
 
         <!-- Actions -->
-        <div class="mt-auto grid grid-cols-2 gap-2 pt-4">
+        <div class="mt-auto grid <?= $certVerifyCode !== '' ? 'grid-cols-3' : 'grid-cols-2' ?> gap-2 pt-4">
             <a href="<?= e($certFileUrl) ?>"
                target="_blank"
                rel="noopener noreferrer"
@@ -127,6 +129,15 @@ function dlsRenderComponentDxLmsMCertificateCard(array $dlsVars = []): void
                 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
                 <span>Pratinjau</span>
             </a>
+            <?php if ($certVerifyCode !== '') : ?>
+            <a href="?route=/verify&amp;code=<?= urlencode($certVerifyCode) ?>"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="<?= $previewCertCls ?>">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">qr_code_2</span>
+                <span>Verifikasi</span>
+            </a>
+            <?php endif; ?>
             <a href="<?= e($certDownloadUrl) ?>"
                class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#d71920] px-3 text-xs font-semibold text-white transition hover:bg-[#b9141b]">
                 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>

@@ -1,18 +1,19 @@
-FROM node:20-slim
+FROM node:20-slim AS build
 
 WORKDIR /app/Frontend-LMS-Admin-Teacher
 
 COPY package*.json ./
-RUN npm install --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 
 COPY index.html vite.config.js ./
 COPY public ./public
 COPY src ./src
 
-RUN npm run build && chown -R node:node /app/Frontend-LMS-Admin-Teacher
+RUN npm run build
 
-USER node
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/Frontend-LMS-Admin-Teacher/dist /usr/share/nginx/html
 
 EXPOSE 5173
-
-CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]

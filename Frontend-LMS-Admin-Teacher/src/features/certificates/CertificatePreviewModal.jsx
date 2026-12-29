@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Award, Download, ExternalLink, FileText, Trash2 } from 'lucide-react';
+import { Award, Download, ExternalLink, FileText, QrCode, Trash2 } from 'lucide-react';
 import { API_BASE } from '../../api/client';
 import Button from '../../components/Button';
 import Modal from '../../components/Modal';
@@ -90,6 +90,13 @@ export default function CertificatePreviewModal({
             <div />
           )}
           <div className="flex flex-wrap items-center gap-2">
+            {cert.verification_code && (
+              <a href={`/verify/${encodeURIComponent(cert.verification_code)}`} target="_blank" rel="noopener noreferrer">
+                <Button variant="outline" size="sm" icon={<QrCode className="size-3.5" />}>
+                  Verifikasi QR
+                </Button>
+              </a>
+            )}
             <a href={viewUrl} target="_blank" rel="noopener noreferrer">
               <Button variant="outline" size="sm" icon={<ExternalLink className="size-3.5" />}>
                 Buka Tab Baru

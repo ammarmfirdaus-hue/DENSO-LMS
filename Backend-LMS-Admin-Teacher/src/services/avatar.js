@@ -5,6 +5,7 @@ const { pool, sql } = require('../config/database');
 const studentAuth = require('./student-auth');
 const { parseImageBuffer } = require('./forum-image');
 const { convertImageBufferToWebP } = require('./image-converter');
+const { scanBufferForMalware } = require('./malware-scan');
 
 const AVATAR_DIR = path.resolve(__dirname, '../../uploads/avatars');
 const AVATAR_PREFIX = '/auth/avatars/';
@@ -82,6 +83,13 @@ async function saveAccountAvatar({ npk, isStudent, file }) {
     const error = new Error('Format foto harus JPG, PNG, GIF, atau WebP.');
     error.status = 415;
     error.code = 'INVALID_IMAGE';
+    throw error;
+  }
+  const scanResult = await scanBufferForMalware(file.buffer);
+  if (!scanResult.clean) {
+    const error = new Error('File ditolak oleh pemindai keamanan.');
+    error.status = 422;
+    error.code = 'MALWARE_DETECTED';
     throw error;
   }
 

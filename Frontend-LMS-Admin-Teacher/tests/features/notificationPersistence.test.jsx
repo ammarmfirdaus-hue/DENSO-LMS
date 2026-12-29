@@ -16,6 +16,7 @@ import {
 describe('Notification modal & toast persistence, dedup, and modal stack', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    window.localStorage.clear();
     document.body.style.overflow = '';
   });
 
@@ -45,12 +46,16 @@ describe('Notification modal & toast persistence, dedup, and modal stack', () =>
     expect(afterDismiss1.activeModal.notification.notification_id).toBe(102);
     expect(afterDismiss1.modalQueue).toHaveLength(0);
 
-    // Dismissed n1 cannot be re-opened
+    // Dismissed n1 cannot be re-opened even if sessionStorage is cleared (new tab/reload)
     const retryN1 = enqueuePopupNotification(scope, n1);
     expect(retryN1.activeModal.notification.notification_id).toBe(102);
 
     const afterDismiss2 = dismissPopupNotification(scope, 102, false);
     expect(afterDismiss2.activeModal).toBeNull();
+
+    window.sessionStorage.clear();
+    const afterTabReset = enqueuePopupNotification(scope, n1);
+    expect(afterTabReset.activeModal).toBeNull();
   });
 
   it('persists toast with remaining duration and deduplicates repeated same-ID arrival', () => {

@@ -16,7 +16,6 @@ beforeEach(() => {
   document.head.innerHTML = '';
   localStorage.clear();
   sessionStorage.clear();
-  delete window.DLSWebAuthn;
   delete window.DLS;
   delete window.DLS_NOTIF_PREFS;
   delete window.dlsFetch;
@@ -30,24 +29,19 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-// Verifies 2FA tab switching, WebAuthn registration/deletion, email OTP validation, and notification preference toggles.
+// Verifies Email OTP 2FA settings switching, OTP validation, and notification preference toggles.
 test('DX_LMS_M_Student_Settings exercises 2FA tabs and edge cases', async () => {
   document.body.innerHTML = `
     <div id="twoFactorCard" data-csrf="csrf-s">
       <div id="twoFactorStatusMsg"></div>
       <span id="twoFactorActiveBadge"></span>
-      <div id="twoFactorWebauthnPanel"></div>
       <div id="twoFactorEmailPanel" class="hidden"></div>
-      <div id="twoFactorDevicesList"></div>
-      <input id="twoFactorDeviceLabel" value="Laptop K3" />
-      <button id="btnRegisterFingerprint">Reg</button>
       <span id="twoFactorMaskedEmail"></span>
       <button id="btnEnableEmailOtp"><span id="btnEnableEmailOtpText"></span></button>
       <div id="twoFactorEmailConfirmBox" class="hidden"></div>
       <input id="twoFactorSetupOtpInput" value="" />
       <button id="btnConfirmEmailOtp">Confirm</button>
       <button class="twofa-tab" data-2fa-method="none">None</button>
-      <button class="twofa-tab" data-2fa-method="webauthn">WebAuthn</button>
       <button class="twofa-tab" data-2fa-method="email_otp">Email</button>
     </div>
     <button id="settingDarkToggle"></button>
@@ -61,36 +55,30 @@ test('DX_LMS_M_Student_Settings exercises 2FA tabs and edge cases', async () => 
 
   window.DLS = { toast: jest.fn() };
 
-  window.DLSWebAuthn = {
-    isSupported: () => true,
-    postJson: jest.fn(async (_url, body) => {
-      if (body.code === '123456') return { ok: true, data: { message: 'OTP Email aktif' } };
-      if (body.code === '000000') return { ok: false, data: { error: 'Kode salah' } };
-      return { ok: true, data: { message: 'OK' } };
-    }),
-    registerFingerprint: jest.fn(async () => ({ message: 'Registered' }))
-  };
-
-  globalThis.fetch = jest.fn(async () => ({
-    ok: true,
-    json: async () => ({
-      enabled: true,
-      method: 'webauthn',
-      masked_email: 'bu**@denso.co.id',
-      devices: [{ id: 5, device_label: 'TouchID', created_at: '2026-01-01', last_used_at: '2026-01-02' }]
-    })
-  }));
+  const fetchMock = jest.fn(async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes('2fa/status')) {
+      return {
+        ok: true,
+        json: async () => ({
+          enabled: true,
+          method: 'email_otp',
+          masked_email: 'bu**@denso.co.id'
+        })
+      };
+    }
+    if (u.includes('2fa/')) {
+      const body = init.body ? JSON.parse(init.body) : {};
+      if (body.code === '000000') return { ok: false, json: async () => ({ error: 'Kode salah' }) };
+      if (body.code === '123456') return { ok: true, json: async () => ({ message: 'OTP Email aktif' }) };
+      return { ok: true, json: async () => ({ message: 'OK' }) };
+    }
+    return { ok: true, json: async () => ({ ok: true }) };
+  });
+  globalThis.fetch = fetchMock;
 
   runScript('public/assets/js/pages/DX_LMS_M_Student_Settings.js');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
-
-  // Delete device
-  document.querySelector('#twoFactorDevicesList button')?.click();
-  for (let i = 0; i < 4; i += 1) await Promise.resolve();
-
-  // Register fingerprint
-  document.getElementById('btnRegisterFingerprint').click();
-  for (let i = 0; i < 4; i += 1) await Promise.resolve();
 
   // Enable Email OTP & test bad/invalid/valid code
   document.querySelector('[data-2fa-method="email_otp"]').click();
@@ -116,8 +104,7 @@ test('DX_LMS_M_Student_Settings exercises 2FA tabs and edge cases', async () => 
   document.querySelector('#notifPrefsList button[data-pref-key="announcement"]').click();
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
 
-  assert.equal(window.DLSWebAuthn.registerFingerprint.mock.calls.length, 1);
-  assert.equal(window.DLSWebAuthn.postJson.mock.calls.length >= 4, true);
+  assert.equal(fetchMock.mock.calls.length >= 4, true);
 });
 
 // Verifies input/radio/checkbox/select draft persistence, expired storage pruning, and skipping dialog forms.

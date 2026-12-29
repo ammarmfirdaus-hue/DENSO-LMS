@@ -129,6 +129,25 @@ export default function JobsCenter() {
     return { candidate, activeJob };
   };
 
+  const shouldIgnoreStaleCandidate = (candidate, targetPreferred) => {
+    const pendingJobId = Math.max(targetPreferred, Number(jobIdRef.current) || 0);
+    return pendingJobId > 0
+      && Number(candidate.job_id) < pendingJobId
+      && !activeStatuses.has(candidate.status)
+      && lastAutoShownJobIdRef.current === pendingJobId;
+  };
+
+  const applyIdleCountdown = (candidate, nextId) => {
+    if (activeStatuses.has(candidate.status)) {
+      setIdleSecondsLeft(null);
+      return;
+    }
+    notifyJobSettled(nextId);
+    const settledAtMs = getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
+    const remaining = Math.max(0, IDLE_AUTO_DISMISS_MS - Math.max(0, Date.now() - settledAtMs));
+    setIdleSecondsLeft(Math.ceil(remaining / 1000));
+  };
+
   const refreshJobs = useCallback(async (preferredJobId = null) => {
     try {
       const nextJobs = (await api('/jobs')).jobs || [];
@@ -136,13 +155,17 @@ export default function JobsCenter() {
       nextJobs.forEach((j) => {
         if (!activeStatuses.has(j.status) && Number(j.job_id) === Number(jobIdRef.current)) notifyJobSettled(j.job_id);
       });
+      const targetPreferred = Number(preferredJobId || 0);
       const { candidate, activeJob } = resolveCandidateJob(nextJobs, preferredJobId);
       if (!candidate) {
+        if (targetPreferred > 0) return;
         setJobId(null);
         setJob(null);
         try { localStorage.removeItem('dls_active_job_id'); } catch {}
         return;
       }
+
+      if (shouldIgnoreStaleCandidate(candidate, targetPreferred)) return;
 
       const nextId = Number(candidate.job_id);
       const candidateActive = activeStatuses.has(candidate.status) || Boolean(activeJob);
@@ -159,14 +182,7 @@ export default function JobsCenter() {
       setJobId(nextId);
       setJob((previous) => mergeJobSnapshot(previous, candidate));
       localStorage.setItem('dls_active_job_id', String(nextId));
-      if (!activeStatuses.has(candidate.status)) {
-        notifyJobSettled(nextId);
-        const settledAtMs = getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
-        const remaining = Math.max(0, IDLE_AUTO_DISMISS_MS - Math.max(0, Date.now() - settledAtMs));
-        setIdleSecondsLeft(Math.ceil(remaining / 1000));
-      } else {
-        setIdleSecondsLeft(null);
-      }
+      applyIdleCountdown(candidate, nextId);
       if (activeStatuses.has(candidate.status) && lastAutoShownJobIdRef.current !== nextId) {
         lastAutoShownJobIdRef.current = nextId;
         setDismissedIdle(false);
@@ -446,7 +462,7 @@ export default function JobsCenter() {
 
   const effectiveIdleSeconds = !currentJob || hasActiveJobs ? null : idleSecondsLeft;
 
-  if (!currentJob || dismissedIdle) return null;
+  if (!currentJob || (dismissedIdle && !hasActiveJobs)) return null;
   const { percent } = normalizeJobProgress(currentJob);
   const isActive = activeStatuses.has(currentJob.status);
   const floatingPosition = position ? { left: `${position.left}px`, top: `${position.top}px`, right: 'auto', bottom: 'auto' } : undefined;
@@ -500,7 +516,7 @@ export default function JobsCenter() {
 
   if (hidden) {
     return (
-      <div ref={restoreRef} style={floatingPosition} className={`fixed bottom-20 right-6 z-40 inline-flex min-h-9 max-w-[calc(100vw-1.5rem)] items-center overflow-hidden rounded-full border text-xs font-semibold text-white shadow-lg ${headerThemeClass}`} aria-label="Antrean tersembunyi">
+      <div ref={restoreRef} style={floatingPosition} className={`fixed bottom-20 right-6 z-[60] inline-flex min-h-9 max-w-[calc(100vw-1.5rem)] items-center overflow-hidden rounded-full border text-xs font-semibold text-white shadow-lg ${headerThemeClass}`} aria-label="Antrean tersembunyi">
         <button type="button" data-dls-action-ignore="true" onClick={() => setHidden(false)} className="inline-flex min-h-9 min-w-0 items-center gap-1.5 px-3 py-1.5 text-left text-white hover:bg-black/15" aria-label={`Tampilkan antrean ${currentJob.job_id}, progres ${percent}%`} title="Tampilkan progres antrean">
           <span className="material-symbol text-base text-white" aria-hidden="true">{isActive ? 'pending_actions' : 'task_alt'}</span>
           <span className="max-w-40 truncate">Antrean #{currentJob.job_id} · {percent}%</span>
@@ -513,7 +529,7 @@ export default function JobsCenter() {
   }
 
   return (
-    <aside ref={panelRef} style={floatingPosition} className="fixed bottom-20 right-6 z-40 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-outline bg-white shadow-[0_12px_28px_rgba(0,0,0,0.16)] dark:border-[#3f3f3f] dark:bg-[#1a1a1a] text-xs" aria-label="Progress antrean">
+    <aside ref={panelRef} style={floatingPosition} className="fixed bottom-20 right-6 z-[60] w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-outline bg-white shadow-[0_12px_28px_rgba(0,0,0,0.16)] dark:border-[#3f3f3f] dark:bg-[#1a1a1a] text-xs" aria-label="Progress antrean">
       <div className={`flex items-center justify-between gap-1.5 border-b px-3 py-2 text-white ${headerThemeClass}`}>
         <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
           <span className="material-symbol text-base text-white shrink-0" aria-hidden="true">{isActive ? 'pending_actions' : 'task_alt'}</span>

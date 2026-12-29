@@ -1,5 +1,7 @@
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const { z } = require('zod');
+const env = require('../../config/env');
 const { sql, pool } = require('../../config/database');
 const { authenticate, requirePermission } = require('../../middleware/auth');
 const { materialUpload } = require('../../middleware/material-upload');
@@ -8,6 +10,8 @@ const { paginateCollection } = require('../../middleware/pagination');
 const { deleteStudentMaterial } = require('../../services/student-sync');
 const { getSubmissionEditDecision } = require('../../services/material-workflow-rules');
 const { encodePublicId } = require('../../services/public-route-id');
+const { isObjectStorageEnabled, signS3PresignedUrl } = require('../../services/object-storage');
+const { createJob } = require('../../services/admin-jobs');
 const {
   typeExtensions,
   isYouTubeUrl,
@@ -47,8 +51,40 @@ function resolveUpdatedSubmissionAttachment({ reqFile, existing, type, content, 
   return { newFilePath, newOriginalName };
 }
 
-// Registers material submission CRUD, listing, admin rejection, and deletion routes.
+// Registers material submission CRUD, presigned S3 upload, HLS transcoding, and deletion routes.
 function registerSubmissionRoutes(router) {
+  router.post('/presign-upload', authenticate, requirePermission('materials.submit'), async (req, res) => {
+    const ext = String(req.body?.extension || '.mp4').toLowerCase().replaceAll(/[^.a-z0-9]/g, '');
+    const contentType = String(req.body?.contentType || 'application/octet-stream');
+    if (!isObjectStorageEnabled()) {
+      return res.json({ mode: 'local', uploadUrl: null });
+    }
+    const key = `materials/${crypto.randomUUID()}${ext}`;
+    const uploadUrl = signS3PresignedUrl({ method: 'PUT', key, expiresSeconds: 300, contentType });
+    return res.json({ mode: 's3', key, uploadUrl });
+  });
+
+  router.post('/submissions/:id/transcode-hls', authenticate, requirePermission('materials.submit'), async (req, res, next) => {
+    const id = Number.parseInt(String(req.params.id || ''), 10);
+    if (!Number.isFinite(id) || id < 1) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID submission tidak valid.' } });
+    try {
+      const found = await pool.request().input('id', sql.BigInt, id)
+        .query('SELECT submission_id, title, material_type, file_path FROM dbo.material_submissions WHERE submission_id=@id');
+      const sub = found.recordset[0];
+      if (sub?.material_type !== 'video' || !sub.file_path) {
+        return res.status(404).json({ error: { code: 'VIDEO_NOT_FOUND', message: 'File video submission tidak ditemukan.' } });
+      }
+      const sourceFilePath = fileOnDisk(sub.file_path);
+      if (!sourceFilePath) return res.status(404).json({ error: { code: 'FILE_NOT_FOUND', message: 'File tidak ditemukan di penyimpanan.' } });
+      const jobId = await createJob({
+        ownerNpk: req.user.sub,
+        ownerRole: req.user.role,
+        type: 'video_hls_transcode',
+        items: [{ submissionId: sub.submission_id, title: sub.title, sourceFilePath }]
+      });
+      return res.status(202).json({ ok: true, jobId, message: 'Proses konversi video HLS masuk antrean.' });
+    } catch (error) { next(error); }
+  });
   router.get('/reviewers', authenticate, requirePermission('reviewers.view', 'reviewers.manage', 'materials.send_to_reviewer', 'courses.create', 'materials.submit'), async (req, res, next) => {
     try {
       const isAdmin = req.user?.role === 'admin';
@@ -109,7 +145,16 @@ function registerSubmissionRoutes(router) {
         .query(`INSERT INTO dbo.material_submissions(session_id,title,material_type,content,file_path,original_file_name,min_read_minutes,sort_order,submitted_by,status)
           OUTPUT INSERTED.submission_id,INSERTED.title,INSERTED.material_type,INSERTED.min_read_minutes,INSERTED.status,INSERTED.created_at
           VALUES(@session,@title,@type,@content,@filePath,@originalName,@minRead,@sortOrder,@submitter,'pending_admin')`);
-      res.status(201).json({ submission: result.recordset[0], message: 'Materi dikirim untuk persetujuan Admin.' });
+      const createdSub = result.recordset[0];
+      if (type === 'video' && req.file?.path && env.HLS_ENABLED === 'true') {
+        void createJob({
+          ownerNpk: req.user.sub,
+          ownerRole: req.user.role,
+          type: 'video_hls_transcode',
+          items: [{ submissionId: createdSub.submission_id, title, sourceFilePath: req.file.path }]
+        }).catch(() => {});
+      }
+      res.status(201).json({ submission: createdSub, message: 'Materi dikirim untuk persetujuan Admin.' });
     } catch (error) { cleanFile(req.file); next(error); }
   });
 

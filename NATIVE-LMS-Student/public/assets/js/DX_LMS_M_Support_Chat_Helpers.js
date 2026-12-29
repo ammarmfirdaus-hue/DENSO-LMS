@@ -119,7 +119,7 @@
   }
 
   // Builds a single message bubble row DOM element for the support chat transcript.
-  function createMessageRow(msg) {
+  function createMessageRow(msg, apiBase) {
     var isStudent = String(msg.sender_role || '').toUpperCase() === 'STUDENT';
     var row = document.createElement('div');
     row.className = 'dls-chat-row ' + (isStudent ? 'is-student' : 'is-admin');
@@ -135,11 +135,30 @@
       bubble.appendChild(senderEl);
     }
 
-    var bodyEl = document.createElement('div');
-    bodyEl.className = 'dls-chat-text';
-    bodyEl.dataset.noI18n = 'true';
-    bodyEl.textContent = String(msg.message_text || '');
-    bubble.appendChild(bodyEl);
+    if (msg.attachment_path) {
+      var base = String(apiBase || '').replace(/\/+$/, '');
+      var imgSrc = /^https?:\/\//i.test(msg.attachment_path) ? msg.attachment_path : base + msg.attachment_path;
+      var imgEl = document.createElement('img');
+      imgEl.crossOrigin = 'use-credentials';
+      imgEl.src = imgSrc;
+      imgEl.alt = 'Lampiran chat';
+      imgEl.loading = 'lazy';
+      imgEl.style.cssText = 'max-height:190px;max-width:100%;width:auto;border-radius:8px;margin-bottom:6px;object-fit:contain;cursor:zoom-in;display:block;';
+      imgEl.addEventListener('click', function () {
+        if (window.DLS_IMAGE_PREVIEW && typeof window.DLS_IMAGE_PREVIEW.open === 'function') {
+          window.DLS_IMAGE_PREVIEW.open(imgSrc, 'Lampiran chat');
+        }
+      });
+      bubble.appendChild(imgEl);
+    }
+
+    if (msg.message_text) {
+      var bodyEl = document.createElement('div');
+      bodyEl.className = 'dls-chat-text';
+      bodyEl.dataset.noI18n = 'true';
+      bodyEl.textContent = String(msg.message_text || '');
+      bubble.appendChild(bodyEl);
+    }
 
     var timeEl = document.createElement('div');
     timeEl.className = 'dls-chat-time';

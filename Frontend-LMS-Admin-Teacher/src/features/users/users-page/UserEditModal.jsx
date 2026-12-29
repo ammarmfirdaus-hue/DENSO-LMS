@@ -50,7 +50,7 @@ export default function UserEditModal({
               Batal
             </Button>
             <Button type="submit" form="edit-user-account-form" loading={busy} disabled={busy || uploadingTargetAvatar}>
-              {busy ? 'Menyimpan...' : 'Perbarui Akun'}
+              Perbarui Akun
             </Button>
           </div>
         ) : null
@@ -70,7 +70,7 @@ export default function UserEditModal({
               />
               <div>
                 <p className="text-sm font-semibold text-on-surface">Foto Profil Pengguna</p>
-                <p className="text-xs text-muted">Format JPG, PNG, GIF, atau WebP.</p>
+                <p className="text-[11px] text-muted">Rasio 1:1 (maks. 1024 px) · JPG, PNG, GIF, atau WebP · Maks. 5 MB</p>
               </div>
             </div>
             <div className="flex items-center gap-2">

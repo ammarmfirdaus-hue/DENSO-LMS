@@ -40,6 +40,7 @@ export default function RefreshButton({
       type="button"
       size={size}
       variant={variant}
+      loading={isSpinning}
       disabled={disabled || isSpinning}
       onClick={handleClick}
       title={title}

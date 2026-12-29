@@ -18,10 +18,19 @@ if (APP_ENV === 'production') {
 DxLmsMRequestMiddleware::handle();
 requireStudent();
 
+$studentId = (int) ($_SESSION['student_id'] ?? 0);
+$studentNpk = (string) ($_SESSION['student_npk'] ?? '');
+$studentName = (string) ($_SESSION['student_name'] ?? '');
+$ssoToken = readStudentSsoToken();
+// Release PHP's exclusive session file lock immediately on read-only API requests so concurrent calls run in parallel.
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 try {
     $resource = $_GET['resource'] ?? '';
     if ($resource === 'courses') {
-        $page = paginateApiRows(apiCourses((int) $_SESSION['student_id']));
+        $page = paginateApiRows(apiCourses($studentId));
         $payload = ['data' => $page['data']];
         if ($page['pagination'] !== null) {
             $payload['pagination'] = $page['pagination'];
@@ -29,17 +38,16 @@ try {
         jsonResponse($payload);
     }
     if ($resource === 'dashboard') {
-        jsonResponse(['data' => apiDashboard((int) $_SESSION['student_id'])]);
+        jsonResponse(['data' => apiDashboard($studentId)]);
     }
     if ($resource === 'me') {
-        jsonResponse(['data' => ['npk' => $_SESSION['student_npk'], 'fullname' => $_SESSION['student_name']]]);
+        jsonResponse(['data' => ['npk' => $studentNpk, 'fullname' => $studentName]]);
     }
     if ($resource === 'sso-token') {
-        $token = readStudentSsoToken();
-        if ($token === '') {
+        if ($ssoToken === '') {
             jsonResponse(['error' => ['code' => 'UNAUTHENTICATED', 'message' => 'Silakan masuk kembali.']], 401);
         }
-        jsonResponse(['data' => ['token' => $token]]);
+        jsonResponse(['data' => ['token' => $ssoToken]]);
     }
     jsonResponse(['error' => ['code' => 'NOT_FOUND', 'message' => 'Resource tidak tersedia.']], 404);
 } catch (Throwable $error) {

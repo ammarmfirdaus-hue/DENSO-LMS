@@ -150,7 +150,7 @@ export default function ContentSourceFields({
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold text-on-surface sm:text-sm">{file ? file.name : 'Klik untuk memilih file materi'}</p>
               <p className="mt-0.5 text-[11px] text-muted">
-                {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : `Format didukung: ${ACCEPT_MAP[type] || '*'} · Maksimal 50 MB`}
+                {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · ` : ''}Format didukung: {ACCEPT_MAP[type] || '*'} · Maks. 250 MB
               </p>
             </div>
           </button>

@@ -91,6 +91,7 @@ function dlsRenderEditProfilePersonalPanel(array $ep): void
                             <input id="dlsEpAvatarInput" type="file" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp" class="sr-only">
                         </label>
                     </div>
+                    <p style="margin:8px 0 0;font-size:11px;color:#8c939f;text-align:center;">Rasio 1:1 (persegi) · JPG, PNG, GIF, atau WebP · Maks. 5 MB</p>
                 </div>
 
                 <div class="dls-ep-stack">

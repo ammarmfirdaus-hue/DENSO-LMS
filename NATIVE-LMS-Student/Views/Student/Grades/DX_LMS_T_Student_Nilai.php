@@ -4,64 +4,207 @@
  * Nilai Saya (Student Grades & Evaluation Summary) page view.
  */
 
-// Extracts the chart-ready score and KKM entry for a single course grade row.
-function dlsExtractGradeChartItem(array $g): ?array
+// Validates a numeric score value within [0, 100]; returns null if missing or non-numeric.
+function dlsNormalizeReleasedScore(mixed $value): ?float
 {
-    $pt = $g['posttest'] ?? null;
-    $score = null;
-    $kkm = 75.0;
-    if ($pt && !empty($pt['score_released']) && $pt['score'] !== null) {
-        $score = (float) $pt['score'];
-        $kkm = (float) ($pt['passing_score'] ?? 75);
-    } elseif (($g['quiz_score'] ?? null) !== null && empty($pt)) {
-        $score = (float) $g['quiz_score'];
-    }
-    if ($score === null) {
+    if ($value === null || $value === '' || !is_numeric($value)) {
         return null;
     }
+    $num = (float) $value;
+    if (!is_finite($num)) {
+        return null;
+    }
+    return max(0.0, min(100.0, $num));
+}
+
+// Validates a positive KKM / passing score threshold, defaulting to 75.
+function dlsNormalizeKkm(mixed $value): float
+{
+    if ($value === null || $value === '' || !is_numeric($value)) {
+        return 75.0;
+    }
+    $num = (float) $value;
+    return (is_finite($num) && $num > 0.0 && $num <= 100.0) ? round($num, 1) : 75.0;
+}
+
+function dlsResolveModuleQuizAggregate(array $modQuizzes): ?array
+{
+    $modScores = [];
+    $modKkms = [];
+    foreach ($modQuizzes as $mq) {
+        if (!is_array($mq) || empty($mq['score_released'])) {
+            continue;
+        }
+        $mqScore = dlsNormalizeReleasedScore($mq['score'] ?? null);
+        if ($mqScore !== null) {
+            $modScores[] = $mqScore;
+            $modKkms[] = dlsNormalizeKkm($mq['passing_score'] ?? 75);
+        }
+    }
+    if (empty($modScores)) {
+        return null;
+    }
+    return [
+        'score' => array_sum($modScores) / count($modScores),
+        'kkm' => round(array_sum($modKkms) / count($modKkms), 1),
+        'source' => count($modScores) > 1 ? 'Rata-rata Quiz Modul' : 'Quiz Modul',
+    ];
+}
+
+function dlsResolvePrimaryGradeScore(array $g): ?array
+{
+    $resolved = null;
+    $pt = $g['posttest'] ?? null;
+    if (is_array($pt) && !empty($pt['score_released'])) {
+        $ptScore = dlsNormalizeReleasedScore($pt['score'] ?? null);
+        if ($ptScore !== null) {
+            $resolved = ['score' => $ptScore, 'kkm' => dlsNormalizeKkm($pt['passing_score'] ?? 75), 'source' => 'Post Test'];
+        }
+    }
+    $modQuizzes = is_array($g['module_quizzes'] ?? null) ? $g['module_quizzes'] : [];
+    if ($resolved === null && !empty($modQuizzes)) {
+        $resolved = dlsResolveModuleQuizAggregate($modQuizzes);
+    }
+    $allEvals = is_array($g['evaluations'] ?? null) ? $g['evaluations'] : [];
+    if ($resolved === null && empty($allEvals) && empty($pt) && empty($modQuizzes)) {
+        $legacyScore = dlsNormalizeReleasedScore($g['quiz_score'] ?? null);
+        if ($legacyScore !== null) {
+            $resolved = ['score' => $legacyScore, 'kkm' => 75.0, 'source' => 'Evaluasi'];
+        }
+    }
+    return $resolved;
+}
+
+// Extracts strictly released, computable course score & KKM (Post Test -> avg Quiz Modul -> legacy fallback).
+function dlsExtractGradeChartItem(array $g): ?array
+{
+    $resolved = dlsResolvePrimaryGradeScore($g);
+    if ($resolved === null) {
+        return null;
+    }
+    $score = $resolved['score'];
+    $kkm = $resolved['kkm'];
+    $source = $resolved['source'];
+
     $t = trim((string) ($g['course_title'] ?? $g['title'] ?? 'Course'));
+    $roundedScore = round($score, 1);
     return [
         'raw_score' => $score,
         'item' => [
             'label' => mb_strlen($t) > 20 ? mb_substr($t, 0, 18) . '…' : $t,
             'title' => $t,
-            'score' => round($score, 1),
+            'course_code' => trim((string) ($g['course_code'] ?? '')),
+            'eval_type' => $source,
+            'score' => $roundedScore,
             'kkm' => $kkm,
+            'passed' => $roundedScore >= $kkm,
         ],
     ];
 }
 
-// Computes KPI summary metrics and Chart.js bar data from grade rows.
+// Extracts every individually released & computable evaluation item (Post Test, Quiz Modul, Pretest) for detailed chart mode.
+function dlsExtractReleasedEvaluationItems(array $g): array
+{
+    $evals = is_array($g['evaluations'] ?? null) ? $g['evaluations'] : [];
+    if (empty($evals)) {
+        return [];
+    }
+    $courseTitle = trim((string) ($g['course_title'] ?? $g['title'] ?? 'Course'));
+    $courseCode = trim((string) ($g['course_code'] ?? ''));
+    $items = [];
+    foreach ($evals as $ev) {
+        if (!is_array($ev) || empty($ev['score_released'])) {
+            continue;
+        }
+        $score = dlsNormalizeReleasedScore($ev['score'] ?? null);
+        if ($score === null) {
+            continue;
+        }
+        $kkm = dlsNormalizeKkm($ev['passing_score'] ?? 75);
+        $evalType = trim((string) ($ev['eval_type'] ?? 'Evaluasi'));
+        $quizTitle = trim((string) ($ev['quiz_title'] ?? $evalType));
+        if ($courseCode !== '') {
+            $shortPrefix = $courseCode;
+        } elseif (mb_strlen($courseTitle) > 12) {
+            $shortPrefix = mb_substr($courseTitle, 0, 10) . '…';
+        } else {
+            $shortPrefix = $courseTitle;
+        }
+        $shortLabel = $shortPrefix . ' · ' . $evalType;
+        $roundedScore = round($score, 1);
+        $items[] = [
+            'label' => mb_strlen($shortLabel) > 22 ? mb_substr($shortLabel, 0, 20) . '…' : $shortLabel,
+            'title' => $courseTitle . ' — ' . $quizTitle,
+            'course_code' => $courseCode,
+            'eval_type' => $evalType,
+            'score' => $roundedScore,
+            'kkm' => $kkm,
+            'passed' => $roundedScore >= $kkm,
+        ];
+    }
+    return $items;
+}
+
+function dlsAccumulateGradeRow(array $g, array &$acc): void
+{
+    if (($g['enrollment_status'] ?? '') === 'completed') {
+        $acc['completed']++;
+    }
+    if ((int) ($g['pending_grading_count'] ?? 0) > 0) {
+        $acc['pending']++;
+    }
+    $extracted = dlsExtractGradeChartItem($g);
+    if ($extracted !== null) {
+        $item = $extracted['item'];
+        $acc['sum'] += $extracted['raw_score'];
+        $acc['count']++;
+        if ($item['passed']) {
+            $acc['passed']++;
+        } else {
+            $acc['below']++;
+        }
+        if ($acc['highest'] === null || $item['score'] > $acc['highest']) {
+            $acc['highest'] = $item['score'];
+        }
+        $acc['kkms'][] = $item['kkm'];
+        $acc['chart_items'][] = $item;
+    }
+    foreach (dlsExtractReleasedEvaluationItems($g) as $evItem) {
+        $acc['eval_chart_items'][] = $evItem;
+    }
+}
+
+// Computes KPI summary metrics and Chart.js bar data strictly from released, computable grade rows.
 function dlsComputeStudentGradesMetrics(array $grades): array
 {
-    $totalCourses = count($grades);
-    $completedCourses = 0;
-    $pendingGradingCourses = 0;
-    $publishedScoreSum = 0.0;
-    $publishedScoreCount = 0;
-    $chartItems = [];
-
+    $acc = [
+        'completed' => 0,
+        'pending' => 0,
+        'sum' => 0.0,
+        'count' => 0,
+        'passed' => 0,
+        'below' => 0,
+        'highest' => null,
+        'kkms' => [],
+        'chart_items' => [],
+        'eval_chart_items' => [],
+    ];
     foreach ($grades as $g) {
-        if (($g['enrollment_status'] ?? '') === 'completed') {
-            $completedCourses++;
-        }
-        if ((int) ($g['pending_grading_count'] ?? 0) > 0) {
-            $pendingGradingCourses++;
-        }
-        $extracted = dlsExtractGradeChartItem($g);
-        if ($extracted !== null) {
-            $publishedScoreSum += $extracted['raw_score'];
-            $publishedScoreCount++;
-            $chartItems[] = $extracted['item'];
-        }
+        dlsAccumulateGradeRow($g, $acc);
     }
 
     return [
-        'total_courses' => $totalCourses,
-        'completed_courses' => $completedCourses,
-        'pending_courses' => $pendingGradingCourses,
-        'avg_score' => $publishedScoreCount > 0 ? round($publishedScoreSum / $publishedScoreCount, 1) : null,
-        'chart_items' => $chartItems,
+        'total_courses' => count($grades),
+        'completed_courses' => $acc['completed'],
+        'pending_courses' => $acc['pending'],
+        'avg_score' => $acc['count'] > 0 ? round($acc['sum'] / $acc['count'], 1) : null,
+        'highest_score' => $acc['highest'],
+        'passed_chart_count' => $acc['passed'],
+        'below_kkm_chart_count' => $acc['below'],
+        'kkm_min' => !empty($acc['kkms']) ? min($acc['kkms']) : 75.0,
+        'kkm_max' => !empty($acc['kkms']) ? max($acc['kkms']) : 75.0,
+        'chart_items' => $acc['chart_items'],
+        'eval_chart_items' => $acc['eval_chart_items'],
     ];
 }
 
@@ -224,6 +367,16 @@ function dlsRenderStudentNilaiRow(array $grade, string $gradePassColor): void
 function dlsRenderStudentNilaiOverview(array $metrics, string $gradePassColor): void
 {
     $chartItems = $metrics['chart_items'];
+    $evalChartItems = $metrics['eval_chart_items'] ?? [];
+    $hasAnyChartData = !empty($chartItems) || !empty($evalChartItems);
+    $hasEvalDetailToggle = !empty($chartItems) && count($evalChartItems) > count($chartItems);
+    $kkmMin = (float) ($metrics['kkm_min'] ?? 75.0);
+    $kkmMax = (float) ($metrics['kkm_max'] ?? 75.0);
+    $kkmLabel = abs($kkmMax - $kkmMin) < 0.05
+        ? 'KKM ' . rtrim(rtrim(number_format($kkmMin, 1, ',', '.'), '0'), ',')
+        : 'KKM ' . rtrim(rtrim(number_format($kkmMin, 1, ',', '.'), '0'), ',') . '–' . rtrim(rtrim(number_format($kkmMax, 1, ',', '.'), '0'), ',');
+    $passedCount = (int) ($metrics['passed_chart_count'] ?? 0);
+    $belowCount = (int) ($metrics['below_kkm_chart_count'] ?? 0);
     ?>
             <div class="mb-4 grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-4">
@@ -257,25 +410,39 @@ function dlsRenderStudentNilaiOverview(array $metrics, string $gradePassColor): 
             </div>
 
             <section class="mb-4 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-4 sm:p-5">
-                <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
                     <div>
                         <h2 class="text-[15px] font-bold text-[#25292e] dark:text-[#ededed]">Grafik Nilai Evaluasi</h2>
-                        <p class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]">Perbandingan nilai yang sudah dipublikasikan terhadap batas lulus (KKM 75)</p>
+                        <p id="dlsGradesChartSubtitle" class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]">Perbandingan nilai yang sudah dipublikasikan terhadap batas lulus (<?= e($kkmLabel) ?>)</p>
                     </div>
-                    <?php if (!empty($chartItems)) : ?>
-                    <div class="flex items-center gap-3 text-[11px] font-medium text-[#666d75] dark:text-[#8f8f8f]">
-                        <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-[<?= $gradePassColor ?>] dark:bg-[#22c55e]"></span> Lulus</span>
-                        <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-[#b45309] dark:bg-[#d97706]"></span> Di bawah KKM</span>
+                    <?php if ($hasAnyChartData) : ?>
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <?php if ($hasEvalDetailToggle) : ?>
+                        <fieldset class="m-0 inline-flex rounded-lg border border-[#e2dfda] dark:border-[#333333] bg-[#f8f7f5] dark:bg-[#141414] p-0.5 text-[11px] font-semibold" aria-label="Mode tampilan grafik nilai">
+                            <button type="button" data-dls-action-ignore="true" data-grades-chart-mode="course" aria-pressed="true" class="rounded-md bg-white dark:bg-[#262626] px-2.5 py-1 text-[#25292e] dark:text-white shadow-2xs transition cursor-pointer">Ringkasan Course</button>
+                            <button type="button" data-dls-action-ignore="true" data-grades-chart-mode="evaluation" aria-pressed="false" class="rounded-md px-2.5 py-1 text-[#666d75] dark:text-[#9ca3af] hover:text-[#25292e] dark:hover:text-white transition cursor-pointer">Per Evaluasi</button>
+                        </fieldset>
+                        <?php endif; ?>
+                        <div id="dlsGradesChartLegend" class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[#666d75] dark:text-[#8f8f8f]">
+                            <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-[<?= $gradePassColor ?>] dark:bg-[#22c55e]"></span> Lulus (<strong data-chart-stat="passed" class="tabular-nums text-[#25292e] dark:text-[#ededed]"><?= $passedCount ?></strong>)</span>
+                            <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-[#b45309] dark:bg-[#d97706]"></span> Di bawah KKM (<strong data-chart-stat="below" class="tabular-nums text-[#25292e] dark:text-[#ededed]"><?= $belowCount ?></strong>)</span>
+                            <?php if ($metrics['avg_score'] !== null) : ?>
+                            <span class="hidden sm:inline-flex items-center gap-1 border-l border-[#e2dfda] dark:border-[#333333] pl-3">Rata-rata <strong data-chart-stat="avg" class="font-mono tabular-nums text-[#25292e] dark:text-[#ededed]"><?= e(number_format((float) $metrics['avg_score'], 1, ',', '.')) ?></strong></span>
+                            <?php endif; ?>
+                            <?php if (($metrics['highest_score'] ?? null) !== null) : ?>
+                            <span class="hidden md:inline-flex items-center gap-1">Tertinggi <strong data-chart-stat="max" class="font-mono tabular-nums text-[#25292e] dark:text-[#ededed]"><?= e(number_format((float) $metrics['highest_score'], 1, ',', '.')) ?></strong></span>
+                            <?php endif; ?>
+                        </div>
                     </div>
                     <?php endif; ?>
                 </div>
-                <?php if (!empty($chartItems)) : ?>
-                <div class="relative w-full" style="height: 220px;">
+                <?php if ($hasAnyChartData) : ?>
+                <div class="relative w-full" style="height: 230px;">
                     <canvas id="dlsGradesChart" aria-label="Grafik nilai evaluasi per course"></canvas>
                 </div>
                 <?php else : ?>
                 <div class="flex h-28 items-center justify-center rounded-lg border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] px-4 text-center text-xs text-[#666d75] dark:text-[#8f8f8f]">
-                    Grafik akan otomatis terisi setelah ada nilai quiz/evaluasi yang dipublikasikan.
+                    Grafik akan otomatis terisi setelah ada nilai evaluasi (Post Test / Quiz Modul) yang dipublikasikan.
                 </div>
                 <?php endif; ?>
             </section>
@@ -412,8 +579,11 @@ function dlsRenderViewDxLmsTStudentNilai(array $dlsVars = []): void
         </div>
     </dialog>
 
-    <?php if (!empty($metrics['chart_items'])) : ?>
-    <script type="application/json" id="dlsGradesChartData"><?= json_encode($metrics['chart_items'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
+    <?php if (!empty($metrics['chart_items']) || !empty($metrics['eval_chart_items'])) : ?>
+    <script type="application/json" id="dlsGradesChartData"><?= json_encode([
+        'course' => $metrics['chart_items'],
+        'evaluation' => $metrics['eval_chart_items'],
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
     <script src="<?= e($basePathStr) ?>assets/vendor/chartjs/chart.umd.min.js" defer></script>
     <?php endif; ?>
     <script src="<?= htmlspecialchars($nilaiJsUrl, ENT_QUOTES, 'UTF-8') ?>" defer></script>

@@ -110,16 +110,22 @@ document.addEventListener('DOMContentLoaded', function() {
             event.preventDefault();
             return;
         }
-        submitButton.disabled = true;
-        submitButton.setAttribute('aria-busy', 'true');
-        submitButton.innerHTML = '<span>Memproses...</span>';
+        if (window.dlsButtonLoading?.start) {
+            window.dlsButtonLoading.start(submitButton, { minMs: 1500, timeoutMs: 25000 });
+        } else {
+            submitButton.disabled = true;
+            submitButton.setAttribute('aria-busy', 'true');
+        }
     });
 
     window.addEventListener('pageshow', function() {
         if (submitButton) {
-            submitButton.disabled = false;
-            submitButton.removeAttribute('aria-busy');
-            submitButton.innerHTML = '<span>Masuk ke Portal</span>';
+            if (window.dlsButtonLoading?.stop) {
+                window.dlsButtonLoading.stop(submitButton);
+            } else {
+                submitButton.disabled = false;
+                submitButton.removeAttribute('aria-busy');
+            }
         }
     });
 

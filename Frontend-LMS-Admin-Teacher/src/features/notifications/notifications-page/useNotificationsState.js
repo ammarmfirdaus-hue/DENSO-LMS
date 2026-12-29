@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../../api/client';
 import { usePagination } from '../../../components/Pagination';
@@ -33,7 +33,6 @@ export function useNotificationsState({ canSendNotifications }) {
       sendModalOpen: false,
       targetMode: 'role',
       targetRoles: ['student'],
-      selectedMembers: [],
       sendEmail: false,
       showPopup: false
     })
@@ -52,11 +51,13 @@ export function useNotificationsState({ canSendNotifications }) {
   const setTargetRoles = (val) =>
     setComposeDraft((prev) => ({ ...prev, targetRoles: typeof val === 'function' ? val(prev.targetRoles || ['student']) : val }));
   const [membersList, setMembersList] = useState([]);
+  const [membersLoaded, setMembersLoaded] = useState(false);
   const [membersLoading, setMembersLoading] = useState(false);
-  const selectedMembers = Array.isArray(composeDraft.selectedMembers) ? composeDraft.selectedMembers : [];
-  const setSelectedMembers = (val) =>
-    setComposeDraft((prev) => ({ ...prev, selectedMembers: typeof val === 'function' ? val(prev.selectedMembers || []) : val }));
+  const membersFetchingRef = useRef(false);
+  // Keep large recipient selections out of localStorage so selecting thousands of members never freezes JSON serialization.
+  const [selectedMembers, setSelectedMembers] = useState([]);
   const [memberSearch, setMemberSearch] = useState('');
+  const deferredMemberSearch = useDeferredValue(memberSearch);
   const [viewingMemberDetail, setViewingMemberDetail] = useState(null);
 
   const [imageFile, setImageFile] = useState(null);
@@ -79,13 +80,18 @@ export function useNotificationsState({ canSendNotifications }) {
   const setShowPopup = (val) =>
     setComposeDraft((prev) => ({ ...prev, showPopup: typeof val === 'function' ? val(prev.showPopup) : val }));
   const [selectedDetail, setSelectedDetail] = useState(null);
+  const [serverPage, setServerPage] = useState(1);
+  const [hasMoreServer, setHasMoreServer] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const loadNotifications = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
     try {
-      const result = await api('/notifications?limit=50');
+      const result = await api('/notifications?page=1&limit=25');
       setItems(result.notifications || []);
       setUnreadCount(result.unreadCount || 0);
+      setServerPage(1);
+      setHasMoreServer(Boolean(result.pagination?.hasMore || (result.pagination && result.pagination.page < result.pagination.totalPages)));
       setError('');
     } catch (e) {
       setError(e.message);
@@ -95,13 +101,37 @@ export function useNotificationsState({ canSendNotifications }) {
     }
   }, []);
 
+  const loadMoreNotifications = useCallback(async () => {
+    if (loadingMore || !hasMoreServer) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = serverPage + 1;
+      const result = await api(`/notifications?page=${nextPage}&limit=25`);
+      const incoming = result.notifications || [];
+      setItems((prev) => {
+        const seen = new Set(prev.map((n) => String(n.notification_id)));
+        const appended = incoming.filter((n) => !seen.has(String(n.notification_id)));
+        return [...prev, ...appended];
+      });
+      setUnreadCount(result.unreadCount ?? 0);
+      setServerPage(nextPage);
+      setHasMoreServer(Boolean(result.pagination?.hasMore || (result.pagination && result.pagination.page < result.pagination.totalPages)));
+    } catch (e) {
+      void showAlert.error('Gagal Memuat Notifikasi Berikutnya', e.message);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, hasMoreServer, serverPage]);
+
   useEffect(() => {
     let active = true;
-    api('/notifications?limit=50')
+    api('/notifications?page=1&limit=25')
       .then((result) => {
         if (!active) return;
         setItems(result.notifications || []);
         setUnreadCount(result.unreadCount || 0);
+        setServerPage(1);
+        setHasMoreServer(Boolean(result.pagination?.hasMore || (result.pagination && result.pagination.page < result.pagination.totalPages)));
         setError('');
       })
       .catch((e) => {
@@ -133,45 +163,58 @@ export function useNotificationsState({ canSendNotifications }) {
   }, [canSendNotifications, location.hash, location.pathname, location.search, navigate, setSendModalOpen]);
 
   useEffect(() => {
-    if (!sendModalOpen || targetMode !== 'members' || membersList.length > 0 || membersLoading) {
+    if (!sendModalOpen || targetMode !== 'members' || membersLoaded || membersFetchingRef.current) {
       return undefined;
     }
     let active = true;
-    api('/notifications/members')
-      .then((res) => {
-        if (active) setMembersList(res.members || []);
-      })
-      .catch((err) => {
+    membersFetchingRef.current = true;
+    const fetchMembers = async () => {
+      setMembersLoading(true);
+      try {
+        const res = await api('/notifications/members');
+        if (active) {
+          setMembersList(res.members || []);
+          setMembersLoaded(true);
+        }
+      } catch (err) {
         if (active) void showAlert.error('Gagal Memuat Daftar Anggota', err.message);
-      })
-      .finally(() => {
+      } finally {
+        membersFetchingRef.current = false;
         if (active) setMembersLoading(false);
-      });
+      }
+    };
+    void fetchMembers();
     return () => { active = false; };
-  }, [sendModalOpen, targetMode, membersList.length, membersLoading]);
+  }, [sendModalOpen, targetMode, membersLoaded]);
+
+  const indexedMembers = useMemo(
+    () => membersList.map((m) => ({
+      member: m,
+      haystack: `${m.name || ''} ${m.npk || ''} ${m.department || ''} ${m.role || ''}`.toLowerCase()
+    })),
+    [membersList]
+  );
 
   const filteredMembers = useMemo(() => {
-    const q = memberSearch.trim().toLowerCase();
+    const q = deferredMemberSearch.trim().toLowerCase();
     if (!q) return membersList;
-    return membersList.filter(
-      (m) =>
-        m.name?.toLowerCase().includes(q) ||
-        (m.npk && String(m.npk).toLowerCase().includes(q)) ||
-        m.department?.toLowerCase().includes(q) ||
-        m.role?.toLowerCase().includes(q)
-    );
-  }, [membersList, memberSearch]);
+    return indexedMembers.filter((entry) => entry.haystack.includes(q)).map((entry) => entry.member);
+  }, [membersList, indexedMembers, deferredMemberSearch]);
 
-  const selectAllFilteredMembers = () =>
+  const selectAllFilteredMembers = useCallback(() => {
     setSelectedMembers((prev) => {
-      const currentNpks = new Set(prev.map((m) => m.npk));
-      return [...prev, ...filteredMembers.filter((m) => !currentNpks.has(m.npk))];
+      const currentNpks = new Set(prev.map((m) => String(m.npk)));
+      const additions = filteredMembers.filter((m) => !currentNpks.has(String(m.npk)));
+      return additions.length ? [...prev, ...additions] : prev;
     });
+  }, [filteredMembers]);
 
-  const deselectAllMembers = () => setSelectedMembers([]);
+  const deselectAllMembers = useCallback(() => setSelectedMembers([]), []);
 
-  const toggleMember = (member) =>
-    setSelectedMembers((prev) => (prev.some((m) => m.npk === member.npk) ? prev.filter((m) => m.npk !== member.npk) : [...prev, member]));
+  const toggleMember = useCallback((member) => {
+    const targetNpk = String(member.npk);
+    setSelectedMembers((prev) => (prev.some((m) => String(m.npk) === targetNpk) ? prev.filter((m) => String(m.npk) !== targetNpk) : [...prev, member]));
+  }, []);
 
   async function handleImageSelect(event) {
     const file = event.target.files?.[0];
@@ -206,25 +249,36 @@ export function useNotificationsState({ canSendNotifications }) {
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('id');
     return items.filter((item) => {
-      const matchesFilter = matchesNotificationFilter(item, filter);
+      const matchesFilter = (filter === 'unread' && expandedIds.has(String(item.notification_id))) || matchesNotificationFilter(item, filter);
       const matchesSearch =
         !query || `${item.title} ${item.message} ${item.sender_name} ${item.category}`.toLocaleLowerCase('id').includes(query);
       return matchesFilter && matchesSearch;
     });
-  }, [items, filter, search]);
+  }, [items, filter, search, expandedIds]);
 
-  const page = usePagination(filtered, 10);
+  const page = usePagination(filtered, 25);
   const pagedKeys = useMemo(() => page.pagedItems.map((item) => String(item.notification_id)), [page.pagedItems]);
   const allPagedExpanded = pagedKeys.length > 0 && pagedKeys.every((k) => expandedIds.has(k));
 
   const toggleNotificationExpand = (id) => {
     const key = String(id);
+    const willExpand = !expandedIds.has(key);
     setExpandedIds((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
+    if (willExpand) {
+      const target = items.find((item) => String(item.notification_id) === key);
+      if (target && !target.is_read) {
+        setItems((prev) => prev.map((item) => (String(item.notification_id) === key
+          ? { ...item, is_read: true, read_at: item.read_at || new Date().toISOString() }
+          : item)));
+        setUnreadCount((count) => Math.max(0, count - 1));
+        void markRead(id, { silent: true });
+      }
+    }
   };
 
   const toggleAllNotifications = () => {
@@ -301,6 +355,7 @@ export function useNotificationsState({ canSendNotifications }) {
       window.DLS_REACT_PERSIST?.clearContainer(form);
       form.reset();
       clearComposeDraft();
+      setSelectedMembers([]);
       removeImage();
       const emailNote = sendEmail ? ` ${result.emailQueued || 0} email masuk antrean pengiriman.` : '';
       const recipientCount = targetMode === 'members' ? selectedMembers.length : (result.recipients || []).length;
@@ -314,14 +369,19 @@ export function useNotificationsState({ canSendNotifications }) {
     } finally { setBusy(false); }
   }
 
-  async function markRead(id) {
+  async function markRead(id, { silent = false } = {}) {
     try {
       await api(`/notifications/${id}/read`, { method: 'POST', body: '{}' });
-      void showAlert.success('Sudah Dibaca', 'Notifikasi ditandai sudah dibaca.');
-      await loadNotifications();
+      window.dispatchEvent(new CustomEvent('dls_notifications_changed', { detail: { type: 'notification_read' } }));
+      if (!silent) {
+        void showAlert.success('Sudah Dibaca', 'Notifikasi ditandai sudah dibaca.');
+        await loadNotifications();
+      }
     } catch (e) {
-      setError(e.message);
-      void showAlert.error('Gagal Memperbarui Notifikasi', e.message);
+      if (!silent) {
+        setError(e.message);
+        void showAlert.error('Gagal Memperbarui Notifikasi', e.message);
+      }
     }
   }
 
@@ -378,6 +438,7 @@ export function useNotificationsState({ canSendNotifications }) {
     imageFile, imagePreview, imageCompressing, handleImageSelect, removeImage,
     sendEmail, setSendEmail, showPopup, setShowPopup, selectedDetail, setSelectedDetail,
     filtered, page, pagedKeys, allPagedExpanded,
+    hasMoreServer, loadingMore, loadMoreNotifications,
     loadNotifications, toggleNotificationExpand, toggleAllNotifications,
     sendNotification, markRead, markAllRead, deleteNotification, clearNotificationHistory
   };

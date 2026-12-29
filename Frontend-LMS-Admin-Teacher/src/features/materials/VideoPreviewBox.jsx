@@ -103,17 +103,34 @@ export default function VideoPreviewBox({
     : externalSrc;
   const playbackError = Boolean(sourceKey) && errorSourceKey === sourceKey;
 
-  // Bind blob object URL directly to the <video> element and revoke it on cleanup.
+  // Bind blob object URL or adaptive HLS stream directly to the <video> element and clean up on unmount.
   useEffect(() => {
     const el = videoRef.current;
-    if (!file || !el || playbackError) return undefined;
-    const created = URL.createObjectURL(file);
-    el.src = created;
-    return () => {
-      el.removeAttribute('src');
-      URL.revokeObjectURL(created);
-    };
-  }, [file, playbackError]);
+    if (!el || playbackError) return undefined;
+    if (file) {
+      const created = URL.createObjectURL(file);
+      el.src = created;
+      return () => {
+        el.removeAttribute('src');
+        URL.revokeObjectURL(created);
+      };
+    }
+    if (/\.m3u8(\?|$)/i.test(externalSrc || '') && !el.canPlayType('application/vnd.apple.mpegurl')) {
+      let cancelled = false;
+      let hls = null;
+      void import('hls.js').then(({ default: Hls }) => {
+        if (cancelled || !Hls?.isSupported?.()) return;
+        hls = new Hls({ enableWorker: false });
+        hls.loadSource(externalSrc);
+        hls.attachMedia(el);
+      }).catch(() => {});
+      return () => {
+        cancelled = true;
+        hls?.destroy();
+      };
+    }
+    return undefined;
+  }, [file, externalSrc, playbackError]);
 
   if (!file && !externalSrc && !embed) return null;
 

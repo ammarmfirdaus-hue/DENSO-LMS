@@ -10,11 +10,16 @@ function getTextareaValidationBorder(analysis) {
   return 'border-outline focus:border-primary dark:border-[#3f3f3f]';
 }
 
+const CHIP_RENDER_BATCH = 50;
+
 function SelectedStudentsChips({ validStudents, remoteSearching, disabled, onRemoveStudent }) {
+  const [chipLimit, setChipLimit] = useState(CHIP_RENDER_BATCH);
   if (validStudents.length > 0) {
+    const shown = validStudents.slice(0, chipLimit);
+    const remaining = Math.max(0, validStudents.length - shown.length);
     return (
-      <div className="flex flex-wrap gap-1.5">
-        {validStudents.map(({ student }) => (
+      <div data-dls-action-ignore-subtree="true" className="flex flex-wrap gap-1.5">
+        {shown.map(({ student }) => (
           <span
             key={student.npk}
             className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-on-surface dark:border-primary/40 dark:bg-primary/20 dark:text-[#ededed]"
@@ -35,6 +40,16 @@ function SelectedStudentsChips({ validStudents, remoteSearching, disabled, onRem
             </button>
           </span>
         ))}
+        {remaining > 0 && (
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={() => setChipLimit((prev) => prev + CHIP_RENDER_BATCH)}
+            className="inline-flex cursor-pointer items-center rounded-full border border-dashed border-primary/40 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10 transition"
+          >
+            +{Math.min(CHIP_RENDER_BATCH, remaining)} lainnya ({remaining} tersisa)
+          </button>
+        )}
       </div>
     );
   }

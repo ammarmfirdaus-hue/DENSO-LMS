@@ -73,7 +73,7 @@ export default function ForumCourseHub({ courses = [], loading, onEnterCourse })
     });
   }, [courses, search, scopeTab, categoryFilter]);
 
-  const page = usePagination(filteredCourses, 9);
+  const page = usePagination(filteredCourses, 25);
 
   return (
     <div className="min-w-0 space-y-5">
@@ -230,6 +230,18 @@ function renderForumCourseGrid({ loading, listLoading, filteredCourses, coursesC
   }
   return (
     <>
+      {page.total > 0 && (
+        <Card noPadding className="overflow-hidden">
+          <Pagination
+            position="top"
+            {...page}
+            onPageChange={page.setPage}
+            onPageSizeChange={page.setPageSize}
+            pageSizes={[25, 50, 100, 200]}
+          />
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {page.pagedItems.map((course) => (
           <ForumCourseCard
@@ -245,7 +257,7 @@ function renderForumCourseGrid({ loading, listLoading, filteredCourses, coursesC
           {...page}
           onPageChange={page.setPage}
           onPageSizeChange={page.setPageSize}
-          pageSizes={[9, 18, 36]}
+          pageSizes={[25, 50, 100, 200]}
         />
       </Card>
     </>
@@ -260,31 +272,6 @@ function ForumCourseCard({ course, onEnterCourse }) {
 
   return (
     <article className="dls-card-surface dls-card-interactive group flex min-w-0 flex-col overflow-hidden rounded-xl">
-      {/* Clean flat matte header strip (Frappe LMS style, zero garbled stock text or gradients) */}
-      <button
-        type="button"
-        data-dls-action-ignore="true"
-        onClick={() => onEnterCourse(course)}
-        className={`relative flex h-24 w-full shrink-0 cursor-pointer items-center justify-between px-5 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${
-          mandatory
-            ? 'bg-[#2a1215] text-white hover:bg-[#35171b]'
-            : 'bg-[#173e67] text-white hover:bg-[#1d4b7b]'
-        }`}
-        aria-label={`Masuk forum ${course.course_title}`}
-      >
-        <div className="min-w-0 pr-3">
-          <span className="inline-block rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[11px] font-bold tracking-wide text-white">
-            {course.course_code}
-          </span>
-          <p className="mt-1.5 text-[11px] font-medium text-white/75">
-            {normalizeCategoryLabel(course.category)} · {totalSessions} Sesi Diskusi
-          </p>
-        </div>
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-white/90 transition group-hover:scale-105">
-          <MessagesSquare className="size-5" aria-hidden="true" />
-        </span>
-      </button>
-
       {/* Body */}
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

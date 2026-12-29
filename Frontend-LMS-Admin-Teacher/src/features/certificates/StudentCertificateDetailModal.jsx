@@ -120,6 +120,7 @@ export default function StudentCertificateDetailModal({
                       <Button
                         type="button"
                         size="sm"
+                        data-dls-keep-label="true"
                         variant={c.has_certificate ? 'outline' : 'primary'}
                         disabled={c.course_id == null}
                         icon={<Award className="size-3.5" />}

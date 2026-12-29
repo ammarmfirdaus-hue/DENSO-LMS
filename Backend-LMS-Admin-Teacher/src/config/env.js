@@ -26,6 +26,9 @@ const schema = z.object({
   STUDENT_DB_NAME: z.string().default('dls_student'),
   STUDENT_DB_USER: z.string().default('dls_sync_app'),
   STUDENT_DB_PASSWORD: z.string().default(''),
+  STUDENT_DB_SSL: z.enum(['true', 'false']).default('false'),
+  STUDENT_DB_SSL_REJECT_UNAUTHORIZED: z.enum(['true', 'false']).default('true'),
+  STUDENT_DB_SSL_CA: z.string().default(''),
   STUDENT_PUBLIC_API_URL: z.url().default('http://127.0.0.1:3001/api/v1'),
   SMTP_HOST: z.string().default(''),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
@@ -36,7 +39,24 @@ const schema = z.object({
   REVIEW_PORTAL_URL: z.url().default('http://127.0.0.1:5173'),
   MATERIAL_UPLOAD_DIR: z.string().default(''),
   MATERIAL_MAX_UPLOAD_BYTES: z.coerce.number().int().min(1024).max(536870912).default(262144000),
-  STUDENT_SYNC_INTERVAL_MS: z.coerce.number().int().min(15000).default(60000)
+  STUDENT_SYNC_INTERVAL_MS: z.coerce.number().int().min(15000).default(60000),
+  ADMIN_MFA_REQUIRED: z.enum(['true', 'false']).default('false'),
+  REDIS_URL: z.string().default(''),
+  LOG_FORMAT: z.enum(['text', 'json']).default('text'),
+  METRICS_TOKEN: z.string().default(''),
+  SENTRY_DSN: z.string().default(''),
+  S3_ENDPOINT: z.string().default(''),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_BUCKET: z.string().default(''),
+  S3_ACCESS_KEY: z.string().default(''),
+  S3_SECRET_KEY: z.string().default(''),
+  S3_PUBLIC_BASE_URL: z.string().default(''),
+  CLAMAV_HOST: z.string().default(''),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  CLAMAV_REQUIRED: z.enum(['true', 'false']).default('false'),
+  HLS_ENABLED: z.enum(['true', 'false']).default('false'),
+  FFMPEG_PATH: z.string().default('ffmpeg'),
+  PUBLIC_VERIFY_BASE_URL: z.string().default('')
 });
 
 // Validate environment variables at startup and fail fast before the server binds.

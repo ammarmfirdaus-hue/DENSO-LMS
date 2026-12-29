@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = rateLimit;
 const env = require('../config/env');
+const { createRedisRateLimitStore } = require('../services/redis-store');
 const { wantsHtml, sendErrorPage } = require('../errors/error-pages');
 
 // Normalizes the client IP (including IPv6 subnets) for rate-limit bucketing.
@@ -37,13 +38,19 @@ function verifiedUserOrIpKey(req) {
   return `ip:${clientIpKey(req)}`;
 }
 
-// Creates an express-rate-limit middleware with draft-8 headers and a uniform JSON error payload.
-function buildLimiter({ windowMs, limit, message, keyGenerator, skip, skipSuccessfulRequests }) {
+let limiterCounter = 0;
+
+// Creates an express-rate-limit middleware with draft-8 headers, Redis distributed store, and uniform JSON errors.
+function buildLimiter({ prefix, windowMs, limit, message, keyGenerator, skip, skipSuccessfulRequests }) {
+  limiterCounter += 1;
+  const resolvedPrefix = prefix || `lim${limiterCounter}`;
+  const storePrefix = `dls:rl:${resolvedPrefix}:`;
   return rateLimit({
     windowMs,
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    store: createRedisRateLimitStore(storePrefix),
     validate: { xForwardedForHeader: false, keyGeneratorIpFallback: false },
     keyGenerator: keyGenerator || clientIpKey,
     ...(skip ? { skip } : {}),
@@ -62,6 +69,7 @@ function buildLimiter({ windowMs, limit, message, keyGenerator, skip, skipSucces
 // students behind a single public IP; authenticated users get a tighter
 // per-user bucket so one noisy client cannot exhaust the shared IP budget.
 const apiLimiter = buildLimiter({
+  prefix: 'api',
   windowMs: 60 * 1000,
   limit: req => (verifiedUserOrIpKey(req).startsWith('user:') ? 600 : 10000),
   keyGenerator: verifiedUserOrIpKey,
@@ -70,6 +78,7 @@ const apiLimiter = buildLimiter({
 });
 
 const writeLimiter = buildLimiter({
+  prefix: 'write',
   windowMs: 15 * 60 * 1000,
   limit: 120,
   keyGenerator: verifiedUserOrIpKey,
@@ -78,12 +87,14 @@ const writeLimiter = buildLimiter({
 });
 
 const uploadLimiter = buildLimiter({
+  prefix: 'upload',
   windowMs: 15 * 60 * 1000,
   limit: 20,
   message: 'Batas upload tercapai. Coba kembali beberapa saat lagi.'
 });
 
 const forumUploadLimiter = buildLimiter({
+  prefix: 'forum_upload',
   windowMs: 15 * 60 * 1000,
   limit: 20,
   message: 'Batas lampiran forum tercapai. Coba kembali beberapa saat lagi.',

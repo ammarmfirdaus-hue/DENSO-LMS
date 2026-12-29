@@ -97,10 +97,6 @@ export function ErrorPage({ status = 404, title, message, homeHref = '/', homeLa
             <span>{homeLabel}</span>
           </a>
         </div>
-
-        <p className="mt-8 border-t border-slate-100 dark:border-[#2e2e2e] pt-4 text-xs text-slate-400">
-          DENSO Learning Management System · Kode Status HTTP {code}
-        </p>
       </section>
     </main>
   );

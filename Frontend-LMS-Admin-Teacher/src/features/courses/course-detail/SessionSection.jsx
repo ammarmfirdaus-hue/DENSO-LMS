@@ -8,7 +8,9 @@ import {
   ChevronsUpDown,
   ClipboardCheck,
   EyeOff,
-  Plus
+  Pencil,
+  Plus,
+  Trash2
 } from 'lucide-react';
 import Button from '../../../components/Button';
 import Card from '../../../components/Card';
@@ -286,6 +288,8 @@ function SessionListCard({
   setEditingSubmission,
   deleteFinalMaterial,
   toggleSessionStatus,
+  onEditSession,
+  onDeleteSession,
   openModuleQuizModal,
   setActiveTab,
   setSubmitModalSession,
@@ -339,16 +343,44 @@ function SessionListCard({
         </button>
         <div className="flex shrink-0 flex-wrap items-center gap-2 lg:pl-2">
           {canManageSessions && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={isCourseEditLocked || busy}
-              title={resolveToggleStatusTooltip(isCourseEditLocked, editLockTitle, isSessionDraft)}
-              onClick={() => toggleSessionStatus(session)}
-            >
-              {isSessionDraft ? 'Aktifkan Sesi' : 'Jadikan Draft'}
-            </Button>
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isCourseEditLocked || busy}
+                title={resolveToggleStatusTooltip(isCourseEditLocked, editLockTitle, isSessionDraft)}
+                onClick={() => toggleSessionStatus(session)}
+              >
+                {isSessionDraft ? 'Aktifkan Sesi' : 'Jadikan Draft'}
+              </Button>
+              {onEditSession && (
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  disabled={isCourseEditLocked || busy}
+                  title={isCourseEditLocked ? editLockTitle : `Edit sesi ${session.title}`}
+                  aria-label={`Edit sesi ${session.title}`}
+                  onClick={() => onEditSession(session)}
+                  className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-outline/70 bg-white text-muted transition hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#b8b8b8] dark:hover:border-red-500/50 dark:hover:text-red-300"
+                >
+                  <Pencil className="size-3.5" />
+                </button>
+              )}
+              {onDeleteSession && (
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  disabled={isCourseEditLocked || busy}
+                  title={isCourseEditLocked ? editLockTitle : `Hapus sesi ${session.title}`}
+                  aria-label={`Hapus sesi ${session.title}`}
+                  onClick={() => onDeleteSession(session)}
+                  className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200/80 bg-red-50/70 text-red-600 transition hover:bg-red-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              )}
+            </>
           )}
           {(canSubmitMaterial || canManageSessions) && (
             <SessionEvalActions
@@ -435,6 +467,8 @@ SessionListCard.propTypes = {
   setEditingSubmission: PropTypes.func.isRequired,
   deleteFinalMaterial: PropTypes.func.isRequired,
   toggleSessionStatus: PropTypes.func.isRequired,
+  onEditSession: PropTypes.func,
+  onDeleteSession: PropTypes.func,
   openModuleQuizModal: PropTypes.func.isRequired,
   setActiveTab: PropTypes.func.isRequired,
   setSubmitModalSession: PropTypes.func.isRequired,
@@ -466,6 +500,8 @@ function renderSessionsListContent({
   setEditingSubmission,
   deleteFinalMaterial,
   toggleSessionStatus,
+  onEditSession,
+  onDeleteSession,
   openModuleQuizModal,
   setActiveTab,
   setSubmitModalSession,
@@ -490,6 +526,17 @@ function renderSessionsListContent({
 
   return (
     <div className="space-y-5">
+      {sessionPage.total > 0 && (
+        <Card noPadding className="overflow-hidden">
+          <Pagination
+            position="top"
+            {...sessionPage}
+            onPageChange={sessionPage.setPage}
+            onPageSizeChange={sessionPage.setPageSize}
+            pageSizes={[25, 50, 100, 200]}
+          />
+        </Card>
+      )}
       {sessionPage.pagedItems.map((session, index) => (
         <SessionListCard
           key={session.session_id}
@@ -514,6 +561,8 @@ function renderSessionsListContent({
           setEditingSubmission={setEditingSubmission}
           deleteFinalMaterial={deleteFinalMaterial}
           toggleSessionStatus={toggleSessionStatus}
+          onEditSession={onEditSession}
+          onDeleteSession={onDeleteSession}
           openModuleQuizModal={openModuleQuizModal}
           setActiveTab={setActiveTab}
           setSubmitModalSession={setSubmitModalSession}
@@ -549,6 +598,8 @@ export default function SessionSection({
   canPublishMaterial,
   courseReviewStatus,
   toggleSessionStatus,
+  onEditSession,
+  onDeleteSession,
   openModuleQuizModal,
   setActiveTab,
   setSubmitModalSession,
@@ -663,6 +714,8 @@ export default function SessionSection({
         setEditingSubmission,
         deleteFinalMaterial,
         toggleSessionStatus,
+        onEditSession,
+        onDeleteSession,
         openModuleQuizModal,
         setActiveTab,
         setSubmitModalSession,
@@ -676,7 +729,7 @@ export default function SessionSection({
           {...sessionPage}
           onPageChange={sessionPage.setPage}
           onPageSizeChange={sessionPage.setPageSize}
-          pageSizes={[5, 10, 20, 50]}
+          pageSizes={[25, 50, 100, 200]}
         />
       </Card>
 
@@ -719,6 +772,8 @@ SessionSection.propTypes = {
   canPublishMaterial: PropTypes.bool,
   courseReviewStatus: PropTypes.string.isRequired,
   toggleSessionStatus: PropTypes.func.isRequired,
+  onEditSession: PropTypes.func,
+  onDeleteSession: PropTypes.func,
   openModuleQuizModal: PropTypes.func.isRequired,
   setActiveTab: PropTypes.func.isRequired,
   setSubmitModalSession: PropTypes.func.isRequired,

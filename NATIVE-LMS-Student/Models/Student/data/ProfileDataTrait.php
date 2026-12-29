@@ -14,7 +14,10 @@ trait StudentProfileDataTrait
             return $rawAvatar;
         }
         $envBase = getenv('ADMIN_API_BASE_URL');
-        $fallbackBase = defined('SSO_API_URL') ? SSO_API_URL : 'http://127.0.0.1:3001/api/v1';
+        $fallbackBase = function_exists('dlsBrowserApiBase') ? dlsBrowserApiBase() : '';
+        if ($fallbackBase === '' && defined('SSO_API_URL')) {
+            $fallbackBase = (string) SSO_API_URL;
+        }
         $apiBase = rtrim((string) ($envBase ?: $fallbackBase), '/');
         return $apiBase . (str_starts_with($rawAvatar, '/') ? $rawAvatar : '/' . $rawAvatar);
     }

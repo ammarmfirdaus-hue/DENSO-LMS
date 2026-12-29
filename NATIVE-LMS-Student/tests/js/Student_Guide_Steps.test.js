@@ -272,7 +272,6 @@ test('Student portal browser JS suite executes interactive UI flows', async () =
   require('../../public/assets/js/DX_LMS_M_Forum_Client.js');
   require('../../public/assets/js/DX_LMS_M_Form_Persist.js');
   require('../../public/assets/js/DX_LMS_M_Quiz_Protection.js');
-  require('../../public/assets/js/dls-webauthn.js');
 
   // Wait for initial async fetches
   await new Promise((r) => setTimeout(r, 40));
@@ -281,9 +280,14 @@ test('Student portal browser JS suite executes interactive UI flows', async () =
   win.document.querySelector('[aria-label="Lebarkan notifikasi"]')?.click();
   win.document.querySelector('[aria-label="Tutup notifikasi"]')?.click();
 
-  // Trigger individual notification card toggle + mark read
+  // Trigger individual notification card quick-read + expand auto-mark-read with no duplicate button
   win.document.querySelector('#studentNotifications [aria-label="Tandai sudah dibaca"]')?.click();
   win.document.querySelector('#studentNotifications [aria-expanded]')?.click();
+  assert.equal(win.document.querySelectorAll('#studentNotifications [aria-label="Tandai sudah dibaca"]').length, 0);
+  assert.equal(
+    Array.from(win.document.querySelectorAll('#studentNotifications button')).filter((b) => b.textContent.trim() === 'Tandai dibaca').length,
+    0
+  );
 
   // Trigger i18n language toggle + translateSubtree
   if (win.DLS_I18N?.setLang) {

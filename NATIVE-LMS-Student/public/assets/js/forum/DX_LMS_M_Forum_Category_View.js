@@ -131,7 +131,7 @@
       if (threadCount) threadCount.textContent = `${threads.length} Diskusi`;
 
       const pageSizeSelect = document.getElementById('pageSizeSelect');
-      const pageSize = Number(pageSizeSelect?.value) || 15;
+      const pageSize = Number(pageSizeSelect?.value) || 25;
       const totalPages = Math.ceil(threads.length / pageSize) || 1;
       categoryPage = Math.max(1, Math.min(categoryPage, totalPages));
 
@@ -180,7 +180,7 @@
         }
       });
       nextPageBtn?.addEventListener('click', () => {
-        const pageSize = Number(pageSizeSelect?.value) || 15;
+        const pageSize = Number(pageSizeSelect?.value) || 25;
         const totalPages = Math.ceil(cachedThreads.length / pageSize) || 1;
         if (categoryPage < totalPages) {
           categoryPage += 1;

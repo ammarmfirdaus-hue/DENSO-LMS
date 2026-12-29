@@ -46,7 +46,6 @@ final class AuthLoginTest extends TestCase
     {
         require_once APP_ROOT . '/includes/Database.php';
         require_once APP_ROOT . '/includes/EmailOtp2FA.php';
-        require_once APP_ROOT . '/includes/WebAuthn.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
 
         $auth = new DxLmsMAuth();

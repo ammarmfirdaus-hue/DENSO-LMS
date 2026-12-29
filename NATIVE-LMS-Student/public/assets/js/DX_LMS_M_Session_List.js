@@ -25,7 +25,7 @@
             var matching = sessions.filter(function (s) {
                 return !query || (s.textContent || '').toLocaleLowerCase('id').includes(query);
             });
-            var size = Number(pageSize ? pageSize.value : 15) || 15;
+            var size = Number(pageSize ? pageSize.value : 25) || 25;
             var pages = Math.max(1, Math.ceil(matching.length / size));
             page = Math.min(Math.max(page, 1), pages);
 

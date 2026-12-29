@@ -11,8 +11,7 @@ function getTransferModalTitle(pendingAction) {
   return 'Alihkan Tugas Review';
 }
 
-function getTransferSubmitLabel(busy, pendingAction) {
-  if (busy) return 'Memproses...';
+function getTransferSubmitLabel(pendingAction) {
   if (pendingAction === 'deactivate') return 'Alihkan & Nonaktifkan';
   if (pendingAction === 'delete') return 'Alihkan & Hapus';
   return 'Alihkan Tugas';
@@ -68,7 +67,7 @@ export default function ReviewerTransferModalBase({
               Batal
             </Button>
             <Button type="submit" loading={busy} disabled={busy} icon={<ArrowRightLeft className="size-4" />}>
-              {getTransferSubmitLabel(busy, transferTarget.pendingAction)}
+              {getTransferSubmitLabel(transferTarget.pendingAction)}
             </Button>
           </div>
         </form>

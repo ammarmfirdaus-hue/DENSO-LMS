@@ -59,6 +59,12 @@ function saveQuizAnswerUploadedFile(array $fileInfo, int $studentId, int $questi
     if (!move_uploaded_file((string) $fileInfo['tmp_name'], $destPath)) {
         throw new DlsQuizException('Gagal menyimpan file jawaban. Silakan coba kembali.');
     }
+    require_once APP_ROOT . '/includes/security/MalwareScanner.php';
+    $scan = DlsMalwareScanner::scanFile($destPath);
+    if (empty($scan['clean'])) {
+        @unlink($destPath);
+        throw new DlsQuizException('File ditolak oleh pemindai keamanan (' . (string) ($scan['virus'] ?? 'malware') . ').');
+    }
     $savedFilePaths[] = $destPath;
     if (function_exists('mime_content_type')) {
         $mimeType = (string) (@mime_content_type($destPath) ?: '');

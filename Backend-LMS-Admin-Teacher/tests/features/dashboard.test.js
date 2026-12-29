@@ -25,6 +25,7 @@ const mockStudentPool = {
 jest.mock('../../src/services/student-auth', () => ({
   getStudentManagementPool: jest.fn(() => mockStudentPool),
   isStudentSessionActive: jest.fn(async () => true),
+  listStudentActivityLogs: jest.fn(async () => []),
   closeStudentAuthPool: jest.fn(async () => {})
 }));
 

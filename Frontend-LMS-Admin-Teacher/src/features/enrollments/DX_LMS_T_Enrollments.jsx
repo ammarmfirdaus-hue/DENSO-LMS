@@ -61,7 +61,7 @@ export default function EnrollmentsPage() {
         void showAlert.error('Gagal Memuat Permintaan Course', loadError.message);
       }
     } finally {
-      if (seq === requestsSeqRef.current) setLoading(false);
+      setLoading(false);
     }
   }, [filter]);
 
@@ -80,7 +80,7 @@ export default function EnrollmentsPage() {
         void showAlert.error('Gagal Memuat Permintaan Course', loadError.message);
       })
       .finally(() => {
-        if (active && seq === requestsSeqRef.current) setLoading(false);
+        if (active) setLoading(false);
       });
     return () => { active = false; };
   }, [filter]);
@@ -248,7 +248,7 @@ export default function EnrollmentsPage() {
   }
 
   const pendingCount = requests.filter((request) => request.status === 'pending').length;
-  const page = usePagination(requests, 10);
+  const page = usePagination(requests, 25);
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-6">
@@ -352,6 +352,8 @@ export default function EnrollmentsPage() {
           </label>
         }
       >
+        {Boolean(requests.length) && <Pagination position="top" {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} pageSizes={[25, 50, 100, 200]} />}
+
         <DataTable
           columns={[
             { key: 'student', label: 'Student', align: 'center', className: 'w-[280px] min-w-[260px]' },
@@ -411,7 +413,7 @@ export default function EnrollmentsPage() {
           ))}
         </DataTable>
 
-        {Boolean(requests.length) && <Pagination {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} pageSizes={[10, 25, 50]} />}
+        {Boolean(requests.length) && <Pagination {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} pageSizes={[25, 50, 100, 200]} />}
       </Card>
 
       <EnrollmentDetailModal viewingRequest={viewingRequest} canDecide={canDecide} busy={busy} onClose={() => setViewingRequest(null)} onDecide={decide} />

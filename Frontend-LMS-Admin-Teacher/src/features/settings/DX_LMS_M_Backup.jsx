@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Archive, ArrowRight, CheckCircle2, Clock, Database, Download, Trash2 } from 'lucide-react';
 import { fetchApi } from '../../api/client';
@@ -7,6 +7,7 @@ import Card from '../../components/Card';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
 import showAlert from '../../utils/alert';
+import AutoBackupStatusCard from './AutoBackupStatusCard';
 
 const BACKUP_HISTORY_KEY = 'dls_lms_backup_history_v1';
 
@@ -70,6 +71,13 @@ export default function BackupPage() {
   const [mode, setMode] = useState('selected');
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState(() => readBackupHistory());
+  const [statusRefreshKey, setStatusRefreshKey] = useState(0);
+  const [statusLoading, setStatusLoading] = useState(false);
+
+  const handleRefreshAll = useCallback(() => {
+    setHistory(readBackupHistory());
+    setStatusRefreshKey((prev) => prev + 1);
+  }, []);
 
   function toggle(key) {
     setSelected((current) =>
@@ -157,7 +165,8 @@ export default function BackupPage() {
         eyebrow="Administrasi Data"
         title="Backup Data"
         description="Unduh salinan data LMS dalam format JSON secara aman sesuai kebutuhan Anda."
-        onRefresh={() => setHistory(readBackupHistory())}
+        onRefresh={handleRefreshAll}
+        refreshing={statusLoading}
         actions={
           <Link
             to="/settings/backup/restore"
@@ -367,6 +376,8 @@ export default function BackupPage() {
           </div>
         )}
       </Card>
+
+      <AutoBackupStatusCard refreshKey={statusRefreshKey} onLoadingChange={setStatusLoading} />
     </div>
   );
 }

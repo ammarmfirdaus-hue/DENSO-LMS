@@ -124,7 +124,10 @@ export default function CourseDirectorySidebar({
   onToggleCourseAttempts,
 }) {
   return (
-    <aside className="flex flex-col overflow-hidden rounded-xl border border-outline/70 bg-surface-low/35 dark:border-[#333333] dark:bg-[#1f1f1f]/60">
+    <aside
+      data-dls-spin-ignore="true"
+      className="flex flex-col overflow-hidden rounded-xl border border-outline/70 bg-surface-low/35 dark:border-[#333333] dark:bg-[#1f1f1f]/60"
+    >
       <div className="space-y-2.5 border-b border-outline/60 p-3 dark:border-[#2e2e2e]">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-xs font-bold uppercase tracking-wider text-on-surface">

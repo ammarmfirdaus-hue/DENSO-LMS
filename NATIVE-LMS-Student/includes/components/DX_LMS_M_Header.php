@@ -56,7 +56,7 @@ function dlsRenderComponentDxLmsMHeader(array $dlsVars = []): void
             <?php endif; ?>
 
             <a href="?route=/student/notifikasi"
-               class="se-icon-btn"
+               class="se-icon-btn se-icon-btn-red"
                aria-label="Notifikasi<?= $notif_count > 0 ? ', ' . $notif_count . ' belum dibaca' : '' ?>"
                title="Notifikasi">
                 <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
@@ -64,7 +64,7 @@ function dlsRenderComponentDxLmsMHeader(array $dlsVars = []): void
             </a>
 
             <a href="?route=/student/profil/pengaturan"
-               class="se-icon-btn"
+               class="se-icon-btn se-icon-btn-red"
                aria-label="Pengaturan"
                title="Pengaturan">
                 <span class="material-symbols-outlined" aria-hidden="true">settings</span>
@@ -72,7 +72,7 @@ function dlsRenderComponentDxLmsMHeader(array $dlsVars = []): void
 
             <button type="button"
                     id="headerThemeToggleBtn"
-                    class="se-icon-btn"
+                    class="se-icon-btn se-icon-btn-red"
                     data-dls-action-ignore="true"
                     onclick="if(window.DLS_Theme){var n=window.DLS_Theme.toggle();var ic=this.querySelector('span');if(ic)ic.textContent=n==='dark'?'light_mode':'dark_mode';}"
                     aria-label="Ganti Mode Tampilan"

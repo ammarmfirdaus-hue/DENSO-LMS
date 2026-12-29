@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation } from 'react-router-dom';
-import { getPageGuideInfo, startUserGuide } from '../utils/userGuide';
+
+let userGuidePromise = null;
+function loadUserGuide() {
+  userGuidePromise ||= import('../utils/userGuide');
+  return userGuidePromise;
+}
 
 function readSavedBubblePos() {
   try {
@@ -196,10 +201,12 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
 
   function toggleMenu() {
     if (!menuOpen) {
-      setGuideInfo(getPageGuideInfo(pathname, role));
       setAnchorRect(bubbleRef.current?.getBoundingClientRect() || null);
       setMenuState({ open: true, closing: false, pathname });
       setShowTooltip(false);
+      void loadUserGuide().then(({ getPageGuideInfo }) => {
+        setGuideInfo(getPageGuideInfo(pathname, role));
+      }).catch(() => {});
     } else {
       closeMenuWithSuck();
     }
@@ -308,12 +315,16 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
 
   function handleSelectSection(sectionIndex) {
     setMenuState({ open: false, closing: false, pathname });
-    startUserGuide(pathname, role, sectionIndex, false);
+    void loadUserGuide().then(({ startUserGuide }) => {
+      startUserGuide(pathname, role, sectionIndex, false);
+    }).catch(() => {});
   }
 
   function handleStartTour() {
     setMenuState({ open: false, closing: false, pathname });
-    startUserGuide(pathname, role, 0, true);
+    void loadUserGuide().then(({ startUserGuide }) => {
+      startUserGuide(pathname, role, 0, true);
+    }).catch(() => {});
   }
 
   return (

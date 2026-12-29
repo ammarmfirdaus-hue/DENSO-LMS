@@ -1,8 +1,11 @@
+import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { AlertTriangle, BookOpen, CheckCircle2, ClipboardList, Send, Users } from 'lucide-react';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
 import SearchInput from '../../../components/SearchInput';
+
+const RELEASE_LIST_BATCH = 60;
 
 function ReleaseCoursePickerSection({
   releaseSubmitAttempted,
@@ -14,6 +17,24 @@ function ReleaseCoursePickerSection({
   setReleaseCourseSearch,
   setReleaseSelectedCourses
 }) {
+  const [courseWindow, setCourseWindow] = useState({ search: releaseCourseSearch, limit: RELEASE_LIST_BATCH });
+  const visibleLimit = courseWindow.search === releaseCourseSearch ? courseWindow.limit : RELEASE_LIST_BATCH;
+  const selectedCourseSet = useMemo(() => new Set(validSelectedCourses), [validSelectedCourses]);
+  const visibleCourses = useMemo(
+    () => eligibleReleaseCourses.slice(0, visibleLimit),
+    [eligibleReleaseCourses, visibleLimit]
+  );
+  const remainingCourses = Math.max(0, eligibleReleaseCourses.length - visibleCourses.length);
+  const loadMoreCourses = () => setCourseWindow((prev) => ({
+    search: releaseCourseSearch,
+    limit: (prev.search === releaseCourseSearch ? prev.limit : RELEASE_LIST_BATCH) + RELEASE_LIST_BATCH
+  }));
+  const handleCoursesScroll = (event) => {
+    if (remainingCourses <= 0) return;
+    const el = event.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) loadMoreCourses();
+  };
+
   const emptyText = allEligibleReleaseCourses.length
     ? 'Tidak ada course siap publikasi yang cocok dengan pencarian.'
     : 'Belum ada course yang memiliki student mencapai progres 100% dan menyelesaikan seluruh evaluasi.';
@@ -58,45 +79,61 @@ function ReleaseCoursePickerSection({
         iconClassName="left-2.5 size-3.5 text-muted"
         className="h-9 w-full rounded-lg border border-outline bg-surface-lowest pl-8 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
       />
-      <div className="max-h-48 divide-y divide-outline/40 overflow-y-auto rounded-lg border border-outline/50 bg-surface-lowest dark:divide-[#2e2e2e] dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
-        {eligibleReleaseCourses.length ? (
-          eligibleReleaseCourses.map((c) => {
-            const checked = validSelectedCourses.includes(c.code);
-            return (
-              <label key={c.code} className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-surface-low/60 dark:hover:bg-[#242424]/50">
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) =>
-                      setReleaseSelectedCourses((prev) => (e.target.checked ? Array.from(new Set([...prev, c.code])) : prev.filter((x) => x !== c.code)))
-                    }
-                    className="size-4 rounded accent-primary"
-                  />
-                  <span className="min-w-0">
-                    <strong className="block truncate text-on-surface">{c.title}</strong>
-                    <span className="font-mono text-[11px] text-muted">{c.code}</span>
-                  </span>
-                </span>
-                <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
-                    {c.readyStudents} student siap (100% + semua test)
-                  </span>
-                  {c.invalidWeightQuizCount > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10.5px] font-bold text-red-700">Bobot soal ≠ 100</span>}
-                  {c.ungradedManualQuestions > 0 && (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10.5px] font-bold text-red-700">
-                      {c.ungradedManualQuestions} Essay/File belum dikoreksi
+      <div
+        data-dls-action-ignore-subtree="true"
+        onScroll={handleCoursesScroll}
+        className="max-h-48 divide-y divide-outline/40 overflow-y-auto rounded-lg border border-outline/50 bg-surface-lowest dark:divide-[#2e2e2e] dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
+      >
+        {visibleCourses.length ? (
+          <>
+            {visibleCourses.map((c) => {
+              const checked = selectedCourseSet.has(c.code);
+              return (
+                <label key={c.code} className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-surface-low/60 dark:hover:bg-[#242424]/50">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setReleaseSelectedCourses((prev) => (e.target.checked ? Array.from(new Set([...prev, c.code])) : prev.filter((x) => x !== c.code)))
+                      }
+                      className="size-4 rounded accent-primary"
+                    />
+                    <span className="min-w-0">
+                      <strong className="block truncate text-on-surface">{c.title}</strong>
+                      <span className="font-mono text-[11px] text-muted">{c.code}</span>
                     </span>
-                  )}
-                  {c.pendingStudents > 0 ? (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">{c.pendingStudents} menunggu</span>
-                  ) : (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-700 dark:bg-[#242424] dark:text-[#b8b8b8]">Sudah dipublikasi</span>
-                  )}
-                </span>
-              </label>
-            );
-          })
+                  </span>
+                  <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
+                      {c.readyStudents} student siap (100% + semua test)
+                    </span>
+                    {c.invalidWeightQuizCount > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10.5px] font-bold text-red-700">Bobot soal ≠ 100</span>}
+                    {c.ungradedManualQuestions > 0 && (
+                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10.5px] font-bold text-red-700">
+                        {c.ungradedManualQuestions} Essay/File belum dikoreksi
+                      </span>
+                    )}
+                    {c.pendingStudents > 0 ? (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">{c.pendingStudents} menunggu</span>
+                    ) : (
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-700 dark:bg-[#242424] dark:text-[#b8b8b8]">Sudah dipublikasi</span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
+            {remainingCourses > 0 && (
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                onClick={loadMoreCourses}
+                className="w-full py-2 text-center text-xs font-semibold text-primary hover:bg-primary/5 transition cursor-pointer"
+              >
+                Tampilkan {Math.min(RELEASE_LIST_BATCH, remainingCourses)} course lagi ({remainingCourses} tersisa)
+              </button>
+            )}
+          </>
         ) : (
           <p className="p-4 text-center text-xs text-muted">{emptyText}</p>
         )}
@@ -121,52 +158,75 @@ function ReleaseStudentsListBody({
   releaseCourseStudents,
   allReleaseCourseStudents,
   validSelectedNpks,
-  setReleaseSelectedNpks
+  setReleaseSelectedNpks,
+  visibleLimit = RELEASE_LIST_BATCH,
+  onLoadMore
 }) {
+  const selectedNpkSet = useMemo(() => new Set(validSelectedNpks), [validSelectedNpks]);
+  const visibleStudents = useMemo(
+    () => releaseCourseStudents.slice(0, visibleLimit),
+    [releaseCourseStudents, visibleLimit]
+  );
+  const remainingStudents = Math.max(0, releaseCourseStudents.length - visibleStudents.length);
+
   if (!activeReleaseCourseCodes.length) {
     return <p className="p-4 text-center text-xs text-muted">Pilih minimal 1 course pada langkah 1 untuk menampilkan daftar student siap publikasi.</p>;
   }
-  if (!releaseCourseStudents.length) {
+  if (!visibleStudents.length) {
     const msg = allReleaseCourseStudents.length
       ? 'Tidak ada student yang cocok dengan pencarian.'
       : 'Tidak ada student yang memenuhi syarat (progres 100% + semua test selesai) pada course pilihan.';
     return <p className="p-4 text-center text-xs text-muted">{msg}</p>;
   }
-  return releaseCourseStudents.map((s) => {
-    const checked = validSelectedNpks.includes(s.student_npk);
-    const deptSuffix = s.department ? ` · ${s.department}` : '';
-    return (
-      <label key={s.student_npk} className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-surface-low/60 dark:hover:bg-[#242424]/50">
-        <span className="flex min-w-0 items-center gap-2.5">
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={(e) =>
-              setReleaseSelectedNpks((prev) => (e.target.checked ? Array.from(new Set([...prev, s.student_npk])) : prev.filter((id) => id !== s.student_npk)))
-            }
-            className="size-4 rounded accent-primary"
-          />
-          <span className="min-w-0">
-            <strong className="block truncate text-on-surface">{s.student_name}</strong>
-            <span className="block truncate text-[11px] text-muted">
-              {s.student_npk}
-              {deptSuffix} · Progres 100% &amp; Semua Test Selesai
+  return (
+    <>
+      {visibleStudents.map((s) => {
+        const checked = selectedNpkSet.has(s.student_npk);
+        const deptSuffix = s.department ? ` · ${s.department}` : '';
+        return (
+          <label key={s.student_npk} className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-surface-low/60 dark:hover:bg-[#242424]/50">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={(e) =>
+                  setReleaseSelectedNpks((prev) => (e.target.checked ? Array.from(new Set([...prev, s.student_npk])) : prev.filter((id) => id !== s.student_npk)))
+                }
+                className="size-4 rounded accent-primary"
+              />
+              <span className="min-w-0">
+                <strong className="block truncate text-on-surface">{s.student_name}</strong>
+                <span className="block truncate text-[11px] text-muted">
+                  {s.student_npk}
+                  {deptSuffix} · Progres 100% &amp; Semua Test Selesai
+                </span>
+              </span>
             </span>
-          </span>
-        </span>
-        <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-          {s.ungraded_manual_count > 0 && (
-            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10.5px] font-bold text-red-700">{s.ungraded_manual_count} soal belum dikoreksi</span>
-          )}
-          {s.pending_release_attempts > 0 ? (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">{s.pending_release_attempts} menunggu publikasi</span>
-          ) : (
-            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800">Sudah dipublikasi ({s.total_attempts})</span>
-          )}
-        </span>
-      </label>
-    );
-  });
+            <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+              {s.ungraded_manual_count > 0 && (
+                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10.5px] font-bold text-red-700">{s.ungraded_manual_count} soal belum dikoreksi</span>
+              )}
+              {s.pending_release_attempts > 0 ? (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">{s.pending_release_attempts} menunggu publikasi</span>
+              ) : (
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800">Sudah dipublikasi ({s.total_attempts})</span>
+              )}
+            </span>
+          </label>
+        );
+      })}
+      {remainingStudents > 0 && onLoadMore && (
+        <button
+          type="button"
+          data-dls-action-ignore="true"
+          onClick={onLoadMore}
+          className="w-full py-2 text-center text-xs font-semibold text-primary hover:bg-primary/5 transition cursor-pointer"
+        >
+          Tampilkan {Math.min(RELEASE_LIST_BATCH, remainingStudents)} student lagi ({remainingStudents} tersisa)
+        </button>
+      )}
+    </>
+  );
 }
 
 ReleaseStudentsListBody.propTypes = {
@@ -174,7 +234,9 @@ ReleaseStudentsListBody.propTypes = {
   releaseCourseStudents: PropTypes.array.isRequired,
   allReleaseCourseStudents: PropTypes.array.isRequired,
   validSelectedNpks: PropTypes.array.isRequired,
-  setReleaseSelectedNpks: PropTypes.func.isRequired
+  setReleaseSelectedNpks: PropTypes.func.isRequired,
+  visibleLimit: PropTypes.number,
+  onLoadMore: PropTypes.func
 };
 
 function ValidationCheckRow({ ok, okLabel, failLabel }) {
@@ -268,6 +330,18 @@ export default function GradesReleaseModal({ state }) {
     releaseValidation,
     submitReleaseGrades
   } = state;
+
+  const [studentWindow, setStudentWindow] = useState({ search: releaseSearch, limit: RELEASE_LIST_BATCH });
+  const visibleStudentLimit = studentWindow.search === releaseSearch ? studentWindow.limit : RELEASE_LIST_BATCH;
+  const loadMoreStudents = () => setStudentWindow((prev) => ({
+    search: releaseSearch,
+    limit: (prev.search === releaseSearch ? prev.limit : RELEASE_LIST_BATCH) + RELEASE_LIST_BATCH
+  }));
+  const handleStudentsScroll = (event) => {
+    if (visibleStudentLimit >= releaseCourseStudents.length) return;
+    const el = event.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) loadMoreStudents();
+  };
 
   return (
     <Modal
@@ -402,13 +476,19 @@ export default function GradesReleaseModal({ state }) {
               iconClassName="left-2.5 size-3.5 text-muted"
               className="h-9 w-full rounded-lg border border-outline bg-surface-lowest pl-8 text-xs text-on-surface outline-none focus:border-primary disabled:opacity-50 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
             />
-            <div className="max-h-52 divide-y divide-outline/40 overflow-y-auto rounded-lg border border-outline/50 bg-surface-lowest dark:divide-[#2e2e2e] dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
+            <div
+              data-dls-action-ignore-subtree="true"
+              onScroll={handleStudentsScroll}
+              className="max-h-52 divide-y divide-outline/40 overflow-y-auto rounded-lg border border-outline/50 bg-surface-lowest dark:divide-[#2e2e2e] dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
+            >
               <ReleaseStudentsListBody
                 activeReleaseCourseCodes={activeReleaseCourseCodes}
                 releaseCourseStudents={releaseCourseStudents}
                 allReleaseCourseStudents={allReleaseCourseStudents}
                 validSelectedNpks={validSelectedNpks}
                 setReleaseSelectedNpks={setReleaseSelectedNpks}
+                visibleLimit={visibleStudentLimit}
+                onLoadMore={loadMoreStudents}
               />
             </div>
           </div>

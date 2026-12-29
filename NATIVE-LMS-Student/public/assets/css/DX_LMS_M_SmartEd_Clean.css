@@ -204,6 +204,9 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
     cursor: pointer; text-decoration: none; transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 .se-icon-btn:hover { border-color: var(--se-primary-border); background: var(--se-primary-soft); color: var(--se-primary); }
+.se-icon-btn-red { color: var(--se-primary-text); }
+.se-icon-btn-red:hover { color: var(--se-primary-dark); }
+.se-icon-btn-red .material-symbols-outlined { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20 !important; }
 .se-icon-btn .material-symbols-outlined { font-size: 19px; }
 .se-icon-btn.hidden { display: none; }
 @media (max-width: 1023px) { .se-topbar-hide-sm { display: none !important; } }

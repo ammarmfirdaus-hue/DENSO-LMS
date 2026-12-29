@@ -40,7 +40,7 @@ export function useCourseDetailDerived({
       });
   }, [detail, contentSearch]);
 
-  const sessionPage = usePagination(visibleSessions, 5);
+  const sessionPage = usePagination(visibleSessions, 25);
 
   const filteredParticipants = useMemo(() => {
     const q = participantSearch.trim().toLowerCase();
@@ -56,7 +56,7 @@ export function useCourseDetailDerived({
     });
   }, [participantsState.participants, participantStatusFilter, participantSearch]);
 
-  const participantsPage = usePagination(filteredParticipants, 10);
+  const participantsPage = usePagination(filteredParticipants, 25);
   const participantsSummary = participantsState.summary || {
     total: 0,
     in_progress: 0,

@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { ChevronDown, Eye, Image as ImageIcon, Search, Send, Trash2 } from 'lucide-react';
 import Button from '../../../components/Button';
@@ -5,6 +6,8 @@ import Modal from '../../../components/Modal';
 import StatusBadge from '../../../components/StatusBadge';
 import { FIELD_CLASS } from '../../../utils/form-classes';
 import { AUDIENCES } from './utils';
+
+const MEMBER_RENDER_BATCH = 60;
 
 function MembersRecipientPicker({
   memberSearch,
@@ -18,53 +21,95 @@ function MembersRecipientPicker({
   toggleMember,
   setViewingMemberDetail,
 }) {
+  const [renderWindow, setRenderWindow] = useState({ search: memberSearch, limit: MEMBER_RENDER_BATCH });
+  const visibleLimit = renderWindow.search === memberSearch ? renderWindow.limit : MEMBER_RENDER_BATCH;
+  const selectedNpkSet = useMemo(
+    () => new Set(selectedMembers.map((m) => String(m.npk))),
+    [selectedMembers]
+  );
+  const visibleMembers = useMemo(
+    () => filteredMembers.slice(0, visibleLimit),
+    [filteredMembers, visibleLimit]
+  );
+  const remainingCount = Math.max(0, filteredMembers.length - visibleMembers.length);
+
+  function loadMoreRows() {
+    setRenderWindow((prev) => ({
+      search: memberSearch,
+      limit: (prev.search === memberSearch ? prev.limit : MEMBER_RENDER_BATCH) + MEMBER_RENDER_BATCH
+    }));
+  }
+
+  function handleListScroll(event) {
+    if (remainingCount <= 0) return;
+    const el = event.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
+      loadMoreRows();
+    }
+  }
+
   let body;
   if (membersLoading) {
     body = <p className="p-4 text-center text-xs text-muted">Memuat daftar anggota...</p>;
-  } else if (filteredMembers.length) {
-    body = filteredMembers.map((member) => {
-      const isChecked = selectedMembers.some((m) => m.npk === member.npk);
-      return (
-        <div
-          key={member.npk}
-          className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs transition ${
-            isChecked ? 'bg-primary/10 text-primary dark:bg-red-950/30 dark:text-red-300' : 'hover:bg-surface-low text-on-surface'
-          }`}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <input
-              id={`notif-member-${member.npk}`}
-              type="checkbox"
-              checked={isChecked}
-              onChange={() => toggleMember(member)}
-              className="size-3.5 cursor-pointer accent-primary"
-            />
-            <label htmlFor={`notif-member-${member.npk}`} className="min-w-0 cursor-pointer">
-              <span className="font-semibold truncate block">{member.name}</span>
-              <span className="text-[11px] text-muted truncate block">NPK: {member.npk}</span>
-            </label>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="rounded bg-surface-low px-1.5 py-0.5 text-[10px] font-medium text-muted dark:bg-[#242424]">
-              {member.department || member.role}
-            </span>
-            <button
-              type="button"
-              title="Lihat detail anggota"
-              aria-label={`Lihat detail anggota ${member.name || member.npk}`}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setViewingMemberDetail(member);
-              }}
-              className="rounded p-1 text-muted hover:bg-surface-lowest hover:text-primary transition cursor-pointer"
+  } else if (visibleMembers.length) {
+    body = (
+      <>
+        {visibleMembers.map((member) => {
+          const isChecked = selectedNpkSet.has(String(member.npk));
+          return (
+            <div
+              key={member.npk}
+              className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs transition ${
+                isChecked ? 'bg-primary/10 text-primary dark:bg-red-950/30 dark:text-red-300' : 'hover:bg-surface-low text-on-surface'
+              }`}
             >
-              <Eye className="size-3.5" />
-            </button>
-          </div>
-        </div>
-      );
-    });
+              <div className="flex items-center gap-2 min-w-0">
+                <input
+                  id={`notif-member-${member.npk}`}
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => toggleMember(member)}
+                  className="size-3.5 cursor-pointer accent-primary"
+                />
+                <label htmlFor={`notif-member-${member.npk}`} className="min-w-0 cursor-pointer">
+                  <span className="font-semibold truncate block">{member.name}</span>
+                  <span className="text-[11px] text-muted truncate block">NPK: {member.npk}</span>
+                </label>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="rounded bg-surface-low px-1.5 py-0.5 text-[10px] font-medium text-muted dark:bg-[#242424]">
+                  {member.department || member.role}
+                </span>
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  title="Lihat detail anggota"
+                  aria-label={`Lihat detail anggota ${member.name || member.npk}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setViewingMemberDetail(member);
+                  }}
+                  className="rounded p-1 text-muted hover:bg-surface-lowest hover:text-primary transition cursor-pointer"
+                >
+                  <Eye className="size-3.5" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+        {remainingCount > 0 && (
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={loadMoreRows}
+            className="mt-1 w-full rounded-md border border-dashed border-outline/70 py-1.5 text-center text-[11px] font-semibold text-primary hover:bg-primary/5 transition cursor-pointer dark:border-[#3f3f3f]"
+          >
+            Tampilkan {Math.min(MEMBER_RENDER_BATCH, remainingCount)} lagi ({remainingCount} tersisa)
+          </button>
+        )}
+      </>
+    );
   } else {
     body = <p className="p-4 text-center text-xs text-muted">Tidak ada anggota yang cocok dengan pencarian.</p>;
   }
@@ -84,20 +129,27 @@ function MembersRecipientPicker({
           />
         </div>
         <div className="flex items-center gap-1.5 text-xs">
-          <button type="button" onClick={selectAllFilteredMembers} className="rounded px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10 transition cursor-pointer">
+          <button type="button" data-dls-action-ignore="true" onClick={selectAllFilteredMembers} className="rounded px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10 transition cursor-pointer">
             Pilih Semua
           </button>
-          <button type="button" onClick={deselectAllMembers} className="rounded px-2 py-1 text-xs font-semibold text-muted hover:text-on-surface transition cursor-pointer">
+          <button type="button" data-dls-action-ignore="true" onClick={deselectAllMembers} className="rounded px-2 py-1 text-xs font-semibold text-muted hover:text-on-surface transition cursor-pointer">
             Kosongkan
           </button>
         </div>
       </div>
 
-      <div className="text-[11px] text-muted">
-        {selectedMembers.length} anggota terpilih dari {membersList.length} total anggota
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+        <span>{selectedMembers.length} anggota terpilih dari {membersList.length} total anggota</span>
+        {filteredMembers.length > visibleMembers.length && (
+          <span>Menampilkan {visibleMembers.length} dari {filteredMembers.length} hasil</span>
+        )}
       </div>
 
-      <div className="max-h-48 overflow-y-auto space-y-1 rounded border border-outline/40 bg-surface-low/30 p-1.5 dark:border-[#2e2e2e]">
+      <div
+        data-dls-action-ignore-subtree="true"
+        onScroll={handleListScroll}
+        className="max-h-48 overflow-y-auto space-y-1 rounded border border-outline/40 bg-surface-low/30 p-1.5 dark:border-[#2e2e2e]"
+      >
         {body}
       </div>
     </div>
@@ -239,7 +291,7 @@ export default function NotificationComposeModal({
               loading={busy}
               icon={<Send className="size-4" />}
             >
-              {busy ? 'Mengirim...' : 'Kirim Notifikasi'}
+              Kirim Notifikasi
             </Button>
           </>
         }
@@ -369,7 +421,7 @@ export default function NotificationComposeModal({
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-on-surface truncate">{imageFile?.name || 'lampiran.webp'}</p>
                     <p className="text-[11px] text-muted mt-0.5">
-                      Ukuran: {imageFile ? `${(imageFile.size / 1024).toFixed(1)} KB` : '-'} · Format WebP
+                      Ukuran: {imageFile ? `${(imageFile.size / 1024).toFixed(1)} KB` : '-'} · WebP · Maks. 1920 px · Maks. 5 MB
                     </p>
                     <button type="button" onClick={removeImage} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700 transition cursor-pointer">
                       <Trash2 className="size-3" />
@@ -384,7 +436,7 @@ export default function NotificationComposeModal({
                 <span className="text-xs font-medium text-on-surface">
                   {imageCompressing ? 'Mengonversi gambar ke WebP...' : 'Klik untuk unggah gambar lampiran'}
                 </span>
-                <span className="text-[11px] text-muted mt-0.5">JPG, PNG, GIF, atau WebP</span>
+                <span className="text-[11px] text-muted mt-0.5">JPG, PNG, GIF, atau WebP · Maks. 1920 px · Maks. 5 MB</span>
                 <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleImageSelect} disabled={imageCompressing} className="hidden" />
               </label>
             )}

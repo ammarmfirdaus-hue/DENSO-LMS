@@ -45,6 +45,7 @@ export default function DX_LMS_T_Certificates({ session }) {
     awardType: 'certificate',
     title: '',
     certificateNo: '',
+    validityDays: '',
     description: ''
   }));
   const [isSendModalOpen, setIsSendModalOpen] = useState(false);
@@ -132,8 +133,8 @@ export default function DX_LMS_T_Certificates({ session }) {
     };
   }, [allEligible, items]);
 
-  const studentPage = usePagination(eligibleStudents, 10);
-  const certPage = usePagination(items, 10);
+  const studentPage = usePagination(eligibleStudents, 25);
+  const certPage = usePagination(items, 25);
 
   function openSendModal(student = null, course = null) {
     if (student) {
@@ -143,6 +144,7 @@ export default function DX_LMS_T_Certificates({ session }) {
         awardType: 'certificate',
         title: course ? `Sertifikat Kelulusan ${course.title}` : '',
         certificateNo: '',
+        validityDays: '',
         description: ''
       });
     }
@@ -173,6 +175,7 @@ export default function DX_LMS_T_Certificates({ session }) {
       formData.append('award_type', certDraft.awardType || 'certificate');
       formData.append('title', certDraft.title.trim());
       if (certDraft.certificateNo?.trim()) formData.append('certificate_no', certDraft.certificateNo.trim());
+      if (String(certDraft.validityDays || '').trim()) formData.append('validity_days', String(certDraft.validityDays).trim());
       if (certDraft.description?.trim()) formData.append('description', certDraft.description.trim());
       formData.append('file', file);
 
@@ -353,6 +356,12 @@ export default function DX_LMS_T_Certificates({ session }) {
         {/* Tab 1: Deduplicated Eligible Students Table */}
         {activeTab === 'students' ? (
           <>
+            <Pagination
+              position="top"
+              {...studentPage}
+              onPageChange={studentPage.setPage}
+              onPageSizeChange={studentPage.setPageSize}
+            />
             <DataTable
               columns={studentColumns}
               loading={loading}

@@ -37,7 +37,6 @@ function errorHtml(status, message) {
     body { background:#121212; color:#e5e7eb; }
     .card { background:#1a1a1a; border-color:#2e2e2e; }
     .badge { background:rgba(220,38,38,.12); border-color:rgba(220,38,38,.4); color:#f87171; }
-    .foot { color:#9ca3af; border-color:#2e2e2e; }
     p { color:#9ca3af; }
   }
   .card { width:100%; max-width:520px; background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:40px 32px; text-align:center; box-shadow:0 1px 2px rgba(0,0,0,.05); }
@@ -45,7 +44,6 @@ function errorHtml(status, message) {
   .badge { display:inline-block; border:1px solid #fecaca; background:#fef2f2; color:#dc2626; border-radius:999px; padding:6px 16px; font-family:ui-monospace,monospace; font-weight:700; letter-spacing:.15em; font-size:13px; margin-bottom:16px; }
   h1 { font-size:26px; margin:0 0 12px; letter-spacing:-.02em; }
   p { font-size:14px; line-height:1.6; color:#64748b; margin:0; }
-  .foot { margin-top:32px; border-top:1px solid #f1f5f9; padding-top:16px; font-size:12px; color:#94a3b8; }
 </style>
 </head>
 <body>
@@ -54,7 +52,6 @@ function errorHtml(status, message) {
     <div class="badge">ERROR ${code}</div>
     <h1>${escapeHtml(title)}</h1>
     <p>${escapeHtml(text)}</p>
-    <div class="foot">DENSO Learning Management System · Kode Status HTTP ${code}</div>
   </main>
 </body>
 </html>`;

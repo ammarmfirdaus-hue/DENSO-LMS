@@ -10,6 +10,7 @@ const { enrollStudentInAllScopeCourses } = require('../../services/course-enroll
 const { transferReviewerTasks } = require('../../services/review-transfer');
 const { preserveAndDeleteStudentAccount, snapshotEmployeeBeforeDelete } = require('../../services/account-delete');
 const { resetLearnerStatsCache } = require('../../services/learner-stats');
+const { revokeAllStaffSessions } = require('../../services/auth-sessions');
 const { uploadLimiter } = require('../../middleware/rate-limit');
 const { courseCoverUpload } = require('../../middleware/forum-upload');
 const { saveAccountAvatar, deleteAccountAvatar } = require('../../services/avatar');
@@ -214,6 +215,26 @@ async function resolveReviewerWorkOnDelete(tx, npkValue, req) {
   return null;
 }
 
+async function processEmployeePutUpdate(req, res, npkStr, targetNpk, isRenamingNpk, data) {
+  const current = await pool.request().input('npk', sql.VarChar(50), npkStr).query(`SELECT role,status,password_hash FROM dbo.employee_accounts WHERE employee_npk=@npk`);
+  const previous = current.recordset[0];
+  if (!previous && req.user.role === 'admin' && data.role === 'teacher') {
+    return await handleStudentPromotion(req, res, npkStr, data);
+  }
+  if (!previous) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
+  const guardErr = await checkEmployeeTransitionGuards(npkStr, previous, data);
+  if (guardErr) return res.status(guardErr.status).json({ error: { code: guardErr.code, message: guardErr.message } });
+
+  const hash = data.password ? await bcrypt.hash(data.password, 10) : null;
+  const user = await persistUpdatedEmployee(npkStr, targetNpk, isRenamingNpk, data, hash);
+  if (!user) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
+  if (hash || data.status !== 'active' || data.role !== previous.role || isRenamingNpk) {
+    await revokeAllStaffSessions(npkStr, 'admin_account_update');
+  }
+  const email = data.sendEmail ? await sendCredentialsEmail({ ...data, npk: targetNpk }) : { sent: false };
+  return res.json({ user, email, renamedNpk: isRenamingNpk ? { from: npkStr, to: targetNpk } : undefined });
+}
+
 // Registers user creation, editing, deletion, and avatar upload/delete endpoints.
 function registerUserMutationRoutes(router) {
   router.put('/:npk', requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
@@ -228,21 +249,7 @@ function registerUserMutationRoutes(router) {
     try {
       if (isRenamingNpk) await ensureNpkAvailableAcrossDbs(targetNpk, npk.data);
       if (data.role === 'student') return await handleStudentUpdate(req, res, npk.data, targetNpk, isRenamingNpk, data);
-
-      const current = await pool.request().input('npk', sql.VarChar(50), npk.data).query(`SELECT role,status,password_hash FROM dbo.employee_accounts WHERE employee_npk=@npk`);
-      const previous = current.recordset[0];
-      if (!previous && req.user.role === 'admin' && data.role === 'teacher') {
-        return await handleStudentPromotion(req, res, npk.data, data);
-      }
-      if (!previous) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
-      const guardErr = await checkEmployeeTransitionGuards(npk.data, previous, data);
-      if (guardErr) return res.status(guardErr.status).json({ error: { code: guardErr.code, message: guardErr.message } });
-
-      const hash = data.password ? await bcrypt.hash(data.password, 10) : null;
-      const user = await persistUpdatedEmployee(npk.data, targetNpk, isRenamingNpk, data, hash);
-      if (!user) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
-      const email = data.sendEmail ? await sendCredentialsEmail({ ...data, npk: targetNpk }) : { sent: false };
-      res.json({ user, email, renamedNpk: isRenamingNpk ? { from: npk.data, to: targetNpk } : undefined });
+      return await processEmployeePutUpdate(req, res, npk.data, targetNpk, isRenamingNpk, data);
     } catch (error) {
       if (error.number === 2627 || error.number === 2601 || error.code === 'ER_DUP_ENTRY') error.status = 409;
       next(error);
@@ -274,6 +281,7 @@ function registerUserMutationRoutes(router) {
           }).catch(() => {});
         }
         await deleteAccountAvatar({ npk: npk.data, isStudent: false }).catch(() => {});
+        await revokeAllStaffSessions(npk.data, 'account_deleted');
         resetLearnerStatsCache();
         res.json({ deleted: true, deactivated: false });
       } catch (error) { await tx.rollback().catch(() => {}); throw error; }

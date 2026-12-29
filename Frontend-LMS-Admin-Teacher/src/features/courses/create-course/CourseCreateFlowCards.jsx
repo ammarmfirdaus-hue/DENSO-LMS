@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import PropTypes from 'prop-types';
 import { CheckCircle2, FileEdit, ImagePlus, Layers, RefreshCw, Send, Users, X } from 'lucide-react';
 import Button from '../../../components/Button';
@@ -84,7 +85,115 @@ CourseCreateStepper.propTypes = {
   effectivePublishMode: PropTypes.string.isRequired,
 };
 
-// Card 1: Course metadata, teacher assignment, target student enrollment, and cover image dropzone.
+function formatCoverFileSize(bytes) {
+  const num = Number(bytes || 0);
+  if (num <= 0) return '';
+  if (num < 1024 * 1024) return `${Math.max(1, Math.round(num / 1024))} KB`;
+  return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+// Elevated 16:9 cover upload banner supporting click-to-browse and drag-and-drop.
+function CourseCoverUploader({ coverFile, coverPreview, coverInputRef, onSelectCover, onClearCover }) {
+  const inputId = useId();
+  const handleDrop = (event) => {
+    event.preventDefault();
+    const droppedFile = event.dataTransfer?.files?.[0];
+    if (!droppedFile || !onSelectCover) return;
+    onSelectCover({ target: { files: [droppedFile], value: '' } });
+  };
+  const sizeLabel = formatCoverFileSize(coverFile?.size);
+
+  return (
+    <div
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={handleDrop}
+      className="rounded-xl border border-outline/60 bg-surface-low/50 p-4 transition hover:border-primary/40 sm:p-5 dark:border-[#2e2e2e] dark:bg-[#141414]/60"
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+        <label
+          htmlFor={inputId}
+          className={`group relative block aspect-video w-full shrink-0 cursor-pointer overflow-hidden rounded-xl border transition sm:w-60 lg:w-64 ${
+            coverPreview
+              ? 'border-outline/70 bg-black/5 dark:border-[#3f3f3f]'
+              : 'border-dashed border-outline bg-surface-lowest hover:border-primary/60 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
+          }`}
+        >
+          {coverPreview ? (
+            <>
+              <img src={coverPreview} alt="Pratinjau sampul course" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+            </>
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center">
+              <span className="grid size-10 place-items-center rounded-xl bg-red-50 text-primary transition group-hover:scale-105 dark:bg-red-950/50 dark:text-red-400">
+                <ImagePlus className="size-5" aria-hidden="true" />
+              </span>
+              <span className="text-xs font-semibold text-on-surface">Klik atau tarik gambar</span>
+              <span className="text-[11px] text-muted">Rasio 16:9</span>
+            </div>
+          )}
+        </label>
+
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-bold text-on-surface">Foto Sampul Course</p>
+              <span className="rounded-full border border-outline/60 bg-surface-lowest px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
+                Opsional
+              </span>
+              {coverFile && (
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  Siap Diunggah
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Rasio 16:9 (maks. 1920 px) · Format JPG, PNG, GIF, atau WebP · Maks. 5 MB. Disarankan 1280×720 px agar tampil proporsional di katalog Student.
+            </p>
+          </div>
+
+          {coverFile && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+              <span className="truncate font-semibold text-on-surface">{coverFile.name}</span>
+              {sizeLabel && <span className="font-mono text-[11px] text-muted">({sizeLabel})</span>}
+            </div>
+          )}
+
+          <input
+            id={inputId}
+            ref={coverInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            onChange={onSelectCover}
+            className="sr-only"
+          />
+          {coverPreview && (
+            <div className="pt-0.5">
+              <button
+                type="button"
+                onClick={onClearCover}
+                aria-label="Hapus foto sampul"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700 transition hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+                <span>Hapus</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+CourseCoverUploader.propTypes = {
+  coverFile: PropTypes.object,
+  coverPreview: PropTypes.string,
+  coverInputRef: PropTypes.object,
+  onSelectCover: PropTypes.func,
+  onClearCover: PropTypes.func,
+};
+
+// Card 1: Cover image dropzone, course metadata, teacher assignment, and target student enrollment.
 export function CourseInfoCard({
   courseCode,
   title,
@@ -112,7 +221,15 @@ export function CourseInfoCard({
   return (
     <Card title="Informasi & Target Enrollment Course" subtitle={<>Field bertanda <span className="text-red-600">*</span> wajib diisi untuk mengidentifikasi course dan menentukan peserta.</>}>
       <div className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-2">
+        <CourseCoverUploader
+          coverFile={coverFile}
+          coverPreview={coverPreview}
+          coverInputRef={coverInputRef}
+          onSelectCover={onSelectCover}
+          onClearCover={onClearCover}
+        />
+
+        <div className="grid gap-4 border-t border-outline/50 pt-5 md:grid-cols-2 dark:border-[#2e2e2e]">
           <label className="block text-xs font-semibold text-on-surface-variant">
             Kode Course <span className="text-red-600">*</span>
             <div className="mt-1 flex items-center gap-2">
@@ -130,9 +247,10 @@ export function CourseInfoCard({
                 size="md"
                 variant="outline"
                 data-dls-action-ignore="true"
+                loading={generatingCode}
                 disabled={generatingCode}
                 onClick={onGenerateCode}
-                icon={<RefreshCw className={`size-3.5 ${generatingCode ? 'animate-spin' : ''}`} />}
+                icon={<RefreshCw className="size-3.5" />}
                 title="Generate kode course berurutan berikutnya"
                 className="h-10 shrink-0"
               >
@@ -225,35 +343,6 @@ export function CourseInfoCard({
             bulkText={targetStudentBulkText}
             onBulkTextChange={(nextText) => setDraft({ targetStudentBulkText: nextText })}
           />
-        </div>
-
-        <div className="border-t border-outline/50 pt-5 dark:border-[#2e2e2e]">
-          <p className="text-xs font-semibold text-on-surface-variant">
-            Foto Sampul Course{' '}
-            <span className="font-normal text-muted">(Opsional · JPG/PNG/GIF/WebP, maks. 5 MB)</span>
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-outline/80 bg-surface-low/40 p-3.5 dark:border-[#3f3f3f] dark:bg-[#141414]/40">
-            <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface-lowest px-3.5 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]">
-              <ImagePlus className="size-4 text-primary dark:text-red-400" />
-              <span>{coverFile ? coverFile.name : 'Pilih Foto Sampul'}</span>
-              <input ref={coverInputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={onSelectCover} className="sr-only" />
-            </label>
-            {coverPreview ? (
-              <div className="flex items-center gap-2 rounded-lg border border-outline/60 bg-surface-lowest p-1.5 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
-                <img src={coverPreview} alt="Pratinjau sampul course" className="h-12 w-20 rounded object-cover" />
-                <button
-                  type="button"
-                  onClick={onClearCover}
-                  aria-label="Hapus foto sampul"
-                  className="grid size-7 cursor-pointer place-items-center rounded text-muted hover:bg-red-500/10 hover:text-red-500"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            ) : (
-              <span className="text-xs text-muted">Disarankan rasio 16:9 agar tampil proporsional di katalog Student.</span>
-            )}
-          </div>
         </div>
       </div>
     </Card>

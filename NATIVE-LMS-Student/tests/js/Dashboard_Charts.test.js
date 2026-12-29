@@ -27,58 +27,6 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-// Verifies WebAuthn registration and login assertion verification plus sensor failure rejection handling.
-test('dls-webauthn registers and verifies assertions and reports sensor', async () => {
-  const win = mountDom('<div></div>');
-  Object.defineProperty(globalThis, 'navigator', {
-    value: {
-      credentials: {
-        create: jest.fn(async () => ({
-          response: {
-            clientDataJSON: new Uint8Array([1, 2, 3]).buffer,
-            attestationObject: new Uint8Array([4, 5, 6]).buffer,
-            getTransports: () => ['internal']
-          }
-        })),
-        get: jest.fn(async () => ({
-          rawId: new Uint8Array([7, 8]).buffer,
-          response: {
-            authenticatorData: new Uint8Array([9]).buffer,
-            clientDataJSON: new Uint8Array([10]).buffer,
-            signature: new Uint8Array([11]).buffer
-          }
-        }))
-      }
-    },
-    configurable: true,
-    writable: true
-  });
-  win.PublicKeyCredential = function PublicKeyCredential() {};
-
-  globalThis.fetch = jest.fn(async (url) => {
-    if (String(url).includes('register-options')) {
-      return { ok: true, status: 200, json: async () => ({ publicKey: { challenge: 'AQID', user: { id: 'AQID' }, excludeCredentials: [{ type: 'public-key', id: 'BAUG' }] } }) };
-    }
-    if (String(url).includes('assert-options')) {
-      return { ok: true, status: 200, json: async () => ({ publicKey: { challenge: 'AQID', allowCredentials: [{ type: 'public-key', id: 'BAUG', transports: ['internal'] }] } }) };
-    }
-    return { ok: true, status: 200, json: async () => ({ verified: true }) };
-  });
-
-  jest.resetModules();
-  require('../../public/assets/js/dls-webauthn.js');
-
-  assert.equal(win.DLSWebAuthn.isSupported(), true);
-  const regRes = await win.DLSWebAuthn.registerFingerprint('Touch ID', 'csrf-1');
-  assert.equal(regRes.verified, true);
-  const verifyRes = await win.DLSWebAuthn.verifyFingerprintLogin('csrf-1');
-  assert.equal(verifyRes.verified, true);
-
-  // Sensor cancellation triggers lockout report
-  globalThis.navigator.credentials.get.mockRejectedValueOnce(new Error('NotAllowedError'));
-  await assert.rejects(() => win.DLSWebAuthn.verifyFingerprintLogin('csrf-1'));
-});
-
 // Verifies IntersectionObserver image loading state and dashboard Chart.js re-rendering on sort and theme changes.
 test('DX_LMS_M_Lazy_Images and DX_LMS_T_Dashboard_Charts handle', () => {
   const win = mountDom(`

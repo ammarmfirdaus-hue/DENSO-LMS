@@ -4,54 +4,33 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once APP_ROOT . '/includes/WebAuthn.php';
 require_once APP_ROOT . '/includes/EmailOtp2FA.php';
 
 final class TwoFactorComponentsFeatureTest extends TestCase
 {
-    // Verifies dlsWebAuthn validates base64url, challenges, origins, clientData, and progr.
-    public function testDlswebauthnValidatesBase64urlChallengesOriginsClientdata(): void
+    // Verifies progressive 2FA lockout calculations and failure counter resets.
+    public function testTwoFactorProgressiveLockout(): void
     {
-
-        $enc = DlsWebAuthn::base64UrlEncode('hello-denso');
-        $this->assertSame('hello-denso', DlsWebAuthn::base64UrlDecode($enc));
-        $this->assertNull(DlsWebAuthn::base64UrlDecode('invalid!@#'));
-
-        $challenge = DlsWebAuthn::generateChallenge();
-        $this->assertTrue(strlen($challenge) >= 32);
-        $_SERVER['HTTP_HOST'] = '127.0.0.1:8082';
-        $this->assertSame('127.0.0.1', DlsWebAuthn::rpId());
-        $origins = DlsWebAuthn::allowedOrigins();
-        $this->assertTrue(in_array('http://127.0.0.1:8082', $origins, true));
-
-        $cdJson = json_encode([
-            'type' => 'webauthn.get',
-            'challenge' => $challenge,
-            'origin' => 'http://127.0.0.1:8082',
-        ], JSON_THROW_ON_ERROR);
-        $parsed = DlsWebAuthn::verifyClientData($cdJson, 'webauthn.get', $challenge);
-        $this->assertSame($challenge, $parsed['challenge']);
-
-        $this->assertSame(5, DlsWebAuthn::calculateLockoutMinutes(1));
-        $this->assertSame(10, DlsWebAuthn::calculateLockoutMinutes(2));
-        $this->assertSame(1440, DlsWebAuthn::calculateLockoutMinutes(10));
+        $this->assertSame(5, DlsEmailOtp2FA::calculateLockoutMinutes(1));
+        $this->assertSame(10, DlsEmailOtp2FA::calculateLockoutMinutes(2));
+        $this->assertSame(1440, DlsEmailOtp2FA::calculateLockoutMinutes(10));
 
         $pdo = db();
-        $f1 = DlsWebAuthn::recordFailure($pdo, 1);
+        $f1 = DlsEmailOtp2FA::recordFailure($pdo, 1);
         $this->assertSame(false, $f1['locked']);
-        $f2 = DlsWebAuthn::recordFailure($pdo, 1);
+        $f2 = DlsEmailOtp2FA::recordFailure($pdo, 1);
         $this->assertSame(false, $f2['locked']);
-        $f3 = DlsWebAuthn::recordFailure($pdo, 1);
+        $f3 = DlsEmailOtp2FA::recordFailure($pdo, 1);
         $this->assertSame(true, $f3['locked']);
         $this->assertSame(5, (int) $f3['lockout_minutes']);
 
-        $stateLocked = DlsWebAuthn::getLockoutState([
+        $stateLocked = DlsEmailOtp2FA::getLockoutState([
             'two_factor_locked_until' => gmdate('Y-m-d H:i:s', time() + 180),
             'two_factor_lockout_level' => 1,
             'two_factor_failed_attempts' => 0,
         ]);
         $this->assertTrue($stateLocked['locked'] && $stateLocked['remaining_seconds'] > 0);
-        DlsWebAuthn::resetLockout($pdo, 1);
+        DlsEmailOtp2FA::resetLockout($pdo, 1);
     }
 
     // Verifies dlsEmailOtp2FA masks emails, hashes codes securely, and verifies/consumes v.
@@ -97,6 +76,19 @@ final class TwoFactorComponentsFeatureTest extends TestCase
         dlsRenderComponent('DX_LMS_M_Student_Footer', compact('base_path'));
         $htmlOut = (string) ob_get_clean();
         $this->assertTrue(str_contains($htmlOut, 'ERROR 403') && str_contains($htmlOut, 'LOTO'));
+
+        ob_start();
+        dlsRenderViewFile(APP_ROOT . '/Views/Auth/DX_LMS_M_Auth_2FA_Verify.php', 'DX_LMS_M_Auth_2FA_Verify', [
+            'csrf_token' => 'csrf-2fa-view',
+            'student_name' => 'Dina',
+            'student_npk' => '400001',
+            'masked_email' => 'di**@denso.co.id',
+            'resend_cooldown' => 0,
+            'otp_error' => '',
+            'lockout' => ['locked' => false, 'remaining_seconds' => 0, 'lockout_level' => 0, 'failed_attempts' => 0, 'max_attempts' => 3],
+        ]);
+        $verifyHtml = (string) ob_get_clean();
+        $this->assertTrue(str_contains($verifyHtml, 'Verifikasi OTP Email') && !str_contains($verifyHtml, 'Sidik Jari'));
     }
 
 }

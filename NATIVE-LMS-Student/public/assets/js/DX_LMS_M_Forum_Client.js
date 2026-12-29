@@ -180,10 +180,8 @@
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const submit = form.querySelector('button[type="submit"]');
-      submit.disabled = true;
-      const labelSpan = submit.querySelector('span:last-child');
-      const prevLabel = labelSpan?.textContent || 'Publikasikan Diskusi';
-      if (labelSpan) labelSpan.textContent = 'Mengirim...';
+      if (window.dlsButtonLoading?.start) window.dlsButtonLoading.start(submit, { minMs: 320 });
+      else submit.disabled = true;
       try {
         await request(
           `/forum/courses/${encodeURIComponent(courseCode)}/sessions/${encodeURIComponent(sessionCode)}/threads`,
@@ -195,8 +193,8 @@
       } catch (error) {
         showMessage(error.message);
       } finally {
-        submit.disabled = false;
-        if (labelSpan) labelSpan.textContent = prevLabel;
+        if (window.dlsButtonLoading?.stop) window.dlsButtonLoading.stop(submit);
+        else submit.disabled = false;
       }
     });
   }

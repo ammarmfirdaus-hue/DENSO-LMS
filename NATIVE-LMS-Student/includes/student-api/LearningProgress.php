@@ -289,6 +289,12 @@ function apiInstantEnrollOptionalCourse(string $courseCode, int $studentId): arr
     if (!$isOptionalAll) {
         throw new DlsValidationException('Anda tidak terdaftar pada course wajib atau terbatas ini.');
     }
+    if (function_exists('studentIncompletePrerequisiteCourseIds')) {
+        $missingPrereqs = studentIncompletePrerequisiteCourseIds($connection, (int) $course['course_id'], $studentId);
+        if ($missingPrereqs !== []) {
+            throw new DlsValidationException('Selesaikan course prasyarat terlebih dahulu sebelum mendaftar course ini.');
+        }
+    }
     $connection->prepare("INSERT INTO course_enrollments (course_id, student_id, enrollment_status, progress, created_at, updated_at)
       VALUES (:course_id, :student_id, 'active', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP())
       ON DUPLICATE KEY UPDATE enrollment_status = IF(enrollment_status = 'completed', 'completed', 'active'), updated_at = UTC_TIMESTAMP()")

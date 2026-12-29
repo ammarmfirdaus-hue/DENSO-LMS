@@ -163,33 +163,50 @@ export const authToken = {
   }
 };
 
-// Shared REST API client with HttpOnly SSO cookie, Bearer auth, and error handling.
-export async function api(path, options = {}) {
-  const { token: requestToken, ...fetchOptions } = options;
-  const headers = new Headers(options.headers || {});
-  headers.set('Accept', 'application/json');
-  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
-  const activeToken = requestToken === null ? null : (requestToken || token);
-  if (activeToken) headers.set('Authorization', `Bearer ${activeToken}`);
-  const response = await fetchApi(path, { ...fetchOptions, headers, credentials: 'include' });
-  if (response.status === 204) return {};
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const isAuthEndpoint = path.startsWith('/auth/login') || path.startsWith('/auth/logout') || path.startsWith('/auth/me');
-    if (response.status === 401 && requestToken === undefined) {
-      authToken.clear();
-      if (!isAuthEndpoint && typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('dls_session_expired', {
-          detail: {
-            status: 401,
-            path,
-            message: body?.error?.message || 'Sesi Anda telah berakhir atau tidak valid.'
-          }
-        }));
-      }
+let refreshInFlight = null;
+
+async function tryRefreshSession() {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      return res.ok;
+    } catch {
+      return false;
+    } finally {
+      refreshInFlight = null;
     }
-    throw new Error(body?.error?.message || `Layanan LMS bermasalah (HTTP ${response.status}). Coba kembali.`);
+  })();
+  return refreshInFlight;
+}
+
+function isAuthEndpointPath(path) {
+  return path.startsWith('/auth/login')
+    || path.startsWith('/auth/logout')
+    || path.startsWith('/auth/refresh')
+    || path.startsWith('/auth/2fa/');
+}
+
+function handleApiUnauthorized(path, requestToken, body) {
+  if (requestToken !== undefined) return;
+  authToken.clear();
+  if (!isAuthEndpointPath(path) && path !== '/auth/me' && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('dls_session_expired', {
+      detail: {
+        status: 401,
+        path,
+        message: body?.error?.message || 'Sesi Anda telah berakhir atau tidak valid.'
+      }
+    }));
   }
+}
+
+function emitJobCreatedIfPresent(body) {
   const createdJobId = Number(body?.jobId || body?.job_id || body?.job?.job_id || 0);
   if (createdJobId > 0 && typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('dls_job_created', {
@@ -201,5 +218,47 @@ export async function api(path, options = {}) {
       }
     }));
   }
+}
+
+const inFlightGetRequests = new Map();
+
+async function executeApiRequest(path, options) {
+  const { token: requestToken, _isRefreshRetry, ...fetchOptions } = options;
+  delete fetchOptions.dedupe;
+  const headers = new Headers(options.headers || {});
+  headers.set('Accept', 'application/json');
+  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+  const activeToken = requestToken === null ? null : (requestToken || token);
+  if (activeToken) headers.set('Authorization', `Bearer ${activeToken}`);
+  const response = await fetchApi(path, { ...fetchOptions, headers, credentials: 'include' });
+  if (response.status === 204) return {};
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const canRetryRefresh = response.status === 401 && requestToken === undefined && !isAuthEndpointPath(path) && !_isRefreshRetry;
+    if (canRetryRefresh && (await tryRefreshSession())) {
+      return executeApiRequest(path, { ...options, _isRefreshRetry: true });
+    }
+    if (response.status === 401) handleApiUnauthorized(path, requestToken, body);
+    throw new Error(body?.error?.message || `Layanan LMS bermasalah (HTTP ${response.status}). Coba kembali.`);
+  }
+  emitJobCreatedIfPresent(body);
   return body;
+}
+
+// Shared REST API client with HttpOnly SSO cookie, in-flight GET deduplication, transparent refresh retry, and error handling.
+export async function api(path, options = {}) {
+  const method = String(options.method || 'GET').toUpperCase();
+  const canDedupe = method === 'GET' && options.dedupe !== false && !options.signal && !options._isRefreshRetry && !path.startsWith('/jobs');
+  if (!canDedupe) return executeApiRequest(path, options);
+
+  const authKey = options.token === null ? 'anon' : (options.token || token || 'cookie');
+  const key = `${activeApiBase}|${authKey}|${path}`;
+  const existing = inFlightGetRequests.get(key);
+  if (existing) return existing;
+
+  const pending = executeApiRequest(path, options).finally(() => {
+    inFlightGetRequests.delete(key);
+  });
+  inFlightGetRequests.set(key, pending);
+  return pending;
 }

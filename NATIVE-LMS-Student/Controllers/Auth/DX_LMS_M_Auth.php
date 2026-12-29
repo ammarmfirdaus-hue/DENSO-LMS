@@ -80,7 +80,7 @@ class DxLmsMAuth extends DxLmsMController
         return [$responseBody, $response, $upstreamStatus, $ssoToken];
     }
 
-    // Evaluates active 2FA requirements (email_otp or webauthn) and dispatches initial email OTP if due.
+    // Evaluates active 2FA requirements (email_otp) and dispatches initial email OTP if due.
     private function resolveActiveTwoFactorChallenge(PDO $pdo, int $studentId): array
     {
         $twoFaMethod = 'none';
@@ -88,8 +88,7 @@ class DxLmsMAuth extends DxLmsMController
         try {
             $tfStmt = $pdo->prepare(
                 'SELECT sa.student_id, sa.npk, sa.fullname, sa.email, sa.two_factor_enabled, sa.two_factor_method,
-                        sa.two_factor_failed_attempts, sa.two_factor_lockout_level, sa.two_factor_locked_until,
-                        (SELECT COUNT(*) FROM student_webauthn_credentials c WHERE c.student_id = sa.student_id) AS cred_count
+                        sa.two_factor_failed_attempts, sa.two_factor_lockout_level, sa.two_factor_locked_until
                  FROM student_accounts sa WHERE sa.student_id = :id LIMIT 1'
             );
             $tfStmt->execute(['id' => $studentId]);
@@ -99,8 +98,6 @@ class DxLmsMAuth extends DxLmsMController
                 if ($configured === 'email_otp' && filter_var((string) ($tfRow['email'] ?? ''), FILTER_VALIDATE_EMAIL)) {
                     $twoFaMethod = 'email_otp';
                     $otpError = $this->dispatchInitialLoginOtp($pdo, $tfRow);
-                } elseif ($configured === 'webauthn' && (int) ($tfRow['cred_count'] ?? 0) > 0) {
-                    $twoFaMethod = 'webauthn';
                 }
             }
         } catch (Throwable) {
@@ -112,8 +109,7 @@ class DxLmsMAuth extends DxLmsMController
     private function dispatchInitialLoginOtp(PDO $pdo, array $tfRow): string
     {
         require_once __DIR__ . '/../../includes/EmailOtp2FA.php';
-        require_once __DIR__ . '/../../includes/WebAuthn.php';
-        $lock = DlsWebAuthn::getLockoutState($tfRow);
+        $lock = DlsEmailOtp2FA::getLockoutState($tfRow);
         if ($lock['locked'] || DlsEmailOtp2FA::resendRemainingSeconds($pdo, (int) $tfRow['student_id'], 'login') !== 0) {
             return '';
         }
@@ -198,7 +194,7 @@ class DxLmsMAuth extends DxLmsMController
             setcookie(session_name(), session_id(), [
                 'expires' => time() + (30 * 86400),
                 'path' => '/',
-                'secure' => APP_ENV === 'production',
+                'secure' => isHttpsStudentRequest(),
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);
@@ -233,6 +229,25 @@ class DxLmsMAuth extends DxLmsMController
         return [$responseBody, $upstreamStatus, $ssoToken];
     }
 
+    // Resolves the origin header and frontend return URL for Teacher Study Mode cross-portal exchange.
+    private function resolveTeacherModeOriginAndReturn(): array
+    {
+        $hostHeader = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        [$rawHost, $rawPort] = array_pad(explode(':', $hostHeader, 2), 2, '');
+        $reqHost = strtolower(trim($rawHost));
+        if (in_array($reqHost, ['127.0.0.1', 'localhost'], true)) {
+            $scheme = isHttpsStudentRequest() ? 'https' : 'http';
+            $reqPort = $rawPort !== '' ? $rawPort : '8082';
+            return [$scheme . '://' . $reqHost . ':' . $reqPort, $scheme . '://' . $reqHost . ':5173'];
+        }
+        $appParts = parse_url(APP_URL);
+        $portSuffix = isset($appParts['port']) ? ':' . $appParts['port'] : '';
+        $origin = isset($appParts['scheme'], $appParts['host'])
+            ? $appParts['scheme'] . '://' . $appParts['host'] . $portSuffix
+            : '';
+        return [$origin, SSO_FRONTEND_URL];
+    }
+
     // Exchanges a teacher-preview student cookie back for a teacher SSO cookie and redirects to the Teacher portal.
     public function teacherMode(): void
     {
@@ -250,11 +265,7 @@ class DxLmsMAuth extends DxLmsMController
             exit('Sesi belajar Teacher sudah berakhir. Masuk kembali melalui portal Teacher.');
         }
 
-        $appParts = parse_url(APP_URL);
-        $portSuffix = isset($appParts['port']) ? ':' . $appParts['port'] : '';
-        $origin = isset($appParts['scheme'], $appParts['host'])
-            ? $appParts['scheme'] . '://' . $appParts['host'] . $portSuffix
-            : '';
+        [$origin, $returnFrontendUrl] = $this->resolveTeacherModeOriginAndReturn();
         if ($origin === '') {
             http_response_code(500);
             exit('Konfigurasi portal Student belum lengkap.');
@@ -273,12 +284,13 @@ class DxLmsMAuth extends DxLmsMController
         $staffCookieOptions = [
             'expires' => time() + 28800,
             'path' => '/',
-            'secure' => APP_ENV === 'production',
+            'secure' => isHttpsStudentRequest(),
             'httponly' => true,
             'samesite' => 'Lax'
         ];
-        if (SSO_COOKIE_DOMAIN !== '') {
-            $staffCookieOptions['domain'] = SSO_COOKIE_DOMAIN;
+        $cookieDomain = resolveStudentCookieDomain();
+        if ($cookieDomain !== '') {
+            $staffCookieOptions['domain'] = $cookieDomain;
         }
         setcookie(SSO_COOKIE_NAME, $ssoToken, $staffCookieOptions);
         $_SESSION = [];
@@ -287,7 +299,9 @@ class DxLmsMAuth extends DxLmsMController
             setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
         }
         session_destroy();
-        redirectTo(SSO_FRONTEND_URL, 303);
+        $jsonResp = json_decode($responseBody, true);
+        $targetUrl = (is_array($jsonResp) && !empty($jsonResp['redirectUrl'])) ? (string) $jsonResp['redirectUrl'] : $returnFrontendUrl;
+        redirectTo($targetUrl, 303);
     }
 
     // Shows a confirmation form on GET and clears the student session + cookie on verified POST.
@@ -319,5 +333,42 @@ class DxLmsMAuth extends DxLmsMController
         // Always revoke the student-scoped SSO cookie (even when Admin/Teacher shares 127.0.0.1).
         destroyStudentSessionAndCookies();
         redirectTo(APP_BASE_PATH . '/?route=/login&logged_out=1', 303);
+    }
+
+    // Renders public QR certificate verification page by calling the Backend public verification endpoint.
+    public function verifyCertificate(): void
+    {
+        $code = trim((string) ($_GET['code'] ?? ''));
+        $lookup = $code !== '' ? $this->fetchCertificateVerifyResult($code) : ['result' => null, 'error' => ''];
+        $this->view('DX_LMS_M_Verify_Certificate', [
+            'code' => $code,
+            'result' => $lookup['result'],
+            'error' => $lookup['error'],
+        ]);
+    }
+
+    private function fetchCertificateVerifyResult(string $code): array
+    {
+        $fallbackApi = (string) (getenv('SSO_INTERNAL_API_URL') ?: 'http://127.0.0.1:3001/api/v1');
+        $internalApi = defined('SSO_INTERNAL_API_URL') ? (string) SSO_INTERNAL_API_URL : $fallbackApi;
+        $backendBase = rtrim($internalApi, '/');
+        if ($backendBase === '') {
+            return ['result' => null, 'error' => 'Konfigurasi server verifikasi belum tersedia.'];
+        }
+        $prefix = str_ends_with($backendBase, '/api/v1') ? $backendBase : $backendBase . '/api/v1';
+        $url = $prefix . '/public/certificates/verify/' . rawurlencode($code);
+        $ctx = stream_context_create([
+            'http' => [
+                'timeout' => 8,
+                'ignore_errors' => true,
+                'header' => "Connection: close\r\n",
+            ],
+        ]);
+        $raw = @file_get_contents($url, false, $ctx);
+        $decoded = is_string($raw) ? json_decode($raw, true) : null;
+        if (is_array($decoded)) {
+            return ['result' => $decoded, 'error' => ''];
+        }
+        return ['result' => null, 'error' => 'Gagal memeriksa kode verifikasi pada server.'];
     }
 }

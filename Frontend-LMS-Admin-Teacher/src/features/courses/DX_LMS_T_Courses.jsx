@@ -114,7 +114,7 @@ export default function CoursesPage() {
     [courses, category, reviewStatusFilter, deferredCourseSearch]
   );
 
-  const coursePage = usePagination(filteredCourses, 9);
+  const coursePage = usePagination(filteredCourses, 25);
 
   const summary = useMemo(
     () => ({
@@ -156,7 +156,7 @@ export default function CoursesPage() {
         void showAlert.error('Gagal Memuat Daftar Course', e.message);
       }
     } finally {
-      if (seq === loadSeqRef.current) setLoading(false);
+      setLoading(false);
     }
   }, [canAssignTrainer, applyCoursesResult]);
 
@@ -175,7 +175,7 @@ export default function CoursesPage() {
         setError(e.message);
         void showAlert.error('Gagal Memuat Daftar Course', e.message);
       } finally {
-        if (active && seq === loadSeqRef.current) setLoading(false);
+        if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
@@ -402,6 +402,12 @@ export default function CoursesPage() {
           ]}
         />
 
+        {Boolean(filteredCourses.length) && (
+          <Card noPadding className="overflow-hidden">
+            <Pagination position="top" {...coursePage} onPageChange={coursePage.setPage} onPageSizeChange={coursePage.setPageSize} pageSizes={[25, 50, 100, 200]} />
+          </Card>
+        )}
+
         <CoursesCatalogContent
           listLoading={loading || coursePage.listLoading}
           coursesLength={courses.length}
@@ -421,7 +427,7 @@ export default function CoursesPage() {
         />
 
         <Card noPadding className="overflow-hidden">
-          <Pagination {...coursePage} onPageChange={coursePage.setPage} onPageSizeChange={coursePage.setPageSize} pageSizes={[9, 18, 36, 72]} />
+          <Pagination {...coursePage} onPageChange={coursePage.setPage} onPageSizeChange={coursePage.setPageSize} pageSizes={[25, 50, 100, 200]} />
         </Card>
       </section>
     </div>

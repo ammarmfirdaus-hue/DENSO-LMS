@@ -76,6 +76,14 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
 
   async function handleAvatarUpload(file) {
     if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
+      void showAlert.warning('Format Tidak Didukung', 'Pilih file gambar JPG, PNG, GIF, atau WebP.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      void showAlert.warning('Ukuran Terlalu Besar', 'Ukuran foto profil maksimal 5 MB.');
+      return;
+    }
     setUploadingAvatar(true);
     try {
       const webpFile = await compressImageToWebP(file);
@@ -159,10 +167,9 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
 
   const isStepForwardInRequired = requiredMode && activeTab === 'profile' && !profileTabIncomplete && workTabIncomplete;
   const activeTabIndex = TABS.findIndex((t) => t.id === activeTab);
-  let submitContent = 'Simpan Perubahan';
-  if (busy) submitContent = <><Loader2 className="size-4 animate-spin" aria-hidden="true" />Menyimpan...</>;
-  else if (isStepForwardInRequired) submitContent = 'Langkah Berikutnya';
-  else if (requiredMode) submitContent = 'Simpan & Lanjutkan';
+  let submitLabel = 'Simpan Perubahan';
+  if (isStepForwardInRequired) submitLabel = 'Langkah Berikutnya';
+  else if (requiredMode) submitLabel = 'Simpan & Lanjutkan';
 
   return (
     <div
@@ -294,8 +301,13 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
                   Batal
                 </button>
               )}
-              <button type="submit" data-dls-action-ignore="true" disabled={busy || uploadingAvatar} className="inline-flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-primary px-5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(215,25,32,0.22)] transition hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-55">
-                {submitContent}
+              <button type="submit" data-dls-action-ignore="true" data-dls-spin-managed="true" disabled={busy || uploadingAvatar} aria-busy={busy || undefined} className="relative inline-flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-primary px-5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(215,25,32,0.22)] transition hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-55">
+                <span className={busy ? 'opacity-0 invisible' : ''}>{submitLabel}</span>
+                {busy && (
+                  <span className="dls-btn-spinner-wrap" aria-hidden="true">
+                    <Loader2 className="size-4 animate-spin" />
+                  </span>
+                )}
               </button>
             </div>
           </div>

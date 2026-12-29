@@ -46,6 +46,9 @@ test('DX_LMS_M_Action_Controls.js decorates buttons and edge cases', async () =>
     <input id="submitBtn" type="submit" value="Simpan" />
   </body></html>`, { url: 'http://127.0.0.1:8082/' });
   const win = attachDom(dom);
+  let resolveFetch;
+  const mockFetch = jest.fn(() => new Promise((resolve) => { resolveFetch = resolve; }));
+  win.fetch = mockFetch;
 
   try {
     jest.resetModules();
@@ -64,6 +67,83 @@ test('DX_LMS_M_Action_Controls.js decorates buttons and edge cases', async () =>
     win.document.body.appendChild(dyn);
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(dyn.classList.contains('dls-action-control'), true);
+
+    // Process/fetch centered spinner & spam-click rate limit + pageshow reset + UI toggle exclusion
+    const fetchBtn = win.document.createElement('button');
+    fetchBtn.type = 'button';
+    fetchBtn.textContent = 'Simpan Perubahan';
+    fetchBtn.addEventListener('click', () => { void win.fetch('/api/save'); });
+    const toggleBtn = win.document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.id = 'togglePassword';
+    const form = win.document.createElement('form');
+    const nativeSubmit = win.document.createElement('button');
+    nativeSubmit.type = 'submit';
+    nativeSubmit.textContent = 'Masuk ke Portal';
+    form.appendChild(nativeSubmit);
+    win.document.body.append(fetchBtn, toggleBtn, form);
+
+    const PROCESSING_CLS = 'dls-btn-processing';
+    const bottomNav = win.document.createElement('nav');
+    bottomNav.id = 'bottomNavBar';
+    bottomNav.className = 'fixed bottom-0 left-0';
+    const navLink = win.document.createElement('a');
+    navLink.id = 'nav-riwayat';
+    navLink.href = '?route=/student/riwayat';
+    navLink.className = 'dls-nav-item rounded-xl';
+    navLink.textContent = 'Riwayat';
+    navLink.addEventListener('click', (e) => { e.preventDefault(); void win.fetch('/api/student/riwayat'); });
+    const navLogout = win.document.createElement('button');
+    navLogout.type = 'button';
+    navLogout.textContent = 'Keluar';
+    bottomNav.append(navLink, navLogout);
+    const rightPanel = win.document.createElement('aside');
+    rightPanel.id = 'dlsRightPanel';
+    const panelAction = win.document.createElement('a');
+    panelAction.href = '?route=/student/courses';
+    panelAction.className = 'rounded-xl';
+    panelAction.textContent = 'Lihat semua';
+    panelAction.addEventListener('click', (e) => e.preventDefault());
+    rightPanel.appendChild(panelAction);
+    win.document.body.append(bottomNav, rightPanel);
+
+    navLink.click();
+    navLogout.click();
+    panelAction.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(navLink.classList.contains(PROCESSING_CLS), false);
+    assert.equal(navLink.getAttribute('aria-busy'), null);
+    assert.equal(navLogout.classList.contains(PROCESSING_CLS), false);
+    assert.equal(panelAction.classList.contains(PROCESSING_CLS), false);
+    const fetchCallsBeforeAction = mockFetch.mock.calls.length;
+
+    toggleBtn.click();
+    assert.equal(toggleBtn.classList.contains(PROCESSING_CLS), false);
+
+    fetchBtn.click();
+    assert.equal(fetchBtn.classList.contains(PROCESSING_CLS), true);
+    assert.equal(fetchBtn.disabled, true);
+    assert.equal(fetchBtn.getAttribute('aria-busy'), 'true');
+    assert.ok(fetchBtn.querySelector('.dls-btn-spinner-wrap .dls-btn-spinner'));
+    fetchBtn.click();
+    expect(mockFetch).toHaveBeenCalledTimes(fetchCallsBeforeAction + 1);
+
+    resolveFetch({ ok: true });
+    await new Promise((r) => setTimeout(r, 340));
+    assert.equal(fetchBtn.classList.contains(PROCESSING_CLS), false);
+    assert.equal(fetchBtn.disabled, false);
+
+    const submitEvt = new win.Event('submit', { bubbles: true, cancelable: false });
+    form.dispatchEvent(submitEvt);
+    assert.equal(nativeSubmit.classList.contains(PROCESSING_CLS), true);
+    win.dispatchEvent(new win.Event('pageshow'));
+    assert.equal(nativeSubmit.classList.contains(PROCESSING_CLS), false);
+
+    await win.dlsButtonLoading.withLock(fetchBtn, async () => {
+      assert.equal(fetchBtn.classList.contains(PROCESSING_CLS), true);
+    });
+    await new Promise((r) => setTimeout(r, 340));
+    assert.equal(fetchBtn.classList.contains(PROCESSING_CLS), false);
   } finally {
     win.close();
   }

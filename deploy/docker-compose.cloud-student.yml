@@ -1,0 +1,99 @@
+# ============================================================================
+# DENSO-LMS — Cloud Stack (NATIVE-LMS-Student + MariaDB)
+# ----------------------------------------------------------------------------
+# Jalankan stack ini di server Cloud (VPS/Container Host) saat Student Portal
+# di-host di Cloud sementara Admin/Teacher Backend & Frontend ada di Lokal.
+#
+# Usage:
+#   docker compose -f deploy/docker-compose.cloud-student.yml up -d --build
+#   # Opsional dengan Caddy HTTPS reverse proxy (otomatis TLS untuk <VPS_IP>.sslip.io atau domain):
+#   docker compose --env-file deploy/generated/cloud-compose.env -f deploy/docker-compose.cloud-student.yml --profile https-proxy up -d --build
+#
+# Keamanan:
+#   - Pasang reverse proxy HTTPS (Nginx/Caddy/Cloudflare) di depan port 8082.
+#   - Untuk sinkronisasi dari Backend Lokal ke MariaDB Cloud, hubungkan via
+#     VPN/WireGuard/SSH Tunnel atau bind TLS + whitelist IP publik kantor.
+# ============================================================================
+services:
+  mysql:
+    image: mariadb:11
+    container_name: denso-lms-cloud-mysql
+    command: ["--max-connections=1200", "--innodb-buffer-pool-size=512M"]
+    environment:
+      MARIADB_ROOT_PASSWORD: "${STUDENT_DB_PASSWORD:?Set STUDENT_DB_PASSWORD in .env}"
+      MARIADB_DATABASE: "${STUDENT_DB_NAME:-dls_student}"
+    ports:
+      - "${STUDENT_MYSQL_BIND:-127.0.0.1:3306}:3306"
+    volumes:
+      - cloud_mysql_data:/var/lib/mysql
+      - ../NATIVE-LMS-Student/database/init-mysql.sql:/docker-entrypoint-initdb.d/01-dls_student.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  student:
+    build:
+      context: ../NATIVE-LMS-Student
+      dockerfile: Dockerfile
+    container_name: denso-lms-cloud-student
+    ports:
+      - "${STUDENT_HTTP_BIND:-127.0.0.1:8082}:8082"
+    environment:
+      DB_HOST: "mysql"
+      DB_PORT: "3306"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ../NATIVE-LMS-Student/.env:/app/NATIVE-LMS-Student/.env:ro
+      - cloud_student_uploads:/app/NATIVE-LMS-Student/public/uploads
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit((int)(@file_get_contents('http://127.0.0.1:8082/health?db=1') === false));"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: denso-lms-cloud-caddy
+    profiles: ["https-proxy"]
+    network_mode: host
+    environment:
+      CLOUD_BASE_HOST: "${CLOUD_BASE_HOST:-}"
+      CADDY_EMAIL: "${CADDY_EMAIL:-admin@example.com}"
+      STUDENT_PORT: "${STUDENT_PORT:-8082}"
+      LOCAL_BACKEND_TUNNEL_PORT: "${LOCAL_BACKEND_TUNNEL_PORT:-13001}"
+      LOCAL_FRONTEND_TUNNEL_PORT: "${LOCAL_FRONTEND_TUNNEL_PORT:-15173}"
+    volumes:
+      - ./caddy/Caddyfile.cloud-ip:/etc/caddy/Caddyfile:ro
+      - cloud_caddy_data:/data
+      - cloud_caddy_config:/config
+    depends_on:
+      student:
+        condition: service_healthy
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: denso-lms-cloud-tunnel
+    profiles: ["cloudflare"]
+    dns:
+      - "1.1.1.1"
+      - "8.8.8.8"
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARED_STUDENT_TOKEN:-${CLOUDFLARED_TOKEN:-}}"]
+    depends_on:
+      student:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  cloud_mysql_data:
+  cloud_student_uploads:
+  cloud_caddy_data:
+  cloud_caddy_config:

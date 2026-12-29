@@ -57,13 +57,38 @@ export function UserCreateModals({
       >
         <section className="mb-4 rounded-xl border border-outline/60 bg-surface-low p-3.5 dark:border-[#3f3f3f] dark:bg-[#242424]/50" aria-label="Impor banyak pengguna">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h3 className="text-sm font-semibold text-on-surface">Impor banyak pengguna</h3><p className="mt-0.5 text-xs text-muted">Template Excel berisi dropdown dari data master saat ini.</p></div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => downloadUserImportTemplate({ departments: departments.map((item) => item.name), positions: positionOptions.map((item) => item.name), plants: plants.map((item) => item.name) })} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface"><Download className="size-4" />Unduh template Excel</button>
-              <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white"><Upload className="size-4" />Pilih file<input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" onChange={(event) => loadImportFile(event.target.files?.[0])} /></label>
+            <div>
+              <h3 className="text-sm font-semibold text-on-surface">Impor banyak pengguna</h3>
+              <p className="mt-0.5 text-xs text-muted">Template Excel berisi dropdown dari data master saat ini.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                onClick={() => downloadUserImportTemplate({ departments: departments.map((item) => item.name), positions: positionOptions.map((item) => item.name), plants: plants.map((item) => item.name) })}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
+              >
+                <Download className="size-4" />Unduh template Excel
+              </button>
+              <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white transition hover:bg-primary/90">
+                <Upload className="size-4" />Pilih file
+                <input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" onChange={(event) => loadImportFile(event.target.files?.[0])} />
+              </label>
             </div>
           </div>
-          {importFileName && <p className="mt-2 text-xs text-muted">{importFileName} · {importRows.length} baris</p>}
+          {importFileName && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+              <span>{importFileName} · {importRows.length} baris</span>
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300">
+                {importRows.filter((row) => !row.issue).length} valid
+              </span>
+              {importRows.some((row) => row.issue) && (
+                <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10.5px] font-bold text-red-700 ring-1 ring-red-200 dark:bg-red-950/50 dark:text-red-300">
+                  {importRows.filter((row) => row.issue).length} perlu diperbaiki
+                </span>
+              )}
+            </div>
+          )}
           {importError && <p role="alert" className="mt-2 text-xs font-medium text-red-600">{importError}</p>}
           {importRows.length > 0 && <div className="mt-3 max-h-40 overflow-auto rounded-lg border border-outline"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-surface-low"><tr><th className="p-2">Baris</th><th className="p-2">NPK</th><th className="p-2">Nama</th><th className="p-2">Status</th></tr></thead><tbody>{importRows.map((row) => <tr key={row.line} className="border-t border-outline/50"><td className="p-2">{row.line}</td><td className="p-2">{row.npk}</td><td className="p-2">{row.fullname}</td><td className={`p-2 ${row.issue ? 'text-red-600' : 'text-emerald-600'}`}>{row.issue || 'Siap diimpor'}</td></tr>)}</tbody></table></div>}
           {importRows.some((row) => !row.issue) && <div className="mt-3 flex justify-end"><Button type="button" disabled={busy} loading={busy} onClick={() => onImportUsers(importRows.filter((row) => !row.issue).map(({ line: _line, issue: _issue, ...values }) => values))}><Upload className="mr-1.5 size-4" />Impor {importRows.filter((row) => !row.issue).length} Pengguna</Button></div>}
@@ -143,7 +168,7 @@ export function UserCreateModals({
               Batal
             </Button>
             <Button type="submit" loading={busy} disabled={busy}>
-              {busy ? 'Menyimpan...' : 'Simpan Pengguna'}
+              Simpan Pengguna
             </Button>
           </div>
         </form>
@@ -198,7 +223,7 @@ export function UserCreateModals({
               Batal
             </Button>
             <Button type="submit" variant="primary" loading={busy} disabled={busy}>
-              {busy ? 'Menyimpan...' : 'Simpan Akun Reviewer'}
+              Simpan Akun Reviewer
             </Button>
           </div>
         </form>

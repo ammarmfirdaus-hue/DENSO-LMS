@@ -1,7 +1,12 @@
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
+const { pool } = require('../config/database');
+const redisStore = require('../services/redis-store');
 const studentAuth = require('../services/student-auth');
 const { hasRolePermission } = require('../services/role-permissions');
+const { checkLocalRevocationSync, isStaffClaimsActive, setSharedSessionStore } = require('../services/auth-sessions');
+
+setSharedSessionStore(redisStore);
 
 // Reads a single URL-decoded cookie value from the raw HTTP Cookie header.
 function readCookie(req, name) {
@@ -27,6 +32,11 @@ async function checkStudentSessionActiveCached(claims) {
     if (cached && cached.expiresAt > Date.now()) {
       return cached.active;
     }
+    const remote = await redisStore.get(`dls:stu_active:${cacheKey}`);
+    if (remote === '1') {
+      studentSessionCache.set(cacheKey, { active: true, expiresAt: Date.now() + STUDENT_SESSION_CACHE_TTL_MS });
+      return true;
+    }
   }
   const active = await studentAuth.isStudentSessionActive({
     studentId: claims.student_id, npk: claims.sub, mode: claims.mode || '', sourceRole: claims.source_role || ''
@@ -37,8 +47,10 @@ async function checkStudentSessionActiveCached(claims) {
       if (oldestKey !== undefined) studentSessionCache.delete(oldestKey);
     }
     studentSessionCache.set(cacheKey, { active: true, expiresAt: Date.now() + STUDENT_SESSION_CACHE_TTL_MS });
+    void redisStore.set(`dls:stu_active:${cacheKey}`, '1', Math.ceil(STUDENT_SESSION_CACHE_TTL_MS / 1000));
   } else if (!bypass && !active) {
     studentSessionCache.delete(cacheKey);
+    void redisStore.del(`dls:stu_active:${cacheKey}`);
   }
   return active;
 }
@@ -47,7 +59,10 @@ function extractAuthTokens(req) {
   const value = req.get('authorization') || '';
   const [scheme, token] = value.split(' ');
   const origin = `${req.get('origin') || ''} ${req.get('referer') || ''}`.toLowerCase();
-  const isStudentPortal = origin.includes(':8082') || origin.includes('/?route=/') || origin.includes('/denso_student');
+  const isStudentPortal = origin.includes(':8082')
+    || origin.includes('/?route=/')
+    || origin.includes('/denso_student')
+    || origin.includes('student.');
   const studentCookieToken = readCookie(req, `${env.SSO_COOKIE_NAME}_student`);
   const sharedCookieToken = readCookie(req, env.SSO_COOKIE_NAME);
   const cookieToken = isStudentPortal ? (studentCookieToken || sharedCookieToken) : sharedCookieToken;
@@ -85,9 +100,17 @@ async function authenticate(req, res, next) {
         algorithms: ['HS256'], issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
       });
     } catch { continue; }
+    if (!checkLocalRevocationSync(claims)) {
+      return res.status(401).json({ error: { code: 'SESSION_REVOKED', message: 'Sesi Anda telah dihentikan. Silakan masuk kembali.' } });
+    }
     if (claims.role === 'student') {
       const check = await verifyStudentClaims(claims);
       if (!check.ok) return res.status(check.status).json({ error: { code: check.code, message: check.message } });
+    } else if (claims.sid || claims.ver || pool?.connected === true) {
+      const staffActive = await isStaffClaimsActive(claims);
+      if (!staffActive) {
+        return res.status(401).json({ error: { code: 'SESSION_REVOKED', message: 'Sesi telah berakhir atau dicabut. Silakan masuk kembali.' } });
+      }
     }
     req.user = claims;
     return next();

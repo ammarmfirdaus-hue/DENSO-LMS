@@ -70,6 +70,7 @@ function registerQueryRoutes(router) {
         .input('npk', sql.VarChar(50), req.user.sub)
         .input('isAdmin', sql.Bit, req.user.role !== 'teacher')
         .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,
+          c.validity_days,c.prerequisite_course_ids,c.recertify_course_id,
           c.review_status,c.reviewer_npk,COALESCE(rev.fullname, c.reviewer_name, c.reviewer_npk) AS reviewer_name,c.reviewer_comment,c.admin_comment,
           c.reviewed_at,c.published_at,c.thumbnail_path,c.status,c.assigned_trainer_npk,COALESCE(trainer.fullname, c.assigned_trainer_name, c.assigned_trainer_npk) AS assigned_trainer_name,
           ISNULL(sc.session_count, 0) AS session_count,

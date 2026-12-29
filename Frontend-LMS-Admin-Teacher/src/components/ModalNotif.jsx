@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -8,9 +8,10 @@ import { useLang } from '../utils/i18n';
 import { registerModalLayer } from '../utils/modalStack';
 
 // Portal modal for broadcast/important realtime notifications with responsive mobile sheet & stacked Escape support.
-export default function ModalNotif({ isOpen, notification, onClose, queueRemaining = 0 }) {
+export default function ModalNotif({ isOpen, notification, onClose, queueRemaining = 0, autoCloseMs = 0 }) {
   const modalId = useId();
   const onCloseRef = useRef(onClose);
+  const timerBarRef = useRef(null);
   const [zIndex, setZIndex] = useState(90);
   const { locale } = useLang();
 
@@ -24,6 +25,20 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
     setZIndex(layer.zIndex);
     return () => layer.cleanup();
   }, [isOpen, notification, modalId]);
+
+  useEffect(() => {
+    const bar = timerBarRef.current;
+    if (!isOpen || !notification || autoCloseMs <= 0 || !bar) return undefined;
+    bar.style.transition = 'none';
+    bar.style.width = '100%';
+    const frame = window.requestAnimationFrame(() => {
+      if (timerBarRef.current) {
+        timerBarRef.current.style.transition = `width ${autoCloseMs}ms linear`;
+        timerBarRef.current.style.width = '0%';
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isOpen, notification, autoCloseMs]);
 
   if (!isOpen || !notification) return null;
 
@@ -116,6 +131,12 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
           </button>
         </div>
 
+        {autoCloseMs > 0 && (
+          <div className="h-[3px] w-full shrink-0 overflow-hidden bg-red-600/15" aria-hidden="true">
+            <div ref={timerBarRef} className="h-full w-full bg-primary" />
+          </div>
+        )}
+
         {/* Body */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-7 sm:py-6">
           <h3
@@ -175,4 +196,5 @@ ModalNotif.propTypes = {
   notification: PropTypes.object,
   onClose: PropTypes.func,
   queueRemaining: PropTypes.number,
+  autoCloseMs: PropTypes.number,
 };

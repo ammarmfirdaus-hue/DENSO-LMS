@@ -160,7 +160,7 @@ describe('forum likes/uploads & certificates POST', () => {
       })
     }));
     jest.doMock('../../src/config/database', () => ({
-      sql: { BigInt: 'BigInt', Int: 'Int', VarChar: () => 'V', NVarChar: () => 'NV' },
+      sql: { BigInt: 'BigInt', Int: 'Int', DateTime2: 'DateTime2', VarChar: () => 'V', NVarChar: () => 'NV' },
       pool: {
         request() {
           return {

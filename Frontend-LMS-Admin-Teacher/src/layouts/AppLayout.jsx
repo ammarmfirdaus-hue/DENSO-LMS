@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Bell, Calendar, GraduationCap, Menu } from 'lucide-react';
 import { API_BASE, api } from '../api/client';
@@ -11,14 +11,16 @@ import GlobalSearchEnhancer from '../components/GlobalSearchEnhancer';
 import Footer from '../components/Footer';
 import showAlert from '../utils/alert';
 import ModalNotif from '../components/ModalNotif';
-import ProfileModal from '../components/ProfileModal';
+const ProfileModal = lazy(() => import('../components/ProfileModal'));
 import useSubmenuAutoScroll from '../utils/useSubmenuAutoScroll';
 import { hasPermission } from '../utils/access-control';
 import { LangSwitcher, useLang } from '../utils/i18n';
 import LiveToastStack from './app-layout/LiveToastStack';
+import { buildHeaderBreadcrumbs } from './app-layout/breadcrumbs';
 import {
   DEFAULT_ACTIVITY_TOAST_DURATION_MS,
   DEFAULT_NOTIF_TOAST_DURATION_MS,
+  DEFAULT_POPUP_MODAL_DURATION_MS,
   dismissPersistedActivityToast,
   dismissPersistedNotifToast,
   dismissPopupNotification,
@@ -36,32 +38,6 @@ import {
   requestBrowserNotificationPermission,
   showBrowserNotification,
 } from '../utils/browserNotifications';
-
-const ROUTE_TITLES = [
-  ['/', 'Dashboard'],
-  ['/courses', 'Manajemen Course'],
-  ['/quizzes', 'Manajemen Quiz'],
-  ['/activity', 'Log Aktivitas'],
-  ['/grades', 'Penilaian & Evaluasi'],
-  ['/certificates', 'Sertifikat & Penghargaan'],
-  ['/forum', 'Forum Diskusi'],
-  ['/notifications', 'Notifikasi'],
-  ['/support-chat', 'Live Chat Bantuan'],
-  ['/reviewers', 'Manajemen Reviewer'],
-  ['/users', 'Manajemen Pengguna'],
-  ['/enrollments', 'Persetujuan Course'],
-  ['/roles', 'Role & Hak Akses'],
-  ['/settings/api', 'Integrasi API'],
-  ['/settings/backup', 'Backup & Pemulihan Data'],
-  ['/settings/backup/restore', 'Pemulihan Data'],
-  ['/help', 'Pusat Panduan LMS'],
-];
-
-function resolveAppPageTitle(pathname) {
-  if (pathname === '/courses/new' || pathname === '/courses/create') return 'Buat Course Baru';
-  if (pathname.startsWith('/courses/')) return 'Detail Course';
-  return ROUTE_TITLES.find(([prefix]) => prefix === pathname)?.[1] || 'Dashboard';
-}
 
 async function enterStudentMode() {
   try {
@@ -83,8 +59,16 @@ AppLayout.propTypes = {
   onLogout: PropTypes.func,
 };
 
+function computeModalAutoCloseMs(activeModal) {
+  if (!activeModal?.notification) return 0;
+  const remainingMs = activeModal.expiresAt
+    ? Number(activeModal.expiresAt) - Date.now()
+    : DEFAULT_POPUP_MODAL_DURATION_MS;
+  return Math.max(200, remainingMs);
+}
+
 function AppLayoutShell({ initialUser, onLogout, userScope }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { locale } = useLang();
   useSubmenuAutoScroll();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -116,20 +100,25 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
   const [notificationCount, setNotificationCount] = useState(0);
   const [notificationToast, setNotificationToast] = useState(initialNotifState.activeNotifToast);
   const [modalNotification, setModalNotification] = useState(initialNotifState.activeModal?.notification || null);
+  const [modalExpiresAt, setModalExpiresAt] = useState(initialNotifState.activeModal?.expiresAt || null);
+  const [modalAutoCloseMs, setModalAutoCloseMs] = useState(() => computeModalAutoCloseMs(initialNotifState.activeModal));
   const [modalQueueRemaining, setModalQueueRemaining] = useState(initialNotifState.modalQueue.length);
   const [notificationToastWide, setNotificationToastWide] = useState(Boolean(initialNotifState.activeNotifToast?.wide));
   const [activityToast, setActivityToast] = useState(initialNotifState.activeActivityToast);
   const [activityToastWide, setActivityToastWide] = useState(Boolean(initialNotifState.activeActivityToast?.wide));
   const notificationToastTimer = useRef(null);
+  const modalTimer = useRef(null);
   const toastTimer = useRef(null);
   const closingNotifIdsRef = useRef(new Set());
 
-  const syncNotifReactState = (nextState) => {
+  const syncNotifReactState = useCallback((nextState) => {
     setModalNotification(nextState.activeModal?.notification || null);
+    setModalExpiresAt(nextState.activeModal?.expiresAt || null);
+    setModalAutoCloseMs(computeModalAutoCloseMs(nextState.activeModal));
     setModalQueueRemaining(Array.isArray(nextState.modalQueue) ? nextState.modalQueue.length : 0);
     setNotificationToast(nextState.activeNotifToast || null);
     setActivityToast(nextState.activeActivityToast || null);
-  };
+  }, []);
 
   useEffect(() => {
     const unsubscribe = subscribeNotifSync(userScope, (evt) => {
@@ -150,7 +139,21 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
       unsubscribe();
       window.removeEventListener('dls_notif_modal_closed', onDetailModalClosed);
     };
-  }, [userScope]);
+  }, [userScope, syncNotifReactState]);
+
+  // Auto-dismiss popup modal after its 5-second duration so blocking alerts never linger or repeat.
+  useEffect(() => {
+    window.clearTimeout(modalTimer.current);
+    if (!modalNotification) return undefined;
+    const remaining = modalExpiresAt
+      ? Math.max(0, Number(modalExpiresAt) - Date.now())
+      : DEFAULT_POPUP_MODAL_DURATION_MS;
+    modalTimer.current = window.setTimeout(() => {
+      const next = dismissPopupNotification(userScope, modalNotification.notification_id);
+      syncNotifReactState(next);
+    }, remaining);
+    return () => window.clearTimeout(modalTimer.current);
+  }, [modalNotification, modalExpiresAt, userScope, syncNotifReactState]);
 
   // Schedule auto-dismiss according to remaining persisted duration so refreshes preserve elapsed time.
   useEffect(() => {
@@ -179,7 +182,9 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
     return () => window.clearTimeout(toastTimer.current);
   }, [activityToast, userScope]);
 
-  const pageTitle = resolveAppPageTitle(pathname);
+  const canViewDashboard = hasPermission(user, 'dashboard.view');
+  const breadcrumbs = buildHeaderBreadcrumbs(pathname, search, { includeDashboard: canViewDashboard });
+  const pageTitle = breadcrumbs.at(-1)?.label || 'Dashboard';
 
   useEffect(() => {
     document.title = `${pageTitle} | DENSO LMS`;
@@ -221,7 +226,11 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
 
   useEffect(() => {
     let mounted = true;
-    async function loadBadges() {
+    let lastLoadedAt = 0;
+    async function loadBadges({ force = false } = {}) {
+      if (!force && document.visibilityState === 'hidden') return;
+      if (!force && Date.now() - lastLoadedAt < 12000) return;
+      lastLoadedAt = Date.now();
       try {
         const res = await api('/dashboard/menu-badges');
         if (mounted && res?.badges) {
@@ -230,18 +239,19 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
         }
       } catch {}
     }
-    void loadBadges();
-    const interval = setInterval(loadBadges, 20000);
-    const onRefresh = () => loadBadges();
-    window.addEventListener('dls_notifications_changed', onRefresh);
-    window.addEventListener('dls_activity_changed', onRefresh);
-    window.addEventListener('focus', onRefresh);
+    void loadBadges({ force: true });
+    const interval = setInterval(() => { void loadBadges(); }, 30000);
+    const onForcedRefresh = () => { void loadBadges({ force: true }); };
+    const onFocusRefresh = () => { void loadBadges(); };
+    window.addEventListener('dls_notifications_changed', onForcedRefresh);
+    window.addEventListener('dls_activity_changed', onForcedRefresh);
+    window.addEventListener('focus', onFocusRefresh);
     return () => {
       mounted = false;
       clearInterval(interval);
-      window.removeEventListener('dls_notifications_changed', onRefresh);
-      window.removeEventListener('dls_activity_changed', onRefresh);
-      window.removeEventListener('focus', onRefresh);
+      window.removeEventListener('dls_notifications_changed', onForcedRefresh);
+      window.removeEventListener('dls_activity_changed', onForcedRefresh);
+      window.removeEventListener('focus', onFocusRefresh);
     };
   }, [user?.role, user?.npk]);
 
@@ -267,7 +277,7 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
         if (!mounted || !notification) return;
         if (latestNotificationId === null) latestNotificationId = notification.notification_id ?? null;
         if (!notification.is_read && notification.show_popup) {
-          const next = enqueuePopupNotification(userScope, notification);
+          const next = enqueuePopupNotification(userScope, notification, DEFAULT_POPUP_MODAL_DURATION_MS);
           syncNotifReactState(next);
         }
       } catch {}
@@ -291,7 +301,7 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
           });
         }
         if (notification.show_popup) {
-          const next = enqueuePopupNotification(userScope, notification);
+          const next = enqueuePopupNotification(userScope, notification, DEFAULT_POPUP_MODAL_DURATION_MS);
           syncNotifReactState(next);
         } else {
           const next = upsertPersistedNotifToast(userScope, notification, DEFAULT_NOTIF_TOAST_DURATION_MS);
@@ -331,7 +341,7 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
       window.removeEventListener('pagehide', closeEvents);
       window.removeEventListener('beforeunload', closeEvents);
     };
-  }, [user?.role, user?.npk, canViewNotifications, userScope]);
+  }, [user?.role, user?.npk, canViewNotifications, userScope, syncNotifReactState]);
 
   useEffect(() => {
     if (String(user?.role || '').toLowerCase() !== 'admin') return undefined;
@@ -374,7 +384,7 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
       window.removeEventListener('beforeunload', closeEvents);
       window.clearTimeout(toastTimer.current);
     };
-  }, [user?.role, user?.npk, canViewActivity, userScope]);
+  }, [user?.role, user?.npk, canViewActivity, userScope, syncNotifReactState]);
 
   const displayedNotificationCount = canViewNotifications ? notificationCount : 0;
   const notifAriaLabel = displayedNotificationCount ? `Notifikasi, ${displayedNotificationCount} belum dibaca` : 'Notifikasi';
@@ -389,11 +399,30 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
             <button type="button" data-dls-action-ignore="true" onClick={handleToggleSidebar} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-white/75 transition hover:bg-white/10 hover:text-white lg:hidden" aria-label="Buka menu sidebar" title="Buka menu sidebar">
               <Menu className="size-5" />
             </button>
-            <div className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="truncate font-semibold text-white">{pageTitle}</span>
-              <span className="hidden text-white/30 md:inline" aria-hidden="true">/</span>
-              <span className="hidden truncate text-xs font-medium text-white/60 md:inline">Portal Pengelola &amp; Pengajar</span>
-            </div>
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
+              {breadcrumbs.map((item, idx) => {
+                const isLast = idx === breadcrumbs.length - 1;
+                return (
+                  <span key={`${item.to || item.label}-${idx}`} className={isLast ? 'flex min-w-0 items-center' : 'hidden min-w-0 items-center gap-2 md:flex'}>
+                    {isLast ? (
+                      <span aria-current="page" className="truncate font-semibold text-white">
+                        {item.label}
+                      </span>
+                    ) : (
+                      <>
+                        <Link
+                          to={item.to}
+                          className="truncate text-xs font-medium text-white/60 transition hover:text-white"
+                        >
+                          {item.label}
+                        </Link>
+                        <span className="shrink-0 text-white/30" aria-hidden="true">/</span>
+                      </>
+                    )}
+                  </span>
+                );
+              })}
+            </nav>
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
@@ -457,10 +486,15 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
         isOpen={Boolean(modalNotification)}
         notification={modalNotification}
         queueRemaining={modalQueueRemaining}
+        autoCloseMs={modalAutoCloseMs}
         onClose={handleCloseModalNotification}
       />
       {canViewActivity && <JobsCenter role={user?.role} />}
-      {user?.profileComplete === false && <ProfileModal user={user} requiredMode={true} onUserUpdated={updateUserPatch} />}
+      {user?.profileComplete === false && (
+        <Suspense fallback={null}>
+          <ProfileModal user={user} requiredMode={true} onUserUpdated={updateUserPatch} />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -472,6 +506,12 @@ AppLayoutShell.propTypes = {
 };
 
 function PageSkeleton() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 180);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
   return (
     <div className="space-y-4" aria-busy="true" aria-label="Memuat daftar konten...">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

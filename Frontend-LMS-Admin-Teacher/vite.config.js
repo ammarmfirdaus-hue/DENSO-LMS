@@ -31,6 +31,7 @@ export default defineConfig(({ mode }) => {
       const gzipCache = new Map();
       const mimeTypes = {
         '.js': 'application/javascript; charset=utf-8',
+        '.mjs': 'application/javascript; charset=utf-8',
         '.css': 'text/css; charset=utf-8',
         '.html': 'text/html; charset=utf-8',
         '.json': 'application/json; charset=utf-8',
@@ -75,9 +76,27 @@ export default defineConfig(({ mode }) => {
       });
     }
   };
+  const precompressBuildAssets = {
+    name: 'precompress-build-assets',
+    apply: 'build',
+    closeBundle() {
+      const assetsDir = path.resolve(process.cwd(), 'dist', 'assets');
+      if (!fs.existsSync(assetsDir)) return;
+      const compressibleExt = new Set(['.js', '.mjs', '.css', '.svg', '.json', '.webmanifest']);
+      for (const entry of fs.readdirSync(assetsDir, { withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const ext = path.extname(entry.name).toLowerCase();
+        if (!compressibleExt.has(ext)) continue;
+        const fullPath = path.join(assetsDir, entry.name);
+        const raw = fs.readFileSync(fullPath);
+        if (raw.length < 1024) continue;
+        fs.writeFileSync(`${fullPath}.gz`, zlib.gzipSync(raw, { level: 9 }));
+      }
+    }
+  };
   return {
     base: normalizedBase,
-    plugins: [rewritePublicAssetsInCss, compressPreviewAssets, react(), tailwindcss()],
+    plugins: [rewritePublicAssetsInCss, compressPreviewAssets, precompressBuildAssets, react(), tailwindcss()],
     server: {
       host: '127.0.0.1',
       port: 5173,
@@ -117,8 +136,17 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
+          assetFileNames(assetInfo) {
+            const firstName = String(assetInfo?.names?.[0] || assetInfo?.name || '');
+            if (firstName.endsWith('.mjs')) {
+              return 'assets/[name]-[hash].js';
+            }
+            return 'assets/[name]-[hash][extname]';
+          },
           manualChunks(id) {
+            if (id.includes('/src/lang/en.json') || id.includes('/src/utils/i18n/')) return 'vendor-i18n';
             if (!id.includes('node_modules')) return undefined;
+            if (id.includes('hls.js')) return 'vendor-hls';
             if (id.includes('chart.js') || id.includes('react-chartjs-2')) return 'vendor-charts';
             if (id.includes('pdfjs-dist')) return 'vendor-pdfjs';
             if (id.includes('lucide-react')) return 'vendor-icons';

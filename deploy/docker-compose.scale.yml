@@ -24,9 +24,12 @@ services:
       - ../Frontend-LMS-Admin-Teacher/dist:/var/www/denso-lms/frontend/dist:ro
     depends_on:
       - backend
+      - redis
     restart: unless-stopped
 
   backend:
+    environment:
+      REDIS_URL: redis://redis:6379
     # Increase stateless backend replicas based on available CPU cores.
     deploy:
       replicas: 3

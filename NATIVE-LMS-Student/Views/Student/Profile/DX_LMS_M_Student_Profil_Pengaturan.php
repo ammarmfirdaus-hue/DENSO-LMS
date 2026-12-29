@@ -58,25 +58,16 @@ function dlsRenderSettingsSecurityAndAppearanceColumn(): void
                 <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-4 space-y-3" id="twoFactorCard" data-csrf="<?= e(csrfToken()) ?>">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <h3 class="text-sm font-semibold text-[#25292e] dark:text-[#ededed] flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-[#d71920]" aria-hidden="true">security</span><span>Verifikasi 2FA (Pilih Salah Satu)</span></h3>
-                            <p class="mt-1 text-xs leading-relaxed text-[#666d75] dark:text-[#8f8f8f]">Aktifkan salah satu metode setelah login. 3&times; gagal berturut-turut mengunci akses sementara (5m, 10m, 20m, dst).</p>
+                            <h3 class="text-sm font-semibold text-[#25292e] dark:text-[#ededed] flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-[#d71920]" aria-hidden="true">security</span><span>Verifikasi 2FA (OTP Email)</span></h3>
+                            <p class="mt-1 text-xs leading-relaxed text-[#666d75] dark:text-[#8f8f8f]">Aktifkan verifikasi OTP Email setelah login. 3&times; gagal berturut-turut mengunci akses sementara (5m, 10m, 20m, dst).</p>
                         </div>
                         <span id="twoFactorActiveBadge" class="shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-[#f3f1ee] text-[#666d75] dark:bg-[#242424] dark:text-[#8f8f8f]">Nonaktif</span>
                     </div>
-                    <div class="grid grid-cols-3 gap-1.5 rounded-lg bg-[#f3f1ee] dark:bg-[#121212] p-1">
+                    <div class="grid grid-cols-2 gap-1.5 rounded-lg bg-[#f3f1ee] dark:bg-[#121212] p-1">
                         <button type="button" data-dls-action-ignore="true" data-2fa-method="none" class="twofa-tab rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer">Nonaktif</button>
-                        <button type="button" data-dls-action-ignore="true" data-2fa-method="webauthn" class="twofa-tab rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer">Sidik Jari</button>
                         <button type="button" data-dls-action-ignore="true" data-2fa-method="email_otp" class="twofa-tab rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer">OTP Email</button>
                     </div>
                     <output id="twoFactorStatusMsg" class="hidden block rounded-lg border px-3 py-2 text-xs font-medium"></output>
-                    <div id="twoFactorWebauthnPanel" class="hidden space-y-2.5 pt-1">
-                        <div id="twoFactorDevicesList" class="space-y-2"></div>
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <label for="twoFactorDeviceLabel" class="sr-only">Nama perangkat</label>
-                            <input type="text" id="twoFactorDeviceLabel" aria-label="Nama perangkat" maxlength="60" placeholder="Nama perangkat (mis. Laptop Chrome)" class="h-9 flex-1 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-[#f8f7f5] dark:bg-[#121212] px-3 text-xs text-[#25292e] dark:text-[#ededed] outline-none focus:border-[#d71920]">
-                            <button type="button" id="btnRegisterFingerprint" data-dls-action-ignore="true" class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#d71920] px-3.5 text-xs font-semibold text-white transition hover:bg-[#b8141a] disabled:opacity-50 cursor-pointer"><span class="material-symbols-outlined text-[16px]">fingerprint</span><span>Daftar Sidik Jari</span></button>
-                        </div>
-                    </div>
                     <div id="twoFactorEmailPanel" class="hidden space-y-2.5 pt-1">
                         <div class="rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] px-3 py-2.5 text-xs">
                             <p class="text-[#666d75] dark:text-[#8f8f8f]">Kode OTP 6 digit akan dikirim ke email akun:</p>
@@ -147,7 +138,6 @@ function dlsRenderViewDxLmsMStudentProfilPengaturan(array $dlsVars = []): void
         </div>
     </main>
     <?php dlsRenderComponent('DX_LMS_M_Student_Bottom_Nav', ['active_tab' => 'profil', 'base_path' => $basePath]); ?>
-    <script src="assets/js/dls-webauthn.js"></script>
     <script src="<?= htmlspecialchars($settingsJsUrl, ENT_QUOTES, 'UTF-8') ?>" defer></script>
 </body>
 </html>

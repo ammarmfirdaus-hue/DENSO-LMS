@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, Search, X } from 'lucide-react';
-import ProfileModal from './ProfileModal';
 import showAlert from '../utils/alert';
+const ProfileModal = lazy(() => import('./ProfileModal'));
 import { getInitialTheme, toggleTheme } from '../utils/theme';
 import { hasPermission } from '../utils/access-control';
 import { MENU_GROUPS, getChildBadge, isMenuLinkActive, isParentRouteActive, isSubmenuMatch } from './sidebar/menuConfig';
@@ -176,6 +176,8 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
       )}
 
       <aside
+        id="dlsAdminSidebar"
+        data-dls-spin-ignore="true"
         data-mobile-open={open ? 'true' : 'false'}
         onMouseLeave={() => setShowDropup(false)}
         className={`dls-shell-chrome-strong fixed inset-y-0 left-0 z-40 flex flex-col rounded-none border-r border-white/10 bg-[#0e1218]/95 text-white backdrop-blur-md transition-all duration-200 ease-in-out ${
@@ -288,7 +290,11 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
         />
       </aside>
 
-      {showProfileModal && <ProfileModal user={user} onClose={() => setShowProfileModal(false)} onUserUpdated={onUserUpdated} />}
+      {showProfileModal && (
+        <Suspense fallback={null}>
+          <ProfileModal user={user} onClose={() => setShowProfileModal(false)} onUserUpdated={onUserUpdated} />
+        </Suspense>
+      )}
     </>
   );
 }

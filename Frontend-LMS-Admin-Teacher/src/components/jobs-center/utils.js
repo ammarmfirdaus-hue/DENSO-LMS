@@ -19,6 +19,7 @@ export const jobTypeLabels = {
   notifications_broadcast: 'Notifikasi Broadcast',
   backup_restore: 'Pemulihan Data Backup',
   demo_account_email: 'Email Akun Demo',
+  video_hls_transcode: 'Konversi Video HLS',
 };
 
 export const positionStorageKey = 'dls_jobs_center_position';

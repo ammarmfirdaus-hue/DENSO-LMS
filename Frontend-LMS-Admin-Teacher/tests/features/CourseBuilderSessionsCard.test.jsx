@@ -45,7 +45,7 @@ describe('Sidebar, JobProgressBody, and CourseBuilderSessionsCard', () => {
     fireEvent.click(profileBtn);
     fireEvent.click(screen.getByLabelText('Ganti Tema'));
     fireEvent.click(screen.getByText(/Edit Profil/i));
-    expect(screen.getByTestId('profile-modal')).toBeTruthy();
+    expect(await screen.findByTestId('profile-modal')).toBeTruthy();
 
     fireEvent.click(profileBtn);
     fireEvent.click(screen.getByText(/Keluar dari Akun/i));

@@ -15,6 +15,8 @@ let cache = {
   loadedAt: 0,
   roles: null
 };
+let inFlightMatrixLoad = null;
+let seededOnce = false;
 
 // Builds a fresh in-memory matrix from the static built-in role defaults.
 function buildDefaultMatrix() {
@@ -104,37 +106,52 @@ function mergePermissionsIntoMatrix(matrix, permRows) {
   }
 }
 
-// Loads the active role-permission matrix from SQL Server with a 30s in-memory cache (falls back to defaults on error).
+// Loads the active role-permission matrix from SQL Server with 30s cache + singleflight coalescing (falls back to defaults on error).
 async function loadRoleMatrix({ forceRefresh = false } = {}) {
   const now = Date.now();
   if (!forceRefresh && cache.roles && (now - cache.loadedAt) < CACHE_TTL_MS) {
     return cache.roles;
   }
-
-  try {
-    if (!pool.connected) return buildDefaultMatrix();
-    await ensureSeeded();
-    const [defsRes, permsRes] = await Promise.all([
-      pool.request().query(`SELECT role_key,display_name,description,portal_target,can_access_staff_portal,updated_by,updated_at FROM dbo.lms_role_definitions`),
-      pool.request().query(`SELECT role_key,permission_key,is_allowed FROM dbo.lms_role_permissions`)
-    ]);
-
-    const matrix = buildDefaultMatrix();
-    mergeRoleDefinitionsIntoMatrix(matrix, defsRes.recordset);
-    mergePermissionsIntoMatrix(matrix, permsRes.recordset);
-
-    cache = { loadedAt: now, roles: matrix };
-    return matrix;
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.error('Role matrix load fallback to defaults:', error.message);
-    }
-    return buildDefaultMatrix();
+  if (!forceRefresh && inFlightMatrixLoad) {
+    return inFlightMatrixLoad;
   }
+
+  const run = (async () => {
+    try {
+      if (!pool.connected) return buildDefaultMatrix();
+      if (!seededOnce || forceRefresh) {
+        await ensureSeeded();
+        seededOnce = true;
+      }
+      const [defsRes, permsRes] = await Promise.all([
+        pool.request().query(`SELECT role_key,display_name,description,portal_target,can_access_staff_portal,updated_by,updated_at FROM dbo.lms_role_definitions`),
+        pool.request().query(`SELECT role_key,permission_key,is_allowed FROM dbo.lms_role_permissions`)
+      ]);
+
+      const matrix = buildDefaultMatrix();
+      mergeRoleDefinitionsIntoMatrix(matrix, defsRes.recordset);
+      mergePermissionsIntoMatrix(matrix, permsRes.recordset);
+
+      cache = { loadedAt: Date.now(), roles: matrix };
+      return matrix;
+    } catch (error) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('Role matrix load fallback to defaults:', error.message);
+      }
+      return buildDefaultMatrix();
+    }
+  })();
+
+  if (!forceRefresh) {
+    inFlightMatrixLoad = run.finally(() => { inFlightMatrixLoad = null; });
+    return inFlightMatrixLoad;
+  }
+  return run;
 }
 
 function invalidateRoleCache() {
   cache = { loadedAt: 0, roles: null };
+  seededOnce = false;
 }
 
 // Returns the effective portal access flag and permission list for a single role.

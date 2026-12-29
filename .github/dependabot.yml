@@ -1,0 +1,62 @@
+# Automated weekly security & dependency update PRs across all DENSO-LMS runtimes.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /Backend-LMS-Admin-Teacher
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies, backend, security]
+
+  - package-ecosystem: npm
+    directory: /Frontend-LMS-Admin-Teacher
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies, frontend, security]
+
+  - package-ecosystem: npm
+    directory: /NATIVE-LMS-Student
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies, student, security]
+
+  - package-ecosystem: composer
+    directory: /NATIVE-LMS-Student
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies, php, security]
+
+  - package-ecosystem: docker
+    directory: /Backend-LMS-Admin-Teacher
+    schedule:
+      interval: weekly
+      day: tuesday
+    labels: [dependencies, docker]
+
+  - package-ecosystem: docker
+    directory: /Frontend-LMS-Admin-Teacher
+    schedule:
+      interval: weekly
+      day: tuesday
+    labels: [dependencies, docker]
+
+  - package-ecosystem: docker
+    directory: /NATIVE-LMS-Student
+    schedule:
+      interval: weekly
+      day: tuesday
+    labels: [dependencies, docker]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: tuesday
+    labels: [dependencies, ci]

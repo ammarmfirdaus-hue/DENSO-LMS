@@ -154,6 +154,15 @@ export default function BackupRestorePage() {
       if (!response.ok) {
         throw new Error(body?.error?.message || `Restore gagal (HTTP ${response.status}).`);
       }
+      if (body?.jobId) {
+        window.dispatchEvent(new CustomEvent('dls_job_created', {
+          detail: {
+            jobId: Number(body.jobId),
+            jobType: 'backup_restore',
+            total: Number(body.total || 0),
+          }
+        }));
+      }
       setRestoreJob({
         jobId: body.jobId,
         status: 'queued',

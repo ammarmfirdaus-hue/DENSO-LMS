@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Feature tests for Config env resolution, request middleware detectors, quiz upload validation, and WebAuthn lockouts.
+// Feature tests for Config env resolution, request middleware detectors, quiz upload validation, and 2FA lockouts.
 
 use PHPUnit\Framework\TestCase;
 
@@ -85,11 +85,11 @@ final class ConfigEnvTest extends TestCase
         $this->assertFalse($ctrlByte->invoke(null, "clean\nline"));
     }
 
-    // Verifies quiz file upload size/extension/MIME rejections and WebAuthn lockout state calculation.
-    public function testQuizUploadAndWebAuthnLockoutHelpers(): void
+    // Verifies quiz file upload size/extension/MIME rejections and 2FA lockout state calculation.
+    public function testQuizUploadAndTwoFactorLockoutHelpers(): void
     {
         require_once APP_ROOT . '/includes/student-api/QuizSubmission.php';
-        require_once APP_ROOT . '/includes/WebAuthn.php';
+        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
 
         $saved = [];
         try {
@@ -117,7 +117,7 @@ final class ConfigEnvTest extends TestCase
             @unlink($tmpTxt);
         }
 
-        $lockState = DlsWebAuthn::getLockoutState([
+        $lockState = DlsEmailOtp2FA::getLockoutState([
             'two_factor_failed_attempts' => 2,
             'two_factor_lockout_level' => 1,
             'two_factor_locked_until' => gmdate('Y-m-d H:i:s', time() + 120),

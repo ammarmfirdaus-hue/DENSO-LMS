@@ -143,7 +143,12 @@ describe('release grades, create course, and notifications hooks', () => {
       result.current.setSearch('Penting');
       result.current.toggleAudience('teacher');
       result.current.toggleNotificationExpand(1);
+      result.current.toggleNotificationExpand(1);
       result.current.toggleAllNotifications();
+    });
+    expect(result.current.items.find((n) => n.notification_id === 1)?.is_read).toBe(true);
+    await act(async () => {
+      await result.current.markRead(2);
     });
     await waitFor(() => expect(result.current.membersList).toHaveLength(1));
 

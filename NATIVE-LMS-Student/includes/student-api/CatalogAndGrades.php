@@ -7,13 +7,16 @@ function resolvePublicApiAssetUrl(?string $rawUrl): ?string
 {
     $value = trim((string) $rawUrl);
     $apiBase = defined('SSO_API_URL') ? rtrim((string) SSO_API_URL, '/') : '';
+    if (function_exists('dlsBrowserApiBase')) {
+        $apiBase = dlsBrowserApiBase();
+    }
     $resolved = null;
     if ($value === '') {
         return null;
     }
     if (preg_match('/^https?:\/\//i', $value) === 1) {
         $resolved = $value;
-        if ($apiBase !== '' && preg_match('#^https?://(?:127\.0\.0\.1|localhost|[^/]+\.trycloudflare\.com)(?::\d+)?/api/v1(/.*)$#i', $value, $matches) === 1) {
+        if ($apiBase !== '' && preg_match('#^https?://(?:127\.0\.0\.1|localhost|backend|[^/]+\.(?:trycloudflare\.com|dimaserlan\.my\.id))(?::\d+)?/api/v1(/.*)$#i', $value, $matches) === 1) {
             $resolved = $apiBase . $matches[1];
         }
     } elseif ($apiBase !== '') {
@@ -278,7 +281,7 @@ function publishedStudentCourses(int $studentId): array
         return [];
     }
     $pdo = db();
-    $query = $pdo->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,c.thumbnail_path,c.created_at,c.updated_at,
+    $query = $pdo->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,c.thumbnail_path,c.prerequisite_course_ids,c.created_at,c.updated_at,
       account.department AS student_department,
       COALESCE(e.progress,0) AS progress,COALESCE(e.enrollment_status,'available') AS enrollment_status,e.quiz_score,e.created_at AS enrolled_at,
       e.opened_at,e.completed_at,e.graded_at,e.grade_feedback,

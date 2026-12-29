@@ -80,9 +80,16 @@ export default function GradesStudentRow({ student, onOpenOverallGrading, onOpen
               </span>
             )}
           </div>
-          <Button type="button" size="xs" variant="outline" icon={<Eye className="size-3.5" />} onClick={() => onOpenStudentDetail(student.student_npk)} className="sm:!px-2">
-            Detail
-          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            title="Lihat detail nilai & progres student"
+            aria-label={`Detail nilai ${student.student_name}`}
+            icon={<Eye className="size-3.5" />}
+            onClick={() => onOpenStudentDetail(student.student_npk)}
+            className="sm:!px-2"
+          />
           <Button type="button" size="xs" variant="outline" title="Ekspor Excel nilai student ini" aria-label={`Ekspor nilai ${student.student_name}`} icon={<Download className="size-3.5" />} onClick={() => exportGrades(student.courses)} className="sm:!px-2" />
         </div>
       </td>

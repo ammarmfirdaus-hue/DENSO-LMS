@@ -399,11 +399,11 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
                   <p className="text-xs font-semibold text-primary">Pilih atau unggah berkas</p>
                   <p className="mt-0.5 text-[11px] text-muted">
                     {type === 'pdf' && 'Format: PDF'}
-                    {type === 'image' && 'Format: PNG, JPG, WebP, GIF'}
+                    {type === 'image' && 'Format: PNG, JPG, WebP, GIF · Maks. 1920 px'}
                     {type === 'video' && 'Format: MP4, WebM, MOV'}
                     {type === 'audio' && 'Format: MP3, WAV, OGG, M4A'}
                     {type === 'document' && 'Format: Word, PowerPoint, Excel, ODF'}
-                    {' · Maks. 50 MB'}
+                    {' · Maks. 250 MB'}
                   </p>
                   <input
                     type="file"

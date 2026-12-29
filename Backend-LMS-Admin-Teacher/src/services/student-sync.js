@@ -1,6 +1,7 @@
 const mysql = require('mysql2/promise');
 const { sql, pool } = require('../config/database');
 const env = require('../config/env');
+const { buildStudentDbConfig } = require('../config/student-db');
 const { getApiBaseUrl } = require('./system-settings');
 
 let studentPool;
@@ -45,6 +46,12 @@ async function syncCoursesToMysql(mysqlConn, mssqlCourses, publicApiUrl) {
     const resolvedDivision = resolvedCategory === 'Wajib' && course.target_division ? String(course.target_division).trim() : null;
     await mysqlConn.execute(upsertCourse, [course.course_code, course.title, course.description || '',
       resolvedCategory, resolvedDivision, scope, thumbnailUrl, isPublished ? 'active' : 'inactive', course.updated_at]);
+    if (course.validity_days != null || course.prerequisite_course_ids != null) {
+      await mysqlConn.execute(
+        'UPDATE courses SET validity_days=?, prerequisite_course_ids=? WHERE course_code=?',
+        [course.validity_days ?? null, course.prerequisite_course_ids ?? null, course.course_code]
+      ).catch(() => {});
+    }
   });
   const [courseRows] = await mysqlConn.query('SELECT course_id,course_code,status,enrollment_scope,category FROM courses');
   const courseIds = new Map(courseRows.map(course => [course.course_code, course.course_id]));
@@ -129,7 +136,7 @@ async function syncSessionsAndMaterialsToMysql(mysqlConn, courseIds, publicApiUr
   const sessionIds = new Map(sessionRows.map(session => [String(session.source_session_id), session.session_id]));
   const publishedMaterials = await pool.request().query(`SELECT s.session_id AS source_session_id,s.title AS session_title,
       s.sort_order AS session_sort,s.status AS session_status,c.course_code,m.material_id AS source_material_id,m.title AS material_title,
-      m.material_type,ISNULL(m.min_read_minutes, 1) AS min_read_minutes,m.content,m.file_path,m.sort_order AS material_sort
+      m.material_type,ISNULL(m.min_read_minutes, 1) AS min_read_minutes,m.content,m.file_path,m.hls_manifest_path,m.sort_order AS material_sort
     FROM dbo.course_sessions s JOIN dbo.courses c ON c.course_id=s.course_id
     JOIN dbo.course_materials m ON m.session_id=s.session_id ORDER BY c.course_code,s.sort_order,s.session_id,m.sort_order,m.material_id`);
   const currentMaterials = publishedMaterials.recordset.filter(row => courseIds.has(row.course_code) && sessionIds.has(String(row.source_session_id)));
@@ -155,6 +162,13 @@ async function syncSessionsAndMaterialsToMysql(mysqlConn, courseIds, publicApiUr
       VALUES(?,?,?,?,?,?,?,?,1) ON DUPLICATE KEY UPDATE session_id=VALUES(session_id),title=VALUES(title),material_type=VALUES(material_type),
       min_read_minutes=VALUES(min_read_minutes),content=VALUES(content),file_path=VALUES(file_path),sort_order=VALUES(sort_order),is_active=1`,
     [row.source_material_id, studentSessionId, row.material_title, row.material_type, Number(row.min_read_minutes ?? 1), row.content, fileUrl, row.material_sort]);
+    if (row.hls_manifest_path) {
+      const hlsUrl = publicApiUrl ? `${publicApiUrl}${row.hls_manifest_path}` : row.hls_manifest_path;
+      await mysqlConn.execute(
+        'UPDATE course_materials SET hls_manifest_path=? WHERE source_material_id=?',
+        [hlsUrl, row.source_material_id]
+      ).catch(() => {});
+    }
   });
 }
 
@@ -181,7 +195,7 @@ async function writeOrgUnitsTransaction(conn, deptsRows, posRows, plantRows) {
 async function syncOnce() {
   if (!studentPool) return;
   const publicApiUrl = trimTrailingSlashes(getApiBaseUrl() || env.STUDENT_PUBLIC_API_URL || '');
-  const mssqlCourses = await pool.request().query(`SELECT course_id,course_code,title,description,category,target_division,enrollment_scope,thumbnail_path,status,review_status,updated_at FROM dbo.courses`);
+  const mssqlCourses = await pool.request().query(`SELECT course_id,course_code,title,description,category,target_division,enrollment_scope,thumbnail_path,validity_days,prerequisite_course_ids,recertify_course_id,status,review_status,updated_at FROM dbo.courses`);
   const mysqlConn = await studentPool.getConnection();
   try {
     await mysqlConn.beginTransaction();
@@ -218,8 +232,7 @@ async function syncOnce() {
 async function startStudentSync() {
   // In local development, MySQL installations sometimes use a dedicated
   // passwordless account. Production rejects this in config/env.js.
-  studentPool = mysql.createPool({ host: env.STUDENT_DB_HOST, port: env.STUDENT_DB_PORT, database: env.STUDENT_DB_NAME,
-    user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD, connectionLimit: 8, queueLimit: 0, charset: 'utf8mb4', decimalNumbers: true, timezone: 'Z' });
+  studentPool = mysql.createPool(buildStudentDbConfig(env, { connectionLimit: 8, queueLimit: 0 }));
   try {
     await studentPool.query('SELECT 1');
   } catch (error) {
@@ -274,11 +287,7 @@ async function syncStudentGradeNow(studentNpk, courseCode) {
     if (studentPool) {
       connection = studentPool;
     } else {
-      connection = await mysql.createConnection({
-        host: env.STUDENT_DB_HOST, port: env.STUDENT_DB_PORT, database: env.STUDENT_DB_NAME,
-        user: env.STUDENT_DB_USER, password: env.STUDENT_DB_PASSWORD,
-        charset: 'utf8mb4', decimalNumbers: true, timezone: 'Z'
-      });
+      connection = await mysql.createConnection(buildStudentDbConfig(env));
       shouldClose = true;
     }
     const gradesResult = await pool.request()

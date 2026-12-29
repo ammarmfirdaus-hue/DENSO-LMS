@@ -1,0 +1,28 @@
+# Automated weekly verification of backup encryption helpers and offsite DR readiness.
+name: Scheduled Backup & Restore Drill Verification
+
+on:
+  schedule:
+    - cron: '30 3 * * 0'
+  workflow_dispatch:
+
+jobs:
+  backup-restore-drill-check:
+    name: Validate Encrypted Backup & Restore Drill Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Backend-LMS-Admin-Teacher/package-lock.json
+      - name: Verify backup scripts syntax
+        run: |
+          bash -n deploy/backup/db-backup-offsite.sh
+          bash -n deploy/backup/db-restore-drill.sh
+      - name: Run backup encryption & retention tests
+        working-directory: Backend-LMS-Admin-Teacher
+        run: |
+          npm ci
+          npx jest tests/features/db-backup-crypto.test.js --no-coverage

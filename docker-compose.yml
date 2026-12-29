@@ -69,6 +69,7 @@ services:
       DB_SERVER: "sqlserver"
       STUDENT_DB_HOST: "mysql"
       STUDENT_DB_PORT: "3306"
+      REDIS_URL: "${REDIS_URL:-redis://redis:6379}"
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -76,10 +77,55 @@ services:
         condition: service_completed_successfully
       mysql:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     volumes:
       - ./Backend-LMS-Admin-Teacher/.env:/app/Backend-LMS-Admin-Teacher/.env:ro
       - ./Backend-LMS-Admin-Teacher/uploads:/app/Backend-LMS-Admin-Teacher/uploads
       - ./Backend-LMS-Admin-Teacher/database:/app/Backend-LMS-Admin-Teacher/database:ro
+      - ./deploy/backup:/app/deploy/backup:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: denso-lms-redis
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  minio:
+    image: pgsty/minio:latest
+    container_name: denso-lms-minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:9002:9000"
+      - "127.0.0.1:9003:9001"
+    environment:
+      MINIO_ROOT_USER: "${S3_ACCESS_KEY:-denso_minio_admin}"
+      MINIO_ROOT_PASSWORD: "${S3_SECRET_KEY:-denso_minio_secret_2026}"
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+
+  clamav:
+    image: clamav/clamav:stable
+    container_name: denso-lms-clamav
+    profiles: ["security"]
+    mem_limit: 1536m
+    ports:
+      - "127.0.0.1:3311:3310"
     restart: unless-stopped
 
   frontend:
@@ -89,15 +135,17 @@ services:
     container_name: denso-lms-frontend
     ports:
       - "5173:5173"
-    environment:
-      VITE_API_PROXY_TARGET: "http://backend:3001"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     volumes:
-      - ./Frontend-LMS-Admin-Teacher/.env:/app/Frontend-LMS-Admin-Teacher/.env:ro
-      - ./Frontend-LMS-Admin-Teacher/src:/app/Frontend-LMS-Admin-Teacher/src
-      - ./Frontend-LMS-Admin-Teacher/public:/app/Frontend-LMS-Admin-Teacher/public
-      - ./Frontend-LMS-Admin-Teacher/index.html:/app/Frontend-LMS-Admin-Teacher/index.html
+      - ./Frontend-LMS-Admin-Teacher/public/runtime-env.js:/usr/share/nginx/html/runtime-env.js:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5173/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     restart: unless-stopped
 
   student:
@@ -113,18 +161,64 @@ services:
       DB_HOST: "mysql"
       DB_PORT: "3306"
       SSO_INTERNAL_API_URL: "http://backend:3001/api/v1"
-      # PHP built-in server worker pool; sized for thousands of concurrent
-      # students (workers are I/O-bound on the SSO API and MariaDB).
-      PHP_CLI_SERVER_WORKERS: "1024"
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
     volumes:
       - ./NATIVE-LMS-Student/.env:/app/NATIVE-LMS-Student/.env:ro
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit((int)(@file_get_contents('http://127.0.0.1:8082/health') === false));"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: denso-lms-cloudflared
+    profiles: ["cloudflare"]
+    dns:
+      - "1.1.1.1"
+      - "8.8.8.8"
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARED_TOKEN:-}"]
+    depends_on:
+      student:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db-backup:
+    image: docker:27-cli
+    container_name: denso-lms-db-backup
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-DimasErlan123}"
+      STUDENT_DB_PASSWORD: "${STUDENT_DB_PASSWORD:-root123}"
+      BACKUP_RETENTION_DAYS: "${BACKUP_RETENTION_DAYS:-30}"
+      BACKUP_ENCRYPTION_KEY: "${BACKUP_ENCRYPTION_KEY:-}"
+      S3_ENDPOINT: "${S3_ENDPOINT:-http://minio:9000}"
+      S3_BUCKET: "${S3_BUCKET:-denso-lms}"
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY:-}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY:-}"
+    volumes:
+      - .:/workspace
+      - /var/run/docker.sock:/var/run/docker.sock
+    working_dir: /workspace
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "apk add --no-cache bash gzip nodejs >/dev/null && mkdir -p /workspace/deploy/backup/vault && cp /workspace/deploy/cron/denso-lms-backup /etc/crontabs/root && chmod 600 /etc/crontabs/root && crond -f -l 2"
     restart: unless-stopped
 
 volumes:
   sqlserver_data:
   mysql_data:
+  redis_data:
+  minio_data:

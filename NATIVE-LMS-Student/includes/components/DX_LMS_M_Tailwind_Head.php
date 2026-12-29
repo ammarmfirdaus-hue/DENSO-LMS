@@ -4,13 +4,29 @@
  * Shared <head> fragment loading local Tailwind CSS build, fonts, i18n, and theme init.
  */
 
+// Memoizes static asset mtimes per PHP-FPM worker to avoid repeated stat() syscalls on every page render.
+function dlsAssetMtime(string $fullPath): int
+{
+    static $mtimes = [];
+    if (!array_key_exists($fullPath, $mtimes)) {
+        $mtimes[$fullPath] = (int) @filemtime($fullPath);
+    }
+    return $mtimes[$fullPath];
+}
+
 // Emits document metadata, OpenGraph/Twitter tags, canonical link, and <title>.
-function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $iconPath, bool $skipHeadTitle): void
+function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $iconPath, bool $skipHeadTitle, bool $skipI18n = false): void
 {
     $reqUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host = (string) ($_SERVER['HTTP_HOST'] ?? '127.0.0.1:8082');
     $canonicalUrl = $scheme . '://' . $host . $reqUri;
+    $apiBase = function_exists('dlsBrowserApiBase') ? dlsBrowserApiBase() : SSO_API_URL;
+    $apiOrigin = '';
+    $apiParts = parse_url($apiBase);
+    if (isset($apiParts['scheme'], $apiParts['host'])) {
+        $apiOrigin = $apiParts['scheme'] . '://' . $apiParts['host'] . (isset($apiParts['port']) ? ':' . $apiParts['port'] : '');
+    }
     ?>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -21,7 +37,10 @@ function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DENSO LMS">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="dls-api-base" content="<?= htmlspecialchars(SSO_API_URL, ENT_QUOTES, 'UTF-8') ?>">
+<meta name="dls-api-base" content="<?= htmlspecialchars($apiBase, ENT_QUOTES, 'UTF-8') ?>">
+    <?php if ($apiOrigin !== '' && strcasecmp($apiOrigin, $scheme . '://' . $host) !== 0) : ?>
+<link rel="preconnect" href="<?= htmlspecialchars($apiOrigin, ENT_QUOTES, 'UTF-8') ?>" crossorigin>
+    <?php endif; ?>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DENSO LMS">
 <meta property="og:title" content="<?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?>">
@@ -40,7 +59,7 @@ function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $
 <link rel="stylesheet" href="<?= htmlspecialchars($basePath . 'assets/css/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="<?= htmlspecialchars($basePath . 'assets/css/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>"></noscript>
     <?php
-    if (class_exists('Lang')) :
+    if (!$skipI18n && class_exists('Lang')) :
         $activeLocale = Lang::locale();
         $dictJson = $activeLocale === 'en' ? json_encode(Lang::all('en'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '{}';
         ?>
@@ -57,11 +76,11 @@ function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $
 // Emits @font-face declarations, search-clear resets, and Tailwind/SmartEd CSS links.
 function dlsRenderTailwindHeadStyles(string $basePath, bool $skipHeavyPlugins): void
 {
-    $twOutputVer = @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Tailwind_Output.css') ?: '1';
-    $twCleanVer = (int) @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_SmartEd_Clean.css');
-    $twDarkVer = (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Dark_Mode.css');
-    $chatCssVer = (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Support_Chat.css');
-    $driverCssVer = (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Driver_And_Actions.css');
+    $twOutputVer = dlsAssetMtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Tailwind_Output.css') ?: '1';
+    $twCleanVer = dlsAssetMtime(APP_ROOT . '/public/assets/css/DX_LMS_M_SmartEd_Clean.css');
+    $twDarkVer = dlsAssetMtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Dark_Mode.css');
+    $chatCssVer = dlsAssetMtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Support_Chat.css');
+    $driverCssVer = dlsAssetMtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Driver_And_Actions.css');
 
     if (!$skipHeavyPlugins) : ?>
 <link rel="preload" href="<?= $basePath ?>assets/fonts/DX_LMS_M_MaterialSymbolsOutlined.woff2" as="font" type="font/woff2" crossorigin="anonymous">
@@ -129,23 +148,23 @@ function dlsRenderTailwindHeadStyles(string $basePath, bool $skipHeavyPlugins): 
 }
 
 // Emits core client scripts, notification prefs, early dark-mode init, and skeleton swapper.
-function dlsRenderTailwindHeadScripts(string $basePath, bool $skipHeavyPlugins): void
+function dlsRenderTailwindHeadScripts(string $basePath, bool $skipHeavyPlugins, bool $forceLight = false): void
 {
     if (!$skipHeavyPlugins) : ?>
 <script src="<?= $basePath ?>assets/vendor/driverjs/driver.js.iife.js" defer></script>
-<script src="<?= $basePath ?>assets/js/guide/DX_LMS_M_Student_Guide_Steps.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/guide/DX_LMS_M_Student_Guide_Steps.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Student_User_Guide.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_User_Guide.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Network.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Network.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Student_Api.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_Api.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/guide/DX_LMS_M_Student_Guide_Steps.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/guide/DX_LMS_M_Student_Guide_Steps.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/DX_LMS_M_Student_User_Guide.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_User_Guide.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/DX_LMS_M_Network.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Network.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/DX_LMS_M_Student_Api.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_Api.js') ?>" defer></script>
 <script src="<?= $basePath ?>assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
 <script src="<?= $basePath ?>assets/js/DX_LMS_M_Helpers.js" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Form_Persist.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Form_Persist.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Image_Preview.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Image_Preview.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Notifications_Badge.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Notifications_Badge.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Action_Controls.js" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Table_Scroll_Hint.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Table_Scroll_Hint.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/DX_LMS_M_Form_Persist.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Form_Persist.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/DX_LMS_M_Image_Preview.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Image_Preview.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/DX_LMS_M_Notifications_Badge.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Notifications_Badge.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/DX_LMS_M_Table_Scroll_Hint.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Table_Scroll_Hint.js') ?>" defer></script>
     <?php endif; ?>
-<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Pwa_Install.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Pwa_Install.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Action_Controls.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Action_Controls.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Pwa_Install.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Pwa_Install.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php
     require_once APP_ROOT . '/includes/DX_LMS_M_Notification_Prefs.php';
     $notifPrefs = dlsGetNotificationPrefs((int) ($_SESSION['student_id'] ?? 0));
@@ -173,27 +192,32 @@ function dlsRenderTailwindHeadScripts(string $basePath, bool $skipHeavyPlugins):
 <script>
 (function() {
     'use strict';
+    var forceLight = <?= $forceLight ? 'true' : 'false' ?>;
     function applyRootTheme(theme) {
         var root = document.documentElement;
-        var isDark = theme === 'dark';
+        var isDark = !forceLight && theme === 'dark';
         root.classList.toggle('dark', isDark);
         root.classList.toggle('light', !isDark);
         root.setAttribute('data-theme', isDark ? 'dark' : 'light');
         root.setAttribute('data-swal2-theme', isDark ? 'dark' : 'light');
         root.style.colorScheme = isDark ? 'dark' : 'light';
     }
-    try {
-        if (localStorage.getItem('dls_theme_light_init') !== '1') {
-            localStorage.setItem('dls_theme_light_init', '1');
-            localStorage.setItem('dls_theme', 'light');
-            localStorage.setItem('theme', 'light');
-            localStorage.removeItem('dls_theme_explicit');
-        }
-        var isExplicit = localStorage.getItem('dls_theme_explicit') === '1';
-        var savedTheme = localStorage.getItem('dls_theme') || localStorage.getItem('theme');
-        applyRootTheme(isExplicit && savedTheme === 'dark' ? 'dark' : 'light');
-    } catch(e) {
+    if (forceLight) {
         applyRootTheme('light');
+    } else {
+        try {
+            if (localStorage.getItem('dls_theme_light_init') !== '1') {
+                localStorage.setItem('dls_theme_light_init', '1');
+                localStorage.setItem('dls_theme', 'light');
+                localStorage.setItem('theme', 'light');
+                localStorage.removeItem('dls_theme_explicit');
+            }
+            var isExplicit = localStorage.getItem('dls_theme_explicit') === '1';
+            var savedTheme = localStorage.getItem('dls_theme') || localStorage.getItem('theme');
+            applyRootTheme(isExplicit && savedTheme === 'dark' ? 'dark' : 'light');
+        } catch(e) {
+            applyRootTheme('light');
+        }
     }
 
     window.DLS_Theme = {
@@ -201,11 +225,19 @@ function dlsRenderTailwindHeadScripts(string $basePath, bool $skipHeavyPlugins):
             return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
         },
         toggle: function() {
+            if (forceLight) {
+                applyRootTheme('light');
+                return 'light';
+            }
             var next = this.get() === 'dark' ? 'light' : 'dark';
             this.set(next);
             return next;
         },
         set: function(theme) {
+            if (forceLight) {
+                applyRootTheme('light');
+                return;
+            }
             var resolved = theme === 'dark' ? 'dark' : 'light';
             applyRootTheme(resolved);
             try {
@@ -297,40 +329,26 @@ img.dls-lazy-img.is-loaded { opacity: 1; }
     var swapTimer = null;
     function hasContentSkeleton() { return Boolean(document.querySelector('[data-dls-content-skeleton]')); }
     function hideSkeleton() { clearTimeout(safetyTimer); root.classList.remove('dls-page-loading'); }
+    // Ensure SSR HTML renders immediately on load/refresh/back without getting stuck behind skeletons.
+    hideSkeleton();
     window.dlsScheduleListSwap = function(callback, delayMs) {
-        var wait = typeof delayMs === 'number' ? delayMs : 110;
+        var wait = typeof delayMs === 'number' ? Math.min(delayMs, 250) : 110;
         clearTimeout(swapTimer);
+        clearTimeout(safetyTimer);
         if (!hasContentSkeleton()) {
+            hideSkeleton();
             if (typeof callback === 'function') callback();
             return;
         }
         root.classList.add('dls-page-loading');
+        safetyTimer = setTimeout(hideSkeleton, 300);
         swapTimer = setTimeout(function() {
-            try { if (typeof callback === 'function') callback(); } finally { root.classList.remove('dls-page-loading'); }
+            try { if (typeof callback === 'function') callback(); } finally { hideSkeleton(); }
         }, wait);
     };
-    if (document.readyState === 'loading') {
-        root.classList.add('dls-page-loading');
-        safetyTimer = setTimeout(hideSkeleton, 600);
-        document.addEventListener('DOMContentLoaded', function() {
-            setTimeout(hideSkeleton, hasContentSkeleton() ? 90 : 0);
-        });
-        window.addEventListener('load', hideSkeleton);
-    }
+    document.addEventListener('DOMContentLoaded', hideSkeleton);
+    window.addEventListener('load', hideSkeleton);
     window.addEventListener('pageshow', hideSkeleton);
-    document.addEventListener('click', function(evt) {
-        var anchor = evt.target && evt.target.closest ? evt.target.closest('a[href]') : null;
-        if (!anchor || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) return;
-        if (anchor.target && anchor.target !== '_self') return;
-        if (anchor.closest('dialog, [role="dialog"], .swal2-container')) return;
-        var href = anchor.getAttribute('href') || '';
-        if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
-        if ((href.indexOf('?route=') !== -1 || href.charAt(0) === '/') && hasContentSkeleton()) {
-            root.classList.add('dls-page-loading');
-            clearTimeout(safetyTimer);
-            safetyTimer = setTimeout(hideSkeleton, 1200);
-        }
-    });
 })();
 </script>
 <script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Lazy_Images.js', ENT_QUOTES, 'UTF-8') ?>" defer></script>
@@ -346,9 +364,11 @@ function dlsRenderComponentDxLmsMTailwindHead(array $dlsVars = []): void
     $iconPath = $basePath . 'assets/img/icon/denso-vector-logo.png';
     $skipHeadTitle = !empty($skip_head_title);
     $skipHeavyPlugins = !empty($skip_heavy_plugins);
+    $forceLight = !empty($force_light);
+    $skipI18n = !empty($skip_i18n);
 
-    dlsRenderTailwindHeadMeta($pageTitle, $basePath, $iconPath, $skipHeadTitle);
+    dlsRenderTailwindHeadMeta($pageTitle, $basePath, $iconPath, $skipHeadTitle, $skipI18n);
     dlsRenderTailwindHeadStyles($basePath, $skipHeavyPlugins);
-    dlsRenderTailwindHeadScripts($basePath, $skipHeavyPlugins);
+    dlsRenderTailwindHeadScripts($basePath, $skipHeavyPlugins, $forceLight);
     dlsRenderTailwindHeadRuntime($basePath);
 }

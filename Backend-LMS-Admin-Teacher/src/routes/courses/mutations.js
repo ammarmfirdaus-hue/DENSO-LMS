@@ -69,8 +69,10 @@ function registerMutationRoutes(router) {
     try {
       const {
         courseCode, title, description, category, targetDivision, trainerNpk,
-        enrollmentScope, targetStudentNpks, publishMode, reviewerEmail, reviewComment, quiz
+        enrollmentScope, targetStudentNpks, validityDays, prerequisiteCourseIds, recertifyCourseId,
+        publishMode, reviewerEmail, reviewComment, quiz
       } = parsed.data;
+      const prereqJson = Array.isArray(prerequisiteCourseIds) && prerequisiteCourseIds.length ? JSON.stringify(prerequisiteCourseIds) : null;
       const effectiveTargetDivision = category === 'Wajib' ? targetDivision : null;
       if (publishMode === 'publish_now' && req.user.role !== 'admin') {
         return res.status(403).json({
@@ -101,16 +103,22 @@ function registerMutationRoutes(router) {
         .input('targetDivision', sql.NVarChar(120), effectiveTargetDivision)
         .input('creator', sql.VarChar(50), req.user.sub)
         .input('trainer', sql.VarChar(50), trainerCtx.effectiveTrainerNpk)
+        .input('validityDays', sql.Int, validityDays || null)
+        .input('prereqIds', sql.NVarChar(sql.MAX), prereqJson)
+        .input('recertCourseId', sql.Int, recertifyCourseId || null)
         .query(`INSERT INTO dbo.courses(
                   course_code,title,description,category,target_division,enrollment_scope,review_status,reviewer_npk,admin_comment,
-                  published_at,published_by,status,created_by,updated_by,assigned_trainer_npk
+                  published_at,published_by,status,created_by,updated_by,assigned_trainer_npk,
+                  validity_days,prerequisite_course_ids,recertify_course_id
                 )
-                OUTPUT INSERTED.course_id, INSERTED.course_code, INSERTED.title, INSERTED.category, INSERTED.target_division, INSERTED.enrollment_scope, INSERTED.review_status, INSERTED.thumbnail_path
+                OUTPUT INSERTED.course_id, INSERTED.course_code, INSERTED.title, INSERTED.category, INSERTED.target_division, INSERTED.enrollment_scope, INSERTED.review_status, INSERTED.thumbnail_path,
+                       INSERTED.validity_days, INSERTED.prerequisite_course_ids, INSERTED.recertify_course_id
                 VALUES(
                   @code,@title,@description,@category,@targetDivision,@scope,@reviewStatus,@reviewerNpk,@adminComment,
                   CASE WHEN @isPublishedNow=1 THEN SYSUTCDATETIME() ELSE NULL END,
                   CASE WHEN @isPublishedNow=1 THEN @creator ELSE NULL END,
-                  'active',@creator,@creator,@trainer
+                  'active',@creator,@creator,@trainer,
+                  @validityDays,@prereqIds,@recertCourseId
                 );
                 INSERT INTO dbo.activity_logs(employee_npk,activity_type,description)
                 VALUES(@creator,'course_created',CONCAT(N'Membuat course ',@code,N' (',@reviewStatus,N')'));`);
@@ -154,14 +162,18 @@ async function applyPostCreateCourseEffects({ created, description, category, en
       category: z.enum(['Wajib', 'Pilihan', 'Opsional']).transform(val => (val === 'Opsional' ? 'Pilihan' : val)),
       targetDivision: z.string().trim().max(120).nullable().optional().default(null).transform(val => (val && val.length > 0 ? val : null)),
       enrollmentScope: z.enum(['all', 'specific']).default('all'),
-      targetStudentNpks: z.array(z.string().trim().min(1).max(50)).max(1000).optional().default([])
+      targetStudentNpks: z.array(z.string().trim().min(1).max(50)).max(1000).optional().default([]),
+      validityDays: z.coerce.number().int().min(1).max(3650).nullable().optional().default(null),
+      prerequisiteCourseIds: z.array(z.coerce.number().int().positive()).max(50).nullable().optional().default(null),
+      recertifyCourseId: z.coerce.number().int().positive().nullable().optional().default(null)
     }).safeParse(req.body);
     if (!id.success || !input.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Data pembaruan course tidak valid.' } });
     try {
       if (!(await courseAccess(id.data, req.user))) return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
       const lock = await getCourseEditLock(id.data);
       if (lock) return sendCoursePublishedLock(res, lock);
-      const { title, description, category, targetDivision, enrollmentScope, targetStudentNpks } = input.data;
+      const { title, description, category, targetDivision, enrollmentScope, targetStudentNpks, validityDays, prerequisiteCourseIds, recertifyCourseId } = input.data;
+      const prereqJson = Array.isArray(prerequisiteCourseIds) && prerequisiteCourseIds.length ? JSON.stringify(prerequisiteCourseIds) : null;
       const effectiveTargetDivision = category === 'Wajib' ? targetDivision : null;
       const updated = await pool.request()
         .input('id', sql.BigInt, id.data)
@@ -171,9 +183,13 @@ async function applyPostCreateCourseEffects({ created, description, category, en
         .input('targetDivision', sql.NVarChar(120), effectiveTargetDivision)
         .input('scope', sql.VarChar(20), enrollmentScope)
         .input('updater', sql.VarChar(50), req.user.sub)
+        .input('validityDays', sql.Int, validityDays || null)
+        .input('prereqIds', sql.NVarChar(sql.MAX), prereqJson)
+        .input('recertCourseId', sql.Int, recertifyCourseId || null)
         .query(`UPDATE dbo.courses SET title=@title,description=@description,category=@category,target_division=@targetDivision,enrollment_scope=@scope,
+          validity_days=@validityDays,prerequisite_course_ids=@prereqIds,recertify_course_id=@recertCourseId,
           updated_by=@updater,updated_at=SYSUTCDATETIME()
-          OUTPUT INSERTED.course_id,INSERTED.course_code,INSERTED.review_status
+          OUTPUT INSERTED.course_id,INSERTED.course_code,INSERTED.review_status,INSERTED.validity_days,INSERTED.prerequisite_course_ids,INSERTED.recertify_course_id
           WHERE course_id=@id`);
       const course = updated.recordset[0];
       if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });

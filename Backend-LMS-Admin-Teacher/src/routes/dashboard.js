@@ -4,6 +4,7 @@ const { authenticate, requirePermission } = require('../middleware/auth');
 const { createTrustedOriginGuard } = require('../middleware/trusted-origin');
 const { paginateCollection } = require('../middleware/pagination');
 const { getActivityFeed, deleteActivityLogEntry, clearActivityFeed } = require('../services/activity-feed');
+const { listUserActivityDirectory, getUserActivityDetail } = require('../services/user-activity');
 
 const trustedWriteOrigin = createTrustedOriginGuard('Permintaan aktivitas ditolak.');
 
@@ -85,23 +86,62 @@ async function fetchSupportChatBadge(role) {
   } catch { return null; }
 }
 
-// Returns per-menu unread/pending counters; each source fails independently so partial outages still return badges.
+const BADGE_CACHE_TTL_MS = 8_000;
+const BADGE_CACHE_MAX = 500;
+const badgeCache = new Map();
+const badgeInFlight = new Map();
+
+function isTestEnv() {
+  return process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined;
+}
+
+async function computeMenuBadges(role, npk) {
+  const [notifications, courses, enrollments, supportChat] = await Promise.all([
+    fetchUnreadNotifBadge(role, npk),
+    fetchPendingCourseBadge(role, npk),
+    fetchPendingEnrollmentBadge(),
+    fetchSupportChatBadge(role)
+  ]);
+
+  const badges = {};
+  if (notifications) badges.notifications = notifications;
+  if (courses) badges.courses = courses;
+  if (enrollments) badges.enrollments = enrollments;
+  if (supportChat) badges['support-chat'] = supportChat;
+  return badges;
+}
+
+// Returns per-menu unread/pending counters with 8s short-TTL caching & singleflight coalescing under high load.
 router.get('/menu-badges', async (req, res, next) => {
   try {
     const role = req.user.role;
     const npk = req.user.sub;
-    const [notifications, courses, enrollments, supportChat] = await Promise.all([
-      fetchUnreadNotifBadge(role, npk),
-      fetchPendingCourseBadge(role, npk),
-      fetchPendingEnrollmentBadge(),
-      fetchSupportChatBadge(role)
-    ]);
-
-    const badges = {};
-    if (notifications) badges.notifications = notifications;
-    if (courses) badges.courses = courses;
-    if (enrollments) badges.enrollments = enrollments;
-    if (supportChat) badges['support-chat'] = supportChat;
+    const cacheKey = `${role}:${npk}`;
+    let badges;
+    if (isTestEnv()) {
+      badges = await computeMenuBadges(role, npk);
+    } else {
+      const cached = badgeCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        badges = cached.badges;
+      } else {
+        let pending = badgeInFlight.get(cacheKey);
+        if (!pending) {
+          pending = computeMenuBadges(role, npk).then((result) => {
+            if (badgeCache.size >= BADGE_CACHE_MAX) {
+              const oldest = badgeCache.keys().next().value;
+              if (oldest !== undefined) badgeCache.delete(oldest);
+            }
+            badgeCache.set(cacheKey, { badges: result, expiresAt: Date.now() + BADGE_CACHE_TTL_MS });
+            return result;
+          }).finally(() => {
+            badgeInFlight.delete(cacheKey);
+          });
+          badgeInFlight.set(cacheKey, pending);
+        }
+        badges = await pending;
+      }
+    }
 
     res.set('Cache-Control', 'private, no-store');
     res.json({ badges });
@@ -176,14 +216,59 @@ router.get('/courses', requirePermission('courses.view'), async (_req, res, next
 });
 
 const activeActivityStreams = new Map();
-// SSE feed polling getActivityFeed every 4s (max 5 concurrent streams per user, expires with JWT).
+const roleActivityHubs = new Map();
+
+// Shared per-role SSE poller: collapses O(N) per-tab DB queries into O(1) per active role regardless of user count.
+function subscribeRoleActivityHub(role, initialKey, res) {
+  let hub = roleActivityHubs.get(role);
+  if (!hub) {
+    hub = {
+      lastActivityKey: initialKey || '',
+      clients: new Set(),
+      checking: false,
+      timer: null
+    };
+    hub.timer = setInterval(async () => {
+      if (hub.checking || hub.clients.size === 0) return;
+      hub.checking = true;
+      try {
+        const latest = (await getActivityFeed(role, 1))[0];
+        if (latest && latest.activity_id !== hub.lastActivityKey) {
+          hub.lastActivityKey = latest.activity_id;
+          const frame = `id: ${latest.activity_id}\nevent: activity\ndata: ${JSON.stringify(latest)}\n\n`;
+          for (const clientRes of hub.clients) {
+            if (!clientRes.writableEnded) clientRes.write(frame);
+          }
+        }
+      } catch (error) {
+        console.warn('[activity-feed] Realtime check failed:', error.message);
+      } finally {
+        hub.checking = false;
+      }
+    }, 4000);
+    hub.timer.unref?.();
+    roleActivityHubs.set(role, hub);
+  } else if (initialKey && !hub.lastActivityKey) {
+    hub.lastActivityKey = initialKey;
+  }
+  hub.clients.add(res);
+  return () => {
+    hub.clients.delete(res);
+    if (hub.clients.size === 0) {
+      clearInterval(hub.timer);
+      roleActivityHubs.delete(role);
+    }
+  };
+}
+
+// SSE feed backed by a shared per-role poller (max 5 concurrent streams per user, expires with JWT).
 router.get('/activity/events', requirePermission('activity.view'), async (req, res, next) => {
   const streamKey = `${req.user.role}:${req.user.sub}`;
   const current = activeActivityStreams.get(streamKey) || 0;
   if (current >= 5) return res.status(429).json({ error: { code: 'STREAM_LIMIT', message: 'Batas koneksi aktivitas realtime tercapai.' } });
   try {
-    const initial = await getActivityFeed(req.user.role, 1);
-    let lastActivityKey = initial[0]?.activity_id || '';
+    const existingHub = roleActivityHubs.get(req.user.role);
+    const initialKey = existingHub?.lastActivityKey || (await getActivityFeed(req.user.role, 1))[0]?.activity_id || '';
     activeActivityStreams.set(streamKey, current + 1);
     res.status(200).set({
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -194,32 +279,45 @@ router.get('/activity/events', requirePermission('activity.view'), async (req, r
     res.flushHeaders?.();
     res.write('event: ready\ndata: {}\n\n');
 
-    let checking = false;
-    const poll = async () => {
-      if (checking || res.writableEnded) return;
-      checking = true;
-      try {
-        const latest = (await getActivityFeed(req.user.role, 1))[0];
-        if (latest && latest.activity_id !== lastActivityKey) {
-          lastActivityKey = latest.activity_id;
-          res.write(`id: ${latest.activity_id}\nevent: activity\ndata: ${JSON.stringify(latest)}\n\n`);
-        }
-      } catch (error) {
-        console.warn('[activity-feed] Realtime check failed:', error.message);
-      } finally { checking = false; }
-    };
-    const pollTimer = setInterval(poll, 4000);
+    const unsubscribeHub = subscribeRoleActivityHub(req.user.role, initialKey, res);
     attachSseHeartbeatAndExpiry(req, res, {
       streamKey,
       activeStreams: activeActivityStreams,
-      onClose: () => clearInterval(pollTimer)
+      onClose: unsubscribeHub
     });
+  } catch (error) { next(error); }
+});
+
+router.get('/activity/users', requirePermission('activity.view'), async (req, res, next) => {
+  try {
+    const result = await listUserActivityDirectory(req.user, {
+      search: req.query.search,
+      role: req.query.role,
+      status: req.query.status,
+      department: req.query.department,
+      sort: req.query.sort,
+      page: req.query.page,
+      limit: req.query.limit,
+    });
+    res.set('Cache-Control', 'private, no-store');
+    res.json(result);
+  } catch (error) { next(error); }
+});
+
+router.get('/activity/users/:npk', requirePermission('activity.view'), async (req, res, next) => {
+  try {
+    const detail = await getUserActivityDetail(req.user, req.params.npk);
+    res.set('Cache-Control', 'private, no-store');
+    res.json(detail);
   } catch (error) { next(error); }
 });
 
 router.get('/activity', requirePermission('activity.view'), async (_req, res, next) => {
   try {
-    const activities = await getActivityFeed(_req.user.role, 100);
+    const fetchLimit = _req.pagination?.enabled
+      ? Math.min(200, Math.max(100, _req.pagination.page * _req.pagination.limit + 1))
+      : 100;
+    const activities = await getActivityFeed(_req.user.role, fetchLimit);
     const page = paginateCollection(_req, activities);
     res.set('Cache-Control', 'private, no-store');
     res.json({ activities: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });

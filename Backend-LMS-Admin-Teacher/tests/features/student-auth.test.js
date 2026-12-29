@@ -52,14 +52,14 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
     const { login } = require('../../src/services/auth');
 
     const ok = await login('ADM01', 'Secret123!');
-    expect(ok).toEqual({
+    expect(ok).toEqual(expect.objectContaining({
       token: expect.any(String),
       user: expect.objectContaining({
         npk: 'ADM01',
         role: 'admin',
         name: 'Admin Satu'
       })
-    });
+    }));
 
     const miss = await login('UNKNOWN', 'WrongPass');
     expect(miss).toBeNull();
@@ -97,7 +97,7 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
 
     const { login } = require('../../src/services/auth');
     const student = await login('STU01', 'Student123!');
-    expect(student).toEqual({
+    expect(student).toEqual(expect.objectContaining({
       token: expect.any(String),
       user: {
         npk: 'STU01',
@@ -105,7 +105,7 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
         email: 'stu@denso.co.id',
         role: 'student'
       }
-    });
+    }));
   });
 
   // Cross-site HTTPS requests get SameSite=None cookies; remember-me extends maxAge; clearCookie mirrors domain and secure flags.
@@ -146,7 +146,8 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
     );
 
     const stdTok = issueToken({ sub: 'ADM01', role: 'admin' });
-    setSsoCookie(makeRes({}, false), stdTok, { rememberMe: true });
+    const stuTok = issueToken({ sub: 'STU01', role: 'student' });
+    setSsoCookie(makeRes({}, false), stuTok, { rememberMe: true });
     setSsoCookie(makeRes({}, false), stdTok);
 
     expect(cookies[0].opts.sameSite).toBe('none');

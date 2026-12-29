@@ -65,6 +65,12 @@ function QuizzesCatalogSection({
         </div>
       )}
 
+      {quizPage.total > 0 && (
+        <Card noPadding className="overflow-hidden">
+          <Pagination position="top" {...quizPage} onPageChange={quizPage.setPage} onPageSizeChange={quizPage.setPageSize} pageSizes={[25, 50, 100, 200]} />
+        </Card>
+      )}
+
       <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Daftar quiz per course">
         {quizPage.pagedItems.map((course) => (
           <QuizCard
@@ -83,7 +89,7 @@ function QuizzesCatalogSection({
       </section>
 
       <Card noPadding className="overflow-hidden">
-        <Pagination {...quizPage} onPageChange={quizPage.setPage} onPageSizeChange={quizPage.setPageSize} pageSizes={[8, 16, 32]} />
+        <Pagination {...quizPage} onPageChange={quizPage.setPage} onPageSizeChange={quizPage.setPageSize} pageSizes={[25, 50, 100, 200]} />
       </Card>
     </>
   );
@@ -93,6 +99,7 @@ QuizzesCatalogSection.propTypes = {
   loading: PropTypes.bool,
   quizPage: PropTypes.shape({
     listLoading: PropTypes.bool,
+    total: PropTypes.number,
     pagedItems: PropTypes.array.isRequired,
     setPage: PropTypes.func.isRequired,
     setPageSize: PropTypes.func.isRequired,
@@ -177,7 +184,7 @@ export default function QuizzesPage() {
         void showAlert.error('Gagal Memuat Daftar Quiz', loadError.message);
       }
     } finally {
-      if (seq === loadSeqRef.current) setLoading(false);
+      setLoading(false);
     }
   }, []);
 
@@ -201,7 +208,7 @@ export default function QuizzesPage() {
         setError(loadError.message);
         void showAlert.error('Gagal Memuat Daftar Quiz', loadError.message);
       } finally {
-        if (active && seq === loadSeqRef.current) setLoading(false);
+        if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
@@ -221,7 +228,7 @@ export default function QuizzesPage() {
     [courses, search, statusFilter]
   );
 
-  const quizPage = usePagination(filtered, 8);
+  const quizPage = usePagination(filtered, 25);
   const filteredQuizzes = filtered.filter((course) => course.quiz);
   const selectedFilteredQuizzes = filteredQuizzes.filter((course) => selectedCourses.has(String(course.course_code)));
 

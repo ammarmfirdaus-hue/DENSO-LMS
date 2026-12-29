@@ -214,10 +214,11 @@ PgOptionsEditor.propTypes = {
 function QuestionAttachmentPanel({ resolvedImg, uploading, onUpload, onClear }) {
   return (
     <div className="rounded-xl border border-outline/70 bg-surface-low/50 p-4 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-bold uppercase tracking-wider text-muted">
           Gambar Pendukung (Opsional)
         </span>
+        <span className="text-[11px] text-muted">JPG, PNG, GIF, WebP · Maks. 1600 px · Maks. 5 MB</span>
       </div>
 
       {resolvedImg ? (
@@ -260,7 +261,7 @@ function QuestionAttachmentPanel({ resolvedImg, uploading, onUpload, onClear }) 
           <span className="text-xs font-semibold text-on-surface">
             {uploading ? 'Mengunggah gambar…' : 'Klik untuk pilih gambar soal'}
           </span>
-          <span className="text-[11px] text-muted">JPG, PNG, GIF, atau WebP</span>
+          <span className="text-[11px] text-muted">JPG, PNG, GIF, atau WebP · Maks. 1600 px · Maks. 5 MB</span>
           <input
             type="file"
             accept="image/jpeg,image/png,image/gif,image/webp"

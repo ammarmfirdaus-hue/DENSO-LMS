@@ -2,49 +2,38 @@ const bcrypt = require('bcrypt');
 const mysql = require('mysql2/promise');
 const crypto = require('node:crypto');
 const env = require('../config/env');
+const { buildStudentDbConfig } = require('../config/student-db');
 const { comparePassword, hashPassword } = require('./bcrypt-pool');
 
 let pool;
 let managementPool;
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync('DLS-invalid-account-password', 12);
 
+const STUDENT_POOL_MAX = Math.max(25, Number(process.env.STUDENT_DB_POOL_MAX) || 40);
+
 // Separate MySQL pool for student login/auth checks; disabled when STUDENT_AUTH_ENABLED !== 'true'.
 function getStudentPool() {
   if (env.STUDENT_AUTH_ENABLED !== 'true') return null;
-  pool ||= mysql.createPool({
-    host: env.STUDENT_DB_HOST,
-    port: env.STUDENT_DB_PORT,
-    database: env.STUDENT_DB_NAME,
-    user: env.STUDENT_DB_USER,
-    password: env.STUDENT_DB_PASSWORD,
+  pool ||= mysql.createPool(buildStudentDbConfig(env, {
     waitForConnections: true,
-    connectionLimit: 25,
+    connectionLimit: STUDENT_POOL_MAX,
     queueLimit: 0,
-    charset: 'utf8mb4',
     enableKeepAlive: true,
-    decimalNumbers: true,
-    timezone: 'Z'
-  });
+    keepAliveInitialDelay: 10000
+  }));
   return pool;
 }
 
 function getStudentManagementPool() {
   // A blank password is supported only by local development setups that use
   // passwordless MySQL. config/env.js enforces a strong password in production.
-  managementPool ||= mysql.createPool({
-    host: env.STUDENT_DB_HOST,
-    port: env.STUDENT_DB_PORT,
-    database: env.STUDENT_DB_NAME,
-    user: env.STUDENT_DB_USER,
-    password: env.STUDENT_DB_PASSWORD,
+  managementPool ||= mysql.createPool(buildStudentDbConfig(env, {
     waitForConnections: true,
-    connectionLimit: 25,
+    connectionLimit: STUDENT_POOL_MAX,
     queueLimit: 0,
-    charset: 'utf8mb4',
     enableKeepAlive: true,
-    decimalNumbers: true,
-    timezone: 'Z'
-  });
+    keepAliveInitialDelay: 10000
+  }));
   return managementPool;
 }
 

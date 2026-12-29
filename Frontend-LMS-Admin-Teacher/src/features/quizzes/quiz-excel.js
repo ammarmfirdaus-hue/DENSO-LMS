@@ -5,6 +5,10 @@ import {
   numberCell,
   makeZip
 } from '../../utils/xlsx-export.js';
+import {
+  TPL_STYLE,
+  buildCorporateTemplateStylesXml
+} from '../../utils/xlsx-template-styles.js';
 
 const decoder = new TextDecoder('utf-8');
 
@@ -66,54 +70,104 @@ const SAMPLE_QUESTIONS = [
   }
 ];
 
-// Generates structured OOXML workbook with red column headers, readable row spacing, and wrapped text.
-function buildQuizWorkbookXml({ questions }) {
-  const rows = questions || [];
-  const totalPts = Number(rows.reduce((sum, q) => sum + Number(q.points ?? 10), 0).toFixed(2));
-  const lastDataRow = Math.max(1, rows.length + 1);
-  const totalRow = lastDataRow + 1;
-  const headerCells = HEADERS.map((header, i) => textCell(`${columnName(i)}1`, header, 1)).join('');
-  const rowXml = [`<row r="1" ht="36" customHeight="1">${headerCells}</row>`];
+const QUIZ_MIN_BODY_ROWS = 50;
+const QUIZ_MAX_VALIDATION_ROW = 501;
 
-  rows.forEach((q, idx) => {
-    const rNum = idx + 2;
-    const qType = q.questionType || q.question_type || 'pg';
-    const opts = Array.isArray(q.options) ? q.options : [];
-    const correctIdx = Number(q.correctOption ?? q.correct_option ?? 0);
-    const correctLetter = qType === 'pg' ? String.fromCodePoint(65 + Math.max(0, Math.min(5, correctIdx))) : '';
-    const cells = [
-      numberCell(`A${rNum}`, idx + 1, 4),
-      textCell(`B${rNum}`, qType, 3),
-      textCell(`C${rNum}`, q.text || '', 2),
-      numberCell(`D${rNum}`, Number(q.points ?? 10), 4),
-      textCell(`E${rNum}`, qType === 'pg' ? (opts[0] || '') : '', 2),
-      textCell(`F${rNum}`, qType === 'pg' ? (opts[1] || '') : '', 2),
-      textCell(`G${rNum}`, qType === 'pg' ? (opts[2] || '') : '', 2),
-      textCell(`H${rNum}`, qType === 'pg' ? (opts[3] || '') : '', 2),
-      textCell(`I${rNum}`, qType === 'pg' ? (opts[4] || '') : '', 2),
-      textCell(`J${rNum}`, qType === 'pg' ? (opts[5] || '') : '', 2),
-      textCell(`K${rNum}`, correctLetter, 3),
-      textCell(`L${rNum}`, qType !== 'pg' ? (q.answerKey || q.answer_key || '') : '', 2)
-    ];
-    const rowCellsXml = cells.join('');
-    rowXml.push(`<row r="${rNum}" ht="36" customHeight="1">${rowCellsXml}</row>`);
+function buildQuizQuestionRowXml(q, idx, rNum) {
+  const isSample = Boolean(q);
+  const qType = q ? (q.questionType || q.question_type || 'pg') : '';
+  const opts = q && Array.isArray(q.options) ? q.options : [];
+  const correctIdx = q ? Number(q.correctOption ?? q.correct_option ?? 0) : 0;
+  const correctLetter = q && qType === 'pg' ? String.fromCodePoint(65 + Math.max(0, Math.min(5, correctIdx))) : '';
+  const pgOpt = (i) => (q && qType === 'pg' ? (opts[i] || '') : '');
+  const nonPgKey = q && qType !== 'pg' ? (q.answerKey || q.answer_key || '') : '';
+  const cells = [
+    q ? numberCell(`A${rNum}`, idx + 1, TPL_STYLE.INT) : textCell(`A${rNum}`, '', TPL_STYLE.INT),
+    textCell(`B${rNum}`, qType, TPL_STYLE.CENTER),
+    textCell(`C${rNum}`, q?.text || '', TPL_STYLE.LEFT),
+    q ? numberCell(`D${rNum}`, Number(q.points ?? 10), TPL_STYLE.DECIMAL) : textCell(`D${rNum}`, '', TPL_STYLE.DECIMAL),
+    textCell(`E${rNum}`, pgOpt(0), TPL_STYLE.LEFT),
+    textCell(`F${rNum}`, pgOpt(1), TPL_STYLE.LEFT),
+    textCell(`G${rNum}`, pgOpt(2), TPL_STYLE.LEFT),
+    textCell(`H${rNum}`, pgOpt(3), TPL_STYLE.LEFT),
+    textCell(`I${rNum}`, pgOpt(4), TPL_STYLE.LEFT),
+    textCell(`J${rNum}`, pgOpt(5), TPL_STYLE.LEFT),
+    textCell(`K${rNum}`, correctLetter, TPL_STYLE.CENTER),
+    textCell(`L${rNum}`, nonPgKey, TPL_STYLE.LEFT),
+  ];
+  const rowHeight = isSample ? 34 : 24;
+  return `<row r="${rNum}" ht="${rowHeight}" customHeight="1">${cells.join('')}</row>`;
+}
+
+function buildQuizOptionsSheetXml() {
+  const qTypes = ['pg', 'essay', 'file_upload'];
+  const pgKeys = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const header = `<row r="1" ht="24" customHeight="1">${textCell('A1', 'TIPE SOAL', TPL_STYLE.HEADER)}${textCell('B1', 'KUNCI PG', TPL_STYLE.HEADER)}</row>`;
+  const bodyRows = Array.from({ length: Math.max(qTypes.length, pgKeys.length) }, (_, i) => {
+    const typeCell = textCell(`A${i + 2}`, qTypes[i] || '', TPL_STYLE.LEFT);
+    const keyCell = textCell(`B${i + 2}`, pgKeys[i] || '', TPL_STYLE.CENTER);
+    return `<row r="${i + 2}" ht="22" customHeight="1">${typeCell}${keyCell}</row>`;
   });
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${[header, ...bodyRows].join('')}</sheetData></worksheet>`;
+}
 
-  const totalFormulaXml = `<c r="D${totalRow}" s="6"><f>SUM(D2:D${lastDataRow})</f><v>${totalPts}</v></c>`;
-  const totalLabelXml = textCell(`A${totalRow}`, 'TOTAL SKOR', 5);
-  const totalNoteXml = textCell(`E${totalRow}`, 'Target: 100 poin', 5);
-  rowXml.push(`<row r="${totalRow}" ht="28" customHeight="1">${totalLabelXml}${totalFormulaXml}${totalNoteXml}</row>`);
+// Generates a consistent corporate OOXML workbook with DENSO red headers, empty ready rows, hidden dropdown sheet, and dynamic SUM.
+function buildQuizWorkbookXml({ questions }) {
+  const rows = Array.isArray(questions) ? questions : [];
+  const totalBodyRows = Math.max(rows.length, QUIZ_MIN_BODY_ROWS);
+  const lastDataRow = totalBodyRows + 1;
+  const totalRow = lastDataRow + 1;
+  const totalPts = Number(rows.reduce((sum, q) => sum + Number(q.points ?? 10), 0).toFixed(2));
+  const headerCells = HEADERS.map((header, i) => textCell(`${columnName(i)}1`, header, TPL_STYLE.HEADER)).join('');
+  const rowXml = [`<row r="1" ht="32" customHeight="1">${headerCells}</row>`];
+
+  for (let idx = 0; idx < totalBodyRows; idx += 1) {
+    const q = idx < rows.length ? rows[idx] : null;
+    rowXml.push(buildQuizQuestionRowXml(q, idx, idx + 2));
+  }
+
+  const totalFormulaXml = `<c r="D${totalRow}" s="${TPL_STYLE.LAST_BOLD_DECIMAL}"><f>SUM(D2:D${lastDataRow})</f><v>${totalPts}</v></c>`;
+  const totalCells = [
+    textCell(`A${totalRow}`, 'TOTAL SKOR', TPL_STYLE.LAST_BOLD_LEFT),
+    textCell(`B${totalRow}`, '', TPL_STYLE.LAST_BOLD_LEFT),
+    textCell(`C${totalRow}`, '', TPL_STYLE.LAST_BOLD_LEFT),
+    totalFormulaXml,
+    ...['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'].map((col, idx) =>
+      textCell(`${col}${totalRow}`, idx === 0 ? 'Target: 100 poin' : '', TPL_STYLE.LAST_BOLD_LEFT)
+    )
+  ];
+  rowXml.push(`<row r="${totalRow}" ht="28" customHeight="1">${totalCells.join('')}</row>`);
+
   const colsXml = WIDTHS.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
-  const sheetDataXml = rowXml.join('');
-  const worksheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:L${totalRow}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${colsXml}</cols><sheetData>${sheetDataXml}</sheetData><autoFilter ref="A1:L${lastDataRow}"/><mergeCells count="2"><mergeCell ref="A${totalRow}:C${totalRow}"/><mergeCell ref="E${totalRow}:L${totalRow}"/></mergeCells><dataValidations count="3"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="B2:B501"><formula1>"pg,essay,file_upload"</formula1></dataValidation><dataValidation type="decimal" operator="between" allowBlank="1" showErrorMessage="1" sqref="D2:D501"><formula1>0</formula1><formula2>100</formula2></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="K2:K501"><formula1>"A,B,C,D,E,F"</formula1></dataValidation></dataValidations><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/></worksheet>`;
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.##"/></numFmts><fonts count="3"><font><sz val="11"/><color rgb="FF18181B"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF18181B"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDC2626"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFE4E4E7"/></bottom></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF18181B"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment vertical="top" wrapText="1" indent="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0"><alignment vertical="center"/></xf><xf numFmtId="164" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const worksheet =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>` +
+    `<dimension ref="A1:L${totalRow}"/>` +
+    `<sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    `<cols>${colsXml}</cols>` +
+    `<sheetData>${rowXml.join('')}</sheetData>` +
+    `<autoFilter ref="A1:L${lastDataRow}"/>` +
+    `<mergeCells count="2"><mergeCell ref="A${totalRow}:C${totalRow}"/><mergeCell ref="E${totalRow}:L${totalRow}"/></mergeCells>` +
+    `<dataValidations count="3">` +
+      `<dataValidation type="list" allowBlank="1" errorStyle="stop" showErrorMessage="1" sqref="B2:B${QUIZ_MAX_VALIDATION_ROW}"><formula1>QuestionTypeOptions</formula1></dataValidation>` +
+      `<dataValidation type="decimal" operator="between" allowBlank="1" errorStyle="stop" showErrorMessage="1" sqref="D2:D${QUIZ_MAX_VALIDATION_ROW}"><formula1>0</formula1><formula2>100</formula2></dataValidation>` +
+      `<dataValidation type="list" allowBlank="1" errorStyle="stop" showErrorMessage="1" sqref="K2:K${QUIZ_MAX_VALIDATION_ROW}"><formula1>PgKeyOptions</formula1></dataValidation>` +
+    `</dataValidations>` +
+    `<pageMargins left="0.35" right="0.35" top="0.45" bottom="0.45" header="0.2" footer="0.2"/>` +
+    `<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0" paperSize="9"/>` +
+    `</worksheet>`;
+
+  const optionsSheet = buildQuizOptionsSheetXml();
+
   const files = {
-    '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
     '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Daftar Soal" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Daftar Soal" sheetId="1" r:id="rId1"/><sheet name="_Pilihan" sheetId="2" state="hidden" r:id="rId2"/></sheets><definedNames><definedName name="QuestionTypeOptions">'_Pilihan'!$A$2:$A$4</definedName><definedName name="PgKeyOptions">'_Pilihan'!$B$2:$B$7</definedName></definedNames></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
     'xl/worksheets/sheet1.xml': worksheet,
-    'xl/styles.xml': styles
+    'xl/worksheets/sheet2.xml': optionsSheet,
+    'xl/styles.xml': buildCorporateTemplateStylesXml()
   };
   return makeZip(files);
 }

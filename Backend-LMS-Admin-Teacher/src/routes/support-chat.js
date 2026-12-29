@@ -1,12 +1,31 @@
+const crypto = require('node:crypto');
+const fs = require('node:fs/promises');
+const path = require('node:path');
 const express = require('express');
 const { z } = require('zod');
 const { sql, pool } = require('../config/database');
 const { authenticate } = require('../middleware/auth');
+const { createImageUpload } = require('../middleware/forum-upload');
+const { uploadLimiter } = require('../middleware/rate-limit');
 const { getStudentIdentity } = require('../services/student-auth');
+const { parseForumImageBuffer } = require('../services/forum-image');
+const { convertImageBufferToWebP } = require('../services/image-converter');
+const { scanBufferForMalware } = require('../services/malware-scan');
+const { sendImmutableMediaFile } = require('../services/static-media');
 const { supportChatEvents, publishSupportChatEvent } = require('../services/support-chat-events');
 
 const router = express.Router();
 router.use(authenticate);
+
+const CHAT_UPLOAD_DIR = path.resolve(__dirname, '../../uploads/support-chat');
+const CHAT_ATTACHMENT_PREFIX = '/support-chat/attachments/';
+const CHAT_ATTACHMENT_REGEX = /^[0-9a-f-]{36}\.(jpg|png|gif|webp)$/i;
+const chatImageUpload = createImageUpload({
+  errorMessage: 'Lampiran chat hanya menerima gambar JPG, PNG, GIF, atau WebP (maks. 5 MB).',
+  fields: 4,
+  parts: 6,
+  fieldSize: 8000
+});
 
 const activeChatStreams = new Map();
 const PRESENCE_TTL_SECONDS = 45;
@@ -15,8 +34,45 @@ let presenceCache = { expiresAt: 0, data: { online: false, online_count: 0, admi
 
 const messageBodySchema = z.object({
   student_id: z.coerce.number().int().positive().optional(),
-  message_text: z.string().trim().min(1, 'Pesan tidak boleh kosong.').max(1000, 'Pesan maksimal 1000 karakter.'),
+  message_text: z.string().trim().max(1000, 'Pesan maksimal 1000 karakter.').optional().default(''),
 });
+
+function parseOptionalChatUpload(req, res, next) {
+  const ct = String(req.headers['content-type'] || '');
+  if (!ct.toLowerCase().includes('multipart/form-data')) return next();
+  return uploadLimiter(req, res, (limitErr) => {
+    if (limitErr) return next(limitErr);
+    return chatImageUpload.single('image')(req, res, next);
+  });
+}
+
+async function storeSupportChatImage(file) {
+  if (!file) return null;
+  const parsed = parseForumImageBuffer(file.mimetype, file.buffer);
+  if (!parsed) {
+    const err = new Error('Format gambar lampiran tidak valid. Gunakan JPG, PNG, GIF, atau WebP.');
+    err.status = 415;
+    throw err;
+  }
+  const scan = await scanBufferForMalware(file.buffer);
+  if (!scan.clean) {
+    const err = new Error(`Gambar ditolak oleh pemindai keamanan (${scan.virus}).`);
+    err.status = 422;
+    throw err;
+  }
+  const webp = await convertImageBufferToWebP(file.buffer, { quality: 85, maxEdge: 1920 });
+  const filename = `${crypto.randomUUID()}${webp.extension}`;
+  await fs.mkdir(CHAT_UPLOAD_DIR, { recursive: true });
+  await fs.writeFile(path.join(CHAT_UPLOAD_DIR, filename), webp.buffer, { flag: 'wx', mode: 0o640 });
+  return `${CHAT_ATTACHMENT_PREFIX}${filename}`;
+}
+
+async function removeChatAttachmentFile(publicPath) {
+  if (typeof publicPath !== 'string' || !publicPath.startsWith(CHAT_ATTACHMENT_PREFIX)) return;
+  const filename = publicPath.slice(CHAT_ATTACHMENT_PREFIX.length);
+  if (!CHAT_ATTACHMENT_REGEX.test(filename)) return;
+  await fs.unlink(path.join(CHAT_UPLOAD_DIR, filename)).catch(() => {});
+}
 
 function roleOf(req) {
   return String(req.user?.role || '').toLowerCase();
@@ -127,7 +183,7 @@ router.get('/conversations', async (req, res, next) => {
           student_id,
           student_npk,
           student_name,
-          message_text,
+          CASE WHEN LEN(LTRIM(RTRIM(ISNULL(message_text, '')))) > 0 THEN message_text ELSE N'[Lampiran gambar]' END AS message_text,
           sender_role,
           created_at,
           ROW_NUMBER() OVER (PARTITION BY student_id ORDER BY message_id DESC) AS rn
@@ -158,6 +214,41 @@ router.get('/conversations', async (req, res, next) => {
   }
 });
 
+async function fetchSupportChatMessages(targetStudentId, { afterId, beforeId, limit }) {
+  if (afterId > 0) {
+    const result = await pool.request()
+      .input('student_id', sql.BigInt, targetStudentId)
+      .input('after_id', sql.BigInt, afterId)
+      .input('limit', sql.Int, limit)
+      .query(`
+        SELECT TOP (@limit)
+          message_id, student_id, student_npk, student_name,
+          sender_role, sender_npk, sender_name, message_text, attachment_path, is_read, created_at
+        FROM dbo.support_chat_messages
+        WHERE student_id = @student_id AND message_id > @after_id
+        ORDER BY message_id ASC
+      `);
+    return { rows: result.recordset || [], hasMore: false };
+  }
+  const req = pool.request()
+    .input('student_id', sql.BigInt, targetStudentId)
+    .input('limitPlusOne', sql.Int, limit + 1);
+  if (beforeId > 0) req.input('before_id', sql.BigInt, beforeId);
+  const whereClause = beforeId > 0
+    ? 'WHERE student_id = @student_id AND message_id < @before_id'
+    : 'WHERE student_id = @student_id';
+  const result = await req.query(`
+    SELECT TOP (@limitPlusOne)
+      message_id, student_id, student_npk, student_name,
+      sender_role, sender_npk, sender_name, message_text, attachment_path, is_read, created_at
+    FROM dbo.support_chat_messages
+    ${whereClause}
+    ORDER BY message_id DESC
+  `);
+  const fetched = result.recordset || [];
+  return { rows: fetched.slice(0, limit).reverse(), hasMore: fetched.length > limit };
+}
+
 router.get('/messages', async (req, res, next) => {
   try {
     let targetStudentId = 0;
@@ -176,22 +267,12 @@ router.get('/messages', async (req, res, next) => {
     }
 
     const afterId = Math.max(0, Number(req.query.after_id || 0) || 0);
+    const beforeId = Math.max(0, Number(req.query.before_id || 0) || 0);
     const limit = Math.min(500, Math.max(1, Number(req.query.limit || 50) || 50));
 
-    const result = await pool.request()
-      .input('student_id', sql.BigInt, targetStudentId)
-      .input('after_id', sql.BigInt, afterId)
-      .input('limit', sql.Int, limit)
-      .query(`
-        SELECT TOP (@limit)
-          message_id, student_id, student_npk, student_name,
-          sender_role, sender_npk, sender_name, message_text, is_read, created_at
-        FROM dbo.support_chat_messages
-        WHERE student_id = @student_id AND message_id > @after_id
-        ORDER BY message_id ASC
-      `);
+    const { rows, hasMore } = await fetchSupportChatMessages(targetStudentId, { afterId, beforeId, limit });
 
-    if (String(req.query.mark_read || '') === '1') {
+    if (String(req.query.mark_read || '') === '1' && beforeId === 0) {
       const incomingRole = isAdmin(req) ? 'student' : 'admin';
       await pool.request()
         .input('student_id', sql.BigInt, targetStudentId)
@@ -204,21 +285,42 @@ router.get('/messages', async (req, res, next) => {
     }
 
     const presence = await getAdminPresence(false);
-    return res.json({ data: result.recordset, presence });
+    return res.json({ data: rows, hasMore, presence });
   } catch (err) {
     return next(err);
   }
 });
 
-router.post('/messages', trustedWriteOrigin, async (req, res, next) => {
+router.get('/attachments/:filename', async (req, res, next) => {
+  const filename = z.string().regex(CHAT_ATTACHMENT_REGEX).safeParse(req.params.filename);
+  if (!filename.success) return res.sendStatus(404);
+  if (!isAdmin(req) && !isStudent(req)) return res.sendStatus(403);
+  try {
+    const publicPath = `${CHAT_ATTACHMENT_PREFIX}${filename.data}`;
+    const found = await pool.request()
+      .input('path', sql.NVarChar(260), publicPath)
+      .query('SELECT TOP 1 student_id FROM dbo.support_chat_messages WHERE attachment_path = @path');
+    const row = found.recordset[0];
+    if (!row) return res.sendStatus(404);
+    if (!isAdmin(req) && Number(row.student_id) !== Number(req.user.student_id)) return res.sendStatus(403);
+    const fullPath = path.resolve(CHAT_UPLOAD_DIR, filename.data);
+    if (!fullPath.startsWith(`${CHAT_UPLOAD_DIR}${path.sep}`)) return res.sendStatus(404);
+    return sendImmutableMediaFile(res, next, fullPath);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/messages', trustedWriteOrigin, parseOptionalChatUpload, async (req, res, next) => {
+  let attachmentPath = null;
   try {
     const parsed = messageBodySchema.safeParse(req.body || {});
     if (!parsed.success) {
       return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message || 'Input tidak valid.' } });
     }
     const cleanText = sanitizeMessageText(parsed.data.message_text);
-    if (!cleanText) {
-      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Pesan tidak boleh kosong.' } });
+    if (!cleanText && !req.file) {
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Pesan atau lampiran gambar wajib diisi.' } });
     }
 
     let targetStudentId = 0;
@@ -254,6 +356,8 @@ router.post('/messages', trustedWriteOrigin, async (req, res, next) => {
       return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Akses chat ditolak.' } });
     }
 
+    attachmentPath = await storeSupportChatImage(req.file);
+
     const inserted = await pool.request()
       .input('student_id', sql.BigInt, targetStudentId)
       .input('student_npk', sql.VarChar(50), studentNpk)
@@ -262,18 +366,20 @@ router.post('/messages', trustedWriteOrigin, async (req, res, next) => {
       .input('sender_npk', sql.VarChar(50), senderNpk)
       .input('sender_name', sql.NVarChar(120), senderName)
       .input('message_text', sql.NVarChar(1000), cleanText)
+      .input('attachment_path', sql.NVarChar(260), attachmentPath)
       .query(`
         INSERT INTO dbo.support_chat_messages
-          (student_id, student_npk, student_name, sender_role, sender_npk, sender_name, message_text, is_read)
+          (student_id, student_npk, student_name, sender_role, sender_npk, sender_name, message_text, attachment_path, is_read)
         OUTPUT INSERTED.*
         VALUES
-          (@student_id, @student_npk, @student_name, @sender_role, @sender_npk, @sender_name, @message_text, 0)
+          (@student_id, @student_npk, @student_name, @sender_role, @sender_npk, @sender_name, @message_text, @attachment_path, 0)
       `);
 
     const message = inserted.recordset[0];
     publishSupportChatEvent({ type: 'message', student_id: targetStudentId, message });
     return res.status(201).json({ data: message });
   } catch (err) {
+    if (attachmentPath) await removeChatAttachmentFile(attachmentPath);
     return next(err);
   }
 });
@@ -288,12 +394,18 @@ router.delete('/conversations/:studentId', trustedWriteOrigin, async (req, res, 
       return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'studentId wajib valid.' } });
     }
 
+    const existingFiles = await pool.request()
+      .input('student_id', sql.BigInt, targetStudentId)
+      .query('SELECT attachment_path FROM dbo.support_chat_messages WHERE student_id = @student_id AND attachment_path IS NOT NULL');
+
     const result = await pool.request()
       .input('student_id', sql.BigInt, targetStudentId)
       .query(`
         DELETE FROM dbo.support_chat_messages
         WHERE student_id = @student_id;
       `);
+
+    await Promise.all((existingFiles.recordset || []).map((row) => removeChatAttachmentFile(row.attachment_path)));
 
     publishSupportChatEvent({ type: 'cleared', student_id: targetStudentId });
     return res.json({

@@ -1,16 +1,16 @@
 const { sql, pool } = require('../config/database');
 const { listStudentActivityLogs, getStudentManagementPool } = require('./student-auth');
 
-const MAX_ACTIVITY_ITEMS = 100;
+const MAX_ACTIVITY_ITEMS = 200;
 
-// Merges employee activity, student activity (MySQL), and terminal admin job events into one feed.
+// Merges employee activity, student activity (MySQL), and terminal admin job events in parallel into one feed.
 // Admins see all records; teachers see only teacher-scoped employee and job events.
-async function getActivityFeed(role, limit = MAX_ACTIVITY_ITEMS) {
-  const safeLimit = Math.max(1, Math.min(MAX_ACTIVITY_ITEMS, Number(limit) || MAX_ACTIVITY_ITEMS));
-  const employeeQuery = pool.request()
+async function getActivityFeed(role, limit = 100) {
+  const safeLimit = Math.max(1, Math.min(MAX_ACTIVITY_ITEMS, Number(limit) || 100));
+  const employeePromise = pool.request()
     .input('role', sql.VarChar(20), role)
-    .input('limit', sql.Int, safeLimit);
-  const employeeResult = await employeeQuery.query(`SELECT TOP (@limit)
+    .input('limit', sql.Int, safeLimit)
+    .query(`SELECT TOP (@limit)
       a.activity_id, a.activity_type, a.description, a.created_at,
       a.employee_npk, COALESCE(e.fullname, a.employee_name, a.employee_npk) AS actor_name, COALESCE(e.role, 'system') AS actor_role,
       'employee' AS activity_source
@@ -19,20 +19,16 @@ async function getActivityFeed(role, limit = MAX_ACTIVITY_ITEMS) {
     WHERE @role='admin' OR e.role='teacher'
     ORDER BY a.created_at DESC, a.activity_id DESC`);
 
-  let studentRows = [];
-  try {
-    studentRows = await listStudentActivityLogs(safeLimit);
-  } catch (error) {
+  const studentPromise = listStudentActivityLogs(safeLimit).catch((error) => {
     // Keep the employee activity feed available during a temporary Student DB outage.
     console.warn('[activity-feed] Student activity source unavailable:', error.message);
-  }
+    return [];
+  });
 
-  let jobRows = [];
-  try {
-    const jobQuery = pool.request()
-      .input('role', sql.VarChar(20), role)
-      .input('limit', sql.Int, safeLimit);
-    const jobResult = await jobQuery.query(`SELECT TOP (@limit)
+  const jobPromise = pool.request()
+    .input('role', sql.VarChar(20), role)
+    .input('limit', sql.Int, safeLimit)
+    .query(`SELECT TOP (@limit)
         e.event_id, e.job_id, e.item_no, e.item_label, e.item_status, e.message, e.created_at,
         j.job_type, j.created_by AS employee_npk, j.created_by_role,
         COALESCE(emp.fullname, j.created_by) AS actor_name
@@ -41,44 +37,51 @@ async function getActivityFeed(role, limit = MAX_ACTIVITY_ITEMS) {
       LEFT JOIN dbo.employee_accounts emp ON emp.employee_npk = j.created_by
       WHERE (@role = 'admin' OR j.created_by_role = 'teacher')
         AND e.item_status IN ('completed', 'failed', 'stopped')
-      ORDER BY e.created_at DESC, e.event_id DESC`);
-
-    const jobTypeMap = {
-      demo_account_email: 'Email Akun Demo',
-      users: 'Kelola Pengguna',
-      records_delete: 'Hapus Data Massal',
-      enrollments_decision: 'Persetujuan Course',
-      notifications_broadcast: 'Notifikasi Broadcast',
-      backup_restore: 'Pemulihan Data Backup'
-    };
-    const jobStatusMeta = {
-      failed: { label: 'Gagal', activityType: 'Job Gagal' },
-      stopped: { label: 'Dihentikan', activityType: 'Job Dihentikan' }
-    };
-    jobRows = jobResult.recordset.map(row => {
-      const meta = jobStatusMeta[row.item_status] || { label: 'Berhasil', activityType: 'Job Berhasil' };
-      const jobTypeLabel = jobTypeMap[row.job_type] || row.job_type || 'Antrean';
-      const detailMsg = row.message ? `: ${row.message}` : '';
-      return {
-        activity_id: `job-event-${row.event_id}`,
-        activity_type: meta.activityType,
-        description: `Antrean #${row.job_id} (${jobTypeLabel}) · Item ${row.item_label} ${meta.label}${detailMsg}`,
-        created_at: row.created_at,
-        employee_npk: row.employee_npk,
-        actor_name: row.actor_name || 'System',
-        actor_role: row.created_by_role || 'admin',
-        activity_source: 'job',
-        job_id: row.job_id,
-        job_type: row.job_type,
-        item_no: row.item_no,
-        item_label: row.item_label,
-        item_status: row.item_status,
-        message: row.message
-      };
+      ORDER BY e.created_at DESC, e.event_id DESC`)
+    .catch((error) => {
+      console.warn('[activity-feed] Job activity source unavailable:', error.message);
+      return { recordset: [] };
     });
-  } catch (error) {
-    console.warn('[activity-feed] Job activity source unavailable:', error.message);
-  }
+
+  const [employeeResult, studentRows, jobResult] = await Promise.all([
+    employeePromise,
+    studentPromise,
+    jobPromise
+  ]);
+
+  const jobTypeMap = {
+    demo_account_email: 'Email Akun Demo',
+    users: 'Kelola Pengguna',
+    records_delete: 'Hapus Data Massal',
+    enrollments_decision: 'Persetujuan Course',
+    notifications_broadcast: 'Notifikasi Broadcast',
+    backup_restore: 'Pemulihan Data Backup'
+  };
+  const jobStatusMeta = {
+    failed: { label: 'Gagal', activityType: 'Job Gagal' },
+    stopped: { label: 'Dihentikan', activityType: 'Job Dihentikan' }
+  };
+  const jobRows = (jobResult?.recordset || []).map(row => {
+    const meta = jobStatusMeta[row.item_status] || { label: 'Berhasil', activityType: 'Job Berhasil' };
+    const jobTypeLabel = jobTypeMap[row.job_type] || row.job_type || 'Antrean';
+    const detailMsg = row.message ? `: ${row.message}` : '';
+    return {
+      activity_id: `job-event-${row.event_id}`,
+      activity_type: meta.activityType,
+      description: `Antrean #${row.job_id} (${jobTypeLabel}) · Item ${row.item_label} ${meta.label}${detailMsg}`,
+      created_at: row.created_at,
+      employee_npk: row.employee_npk,
+      actor_name: row.actor_name || 'System',
+      actor_role: row.created_by_role || 'admin',
+      activity_source: 'job',
+      job_id: row.job_id,
+      job_type: row.job_type,
+      item_no: row.item_no,
+      item_label: row.item_label,
+      item_status: row.item_status,
+      message: row.message
+    };
+  });
 
   const items = [
     ...employeeResult.recordset.map(row => ({

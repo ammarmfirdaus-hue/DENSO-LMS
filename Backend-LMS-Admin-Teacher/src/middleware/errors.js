@@ -1,4 +1,5 @@
 const { logAppEvent, inferActionAndResource } = require('../services/app-logger');
+const { captureException } = require('../services/sentry');
 const { wantsHtml, sendErrorPage } = require('../errors/error-pages');
 
 function notFound(req, res) {
@@ -37,6 +38,7 @@ function logRequestError(error, req, status) {
       user,
       error
     });
+    captureException(error, { action, resource, method: req?.method, path: req?.originalUrl });
     return;
   }
   if (status === 400 || status === 413 || status === 422) {

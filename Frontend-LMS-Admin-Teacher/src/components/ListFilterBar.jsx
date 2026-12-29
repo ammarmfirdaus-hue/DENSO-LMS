@@ -139,6 +139,7 @@ export default function ListFilterBar({
           <button
             type="button"
             data-dls-action-ignore="true"
+            data-dls-spin-ignore="true"
             onClick={() => {
               onSearch?.('');
               setOpen(false);

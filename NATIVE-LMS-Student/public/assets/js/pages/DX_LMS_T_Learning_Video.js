@@ -124,6 +124,13 @@
     function setupNativeLockedVideo(wrap) {
         var video = wrap.querySelector('video');
         if (!video) return;
+        var srcEl = video.querySelector('source');
+        var srcUrl = (srcEl && srcEl.getAttribute('src')) || video.getAttribute('src') || '';
+        if (/\.m3u8(\?|$)/i.test(srcUrl) && !video.canPlayType('application/vnd.apple.mpegurl') && window.Hls && window.Hls.isSupported()) {
+            var hls = new window.Hls({ enableWorker: false });
+            hls.loadSource(srcUrl);
+            hls.attachMedia(video);
+        }
         var centerBtn = wrap.querySelector('[data-dls-video-center-play]');
         var toggleBtn = wrap.querySelector('[data-dls-video-toggle]');
         var restartBtn = wrap.querySelector('[data-dls-video-restart]');

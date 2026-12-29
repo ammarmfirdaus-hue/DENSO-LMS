@@ -8,7 +8,9 @@ const { getApiBaseUrl, saveApiBaseUrl } = require('../services/system-settings')
 const { syncStudentNow, getStudentSyncStatus } = require('../services/student-sync');
 const { getStudentManagementPool } = require('../services/student-auth');
 const { createJob } = require('../services/admin-jobs');
+const fs = require('node:fs');
 const { BACKUP_DATASETS, quoteBackupIdentifier } = require('../services/backup-datasets');
+const { getAutomatedBackupStatus, resolveVaultArchivePath } = require('../services/backup-status');
 const multer = require('multer');
 
 const router = express.Router();
@@ -52,9 +54,12 @@ router.get('/runtime-config', (req, res) => {
   const configured = getApiBaseUrl();
   const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
   const proto = String(req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+  const hostnameOnly = host.replace(/:\d+$/, '');
   const isLoopbackConfigured = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(configured);
-  const isExternalHost = host && !/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host);
-  const apiBaseUrl = (isLoopbackConfigured && isExternalHost)
+  const isExternalPublicHost = Boolean(hostnameOnly)
+    && hostnameOnly.includes('.')
+    && !/^(127\.0\.0\.1|localhost)$/i.test(hostnameOnly);
+  const apiBaseUrl = (isLoopbackConfigured && isExternalPublicHost)
     ? `${proto}://${host}/api/v1`
     : configured;
   res.json({ apiBaseUrl });
@@ -116,6 +121,28 @@ async function exportSingleDataset(key, scope) {
   const safeRows = sanitizeBackupRows(table, result.recordset);
   return { entry: { table, count: safeRows.length, rows: safeRows } };
 }
+
+router.get('/backup/status', async (_req, res, next) => {
+  try {
+    const status = await getAutomatedBackupStatus();
+    return res.json(status);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/backup/vault/:dbType/:filename', (req, res, next) => {
+  const target = resolveVaultArchivePath(req.params.dbType, req.params.filename);
+  if (!target || !fs.existsSync(target.fullPath)) {
+    return res.status(404).json({ error: { code: 'BACKUP_NOT_FOUND', message: 'Arsip backup tidak ditemukan.' } });
+  }
+  res.setHeader('Content-Type', target.filename.endsWith('.sha256') ? 'text/plain; charset=utf-8' : 'application/octet-stream');
+  res.setHeader('Content-Disposition', `attachment; filename="${target.filename}"`);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.sendFile(target.fullPath, (err) => {
+    if (err && !res.headersSent) next(err);
+  });
+});
 
 router.post('/backup', async (req, res, next) => {
   const parsed = z.object({

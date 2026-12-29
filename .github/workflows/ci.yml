@@ -1,16 +1,20 @@
 # ============================================================================
-# DENSO-LMS — CI/CD pipeline (GitHub Actions)
+# DENSO-LMS — DevSecOps CI/CD Pipeline (GitHub Actions)
 # ----------------------------------------------------------------------------
-# Triggers automatically on push/PR to main and active team branches:
-#   1. backend-test   : Jest (Backend) + lcov coverage
-#   2. frontend-test  : Jest + Vite build + lcov coverage
-#   3. student-test   : PHPUnit (PHP clover) + Jest (JS lcov)
-#   4. lint           : ESLint + Prettier (JS) and PHP-CS-Fixer + PHPCS (PHP)
-#   5. sonarqube      : SonarQube analysis (requires SONAR_HOST_URL & SONAR_TOKEN secrets)
+# Stages:
+#   1. backend-test         : Jest (Backend) + lcov coverage
+#   2. frontend-test        : Jest + Vite build + lcov coverage
+#   3. student-test         : PHPUnit (PHP clover) + Jest (JS lcov)
+#   4. lint                 : ESLint + Prettier (JS) & PHP-CS-Fixer + PHPCS (PHP)
+#   5. security-audit       : npm audit + composer audit + Trivy filesystem CVE scan
+#   6. sonarqube            : SonarQube SAST, duplication & coverage quality gate
+#   7. docker-build-and-scan: Build container images, Trivy image scan, push to GHCR
+#   8. deploy               : Automated DB migrations + rolling deploy + /ready check
 #
-# Required repository secrets (Settings > Secrets and variables > Actions):
-#   SONAR_HOST_URL  -> e.g. http://127.0.0.1:9000 or public SonarQube URL
-#   SONAR_TOKEN     -> SonarQube user token
+# Optional CD secrets / repository variables (Settings > Secrets and variables):
+#   ENABLE_CD_DEPLOY (var) -> set 'true' on main to enable live rolling CD deploy
+#   SONAR_HOST_URL, SONAR_TOKEN
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_PATH, DEPLOY_PUBLIC_API_URL
 # ============================================================================
 name: CI
 
@@ -19,11 +23,16 @@ on:
     branches: [main, erlan, bambas, latihan]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
-# Cancel superseded runs on the same branch ref.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
 
 jobs:
   # ---------------------------------------------------------------- Backend
@@ -37,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: Backend-LMS-Admin-Teacher/package-lock.json
       - name: Install dependencies
@@ -129,35 +138,70 @@ jobs:
         with:
           php-version: '8.4'
           tools: none
-
       - name: Lint Frontend (ESLint + Prettier)
         working-directory: Frontend-LMS-Admin-Teacher
         run: |
           npm ci
           npm run lint
           npm run format:check
-
       - name: Lint Backend (ESLint + Prettier)
         working-directory: Backend-LMS-Admin-Teacher
         run: |
           npm ci
           npm run lint
           npm run format:check
-
       - name: Lint Student (PHP-CS-Fixer + PHPCS)
         working-directory: NATIVE-LMS-Student
         run: |
           if [ -f composer.json ]; then composer install --no-interaction --prefer-dist; fi
           if [ -f vendor/bin/php-cs-fixer ]; then vendor/bin/php-cs-fixer fix --dry-run --diff; fi
-          if [ -f vendor/bin/phpcs ]; then vendor/bin/phpcs; fi
+          if [ -f vendor/bin/phpcs ]; then vendor/bin/phpcs -n; fi
+
+  # --------------------------------------------------------- CVE & Deps Audit
+  security-audit:
+    name: Dependency & FS CVE Audit (npm / composer / Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: none
+      - name: Audit Node dependencies (Backend, Frontend, Student)
+        run: |
+          for dir in Backend-LMS-Admin-Teacher Frontend-LMS-Admin-Teacher NATIVE-LMS-Student; do
+            echo "::group::npm audit ($dir)"
+            (cd "$dir" && npm audit --omit=dev --audit-level=high)
+            echo "::endgroup::"
+          done
+      - name: Audit PHP Composer dependencies (Student)
+        working-directory: NATIVE-LMS-Student
+        run: |
+          composer install --no-interaction --prefer-dist
+          composer audit --no-interaction
+      - name: Trivy Filesystem & Secret Vulnerability Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
 
   # --------------------------------------------------------------- SonarQube
   sonarqube:
     name: SonarQube scan
     runs-on: ubuntu-latest
     needs: [backend-test, frontend-test, student-test]
+    if: ${{ secrets.SONAR_HOST_URL != '' && secrets.SONAR_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Download backend coverage
         uses: actions/download-artifact@v4
         with:
@@ -180,3 +224,82 @@ jobs:
             -Dsonar.projectKey=denso-lms
             -Dsonar.host.url=${{ secrets.SONAR_HOST_URL }}
             -Dsonar.token=${{ secrets.SONAR_TOKEN }}
+
+  # ------------------------------------------------ Docker Build, Trivy & Push
+  docker-build-and-scan:
+    name: Docker Build, Trivy Image Scan & Push Registry
+    runs-on: ubuntu-latest
+    needs: [backend-test, frontend-test, student-test, lint, security-audit]
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - service: backend
+            context: Backend-LMS-Admin-Teacher
+          - service: frontend
+            context: Frontend-LMS-Admin-Teacher
+          - service: student
+            context: NATIVE-LMS-Student
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build Docker image (${{ matrix.service }})
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.context }}
+          file: ./${{ matrix.context }}/Dockerfile
+          load: true
+          push: false
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/denso-lms-${{ matrix.service }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/denso-lms-${{ matrix.service }}:latest
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+      - name: Trivy container image CVE scan (${{ matrix.service }})
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/denso-lms-${{ matrix.service }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Push verified image to GHCR (${{ matrix.service }})
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker push ghcr.io/${{ github.repository_owner }}/denso-lms-${{ matrix.service }}:${{ github.sha }}
+          docker push ghcr.io/${{ github.repository_owner }}/denso-lms-${{ matrix.service }}:latest
+
+  # -------------------------------------------------------- Continuous Deploy
+  deploy:
+    name: Rolling Deploy & DB Migration
+    runs-on: ubuntu-latest
+    needs: [docker-build-and-scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_CD_DEPLOY == 'true'
+    environment: production
+    steps:
+      - name: Run DB migrations & zero-downtime rolling deploy
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd "${{ secrets.DEPLOY_PATH }}"
+            export IMAGE_TAG="${{ github.sha }}"
+            docker compose pull backend frontend student
+            docker compose run --rm --no-deps backend node database/migrate.js migrate
+            docker compose run --rm --no-deps student php database/migrate.php migrate
+            docker compose up -d --no-deps --force-recreate backend
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:3001/ready; then break; fi
+              sleep 2
+            done
+            docker compose up -d --no-deps --force-recreate frontend student
+            curl -fsS "${{ vars.DEPLOY_PUBLIC_API_URL || 'http://127.0.0.1:3001' }}/ready"

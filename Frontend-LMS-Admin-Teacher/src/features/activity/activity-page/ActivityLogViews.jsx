@@ -140,6 +140,7 @@ export function ActivityFeedRow({ item, onSelect, onDelete, isContentHidden = fa
               <>
                 <button
                   type="button"
+                  data-dls-action-ignore="true"
                   title="Lihat detail modal"
                   aria-label={`Detail log ${item.activity_id || ''}`.trim()}
                   onClick={() => onSelect(item)}
@@ -149,6 +150,7 @@ export function ActivityFeedRow({ item, onSelect, onDelete, isContentHidden = fa
                 </button>
                 <button
                   type="button"
+                  data-dls-action-ignore="true"
                   aria-expanded={!isContentHidden}
                   title={isContentHidden ? 'Tampilkan isi konten' : 'Sembunyikan isi konten'}
                   aria-label={`${isContentHidden ? 'Tampilkan isi' : 'Sembunyikan isi'} ${item.activity_id || ''}`.trim()}

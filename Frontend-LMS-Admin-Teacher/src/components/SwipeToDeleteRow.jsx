@@ -115,6 +115,7 @@ export default function SwipeToDeleteRow({
       >
         <button
           type="button"
+          data-dls-action-ignore="true"
           data-swipe-delete-btn="true"
           tabIndex={isOpen ? 0 : -1}
           aria-label={ariaLabel}

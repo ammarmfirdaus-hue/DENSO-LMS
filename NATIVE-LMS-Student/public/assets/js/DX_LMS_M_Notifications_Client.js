@@ -71,7 +71,7 @@
     const day = dateFilter?.value || '';
     return notifications.filter((item) => {
       if (!isAllowedByPrefs(item)) return false;
-      const categoryMatch = matchesActiveFilter(item, isRead(item));
+      const categoryMatch = (activeFilter === 'unread' && expandedIds.has(notifKey(item))) || matchesActiveFilter(item, isRead(item));
       const haystack = `${item.title || ''} ${item.message || ''} ${item.sender_name || ''} ${item.category || ''}`.toLocaleLowerCase('id');
       const searchMatch = !term || haystack.includes(term);
       const created = new Date(item.created_at);
@@ -128,7 +128,7 @@
 
   function render() {
     const result = filteredItems();
-    const pageSize = Number(pageSizeSelect?.value) || 15;
+    const pageSize = Number(pageSizeSelect?.value) || 25;
     const totalPages = Math.ceil(result.length / pageSize) || 1;
     currentPage = Math.max(1, Math.min(currentPage, totalPages));
 
@@ -146,8 +146,19 @@
           isExpanded: expandedIds.has(idKey),
           apiBase,
           onToggle: () => {
-            if (expandedIds.has(idKey)) expandedIds.delete(idKey);
-            else expandedIds.add(idKey);
+            const willExpand = !expandedIds.has(idKey);
+            if (willExpand) {
+              expandedIds.add(idKey);
+              if (!isRead(item) && item.notification_id) {
+                item.is_read = true;
+                item.read_at = item.read_at || new Date().toISOString();
+                render();
+                void markRead(item.notification_id, { silent: true });
+                return;
+              }
+            } else {
+              expandedIds.delete(idKey);
+            }
             render();
           },
           onMarkRead: markRead,
@@ -165,7 +176,7 @@
 
   toggleAllBtn?.addEventListener('click', () => {
     const result = filteredItems();
-    const pageSize = Number(pageSizeSelect?.value) || 15;
+    const pageSize = Number(pageSizeSelect?.value) || 25;
     const start = (currentPage - 1) * pageSize;
     const shownKeys = result.slice(start, start + pageSize).map(notifKey).filter(Boolean);
     if (!shownKeys.length) return;
@@ -190,14 +201,19 @@
     }
   }
 
-  async function markRead(id) {
+  async function markRead(id, { silent = false } = {}) {
     try {
       await request(`/notifications/${encodeURIComponent(id)}/read`, { method: 'POST', body: '{}' });
-      if (window.DLS?.toast) window.DLS.toast('Notifikasi ditandai sudah dibaca', 'success');
-      await refresh();
+      window.dispatchEvent(new CustomEvent('dls_notifications_changed', { detail: { type: 'notification_read' } }));
+      if (!silent) {
+        if (window.DLS?.toast) window.DLS.toast('Notifikasi ditandai sudah dibaca', 'success');
+        await refresh();
+      }
     } catch (error) {
-      showMessage(error.message, true);
-      if (window.DLS?.error) window.DLS.error('Gagal Memperbarui Notifikasi', error.message);
+      if (!silent) {
+        showMessage(error.message, true);
+        if (window.DLS?.error) window.DLS.error('Gagal Memperbarui Notifikasi', error.message);
+      }
     }
   }
 
@@ -271,7 +287,7 @@
   });
 
   nextPageBtn?.addEventListener('click', () => {
-    const pageSize = Number(pageSizeSelect?.value) || 15;
+    const pageSize = Number(pageSizeSelect?.value) || 25;
     const totalPages = Math.ceil(filteredItems().length / pageSize) || 1;
     if (currentPage < totalPages) {
       currentPage += 1;

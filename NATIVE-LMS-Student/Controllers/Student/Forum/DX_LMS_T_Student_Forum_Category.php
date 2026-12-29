@@ -18,6 +18,18 @@ class DxLmsTStudentForumCategory extends DxLmsMController
         return null;
     }
 
+    // Handles /student/forum shortcuts by forwarding to the first accessible course's forum tab or courses list.
+    public function hub(): void
+    {
+        $courses = DxLmsMStudentData::getCourses();
+        foreach ($courses as $course) {
+            if (!empty($course['has_access']) && !empty($course['id'])) {
+                redirectTo($this->detailForumUrl((string) $course['id']), 303);
+            }
+        }
+        redirectTo('?route=/student/courses', 303);
+    }
+
     // Validates route parameters, verifies course access, and renders threads for the requested session.
     public function index()
     {

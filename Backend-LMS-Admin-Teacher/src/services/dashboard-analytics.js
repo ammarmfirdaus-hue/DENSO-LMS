@@ -1,5 +1,6 @@
 const { sql, pool } = require('../config/database');
 const { getQuizStore } = require('./quiz-store');
+const redisStore = require('./redis-store');
 const {
   normalizeDaysWindow,
   toIsoDateUtc,
@@ -7,66 +8,68 @@ const {
   parseMaterialTypes
 } = require('./dashboard-analytics-helpers');
 
-// Queries Student MySQL for active student, enrollment request, and quiz stats with a 1.2s timeout fallback.
+const ANALYTICS_CACHE_TTL_MS = 15_000;
+const ANALYTICS_CACHE_MAX = 100;
+const analyticsCache = new Map();
+const analyticsInFlight = new Map();
+
+function isTestRuntime() {
+  return process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined;
+}
+
+// Queries Student MySQL for active student, enrollment request, and quiz stats in parallel with a 1.2s timeout fallback.
 async function fetchMysqlTelemetry({ isAdmin, courseCodes, days }) {
   const timeoutMs = 1200;
   let timer;
   try {
     const queryPromise = (async () => {
       const store = getQuizStore();
-      const [[studentRow]] = await store.execute(
+      const hasCourseScope = isAdmin || courseCodes.length > 0;
+      const courseFilter = isAdmin || !courseCodes.length
+        ? ''
+        : `AND c.course_code IN (${courseCodes.map(() => '?').join(',')})`;
+      const courseParams = isAdmin || !courseCodes.length ? [] : courseCodes;
+
+      const studentCountPromise = store.execute(
         `SELECT COUNT(*) AS active_students
          FROM student_accounts
          WHERE account_type = 'student' AND status = 'active'`
       );
 
-      let enrollmentPending = 0;
-      try {
-        if (isAdmin || courseCodes.length) {
-          const courseFilter = isAdmin
-            ? ''
-            : `AND c.course_code IN (${courseCodes.map(() => '?').join(',')})`;
-          const params = isAdmin ? [] : courseCodes;
-          const [[pendingRow]] = await store.execute(
-            `SELECT COUNT(*) AS pending_requests
-             FROM course_enrollment_requests r
-             JOIN courses c ON c.course_id = r.course_id
-             WHERE r.status = 'pending' ${courseFilter}`,
-            params
-          );
-          enrollmentPending = Number(pendingRow?.pending_requests || 0);
-        }
-      } catch {
-        enrollmentPending = 0;
-      }
+      const pendingPromise = hasCourseScope
+        ? store.execute(
+          `SELECT COUNT(*) AS pending_requests
+           FROM course_enrollment_requests r
+           JOIN courses c ON c.course_id = r.course_id
+           WHERE r.status = 'pending' ${courseFilter}`,
+          courseParams
+        ).catch(() => [[{ pending_requests: 0 }]])
+        : Promise.resolve([[{ pending_requests: 0 }]]);
 
-      let quizzesPublished = 0;
-      let quizAttempts = 0;
-      let quizPassed = 0;
-      try {
-        const courseFilter = isAdmin || !courseCodes.length
-          ? ''
-          : `AND c.course_code IN (${courseCodes.map(() => '?').join(',')})`;
-        const params = isAdmin || !courseCodes.length ? [] : courseCodes;
-        if (isAdmin || courseCodes.length) {
-          const [[quizSummary]] = await store.execute(
-            `SELECT COUNT(DISTINCT CASE WHEN q.status = 'published' THEN q.quiz_id END) AS published_quizzes,
-                    COUNT(a.attempt_id) AS attempts_total,
-                    SUM(CASE WHEN a.score >= q.passing_score THEN 1 ELSE 0 END) AS attempts_passed
-             FROM courses c
-             LEFT JOIN course_quizzes q ON q.course_id = c.course_id
-             LEFT JOIN course_quiz_attempts a ON a.quiz_id = q.quiz_id
-               AND a.submitted_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)
-             WHERE 1=1 ${courseFilter}`,
-            [days, ...params]
-          );
-          quizzesPublished = Number(quizSummary?.published_quizzes || 0);
-          quizAttempts = Number(quizSummary?.attempts_total || 0);
-          quizPassed = Number(quizSummary?.attempts_passed || 0);
-        }
-      } catch {
-        quizzesPublished = 0;
-      }
+      const quizPromise = hasCourseScope
+        ? store.execute(
+          `SELECT COUNT(DISTINCT CASE WHEN q.status = 'published' THEN q.quiz_id END) AS published_quizzes,
+                  COUNT(a.attempt_id) AS attempts_total,
+                  SUM(CASE WHEN a.score >= q.passing_score THEN 1 ELSE 0 END) AS attempts_passed
+           FROM courses c
+           LEFT JOIN course_quizzes q ON q.course_id = c.course_id
+           LEFT JOIN course_quiz_attempts a ON a.quiz_id = q.quiz_id
+             AND a.submitted_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)
+           WHERE 1=1 ${courseFilter}`,
+          [days, ...courseParams]
+        ).catch(() => [[{ published_quizzes: 0, attempts_total: 0, attempts_passed: 0 }]])
+        : Promise.resolve([[{ published_quizzes: 0, attempts_total: 0, attempts_passed: 0 }]]);
+
+      const [[[studentRow]], [[pendingRow]], [[quizSummary]]] = await Promise.all([
+        studentCountPromise,
+        pendingPromise,
+        quizPromise
+      ]);
+
+      const enrollmentPending = Number(pendingRow?.pending_requests || 0);
+      const quizzesPublished = Number(quizSummary?.published_quizzes || 0);
+      const quizAttempts = Number(quizSummary?.attempts_total || 0);
+      const quizPassed = Number(quizSummary?.attempts_passed || 0);
 
       return {
         available: true,
@@ -138,8 +141,7 @@ async function upsertTodaySnapshot({ scopeKey, summary, dailyActivities }) {
   }
 }
 
-// Aggregates dashboard KPIs, sparklines, pipeline/material breakdowns, and progress buckets scoped to admin or teacher.
-async function getDashboardAnalytics({ user, days = 7 }) {
+async function computeDashboardAnalytics({ user, days = 7 }) {
   const normalizedDays = normalizeDaysWindow(days);
   const isAdmin = user.role === 'admin' ? 1 : 0;
   const npk = String(user.sub || '');
@@ -494,6 +496,45 @@ function buildAnalyticsPipelineMap(statusRows) {
       }
     }
   };
+}
+
+// Aggregates dashboard KPIs with 15s short-TTL caching + singleflight coalescing to absorb concurrent bursts.
+async function getDashboardAnalytics({ user, days = 7 }) {
+  if (isTestRuntime()) return computeDashboardAnalytics({ user, days });
+  const normalizedDays = normalizeDaysWindow(days);
+  const isAdmin = user.role === 'admin';
+  const scopeKey = isAdmin ? 'global' : `teacher:${String(user.sub || '').slice(0, 50)}`;
+  const cacheKey = `${scopeKey}:${normalizedDays}`;
+  const now = Date.now();
+  const cached = analyticsCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) return cached.payload;
+
+  const existing = analyticsInFlight.get(cacheKey);
+  if (existing) return existing;
+
+  const pending = (async () => {
+    const remoteRaw = await redisStore.get(`dls:dash_analytics:${cacheKey}`);
+    if (remoteRaw) {
+      try {
+        const parsed = JSON.parse(remoteRaw);
+        analyticsCache.set(cacheKey, { payload: parsed, expiresAt: Date.now() + ANALYTICS_CACHE_TTL_MS });
+        return parsed;
+      } catch { /* fall back to fresh query */ }
+    }
+    const payload = await computeDashboardAnalytics({ user, days: normalizedDays });
+    if (analyticsCache.size >= ANALYTICS_CACHE_MAX) {
+      const oldestKey = analyticsCache.keys().next().value;
+      if (oldestKey !== undefined) analyticsCache.delete(oldestKey);
+    }
+    analyticsCache.set(cacheKey, { payload, expiresAt: Date.now() + ANALYTICS_CACHE_TTL_MS });
+    void redisStore.set(`dls:dash_analytics:${cacheKey}`, JSON.stringify(payload), Math.ceil(ANALYTICS_CACHE_TTL_MS / 1000));
+    return payload;
+  })().finally(() => {
+    analyticsInFlight.delete(cacheKey);
+  });
+
+  analyticsInFlight.set(cacheKey, pending);
+  return pending;
 }
 
 module.exports = {

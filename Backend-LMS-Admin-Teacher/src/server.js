@@ -1,4 +1,6 @@
 require('dotenv').config();
+const fs = require('node:fs');
+const path = require('node:path');
 const cluster = require('node:cluster');
 const os = require('node:os');
 const zlib = require('node:zlib');
@@ -24,11 +26,17 @@ const roleRoutes = require('./routes/roles');
 const supportChatRoutes = require('./routes/support-chat');
 const certificateRoutes = require('./routes/certificates');
 const orgUnitRoutes = require('./routes/org-units');
+const scormRoutes = require('./routes/scorm');
+const publicVerifyRoutes = require('./routes/public-verify');
 const { notFound, errorHandler } = require('./middleware/errors');
 const { apiLimiter, writeLimiter } = require('./middleware/rate-limit');
 const { paginationMiddleware } = require('./middleware/pagination');
 const { startStudentSync } = require('./services/student-sync');
-const { closeStudentAuthPool } = require('./services/student-auth');
+const { closeStudentAuthPool, getStudentManagementPool } = require('./services/student-auth');
+const { pingRedis, isRedisEnabled, closeRedis } = require('./services/redis-store');
+const { renderPrometheusMetrics } = require('./services/metrics');
+const { buildOpenApiSpec } = require('./openapi/spec');
+const { authenticate, allowRoles } = require('./middleware/auth');
 const { startNotificationMailWorker } = require('./services/notification-mail');
 const { registerJobHandler, startAdminJobWorker } = require('./services/admin-jobs');
 const { registerUserJobHandler } = require('./services/user-job-handler');
@@ -36,6 +44,8 @@ const { registerRecordDeleteJobHandler } = require('./services/record-delete-job
 const { registerEnrollmentJobHandler } = require('./services/enrollment-job-handler');
 const { registerNotificationJobHandler } = require('./services/notification-job-handler');
 const { registerBackupJobHandler } = require('./services/backup-job-handler');
+const { registerHlsJobHandler, safeHlsDir } = require('./services/hls-transcoder');
+const { startRecertificationWorker } = require('./services/recertification-job');
 const { loadSystemSettings } = require('./services/system-settings');
 const { closeQuizStore } = require('./services/quiz-store');
 const { startSupportChatCleanup } = require('./services/support-chat-cleanup');
@@ -108,10 +118,12 @@ app.use((req, res, next) => {
   }
   return next();
 });
-// Async gzip JSON/text responses >= 1 KB when accepted, skipping SSE streams, binary content, and pre-encoded responses.
+// Async Brotli (preferred) or fast Gzip compression for JSON/text responses >= 1 KB, skipping SSE/binary/pre-encoded streams.
 app.use((req, res, next) => {
   const accept = String(req.headers['accept-encoding'] || '');
-  if (!/\bgzip\b/i.test(accept) || req.method === 'HEAD') return next();
+  const supportsBr = /\bbr\b/i.test(accept);
+  const supportsGzip = /\bgzip\b/i.test(accept);
+  if ((!supportsBr && !supportsGzip) || req.method === 'HEAD') return next();
   const originalSend = res.send.bind(res);
   res.send = function compressedSend(body) {
     if (res.headersSent || body === undefined || body === null) return originalSend(body);
@@ -123,16 +135,22 @@ app.use((req, res, next) => {
     if (Buffer.isBuffer(body)) buf = body;
     else if (typeof body === 'string') buf = Buffer.from(body, 'utf8');
     if (!buf || buf.length < 1024) return originalSend(body);
-    zlib.gzip(buf, { level: 6 }, (err, zipped) => {
+    const encoding = supportsBr ? 'br' : 'gzip';
+    const done = (err, compressed) => {
       if (err || res.headersSent) {
         if (!res.headersSent) originalSend(body);
         return;
       }
-      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Content-Encoding', encoding);
       res.setHeader('Vary', 'Accept-Encoding');
       res.removeHeader('Content-Length');
-      originalSend(zipped);
-    });
+      originalSend(compressed);
+    };
+    if (supportsBr) {
+      zlib.brotliCompress(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }, done);
+    } else {
+      zlib.gzip(buf, { level: 4 }, done);
+    }
     return res;
   };
   return next();
@@ -142,6 +160,74 @@ app.use('/api/v1', (req, res, next) => ['GET', 'HEAD', 'OPTIONS'].includes(req.m
 app.use(express.json({ limit: '8mb', strict: true }));
 app.use(express.urlencoded({ extended: false, limit: '64kb', parameterLimit: 100 }));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+app.get('/ready', async (_req, res) => {
+  const checks = { sqlserver: { ok: false }, mysql: { ok: true, skipped: true }, redis: { ok: true, skipped: true } };
+  try {
+    await pool.request().query('SELECT 1 AS ok');
+    checks.sqlserver = { ok: true };
+  } catch (err) {
+    checks.sqlserver = { ok: false, error: err?.code || 'SQLSERVER_UNAVAILABLE' };
+  }
+  const mPool = getStudentManagementPool?.();
+  if (mPool) {
+    try {
+      await mPool.query('SELECT 1');
+      checks.mysql = { ok: true };
+    } catch (err) {
+      checks.mysql = { ok: false, error: err?.code || 'MYSQL_UNAVAILABLE' };
+    }
+  }
+  if (isRedisEnabled()) {
+    checks.redis = await pingRedis();
+  }
+  const allReady = checks.sqlserver.ok && checks.mysql.ok && checks.redis.ok;
+  return res.status(allReady ? 200 : 503).json({ status: allReady ? 'ready' : 'degraded', uptimeSeconds: Math.round(process.uptime()), checks });
+});
+
+async function collectJobQueueStats() {
+  const stats = {};
+  if (!pool?.connected) return stats;
+  try {
+    const q = await pool.request().query(`SELECT status, COUNT(*) AS cnt FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE status IN ('queued','running') GROUP BY status`);
+    for (const row of q.recordset || []) {
+      if (row.status === 'queued') stats.queuedJobs = Number(row.cnt);
+      if (row.status === 'running') stats.runningJobs = Number(row.cnt);
+    }
+  } catch { /* ignore */ }
+  return stats;
+}
+
+app.get('/metrics', async (req, res) => {
+  if (env.METRICS_TOKEN && String(req.get('authorization') || '') !== `Bearer ${env.METRICS_TOKEN}`) {
+    return res.sendStatus(401);
+  }
+  const jobStats = await collectJobQueueStats();
+  const extra = {
+    sqlserverUp: pool?.connected ? 1 : 0,
+    redisUp: isRedisEnabled() ? Number((await pingRedis()).ok) : 1,
+    ...jobStats
+  };
+  res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+  return res.send(renderPrometheusMetrics(extra));
+});
+
+app.get('/api/v1/openapi.json', authenticate, allowRoles('admin'), (_req, res) => res.json(buildOpenApiSpec()));
+
+app.get('/api/v1/uploads/hls/:folder/:file', (req, res) => {
+  const dir = safeHlsDir(req.params.folder);
+  const fileName = String(req.params.file || '');
+  if (!dir || path.basename(fileName) !== fileName || !/^[a-z0-9_.-]+\.(m3u8|ts)$/i.test(fileName)) {
+    return res.sendStatus(404);
+  }
+  const fullPath = path.resolve(dir, fileName);
+  if (!fullPath.startsWith(`${dir}${path.sep}`) || !fs.existsSync(fullPath)) return res.sendStatus(404);
+  res.setHeader('Content-Type', fileName.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t');
+  res.setHeader('Cache-Control', fileName.endsWith('.m3u8') ? 'no-cache' : 'public, max-age=86400');
+  return res.sendFile(fullPath);
+});
+
+app.use('/api/v1/public/certificates', publicVerifyRoutes);
+app.use('/api/v1/scorm', scormRoutes);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/dashboard', dashboardRoutes);
 app.use('/api/v1/courses', courseRoutes);
@@ -168,6 +254,7 @@ async function start() {
   let stopNotificationMail = async () => {};
   let stopAdminJobs = async () => {};
   let stopSupportChatCleanup = () => {};
+  let stopRecertification = () => {};
 
   try {
     await pool.connect();
@@ -192,7 +279,9 @@ async function start() {
   registerEnrollmentJobHandler(registerJobHandler);
   registerNotificationJobHandler(registerJobHandler);
   registerBackupJobHandler(registerJobHandler);
+  registerHlsJobHandler(registerJobHandler);
   stopAdminJobs = await startAdminJobWorker();
+  stopRecertification = startRecertificationWorker();
 
   // Student sync is an optional integration. A missing Student DB credential
   // must not prevent Admin/Teacher authentication and pages from loading.
@@ -216,6 +305,9 @@ async function start() {
       message: `DLS API listening at http://${listenHost}:${env.PORT}`
     });
   });
+  // Align Node HTTP keep-alive timeouts with Nginx (65s) to avoid 502 resets under concurrent load.
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
   // Drain the HTTP server, background workers, and DB pools in reverse startup order on exit signals (10s force-exit guard).
   let shuttingDown = false;
   const stop = async () => {
@@ -229,6 +321,8 @@ async function start() {
     await stopAdminJobs();
     await stopNotificationMail();
     stopSupportChatCleanup();
+    stopRecertification();
+    await closeRedis();
     await closeStudentAuthPool();
     await closeQuizStore();
     await pool.close();

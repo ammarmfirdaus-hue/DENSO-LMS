@@ -120,6 +120,14 @@ export function useUsersActions({
 
   async function handleUploadTargetAvatar(file) {
     if (!editTarget || !file) return;
+    if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
+      void showAlert.warning('Format Tidak Didukung', 'Pilih file gambar JPG, PNG, GIF, atau WebP.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      void showAlert.warning('Ukuran Terlalu Besar', 'Ukuran foto profil maksimal 5 MB.');
+      return;
+    }
     setUploadingTargetAvatar(true);
     try {
       const webpFile = await compressImageToWebP(file);

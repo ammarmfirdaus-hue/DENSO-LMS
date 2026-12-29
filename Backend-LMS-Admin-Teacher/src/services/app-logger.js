@@ -1,4 +1,8 @@
 const crypto = require('node:crypto');
+const { recordHttpMetric } = require('./metrics');
+const env = (() => {
+  try { return require('../config/env'); } catch { return { LOG_FORMAT: process.env.LOG_FORMAT || 'text' }; }
+})();
 
 const RESOURCE_MAP = [
   { prefix: '/api/v1/auth/login', resource: 'AUTH', action: 'LOGIN' },
@@ -54,7 +58,46 @@ function sanitizeMessage(text) {
     .trim();
 }
 
-// Emits a structured single-line log entry; attaches short stack traces outside production for errors.
+function writeLogLevel(lvl, text) {
+  if (lvl === 'ERROR' || lvl === 'CRITICAL') console.error(text);
+  else if (lvl === 'WARNING' || lvl === 'WARN') console.warn(text);
+  else console.log(text);
+}
+
+function formatJsonLogLine({ lvl, act, res, cleanMessage, requestId, user, durationMs, statusCode, error }) {
+  const includeStack = error?.stack && process.env.NODE_ENV !== 'production';
+  return JSON.stringify({
+    timestamp: new Date().toISOString(),
+    service: 'denso-lms-api',
+    level: lvl,
+    action: act,
+    resource: res,
+    message: cleanMessage,
+    ...(requestId ? { requestId } : {}),
+    ...(user ? { user: String(user) } : {}),
+    ...(durationMs !== undefined && durationMs !== null ? { durationMs } : {}),
+    ...(statusCode !== undefined ? { statusCode } : {}),
+    ...(includeStack ? { stack: String(error.stack).split('\n').slice(1, 5) } : {})
+  });
+}
+
+function emitFormattedLog(ctx) {
+  const useJson = (process.env.LOG_FORMAT || env.LOG_FORMAT || 'text').toLowerCase() === 'json';
+  if (useJson) {
+    writeLogLevel(ctx.lvl, formatJsonLogLine(ctx));
+    return;
+  }
+
+  const line = `[${ctx.ts}] [API] [${ctx.lvl}] [${ctx.act}] [${ctx.res}] ${ctx.cleanMessage}${ctx.suffix}`;
+  writeLogLevel(ctx.lvl, line);
+  const isErr = ctx.lvl === 'ERROR' || ctx.lvl === 'CRITICAL';
+  if (isErr && ctx.error?.stack && process.env.NODE_ENV !== 'production') {
+    const stackLines = String(ctx.error.stack).split('\n').slice(1, 5).map((l) => `  ${l.trim()}`);
+    if (stackLines.length) console.error(`[${ctx.ts}] [API] [TRACE] [${ctx.act}] [${ctx.res}] ${stackLines.join(' | ')}`);
+  }
+}
+
+// Emits a structured log entry (JSON when LOG_FORMAT=json, otherwise human-readable single line).
 function logAppEvent({
   level = 'INFO',
   action = 'SYSTEM',
@@ -63,6 +106,7 @@ function logAppEvent({
   requestId,
   user,
   durationMs,
+  statusCode,
   error
 } = {}) {
   const ts = formatTimestamp();
@@ -76,19 +120,7 @@ function logAppEvent({
   if (durationMs !== undefined && durationMs !== null) meta.push(`${durationMs}ms`);
 
   const suffix = meta.length ? ` (${meta.join(', ')})` : '';
-  const line = `[${ts}] [API] [${lvl}] [${act}] [${res}] ${sanitizeMessage(message)}${suffix}`;
-
-  if (lvl === 'ERROR' || lvl === 'CRITICAL') {
-    console.error(line);
-    if (error?.stack && process.env.NODE_ENV !== 'production') {
-      const stackLines = String(error.stack).split('\n').slice(1, 5).map((l) => `  ${l.trim()}`);
-      if (stackLines.length) console.error(`[${ts}] [API] [TRACE] [${act}] [${res}] ${stackLines.join(' | ')}`);
-    }
-  } else if (lvl === 'WARNING' || lvl === 'WARN') {
-    console.warn(line);
-  } else {
-    console.log(line);
-  }
+  emitFormattedLog({ lvl, act, res, ts, cleanMessage: sanitizeMessage(message), suffix, requestId, user, durationMs, statusCode, error });
 }
 
 // Assigns a short request ID and logs request completion, skipping noisy health checks and 304 job polls.
@@ -115,6 +147,7 @@ function requestLoggerMiddleware() {
 
       const user = req.user?.sub || req.user?.npk || req.user?.id || undefined;
       const message = `${req.method} ${cleanPath} -> ${res.statusCode}`;
+      recordHttpMetric(req.method, cleanPath, res.statusCode, durationMs);
 
       logAppEvent({
         level,
@@ -123,7 +156,8 @@ function requestLoggerMiddleware() {
         message,
         requestId,
         user,
-        durationMs
+        durationMs,
+        statusCode: res.statusCode
       });
     });
 

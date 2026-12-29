@@ -386,15 +386,52 @@ function assemblePublishedStudentCourse(array $row, array $sessionItems, array $
     ];
 }
 
+// Returns numeric prerequisite course IDs not yet completed by the student (empty if none or column absent).
+function studentIncompletePrerequisiteCourseIds(PDO $connection, int $courseId, int $studentId): array
+{
+    $missing = [];
+    if ($courseId > 0 && $studentId > 0) {
+        try {
+            $stmt = $connection->prepare('SELECT prerequisite_course_ids FROM courses WHERE course_id = :id LIMIT 1');
+            $stmt->execute(['id' => $courseId]);
+            $raw = $stmt->fetchColumn();
+            $decoded = is_string($raw) && trim($raw) !== '' ? json_decode($raw, true) : null;
+            $reqIds = is_array($decoded)
+                ? array_values(array_unique(array_filter(array_map('intval', $decoded), static fn (int $n): bool => $n > 0 && $n !== $courseId)))
+                : [];
+            if ($reqIds !== []) {
+                $placeholders = implode(',', array_fill(0, count($reqIds), '?'));
+                $doneStmt = $connection->prepare(
+                    "SELECT course_id FROM course_enrollments WHERE student_id = ? AND enrollment_status = 'completed' AND course_id IN ({$placeholders})"
+                );
+                $doneStmt->execute(array_merge([$studentId], $reqIds));
+                $doneSet = array_map('intval', $doneStmt->fetchAll(PDO::FETCH_COLUMN));
+                $missing = array_values(array_diff($reqIds, $doneSet));
+            }
+        } catch (Throwable) {
+            $missing = [];
+        }
+    }
+    return $missing;
+}
+
 // Formats a locked/catalog course row with zero enrollment access.
 function buildLockedPublishedCourse(array $row, int $modCount): array
 {
     $thumbnailUrl = resolveCourseThumbnailUrl($row['thumbnail_path'] ?? null);
     $publicId = function_exists('publicCourseId') ? publicCourseId((string) $row['course_code']) : (string) $row['course_code'];
+    $prereqRaw = $row['prerequisite_course_ids'] ?? null;
+    $prereqList = is_string($prereqRaw) && trim($prereqRaw) !== '' ? json_decode($prereqRaw, true) : [];
+    $prereqBlocked = false;
+    $studentId = (int) ($_SESSION['student_id'] ?? 0);
+    if ($studentId > 0 && is_array($prereqList) && $prereqList !== []) {
+        $prereqBlocked = studentIncompletePrerequisiteCourseIds(db(), (int) ($row['course_id'] ?? 0), $studentId) !== [];
+    }
     return [
         'id' => $row['course_code'], 'public_id' => $publicId, 'title' => $row['title'], 'description' => $row['description'] ?? '',
         'thumbnail' => $thumbnailUrl, 'thumbnail_icon' => 'school', 'category' => $row['category'],
         'enrollment_scope' => $row['enrollment_scope'] ?? 'all',
+        'prerequisite_blocked' => $prereqBlocked,
         'filters' => [$row['category']], 'modules_count' => $modCount, 'status' => 'belum_dimulai',
         'progress' => 0, 'created_at' => $row['created_at'] ?? null, 'updated_at' => $row['updated_at'] ?? null,
         'last_accessed' => null, 'sessions' => [], 'is_live' => true,
@@ -426,7 +463,7 @@ function publishedStudentCourse(string $courseCode, int $studentId, bool $markOp
 {
     $row = null;
     if ($studentId >= 1) {
-        $query = db()->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,c.thumbnail_path,c.created_at,c.updated_at,
+        $query = db()->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,c.thumbnail_path,c.prerequisite_course_ids,c.created_at,c.updated_at,
           account.department AS student_department,
           COALESCE(e.progress,0) AS progress,COALESCE(e.enrollment_status,'available') AS enrollment_status,e.quiz_score,e.created_at AS enrolled_at,
           e.opened_at,e.completed_at,e.graded_at,e.grade_feedback,

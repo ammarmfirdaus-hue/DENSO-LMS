@@ -4,6 +4,8 @@ const { z } = require('zod');
 const env = require('../../config/env');
 const { uploadDirectory, hasExpectedFileSignature } = require('../../middleware/material-upload');
 const { convertDiskImageToWebP } = require('../../services/image-converter');
+const { scanFileForMalware } = require('../../services/malware-scan');
+const { putObjectFromFile } = require('../../services/object-storage');
 
 const materialTypes = ['text', 'video', 'pdf', 'image', 'link', 'audio', 'document'];
 const officeExtensions = new Set(['.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.odt', '.ods', '.odp']);
@@ -52,6 +54,11 @@ async function processUploadedSubmissionFile(req, type) {
     cleanFile(req.file);
     return { status: 415, error: { code: 'INVALID_FILE_CONTENT', message: 'Isi file tidak cocok dengan format yang dipilih.' } };
   }
+  const scanResult = await scanFileForMalware(req.file.path);
+  if (!scanResult.clean) {
+    cleanFile(req.file);
+    return { status: 422, error: { code: 'MALWARE_DETECTED', message: `File ditolak oleh pemindai keamanan (${scanResult.virus}).` } };
+  }
   if (type === 'image' || typeExtensions.image.has(extension)) {
     const webpConversion = await convertDiskImageToWebP(req.file.path);
     if (webpConversion) {
@@ -61,6 +68,7 @@ async function processUploadedSubmissionFile(req, type) {
       req.file.size = webpConversion.size;
     }
   }
+  await putObjectFromFile(`materials/${req.file.filename}`, req.file.path, req.file.mimetype || 'application/octet-stream').catch(() => {});
   return null;
 }
 
@@ -81,7 +89,11 @@ function validateTextOrLinkMaterial(type, content, file) {
 // Builds a CSP frame-ancestors header permitting inline embeds from the staff and student portals.
 function buildAllowedFrameAncestors() {
   const origins = new Set(["'self'"]);
-  for (const raw of [env.FRONTEND_ORIGIN, env.STUDENT_APP_URL]) {
+  const extraOrigins = String(process.env.CORS_EXTRA_ORIGINS || '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  for (const raw of [env.FRONTEND_ORIGIN, env.STUDENT_APP_URL, ...extraOrigins]) {
     try {
       const u = new URL(String(raw || ''));
       origins.add(u.origin);

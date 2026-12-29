@@ -71,7 +71,7 @@ describe('FloatingGuideBubble, PdfCanvasViewer, and edge cases', () => {
   });
 
   // Opens and closes FloatingGuideBubble popover and starts guided.
-  it('opens and closes FloatingGuideBubble popover and starts guided', () => {
+  it('opens and closes FloatingGuideBubble popover and starts guided', async () => {
     localStorage.setItem('dls_guide_bubble_pos', JSON.stringify({ x: 80, y: 120 }));
     const { rerender } = render(
       <MemoryRouter initialEntries={['/']}>
@@ -81,7 +81,7 @@ describe('FloatingGuideBubble, PdfCanvasViewer, and edge cases', () => {
     const btn = screen.getByRole('button');
     fireEvent.mouseEnter(btn);
     fireEvent.keyDown(btn, { key: 'Enter' });
-    expect(screen.getByText(/Dashboard LMS/i)).toBeTruthy();
+    expect(await screen.findByText(/Dashboard LMS/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Tutup panduan/i }));
     fireEvent.pointerDown(btn, { button: 0, pointerId: 1, clientX: 80, clientY: 120 });
     fireEvent.pointerMove(btn, { pointerId: 1, clientX: 120, clientY: 160 });
@@ -93,7 +93,7 @@ describe('FloatingGuideBubble, PdfCanvasViewer, and edge cases', () => {
       </MemoryRouter>
     );
     fireEvent.click(screen.getByRole('button', { name: /Panduan Interaktif Halaman/i }));
-    fireEvent.click(screen.getByText(/Mulai Tur Lengkap Halaman Ini/i));
+    fireEvent.click(await screen.findByText(/Mulai Tur Lengkap Halaman Ini/i));
     expect(screen.queryByText(/Mulai Tur Lengkap Halaman Ini/i)).toBeNull();
   });
 

@@ -66,6 +66,10 @@ export default function ProfileIdentityTab({
             Hapus foto
           </button>
         )}
+
+        <p className="mt-1.5 text-center text-[11px] text-[#8C939F] dark:text-[#8f8f8f]">
+          Rasio 1:1 (maks. 1024 px) · JPG, PNG, GIF, atau WebP · Maks. 5 MB
+        </p>
       </div>
 
       <div className="space-y-3.5">

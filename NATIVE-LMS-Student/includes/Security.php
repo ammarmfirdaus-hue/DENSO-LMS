@@ -6,6 +6,25 @@ require_once __DIR__ . '/Config.php';
 require_once __DIR__ . '/security/RouteIds.php';
 require_once __DIR__ . '/security/HtmlSanitizer.php';
 
+function isHttpsStudentRequest(): bool
+{
+    if (APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')) {
+        return true;
+    }
+    $forwardedProto = strtolower(trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+    return $forwardedProto === 'https';
+}
+
+function resolveStudentCookieDomain(): string
+{
+    $rawHost = trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_HOST'] ?? ($_SERVER['HTTP_HOST'] ?? '')))[0]);
+    $reqHost = strtolower((string) preg_replace('/:\d+$/', '', $rawHost));
+    $bare = ltrim(strtolower(SSO_COOKIE_DOMAIN), '.');
+    $matchesDomain = $reqHost === ''
+        || ($reqHost !== '127.0.0.1' && $reqHost !== 'localhost' && ($reqHost === $bare || str_ends_with($reqHost, '.' . $bare)));
+    return (SSO_COOKIE_DOMAIN !== '' && $matchesDomain) ? SSO_COOKIE_DOMAIN : '';
+}
+
 // Starts the hardened PHP session (strict ID mode, HttpOnly, SameSite=Lax, no caching).
 function startAppSession(): void
 {
@@ -21,7 +40,7 @@ function startAppSession(): void
     session_name(SESSION_NAME);
     session_set_cookie_params([ // NOSONAR: local HTTP dev fallback; production enforces HTTPS in Config.php.
         'httponly' => true,
-        'secure' => APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+        'secure' => isHttpsStudentRequest(),
         'samesite' => 'Lax',
         'path' => '/'
     ]);
@@ -154,12 +173,13 @@ function setSsoBrowserCookie(string $token, bool $rememberMe = false): void
     $options = [
         'expires' => time() + $maxAge,
         'path' => '/',
-        'secure' => APP_ENV === 'production',
+        'secure' => isHttpsStudentRequest(),
         'httponly' => true,
         'samesite' => 'Lax'
     ];
-    if (SSO_COOKIE_DOMAIN !== '') {
-        $options['domain'] = SSO_COOKIE_DOMAIN;
+    $cookieDomain = resolveStudentCookieDomain();
+    if ($cookieDomain !== '') {
+        $options['domain'] = $cookieDomain;
     }
     setcookie($cookieName, $token, $options);
 }
@@ -167,22 +187,22 @@ function setSsoBrowserCookie(string $token, bool $rememberMe = false): void
 // Expires the student SSO cookie unconditionally and clears the shared cookie only if it belongs to a student.
 function clearSsoBrowserCookie(): void
 {
-    $secure = APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
     $options = [
         'expires' => time() - 3600,
         'path' => '/',
-        'secure' => $secure,
+        'secure' => isHttpsStudentRequest(),
         'httponly' => true,
         'samesite' => 'Lax'
     ];
-    if (SSO_COOKIE_DOMAIN !== '') {
-        $options['domain'] = SSO_COOKIE_DOMAIN;
+    $cookieDomain = resolveStudentCookieDomain();
+    if ($cookieDomain !== '') {
+        $options['domain'] = $cookieDomain;
     }
 
     $studentCookie = studentSsoCookieName();
     setcookie($studentCookie, '', $options);
     // Also expire host-only variant in case SSO_COOKIE_DOMAIN changed between requests.
-    if (SSO_COOKIE_DOMAIN !== '') {
+    if ($cookieDomain !== '') {
         $hostOnly = $options;
         unset($hostOnly['domain']);
         setcookie($studentCookie, '', $hostOnly);

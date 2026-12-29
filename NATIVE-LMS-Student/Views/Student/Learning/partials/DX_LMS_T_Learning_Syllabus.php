@@ -132,7 +132,7 @@ function dlsRenderPartialDxLmsTLearningSyllabus(array $dlsVars = []): void
         : (int) $courseProgressPct;
     $barCls = $outlinePct === 100 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-[#d71920]';
     ?>
-<aside id="curriculumDropdown" data-open="false" aria-label="Daftar Materi Course">
+<aside id="curriculumDropdown" data-open="false" data-dls-spin-ignore="true" aria-label="Daftar Materi Course">
     <div class="shrink-0 border-b border-[#e2dfda] dark:border-[#2e2e2e] px-4 pt-3.5 pb-3 bg-[#f8f7f5] dark:bg-[#202020]">
         <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">

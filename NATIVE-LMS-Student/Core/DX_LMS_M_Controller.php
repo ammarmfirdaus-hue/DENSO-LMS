@@ -4,7 +4,7 @@
 class DxLmsMController
 {
     private $moduleFolders = [
-        'Auth', 'Student', 'Student/Dashboard', 'Student/Courses', 'Student/Learning',
+        'Auth', 'Public', 'Student', 'Student/Dashboard', 'Student/Courses', 'Student/Learning',
         'Student/Forum', 'Student/Grades', 'Student/History', 'Student/Notifications', 'Student/Profile',
         'Teacher', 'Admin',
     ];

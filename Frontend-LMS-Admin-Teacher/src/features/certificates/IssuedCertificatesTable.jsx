@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Award, Download, ExternalLink, FileText, Trash2 } from 'lucide-react';
+import { Award, Download, ExternalLink, FileText, QrCode, Trash2 } from 'lucide-react';
 import { API_BASE } from '../../api/client';
 import Button from '../../components/Button';
 import ListSkeleton from '../../components/ListSkeleton';
@@ -23,6 +23,7 @@ export default function IssuedCertificatesTable({ items, certPage, loading, canD
 
   return (
     <>
+      <Pagination position="top" {...certPage} onPageChange={certPage.setPage} onPageSizeChange={certPage.setPageSize} />
       <div className="overflow-x-auto rounded-xl border border-outline dark:border-[#2e2e2e]">
         <table className="w-full min-w-[780px] border-collapse text-center">
           <thead>
@@ -74,6 +75,11 @@ export default function IssuedCertificatesTable({ items, certPage, loading, canD
                   </td>
                   <td className="px-4 py-3.5 text-center align-middle">
                     <div className="inline-flex items-center justify-center gap-2" data-dls-action-layout-ignore="true">
+                      {item.verification_code && (
+                        <a href={`/verify/${encodeURIComponent(item.verification_code)}`} target="_blank" rel="noopener noreferrer" title="Verifikasi QR Publik" aria-label={`Verifikasi ${item.title}`}>
+                          <Button variant="outline" size="sm" icon={<QrCode className="size-4" />} className="h-[34px] w-[34px] !p-0" />
+                        </a>
+                      )}
                       <a href={viewUrl} target="_blank" rel="noopener noreferrer" title="Buka file" aria-label={`Buka ${item.title}`}>
                         <Button variant="info" size="sm" icon={<ExternalLink className="size-4" />} className="h-[34px] w-[34px] !p-0" />
                       </a>

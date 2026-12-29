@@ -1,0 +1,114 @@
+# ============================================================================
+# DENSO-LMS — Local Stack (SQL Server + Backend API + Frontend SPA)
+# ----------------------------------------------------------------------------
+# Jalankan stack ini di server/PC Lokal saat Student Portal + MySQL berada
+# di Cloud. Pastikan Backend (.env) menunjuk ke MySQL Cloud via tunnel/TLS
+# (STUDENT_DB_HOST, STUDENT_DB_PORT, STUDENT_DB_SSL) dan Backend diekspos ke
+# Student Cloud lewat HTTPS Tunnel (mis. Cloudflare Tunnel profile below).
+#
+# Usage:
+#   docker compose -f deploy/docker-compose.local-admin.yml up -d --build
+#   # Dengan Cloudflare Tunnel sidecar (isi CLOUDFLARED_TOKEN di .env):
+#   docker compose -f deploy/docker-compose.local-admin.yml --profile tunnel up -d
+# ============================================================================
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: denso-lms-local-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}"
+      MSSQL_PID: "Express"
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - local_sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: denso-lms-local-sqlserver-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      SQLSERVER_HOST: "sqlserver"
+      SQLSERVER_PORT: "1433"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}"
+    volumes:
+      - ../Backend-LMS-Admin-Teacher/database/init-sqlserver.sql:/init/init-sqlserver.sql:ro
+      - ../Backend-LMS-Admin-Teacher/database/init-sqlserver.sh:/init/init-sqlserver.sh:ro
+      - ../Backend-LMS-Admin-Teacher/.env:/init/backend.env:ro
+    entrypoint: ["/bin/sh", "/init/init-sqlserver.sh"]
+    restart: "no"
+
+  backend:
+    build:
+      context: ../Backend-LMS-Admin-Teacher
+      dockerfile: Dockerfile
+    container_name: denso-lms-local-backend
+    ports:
+      - "3001:3001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      HOST: "0.0.0.0"
+      DB_SERVER: "sqlserver"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      sqlserver-init:
+        condition: service_completed_successfully
+    volumes:
+      - ../Backend-LMS-Admin-Teacher/.env:/app/Backend-LMS-Admin-Teacher/.env:ro
+      - ../Backend-LMS-Admin-Teacher/uploads:/app/Backend-LMS-Admin-Teacher/uploads
+      - ../Backend-LMS-Admin-Teacher/database:/app/Backend-LMS-Admin-Teacher/database:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../Frontend-LMS-Admin-Teacher
+      dockerfile: Dockerfile
+    container_name: denso-lms-local-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ../Frontend-LMS-Admin-Teacher/public/runtime-env.js:/usr/share/nginx/html/runtime-env.js:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5173/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: denso-lms-local-tunnel
+    profiles: ["tunnel"]
+    dns:
+      - "1.1.1.1"
+      - "8.8.8.8"
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARED_TOKEN:-}"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  local_sqlserver_data:

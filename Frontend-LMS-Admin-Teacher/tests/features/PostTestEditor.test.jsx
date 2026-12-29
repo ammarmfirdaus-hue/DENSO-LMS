@@ -101,7 +101,7 @@ test('ListFilterBar covers auto-collection from table and edge cases', () => {
 });
 
 // Verifies floatingGuideBubble renders mobile & desktop menu and edge cases.
-test('FloatingGuideBubble renders mobile & desktop menu and edge cases', () => {
+test('FloatingGuideBubble renders mobile & desktop menu and edge cases', async () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
   Element.prototype.animate = jest.fn(() => {
     const anim = { onfinish: null, oncancel: null };
@@ -117,13 +117,13 @@ test('FloatingGuideBubble renders mobile & desktop menu and edge cases', () => {
 
   const launcher = screen.getByRole('button', { name: /panduan/i });
   fireEvent.click(launcher);
-  expect(screen.getByText('Daftar Course')).toBeTruthy();
+  expect(await screen.findByText('Daftar Course')).toBeTruthy();
 
   fireEvent.click(screen.getByText('Daftar Course'));
-  expect(startUserGuide).toHaveBeenCalledWith('/courses', 'admin', 0, false);
+  await waitFor(() => expect(startUserGuide).toHaveBeenCalledWith('/courses', 'admin', 0, false));
 
   fireEvent.click(launcher);
-  fireEvent.click(screen.getByLabelText('Tutup panduan'));
+  fireEvent.click(await screen.findByLabelText('Tutup panduan'));
   expect(Element.prototype.animate).toHaveBeenCalled();
 });
 

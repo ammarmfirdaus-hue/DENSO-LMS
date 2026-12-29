@@ -374,22 +374,13 @@ function dlsRenderViewDxLmsTStudentLearning(array $dlsVars = []): void
         <div id="learningShellInner" class="learning-shell-inner w-full max-w-[1440px] mx-auto px-0 lg:px-4 flex-1 flex flex-col gap-5 pb-8">
             <div id="classroomGrid" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 lg:gap-6 items-start mt-2 sm:mt-4">
                 <div class="min-w-0 flex flex-col gap-4 sm:gap-5">
-                    <div id="classroomHeaderWrap">
-                        <div id="classroomStickyHeader" class="w-full flex items-center justify-between gap-2.5 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-3.5 py-2.5 sm:px-4 sm:py-3">
-                            <div class="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
-                                <span class="material-symbols-outlined text-[19px] text-[#d71920] dark:text-[#ff5f63] shrink-0" aria-hidden="true">layers</span>
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-[11px] font-semibold uppercase tracking-wider text-[#666d75] dark:text-[#8f8f8f] truncate">Sesi <?= (int) ($sessionNumber ?? 1) ?><?= !empty($courseArr['title']) ? ' &middot; ' . e((string) $courseArr['title']) : '' ?></p>
-                                    <p class="text-[13.5px] font-bold text-[#25292e] dark:text-[#ededed] truncate"><?= e((string) ($sessionArr['title'] ?? 'Sesi')) ?></p>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                <button type="button" id="toggleCurriculumBtn" data-dls-action-ignore="true" aria-expanded="false" aria-controls="curriculumDropdown" class="inline-flex items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-3 py-1.5 text-[12px] font-semibold text-[#25292e] dark:text-[#ededed] hover:border-[#d71920] hover:text-[#d71920] transition cursor-pointer whitespace-nowrap">
-                                    <span class="material-symbols-outlined text-[16px]" id="toggleCurriculumIcon">menu_book</span>
-                                    <span id="toggleCurriculumLabel">Daftar Materi</span>
-                                    <span class="material-symbols-outlined text-[16px] transition-transform duration-150" id="toggleCurriculumChevron">expand_more</span>
-                                </button>
-                            </div>
+                    <div id="classroomHeaderWrap" class="lg:hidden">
+                        <div id="classroomStickyHeader" class="w-full flex items-center justify-end gap-2">
+                            <button type="button" id="toggleCurriculumBtn" data-dls-action-ignore="true" aria-expanded="false" aria-controls="curriculumDropdown" class="inline-flex items-center gap-1.5 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-3 py-1.5 text-[12px] font-semibold text-[#25292e] dark:text-[#ededed] hover:border-[#d71920] hover:text-[#d71920] transition cursor-pointer whitespace-nowrap">
+                                <span class="material-symbols-outlined text-[16px]" id="toggleCurriculumIcon">menu_book</span>
+                                <span id="toggleCurriculumLabel">Daftar Materi</span>
+                                <span class="material-symbols-outlined text-[16px] transition-transform duration-150" id="toggleCurriculumChevron">expand_more</span>
+                            </button>
                         </div>
                         <div id="curriculumBackdrop" data-open="false" aria-hidden="true"></div>
                     </div>
@@ -426,6 +417,7 @@ function dlsRenderViewDxLmsTStudentLearning(array $dlsVars = []): void
     <script type="application/json" id="dlsLearningConfig"><?= json_encode($learningPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
     <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
     <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
+    <script src="<?= htmlspecialchars($basePath . 'assets/vendor/hls.min.js', ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <script src="<?= htmlspecialchars($learningJsUrl, ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <script src="<?= htmlspecialchars($learningVideoJsUrl, ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php dlsRenderComponent('DX_LMS_M_Course_Live_Guard', ['base_path' => $basePath]); ?>

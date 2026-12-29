@@ -1,5 +1,6 @@
 const mysql = require('mysql2/promise');
 const env = require('../config/env');
+const { buildStudentDbConfig } = require('../config/student-db');
 
 let pool;
 
@@ -7,19 +8,11 @@ let pool;
 function getQuizStore() {
   // Support passwordless local MySQL development; config/env.js requires a
   // strong Student database password for production deployments.
-  pool ||= mysql.createPool({
-    host: env.STUDENT_DB_HOST,
-    port: env.STUDENT_DB_PORT,
-    database: env.STUDENT_DB_NAME,
-    user: env.STUDENT_DB_USER,
-    password: env.STUDENT_DB_PASSWORD,
+  pool ||= mysql.createPool(buildStudentDbConfig(env, {
     waitForConnections: true,
     connectionLimit: 25,
-    queueLimit: 0,
-    charset: 'utf8mb4',
-    decimalNumbers: true,
-    timezone: 'Z'
-  });
+    queueLimit: 0
+  }));
   return pool;
 }
 

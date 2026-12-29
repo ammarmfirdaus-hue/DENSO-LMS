@@ -16,8 +16,8 @@ function dlsRenderViewDxLmsTStudentForumNew(array $dlsVars = []): void
 <head>
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
     <?php dlsRenderComponent('DX_LMS_M_Tailwind_Head', ['page_title' => $pageTitle, 'skip_head_title' => true]); ?>
-    <script>window.DLS_FORUM_API_BASE = <?= json_encode(SSO_API_URL, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
-    <script src="assets/js/forum/DX_LMS_M_Forum_Utils.js?v=20261227" defer></script>
+    <script>window.DLS_FORUM_API_BASE = <?= json_encode(function_exists('dlsBrowserApiBase') ? dlsBrowserApiBase() : SSO_API_URL, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Utils.js?v=20261229" defer></script>
     <script src="assets/js/forum/DX_LMS_M_Forum_Category_View.js?v=20261227" defer></script>
     <script src="assets/js/forum/DX_LMS_M_Forum_Thread_View.js?v=20261227" defer></script>
     <script src="assets/js/DX_LMS_M_Forum_Client.js?v=20261227" defer></script>

@@ -137,6 +137,8 @@ CREATE TABLE courses (
   target_division TEXT NULL,
   thumbnail_path TEXT NULL,
   enrollment_scope TEXT NOT NULL DEFAULT 'all',
+  validity_days INTEGER NULL,
+  prerequisite_course_ids TEXT NULL,
   status TEXT NOT NULL DEFAULT 'active',
   assigned_trainer_name TEXT NULL,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -163,6 +165,7 @@ CREATE TABLE course_materials (
   material_type TEXT NOT NULL DEFAULT 'text',
   content TEXT NULL,
   file_path TEXT NULL,
+  hls_manifest_path TEXT NULL,
   original_file_name TEXT NULL,
   min_read_minutes INTEGER NOT NULL DEFAULT 1,
   sort_order INTEGER NOT NULL DEFAULT 1,
@@ -198,6 +201,8 @@ CREATE TABLE course_enrollments (
   opened_at TEXT NULL,
   completed_at TEXT NULL,
   graded_at TEXT NULL,
+  certificate_verification_code TEXT NULL,
+  certificate_expires_at TEXT NULL,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (student_id, course_id)
@@ -291,18 +296,6 @@ CREATE TABLE login_rate_limits (
 CREATE TABLE departments (department_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE positions (position_id INTEGER PRIMARY KEY AUTOINCREMENT, department_id INTEGER NULL, name TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE plants (plant_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1);
-CREATE TABLE student_webauthn_credentials (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  student_id INTEGER NOT NULL,
-  credential_id TEXT NOT NULL UNIQUE,
-  public_key_pem TEXT NOT NULL,
-  cose_alg INTEGER NOT NULL DEFAULT -7,
-  sign_count INTEGER NOT NULL DEFAULT 0,
-  device_label TEXT NOT NULL DEFAULT 'Fingerprint Device',
-  transports TEXT NULL,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  last_used_at TEXT NULL
-);
 CREATE TABLE student_2fa_email_otps (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   student_id INTEGER NOT NULL,

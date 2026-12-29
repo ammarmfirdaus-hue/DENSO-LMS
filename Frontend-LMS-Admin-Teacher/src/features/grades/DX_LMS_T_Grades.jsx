@@ -82,7 +82,7 @@ export default function GradesPage() {
         void showAlert.error('Gagal Memuat Data Nilai', e.message);
       }
     } finally {
-      if (seq === loadSeqRef.current) setLoading(false);
+      setLoading(false);
     }
   }, []);
 
@@ -100,7 +100,7 @@ export default function GradesPage() {
         setError(e.message);
         void showAlert.error('Gagal Memuat Data Nilai', e.message);
       } finally {
-        if (active && seq === loadSeqRef.current) setLoading(false);
+        if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
@@ -440,6 +440,8 @@ export default function GradesPage() {
             </label>
           </div>
         </div>
+
+        <Pagination position="top" {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} />
 
         <DataTable columns={tableColumns} loading={loading || page.listLoading} empty={!visibleStudents.length} emptyMessage={rows.length ? 'Tidak ada data student yang cocok dengan kriteria filter.' : 'Belum ada data progres tersinkron. Pastikan sinkronisasi Student aktif.'} ariaLabel="Tabel nilai per student" className="min-h-[520px]">
           {page.pagedItems.map((student) => (

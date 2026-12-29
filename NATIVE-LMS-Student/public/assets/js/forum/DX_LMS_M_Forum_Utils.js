@@ -162,7 +162,7 @@
     const pickBtn = make('button', 'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-red-300 hover:text-[#DC2626] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200');
     pickBtn.type = 'button';
     pickBtn.append(icon('add_photo_alternate', 'text-[16px] text-[#DC2626]'), make('span', '', 'Lampirkan Gambar'));
-    dropBar.append(pickBtn, make('span', 'text-[11px] text-slate-500 dark:text-slate-400', 'JPG, PNG, WEBP, GIF · maks. 5 MB'));
+    dropBar.append(pickBtn, make('span', 'text-[11px] text-slate-500 dark:text-slate-400', 'JPG, PNG, WEBP, GIF · maks. 1920 px · maks. 5 MB'));
 
     const previewCard = make('div', 'hidden flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs dark:border-slate-700 dark:bg-slate-800');
     const previewLeft = make('div', 'flex min-w-0 items-center gap-3');
@@ -183,6 +183,17 @@
     function syncPreview() {
       const f = input.files?.[0];
       if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
+      if (f && (!/^image\/(jpeg|png|gif|webp)$/i.test(f.type) || f.size > 5 * 1024 * 1024)) {
+        const msg = !/^image\/(jpeg|png|gif|webp)$/i.test(f.type)
+          ? 'Format gambar harus JPG, PNG, GIF, atau WebP.'
+          : 'Ukuran gambar lampiran maksimal 5 MB.';
+        input.value = '';
+        previewCard.classList.add('hidden');
+        dropBar.classList.remove('hidden');
+        if (window.Swal?.fire) void window.Swal.fire({ icon: 'warning', title: 'Lampiran Tidak Valid', text: msg });
+        else if (window.alert) window.alert(msg);
+        return;
+      }
       if (!f) {
         previewCard.classList.add('hidden');
         dropBar.classList.remove('hidden');
@@ -191,7 +202,7 @@
       previewUrl = URL.createObjectURL(f);
       thumb.src = previewUrl;
       fileNameEl.textContent = f.name;
-      fileSizeEl.textContent = formatBytes(f.size);
+      fileSizeEl.textContent = `${formatBytes(f.size)} · maks. 1920 px · maks. 5 MB`;
       previewCard.classList.remove('hidden');
       dropBar.classList.add('hidden');
     }

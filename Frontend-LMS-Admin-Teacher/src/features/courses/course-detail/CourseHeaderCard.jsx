@@ -112,43 +112,48 @@ function CourseCoverBox({ course, coverImgFailed, setCoverImgFailed, coverInputR
       </div>
 
       {canManageCover && (
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            id="course-cover-file-input"
-            ref={coverInputRef}
-            type="file"
-            aria-label="Unggah foto sampul course"
-            accept="image/jpeg,image/png,image/gif,image/webp"
-            onChange={uploadCover}
-            className="sr-only"
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={isCourseEditLocked || uploadingCover || busy}
-            loading={uploadingCover}
-            title={isCourseEditLocked ? editLockTitle : undefined}
-            icon={<ImagePlus className="size-3.5" />}
-            onClick={() => coverInputRef.current?.click()}
-            className="flex-1 border-white/25 bg-white/10 text-white hover:bg-white/20"
-          >
-            {course.thumbnail_path ? 'Ganti Sampul' : 'Unggah Sampul'}
-          </Button>
-          {course.thumbnail_path && (
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id="course-cover-file-input"
+              ref={coverInputRef}
+              type="file"
+              aria-label="Unggah foto sampul course"
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              onChange={uploadCover}
+              className="sr-only"
+            />
             <Button
               type="button"
               size="sm"
               variant="outline"
               disabled={isCourseEditLocked || uploadingCover || busy}
+              loading={uploadingCover}
               title={isCourseEditLocked ? editLockTitle : undefined}
-              icon={<Trash2 className="size-3.5" />}
-              onClick={removeCover}
-              className="border-red-400/40 bg-red-500/15 text-red-200 hover:bg-red-500/30"
+              icon={<ImagePlus className="size-3.5" />}
+              onClick={() => coverInputRef.current?.click()}
+              className="flex-1 border-white/25 bg-white/10 text-white hover:bg-white/20"
             >
-              Hapus
+              {course.thumbnail_path ? 'Ganti Sampul' : 'Unggah Sampul'}
             </Button>
-          )}
+            {course.thumbnail_path && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isCourseEditLocked || uploadingCover || busy}
+                title={isCourseEditLocked ? editLockTitle : undefined}
+                icon={<Trash2 className="size-3.5" />}
+                onClick={removeCover}
+                className="border-red-400/40 bg-red-500/15 text-red-200 hover:bg-red-500/30"
+              >
+                Hapus
+              </Button>
+            )}
+          </div>
+          <p className="text-center text-[10.5px] text-slate-300/85">
+            Rasio 16:9 (maks. 1920 px) · JPG, PNG, GIF, WebP · Maks. 5 MB
+          </p>
         </div>
       )}
     </div>

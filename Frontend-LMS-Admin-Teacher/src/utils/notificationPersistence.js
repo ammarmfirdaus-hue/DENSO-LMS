@@ -1,16 +1,60 @@
 const STORAGE_PREFIX = 'dls_notif_persist_v1:';
+const PERMANENT_SHOWN_PREFIX = 'dls_notif_shown_v1:';
 const LEGACY_DISMISS_PREFIX = 'dls_dismissed_popup_';
 const CHANNEL_NAME = 'dls_notif_sync_v1';
 const MAX_DISMISSED = 120;
 const MAX_QUEUE = 15;
-export const DEFAULT_NOTIF_TOAST_DURATION_MS = 7000;
-export const DEFAULT_ACTIVITY_TOAST_DURATION_MS = 6000;
+export const DEFAULT_NOTIF_TOAST_DURATION_MS = 5000;
+export const DEFAULT_ACTIVITY_TOAST_DURATION_MS = 5000;
+export const DEFAULT_POPUP_MODAL_DURATION_MS = 5000;
 
 function getStorage() {
   try {
     return typeof window !== 'undefined' ? window.sessionStorage : null;
   } catch {
     return null;
+  }
+}
+
+function getPermanentStorage() {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function readPermanentShownSet(userScope) {
+  const store = getPermanentStorage();
+  if (!store) return new Set();
+  try {
+    const raw = store.getItem(`${PERMANENT_SHOWN_PREFIX}${userScope || 'guest'}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function recordPermanentShownId(userScope, idStr) {
+  const store = getPermanentStorage();
+  if (!store || !idStr) return;
+  try {
+    const next = readPermanentShownSet(userScope);
+    next.add(String(idStr));
+    store.setItem(`${PERMANENT_SHOWN_PREFIX}${userScope || 'guest'}`, JSON.stringify(Array.from(next).slice(-MAX_DISMISSED * 2)));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+function recordExpiredNotificationId(userScope, entry, dismissedSet, now) {
+  const id = entry?.notification?.notification_id;
+  if (id == null) return;
+  if (entry.expiresAt && Number(entry.expiresAt) <= now) {
+    const idStr = String(id);
+    dismissedSet.add(idStr);
+    recordPermanentShownId(userScope, idStr);
   }
 }
 
@@ -79,6 +123,8 @@ export function loadPersistedNotifState(userScope) {
     const dismissedSet = new Set(
       (Array.isArray(parsed.dismissedIds) ? parsed.dismissedIds : []).map(String)
     );
+    recordExpiredNotificationId(userScope, parsed.activeModal, dismissedSet, now);
+    recordExpiredNotificationId(userScope, parsed.activeNotifToast, dismissedSet, now);
 
     let activeModal = isModalEntryExpiredOrDismissed(parsed.activeModal, dismissedSet, now)
       ? null
@@ -89,7 +135,7 @@ export function loadPersistedNotifState(userScope) {
 
     if (!activeModal && modalQueue.length > 0) {
       const next = modalQueue.shift();
-      activeModal = { notification: next, openedAt: now, expiresAt: null };
+      activeModal = { notification: next, openedAt: now, expiresAt: now + DEFAULT_POPUP_MODAL_DURATION_MS };
     }
 
     const activeNotifToast = resolvePersistedNotifToast(parsed.activeNotifToast, dismissedSet, activeModal, now);
@@ -166,6 +212,7 @@ export function subscribeNotifSync(userScope, onEvent) {
 export function hasDismissedPopup(userScope, notificationId) {
   if (notificationId === undefined || notificationId === null) return false;
   const idStr = String(notificationId);
+  if (readPermanentShownSet(userScope).has(idStr)) return true;
   const store = getStorage();
   try {
     if (store?.getItem(`${LEGACY_DISMISS_PREFIX}${idStr}`)) return true;
@@ -208,7 +255,7 @@ function enqueueNotificationIntoModal(state, notification, idStr, durationMs) {
  * Enqueues a popup notification if valid, unread, not previously dismissed,
  * and not already active or queued. Never clobbers an open modal or creates duplicates.
  */
-export function enqueuePopupNotification(userScope, notification, durationMs = null) {
+export function enqueuePopupNotification(userScope, notification, durationMs = DEFAULT_POPUP_MODAL_DURATION_MS) {
   if (!isValidNotification(notification)) return loadPersistedNotifState(userScope);
   const idStr = String(notification.notification_id);
   const state = loadPersistedNotifState(userScope);
@@ -216,18 +263,20 @@ export function enqueuePopupNotification(userScope, notification, durationMs = n
     return state;
   }
 
+  recordPermanentShownId(userScope, idStr);
   enqueueNotificationIntoModal(state, notification, idStr, durationMs);
   savePersistedNotifState(userScope, state);
   return state;
 }
 
-function recordDismissedNotification(state, store, targetId) {
+function recordDismissedNotification(userScope, state, store, targetId) {
   if (!state.dismissedIds.includes(targetId)) {
     state.dismissedIds.push(targetId);
     if (state.dismissedIds.length > MAX_DISMISSED) {
       state.dismissedIds = state.dismissedIds.slice(-MAX_DISMISSED);
     }
   }
+  recordPermanentShownId(userScope, targetId);
   try {
     store?.setItem(`${LEGACY_DISMISS_PREFIX}${targetId}`, '1');
   } catch {
@@ -250,12 +299,14 @@ export function dismissPopupNotification(userScope, notificationId, shouldBroadc
   }
 
   if (targetId) {
-    recordDismissedNotification(state, store, targetId);
+    recordDismissedNotification(userScope, state, store, targetId);
   }
 
   if (!targetId || (state.activeModal && String(state.activeModal.notification.notification_id) === targetId)) {
     const nextItem = state.modalQueue.shift() || null;
-    state.activeModal = nextItem ? { notification: nextItem, openedAt: Date.now(), expiresAt: null } : null;
+    state.activeModal = nextItem
+      ? { notification: nextItem, openedAt: Date.now(), expiresAt: Date.now() + DEFAULT_POPUP_MODAL_DURATION_MS }
+      : null;
   }
 
   savePersistedNotifState(userScope, state);
@@ -270,7 +321,7 @@ export function upsertPersistedNotifToast(userScope, notification, durationMs = 
   const state = loadPersistedNotifState(userScope);
   const idStr = String(notification.notification_id);
 
-  if (state.dismissedIds.includes(idStr)) return state;
+  if (hasDismissedPopup(userScope, idStr)) return state;
   if (state.activeModal && String(state.activeModal.notification.notification_id) === idStr) return state;
 
   const prev = state.activeNotifToast;
@@ -279,6 +330,7 @@ export function upsertPersistedNotifToast(userScope, notification, durationMs = 
     return state;
   }
 
+  recordPermanentShownId(userScope, idStr);
   state.activeNotifToast = {
     notification,
     count: prev ? Number(prev.count || 1) + 1 : 1,
@@ -293,6 +345,7 @@ export function dismissPersistedNotifToast(userScope) {
   const state = loadPersistedNotifState(userScope);
   if (state.activeNotifToast?.notification?.notification_id != null) {
     const idStr = String(state.activeNotifToast.notification.notification_id);
+    recordPermanentShownId(userScope, idStr);
     if (!state.dismissedIds.includes(idStr)) {
       state.dismissedIds.push(idStr);
     }

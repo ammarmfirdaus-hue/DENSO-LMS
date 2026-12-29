@@ -52,7 +52,7 @@ export function CreateReviewerModal({ isOpen, busy, onClose, onSubmit }) {
             Batal
           </Button>
           <Button type="submit" loading={busy} disabled={busy}>
-            {busy ? 'Menyimpan...' : 'Simpan Akun Reviewer'}
+            Simpan Akun Reviewer
           </Button>
         </div>
       </form>
@@ -155,7 +155,7 @@ export function EditReviewerModal({ editTarget, editStatus, setEditStatus, revie
               Batal
             </Button>
             <Button type="submit" loading={busy} disabled={busy}>
-              {busy ? 'Menyimpan...' : 'Perbarui Akun'}
+              Perbarui Akun
             </Button>
           </div>
         </form>
@@ -206,7 +206,7 @@ export function EmailReviewerModal({ emailTarget, busy, onClose, onSubmit }) {
               Batal
             </Button>
             <Button type="submit" loading={busy} disabled={busy}>
-              {busy ? 'Memproses...' : 'Ganti & Kirim Email'}
+              Ganti &amp; Kirim Email
             </Button>
           </div>
         </form>

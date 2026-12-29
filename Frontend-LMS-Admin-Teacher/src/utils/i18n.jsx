@@ -1,12 +1,30 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import enDict from '../lang/en.json';
-import idDict from '../lang/id.json';
-import { applyDomTreeLocale, syncDocumentTitle } from './i18n/domTranslator';
 
 const STORAGE_KEY = 'dls_lang';
-const DICTS = { id: idDict, en: enDict };
 const I18nContext = createContext({ locale: 'id', setLocale: () => {}, t: (key) => key });
+
+let cachedEnBundle = null;
+let enBundlePromise = null;
+
+// Lazily loads English dictionary and DOM translator so default Indonesian loads ship ~235 KB less JS.
+function loadEnglishBundle() {
+  if (cachedEnBundle) return Promise.resolve(cachedEnBundle);
+  if (!enBundlePromise) {
+    enBundlePromise = Promise.all([
+      import('../lang/en.json'),
+      import('./i18n/domTranslator')
+    ]).then(([dictMod, domMod]) => {
+      cachedEnBundle = {
+        enDict: dictMod.default || dictMod,
+        applyDomTreeLocale: domMod.applyDomTreeLocale,
+        syncDocumentTitle: domMod.syncDocumentTitle
+      };
+      return cachedEnBundle;
+    });
+  }
+  return enBundlePromise;
+}
 
 function readInitialLocale() {
   try {
@@ -19,6 +37,7 @@ function readInitialLocale() {
 // Laravel-style JSON i18n provider with instant zero-reload bidirectional ID <-> EN switching.
 export function I18nProvider({ children }) {
   const [locale, setLocale] = useState(readInitialLocale);
+  const [enDict, setEnDict] = useState(() => cachedEnBundle?.enDict || null);
 
   const updateLocale = useCallback((nextLocale) => {
     const normalized = nextLocale === 'en' ? 'en' : 'id';
@@ -31,7 +50,9 @@ export function I18nProvider({ children }) {
     const onStorage = (event) => {
       if (event.key === STORAGE_KEY) {
         const next = event.newValue === 'en' ? 'en' : 'id';
-        document.documentElement.setAttribute('lang', next);
+        if (document.documentElement.getAttribute('data-no-i18n') !== 'true') {
+          document.documentElement.setAttribute('lang', next);
+        }
         setLocale(next);
       }
     };
@@ -40,42 +61,62 @@ export function I18nProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.setAttribute('lang', locale);
-    syncDocumentTitle(locale);
-    applyDomTreeLocale(document.body, locale);
-    if (locale !== 'en') return undefined;
+    if (document.documentElement.getAttribute('data-no-i18n') !== 'true') {
+      document.documentElement.setAttribute('lang', locale);
+    }
+    if (locale !== 'en') {
+      if (cachedEnBundle) {
+        cachedEnBundle.syncDocumentTitle('id');
+        cachedEnBundle.applyDomTreeLocale(document.body, 'id');
+      }
+      return undefined;
+    }
 
-    let queued = false;
-    let pending = [];
-    const observer = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        if (m.type === 'childList') {
-          for (const node of m.addedNodes) pending.push(node);
-        } else if (m.type === 'characterData' && m.target) {
-          pending.push(m.target);
+    let cancelled = false;
+    let observer = null;
+    void loadEnglishBundle().then((bundle) => {
+      if (cancelled) return;
+      setEnDict((prev) => prev || bundle.enDict);
+      bundle.syncDocumentTitle('en');
+      bundle.applyDomTreeLocale(document.body, 'en');
+
+      let queued = false;
+      let pending = [];
+      observer = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.type === 'childList') {
+            for (const node of m.addedNodes) pending.push(node);
+          } else if (m.type === 'characterData' && m.target) {
+            pending.push(m.target);
+          }
         }
-      }
-      if (!queued && pending.length) {
-        queued = true;
-        requestAnimationFrame(() => {
-          observer.disconnect();
-          const batch = pending;
-          pending = [];
-          queued = false;
-          syncDocumentTitle('en');
-          for (const item of batch) applyDomTreeLocale(item, 'en');
-          observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-        });
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
+        if (!queued && pending.length) {
+          queued = true;
+          requestAnimationFrame(() => {
+            if (!observer || cancelled) return;
+            observer.disconnect();
+            const batch = pending;
+            pending = [];
+            queued = false;
+            bundle.syncDocumentTitle('en');
+            for (const item of batch) bundle.applyDomTreeLocale(item, 'en');
+            observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+          });
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    }).catch(() => {});
+
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+    };
   }, [locale]);
 
   const t = useCallback(
     (key, replace) => {
-      const dict = DICTS[locale] || idDict;
-      let line = Object.hasOwn(dict, key) ? dict[key] : key;
+      const dict = locale === 'en' ? enDict : null;
+      let line = dict && Object.hasOwn(dict, key) ? dict[key] : key;
       if (replace && typeof replace === 'object') {
         for (const [name, value] of Object.entries(replace)) {
           line = line.replaceAll(`:${name}`, String(value));
@@ -83,7 +124,7 @@ export function I18nProvider({ children }) {
       }
       return line;
     },
-    [locale]
+    [locale, enDict]
   );
 
   const value = useMemo(() => ({ locale, setLocale: updateLocale, t }), [locale, updateLocale, t]);

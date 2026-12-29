@@ -23,6 +23,7 @@ export default function ScrollToTopButton() {
     <button
       type="button"
       data-dls-action-ignore="true"
+      data-dls-spin-ignore="true"
       onClick={scrollToTop}
       aria-label="Kembali ke atas"
       title="Kembali ke atas"

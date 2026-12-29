@@ -6,8 +6,9 @@
   if (!badges.length || !apiBase) return;
 
   const STATE_STORAGE_KEY = 'dls_student_notif_state_v1';
+  const SHOWN_STORAGE_KEY = 'dls_student_notif_shown_v1';
   const CHANNEL_NAME = 'dls_student_notif_sync_v1';
-  const TOAST_DURATION_MS = 7000;
+  const NOTIFICATION_DURATION_MS = 5000;
   const MAX_DISMISSED = 120;
   const MAX_QUEUE = 15;
 
@@ -17,6 +18,7 @@
   let toastExpanded = false;
   let toastTimer = null;
   let modalElement = null;
+  let modalTimer = null;
   let savedBodyOverflow = null;
   let syncChannel = null;
 
@@ -62,6 +64,42 @@
     return new Set(Array.isArray(rawDismissed) ? rawDismissed.map(String) : []);
   }
 
+  function loadShownIds() {
+    try {
+      const raw = localStorage.getItem(SHOWN_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function hasBeenShown(idStr) {
+    return loadShownIds().has(String(idStr));
+  }
+
+  function markAsShown(idStr) {
+    if (!idStr) return;
+    try {
+      const next = loadShownIds();
+      next.add(String(idStr));
+      localStorage.setItem(SHOWN_STORAGE_KEY, JSON.stringify(Array.from(next).slice(-MAX_DISMISSED * 2)));
+    } catch {
+      /* ignore quota errors */
+    }
+  }
+
+  function recordExpiredId(entry, dismissedSet, now) {
+    const id = entry?.notification?.notification_id;
+    if (id == null) return;
+    const idStr = String(id);
+    if (entry.expiresAt && Number(entry.expiresAt) <= now) {
+      dismissedSet.add(idStr);
+      markAsShown(idStr);
+      try { sessionStorage.setItem(`dls_seen_modal_${idStr}`, '1'); } catch {}
+    }
+  }
+
   function isEntryDismissedOrExpired(entry, dismissedSet, now) {
     if (!entry || !isValidNotification(entry.notification)) return true;
     const idText = String(entry.notification.notification_id);
@@ -76,7 +114,7 @@
     for (const candidate of (Array.isArray(rawQueue) ? rawQueue : [])) {
       if (!isValidNotification(candidate)) continue;
       const candidateId = String(candidate.notification_id);
-      if (deduped.has(candidateId) || dismissedSet.has(candidateId) || sessionStorage.getItem(`dls_seen_modal_${candidateId}`)) continue;
+      if (deduped.has(candidateId) || dismissedSet.has(candidateId) || sessionStorage.getItem(`dls_seen_modal_${candidateId}`) || hasBeenShown(candidateId)) continue;
       deduped.add(candidateId);
       result.push(candidate);
       if (result.length >= MAX_QUEUE) break;
@@ -92,12 +130,14 @@
 
       const currentEpoch = Date.now();
       const dismissedSet = buildDismissedSet(parsed.dismissedIds);
+      recordExpiredId(parsed.activeModal, dismissedSet, currentEpoch);
+      recordExpiredId(parsed.activeToast, dismissedSet, currentEpoch);
       let activeModal = isEntryDismissedOrExpired(parsed.activeModal, dismissedSet, currentEpoch) ? null : parsed.activeModal;
       const activeId = activeModal ? String(activeModal.notification.notification_id) : '';
       const modalQueue = sanitizeQueuedModals(parsed.modalQueue, activeId, dismissedSet);
 
       if (!activeModal && modalQueue.length > 0) {
-        activeModal = { notification: modalQueue.shift(), openedAt: currentEpoch, expiresAt: null };
+        activeModal = { notification: modalQueue.shift(), openedAt: currentEpoch, expiresAt: currentEpoch + NOTIFICATION_DURATION_MS };
       }
 
       let activeToast = parsed.activeToast;
@@ -130,7 +170,9 @@
   }
 
   function isAlreadyDismissed(state, idStr) {
-    return state.dismissedIds.includes(idStr) || Boolean(sessionStorage.getItem(`dls_seen_modal_${idStr}`));
+    return state.dismissedIds.includes(idStr)
+      || Boolean(sessionStorage.getItem(`dls_seen_modal_${idStr}`))
+      || hasBeenShown(idStr);
   }
 
   function broadcastDismiss(idStr) {
@@ -264,8 +306,11 @@
     close.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">close</span>';
     close.addEventListener('click', () => {
       const cur = loadState();
-      if (cur.activeToast?.lastId && !cur.dismissedIds.includes(cur.activeToast.lastId)) {
-        cur.dismissedIds.push(cur.activeToast.lastId);
+      if (cur.activeToast?.lastId) {
+        markAsShown(cur.activeToast.lastId);
+        if (!cur.dismissedIds.includes(cur.activeToast.lastId)) {
+          cur.dismissedIds.push(cur.activeToast.lastId);
+        }
       }
       cur.activeToast = null;
       saveState(cur);
@@ -324,14 +369,16 @@
     const resolved = resolveToastState(state, notification, opts);
     if (resolved.skip) return;
 
-    const expiresAt = opts.expiresAt || (Date.now() + TOAST_DURATION_MS);
+    const expiresAt = opts.expiresAt || (Date.now() + NOTIFICATION_DURATION_MS);
     const remainingMs = Math.max(0, expiresAt - Date.now());
     if (remainingMs <= 0) {
+      if (resolved.idStr) markAsShown(resolved.idStr);
       clearToastDom();
       return;
     }
 
     if (isValidNotification(notification)) {
+      if (resolved.idStr) markAsShown(resolved.idStr);
       state.activeToast = {
         notification,
         count: toastCount,
@@ -356,6 +403,12 @@
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
       const cur = loadState();
+      if (cur.activeToast?.lastId) {
+        markAsShown(cur.activeToast.lastId);
+        if (!cur.dismissedIds.includes(cur.activeToast.lastId)) {
+          cur.dismissedIds.push(cur.activeToast.lastId);
+        }
+      }
       cur.activeToast = null;
       saveState(cur);
       clearToastDom();
@@ -468,6 +521,9 @@
       }
       @keyframes dlsRtFade { from { opacity: 0; } to { opacity: 1; } }
       @keyframes dlsRtEnter { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+      @keyframes dlsRtProgress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+      .dls-rt-timer-track { height: 3px; width: 100%; background: rgba(215, 25, 32, 0.14); overflow: hidden; flex-shrink: 0; }
+      .dls-rt-timer-fill { height: 100%; width: 100%; background: #D71920; transform-origin: left center; }
     `;
     document.head.appendChild(style);
   }
@@ -589,8 +645,40 @@
     return body;
   }
 
-  function renderModal(notification, queueRemaining) {
+  function finalizeDismissedModal(idStr, markServerRead) {
+    const st = loadState();
+    if (idStr) {
+      sessionStorage.setItem(`dls_seen_modal_${idStr}`, '1');
+      markAsShown(idStr);
+      if (!st.dismissedIds.includes(idStr)) st.dismissedIds.push(idStr);
+      st.modalQueue = st.modalQueue.filter((q) => String(q.notification_id) !== idStr);
+      if (st.activeToast && String(st.activeToast.lastId) === idStr) {
+        st.activeToast = null;
+        clearToastDom();
+      }
+      if (markServerRead) {
+        window.dlsFetch(`${apiBase}/notifications/${encodeURIComponent(idStr)}/read`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        }).then(() => refresh(true)).catch(() => { /* best-effort read receipt */ });
+      }
+      broadcastDismiss(idStr);
+    }
+
+    const nextQueued = st.modalQueue.shift() || null;
+    st.activeModal = nextQueued ? { notification: nextQueued, openedAt: Date.now(), expiresAt: Date.now() + NOTIFICATION_DURATION_MS } : null;
+    saveState(st);
+
+    if (nextQueued && isAllowedByPrefs(nextQueued)) {
+      renderModal(nextQueued, st.modalQueue.length, st.activeModal.expiresAt);
+    }
+  }
+
+  function renderModal(notification, queueRemaining, expiresAt) {
     ensureNotificationModalStyles();
+    window.clearTimeout(modalTimer);
     if (modalElement) {
       modalElement.remove();
       modalElement = null;
@@ -598,6 +686,14 @@
 
     const isEn = isEnLocale();
     const id = notification.notification_id;
+    const idStr = id != null ? String(id) : null;
+    const targetExpires = Number(expiresAt) > 0 ? Number(expiresAt) : Date.now() + NOTIFICATION_DURATION_MS;
+    const remainingMs = Math.max(0, targetExpires - Date.now());
+    if (remainingMs <= 0) {
+      finalizeDismissedModal(idStr, false);
+      return;
+    }
+
     const backdrop = document.createElement('div');
     backdrop.className = 'dls-rt-backdrop';
     backdrop.setAttribute('role', 'dialog');
@@ -612,6 +708,15 @@
     dragHandle.setAttribute('aria-hidden', 'true');
 
     const { header, closeBtn } = buildModalHeader(notification, queueRemaining, isEn);
+
+    const timerTrack = document.createElement('div');
+    timerTrack.className = 'dls-rt-timer-track';
+    timerTrack.setAttribute('aria-hidden', 'true');
+    const timerFill = document.createElement('div');
+    timerFill.className = 'dls-rt-timer-fill';
+    timerFill.style.animation = `dlsRtProgress ${remainingMs}ms linear forwards`;
+    timerTrack.append(timerFill);
+
     const body = buildModalBody(notification, isEn);
 
     const footer = document.createElement('div');
@@ -644,62 +749,38 @@
     actionWrap.append(ackBtn);
     footer.append(viewAllLink, actionWrap);
 
-    card.append(dragHandle, header, body, footer);
+    card.append(dragHandle, header, timerTrack, body, footer);
     backdrop.append(card);
 
     let closed = false;
-    function closeModal() {
+    function closeModal(markServerRead = true) {
       if (closed) return;
       closed = true;
+      window.clearTimeout(modalTimer);
       window.removeEventListener('keydown', onKeyDown);
       backdrop.remove();
       modalElement = null;
       unlockBodyScroll();
-
-      const idStr = id != null ? String(id) : null;
-      const st = loadState();
-      if (idStr) {
-        sessionStorage.setItem(`dls_seen_modal_${idStr}`, '1');
-        if (!st.dismissedIds.includes(idStr)) st.dismissedIds.push(idStr);
-        st.modalQueue = st.modalQueue.filter((q) => String(q.notification_id) !== idStr);
-        if (st.activeToast && String(st.activeToast.lastId) === idStr) {
-          st.activeToast = null;
-          clearToastDom();
-        }
-        window.dlsFetch(`${apiBase}/notifications/${encodeURIComponent(idStr)}/read`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}'
-        }).then(() => refresh(true)).catch(() => { /* best-effort read receipt */ });
-        broadcastDismiss(idStr);
-      }
-
-      const nextQueued = st.modalQueue.shift() || null;
-      st.activeModal = nextQueued ? { notification: nextQueued, openedAt: Date.now(), expiresAt: null } : null;
-      saveState(st);
-
-      if (nextQueued && isAllowedByPrefs(nextQueued)) {
-        renderModal(nextQueued, st.modalQueue.length);
-      }
+      finalizeDismissedModal(idStr, markServerRead);
     }
 
     const onKeyDown = e => {
-      if (e.key === 'Escape') closeModal();
+      if (e.key === 'Escape') closeModal(true);
     };
 
-    if (historyLink) historyLink.addEventListener('click', closeModal);
-    closeBtn.addEventListener('click', closeModal);
-    ackBtn.addEventListener('click', closeModal);
-    viewAllLink.addEventListener('click', closeModal);
+    if (historyLink) historyLink.addEventListener('click', () => closeModal(true));
+    closeBtn.addEventListener('click', () => closeModal(true));
+    ackBtn.addEventListener('click', () => closeModal(true));
+    viewAllLink.addEventListener('click', () => closeModal(true));
     backdrop.addEventListener('click', e => {
-      if (e.target === backdrop) closeModal();
+      if (e.target === backdrop) closeModal(true);
     });
     window.addEventListener('keydown', onKeyDown);
 
     lockBodyScroll();
     document.body.append(backdrop);
     modalElement = backdrop;
+    modalTimer = window.setTimeout(() => closeModal(false), remainingMs);
   }
 
   // Persists and displays a blocking modal (queuing instead of duplicating if another modal is open).
@@ -710,23 +791,25 @@
 
     if (notification.is_read || isAlreadyDismissed(st, idStr)) return;
     if (st.activeModal && String(st.activeModal.notification.notification_id) === idStr) {
-      if (!modalElement) renderModal(st.activeModal.notification, st.modalQueue.length);
+      if (!modalElement) renderModal(st.activeModal.notification, st.modalQueue.length, st.activeModal.expiresAt);
       return;
     }
     if (st.modalQueue.some((q) => String(q.notification_id) === idStr)) return;
 
+    markAsShown(idStr);
     if (!st.activeModal) {
-      st.activeModal = { notification, openedAt: Date.now(), expiresAt: null };
+      const expiresAt = Date.now() + NOTIFICATION_DURATION_MS;
+      st.activeModal = { notification, openedAt: Date.now(), expiresAt };
       if (st.activeToast && String(st.activeToast.lastId) === idStr) {
         st.activeToast = null;
         clearToastDom();
       }
       saveState(st);
-      renderModal(notification, st.modalQueue.length);
+      renderModal(notification, st.modalQueue.length, expiresAt);
     } else if (st.modalQueue.length < MAX_QUEUE) {
       st.modalQueue.push(notification);
       saveState(st);
-      renderModal(st.activeModal.notification, st.modalQueue.length);
+      renderModal(st.activeModal.notification, st.modalQueue.length, st.activeModal.expiresAt);
     } else {
       /* Queue full; keep existing items until acknowledged. */
     }
@@ -736,7 +819,7 @@
   function restorePersistedState() {
     const st = loadState();
     if (st.activeModal && isAllowedByPrefs(st.activeModal.notification)) {
-      renderModal(st.activeModal.notification, st.modalQueue.length);
+      renderModal(st.activeModal.notification, st.modalQueue.length, st.activeModal.expiresAt);
     }
     if (st.activeToast && isAllowedByPrefs(st.activeToast.notification)) {
       renderToast(st.activeToast.notification, {
@@ -859,15 +942,16 @@
         sessionStorage.setItem(`dls_seen_modal_${msg.id}`, '1');
         st.modalQueue = st.modalQueue.filter((q) => String(q.notification_id) !== msg.id);
         if (String(st.activeModal?.notification?.notification_id) === msg.id) {
+          window.clearTimeout(modalTimer);
           const next = st.modalQueue.shift() || null;
-          st.activeModal = next ? { notification: next, openedAt: Date.now(), expiresAt: null } : null;
+          st.activeModal = next ? { notification: next, openedAt: Date.now(), expiresAt: Date.now() + NOTIFICATION_DURATION_MS } : null;
           saveState(st);
           if (modalElement) {
             modalElement.remove();
             modalElement = null;
             unlockBodyScroll();
           }
-          if (next && isAllowedByPrefs(next)) renderModal(next, st.modalQueue.length);
+          if (next && isAllowedByPrefs(next)) renderModal(next, st.modalQueue.length, st.activeModal.expiresAt);
         } else {
           saveState(st);
         }
@@ -885,6 +969,8 @@
     if (document.visibilityState === 'visible') void refresh();
   });
   window.addEventListener('pagehide', () => {
+    window.clearTimeout(modalTimer);
+    window.clearTimeout(toastTimer);
     if (events) events.close();
     try { syncChannel?.close(); } catch {}
   }, { once: true });

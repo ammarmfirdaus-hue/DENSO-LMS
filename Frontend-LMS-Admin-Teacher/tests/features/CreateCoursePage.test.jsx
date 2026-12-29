@@ -340,13 +340,14 @@ describe('CreateCoursePage', () => {
     // Test CertificateSendModal with image preview
     cleanup();
     const imgCert = new File(['png'], 'badge.png', { type: 'image/png' });
+    const setCertDraftMock = jest.fn();
     render(
       <CertificateSendModal
         isOpen
         onClose={jest.fn()}
         eligibleStudents={[{ student_id: 1, fullname: 'Dina Rahmawati', employee_npk: '400001', completed_courses_count: 1, completed_courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }] }]}
-        certDraft={{ studentId: '1', courseId: '1', awardType: 'certificate', title: 'Sertifikat LOTO' }}
-        setCertDraft={jest.fn()}
+        certDraft={{ studentId: '1', courseId: '1', awardType: 'certificate', title: 'Sertifikat LOTO', validityDays: '365' }}
+        setCertDraft={setCertDraftMock}
         file={imgCert}
         setFile={jest.fn()}
         submitting={false}
@@ -354,5 +355,7 @@ describe('CreateCoursePage', () => {
       />
     );
     expect(screen.getByDisplayValue('Sertifikat LOTO')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Durasi \/ Masa Berlaku Sertifikat/i), { target: { value: '730' } });
+    expect(setCertDraftMock).toHaveBeenCalled();
   });
 });

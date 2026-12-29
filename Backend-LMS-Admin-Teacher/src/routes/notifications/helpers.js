@@ -11,6 +11,7 @@ const notificationImageUpload = createImageUpload({
 });
 
 const sendLimiter = buildLimiter({
+  prefix: 'notif_send',
   windowMs: 60 * 60 * 1000,
   limit: 10,
   message: 'Batas pengiriman notifikasi tercapai. Coba kembali nanti.',

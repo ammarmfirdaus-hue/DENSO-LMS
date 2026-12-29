@@ -109,15 +109,10 @@ test('Student page scripts execute cleanly', async () => {
     constructor(_cv, cfg) { this.cfg = cfg; }
     destroy() {}
   };
-  win.DLSWebAuthn = {
-    isSupported: () => true,
-    registerFingerprint: async () => ({ message: 'Terdaftar' }),
-    postJson: async () => ({ ok: true, data: { message: 'OK' } }),
-  };
   win.fetch = async (url) => {
     const u = String(url);
     if (u.includes('2fa/status')) {
-      return { ok: true, json: async () => ({ enabled: true, method: 'webauthn', masked_email: 'd***@d.co', devices: [{ id: 1, device_label: 'Laptop', created_at: '2026-12-01' }] }) };
+      return { ok: true, json: async () => ({ enabled: true, method: 'email_otp', masked_email: 'd***@d.co' }) };
     }
     return { ok: true, json: async () => ({ ok: true, preferences: { sound: false } }) };
   };

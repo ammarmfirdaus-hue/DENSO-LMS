@@ -104,7 +104,7 @@ async function preserveAndDeleteStudentAccount(npk, { studentPool, mssqlPool = n
       + Number(qaUpd?.affectedRows || 0)
       + Number(actUpd?.affectedRows || 0);
 
-    // 3. Physically delete the student account row (cascades 2FA OTPs, WebAuthn credentials, and in-flight quiz sessions).
+    // 3. Physically delete the student account row (cascades 2FA OTPs and in-flight quiz sessions).
     const [delRes] = await conn.execute('DELETE FROM student_accounts WHERE student_id=?', [studentId]);
     await conn.commit();
     if (!delRes?.affectedRows) return false;

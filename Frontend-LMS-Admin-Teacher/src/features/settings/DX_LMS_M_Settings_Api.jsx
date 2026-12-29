@@ -231,7 +231,7 @@ export default function ApiSettingsPage() {
                 disabled={loading || !apiBaseUrl}
                 icon={<Save className="size-4" />}
               >
-                {saving ? 'Menyimpan...' : 'Simpan API'}
+                Simpan API
               </Button>
             </div>
           </form>

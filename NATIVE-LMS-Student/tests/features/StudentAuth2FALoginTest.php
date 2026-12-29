@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Tests student login redirection to email OTP and WebAuthn two-factor authentication gates.
+// Tests student login redirection to Email OTP two-factor authentication gate.
 
 use PHPUnit\Framework\TestCase;
 
@@ -42,12 +42,11 @@ final class StudentAuth2FALoginTest extends TestCase
         require_once APP_ROOT . '/includes/Database.php';
         $pdo = db();
         $pdo->exec('UPDATE student_accounts SET two_factor_enabled = 0, two_factor_method = \'none\' WHERE student_id = 1');
-        $pdo->exec("DELETE FROM student_webauthn_credentials WHERE credential_id = 'dGVzdC1jcmVkLTFhMmI='");
         unset($_SERVER['HTTP_X_CSRF_TOKEN'], $_SERVER['HTTP_X_REQUESTED_WITH']);
         $_SESSION = [];
     }
 
-    // Verifies valid student credentials against a mock SSO server redirect to /auth/2fa for email OTP and WebAuthn users.
+    // Verifies valid student credentials against a mock SSO server redirect to /auth/2fa for email OTP users.
     public function testLoginRedirectsToTwoFactorGates(): void
     {
         require_once APP_ROOT . '/includes/Database.php';
@@ -125,18 +124,6 @@ PHP
             $this->assertSame(303, $e->status);
             $this->assertStringContainsString('route=/auth/2fa', (string) ($e->payload['redirect'] ?? ''));
             $this->assertSame('email_otp', $_SESSION['pending_2fa']['method'] ?? '');
-        }
-
-        // 2. webauthn enabled with registered credential -> selects webauthn 2FA gate
-        $pdo->exec("INSERT INTO student_webauthn_credentials (student_id, device_label, credential_id, public_key_pem) VALUES (1, 'Key 1', 'dGVzdC1jcmVkLTFhMmI=', 'PEM')");
-        $pdo->exec('UPDATE student_accounts SET two_factor_enabled = 1, two_factor_method = \'webauthn\' WHERE student_id = 1');
-        $_POST['_csrf'] = (string) ($_SESSION['csrf_token'] ?? '');
-        try {
-            $ctrl->processLogin();
-            $this->fail('Expected redirect to /auth/2fa');
-        } catch (DlsTestJsonExitException $e) {
-            $this->assertSame(303, $e->status);
-            $this->assertSame('webauthn', $_SESSION['pending_2fa']['method'] ?? '');
         }
     }
 }

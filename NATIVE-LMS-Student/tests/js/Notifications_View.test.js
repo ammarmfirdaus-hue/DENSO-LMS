@@ -82,49 +82,7 @@ test('WebAuthn, User Guide menu, and edge cases', async () => {
   win.localStorage.setItem('dls_sp_form_v1:custom:forum_draft::#draftTopic', JSON.stringify({ v: 'Saved Topic', isCheck: false, at: Date.now() }));
   win.localStorage.setItem('dls_sp_form_v1:custom:forum_draft::#draftAgree', JSON.stringify({ v: 'on', c: true, isCheck: true, at: Date.now() }));
 
-  let webAuthnMode = 'ok';
-  win.PublicKeyCredential = function PublicKeyCredential() {};
-  Object.defineProperty(win.navigator, 'credentials', {
-    configurable: true,
-    value: {
-      create: async () => (webAuthnMode === 'cancel' ? null : {
-        response: {
-          clientDataJSON: new Uint8Array([1, 2, 3]).buffer,
-          attestationObject: new Uint8Array([4, 5, 6]).buffer,
-          getTransports: () => ['internal'],
-        },
-      }),
-      get: async () => (webAuthnMode === 'cancel' ? null : {
-        id: 'cred-1',
-        rawId: new Uint8Array([7, 8]).buffer,
-        response: {
-          clientDataJSON: new Uint8Array([1, 2]).buffer,
-          authenticatorData: new Uint8Array([3, 4]).buffer,
-          signature: new Uint8Array([5, 6]).buffer,
-          userHandle: new Uint8Array([9]).buffer,
-        },
-      }),
-    },
-  });
-
-  win.fetch = async (url) => {
-    const u = String(url);
-    if (u.includes('register-options') || u.includes('assert-options')) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          publicKey: {
-            challenge: 'YWJj',
-            user: { id: 'MTIz' },
-            excludeCredentials: [{ type: 'public-key', id: 'ZGVm' }],
-            allowCredentials: [{ type: 'public-key', id: 'ZGVm', transports: ['internal'] }],
-          },
-        }),
-      };
-    }
-    return { ok: true, status: 200, json: async () => ({ ok: true, message: 'Berhasil' }) };
-  };
+  win.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, message: 'Berhasil' }) });
   globalThis.fetch = win.fetch;
 
   win.dlsFetch = async () => ({
@@ -145,7 +103,6 @@ test('WebAuthn, User Guide menu, and edge cases', async () => {
   globalThis.EventSource = win.EventSource;
   win.DLS_FORUM_API_BASE = 'http://127.0.0.1:3001/api/v1';
 
-  require('../../public/assets/js/dls-webauthn.js');
   require('../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
   require('../../public/assets/js/DX_LMS_M_Form_Persist.js');
   require('../../public/assets/js/notifications/DX_LMS_M_Notifications_View.js');
@@ -154,15 +111,6 @@ test('WebAuthn, User Guide menu, and edge cases', async () => {
   require('../../public/assets/js/DX_LMS_M_Forum_Client.js');
 
   await new Promise((r) => origTimeout(r, 40));
-
-  // WebAuthn registration + verification
-  const regOut = await win.DLSWebAuthn.registerFingerprint('Pixel 9', 'csrf-1');
-  assert.equal(regOut.ok, true);
-  const verOut = await win.DLSWebAuthn.verifyFingerprintLogin('csrf-1');
-  assert.equal(verOut.ok, true);
-  webAuthnMode = 'cancel';
-  await assert.rejects(() => win.DLSWebAuthn.registerFingerprint('Pixel 9', 'csrf-1'));
-  await assert.rejects(() => win.DLSWebAuthn.verifyFingerprintLogin('csrf-1'));
 
   // Floating User Guide button + step click + Escape
   const guideBtn = win.document.getElementById('tour-student-guide-btn');

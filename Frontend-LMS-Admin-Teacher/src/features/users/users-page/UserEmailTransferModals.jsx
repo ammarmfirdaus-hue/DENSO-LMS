@@ -30,7 +30,7 @@ export function SendUserEmailModal({ emailTarget, busy, onClose, onSubmit }) {
               Batal
             </Button>
             <Button type="submit" loading={busy} disabled={busy}>
-              {busy ? 'Memproses...' : 'Ganti & Kirim Email'}
+              Ganti &amp; Kirim Email
             </Button>
           </div>
         </form>

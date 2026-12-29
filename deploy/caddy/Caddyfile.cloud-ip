@@ -1,0 +1,28 @@
+{
+    email {$CADDY_EMAIL:admin@example.com}
+}
+
+student.{$CLOUD_BASE_HOST} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:{$STUDENT_PORT:8082} {
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-Host {host}
+    }
+}
+
+api.{$CLOUD_BASE_HOST} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:{$LOCAL_BACKEND_TUNNEL_PORT:13001} {
+        flush_interval -1
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-Host {host}
+    }
+}
+
+admin.{$CLOUD_BASE_HOST} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:{$LOCAL_FRONTEND_TUNNEL_PORT:15173} {
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-Host {host}
+    }
+}

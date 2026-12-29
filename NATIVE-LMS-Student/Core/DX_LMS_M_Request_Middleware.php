@@ -34,12 +34,16 @@ final class DxLmsMRequestMiddleware
         header('Cache-Control: no-store, private');
     }
 
-    // Collects normalized allowed request origins from APP_URL and SSO_FRONTEND_URL.
+    // Collects normalized allowed request origins from APP_URL, SSO_FRONTEND_URL, and optional APP_EXTRA_ORIGINS.
     private static function resolveAllowedOrigins(): array
     {
+        $extra = defined('APP_EXTRA_ORIGINS')
+            ? array_map('trim', explode(',', (string) APP_EXTRA_ORIGINS))
+            : [];
         $baseUrls = array_filter([
             rtrim((string) APP_URL, '/'),
             rtrim((string) SSO_FRONTEND_URL, '/'),
+            ...array_map(static fn (string $url): string => rtrim($url, '/'), $extra),
         ]);
         $allowed = [];
         foreach ($baseUrls as $baseUrl) {

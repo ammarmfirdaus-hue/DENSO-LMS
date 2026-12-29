@@ -35,7 +35,10 @@ function dlsResolveStudentAvatarPhoto(string $studentNpk): string
         $photo = trim((string) ($_SESSION['user']['photo_url'] ?? ''));
     }
     if ($photo !== '' && !preg_match('#^(https?:)?//#i', $photo) && !str_starts_with($photo, '/uploads/')) {
-        $defaultApiUrl = defined('SSO_API_URL') ? SSO_API_URL : 'http://127.0.0.1:3001/api/v1';
+        $defaultApiUrl = defined('SSO_API_URL') ? (string) SSO_API_URL : '';
+        if (function_exists('dlsBrowserApiBase')) {
+            $defaultApiUrl = dlsBrowserApiBase();
+        }
         $apiBase = rtrim((string) (getenv('ADMIN_API_BASE_URL') ?: $defaultApiUrl), '/');
         $photo = $apiBase . (str_starts_with($photo, '/') ? $photo : '/' . $photo);
     }
@@ -275,7 +278,7 @@ function dlsRenderComponentDxLmsMStudentBottomNav(array $dlsVars = []): void
 <form id="studentNavLogoutForm" class="hidden" method="POST" action="?route=/auth/logout" aria-hidden="true">
     <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
 </form>
-<nav class="<?= $bottomNavCls ?>" id="bottomNavBar">
+<nav class="<?= $bottomNavCls ?>" id="bottomNavBar" data-dls-spin-ignore="true">
     <div class="dls-sidebar-brand-row hidden lg:flex items-center justify-start gap-2 pb-2 pt-1">
         <a href="?route=/student" class="dls-nav-brand flex items-center gap-2 min-w-0 text-decoration-none" id="dlsNavBrand">
             <img src="<?= $logoLightSrc ?>" alt="Logo DENSO" width="28" height="28" class="size-7 object-contain shrink-0 dark:hidden">
@@ -327,6 +330,7 @@ function dlsRenderComponentDxLmsMStudentBottomNav(array $dlsVars = []): void
 <button type="button"
         id="dlsSidebarShowBtn"
         data-dls-action-ignore="true"
+        data-dls-spin-ignore="true"
         onclick="window.toggleStudentSidebar()"
         title="Buka / Sematkan Sidebar"
         aria-label="Buka / Sematkan Sidebar">

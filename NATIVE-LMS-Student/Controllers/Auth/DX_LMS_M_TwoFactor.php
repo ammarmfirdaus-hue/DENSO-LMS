@@ -4,18 +4,16 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/Database.php';
 require_once __DIR__ . '/../../includes/Security.php';
-require_once __DIR__ . '/../../includes/WebAuthn.php';
 require_once __DIR__ . '/../../includes/EmailOtp2FA.php';
 require_once __DIR__ . '/two-factor/LoginChallengeTrait.php';
 require_once __DIR__ . '/two-factor/SettingsAndRegistrationTrait.php';
 
 /**
- * Handles Student 2FA with mutually exclusive methods:
+ * Handles Student Email OTP 2FA verification and settings:
  * - 'none'      (disabled)
- * - 'webauthn'  (Fingerprint / Biometric passkey)
  * - 'email_otp' (6-digit hashed OTP via SMTP email)
  *
- * Both active methods share the same progressive exponential lockout:
+ * Enforces progressive exponential lockout:
  * 3 consecutive failed attempts -> 5m, 10m, 20m, 40m, ... (capped at 24h).
  */
 class DxLmsMTwoFactor extends DxLmsMController
@@ -63,7 +61,7 @@ class DxLmsMTwoFactor extends DxLmsMController
     protected function completePendingLogin(array $pending, int $studentId): string
     {
         $pdo = db();
-        DlsWebAuthn::resetLockout($pdo, $studentId);
+        DlsEmailOtp2FA::resetLockout($pdo, $studentId);
         $claims = $pending['claims'];
         $rememberMe = !empty($pending['remember_me']);
         $rawSsoToken = (string) ($pending['sso_token'] ?? '');
@@ -77,7 +75,7 @@ class DxLmsMTwoFactor extends DxLmsMController
             setcookie(session_name(), session_id(), [
                 'expires' => time() + (30 * 86400),
                 'path' => '/',
-                'secure' => APP_ENV === 'production',
+                'secure' => isHttpsStudentRequest(),
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);

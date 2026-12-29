@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { useLang } from '../utils/i18n';
 
-const DEFAULT_PAGE_SIZES = [10, 15, 25, 50, 100];
+const DEFAULT_PAGE_SIZES = [25, 50, 100, 200];
 
 // Client-side pagination hook that resets on dataset changes and pulses briefly on page/size changes.
-export function usePagination(items, initialPageSize = 10) {
+export function usePagination(items, initialPageSize = 25) {
   const [page, setPage] = useState(1);
   const [prevItems, setPrevItems] = useState(items);
   const [pageSize, setPageSize] = useState(initialPageSize);
@@ -77,9 +77,11 @@ export default function Pagination({
   pageCount,
   onPageChange,
   onPageSizeChange,
-  pageSizes = DEFAULT_PAGE_SIZES
+  pageSizes = DEFAULT_PAGE_SIZES,
+  position = 'bottom'
 }) {
   const { locale } = useLang();
+  const jumpInputId = useId();
   const [jumpState, setJumpState] = useState({ page, value: String(page) });
   if (jumpState.page !== page) {
     setJumpState({ page, value: String(page) });
@@ -109,8 +111,8 @@ export default function Pagination({
 
   return (
     <nav
-      aria-label="Navigasi halaman data"
-      className="flex flex-col items-center gap-3 border-t border-outline/60 bg-surface-lowest/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/50"
+      aria-label={position === 'top' ? 'Navigasi halaman data (atas)' : 'Navigasi halaman data'}
+      className={`flex flex-col items-center gap-3 ${position === 'top' ? 'border-b' : 'border-t'} border-outline/60 bg-surface-lowest/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/50`}
     >
       {/* Sisi Kiri: Informasi Data & Baris Per Halaman */}
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-xs text-muted sm:justify-start sm:text-left">
@@ -146,7 +148,7 @@ export default function Pagination({
             </span>
             <div className="flex items-center rounded-lg border border-outline bg-white p-0.5 transition focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 dark:border-[#3f3f3f] dark:bg-[#242424]">
               <input
-                id="jump-page-input"
+                id={jumpInputId}
                 type="number"
                 min={1}
                 max={pageCount}
@@ -165,6 +167,8 @@ export default function Pagination({
               <span className="pr-1 text-[11px] font-medium text-muted select-none">/ {pageCount}</span>
               <button
                 type="submit"
+                data-dls-action-ignore="true"
+                data-dls-spin-ignore="true"
                 className="h-6 cursor-pointer rounded-md bg-surface-low px-2 text-[11px] font-semibold text-on-surface-variant transition hover:bg-primary hover:text-white active:scale-95 dark:bg-slate-700 dark:text-[#dedede] dark:hover:bg-primary dark:hover:text-white"
                 title="Buka halaman yang dicari"
               >
@@ -275,4 +279,5 @@ Pagination.propTypes = {
   onPageChange: PropTypes.func,
   onPageSizeChange: PropTypes.func,
   pageSizes: PropTypes.arrayOf(PropTypes.number),
+  position: PropTypes.oneOf(['top', 'bottom']),
 };

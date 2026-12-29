@@ -365,13 +365,18 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
                   name="file"
                   required={!submission.file_path && ['pdf', 'document', 'image', 'audio'].includes(type)}
                   accept={
-                    type === 'video'
-                      ? '.mp4,.webm,.mov,.ogv'
-                      : '.pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp,.mp3,.wav,.ogg,.m4a'
+                    ({ video: '.mp4,.webm,.mov,.ogv', image: '.png,.jpg,.jpeg,.gif,.webp' })[type]
+                    || '.pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp,.mp3,.wav,.ogg,.m4a'
                   }
                   onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
                   className="mt-1.5 block w-full rounded-md border border-outline/60 bg-surface-lowest p-2 text-xs text-on-surface dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#dedede]"
                 />
+                <p className="mt-1 text-[11px] text-muted">
+                  {type === 'video' && 'Format MP4, WebM, MOV, atau OGV · Maks. 250 MB'}
+                  {type === 'image' && 'Format PNG, JPG, GIF, atau WebP · Maks. 1920 px · Maks. 250 MB'}
+                  {type !== 'video' && type !== 'image' && 'Format PDF, JPG/PNG/GIF/WebP, Office, atau Audio · Maks. 250 MB'}
+                  {selectedFile ? ` · Dipilih: ${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB` : ''}
+                </p>
                 {type === 'video' && (
                   <VideoPreviewBox
                     file={selectedFile}

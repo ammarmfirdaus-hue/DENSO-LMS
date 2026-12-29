@@ -59,7 +59,7 @@ export default function ReviewersPage() {
         void showAlert.error('Gagal Memuat Daftar Reviewer', e.message);
       }
     } finally {
-      if (seq === loadSeqRef.current) setLoading(false);
+      setLoading(false);
     }
   }, []);
 
@@ -84,7 +84,7 @@ export default function ReviewersPage() {
         setReviewers([]);
         void showAlert.error('Gagal Memuat Daftar Reviewer', e.message);
       } finally {
-        if (active && seq === loadSeqRef.current) setLoading(false);
+        if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
@@ -111,7 +111,7 @@ export default function ReviewersPage() {
     });
   }, [reviewers, statusFilter, search]);
 
-  const page = usePagination(filteredReviewers, 10);
+  const page = usePagination(filteredReviewers, 25);
   const selectedAllReviewers = useMemo(
     () => (reviewers || []).filter((reviewer) => selectedReviewers.has(String(reviewer?.employee_npk))),
     [reviewers, selectedReviewers]
@@ -442,6 +442,8 @@ export default function ReviewersPage() {
             </div>
           )}
         </div>
+
+        <Pagination position="top" {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} />
 
         <DataTable
           columns={columns}

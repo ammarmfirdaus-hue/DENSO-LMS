@@ -84,15 +84,28 @@ function dlsRenderCourseCardFooterAction(array $actionVars): void
             <?php endif; ?>
 
             <?php if ($isCatalogLocked) : ?>
-            <form method="POST" action="?route=/student/course/enroll" class="m-0">
-                <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
-                <input type="hidden" name="course_code" value="<?= e($rawId) ?>">
-                <input type="hidden" name="public_id" value="<?= e($publicCourseId) ?>">
-                <button type="submit" data-dls-action-ignore="true"
-                        class="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-lg bg-[#d71920] px-4 text-sm font-semibold text-white transition hover:bg-[#b9141b]">
-                    <?= dlsCourseCardLabel('Daftar Course') ?>
+                <?php if (!empty($actionVars['prerequisite_blocked'])) :
+                    $prereqBtnCls = 'inline-flex h-10 w-full cursor-not-allowed items-center justify-center gap-1.5 '
+                        . 'rounded-lg border border-[#e2dfda] bg-[#f3f1ee] px-4 text-xs font-semibold text-[#666d75] '
+                        . 'dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#8f8f8f]';
+                    ?>
+                <button type="button" disabled
+                        title="<?= dlsCourseCardLabel('Selesaikan course prasyarat terlebih dahulu') ?>"
+                        class="<?= $prereqBtnCls ?>">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">lock</span>
+                    <span><?= dlsCourseCardLabel('Prasyarat Belum Lulus') ?></span>
                 </button>
-            </form>
+                <?php else : ?>
+                <form method="POST" action="?route=/student/course/enroll" class="m-0">
+                    <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
+                    <input type="hidden" name="course_code" value="<?= e($rawId) ?>">
+                    <input type="hidden" name="public_id" value="<?= e($publicCourseId) ?>">
+                    <button type="submit" data-dls-action-ignore="true"
+                            class="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-lg bg-[#d71920] px-4 text-sm font-semibold text-white transition hover:bg-[#b9141b]">
+                        <?= dlsCourseCardLabel('Daftar Course') ?>
+                    </button>
+                </form>
+                <?php endif; ?>
             <?php elseif ($cStatus === 'sedang_dipelajari') : ?>
             <a href="?route=/student/course/detail&amp;id=<?= urlencode($publicCourseId) ?>"
                class="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#d71920] px-4 text-sm font-semibold text-white transition hover:bg-[#b9141b]">
@@ -161,6 +174,7 @@ function dlsRenderComponentDxLmsMCourseCard(array $dlsVars = []): void
             'modules_count' => $cModulesCount,
             'public_id' => $publicCourseId,
             'raw_id' => (string) ($c['id'] ?? ''),
+            'prerequisite_blocked' => !empty($c['prerequisite_blocked']),
         ]);
         ?>
     </div>

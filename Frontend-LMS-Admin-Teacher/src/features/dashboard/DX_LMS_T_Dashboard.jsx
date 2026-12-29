@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import {
   BookOpen,
@@ -16,17 +16,17 @@ import { api } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import StatCard from '../../components/StatCard';
 import Card from '../../components/Card';
+import DeferredViewport from '../../components/DeferredViewport';
 import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
-import {
-  ActivityTrendChart,
-  CoursePerformanceChart,
-  MaterialPipelineChart,
-  ProgressBucketChart,
-  MaterialTypeChart
-} from '../../components/charts/DashboardCharts';
 import DashboardRecentLists from './dashboard-page/DashboardRecentLists';
 import DashboardQuickActions from './dashboard-page/DashboardQuickActions';
+
+const ActivityTrendChart = lazy(() => import('../../components/charts/DashboardCharts').then((m) => ({ default: m.ActivityTrendChart })));
+const CoursePerformanceChart = lazy(() => import('../../components/charts/DashboardCharts').then((m) => ({ default: m.CoursePerformanceChart })));
+const MaterialPipelineChart = lazy(() => import('../../components/charts/DashboardCharts').then((m) => ({ default: m.MaterialPipelineChart })));
+const ProgressBucketChart = lazy(() => import('../../components/charts/DashboardCharts').then((m) => ({ default: m.ProgressBucketChart })));
+const MaterialTypeChart = lazy(() => import('../../components/charts/DashboardCharts').then((m) => ({ default: m.MaterialTypeChart })));
 
 const WINDOW_OPTIONS = [
   { value: 7, label: '7 Hari' },
@@ -122,17 +122,17 @@ function renderDistributionChartContent(loading, distTab, analytics) {
   if (loading) {
     return <div className="h-56 animate-pulse rounded-lg bg-surface-container" />;
   }
-  if (distTab === 'progress') {
-    return (
-      <div className="h-56 w-full">
-        <ProgressBucketChart buckets={analytics?.progressDistribution?.buckets || []} />
-      </div>
-    );
-  }
+  const chartFallback = <div className="h-56 animate-pulse rounded-lg bg-surface-container" />;
   return (
-    <div className="h-56 w-full">
-      <MaterialTypeChart materialTypes={analytics?.materialTypes || []} />
-    </div>
+    <DeferredViewport minHeight={224} fallback={chartFallback}>
+      <Suspense fallback={chartFallback}>
+        <div className="h-56 w-full">
+          {distTab === 'progress'
+            ? <ProgressBucketChart buckets={analytics?.progressDistribution?.buckets || []} />
+            : <MaterialTypeChart materialTypes={analytics?.materialTypes || []} />}
+        </div>
+      </Suspense>
+    </DeferredViewport>
   );
 }
 
@@ -369,9 +369,13 @@ export default function DashboardPage() {
           {loading ? (
             <div className="h-72 animate-pulse rounded-lg bg-surface-container" />
           ) : (
-            <div className="h-72 w-full">
-              <ActivityTrendChart trends={analytics?.trends || []} />
-            </div>
+            <DeferredViewport minHeight={288} fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}>
+              <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}>
+                <div className="h-72 w-full">
+                  <ActivityTrendChart trends={analytics?.trends || []} />
+                </div>
+              </Suspense>
+            </DeferredViewport>
           )}
         </Card>
 
@@ -403,9 +407,13 @@ export default function DashboardPage() {
           {loading ? (
             <div className="h-64 animate-pulse rounded-lg bg-surface-container" />
           ) : (
-            <div className="h-64 w-full">
-              <MaterialPipelineChart pipeline={pipeline} />
-            </div>
+            <DeferredViewport minHeight={256} fallback={<div className="h-64 animate-pulse rounded-lg bg-surface-container" />}>
+              <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-surface-container" />}>
+                <div className="h-64 w-full">
+                  <MaterialPipelineChart pipeline={pipeline} />
+                </div>
+              </Suspense>
+            </DeferredViewport>
           )}
         </Card>
       </section>
@@ -428,9 +436,13 @@ export default function DashboardPage() {
           {loading ? (
             <div className="h-72 animate-pulse rounded-lg bg-surface-container" />
           ) : (
-            <div className="h-72 w-full">
-              <CoursePerformanceChart courses={analytics?.courseBreakdown || []} />
-            </div>
+            <DeferredViewport minHeight={288} fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}>
+              <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}>
+                <div className="h-72 w-full">
+                  <CoursePerformanceChart courses={analytics?.courseBreakdown || []} />
+                </div>
+              </Suspense>
+            </DeferredViewport>
           )}
         </Card>
 

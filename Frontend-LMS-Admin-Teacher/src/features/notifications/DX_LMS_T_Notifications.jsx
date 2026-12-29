@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Bell, CheckCheck, ChevronsUpDown, Plus, Trash2 } from 'lucide-react';
+import { Bell, BellRing, CheckCheck, ChevronsUpDown, Plus, Trash2 } from 'lucide-react';
+import { api } from '../../api/client';
+import showAlert from '../../utils/alert';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
 import ListSkeleton from '../../components/ListSkeleton';
@@ -54,6 +57,20 @@ export default function NotificationsPage() {
   const isAdmin = user?.role === 'admin';
   const canSendNotifications = hasPermission(user, 'notifications.send');
   const s = useNotificationsState({ isAdmin, canSendNotifications });
+  const [runningReminders, setRunningReminders] = useState(false);
+
+  async function handleRunReminders() {
+    setRunningReminders(true);
+    try {
+      const res = await api('/notifications/run-reminders', { method: 'POST', body: '{}' });
+      void showAlert.success('Pengingat Otomatis Dijalankan', res?.message || 'Pengecekan pengingat selesai.');
+      await s.loadNotifications({ silent: true });
+    } catch (err) {
+      void showAlert.error('Gagal Menjalankan Pengingat', err?.message || 'Coba kembali.');
+    } finally {
+      setRunningReminders(false);
+    }
+  }
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-6">
@@ -69,6 +86,11 @@ export default function NotificationsPage() {
               <Bell className="size-3.5 text-primary" />
               {s.unreadCount} pesan belum dibaca
             </span>
+            {isAdmin && (
+              <Button type="button" variant="outline" loading={runningReminders} disabled={runningReminders} icon={<BellRing className="size-4" />} onClick={() => { void handleRunReminders(); }}>
+                Jalankan Pengingat
+              </Button>
+            )}
             {canSendNotifications && (
               <Button type="button" variant="primary" icon={<Plus className="size-4" />} onClick={() => s.setSendModalOpen(true)}>
                 Kirim Notifikasi
@@ -167,14 +189,34 @@ export default function NotificationsPage() {
           </div>
         </div>
 
+        {Boolean(s.filtered.length) && (
+          <Card noPadding className="overflow-hidden">
+            <Pagination position="top" {...s.page} onPageChange={s.page.setPage} onPageSizeChange={s.page.setPageSize} pageSizes={[25, 50, 100, 200]} />
+          </Card>
+        )}
+
         <div className="space-y-2.5" aria-live="polite">
           {renderNotificationRows(s)}
         </div>
 
         {Boolean(s.filtered.length) && (
           <Card noPadding className="overflow-hidden">
-            <Pagination {...s.page} onPageChange={s.page.setPage} onPageSizeChange={s.page.setPageSize} pageSizes={[10, 25, 50]} />
+            <Pagination {...s.page} onPageChange={s.page.setPage} onPageSizeChange={s.page.setPageSize} pageSizes={[25, 50, 100, 200]} />
           </Card>
+        )}
+
+        {s.hasMoreServer && (
+          <div className="flex justify-center pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              loading={s.loadingMore}
+              onClick={s.loadMoreNotifications}
+            >
+              Muat Lebih Banyak Notifikasi
+            </Button>
+          </div>
         )}
       </section>
 

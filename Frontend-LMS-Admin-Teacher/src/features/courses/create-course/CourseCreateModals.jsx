@@ -35,6 +35,22 @@ function renderMaterialFilePrompt(attachedFile, needsFile, typeName) {
   return <>Unggah File Video (MP4 / WebM / MOV) <span className="text-red-600">*</span></>;
 }
 
+const DRAFT_MATERIAL_ACCEPT = {
+  pdf: '.pdf',
+  image: '.png,.jpg,.jpeg,.gif,.webp',
+  video: '.mp4,.webm,.mov,.ogv',
+  audio: '.mp3,.wav,.ogg,.m4a',
+  document: '.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp',
+};
+
+const DRAFT_MATERIAL_HINT = {
+  pdf: 'Format PDF · Maks. 250 MB',
+  image: 'JPG, PNG, GIF, atau WebP · Maks. 1920 px · Maks. 250 MB',
+  video: 'Format MP4, WebM, MOV, atau OGV · Maks. 250 MB',
+  audio: 'Format MP3, WAV, OGG, atau M4A · Maks. 250 MB',
+  document: 'Format DOC/DOCX, PPT/PPTX, XLS/XLSX, atau ODF · Maks. 250 MB',
+};
+
 function MaterialModalBodyContent({ mForm, supportsOptionalFile, videoSource, attachedFile, needsFile, setMaterialModalState }) {
   if (mForm.type === 'text') {
     return (
@@ -122,6 +138,7 @@ function MaterialModalBodyContent({ mForm, supportsOptionalFile, videoSource, at
             <span>{renderMaterialFilePrompt(attachedFile, needsFile, mForm.type)}</span>
             <input
               type="file"
+              accept={DRAFT_MATERIAL_ACCEPT[mForm.type] || ''}
               className="sr-only"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -143,6 +160,10 @@ function MaterialModalBodyContent({ mForm, supportsOptionalFile, videoSource, at
               Hapus File
             </button>
           )}
+          <span className="w-full text-[11px] text-muted">
+            {DRAFT_MATERIAL_HINT[mForm.type] || 'Maks. ukuran file: 250 MB'}
+            {attachedFile ? ` · Dipilih: ${(attachedFile.size / (1024 * 1024)).toFixed(2)} MB` : ''}
+          </span>
         </div>
       )}
       {mForm.type === 'video' && (attachedFile || mForm.content) && (

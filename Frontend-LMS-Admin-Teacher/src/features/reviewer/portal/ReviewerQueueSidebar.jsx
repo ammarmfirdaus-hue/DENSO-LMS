@@ -70,6 +70,7 @@ export default function ReviewerQueueSidebar({
                   type="button"
                   key={item.course_id || item.public_id || item.id}
                   data-dls-action-ignore="true"
+                  data-dls-spin-ignore="true"
                   onClick={() => onSelectCourse(item)}
                   aria-pressed={isSelected}
                   className={`block w-full cursor-pointer border-l-[3px] p-4 text-left transition ${
@@ -113,7 +114,7 @@ export default function ReviewerQueueSidebar({
       </div>
 
       <div className="shrink-0">
-        <Pagination {...reviewerPage} onPageChange={reviewerPage.setPage} onPageSizeChange={reviewerPage.setPageSize} pageSizes={[8, 16, 32]} />
+        <Pagination {...reviewerPage} onPageChange={reviewerPage.setPage} onPageSizeChange={reviewerPage.setPageSize} pageSizes={[25, 50, 100, 200]} />
       </div>
     </section>
   );

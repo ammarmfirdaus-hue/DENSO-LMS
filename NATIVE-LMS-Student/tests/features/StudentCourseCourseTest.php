@@ -91,24 +91,13 @@ final class StudentCourseCourseTest extends TestCase
         }
     }
 
-    // Verifies WebAuthn origin/challenge helpers, EmailOtp2FA code hashing, and completed course detail view rendering.
+    // Verifies EmailOtp2FA lockout & hashing helpers and completed course detail view rendering.
     public function testTwoFactorHelpersAndCourseDetailView(): void
     {
         require_once APP_ROOT . '/includes/Database.php';
         require_once APP_ROOT . '/includes/EmailOtp2FA.php';
-        require_once APP_ROOT . '/includes/WebAuthn.php';
 
-        // WebAuthn base64url, rpId, allowedOrigins, generateChallenge & clientDataJSON validation
-        $encoded = DlsWebAuthn::base64UrlEncode('hello-denso-lms');
-        $this->assertSame('hello-denso-lms', DlsWebAuthn::base64UrlDecode($encoded));
-        $this->assertNull(DlsWebAuthn::base64UrlDecode('invalid!b64'));
-        $this->assertSame('127.0.0.1', DlsWebAuthn::rpId());
-        $this->assertNotEmpty(DlsWebAuthn::allowedOrigins());
-        $challenge = DlsWebAuthn::generateChallenge();
-        $validClientData = json_encode(['type' => 'webauthn.get', 'challenge' => $challenge, 'origin' => 'http://127.0.0.1:8082']);
-        $parsedClient = DlsWebAuthn::verifyClientData($validClientData, 'webauthn.get', $challenge);
-        $this->assertSame('webauthn.get', $parsedClient['type']);
-        $lockAfterReset = DlsWebAuthn::getLockoutState(['two_factor_failed_attempts' => 0, 'two_factor_lockout_level' => 0, 'two_factor_locked_until' => null]);
+        $lockAfterReset = DlsEmailOtp2FA::getLockoutState(['two_factor_failed_attempts' => 0, 'two_factor_lockout_level' => 0, 'two_factor_locked_until' => null]);
         $this->assertFalse($lockAfterReset['locked']);
 
         // EmailOtp2FA hashCode returns 64-char sha256 hmac

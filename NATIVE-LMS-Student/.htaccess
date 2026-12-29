@@ -1,0 +1,28 @@
+Options -Indexes
+
+<FilesMatch "^\.">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct web access to internal source, config, database, tests, and dependency directories.
+    RewriteRule ^(?:includes|Core|Controllers|Models|Views|database|docker|tests|tools|vendor|node_modules|coverage)(?:/|$) - [F,L,NC]
+    RewriteRule ^(?:\.env.*|composer\.(?:json|lock)|package(?:-lock)?\.json|phpunit\.xml|phpcs\.xml|README\.md)$ - [F,L,NC]
+
+    # Route health check, protected quiz answer files, and Student JSON API through PHP guards.
+    RewriteRule ^health/?$ public/router.php [L]
+    RewriteRule ^uploads/quiz-answers/.*$ public/router.php [L]
+    RewriteRule ^api(?:/.*)?$ api/index.php [L]
+
+    # Serve public static files stored inside public/ when DocumentRoot points to NATIVE-LMS-Student/.
+    RewriteCond %{REQUEST_URI} !/uploads/quiz-answers/ [NC]
+    RewriteRule ^(?:assets/.+|uploads/.+|robots\.txt|sitemap\.xml|manifest\.webmanifest|sw\.js|favicon\.ico)$ public/$0 [L]
+</IfModule>

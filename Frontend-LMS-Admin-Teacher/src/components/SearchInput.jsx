@@ -54,6 +54,7 @@ export default function SearchInput({
         <button
           type="button"
           data-dls-action-ignore="true"
+          data-dls-spin-ignore="true"
           onClick={handleClear}
           aria-label={clearLabel}
           title={clearLabel}

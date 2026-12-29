@@ -51,6 +51,7 @@ export default function CourseDetailPage() {
   const [enrollmentScope, setEnrollmentScope] = useState('all');
   const [targetStudentNpks, setTargetStudentNpks] = useState([]);
   const [reviewers, setReviewers] = useState([]);
+  const [editingSession, setEditingSession] = useState(null);
   const [selectedReviewerEmail, setSelectedReviewerEmail] = useState('');
   const [adminReviewComment, setAdminReviewComment] = useState('');
   const [dragMaterial, setDragMaterial] = useState(null);
@@ -127,13 +128,18 @@ export default function CourseDetailPage() {
     hydrateQuizzesRef.current = hydrateQuizzes;
   }, [hydrateQuizzes]);
 
+  const applyDetailRef = useRef(applyDetailResponse);
+  useEffect(() => {
+    applyDetailRef.current = applyDetailResponse;
+  }, [applyDetailResponse]);
+
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
         const response = await api(`/courses/${id}/detail`);
         if (!active) return;
-        applyDetailResponse(response);
+        applyDetailRef.current?.(response);
       } catch (e) {
         if (!active) return;
         setError(e.message);
@@ -141,7 +147,7 @@ export default function CourseDetailPage() {
       }
     })();
     return () => { active = false; };
-  }, [id, applyDetailResponse]);
+  }, [id]);
 
   useQueueRefresh(load, { includeItemSettled: true });
 
@@ -182,6 +188,8 @@ export default function CourseDetailPage() {
   const {
     deleteFinalMaterial,
     toggleSessionStatus,
+    updateSession,
+    deleteSession,
     reorderSessionMaterials,
     moveMaterial,
     saveEnrollmentTarget,
@@ -414,6 +422,14 @@ export default function CourseDetailPage() {
               canPublishMaterial={canPublishMaterial}
               courseReviewStatus={courseReviewStatus}
               toggleSessionStatus={toggleSessionStatus}
+              onEditSession={(sess) => setEditingSession({
+                session_id: sess.session_id,
+                title: sess.title || '',
+                sessionCategory: String(sess.session_category || 'modul').toLowerCase(),
+                originalCategory: String(sess.session_category || 'modul').toLowerCase(),
+                status: sess.status === 'draft' ? 'draft' : 'active',
+              })}
+              onDeleteSession={deleteSession}
               openModuleQuizModal={openModuleQuizModal}
               setActiveTab={setActiveTab}
               setSubmitModalSession={setSubmitModalSession}
@@ -452,6 +468,9 @@ export default function CourseDetailPage() {
         showAddSessionModal={showAddSessionModal}
         setShowAddSessionModal={setShowAddSessionModal}
         addSession={addSession}
+        editingSession={editingSession}
+        setEditingSession={setEditingSession}
+        updateSession={(event) => updateSession(event, editingSession, setEditingSession)}
         hasPretestSession={hasPretestSession}
         hasPosttestSession={hasPosttestSession}
         newSessionCategory={newSessionCategory}

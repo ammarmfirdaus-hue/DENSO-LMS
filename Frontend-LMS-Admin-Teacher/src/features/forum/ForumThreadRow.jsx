@@ -268,7 +268,7 @@ export default function ForumThreadRow({
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted hover:text-primary">
                   <ImagePlus className="size-4 text-primary" />
-                  <span>Lampiran gambar (maks. 5 MB)</span>
+                  <span>Lampiran gambar (JPG, PNG, GIF, WebP · Maks. 1920 px · Maks. 5 MB)</span>
                   <input
                     name="image"
                     type="file"

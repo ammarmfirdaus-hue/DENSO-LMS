@@ -14,6 +14,9 @@ class DlsEmailOtp2FA
 {
     public const EXPIRES_MINUTES = 5;
     public const RESEND_COOLDOWN_SECONDS = 60;
+    public const MAX_ATTEMPTS_PER_WINDOW = 3;
+    public const BASE_LOCKOUT_MINUTES = 5;
+    public const MAX_LOCKOUT_MINUTES = 1440;
     private const SQL_DATETIME_FORMAT = 'Y-m-d H:i:s';
 
     public static function hashCode(int $studentId, string $code, string $purpose): string
@@ -155,5 +158,97 @@ class DlsEmailOtp2FA
             }
         }
         return $isValid;
+    }
+
+    // Returns current 2FA progressive lockout status for a student_accounts row.
+    public static function getLockoutState(array $row): array
+    {
+        $lockedUntilRaw = (string) ($row['two_factor_locked_until'] ?? '');
+        $lockedUntilTs = $lockedUntilRaw !== '' ? (int) strtotime($lockedUntilRaw . ' UTC') : 0;
+        $remaining = max(0, $lockedUntilTs - time());
+        return [
+            'locked' => $remaining > 0,
+            'remaining_seconds' => $remaining,
+            'lockout_level' => (int) ($row['two_factor_lockout_level'] ?? 0),
+            'failed_attempts' => (int) ($row['two_factor_failed_attempts'] ?? 0),
+            'max_attempts' => self::MAX_ATTEMPTS_PER_WINDOW,
+        ];
+    }
+
+    // Calculates exponential lockout minutes (5m, 10m, 20m, ... capped at 24h).
+    public static function calculateLockoutMinutes(int $level): int
+    {
+        $safeLevel = max(1, min(10, $level));
+        return min(self::MAX_LOCKOUT_MINUTES, self::BASE_LOCKOUT_MINUTES * (2 ** ($safeLevel - 1)));
+    }
+
+    // Atomically records a failed 2FA OTP attempt and locks the account at threshold.
+    public static function recordFailure(PDO $pdo, int $studentId): array
+    {
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare('SELECT two_factor_failed_attempts, two_factor_lockout_level, two_factor_locked_until FROM student_accounts WHERE student_id = :id FOR UPDATE');
+            $stmt->execute(['id' => $studentId]);
+            $row = $stmt->fetch();
+            if (!$row) {
+                $pdo->rollBack();
+                return ['locked' => false, 'remaining_seconds' => 0, 'lockout_level' => 0, 'failed_attempts' => 0, 'max_attempts' => self::MAX_ATTEMPTS_PER_WINDOW];
+            }
+
+            $attempts = (int) ($row['two_factor_failed_attempts'] ?? 0) + 1;
+            $level = (int) ($row['two_factor_lockout_level'] ?? 0);
+            $lockedUntil = null;
+            $justLocked = false;
+            $lockMinutes = 0;
+
+            if ($attempts >= self::MAX_ATTEMPTS_PER_WINDOW) {
+                $level += 1;
+                $lockMinutes = self::calculateLockoutMinutes($level);
+                $lockedUntil = gmdate(self::SQL_DATETIME_FORMAT, time() + ($lockMinutes * 60));
+                $attempts = 0;
+                $justLocked = true;
+            }
+
+            $pdo->prepare(
+                'UPDATE student_accounts
+                 SET two_factor_failed_attempts = :attempts,
+                     two_factor_lockout_level = :level,
+                     two_factor_locked_until = :locked_until
+                 WHERE student_id = :id'
+            )->execute([
+                'attempts' => $attempts,
+                'level' => $level,
+                'locked_until' => $lockedUntil,
+                'id' => $studentId,
+            ]);
+            $pdo->commit();
+
+            return [
+                'locked' => $justLocked,
+                'lockout_minutes' => $lockMinutes,
+                'remaining_seconds' => $justLocked ? ($lockMinutes * 60) : 0,
+                'lockout_level' => $level,
+                'failed_attempts' => $attempts,
+                'attempts_left' => $justLocked ? 0 : (self::MAX_ATTEMPTS_PER_WINDOW - $attempts),
+                'max_attempts' => self::MAX_ATTEMPTS_PER_WINDOW,
+            ];
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // Resets 2FA failure and lockout counters upon successful verification or disable.
+    public static function resetLockout(PDO $pdo, int $studentId): void
+    {
+        $pdo->prepare(
+            'UPDATE student_accounts
+             SET two_factor_failed_attempts = 0,
+                 two_factor_lockout_level = 0,
+                 two_factor_locked_until = NULL
+             WHERE student_id = :id'
+        )->execute(['id' => $studentId]);
     }
 }

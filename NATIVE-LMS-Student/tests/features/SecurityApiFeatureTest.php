@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 require_once APP_ROOT . '/includes/Security.php';
-require_once APP_ROOT . '/includes/WebAuthn.php';
+require_once APP_ROOT . '/includes/EmailOtp2FA.php';
 require_once APP_ROOT . '/includes/StudentApi.php';
 require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
 
@@ -16,36 +16,6 @@ function buildSignedTestJwt(array $claims): string
     $p = $enc($claims);
     $s = rtrim(strtr(base64_encode(hash_hmac('sha256', "$h.$p", SSO_JWT_SECRET, true)), '+/', '-_'), '=');
     return "$h.$p.$s";
-}
-
-function buildTestCborBytes(int $major, int $val): string
-{
-    if ($val < 24) {
-        return chr(($major << 5) | $val);
-    }
-    if ($val <= 0xFF) {
-        return chr(($major << 5) | 24) . chr($val);
-    }
-    return chr(($major << 5) | 25) . pack('n', $val);
-}
-
-function encodeTestCborValue(mixed $val): string
-{
-    $encoded = '';
-    if (is_int($val)) {
-        $encoded = $val >= 0 ? buildTestCborBytes(0, $val) : buildTestCborBytes(1, -$val - 1);
-    } elseif (is_string($val)) {
-        $encoded = buildTestCborBytes(2, strlen($val)) . $val;
-    } elseif (is_array($val)) {
-        $encoded = buildTestCborBytes(5, count($val));
-        foreach ($val as $k => $v) {
-            $kBin = is_int($k)
-                ? encodeTestCborValue($k)
-                : (buildTestCborBytes(3, strlen((string) $k)) . (string) $k);
-            $encoded .= $kBin . encodeTestCborValue($v);
-        }
-    }
-    return $encoded;
 }
 
 final class SecurityApiFeatureTest extends TestCase
@@ -100,59 +70,13 @@ final class SecurityApiFeatureTest extends TestCase
         unset($_COOKIE[studentSsoCookieName()], $_SESSION['student_id']);
     }
 
-    // Verifies dlsWebAuthn verifies real ECDSA registration attestations and assertions wi.
-    public function testDlswebauthnVerifiesRealEcdsaRegistrationAttestations(): void
+    // Verifies progressive Email OTP 2FA lockout failure tracking and reset.
+    public function testTwoFactorLockoutFailureAndReset(): void
     {
-
-        $ecKey = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
-        $this->assertNotFalse($ecKey);
-        $details = openssl_pkey_get_details($ecKey);
-        $x = str_pad((string) ($details['ec']['x'] ?? ''), 32, "\x00", STR_PAD_LEFT);
-        $y = str_pad((string) ($details['ec']['y'] ?? ''), 32, "\x00", STR_PAD_LEFT);
-
-        $coseKey = encodeTestCborValue([1 => 2, 3 => -7, -1 => 1, -2 => $x, -3 => $y]);
-        $rpId = DlsWebAuthn::rpId();
-        $rpHash = hash('sha256', $rpId, true);
-        $credId = random_bytes(16);
-        $authData = $rpHash . chr(0x45) . pack('N', 1) . str_repeat("\x00", 16) . pack('n', strlen($credId)) . $credId . $coseKey;
-        $attObj = encodeTestCborValue(['fmt' => 'none', 'attStmt' => [], 'authData' => $authData]);
-
-        $challenge = DlsWebAuthn::generateChallenge();
-        $origins = DlsWebAuthn::allowedOrigins();
-        $clientReg = (string) json_encode(['type' => 'webauthn.create', 'challenge' => $challenge, 'origin' => $origins[0]]);
-        $reg = DlsWebAuthn::verifyRegistration(
-            DlsWebAuthn::base64UrlEncode($attObj),
-            DlsWebAuthn::base64UrlEncode($clientReg),
-            $challenge,
-            $rpId,
-            true
-        );
-        $this->assertSame(DlsWebAuthn::base64UrlEncode($credId), $reg['credential_id']);
-        $this->assertSame(-7, $reg['cose_alg']);
-
-        $assertAuthData = $rpHash . chr(0x05) . pack('N', 2);
-        $clientGet = (string) json_encode(['type' => 'webauthn.get', 'challenge' => $challenge, 'origin' => $origins[0]]);
-        $signedPayload = $assertAuthData . hash('sha256', $clientGet, true);
-        $sigDer = '';
-        openssl_sign($signedPayload, $sigDer, $ecKey, OPENSSL_ALGO_SHA256);
-        $newCount = DlsWebAuthn::verifyAssertion(
-            [
-                'authenticatorData' => DlsWebAuthn::base64UrlEncode($assertAuthData),
-                'clientDataJSON' => DlsWebAuthn::base64UrlEncode($clientGet),
-                'signature' => DlsWebAuthn::base64UrlEncode($sigDer),
-            ],
-            $challenge,
-            $reg['public_key_pem'],
-            1,
-            $rpId,
-            true
-        );
-        $this->assertSame(2, $newCount);
-
         $pdo = db();
-        $lock = DlsWebAuthn::recordFailure($pdo, 1);
+        $lock = DlsEmailOtp2FA::recordFailure($pdo, 1);
         $this->assertTrue(isset($lock['failed_attempts']));
-        DlsWebAuthn::resetLockout($pdo, 1);
+        DlsEmailOtp2FA::resetLockout($pdo, 1);
     }
 
     // Verifies studentApi timed quiz session, focus violation tracking, completion sync, a.

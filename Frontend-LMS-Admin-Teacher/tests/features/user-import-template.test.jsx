@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { buildUserImportTemplateXlsx, downloadUserImportTemplate } from '../../src/features/users/user-import-template';
+import { buildUserImportTemplateXlsx, downloadUserImportTemplate, parseUserImportFile } from '../../src/features/users/user-import-template';
 import { UserCreateModals } from '../../src/features/users/users-page/UserCreateModals';
 import { readXlsxWorkbookMatrices } from '../../src/features/quizzes/quiz-excel';
 
@@ -27,7 +27,18 @@ describe('user-import-template and UserCreateModals bulk import', () => {
 
       const matrices = await readXlsxWorkbookMatrices({ arrayBuffer: async () => bytes.buffer });
       expect(matrices).toHaveLength(3);
-      expect(matrices[0][0]).toContain('NPK');
+      expect(matrices[0][0]).toContain('NPK *');
+      // Includes 1 valid sample row right below the header.
+      expect(matrices[0]).toHaveLength(2);
+      const parsed = await parseUserImportFile(
+        { name: 'template-import-pengguna.xlsx', arrayBuffer: async () => bytes.buffer },
+        { departments: [{ name: 'IT' }, { name: 'HRD' }], positions: [{ name: 'Engineer' }], plants: [{ name: 'Bekasi' }] }
+      );
+      expect(parsed).toHaveLength(1);
+      expect(parsed[0].issue).toBe('');
+      expect(parsed[0].npk).toBe('001234');
+      expect(parsed[0].phoneNumber).toBe('081234567890');
+      expect(parsed[0].department).toBe('IT');
 
       downloadUserImportTemplate({ departments: ['IT'], positions: ['Staff'], plants: ['Bekasi'] });
       expect(clickSpy).toHaveBeenCalled();

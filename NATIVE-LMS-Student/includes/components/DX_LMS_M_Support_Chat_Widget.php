@@ -101,11 +101,27 @@ function dlsRenderSupportChatDialog(string $dlsStudentName, string $dlsLogoDark,
     </div>
 
     <form id="dlsSupportForm" data-persist-scope="student_support_chat" class="dls-chat-footer" autocomplete="off">
+      <div id="dlsSupportImagePreview" style="display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 8px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <img id="dlsSupportImageThumb" src="" alt="Pratinjau lampiran chat" style="width:36px;height:36px;border-radius:6px;object-fit:cover;flex-shrink:0;" />
+          <div style="min-width:0;">
+            <div id="dlsSupportImageName" style="font-size:11px;font-weight:600;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+            <div id="dlsSupportImageMeta" style="font-size:10px;color:#64748b;"></div>
+          </div>
+        </div>
+        <button id="dlsSupportImageClear" type="button" aria-label="Hapus lampiran gambar" style="border:0;background:transparent;color:#dc2626;cursor:pointer;padding:2px;display:inline-flex;">
+          <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+        </button>
+      </div>
       <div class="dls-chat-input-wrap">
+        <label for="dlsSupportImageInput" title="Lampirkan gambar (JPG, PNG, GIF, WebP · Maks. 1920 px · Maks. 5 MB)" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9999px;cursor:pointer;color:#64748b;flex-shrink:0;">
+          <span class="material-symbols-outlined" style="font-size:20px;">image</span>
+          <input id="dlsSupportImageInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="sr-only" />
+        </label>
         <input
           id="dlsSupportInput"
           type="text"
-          maxlength="2000"
+          maxlength="1000"
           placeholder="Tulis pesan untuk Admin..."
           class="dls-chat-input"
           aria-label="Tulis pesan untuk Admin"
@@ -121,7 +137,7 @@ function dlsRenderSupportChatDialog(string $dlsStudentName, string $dlsLogoDark,
         </button>
       </div>
       <div class="dls-chat-footer-hint">
-        <span>Tekan Enter untuk kirim</span>
+        <span>JPG, PNG, GIF, WebP · Maks. 1920 px · Maks. 5 MB</span>
       </div>
     </form>
   </dialog>
@@ -137,6 +153,9 @@ function dlsRenderComponentDxLmsMSupportChatWidget(array $dlsVars = []): void
         $dlsStudentName = 'Student';
     }
     $dlsChatApiBase = defined('SSO_API_URL') ? rtrim((string) SSO_API_URL, '/') : '';
+    if (function_exists('dlsBrowserApiBase')) {
+        $dlsChatApiBase = dlsBrowserApiBase();
+    }
     $dlsAssetPrefix = isset($base_path) ? (string) $base_path : '';
     $dlsLogoLight = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo.png';
     $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';

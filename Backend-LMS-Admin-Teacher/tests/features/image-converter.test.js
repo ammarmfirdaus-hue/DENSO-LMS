@@ -215,7 +215,8 @@ test('auth token and SSO cookie helpers sign claims and apply proper', () => {
     clearCookie: (name, opts) => cleared.push({ name, opts })
   };
 
-  setSsoCookie(res, token, { rememberMe: true });
+  const studentToken = issueToken({ sub: '900001', role: 'student', name: 'Student' }, '1h');
+  setSsoCookie(res, studentToken, { rememberMe: true });
   assert.equal(cookies.length, 1);
   assert.equal(cookies[0].name, env.SSO_COOKIE_NAME);
   assert.equal(cookies[0].opts.httpOnly, true);
@@ -228,8 +229,9 @@ test('auth token and SSO cookie helpers sign claims and apply proper', () => {
   assert.equal(cookies[1].opts.maxAge, 30 * 60 * 1000);
 
   clearSsoCookie(res);
-  assert.equal(cleared.length, 1);
+  assert.equal(cleared.length, 2);
   assert.equal(cleared[0].name, env.SSO_COOKIE_NAME);
+  assert.equal(cleared[1].name, `${env.SSO_COOKIE_NAME}_refresh`);
 });
 
 // Review transfer rejects empty/same reviewer and reports zero transfers when no pending tasks exist.

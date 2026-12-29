@@ -95,7 +95,7 @@
             if (!rows.length) return;
             var matched = getMatchedRows();
             var emptyRow = document.getElementById('nilaiEmptyRow');
-            var pageSize = Number(pageSizeSelect?.value) || 15;
+            var pageSize = Number(pageSizeSelect?.value) || 25;
             var totalPages = Math.ceil(matched.length / pageSize) || 1;
             if (currentPage > totalPages) currentPage = totalPages;
             if (currentPage < 1) currentPage = 1;
@@ -143,7 +143,7 @@
         });
         nextPageBtn?.addEventListener('click', function () {
             var matched = getMatchedRows();
-            var pageSize = Number(pageSizeSelect?.value) || 15;
+            var pageSize = Number(pageSizeSelect?.value) || 25;
             var totalPages = Math.ceil(matched.length / pageSize) || 1;
             if (currentPage < totalPages) {
                 currentPage++;
@@ -203,50 +203,146 @@
         });
     }
 
+    function normalizeChartEntries(rawList) {
+        if (!Array.isArray(rawList)) return [];
+        return rawList.reduce(function (acc, item) {
+            if (!item || typeof item !== 'object') return acc;
+            var scoreNum = Number(item.score);
+            if (!Number.isFinite(scoreNum)) return acc;
+            var clampedScore = Math.round(Math.max(0, Math.min(100, scoreNum)) * 10) / 10;
+            var rawKkm = item.kkm ?? item.passing_score ?? item.passing ?? 75;
+            var kkmNum = Number(rawKkm);
+            var safeKkm = (Number.isFinite(kkmNum) && kkmNum > 0 && kkmNum <= 100) ? Math.round(kkmNum * 10) / 10 : 75;
+            var fullTitle = String(item.title || item.label || 'Evaluasi').trim();
+            var shortLabel = String(item.label || fullTitle).trim();
+            if (shortLabel.length > 22) shortLabel = shortLabel.slice(0, 20) + '…';
+            acc.push({
+                label: shortLabel,
+                title: fullTitle,
+                evalType: String(item.eval_type || '').trim(),
+                score: clampedScore,
+                kkm: safeKkm
+            });
+            return acc;
+        }, []);
+    }
+
+    function fmtIdNumber(val) {
+        return Number(val).toFixed(1).replace('.', ',');
+    }
+
+    function updateGradesChartSummary(entries) {
+        var passed = 0;
+        var below = 0;
+        var sum = 0;
+        var maxVal = null;
+        entries.forEach(function (d) {
+            if (d.score >= d.kkm) passed++;
+            else below++;
+            sum += d.score;
+            if (maxVal === null || d.score > maxVal) maxVal = d.score;
+        });
+        var passedEl = document.querySelector('[data-chart-stat="passed"]');
+        var belowEl = document.querySelector('[data-chart-stat="below"]');
+        var avgEl = document.querySelector('[data-chart-stat="avg"]');
+        var maxEl = document.querySelector('[data-chart-stat="max"]');
+        if (passedEl) passedEl.textContent = String(passed);
+        if (belowEl) belowEl.textContent = String(below);
+        if (avgEl && entries.length) avgEl.textContent = fmtIdNumber(sum / entries.length);
+        if (maxEl && maxVal !== null) maxEl.textContent = fmtIdNumber(maxVal);
+    }
+
+    function buildKkmThresholdPlugin(entries, isDark) {
+        return {
+            id: 'dlsKkmThresholdLine',
+            afterDatasetsDraw: function (chart) {
+                if (!entries.length || !chart.scales?.y || !chart.chartArea) return;
+                var firstKkm = entries[0].kkm;
+                var isUniform = entries.every(function (d) { return Math.abs(d.kkm - firstKkm) < 0.05; });
+                if (!isUniform) return;
+                var yPos = chart.scales.y.getPixelForValue(firstKkm);
+                if (!Number.isFinite(yPos)) return;
+                var ctx = chart.ctx;
+                ctx.save();
+                ctx.beginPath();
+                ctx.setLineDash([5, 5]);
+                ctx.lineWidth = 1.75;
+                ctx.strokeStyle = isDark ? '#94a3b8' : '#64748b';
+                ctx.moveTo(chart.chartArea.left, yPos);
+                ctx.lineTo(chart.chartArea.right, yPos);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = isDark ? '#cbd5e1' : '#475569';
+                ctx.font = '600 10px Inter, system-ui, sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText('KKM ' + String(firstKkm).replace('.', ','), chart.chartArea.right - 4, yPos - 5);
+                ctx.restore();
+            }
+        };
+    }
+
     function initGradesChart() {
         var dataEl = document.getElementById('dlsGradesChartData');
         if (!dataEl) return;
-        var scoreData = [];
-        try { scoreData = JSON.parse(dataEl.textContent || '[]'); } catch { /* Ignore invalid chart JSON */ }
-        if (!Array.isArray(scoreData) || !scoreData.length) return;
+        var parsed = null;
+        try { parsed = JSON.parse(dataEl.textContent || '[]'); } catch { /* Ignore invalid chart JSON */ }
+        var datasetsByMode = Array.isArray(parsed)
+            ? { course: normalizeChartEntries(parsed), evaluation: [] }
+            : {
+                course: normalizeChartEntries(parsed?.course),
+                evaluation: normalizeChartEntries(parsed?.evaluation)
+            };
+        var activeMode = datasetsByMode.course.length ? 'course' : 'evaluation';
+        if (!datasetsByMode[activeMode].length) return;
 
         var gChart = null;
         function renderGradesChart() {
             if (typeof window.Chart !== 'function') return;
             var cv = document.getElementById('dlsGradesChart');
             if (!cv) return;
+            var scoreData = datasetsByMode[activeMode];
+            if (!scoreData.length) return;
+            updateGradesChartSummary(scoreData);
+
             var isDark = document.documentElement.classList.contains('dark');
             var grid = isDark ? '#2a2a2a' : '#f0ede8';
             var muted = isDark ? '#8f8f8f' : '#666d75';
             var text = isDark ? '#ededed' : '#25292e';
             var green = isDark ? '#22c55e' : '#15803d';
             var amber = isDark ? '#d97706' : '#b45309';
+            var hasUniformKkm = scoreData.every(function (d) { return Math.abs(d.kkm - scoreData[0].kkm) < 0.05; });
+
+            var chartDatasets = [
+                {
+                    label: 'Nilai',
+                    data: scoreData.map(function (d) { return d.score; }),
+                    backgroundColor: scoreData.map(function (d) { return d.score >= d.kkm ? green : amber; }),
+                    borderRadius: 6,
+                    maxBarThickness: 44
+                }
+            ];
+            if (!hasUniformKkm) {
+                chartDatasets.push({
+                    type: 'line',
+                    label: 'KKM',
+                    data: scoreData.map(function (d) { return d.kkm; }),
+                    borderColor: isDark ? '#94a3b8' : '#64748b',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 3,
+                    pointBackgroundColor: isDark ? '#94a3b8' : '#64748b',
+                    fill: false
+                });
+            }
 
             if (gChart) gChart.destroy();
             gChart = new window.Chart(cv, {
                 type: 'bar',
                 data: {
                     labels: scoreData.map(function (d) { return d.label; }),
-                    datasets: [
-                        {
-                            label: 'Nilai',
-                            data: scoreData.map(function (d) { return d.score; }),
-                            backgroundColor: scoreData.map(function (d) { return d.score >= d.kkm ? green : amber; }),
-                            borderRadius: 6,
-                            maxBarThickness: 44
-                        },
-                        {
-                            type: 'line',
-                            label: 'KKM',
-                            data: scoreData.map(function (d) { return d.kkm; }),
-                            borderColor: isDark ? '#8f8f8f' : '#64748b',
-                            borderWidth: 2,
-                            borderDash: [5, 5],
-                            pointRadius: 0,
-                            fill: false
-                        }
-                    ]
+                    datasets: chartDatasets
                 },
+                plugins: [buildKkmThresholdPlugin(scoreData, isDark)],
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
@@ -262,10 +358,25 @@
                             callbacks: {
                                 title: function (items) {
                                     var i = items[0] ? items[0].dataIndex : 0;
-                                    return (scoreData[i] && scoreData[i].title) || '';
+                                    var entry = scoreData[i];
+                                    if (!entry) return '';
+                                    return entry.evalType && activeMode === 'course'
+                                        ? entry.title + ' (' + entry.evalType + ')'
+                                        : entry.title;
                                 },
                                 label: function (ctx) {
-                                    return ctx.dataset.label + ': ' + ctx.parsed.y;
+                                    var entry = scoreData[ctx.dataIndex];
+                                    if (!entry) return ctx.dataset.label + ': ' + ctx.parsed.y;
+                                    if (ctx.dataset.label === 'KKM') {
+                                        return 'Batas KKM: ' + fmtIdNumber(entry.kkm);
+                                    }
+                                    var diff = Math.round((entry.score - entry.kkm) * 10) / 10;
+                                    var sign = diff >= 0 ? '+' : '';
+                                    var status = entry.score >= entry.kkm ? 'Lulus KKM' : 'Di bawah KKM';
+                                    return [
+                                        'Nilai: ' + fmtIdNumber(entry.score),
+                                        'Batas KKM: ' + fmtIdNumber(entry.kkm) + ' (' + sign + fmtIdNumber(diff) + ' · ' + status + ')'
+                                    ];
                                 }
                             }
                         }
@@ -287,6 +398,22 @@
                 }
             });
         }
+
+        document.querySelectorAll('[data-grades-chart-mode]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var nextMode = btn.dataset.gradesChartMode;
+                if (!nextMode || !datasetsByMode[nextMode]?.length || nextMode === activeMode) return;
+                activeMode = nextMode;
+                document.querySelectorAll('[data-grades-chart-mode]').forEach(function (b) {
+                    var isActive = b.dataset.gradesChartMode === activeMode;
+                    b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                    b.className = isActive
+                        ? 'rounded-md bg-white dark:bg-[#262626] px-2.5 py-1 text-[#25292e] dark:text-white shadow-2xs transition cursor-pointer'
+                        : 'rounded-md px-2.5 py-1 text-[#666d75] dark:text-[#9ca3af] hover:text-[#25292e] dark:hover:text-white transition cursor-pointer';
+                });
+                renderGradesChart();
+            });
+        });
 
         if (typeof window.Chart === 'function') {
             renderGradesChart();

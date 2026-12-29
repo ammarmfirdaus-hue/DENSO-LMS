@@ -122,6 +122,7 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
   const hideDrafts = excludeDraftSessions ?? (user?.role === 'reviewer');
   const courseResult = await pool.request().input('id', sql.BigInt, courseId)
     .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,
+      c.validity_days,c.prerequisite_course_ids,c.recertify_course_id,
       c.review_status,c.reviewer_npk,c.reviewer_comment,c.admin_comment,c.reviewed_at,c.published_at,
       c.thumbnail_path,c.status,c.created_at,c.updated_at,
       c.created_by,c.updated_by,

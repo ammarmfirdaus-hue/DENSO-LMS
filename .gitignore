@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 !.env.*.example
+deploy/generated/
+deploy/backup/vault/
+deploy/backup/last-restore-drill.json
 
 # Dependencies
 node_modules/
@@ -57,6 +60,9 @@ error_log
 .Trashes
 ehthumbs.db
 Thumbs.db
+e2e/node_modules/
+e2e/playwright-report/
+e2e/test-results/
 
 # Locally installed PHP runtime
 /php-8.3.31/

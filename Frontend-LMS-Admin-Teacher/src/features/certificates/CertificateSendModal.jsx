@@ -30,6 +30,7 @@ export default function CertificateSendModal({
   const awardType = certDraft.awardType || 'certificate';
   const title = certDraft.title || '';
   const certificateNo = certDraft.certificateNo || '';
+  const validityDays = certDraft.validityDays ?? '';
   const description = certDraft.description || '';
 
   // Generates a temporary object URL for selected image files and revokes it on change/unmount.
@@ -95,7 +96,7 @@ export default function CertificateSendModal({
             loading={submitting}
             disabled={submitting || !eligibleStudents.length}
           >
-            {submitting ? 'Mengirim...' : 'Kirim Sekarang'}
+            Kirim Sekarang
           </Button>
         </>
       }
@@ -195,6 +196,23 @@ export default function CertificateSendModal({
         </div>
 
         <div>
+          <label htmlFor="certificatesendmodal-validity" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
+            Durasi / Masa Berlaku Sertifikat (Hari, Opsional)
+          </label>
+          <input
+            id="certificatesendmodal-validity"
+            name="validityDays"
+            type="number"
+            min={1}
+            max={3650}
+            value={validityDays}
+            onChange={(e) => setCertDraft((prev) => ({ ...prev, validityDays: e.target.value }))}
+            placeholder="Contoh: 365 (kosong = berlaku seumur hidup)"
+            className={fieldClass}
+          />
+        </div>
+
+        <div>
           <label htmlFor="certificatesendmodal-f198" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">
             Catatan / Apresiasi (Opsional)
           </label>
@@ -232,6 +250,9 @@ export default function CertificateSendModal({
                     <CheckCircle2 className="size-3.5 shrink-0" />
                     <span>{formatFileSize(file.size)} siap diunggah</span>
                   </p>
+                  <p className="mt-1 text-[11px] text-muted">
+                    PDF, PNG, JPG, WEBP, DOC/DOCX, PPT/PPTX, XLS/XLSX · Gambar maks. 1920 px · Maks. 250 MB
+                  </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <label className="cursor-pointer rounded-md border border-outline bg-white px-2.5 py-1 text-xs font-semibold text-on-surface transition hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:hover:bg-[#2e2e2e]">
                       <span>Ganti File</span>
@@ -261,7 +282,7 @@ export default function CertificateSendModal({
                 Klik untuk memilih dokumen, foto, atau file
               </span>
               <span className="mt-1 text-[11px] text-muted">
-                PDF, PNG, JPG, WEBP, DOC/DOCX, PPT/PPTX, XLS/XLSX
+                PDF, PNG, JPG, WEBP, DOC/DOCX, PPT/PPTX, XLS/XLSX · Gambar maks. 1920 px · Maks. 250 MB
               </span>
               <input
                 type="file"

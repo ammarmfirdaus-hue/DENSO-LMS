@@ -17,7 +17,7 @@ final class RoutesCatalogFeatureTest extends TestCase
             '/student/courses/filters', '/student/riwayat', '/student/certificates/file', '/student/nilai',
             '/student/notifikasi', '/student/profil', '/student/profil/detail',
             '/student/profil/pengaturan', '/student/profil/bantuan', '/student/course/detail',
-            '/student/course/status', '/student/forum/category', '/student/forum/thread',
+            '/student/course/status', '/student/forum', '/student/forum/category', '/student/forum/thread',
             '/student/forum/new', '/student/riwayat/detail', '/student/learning',
             '/student/learning/heartbeat', '/student/quiz',
         ];

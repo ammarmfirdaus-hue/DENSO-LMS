@@ -64,8 +64,9 @@ function dlsRenderProfilDetailFormAndHeader(array $p, array $orgDepartments, arr
         <form method="POST" action="?route=/student/profil/detail" enctype="multipart/form-data" data-no-persist="true" class="p-4 grid gap-4 sm:grid-cols-2">
             <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
             <div class="sm:col-span-2">
-                <label for="studentAvatarInput" class="<?= $labelCls ?>">Foto Profil (Opsional · JPG/PNG/WebP maks. 5 MB)</label>
+                <label for="studentAvatarInput" class="<?= $labelCls ?>">Foto Profil (Opsional)</label>
                 <input id="studentAvatarInput" type="file" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp" class="block w-full text-xs text-on-surface file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:font-semibold file:text-primary hover:file:bg-primary/20">
+                <p class="mt-1 text-[11px] text-on-surface-variant">Rasio 1:1 (persegi) · Format JPG, PNG, GIF, atau WebP · Maks. 5 MB.</p>
             </div>
             <div>
                 <label for="studentFullnameInput" class="<?= $labelCls ?>">Nama Lengkap <span class="text-red-600">*</span></label>

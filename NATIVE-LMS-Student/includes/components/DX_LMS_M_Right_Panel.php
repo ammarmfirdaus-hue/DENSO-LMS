@@ -38,7 +38,7 @@ function dlsRightPanelScheduleCourses(mixed $courses): array
 function dlsRenderRightPanelAside(string $rpName, string $rpNpk, string $rpPhoto, string $rpInitials, array $rpCourses): void
 {
     ?>
-<aside id="dlsRightPanel" aria-label="Panel Profil dan Jadwal">
+<aside id="dlsRightPanel" data-dls-spin-ignore="true" aria-label="Panel Profil dan Jadwal">
     <div class="flex items-center justify-between">
         <h2 class="text-[16px] font-bold text-[#181824] dark:text-white">Profil</h2>
         <button

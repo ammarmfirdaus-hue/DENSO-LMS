@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'dls-admin-teacher-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v3';
+const CACHE_NAME = CACHE_PREFIX + 'v4';
 const MEDIA_CACHE_PREFIX = 'dls-admin-teacher-media-';
 const MEDIA_CACHE_NAME = MEDIA_CACHE_PREFIX + 'v1';
 const MAX_MEDIA_ENTRIES = 240;

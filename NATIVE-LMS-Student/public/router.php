@@ -3,9 +3,13 @@
 declare(strict_types=1);
 // PHP built-in server front router: dev reload stamp, /api proxy, hardened static serving, and MVC fallback.
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if ($path === '/health') {
+    require_once __DIR__ . '/health.php';
+    return true;
+}
 if ($path === '/__dev_reload_stamp') {
     $remoteAddr = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
-    $hostName = strtolower((string) parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
+    $hostName = strtolower((string) parse_url('https://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
     $isLocalDev = getenv('APP_ENV') !== 'production'
         && in_array($remoteAddr, ['127.0.0.1', '::1'], true)
         && in_array($hostName, ['127.0.0.1', 'localhost'], true);
@@ -45,10 +49,23 @@ if (str_starts_with($path, '/api/')) {
 $publicRoot = realpath(__DIR__);
 $decodedPath = rawurldecode($path);
 $file = realpath(__DIR__ . DIRECTORY_SEPARATOR . ltrim($decodedPath, '/\\'));
+if (str_starts_with($decodedPath, '/uploads/quiz-answers/') && ($file === false || !is_file($file))) {
+    http_response_code(404);
+    echo 'File jawaban tidak ditemukan.';
+    return true;
+}
+$hasHiddenSegment = static function (string $normalizedInput): bool {
+    foreach (explode('/', str_replace('\\', '/', $normalizedInput)) as $segment) {
+        if ($segment !== '' && str_starts_with($segment, '.')) {
+            return true;
+        }
+    }
+    return false;
+};
 if ($path !== '/' && $publicRoot !== false && $file !== false
     && str_starts_with($file, $publicRoot . DIRECTORY_SEPARATOR)
     && is_file($file)
-    && !preg_match('~(^|[\\/])\.[^\\/]+~', $decodedPath)) {
+    && !$hasHiddenSegment($decodedPath)) {
     if (function_exists('header_remove')) {
         @header_remove('X-Powered-By');
     }
@@ -94,8 +111,26 @@ if ($path !== '/' && $publicRoot !== false && $file !== false
         'xml' => 'application/xml; charset=utf-8',
     ];
     $compressibleExts = ['css', 'js', 'svg', 'json', 'webmanifest', 'txt', 'xml'];
+    $tryServeGzip = static function (string $targetFile, string $targetExt, int $targetSize) use ($compressibleExts): bool {
+        $acceptEnc = strtolower((string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''));
+        $raw = (in_array($targetExt, $compressibleExts, true) && $targetSize > 256
+            && str_contains($acceptEnc, 'gzip') && function_exists('gzencode'))
+            ? file_get_contents($targetFile)
+            : false;
+        $gz = $raw !== false ? gzencode($raw, 6) : false;
+        if ($gz === false || $raw === false || strlen($gz) >= strlen($raw)) {
+            return false;
+        }
+        header('Content-Encoding: gzip');
+        header('Vary: Accept-Encoding');
+        header('Content-Length: ' . strlen($gz));
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {
+            echo $gz;
+        }
+        return true;
+    };
     // Streams static assets with ETag/Last-Modified 304 support, gzip compression, and strict Cache-Control headers.
-    $serveWithHeaders = function (string $cacheControl, array $extraHeaders = []) use ($file, $ext, $mimeMap, $compressibleExts): bool {
+    $serveWithHeaders = function (string $cacheControl, array $extraHeaders = []) use ($file, $ext, $mimeMap, $tryServeGzip): bool {
         $mtime = (int) (@filemtime($file) ?: 0);
         $size = (int) (@filesize($file) ?: 0);
         $etag = sprintf('"%x-%x"', $mtime, $size);
@@ -115,22 +150,8 @@ if ($path !== '/' && $publicRoot !== false && $file !== false
             http_response_code(304);
             return true;
         }
-        $acceptEnc = strtolower((string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''));
-        $useGzip = in_array($ext, $compressibleExts, true) && $size > 256 && str_contains($acceptEnc, 'gzip') && function_exists('gzencode');
-        if ($useGzip) {
-            $raw = file_get_contents($file);
-            if ($raw !== false) {
-                $gz = gzencode($raw, 6);
-                if ($gz !== false && strlen($gz) < strlen($raw)) {
-                    header('Content-Encoding: gzip');
-                    header('Vary: Accept-Encoding');
-                    header('Content-Length: ' . strlen($gz));
-                    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {
-                        echo $gz;
-                    }
-                    return true;
-                }
-            }
+        if ($tryServeGzip($file, $ext, $size)) {
+            return true;
         }
         header('Content-Length: ' . $size);
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {

@@ -1,4 +1,7 @@
+import React from 'react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import Button from '../../src/components/Button';
 import {
   downloadQuizTemplateXlsx,
   exportQuizQuestionsXlsx,
@@ -126,5 +129,127 @@ describe('sanitizeHtml and action-controls DOM decoration', () => {
     expect(document.getElementById('editRowBtn').classList.contains('dls-action-icon-only')).toBe(true);
     expect(document.getElementById('delRowBtn').classList.contains('dls-action-solid-danger')).toBe(true);
     expect(document.getElementById('gridGroup').classList.contains('dls-action-grid-2x2')).toBe(true);
+  });
+
+  // Verifies centered spinner, fetch correlation, form submit lock, pageshow reset, and Button loading overlay.
+  it('applies centered spinner and rate-limit lock on process/fetch/submit buttons', async () => {
+    let resolveFetch;
+    const origFetch = globalThis.fetch;
+    const mockFetch = jest.fn(() => new Promise((resolve) => { resolveFetch = resolve; }));
+    globalThis.fetch = mockFetch;
+    try {
+      jest.resetModules();
+      document.body.innerHTML = `
+        <aside id="dlsAdminSidebar" data-dls-spin-ignore="true">
+          <nav>
+            <a id="sidebarNavLink" href="/grades" class="dls-btn">Keluar dari Akun</a>
+            <button id="sidebarEditBtn" type="button">Edit Profil &amp; Password</button>
+          </nav>
+        </aside>
+        <form id="demoForm">
+          <button id="submitProcessBtn" type="submit">Simpan Data</button>
+          <button id="closeModalBtn" type="button">Batal</button>
+        </form>
+        <button id="fetchActionBtn" type="button">Ekspor Data</button>
+      `;
+      document.querySelectorAll('button, a').forEach((el) => {
+        Object.defineProperty(el, 'innerText', { value: el.textContent.trim(), configurable: true });
+      });
+      await import('../../src/utils/action-controls.js');
+
+      const sidebarNavLink = document.getElementById('sidebarNavLink');
+      const sidebarEditBtn = document.getElementById('sidebarEditBtn');
+      sidebarNavLink.addEventListener('click', (e) => { e.preventDefault(); void window.fetch('/api/grades'); });
+      sidebarNavLink.click();
+      sidebarEditBtn.click();
+      expect(sidebarNavLink.classList.contains('dls-btn-processing')).toBe(false);
+      expect(sidebarNavLink.getAttribute('aria-busy')).toBeNull();
+      expect(sidebarEditBtn.classList.contains('dls-btn-processing')).toBe(false);
+      expect(sidebarEditBtn.disabled).toBe(false);
+
+      const fetchBtn = document.getElementById('fetchActionBtn');
+      const closeBtn = document.getElementById('closeModalBtn');
+      fetchBtn.addEventListener('click', () => { void window.fetch('/api/test'); });
+      closeBtn.click();
+      expect(closeBtn.classList.contains('dls-btn-processing')).toBe(false);
+
+      const fetchCallsBeforeAction = mockFetch.mock.calls.length;
+      fetchBtn.click();
+      expect(fetchBtn.classList.contains('dls-btn-processing')).toBe(true);
+      expect(fetchBtn.getAttribute('aria-busy')).toBe('true');
+      expect(fetchBtn.disabled).toBe(true);
+      expect(fetchBtn.querySelector('.dls-btn-spinner-wrap .dls-btn-spinner')).toBeTruthy();
+
+      // Spam click during active request is ignored
+      fetchBtn.click();
+      expect(mockFetch).toHaveBeenCalledTimes(fetchCallsBeforeAction + 1);
+
+      resolveFetch({ ok: true });
+      await new Promise((r) => setTimeout(r, 340));
+      expect(fetchBtn.classList.contains('dls-btn-processing')).toBe(false);
+      expect(fetchBtn.disabled).toBe(false);
+
+      // Form submit lock clears cleanly on pageshow
+      const submitBtn = document.getElementById('submitProcessBtn');
+      const form = document.getElementById('demoForm');
+      const submitEvt = new Event('submit', { bubbles: true, cancelable: false });
+      Object.defineProperty(submitEvt, 'submitter', { value: submitBtn });
+      form.dispatchEvent(submitEvt);
+      expect(submitBtn.classList.contains('dls-btn-processing')).toBe(true);
+      window.dispatchEvent(new Event('pageshow'));
+      expect(submitBtn.classList.contains('dls-btn-processing')).toBe(false);
+
+      // Button component centered spinner overlay
+      let finishBtnPromise;
+      render(React.createElement(Button, { onClick: () => new Promise((r) => { finishBtnPromise = r; }) }, 'Kirim Data'));
+      const reactBtn = screen.getByRole('button', { name: /Kirim Data/i });
+      fireEvent.click(reactBtn);
+      expect(reactBtn.disabled).toBe(true);
+      expect(reactBtn.getAttribute('aria-busy')).toBe('true');
+      expect(reactBtn.querySelector('.dls-btn-spinner-wrap svg')).toBeTruthy();
+      expect(reactBtn.querySelector('.dls-btn-content')?.className).toContain('opacity-0');
+      finishBtnPromise();
+      await waitFor(() => expect(reactBtn.disabled).toBe(false));
+
+      // Button without loading prop still receives centered spinner on sync fetch and cleans up
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        `
+        <button id="dlsFireAndForgetBtn" type="button" class="dls-btn" style="color: rgb(255, 255, 255);">Simpan Draf</button>
+        <button id="managedReactBtn" type="button" data-dls-spin-managed="true" style="color: rgb(255, 255, 255);"><span>Masuk</span></button>
+        <button id="clearAbsoluteBtn" type="button" class="absolute" aria-label="Reset pencarian">X</button>
+      `
+      );
+      const fireBtn = document.getElementById('dlsFireAndForgetBtn');
+      const managedBtn = document.getElementById('managedReactBtn');
+      const clearBtn = document.getElementById('clearAbsoluteBtn');
+      Object.defineProperty(fireBtn, 'innerText', { value: 'Simpan Draf', configurable: true });
+      Object.defineProperty(managedBtn, 'innerText', { value: 'Masuk', configurable: true });
+      Object.defineProperty(clearBtn, 'innerText', { value: 'X', configurable: true });
+
+      fireBtn.addEventListener('click', () => { void window.fetch('/api/fire'); });
+      managedBtn.addEventListener('click', () => { void window.fetch('/api/managed'); });
+      clearBtn.addEventListener('click', () => { void window.fetch('/api/clear'); });
+
+      fireBtn.click();
+      await Promise.resolve();
+      expect(fireBtn.classList.contains('dls-btn-processing')).toBe(true);
+      expect(fireBtn.style.getPropertyValue('--dls-spinner-color')).toBe('rgb(255, 255, 255)');
+      expect(fireBtn.querySelector(':scope > .dls-btn-spinner-wrap[data-dls-injected-spinner="true"]')).toBeTruthy();
+      resolveFetch({ ok: true });
+      await new Promise((r) => setTimeout(r, 340));
+      expect(fireBtn.classList.contains('dls-btn-processing')).toBe(false);
+      expect(fireBtn.querySelector(':scope > .dls-btn-spinner-wrap')).toBeNull();
+
+      managedBtn.click();
+      expect(managedBtn.classList.contains('dls-btn-processing')).toBe(false);
+      expect(managedBtn.querySelector(':scope > .dls-btn-spinner-wrap')).toBeNull();
+      resolveFetch({ ok: true });
+
+      clearBtn.click();
+      expect(clearBtn.classList.contains('dls-btn-processing')).toBe(false);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

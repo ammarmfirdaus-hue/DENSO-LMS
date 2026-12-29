@@ -16,6 +16,9 @@ export default function CourseModals({
   showAddSessionModal,
   setShowAddSessionModal,
   addSession,
+  editingSession,
+  setEditingSession,
+  updateSession,
   hasPretestSession,
   hasPosttestSession,
   newSessionCategory,
@@ -203,6 +206,125 @@ export default function CourseModals({
         </form>
       </Modal>
 
+      {/* Modal Edit Sesi */}
+      <Modal
+        isOpen={Boolean(editingSession)}
+        onClose={() => setEditingSession?.(null)}
+        title="Edit Sesi Pembelajaran"
+        subtitle="Perbarui kategori, judul, atau status sesi."
+        maxWidth="2xl"
+      >
+        {editingSession && (
+          <form onSubmit={updateSession} data-no-persist="true" className="space-y-5">
+            <div>
+              <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
+                1. Kategori Sesi <span className="text-red-600">*</span>
+              </span>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {[
+                  { id: 'pretest', label: 'Pretest', desc: 'Evaluasi awal sebelum materi modul dimulai.', Icon: ClipboardCheck },
+                  { id: 'modul', label: 'Modul', desc: 'Sesi pembelajaran inti berisi materi & quiz modul.', Icon: Layers },
+                  { id: 'posttest', label: 'Posttest', desc: 'Evaluasi akhir setelah seluruh modul selesai.', Icon: CheckCircle2 }
+                ].map((cat) => {
+                  const origCat = String(editingSession.originalCategory || 'modul').toLowerCase();
+                  const isLimitReached = cat.id !== origCat && (
+                    (cat.id === 'pretest' && hasPretestSession) ||
+                    (cat.id === 'posttest' && hasPosttestSession)
+                  );
+                  const active = editingSession.sessionCategory === cat.id;
+                  const Icon = cat.Icon;
+                  let cardStyleClass = 'cursor-pointer border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]';
+                  if (isLimitReached) {
+                    cardStyleClass = 'cursor-not-allowed border-outline/50 bg-surface-low/60 opacity-60 dark:border-[#2e2e2e] dark:bg-[#242424]/40';
+                  } else if (active) {
+                    cardStyleClass = 'cursor-pointer border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30';
+                  }
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      data-dls-action-ignore="true"
+                      disabled={isLimitReached}
+                      onClick={() => setEditingSession((prev) => ({ ...prev, sessionCategory: cat.id }))}
+                      className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${cardStyleClass}`}
+                    >
+                      <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${active ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-[#242424]'}`}>
+                        <Icon className="size-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-bold text-on-surface">{cat.label}</span>
+                          {isLimitReached && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                              Sudah ada
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-snug text-muted">{cat.desc}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="edit-session-title" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
+                2. Judul Sesi <span className="text-red-600">*</span>
+              </label>
+              <input
+                id="edit-session-title"
+                type="text"
+                required
+                maxLength="200"
+                value={editingSession.title}
+                onChange={(e) => setEditingSession((prev) => ({ ...prev, title: e.target.value }))}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
+                3. Status Sesi <span className="text-red-600">*</span>
+              </span>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[
+                  { id: 'active', label: 'Aktif (Siap Review)', desc: 'Sesi ikut tampil di halaman Reviewer saat course diajukan.' },
+                  { id: 'draft', label: 'Draft', desc: 'Sesi disembunyikan dari Reviewer & Student sampai diaktifkan.' }
+                ].map((st) => {
+                  const active = editingSession.status === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      data-dls-action-ignore="true"
+                      onClick={() => setEditingSession((prev) => ({ ...prev, status: st.id }))}
+                      className={`flex cursor-pointer flex-col rounded-xl border p-3.5 text-left transition-all ${
+                        active
+                          ? 'border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30'
+                          : 'border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]'
+                      }`}
+                    >
+                      <span className="text-sm font-bold text-on-surface">{st.label}</span>
+                      <span className="mt-0.5 text-xs leading-snug text-muted">{st.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-[#2e2e2e]">
+              <Button type="button" variant="ghost" onClick={() => setEditingSession(null)}>
+                Batal
+              </Button>
+              <Button type="submit" variant="primary" disabled={busy} loading={busy} icon={<Save className="size-4" />}>
+                Simpan Perubahan Sesi
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
       {/* Modal Quiz per Module / Pretest Sesi */}
       <Modal
         isOpen={Boolean(moduleQuizModalSession)}
@@ -338,6 +460,9 @@ CourseModals.propTypes = {
   showAddSessionModal: PropTypes.bool,
   setShowAddSessionModal: PropTypes.func.isRequired,
   addSession: PropTypes.func.isRequired,
+  editingSession: PropTypes.object,
+  setEditingSession: PropTypes.func,
+  updateSession: PropTypes.func,
   hasPretestSession: PropTypes.bool,
   hasPosttestSession: PropTypes.bool,
   newSessionCategory: PropTypes.string.isRequired,

@@ -24,6 +24,16 @@
     var form = document.getElementById('dlsSupportForm');
     var input = document.getElementById('dlsSupportInput');
     var sendBtn = document.getElementById('dlsSupportSendBtn');
+    var imageInput = document.getElementById('dlsSupportImageInput');
+    var imagePreviewBox = document.getElementById('dlsSupportImagePreview');
+    var imageThumb = document.getElementById('dlsSupportImageThumb');
+    var imageNameEl = document.getElementById('dlsSupportImageName');
+    var imageMetaEl = document.getElementById('dlsSupportImageMeta');
+    var imageClearBtn = document.getElementById('dlsSupportImageClear');
+    var selectedImageFile = null;
+    var selectedImageUrl = '';
+    var MAX_CHAT_IMAGE_BYTES = 5 * 1024 * 1024;
+    var ALLOWED_CHAT_TYPES = /^image\/(jpeg|png|gif|webp)$/i;
     var avatarDot = document.getElementById('dlsSupportAvatarDot');
     var launcherDot = document.getElementById('dlsSupportLauncherDot');
     var unreadBadge = document.getElementById('dlsSupportUnreadBadge');
@@ -170,7 +180,7 @@
         touchActivity();
       }
 
-      messageListEl.appendChild(helpers.createMessageRow(msg));
+      messageListEl.appendChild(helpers.createMessageRow(msg, apiBase));
       scrollToBottom();
     }
 
@@ -233,10 +243,44 @@
       }
     }
 
-    // Sends a chat message to the support API, clears the persisted draft, and appends the saved reply.
+    function clearSelectedImage() {
+      if (selectedImageUrl) { URL.revokeObjectURL(selectedImageUrl); selectedImageUrl = ''; }
+      selectedImageFile = null;
+      if (imageInput) imageInput.value = '';
+      if (imagePreviewBox) imagePreviewBox.style.display = 'none';
+      if (imageThumb) imageThumb.src = '';
+    }
+
+    if (imageInput) {
+      imageInput.addEventListener('change', function () {
+        var file = imageInput.files?.[0];
+        if (!file) return;
+        if (!ALLOWED_CHAT_TYPES.test(file.type)) {
+          showNotice('Format lampiran harus JPG, PNG, GIF, atau WebP.', true);
+          clearSelectedImage();
+          return;
+        }
+        if (file.size > MAX_CHAT_IMAGE_BYTES) {
+          showNotice('Ukuran lampiran gambar maksimal 5 MB.', true);
+          clearSelectedImage();
+          return;
+        }
+        if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
+        selectedImageFile = file;
+        selectedImageUrl = URL.createObjectURL(file);
+        if (imageThumb) imageThumb.src = selectedImageUrl;
+        if (imageNameEl) imageNameEl.textContent = file.name;
+        if (imageMetaEl) imageMetaEl.textContent = (file.size / 1024).toFixed(1) + ' KB · maks. 1920 px · maks. 5 MB';
+        if (imagePreviewBox) imagePreviewBox.style.display = 'flex';
+        showNotice('', false);
+      });
+    }
+    if (imageClearBtn) imageClearBtn.addEventListener('click', clearSelectedImage);
+
+    // Sends a chat message (JSON text or multipart with image attachment) and appends the saved reply.
     async function sendMessageText(rawText) {
       var text = String(rawText || '').trim();
-      if (!text || isSending) return;
+      if ((!text && !selectedImageFile) || isSending) return;
 
       if (!apiBase) {
         showNotice('Endpoint chat belum dikonfigurasi.', true);
@@ -248,14 +292,20 @@
       setComposerDisabled(true);
 
       try {
-        var res = await helpers.requestApi(apiBase + '/support-chat/messages', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json'
-          },
-          body: JSON.stringify({ message_text: text })
-        });
+        var fetchOpts;
+        if (selectedImageFile) {
+          var fd = new FormData();
+          fd.append('message_text', text);
+          fd.append('image', selectedImageFile, selectedImageFile.name || 'chat-image.webp');
+          fetchOpts = { method: 'POST', headers: { Accept: 'application/json' }, body: fd };
+        } else {
+          fetchOpts = {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ message_text: text })
+          };
+        }
+        var res = await helpers.requestApi(apiBase + '/support-chat/messages', fetchOpts);
 
         var payload = await res.json().catch(function () { return {}; });
         if (!res.ok) {
@@ -265,6 +315,7 @@
         }
 
         showNotice('', false);
+        clearSelectedImage();
         if (input) {
           input.value = '';
           window.DLS_FORM_PERSIST?.clearElement(input);

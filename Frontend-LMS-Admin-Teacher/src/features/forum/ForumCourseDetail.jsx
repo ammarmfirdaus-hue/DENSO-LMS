@@ -103,7 +103,7 @@ export default function ForumCourseDetail({
     [threads, statusFilter, searchQuery, sortBy]
   );
 
-  const threadPage = usePagination(filteredThreads, 10);
+  const threadPage = usePagination(filteredThreads, 25);
   const activeKey = sessionKey(selectedSession);
 
   return (
@@ -287,6 +287,18 @@ export default function ForumCourseDetail({
           {loading || threadPage.listLoading ? (
             <ListSkeleton variant="rows" count={4} />
           ) : null}
+          {Boolean(filteredThreads.length) && (
+            <Card noPadding className="overflow-hidden">
+              <Pagination
+                position="top"
+                {...threadPage}
+                onPageChange={threadPage.setPage}
+                onPageSizeChange={threadPage.setPageSize}
+                pageSizes={[25, 50, 100, 200]}
+              />
+            </Card>
+          )}
+
           {!(loading || threadPage.listLoading) && filteredThreads.length > 0 && (
             <div className="dls-card-surface divide-y divide-outline/60 overflow-x-clip rounded-xl dark:divide-[#2e2e2e]">
               {threadPage.pagedItems.map((thread) => (
@@ -342,7 +354,7 @@ export default function ForumCourseDetail({
                 {...threadPage}
                 onPageChange={threadPage.setPage}
                 onPageSizeChange={threadPage.setPageSize}
-                pageSizes={[10, 20, 50]}
+                pageSizes={[25, 50, 100, 200]}
               />
             </Card>
           )}

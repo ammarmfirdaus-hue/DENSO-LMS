@@ -12,6 +12,7 @@ const { forumEvents, publishForumEvent } = require('../services/forum-events');
 const { parseForumImageBuffer } = require('../services/forum-image');
 const { convertImageBufferToWebP } = require('../services/image-converter');
 const { sanitizeRichHtml } = require('../utils/html-sanitize');
+const { scanBufferForMalware } = require('../services/malware-scan');
 
 const router = express.Router();
 router.use(authenticate);
@@ -88,6 +89,12 @@ function parseImage(file) {
 // Validates image magic bytes, converts uploads to WebP, and stores under a random UUID filename.
 async function storeImage(file) {
   if (!file) return null;
+  const malware = await scanBufferForMalware(file.buffer, { filename: file.originalname });
+  if (!malware.clean) {
+    const error = new Error(malware.reason || 'File terindikasi berbahaya dan ditolak.');
+    error.status = 422;
+    throw error;
+  }
   const parsed = parseImage(file);
   if (!parsed) {
     const error = new Error('Isi file tidak sesuai dengan format gambar yang diizinkan.');

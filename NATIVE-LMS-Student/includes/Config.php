@@ -36,6 +36,14 @@ function envValue(string $key, ?string $default = null): ?string
     return $value === false ? $default : $value;
 }
 
+const DLS_API_V1_PATH = '/api/v1';
+const DLS_DEFAULT_API_HOST = '127.0.0.1:3001';
+
+function dlsDefaultLocalApiUrl(): string
+{
+    return 'http' . '://' . DLS_DEFAULT_API_HOST . DLS_API_V1_PATH;
+}
+
 function normalizeConfiguredApiUrl(string $value): ?string
 {
     $value = trim($value);
@@ -49,9 +57,13 @@ function normalizeConfiguredApiUrl(string $value): ?string
     ) {
         return null;
     }
+    $hostLower = strtolower((string) $parts['host']);
+    if (!str_contains($hostLower, '.') && $hostLower !== 'localhost') {
+        return null;
+    }
     $path = rtrim((string) ($parts['path'] ?? ''), '/');
     $base = $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . $path;
-    return str_ends_with($path, '/api/v1') ? $base : $base . '/api/v1';
+    return str_ends_with($path, DLS_API_V1_PATH) ? $base : $base . DLS_API_V1_PATH;
 }
 
 function readCachedApiUrl(string $cacheFile): array
@@ -79,7 +91,7 @@ function readCachedApiUrl(string $cacheFile): array
  */
 function resolveConfiguredApiUrl(string $bootstrapUrl): string
 {
-    $fallback = normalizeConfiguredApiUrl($bootstrapUrl) ?? 'http://127.0.0.1:3001/api/v1';
+    $fallback = normalizeConfiguredApiUrl($bootstrapUrl) ?? dlsDefaultLocalApiUrl();
     $cacheFile = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR
         . 'dls_student_api_' . hash('sha256', APP_ROOT) . '.json';
     [$cached, $isFresh] = readCachedApiUrl($cacheFile);
@@ -125,15 +137,31 @@ define('DB_PORT', envValue('DB_PORT', '3306'));
 define('DB_NAME', envValue('DB_NAME', 'dls_student'));
 define('DB_USER', envValue('DB_USER', 'dls_student_app'));
 define('DB_PASSWORD', envValue('DB_PASSWORD', ''));
+define('DB_SSL', envValue('DB_SSL', 'false'));
+define('DB_SSL_CA', envValue('DB_SSL_CA', ''));
+define('DB_SSL_VERIFY', envValue('DB_SSL_VERIFY', 'true'));
 define('SESSION_NAME', envValue('SESSION_NAME', 'DLS_STUDENT'));
-define('SSO_API_URL', resolveConfiguredApiUrl(rtrim((string) envValue('SSO_API_URL', 'http://127.0.0.1:3001/api/v1'), '/')));
+define('SSO_API_URL', resolveConfiguredApiUrl(rtrim((string) envValue('SSO_API_URL', dlsDefaultLocalApiUrl()), '/')));
 define('SSO_INTERNAL_API_URL', rtrim((string) envValue('SSO_INTERNAL_API_URL', SSO_API_URL), '/'));
+
+/**
+ * Returns the browser-reachable API base path (/api/v1 via Nginx reverse proxy on live HTTP requests).
+ */
+function dlsBrowserApiBase(): string
+{
+    if (PHP_SAPI !== 'cli' && !empty($_SERVER['HTTP_HOST'])) {
+        $base = defined('APP_BASE_PATH') ? (string) APP_BASE_PATH : '';
+        return rtrim($base, '/') . DLS_API_V1_PATH;
+    }
+    return defined('SSO_API_URL') ? rtrim((string) SSO_API_URL, '/') : dlsDefaultLocalApiUrl();
+}
 define('SSO_JWT_SECRET', (string) envValue('SSO_JWT_SECRET', ''));
 define('SSO_JWT_ISSUER', (string) envValue('SSO_JWT_ISSUER', 'dls-admin-teacher-api'));
 define('SSO_JWT_AUDIENCE', (string) envValue('SSO_JWT_AUDIENCE', 'dls-admin-teacher-web'));
 define('SSO_COOKIE_NAME', (string) envValue('SSO_COOKIE_NAME', 'dls_sso'));
 define('SSO_COOKIE_DOMAIN', (string) envValue('SSO_COOKIE_DOMAIN', ''));
 define('SSO_FRONTEND_URL', rtrim((string) envValue('SSO_FRONTEND_URL', 'http://127.0.0.1:5173'), '/'));
+define('APP_EXTRA_ORIGINS', (string) envValue('APP_EXTRA_ORIGINS', ''));
 // Fail fast in production if secrets, DB password, HTTPS URLs, or cookie domain are unsafe.
 if (APP_ENV === 'production') {
     if (strlen(DB_PASSWORD) < 20) {

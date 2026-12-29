@@ -333,7 +333,7 @@
     return headerRow;
   }
 
-  function buildCardDetailPanel(item, { read, blocks, apiBase, onMarkRead, onDelete }) {
+  function buildCardDetailPanel(item, { blocks, apiBase, onDelete }) {
     const detailPanel = make(
       'div',
       'space-y-3 border-t border-slate-100 bg-slate-50/50 px-4 pb-4 pt-3.5 sm:pl-[64px] dark:border-slate-800 dark:bg-slate-950/30'
@@ -383,18 +383,6 @@
       leftActions.append(link);
     }
 
-    if (!read) {
-      const readButton = make(
-        'button',
-        'inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-[#DC2626] transition hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300'
-      );
-      readButton.type = 'button';
-      readButton.dataset.dlsActionIgnore = 'true';
-      readButton.append(iconEl('done', 'text-[15px]'), make('span', '', 'Tandai dibaca'));
-      readButton.addEventListener('click', () => { void onMarkRead(item.notification_id); });
-      leftActions.append(readButton);
-    }
-
     const rightActions = make('div', 'flex items-center gap-2');
     rightActions.dataset.dlsActionIgnore = 'true';
     const deleteButton = make(
@@ -428,7 +416,7 @@
 
     card.append(buildCardHeader(item, { read, isExpanded, snippet, onToggle, onMarkRead }));
     if (isExpanded) {
-      card.append(buildCardDetailPanel(item, { read, blocks, apiBase, onMarkRead, onDelete }));
+      card.append(buildCardDetailPanel(item, { blocks, apiBase, onDelete }));
     }
 
     return makeSwipeableCard(

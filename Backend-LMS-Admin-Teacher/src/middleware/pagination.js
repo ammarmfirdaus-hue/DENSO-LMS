@@ -27,27 +27,39 @@ function paginationMiddleware(req, res, next) {
   return next();
 }
 
+// Builds standard pagination metadata from a SQL total count without loading full result sets into memory.
+function buildPaginationMeta(req, totalCount, pageOverride = null) {
+  if (!req?.pagination?.enabled) return null;
+  const total = Math.max(0, Number(totalCount) || 0);
+  const limit = req.pagination.limit;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const requestedPage = pageOverride ?? req.pagination.page;
+  const page = Math.min(Math.max(1, requestedPage), totalPages);
+  const startIndex = (page - 1) * limit;
+  const returned = Math.max(0, Math.min(limit, total - startIndex));
+  return {
+    page,
+    limit,
+    total,
+    totalPages,
+    from: total ? startIndex + 1 : 0,
+    to: total ? startIndex + returned : 0,
+    previousPage: page > 1 ? page - 1 : null,
+    nextPage: page < totalPages ? page + 1 : null,
+    hasMore: page < totalPages
+  };
+}
+
 // Slices an in-memory array for the active page, clamping out-of-range page numbers to the last page.
 function paginateCollection(req, rows) {
   const safeRows = Array.isArray(rows) ? rows : [];
   if (!req?.pagination?.enabled) return { data: safeRows, pagination: null };
-  const total = safeRows.length;
-  const totalPages = Math.max(1, Math.ceil(total / req.pagination.limit));
-  const page = Math.min(req.pagination.page, totalPages);
-  const startIndex = (page - 1) * req.pagination.limit;
+  const pagination = buildPaginationMeta(req, safeRows.length);
+  const startIndex = (pagination.page - 1) * pagination.limit;
   return {
-    data: safeRows.slice(startIndex, startIndex + req.pagination.limit),
-    pagination: {
-      page,
-      limit: req.pagination.limit,
-      total,
-      totalPages,
-      from: total ? startIndex + 1 : 0,
-      to: total ? Math.min(startIndex + req.pagination.limit, total) : 0,
-      previousPage: page > 1 ? page - 1 : null,
-      nextPage: page < totalPages ? page + 1 : null
-    }
+    data: safeRows.slice(startIndex, startIndex + pagination.limit),
+    pagination
   };
 }
 
-module.exports = { paginationMiddleware, paginateCollection, MAX_PAGE_SIZE };
+module.exports = { paginationMiddleware, paginateCollection, buildPaginationMeta, MAX_PAGE_SIZE };

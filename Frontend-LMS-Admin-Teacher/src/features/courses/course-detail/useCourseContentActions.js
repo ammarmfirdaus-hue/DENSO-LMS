@@ -228,9 +228,70 @@ export function useCourseContentActions({
     }
   }
 
+  async function updateSession(event, editingSession, setEditingSession) {
+    event.preventDefault();
+    if (!editingSession?.session_id) return;
+    const cleanTitle = String(editingSession.title || '').trim();
+    if (cleanTitle.length < 2) {
+      void showAlert.warning('Judul Terlalu Pendek', 'Judul sesi minimal 2 karakter.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api(`/courses/sessions/${editingSession.session_id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: cleanTitle,
+          sessionCategory: editingSession.sessionCategory,
+          status: editingSession.status,
+        })
+      });
+      const msg = res?.reviewReset
+        ? `Sesi "${cleanTitle}" diperbarui. Karena course diubah oleh Teacher, status course dikembalikan ke Draft dan wajib diajukan ulang ke Reviewer.`
+        : `Sesi "${cleanTitle}" berhasil diperbarui.`;
+      void showAlert.success('Sesi Diperbarui', msg);
+      setEditingSession(null);
+      await load();
+    } catch (e) {
+      setError(e.message);
+      void showAlert.error('Gagal Memperbarui Sesi', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteSession(session) {
+    const confirmed = await showAlert.confirm({
+      title: 'Hapus Sesi Pembelajaran?',
+      text: `Sesi "${session.title}" beserta seluruh materi dan soal evaluasi di dalamnya akan dihapus permanen.`,
+      confirmText: 'Ya, Hapus Sesi',
+      cancelText: 'Batal',
+      danger: true
+    });
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await api(`/courses/sessions/${session.session_id}`, { method: 'DELETE' });
+      setNotice(`Sesi "${session.title}" berhasil dihapus.`);
+      void showAlert.success('Sesi Dihapus', `Sesi "${session.title}" telah dihapus dari course.`);
+      await load();
+    } catch (e) {
+      setError(e.message);
+      void showAlert.error('Gagal Menghapus Sesi', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return {
     deleteFinalMaterial,
     toggleSessionStatus,
+    updateSession,
+    deleteSession,
     reorderSessionMaterials,
     moveMaterial,
     saveEnrollmentTarget,

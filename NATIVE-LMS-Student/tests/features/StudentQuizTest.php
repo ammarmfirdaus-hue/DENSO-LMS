@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Integration tests for WebAuthn CBOR registration/assertion/lockout flows, EmailOtp2FA, DevLogger, middleware, and quiz violations.
+// Integration tests for EmailOtp2FA lockout flows, DevLogger, middleware, and quiz violations.
 
 use PHPUnit\Framework\TestCase;
 
@@ -22,111 +22,28 @@ final class StudentQuizTest extends TestCase
         $_SESSION = [];
     }
 
-    // Verifies WebAuthn ES256 registration and assertion signatures plus progressive 3-failure lockout and reset state transitions.
-    public function testWebAuthnCborAndLockoutState(): void
+    // Verifies progressive 3-failure Email OTP lockout and reset state transitions.
+    public function testTwoFactorLockoutState(): void
     {
         require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/WebAuthn.php';
+        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
 
-        $challenge = DlsWebAuthn::generateChallenge();
-        $this->assertNotEmpty($challenge);
-        $this->assertSame('hello', DlsWebAuthn::base64UrlDecode(DlsWebAuthn::base64UrlEncode('hello')));
-        $this->assertNull(DlsWebAuthn::base64UrlDecode('bad*b64!'));
-        $this->assertNotEmpty(DlsWebAuthn::rpId());
-        $this->assertContains('http://127.0.0.1:8082', DlsWebAuthn::allowedOrigins());
-
-        // Valid & invalid clientDataJSON checks
-        $clientJson = json_encode([
-            'type' => 'webauthn.create',
-            'challenge' => $challenge,
-            'origin' => 'http://127.0.0.1:8082',
-        ], JSON_THROW_ON_ERROR);
-        $parsedClient = DlsWebAuthn::verifyClientData($clientJson, 'webauthn.create', $challenge);
-        $this->assertSame('webauthn.create', $parsedClient['type']);
-
-        // Generate an EC P-256 keypair with OpenSSL to test COSE registration + assertion verification
-        $ecKey = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
-        $this->assertNotFalse($ecKey);
-        $details = openssl_pkey_get_details($ecKey);
-        $x = str_pad($details['ec']['x'], 32, "\x00", STR_PAD_LEFT);
-        $y = str_pad($details['ec']['y'], 32, "\x00", STR_PAD_LEFT);
-        $pem = $details['key'];
-
-        // Encode minimal COSE ES256 map: {1: 2, 3: -7, -1: 1, -2: x(32B), -3: y(32B)}
-        // CBOR ints: +n (major 0), -1-n (major 1), bstr 32B = 0x58 0x20 + 32B
-        $cose = "\xA5"
-            . "\x01\x02"               // 1 => 2 (kty EC2)
-            . "\x03\x26"               // 3 => -7 (alg ES256)
-            . "\x20\x01"               // -1 => 1 (crv P-256)
-            . "\x21\x58\x20" . $x      // -2 => x
-            . "\x22\x58\x20" . $y;     // -3 => y
-
-        $rpId = DlsWebAuthn::rpId();
-        $rpHash = hash('sha256', $rpId, true);
-        $flags = chr(0x01 | 0x04 | 0x40); // UP + UV + AT
-        $signCountBin = pack('N', 1);
-        $aaguid = str_repeat("\x00", 16);
-        $credId = 'cred-123456789012';
-        $authData = $rpHash . $flags . $signCountBin . $aaguid . pack('n', strlen($credId)) . $credId . $cose;
-
-        // CBOR map {"authData": bstr} -> key tstr(8) = 0x68 . 'authData'
-        $lenAuth = strlen($authData);
-        if ($lenAuth < 24) {
-            $bstrHeader = chr(0x40 | $lenAuth);
-        } elseif ($lenAuth < 256) {
-            $bstrHeader = "\x58" . chr($lenAuth);
-        } else {
-            $bstrHeader = "\x59" . pack('n', $lenAuth);
-        }
-        $attObjBin = "\xA1\x68authData" . $bstrHeader . $authData;
-
-        $reg = DlsWebAuthn::verifyRegistration(
-            DlsWebAuthn::base64UrlEncode($attObjBin),
-            DlsWebAuthn::base64UrlEncode($clientJson),
-            $challenge,
-            $rpId
-        );
-        $this->assertSame(-7, $reg['cose_alg']);
-        $this->assertSame(1, $reg['sign_count']);
-        $this->assertSame(DlsWebAuthn::base64UrlEncode($credId), $reg['credential_id']);
-
-        // Assertion verification with real OpenSSL signature
-        $getChallenge = DlsWebAuthn::generateChallenge();
-        $getClient = json_encode(['type' => 'webauthn.get', 'challenge' => $getChallenge, 'origin' => 'http://127.0.0.1:8082'], JSON_THROW_ON_ERROR);
-        $assertAuthData = $rpHash . chr(0x01 | 0x04) . pack('N', 2);
-        $signedPayload = $assertAuthData . hash('sha256', $getClient, true);
-        openssl_sign($signedPayload, $sig, $ecKey, OPENSSL_ALGO_SHA256);
-
-        $newCount = DlsWebAuthn::verifyAssertion(
-            [
-                'authenticatorData' => DlsWebAuthn::base64UrlEncode($assertAuthData),
-                'clientDataJSON' => DlsWebAuthn::base64UrlEncode($getClient),
-                'signature' => DlsWebAuthn::base64UrlEncode($sig),
-            ],
-            $getChallenge,
-            $pem,
-            1,
-            $rpId
-        );
-        $this->assertSame(2, $newCount);
-
-        // Lockout progressive backoff across 3 failures + reset
         $pdo = db();
-        DlsWebAuthn::resetLockout($pdo, 1);
-        $this->assertSame(5, DlsWebAuthn::calculateLockoutMinutes(1));
-        $this->assertSame(10, DlsWebAuthn::calculateLockoutMinutes(2));
-        $f1 = DlsWebAuthn::recordFailure($pdo, 1);
-        $f2 = DlsWebAuthn::recordFailure($pdo, 1);
-        $f3 = DlsWebAuthn::recordFailure($pdo, 1);
+        DlsEmailOtp2FA::resetLockout($pdo, 1);
+        $this->assertSame(5, DlsEmailOtp2FA::calculateLockoutMinutes(1));
+        $this->assertSame(10, DlsEmailOtp2FA::calculateLockoutMinutes(2));
+        $f1 = DlsEmailOtp2FA::recordFailure($pdo, 1);
+        $f2 = DlsEmailOtp2FA::recordFailure($pdo, 1);
+        $f3 = DlsEmailOtp2FA::recordFailure($pdo, 1);
         $this->assertFalse($f1['locked']);
         $this->assertFalse($f2['locked']);
         $this->assertTrue($f3['locked']);
         $this->assertSame(5, $f3['lockout_minutes']);
 
         $rowStmt = $pdo->query('SELECT two_factor_failed_attempts, two_factor_lockout_level, two_factor_locked_until FROM student_accounts WHERE student_id = 1');
-        $lockState = DlsWebAuthn::getLockoutState($rowStmt->fetch());
+        $lockState = DlsEmailOtp2FA::getLockoutState($rowStmt->fetch());
         $this->assertTrue($lockState['locked']);
-        DlsWebAuthn::resetLockout($pdo, 1);
+        DlsEmailOtp2FA::resetLockout($pdo, 1);
     }
 
     // Verifies EmailOtp2FA masking and expired OTP rejection, DevLogger redaction, request middleware execution, and quiz violation recording.

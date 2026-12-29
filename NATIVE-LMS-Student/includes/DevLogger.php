@@ -12,7 +12,19 @@ if (!function_exists('dlsPhpLog')) {
         $res = strtoupper($resource);
         $clean = preg_replace('/(password|token|secret|apikey|api_key|authorization)\s*[:=]\s*\S+/i', '$1=[REDACTED]', $message);
         $clean = trim(str_replace(["\r", "\n"], ' ', (string) $clean));
-        $line = "[{$ts}] [PHP] [{$lvl}] [{$act}] [{$res}] {$clean}" . PHP_EOL;
+        $useJson = strtolower((string) (getenv('LOG_FORMAT') ?: '')) === 'json';
+        if ($useJson) {
+            $line = json_encode([
+                'timestamp' => gmdate('c'),
+                'service' => 'denso-lms-student',
+                'level' => $lvl,
+                'action' => $act,
+                'resource' => $res,
+                'message' => $clean,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . PHP_EOL;
+        } else {
+            $line = "[{$ts}] [PHP] [{$lvl}] [{$act}] [{$res}] {$clean}" . PHP_EOL;
+        }
         $stderr = @fopen('php://stderr', 'wb');
         if ($stderr) {
             @fwrite($stderr, $line);

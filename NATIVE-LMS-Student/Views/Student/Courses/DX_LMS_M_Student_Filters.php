@@ -94,7 +94,7 @@ function dlsRenderStudentFiltersScript(array $courses): void
             let currentPage = 1;
 
             function getItemsPerPage() {
-                return Number(pageSizeSelect?.value) || 15;
+                return Number(pageSizeSelect?.value) || 25;
             }
 
             function renderCourses(resetPage = false) {

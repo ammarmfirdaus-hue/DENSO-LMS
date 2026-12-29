@@ -147,7 +147,7 @@ function dlsRenderRiwayatFilterScript(): void
             const pageSizeSelect = document.getElementById('pageSizeSelect');
             let currentPage = 1;
             function updateUI() {
-                const itemsPerPage = Number(pageSizeSelect?.value) || 15;
+                const itemsPerPage = Number(pageSizeSelect?.value) || 25;
                 const query = (searchInput ? searchInput.value.toLowerCase().trim() : '');
                 const visibleCards = [];
                 courseCards.forEach(card => {

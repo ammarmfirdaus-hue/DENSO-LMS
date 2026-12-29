@@ -118,27 +118,33 @@ export default function Button({
       type={props.type || 'button'}
       disabled={disabled || effectiveLoading}
       aria-busy={effectiveLoading || undefined}
-      className={`dls-btn inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap font-medium leading-none transition-colors active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`dls-btn relative inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap font-medium leading-none transition-colors active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${
         variants[effectiveVariant] || variants.primary
       } ${sizes[size] || sizes.md} ${className}`}
       {...props}
       onClick={handleClick}
     >
-      {effectiveLoading && <Loader2 className="size-4 animate-spin" />}
-      {!effectiveLoading && icon && (
-        typeof icon === 'string'
-          ? <span className="material-symbol text-[18px] leading-none">{icon}</span>
-          : <span className="inline-flex shrink-0 items-center">{icon}</span>
-      )}
+      <span className={`dls-btn-content inline-flex min-w-0 items-center justify-center [gap:inherit] ${effectiveLoading ? 'opacity-0 invisible' : ''}`}>
+        {icon && (
+          typeof icon === 'string'
+            ? <span className="material-symbol text-[18px] leading-none">{icon}</span>
+            : <span className="inline-flex shrink-0 items-center">{icon}</span>
+        )}
 
-      {children && <span>{children}</span>}
+        {children && <span>{children}</span>}
 
-      {iconRight && !effectiveLoading && (
-        typeof iconRight === 'string' ? (
-          <span className="material-symbol text-[18px] leading-none">{iconRight}</span>
-        ) : (
-          <span className="inline-flex shrink-0 items-center">{iconRight}</span>
-        )
+        {iconRight && (
+          typeof iconRight === 'string' ? (
+            <span className="material-symbol text-[18px] leading-none">{iconRight}</span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center">{iconRight}</span>
+          )
+        )}
+      </span>
+      {effectiveLoading && (
+        <span className="dls-btn-spinner-wrap" aria-hidden="true">
+          <Loader2 className="size-4 animate-spin" />
+        </span>
       )}
     </button>
   );

@@ -49,7 +49,7 @@ export default function ListSkeleton({ variant = 'rows', count = 6, className = 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-2">
               <div className="h-4 w-2/5 rounded bg-slate-200/80 dark:bg-[#242424]/80" />
-              <div className="size-3/4 rounded bg-slate-100 dark:bg-[#242424]/60" />
+              <div className="h-3 w-3/4 rounded bg-slate-100 dark:bg-[#242424]/60" />
             </div>
             <div className="h-8 w-24 shrink-0 rounded-lg bg-slate-200/80 dark:bg-[#242424]/80" />
           </div>

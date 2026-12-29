@@ -1,4 +1,4 @@
-/* Unify root scale, typography, and colors with Admin/Teacher Login Page */
+/* Unify root scale, typography, and light-only colors with Admin/Teacher Login Page */
 html.dls-login-page {
     --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
     font-size: 16px !important;
@@ -6,10 +6,7 @@ html.dls-login-page {
     line-height: 1.5 !important;
     background-color: #ffffff !important;
     color: #1e293b !important;
-}
-html.dls-login-page.dark {
-    background-color: #020617 !important;
-    color: #f1f5f9 !important;
+    color-scheme: light !important;
 }
 html.dls-login-page body {
     font-family: var(--font-sans) !important;
@@ -19,32 +16,18 @@ html.dls-login-page body {
     color: #1e293b !important;
     margin: 0;
 }
-html.dls-login-page.dark body {
-    background-color: #020617 !important;
-    color: #f1f5f9 !important;
-}
 html.dls-login-page body > div:has(#loginForm) {
     background-color: #ffffff !important;
     color: #1e293b !important;
 }
-html.dls-login-page.dark body > div:has(#loginForm) {
-    background-color: #020617 !important;
-    color: #f1f5f9 !important;
-}
 @media (max-width: 1023px) {
     html.dls-login-page .dls-login-right-panel { background-color: #0b0e14 !important; }
-    html.dls-login-page .dls-login-card { background-color: rgba(255, 255, 255, 0.80) !important; color: #1e293b !important; }
-    html.dls-login-page.dark .dls-login-card { background-color: rgba(2, 6, 23, 0.78) !important; color: #f1f5f9 !important; }
+    html.dls-login-page .dls-login-card { background-color: rgba(255, 255, 255, 0.85) !important; color: #1e293b !important; }
 }
 @media (min-width: 1024px) {
     html.dls-login-page .dls-login-right-panel { background-color: #ffffff !important; color: #1e293b !important; }
-    html.dls-login-page.dark .dls-login-right-panel { background-color: #020617 !important; color: #f1f5f9 !important; }
     html.dls-login-page .dls-login-card { background-color: transparent !important; }
 }
-html.dls-login-page.dark #loginForm label { color: #cbd5e1 !important; }
-html.dls-login-page.dark #loginForm .dls-login-input-icon,
-html.dls-login-page.dark #loginForm #togglePassword,
-html.dls-login-page.dark #loginForm #togglePassword .material-symbols-outlined { color: #64748b !important; }
 html.dls-login-page h1,
 html.dls-login-page h2 { font-family: var(--font-sans) !important; letter-spacing: -0.025em; }
 html.dls-login-page #loginForm input[type="text"],
@@ -53,10 +36,6 @@ html.dls-login-page #loginForm input[type="password"] {
     border: 1px solid oklch(0.869 0.022 252.894) !important; border-radius: 12px !important;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important; font-family: var(--font-sans) !important;
     font-size: 14px !important; color: #0f172a !important;
-}
-html.dls-login-page.dark #loginForm input[type="text"],
-html.dls-login-page.dark #loginForm input[type="password"] {
-    background-color: #0f172a !important; border-color: #334155 !important; color: #f1f5f9 !important;
 }
 html.dls-login-page #loginForm input[type="text"]:focus,
 html.dls-login-page #loginForm input[type="password"]:focus {

@@ -106,6 +106,9 @@ export default function ReviewerPortalPage() {
     if (queryToken || linkToken || !sessionToken) return undefined;
     let active = true;
     void (async () => {
+      await Promise.resolve();
+      if (!active) return;
+      setLoading(true);
       try {
         const result = await api('/courses/reviewer/queue', { token: sessionToken });
         if (!active) return;
@@ -132,7 +135,8 @@ export default function ReviewerPortalPage() {
     if (fileUrl) { URL.revokeObjectURL(fileUrl); setFileUrl(''); }
     try {
       const targetId = courseItem.public_id || courseItem.course_id || courseItem.id;
-      const data = await api(`/courses/${targetId}/review-overview`, sessionToken ? { token: sessionToken } : {});
+      const reqOpts = sessionToken ? { token: sessionToken } : {};
+      const data = await api(`/courses/${targetId}/review-overview`, reqOpts);
       setOverview(data);
       const cId = data?.course?.course_id || courseItem.course_id || targetId;
       let savedComment = '';
@@ -150,8 +154,9 @@ export default function ReviewerPortalPage() {
     if (fileUrl) { URL.revokeObjectURL(fileUrl); setFileUrl(''); }
     if (!material?.file_path || !sessionToken) return;
     try {
+      const headers = { Authorization: `Bearer ${sessionToken}` };
       const response = await fetchApi(`/material-workflow/published/${material.material_id}/file`, {
-        headers: { Authorization: `Bearer ${sessionToken}` },
+        ...(headers ? { headers } : {}),
         timeoutMs: 60000,
       });
       if (!response.ok) throw new Error('Gagal memuat pratinjau file.');
@@ -186,11 +191,12 @@ export default function ReviewerPortalPage() {
     setBusy(true); setError('');
     try {
       const targetId = course.public_id || course.course_id || course.id;
-      await api(`/courses/${targetId}/review-decision`, { method: 'POST', token: sessionToken, body: JSON.stringify({ decision, comment }) });
+      const tokOpt = { token: sessionToken };
+      await api(`/courses/${targetId}/review-decision`, { method: 'POST', ...tokOpt, body: JSON.stringify({ decision, comment }) });
       try { localStorage.removeItem(`dls_draft_reviewer_comment_${course.course_id}`); } catch {}
       void showAlert.success(isApprove ? 'Course Disetujui' : 'Catatan Revisi Dikirim', isApprove ? 'Course telah disetujui dan siap diterbitkan Admin.' : 'Course dikembalikan untuk diperbaiki.');
       await loadQueue(sessionToken);
-      setOverview(await api(`/courses/${targetId}/review-overview`, { token: sessionToken }));
+      setOverview(await api(`/courses/${targetId}/review-overview`, tokOpt));
     } catch (e) {
       setError(e.message);
       void showAlert.error('Gagal Menyimpan Keputusan', e.message);
@@ -217,7 +223,7 @@ export default function ReviewerPortalPage() {
       ),
     [courses, effectiveStatus, search]
   );
-  const reviewerPage = usePagination(filteredCourses, 8);
+  const reviewerPage = usePagination(filteredCourses, 25);
   const approvedCount = courses.filter((c) => c.review_status === 'approved').length;
   const revisionCount = courses.filter((c) => c.review_status === 'revision_requested').length;
   const publishedCount = courses.filter((c) => c.review_status === 'published').length;
@@ -233,6 +239,66 @@ export default function ReviewerPortalPage() {
       />
     );
   }
+
+  const portalContent = (
+    <>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-on-surface sm:text-2xl">Review Course, Sesi &amp; Post Test</h1>
+          <p className="mt-1 text-xs text-muted sm:text-sm">Periksa kelayakan course, sesi materi, dan evaluasi sebelum dipublikasikan.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {[
+            { id: 'pending_review', label: 'perlu ditinjau', count: pendingCount, color: 'text-primary' },
+            { id: 'approved', label: 'disetujui', count: approvedCount, color: 'text-emerald-700' },
+            { id: 'revision_requested', label: 'perlu revisi', count: revisionCount, color: 'text-amber-700' },
+            { id: 'published', label: 'terbit', count: publishedCount, color: 'text-blue-700' },
+            { id: 'all', label: 'semua riwayat', count: courses.length, color: 'text-on-surface' },
+          ].map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              data-dls-action-ignore="true"
+              onClick={() => setStatus(pill.id)}
+              className={`cursor-pointer rounded-lg border px-3 py-2 font-medium transition ${
+                status === pill.id ? 'border-primary bg-primary/[0.07] text-on-surface ring-1 ring-primary/30' : 'border-outline bg-white text-on-surface hover:border-primary/50'
+              }`}
+            >
+              <strong className={`font-mono font-bold ${pill.color}`}>{pill.count}</strong> {pill.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(380px,440px)_minmax(0,1fr)]">
+        <ReviewerQueueSidebar
+          coursesCount={courses.length}
+          filteredCoursesCount={filteredCourses.length}
+          search={search}
+          setSearch={setSearch}
+          status={status}
+          setStatus={setStatus}
+          loading={loading}
+          reviewerPage={reviewerPage}
+          selectedCourse={overview?.course}
+          onSelectCourse={selectCourse}
+        />
+        <ReviewerCourseDetail
+          overview={overview}
+          activeMaterial={activeMaterial}
+          setActiveMaterial={setActiveMaterial}
+          onPreviewMaterial={previewMaterial}
+          fileUrl={fileUrl}
+          comment={comment}
+          setComment={setComment}
+          busy={busy}
+          onDecide={decide}
+        />
+      </div>
+    </>
+  );
 
   return (
     <div className="min-h-dvh flex flex-col overflow-x-clip bg-surface text-on-surface">
@@ -254,63 +320,7 @@ export default function ReviewerPortalPage() {
         </div>
       </header>
 
-      <main className="w-full max-w-none min-w-0 flex-1 space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6 lg:px-8 2xl:px-10">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-on-surface sm:text-2xl">Review Course, Sesi &amp; Post Test</h1>
-            <p className="mt-1 text-xs text-muted sm:text-sm">Periksa kelayakan course, sesi materi, dan evaluasi sebelum dipublikasikan.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            {[
-              { id: 'pending_review', label: 'perlu ditinjau', count: pendingCount, color: 'text-primary' },
-              { id: 'approved', label: 'disetujui', count: approvedCount, color: 'text-emerald-700' },
-              { id: 'revision_requested', label: 'perlu revisi', count: revisionCount, color: 'text-amber-700' },
-              { id: 'published', label: 'terbit', count: publishedCount, color: 'text-blue-700' },
-              { id: 'all', label: 'semua riwayat', count: courses.length, color: 'text-on-surface' },
-            ].map((pill) => (
-              <button
-                key={pill.id}
-                type="button"
-                data-dls-action-ignore="true"
-                onClick={() => setStatus(pill.id)}
-                className={`cursor-pointer rounded-lg border px-3 py-2 font-medium transition ${
-                  status === pill.id ? 'border-primary bg-primary/[0.07] text-on-surface ring-1 ring-primary/30' : 'border-outline bg-white text-on-surface hover:border-primary/50'
-                }`}
-              >
-                <strong className={`font-mono font-bold ${pill.color}`}>{pill.count}</strong> {pill.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
-
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(380px,440px)_minmax(0,1fr)]">
-          <ReviewerQueueSidebar
-            coursesCount={courses.length}
-            filteredCoursesCount={filteredCourses.length}
-            search={search}
-            setSearch={setSearch}
-            status={status}
-            setStatus={setStatus}
-            loading={loading}
-            reviewerPage={reviewerPage}
-            selectedCourse={overview?.course}
-            onSelectCourse={selectCourse}
-          />
-          <ReviewerCourseDetail
-            overview={overview}
-            activeMaterial={activeMaterial}
-            setActiveMaterial={setActiveMaterial}
-            onPreviewMaterial={previewMaterial}
-            fileUrl={fileUrl}
-            comment={comment}
-            setComment={setComment}
-            busy={busy}
-            onDecide={decide}
-          />
-        </div>
-      </main>
+      <main className="w-full max-w-none min-w-0 flex-1 space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6 lg:px-8 2xl:px-10">{portalContent}</main>
     </div>
   );
 }

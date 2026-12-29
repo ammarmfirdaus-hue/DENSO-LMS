@@ -108,10 +108,6 @@ function dlsRenderViewDxLmsMErrorPage(array $dlsVars = []): void
                 <?= htmlspecialchars($homeOut, ENT_QUOTES, 'UTF-8') ?>
             </a>
         </div>
-
-        <p class="mt-8 border-t border-slate-100 dark:border-slate-800 pt-4 text-xs text-slate-400">
-            DENSO Learning Management System · Kode Status HTTP <?= htmlspecialchars((string) $statusCode, ENT_QUOTES, 'UTF-8') ?>
-        </p>
     </main>
 </body>
 </html>

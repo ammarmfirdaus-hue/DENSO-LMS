@@ -3,13 +3,35 @@ const crypto = require('node:crypto');
 const { ipKeyGenerator } = require('express-rate-limit');
 const { z } = require('zod');
 const { buildLimiter, uploadLimiter } = require('../middleware/rate-limit');
-const { login, issueToken, setSsoCookie, clearSsoCookie } = require('../services/auth');
+const { login, issueToken, setSsoCookie, setRefreshCookie, clearSsoCookie, readRefreshCookie } = require('../services/auth');
 const { authenticate, allowRoles } = require('../middleware/auth');
+const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const { pool, sql } = require('../config/database');
 const { ensureTeacherShadowAccount, getStudentManagementPool } = require('../services/student-auth');
 const { getRoleAccessProfile } = require('../services/role-permissions');
 const { sendTwoFactorOtpEmail } = require('../services/account-mail');
+const {
+  extractClientIp,
+  extractUserAgent,
+  createRefreshSession,
+  rotateRefreshSession,
+  revokeSessionById,
+  revokeSessionByRefreshToken,
+  revokeAllStaffSessions
+} = require('../services/auth-sessions');
+const {
+  isValidEmailAddress,
+  maskEmail,
+  getStaffLockoutState,
+  issuePendingMfaToken,
+  verifyPendingMfaToken,
+  getResendCooldownSeconds,
+  issueAndSendStaffOtp,
+  verifyAndConsumeStaffOtp,
+  recordStaffOtpFailure,
+  resetStaffOtpLockout
+} = require('../services/staff-mfa');
 const { courseCoverUpload } = require('../middleware/forum-upload');
 const {
   AVATAR_PREFIX,
@@ -35,6 +57,7 @@ function isStaffProfileComplete(rec) {
 
 const router = express.Router();
 const loginLimiter = buildLimiter({
+  prefix: 'login',
   windowMs: 15 * 60 * 1000,
   limit: 8,
   skipSuccessfulRequests: true,
@@ -48,6 +71,31 @@ const loginSchema = z.object({
   portal: z.enum(['staff', 'student']).optional()
 });
 
+async function finalizeStaffLoginResponse(req, res, { user, rememberMe, accessProfile, tokenVersion }) {
+  const session = await createRefreshSession({
+    npk: user.npk,
+    role: user.role,
+    rememberMe,
+    userAgent: extractUserAgent(req),
+    ipAddress: extractClientIp(req),
+    tokenVersion
+  });
+  const token = issueToken(
+    { sub: user.npk, role: user.role, name: user.name, sid: session.sessionId, ver: session.tokenVersion },
+    env.JWT_TTL
+  );
+  setSsoCookie(res, token, { rememberMe });
+  setRefreshCookie(res, session.refreshToken, { rememberMe });
+  return {
+    token,
+    user: {
+      ...user,
+      canAccessStaffPortal: accessProfile.canAccessStaffPortal,
+      permissions: accessProfile.permissions
+    }
+  };
+}
+
 router.post('/login', loginLimiter, async (req, res, next) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'NPK dan kata sandi wajib diisi.' } });
@@ -58,27 +106,69 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     if (parsed.data.portal === 'staff' && result.user.role !== 'student' && !accessProfile.canAccessStaffPortal) {
       return res.status(403).json({ error: { code: 'PORTAL_ACCESS_DENIED', message: 'Akun tidak memiliki akses ke portal ini.' } });
     }
-    setSsoCookie(res, result.token, { rememberMe: parsed.data.rememberMe });
-    res.json({
-      ...result,
-      user: {
-        ...result.user,
-        canAccessStaffPortal: accessProfile.canAccessStaffPortal,
-        permissions: accessProfile.permissions
+    const staffMfaEnforced = result.user.role !== 'student'
+      && (result.twoFactorEnabled || (env.ADMIN_MFA_REQUIRED === 'true' && result.user.role === 'admin'));
+    if (parsed.data.portal === 'staff' && staffMfaEnforced) {
+      const lockout = getStaffLockoutState(result.accountRow);
+      if (lockout.locked) {
+        return res.status(429).json({
+          error: { code: 'MFA_LOCKED', message: `Verifikasi 2FA dikunci sementara (${Math.ceil(lockout.remainingSeconds / 60)} menit).` },
+          lockout
+        });
       }
+      const otpInfo = await issueAndSendStaffOtp(result.accountRow, 'login');
+      const pendingToken = issuePendingMfaToken({
+        npk: result.user.npk,
+        role: result.user.role,
+        name: result.user.name,
+        rememberMe: parsed.data.rememberMe
+      });
+      return res.json({ requiresTwoFactor: true, method: 'email_otp', pendingToken, lockout, ...otpInfo });
+    }
+    if (result.user.role === 'student') {
+      setSsoCookie(res, result.token, { rememberMe: parsed.data.rememberMe });
+      return res.json({
+        ...result,
+        user: {
+          ...result.user,
+          canAccessStaffPortal: accessProfile.canAccessStaffPortal,
+          permissions: accessProfile.permissions
+        }
+      });
+    }
+    const payload = await finalizeStaffLoginResponse(req, res, {
+      user: result.user,
+      rememberMe: parsed.data.rememberMe,
+      accessProfile,
+      tokenVersion: result.tokenVersion || 1
     });
+    return res.json(payload);
   } catch (error) { next(error); }
 });
 
 const { isAllowedOrigin } = require('../middleware/trusted-origin');
 
-function hasOrigin(req, expectedUrl) {
-  return isAllowedOrigin(req, [expectedUrl]);
+function getAllowedCrossPortalOrigins(primaryUrl) {
+  const extra = String(process.env.CORS_EXTRA_ORIGINS || '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  return [primaryUrl, ...extra].filter(Boolean);
+}
+
+function resolveCrossPortalRedirect(req, configuredUrl, localPort) {
+  try {
+    const reqOrigin = new URL(String(req.get('origin') || ''));
+    if (['127.0.0.1', 'localhost'].includes(reqOrigin.hostname.toLowerCase())) {
+      return `${reqOrigin.protocol}//${reqOrigin.hostname}:${localPort}`;
+    }
+  } catch { /* fall back to configured URL */ }
+  return configuredUrl;
 }
 
 // Switches an active teacher into a 30m student-portal preview session backed by a teacher_shadow account.
 router.post('/student-mode', authenticate, allowRoles('teacher'), async (req, res, next) => {
-  if (!hasOrigin(req, env.FRONTEND_ORIGIN)) {
+  if (!isAllowedOrigin(req, getAllowedCrossPortalOrigins(env.FRONTEND_ORIGIN))) {
     return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan mode belajar berasal dari halaman yang tidak diizinkan.' } });
   }
   try {
@@ -100,13 +190,13 @@ router.post('/student-mode', authenticate, allowRoles('teacher'), async (req, re
       mode: 'teacher_student', source_role: 'teacher'
     }, '30m');
     setSsoCookie(res, token);
-    return res.json({ redirectUrl: env.STUDENT_APP_URL, expiresIn: 1800 });
+    return res.json({ redirectUrl: resolveCrossPortalRedirect(req, env.STUDENT_APP_URL, 8082), expiresIn: 1800 });
   } catch (error) { next(error); }
 });
 
 // Returns from teacher_student study mode back to the staff portal after verifying origin and active teacher status.
 router.post('/teacher-mode', authenticate, allowRoles('student'), async (req, res, next) => {
-  if (!hasOrigin(req, env.STUDENT_APP_URL)) {
+  if (!isAllowedOrigin(req, getAllowedCrossPortalOrigins(env.STUDENT_APP_URL))) {
     return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan kembali ke portal teacher berasal dari halaman yang tidak diizinkan.' } });
   }
   if (req.user.mode !== 'teacher_student' || req.user.source_role !== 'teacher') {
@@ -120,7 +210,7 @@ router.post('/teacher-mode', authenticate, allowRoles('student'), async (req, re
     if (!teacher) return res.status(403).json({ error: { code: 'TEACHER_INACTIVE', message: 'Akun teacher tidak aktif lagi.' } });
     const token = issueToken({ sub: teacher.employee_npk, role: 'teacher', name: teacher.fullname }, env.JWT_TTL);
     setSsoCookie(res, token);
-    return res.json({ redirectUrl: env.FRONTEND_ORIGIN });
+    return res.json({ redirectUrl: resolveCrossPortalRedirect(req, env.FRONTEND_ORIGIN, 5173) });
   } catch (error) { next(error); }
 });
 
@@ -286,6 +376,15 @@ router.put('/profile', authenticate, allowRoles('admin', 'teacher', 'reviewer'),
     query += ` WHERE employee_npk = @npk`;
 
     await reqUpdate.query(query);
+    if (newHash) {
+      await revokeAllStaffSessions(npk, 'password_changed');
+      const freshAccess = await getRoleAccessProfile(req.user.role);
+      await finalizeStaffLoginResponse(req, res, {
+        user: { npk, name: fullname, email, role: req.user.role },
+        rememberMe: false,
+        accessProfile: freshAccess
+      });
+    }
 
     res.json({
       message: 'Profil berhasil diperbarui.',
@@ -306,12 +405,195 @@ router.put('/profile', authenticate, allowRoles('admin', 'teacher', 'reviewer'),
   }
 });
 
-router.post('/logout', (_req, res) => {
+router.post('/refresh', async (req, res, next) => {
+  try {
+    const rawRefresh = readRefreshCookie(req) || (typeof req.body?.refreshToken === 'string' ? req.body.refreshToken : '');
+    const rotated = await rotateRefreshSession(rawRefresh, {
+      userAgent: extractUserAgent(req),
+      ipAddress: extractClientIp(req)
+    });
+    if (!rotated.ok) {
+      clearSsoCookie(res);
+      return res.status(401).json({
+        error: {
+          code: rotated.reason || 'INVALID_REFRESH_TOKEN',
+          message: rotated.reused
+            ? 'Aktivitas sesi mencurigakan terdeteksi. Semua perangkat telah dikeluarkan demi keamanan.'
+            : 'Sesi pembaruan telah berakhir. Silakan masuk kembali.'
+        }
+      });
+    }
+    const accessProfile = await getRoleAccessProfile(rotated.user.role);
+    const accessToken = issueToken(
+      { sub: rotated.user.npk, role: rotated.user.role, name: rotated.user.name, sid: rotated.sessionId, ver: rotated.tokenVersion },
+      env.JWT_TTL
+    );
+    setSsoCookie(res, accessToken, { rememberMe: rotated.rememberMe });
+    setRefreshCookie(res, rotated.refreshToken, { rememberMe: rotated.rememberMe });
+    return res.json({
+      ok: true,
+      user: {
+        ...rotated.user,
+        canAccessStaffPortal: accessProfile.canAccessStaffPortal,
+        permissions: accessProfile.permissions
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/2fa/verify', loginLimiter, async (req, res, next) => {
+  const bodySchema = z.object({ pendingToken: z.string().min(10), code: z.string().regex(/^\d{6}$/) });
+  const parsed = bodySchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Masukkan 6 digit angka kode OTP.' } });
+  try {
+    let pending;
+    try { pending = verifyPendingMfaToken(parsed.data.pendingToken); } catch {
+      return res.status(401).json({ error: { code: 'MFA_SESSION_EXPIRED', message: 'Sesi verifikasi 2FA telah kedaluwarsa. Silakan masuk kembali.' } });
+    }
+    const accRes = await pool.request().input('npk', sql.VarChar(50), pending.sub)
+      .query(`SELECT TOP 1 employee_npk, fullname, email, role, status, ISNULL(token_version, 1) AS token_version,
+                     two_factor_failed_attempts, two_factor_lockout_level, two_factor_locked_until
+              FROM dbo.employee_accounts WHERE employee_npk=@npk AND status='active'`);
+    const acc = accRes.recordset[0];
+    if (!acc) return res.status(401).json({ error: { code: 'ACCOUNT_INACTIVE', message: 'Akun tidak aktif.' } });
+    const lock = getStaffLockoutState(acc);
+    if (lock.locked) return res.status(429).json({ error: { code: 'MFA_LOCKED', message: 'Verifikasi dikunci sementara.' }, lockout: lock });
+
+    const ok = await verifyAndConsumeStaffOtp(acc.employee_npk, parsed.data.code, 'login');
+    if (!ok) {
+      const nextLock = await recordStaffOtpFailure(acc.employee_npk);
+      const msg = nextLock.locked
+        ? `Terlalu banyak percobaan gagal. Dikunci selama ${nextLock.lockoutMinutes} menit.`
+        : `Kode OTP salah atau kedaluwarsa. Sisa percobaan: ${nextLock.attemptsLeft}.`;
+      return res.status(nextLock.locked ? 429 : 401).json({ error: { code: 'INVALID_OTP', message: msg }, lockout: nextLock });
+    }
+    await resetStaffOtpLockout(acc.employee_npk);
+    const accessProfile = await getRoleAccessProfile(acc.role);
+    const payload = await finalizeStaffLoginResponse(req, res, {
+      user: { npk: acc.employee_npk, name: acc.fullname, email: acc.email, role: acc.role },
+      rememberMe: pending.rememberMe,
+      accessProfile,
+      tokenVersion: Number(acc.token_version || 1)
+    });
+    return res.json(payload);
+  } catch (error) { next(error); }
+});
+
+router.post('/2fa/resend', loginLimiter, async (req, res, next) => {
+  const pendingToken = String(req.body?.pendingToken || '');
+  try {
+    let pending;
+    try { pending = verifyPendingMfaToken(pendingToken); } catch {
+      return res.status(401).json({ error: { code: 'MFA_SESSION_EXPIRED', message: 'Sesi verifikasi 2FA kedaluwarsa.' } });
+    }
+    const accRes = await pool.request().input('npk', sql.VarChar(50), pending.sub)
+      .query(`SELECT TOP 1 employee_npk, fullname, email, status, two_factor_failed_attempts, two_factor_lockout_level, two_factor_locked_until
+              FROM dbo.employee_accounts WHERE employee_npk=@npk AND status='active'`);
+    const acc = accRes.recordset[0];
+    if (!acc) return res.status(401).json({ error: { code: 'ACCOUNT_INACTIVE', message: 'Akun tidak aktif.' } });
+    const lock = getStaffLockoutState(acc);
+    if (lock.locked) return res.status(429).json({ error: { code: 'MFA_LOCKED', message: 'Verifikasi dikunci sementara.' }, lockout: lock });
+    const sent = await issueAndSendStaffOtp(acc, 'login');
+    return res.json({ ok: true, ...sent });
+  } catch (error) {
+    if (error?.status) return res.status(error.status).json({ error: { code: 'OTP_RESEND_BLOCKED', message: error.message }, cooldownSeconds: error.cooldownSeconds || 0 });
+    next(error);
+  }
+});
+
+router.get('/2fa/status', authenticate, allowRoles('admin', 'teacher', 'reviewer'), async (req, res, next) => {
+  try {
+    const accRes = await pool.request().input('npk', sql.VarChar(50), req.user.sub)
+      .query(`SELECT TOP 1 email, ISNULL(two_factor_enabled, 0) AS two_factor_enabled, two_factor_method,
+                     two_factor_failed_attempts, two_factor_lockout_level, two_factor_locked_until
+              FROM dbo.employee_accounts WHERE employee_npk=@npk`);
+    const row = accRes.recordset[0];
+    const enabled = Boolean(row?.two_factor_enabled);
+    const email = String(row?.email || '').trim();
+    const resendCooldown = await getResendCooldownSeconds(req.user.sub, 'enable_verify').catch(() => 0);
+    return res.json({
+      enabled,
+      method: enabled ? (row?.two_factor_method || 'email_otp') : 'none',
+      enforced: env.ADMIN_MFA_REQUIRED === 'true' && req.user.role === 'admin',
+      hasEmail: isValidEmailAddress(email),
+      maskedEmail: maskEmail(email),
+      resendCooldown,
+      lockout: getStaffLockoutState(row)
+    });
+  } catch (error) { next(error); }
+});
+
+router.post('/2fa/enable-request', authenticate, allowRoles('admin', 'teacher', 'reviewer'), async (req, res, next) => {
+  try {
+    const accRes = await pool.request().input('npk', sql.VarChar(50), req.user.sub)
+      .query(`SELECT TOP 1 employee_npk, fullname, email FROM dbo.employee_accounts WHERE employee_npk=@npk`);
+    const acc = accRes.recordset[0];
+    if (!acc) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Akun tidak ditemukan.' } });
+    const sent = await issueAndSendStaffOtp(acc, 'enable_verify');
+    return res.json({ ok: true, ...sent, message: `Kode OTP verifikasi telah dikirim ke ${sent.maskedEmail}.` });
+  } catch (error) {
+    if (error?.status) return res.status(error.status).json({ error: { code: 'OTP_REQUEST_FAILED', message: error.message }, cooldownSeconds: error.cooldownSeconds || 0 });
+    next(error);
+  }
+});
+
+router.post('/2fa/enable-confirm', authenticate, allowRoles('admin', 'teacher', 'reviewer'), async (req, res, next) => {
+  const code = String(req.body?.code || '').trim();
+  if (!/^\d{6}$/.test(code)) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Masukkan 6 digit angka kode OTP.' } });
+  try {
+    const ok = await verifyAndConsumeStaffOtp(req.user.sub, code, 'enable_verify');
+    if (!ok) return res.status(400).json({ error: { code: 'INVALID_OTP', message: 'Kode OTP salah atau sudah kedaluwarsa.' } });
+    await pool.request().input('npk', sql.VarChar(50), req.user.sub)
+      .query(`UPDATE dbo.employee_accounts SET two_factor_enabled=1, two_factor_method='email_otp', updated_at=SYSUTCDATETIME() WHERE employee_npk=@npk`);
+    await resetStaffOtpLockout(req.user.sub);
+    return res.json({ ok: true, enabled: true, method: 'email_otp', message: '2FA Email OTP berhasil diaktifkan.' });
+  } catch (error) { next(error); }
+});
+
+router.post('/2fa/disable', authenticate, allowRoles('admin', 'teacher', 'reviewer'), async (req, res, next) => {
+  try {
+    const currentPassword = String(req.body?.currentPassword || '');
+    if (!currentPassword) return res.status(400).json({ error: { code: 'PASSWORD_REQUIRED', message: 'Masukkan kata sandi saat ini untuk menonaktifkan 2FA.' } });
+    const accRes = await pool.request().input('npk', sql.VarChar(50), req.user.sub)
+      .query(`SELECT TOP 1 password_hash FROM dbo.employee_accounts WHERE employee_npk=@npk`);
+    const hash = accRes.recordset[0]?.password_hash;
+    const { comparePassword } = require('../services/bcrypt-pool');
+    if (!hash || !(await comparePassword(currentPassword, hash))) {
+      return res.status(401).json({ error: { code: 'INVALID_PASSWORD', message: 'Kata sandi saat ini salah.' } });
+    }
+    await pool.request().input('npk', sql.VarChar(50), req.user.sub)
+      .query(`UPDATE dbo.employee_accounts SET two_factor_enabled=0, two_factor_method='none', updated_at=SYSUTCDATETIME() WHERE employee_npk=@npk`);
+    await resetStaffOtpLockout(req.user.sub);
+    return res.json({ ok: true, enabled: false, method: 'none', message: '2FA Email OTP dinonaktifkan.' });
+  } catch (error) { next(error); }
+});
+
+router.post('/logout', async (req, res) => {
+  const rawRefresh = readRefreshCookie(req);
+  if (rawRefresh) await revokeSessionByRefreshToken(rawRefresh, 'logout').catch(() => {});
+  const authHeader = String(req.get('authorization') || '').split(' ');
+  const accessTok = authHeader[0] === 'Bearer' ? authHeader[1] : '';
+  if (accessTok) {
+    try {
+      const claims = jwt.verify(accessTok, env.JWT_SECRET, { algorithms: ['HS256'], issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE });
+      if (claims?.sid) await revokeSessionById(claims.sid, 'logout');
+    } catch { /* ignore */ }
+  }
   clearSsoCookie(res);
   res.status(204).end();
 });
 
-const internalOtpLimiter = buildLimiter({ windowMs: 60 * 1000, max: 30 });
+router.post('/logout-all', authenticate, allowRoles('admin', 'teacher', 'reviewer'), async (req, res, next) => {
+  try {
+    await revokeAllStaffSessions(req.user.sub, 'logout_all');
+    clearSsoCookie(res);
+    return res.json({ ok: true, revokedAll: true, message: 'Semua sesi di perangkat lain telah dikeluarkan.' });
+  } catch (error) { next(error); }
+});
+
+const internalOtpLimiter = buildLimiter({ prefix: 'internal_otp', windowMs: 60 * 1000, limit: 30 });
 const internalOtpSchema = z.object({
   to: z.email().max(254),
   fullname: z.string().max(150).optional().default('Student'),

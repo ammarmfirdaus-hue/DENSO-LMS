@@ -1,0 +1,10 @@
+# BusyBox crond user crontab for automated encrypted offsite backups & weekly restore drills.
+# Installed inside denso-lms-db-backup at /etc/crontabs/root (no user column).
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Daily 02:00 UTC encrypted offsite dump (SQL Server + MariaDB)
+0 2 * * * cd /workspace && ./deploy/backup/db-backup-offsite.sh >> /workspace/deploy/backup/vault/cron.log 2>&1
+
+# Weekly Sunday 03:30 UTC isolated restore verification drill
+30 3 * * 0 cd /workspace && ./deploy/backup/db-restore-drill.sh >> /workspace/deploy/backup/vault/restore-drill.log 2>&1

@@ -165,3 +165,47 @@
   .dls-topbar { @apply sticky top-0 z-50 bg-surface border-b border-outline-variant shadow-sm; }
   .dls-app-shell { @apply bg-surface text-on-surface antialiased min-h-screen; }
 }
+
+@keyframes dls-btn-spin {
+  to { transform: rotate(360deg); }
+}
+
+.dls-btn-processing,
+.dls-btn[aria-busy="true"] {
+  position: relative !important;
+  pointer-events: none !important;
+  cursor: wait !important;
+}
+
+.dls-btn-processing {
+  color: transparent !important;
+}
+
+.dls-btn-processing > *:not(.dls-btn-spinner-wrap) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+.dls-btn-spinner-wrap {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+}
+
+.dls-btn-spinner {
+  width: 1.05em;
+  height: 1.05em;
+  min-width: 16px;
+  min-height: 16px;
+  max-width: 20px;
+  max-height: 20px;
+  border-radius: 9999px;
+  border: 2px solid var(--dls-spinner-color, currentColor);
+  border-right-color: transparent !important;
+  animation: dls-btn-spin 0.65s linear infinite;
+  display: inline-block;
+}

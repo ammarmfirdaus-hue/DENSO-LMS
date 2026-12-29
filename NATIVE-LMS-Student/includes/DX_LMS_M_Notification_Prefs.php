@@ -39,37 +39,53 @@ if (!function_exists('dlsEnsureNotificationPrefsTable')) {
 }
 
 if (!function_exists('dlsGetNotificationPrefs')) {
-    // Loads saved preference flags for a student, falling back to defaults on error.
+    // Loads saved preference flags for a student with a 5-minute session cache (skipping DDL on hot reads).
     function dlsGetNotificationPrefs(int $studentId): array
     {
         $prefs = dlsDefaultNotificationPrefs();
-        if ($studentId > 0) {
-            try {
-                if (!function_exists('db')) {
-                    require_once APP_ROOT . '/includes/Database.php';
-                }
-                $pdo = db();
-                dlsEnsureNotificationPrefsTable($pdo);
-                $stmt = $pdo->prepare(
-                    'SELECT notif_course, notif_remind, notif_quiz, notif_system, notif_forum
-                     FROM student_notification_preferences
-                     WHERE student_id = :sid
-                     LIMIT 1'
-                );
-                $stmt->execute(['sid' => $studentId]);
-                $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                if ($row) {
-                    $prefs = [
-                        'notif_course' => (int) $row['notif_course'] === 1,
-                        'notif_remind' => (int) $row['notif_remind'] === 1,
-                        'notif_quiz'   => (int) $row['notif_quiz'] === 1,
-                        'notif_system' => (int) $row['notif_system'] === 1,
-                        'notif_forum'  => (int) $row['notif_forum'] === 1,
-                    ];
-                }
-            } catch (Throwable) {
-                return $prefs;
+        if ($studentId <= 0) {
+            return $prefs;
+        }
+        $useSessionCache = PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE;
+        $cached = $useSessionCache ? ($_SESSION['dls_notif_prefs'] ?? null) : null;
+        $cacheValid = is_array($cached)
+            && (int) ($cached['student_id'] ?? 0) === $studentId
+            && (int) ($cached['expires_at'] ?? 0) > time()
+            && is_array($cached['data'] ?? null);
+        if ($cacheValid) {
+            return $cached['data'];
+        }
+        try {
+            if (!function_exists('db')) {
+                require_once APP_ROOT . '/includes/Database.php';
             }
+            $pdo = db();
+            $stmt = $pdo->prepare(
+                'SELECT notif_course, notif_remind, notif_quiz, notif_system, notif_forum
+                 FROM student_notification_preferences
+                 WHERE student_id = :sid
+                 LIMIT 1'
+            );
+            $stmt->execute(['sid' => $studentId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                $prefs = [
+                    'notif_course' => (int) $row['notif_course'] === 1,
+                    'notif_remind' => (int) $row['notif_remind'] === 1,
+                    'notif_quiz'   => (int) $row['notif_quiz'] === 1,
+                    'notif_system' => (int) $row['notif_system'] === 1,
+                    'notif_forum'  => (int) $row['notif_forum'] === 1,
+                ];
+            }
+            if ($useSessionCache) {
+                $_SESSION['dls_notif_prefs'] = [
+                    'student_id' => $studentId,
+                    'expires_at' => time() + 300,
+                    'data'       => $prefs,
+                ];
+            }
+        } catch (Throwable) {
+            // Fall back to default preferences when the prefs table is temporarily unavailable.
         }
         return $prefs;
     }
@@ -117,6 +133,13 @@ if (!function_exists('dlsSaveNotificationPrefs')) {
             'notif_system' => $current['notif_system'] ? 1 : 0,
             'notif_forum'  => $current['notif_forum'] ? 1 : 0,
         ]);
+        if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['dls_notif_prefs'] = [
+                'student_id' => $studentId,
+                'expires_at' => time() + 300,
+                'data'       => $current,
+            ];
+        }
         return $current;
     }
 }

@@ -293,3 +293,90 @@ html.dark a.border:not([aria-disabled="true"]):not(.bg-\[\#d71920\]):not(.bg-pri
   }
 }
 
+/* Unified centered spinner & rate-limit lock state for processing/rendering buttons */
+@keyframes dls-btn-spin {
+  to { transform: rotate(360deg); }
+}
+
+.dls-btn-processing:not(.fixed):not(.absolute),
+.dls-btn[aria-busy="true"]:not(.fixed):not(.absolute),
+button[aria-busy="true"]:has(> .dls-btn-spinner-wrap):not(.fixed):not(.absolute),
+a[role="button"][aria-busy="true"]:has(> .dls-btn-spinner-wrap):not(.fixed):not(.absolute) {
+  position: relative !important;
+}
+
+.dls-btn-processing,
+.dls-btn[aria-busy="true"],
+button[aria-busy="true"]:has(> .dls-btn-spinner-wrap),
+a[role="button"][aria-busy="true"]:has(> .dls-btn-spinner-wrap) {
+  pointer-events: none !important;
+  cursor: wait !important;
+}
+
+a.dls-btn-processing,
+a[role="button"][aria-busy="true"]:has(> .dls-btn-spinner-wrap) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.dls-btn-processing:disabled,
+.dls-btn[aria-busy="true"]:disabled,
+button[aria-busy="true"]:has(> .dls-btn-spinner-wrap):disabled {
+  opacity: 0.88 !important;
+}
+
+.dls-btn-processing {
+  color: transparent !important;
+}
+
+.dls-btn-processing > *:not(.dls-btn-spinner-wrap),
+.dls-btn[aria-busy="true"] > *:not(.dls-btn-spinner-wrap),
+button[aria-busy="true"]:has(> .dls-btn-spinner-wrap) > *:not(.dls-btn-spinner-wrap),
+a[role="button"][aria-busy="true"]:has(> .dls-btn-spinner-wrap) > *:not(.dls-btn-spinner-wrap) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+.dls-btn-spinner-wrap {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+  z-index: 2 !important;
+  color: var(--dls-spinner-color, currentColor) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transition: none !important;
+}
+
+.dls-btn-spinner-wrap > svg {
+  display: block !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  transform-origin: center !important;
+}
+
+.dls-btn-spinner {
+  width: 1.05em;
+  height: 1.05em;
+  min-width: 16px;
+  min-height: 16px;
+  max-width: 20px;
+  max-height: 20px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 2px solid var(--dls-spinner-color, currentColor);
+  border-right-color: transparent !important;
+  animation: dls-btn-spin 0.65s linear infinite;
+  display: block;
+  margin: 0 !important;
+}
+

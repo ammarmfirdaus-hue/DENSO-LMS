@@ -100,7 +100,7 @@ export default function UsersPage() {
         void showAlert.error('Gagal Memuat Pengguna', e.message);
       }
     } finally {
-      if (seq === loadSeqRef.current) setLoading(false);
+      setLoading(false);
     }
   }, [applyUsersResult]);
 
@@ -118,7 +118,7 @@ export default function UsersPage() {
         setUsers([]);
         void showAlert.error('Gagal Memuat Pengguna', e.message);
       } finally {
-        if (active && seq === loadSeqRef.current) setLoading(false);
+        if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
@@ -165,7 +165,7 @@ export default function UsersPage() {
     });
   }, [users, roleFilter, statusFilter, deferredSearch]);
 
-  const page = usePagination(filteredUsers, 15);
+  const page = usePagination(filteredUsers, 25);
   const selectedFilteredUsers = useMemo(
     () => filteredUsers.filter((u) => u && selectedUsers.has(String(u.employee_npk))),
     [filteredUsers, selectedUsers]
@@ -357,6 +357,8 @@ export default function UsersPage() {
             </div>
           )}
         </div>
+
+        <Pagination position="top" {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} />
 
         <DataTable columns={columns} loading={loading || page.listLoading} empty={!page.pagedItems.length} emptyMessage="Tidak ada data akun pengguna yang cocok dengan kriteria filter." className="min-h-[520px]">
           {page.pagedItems.map((user) => (
