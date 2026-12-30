@@ -3,10 +3,14 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const { SessionFormModal, MaterialFormModal } = require('../../src/features/courses/create-course/CourseCreateModals');
-const UserDetailModal = require('../../src/features/users/users-page/UserDetailModal').default;
-const GradesStudentDetailModal = require('../../src/features/grades/grades-page/GradesStudentDetailModal').default;
-const { ActivityDetailModal } = require('../../src/features/activity/activity-page/ActivityLogViews');
+const {
+  SessionFormModal,
+  MaterialFormModal,
+} = require('../../src/features/courses/components/create-course/CourseCreateModals');
+const UserDetailModal = require('../../src/features/users/components/users-page/UserDetailModal').default;
+const GradesStudentDetailModal =
+  require('../../src/features/grades/components/grades-page/GradesStudentDetailModal').default;
+const { ActivityDetailModal } = require('../../src/features/activity/components/ActivityLogViews');
 
 describe('CourseCreateModals, UserDetailModal, and edge cases', () => {
   beforeEach(() => {
@@ -40,9 +44,15 @@ describe('CourseCreateModals, UserDetailModal, and edge cases', () => {
         <MaterialFormModal
           materialModalState={{
             sessionKey: 's1',
-            form: { title: 'Video K3', type: 'video', minReadMinutes: 5, contentUrl: 'https://youtu.be/abc', content: '' },
+            form: {
+              title: 'Video K3',
+              type: 'video',
+              minReadMinutes: 5,
+              contentUrl: 'https://youtu.be/abc',
+              content: '',
+            },
             file: null,
-            videoSource: 'url'
+            videoSource: 'url',
           }}
           setMaterialModalState={setMaterialModalState}
           onSave={jest.fn((e) => e.preventDefault())}
@@ -60,7 +70,16 @@ describe('CourseCreateModals, UserDetailModal, and edge cases', () => {
   it('covers UserDetailModal across student, reviewer, and edge cases', () => {
     const { rerender } = render(
       <UserDetailModal
-        viewingUser={{ employee_npk: '400001', fullname: 'Dina', email: 'd@d.co', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1' }}
+        viewingUser={{
+          employee_npk: '400001',
+          fullname: 'Dina',
+          email: 'd@d.co',
+          role: 'student',
+          status: 'active',
+          department: 'Produksi',
+          position: 'Operator',
+          plant: 'Plant 1',
+        }}
         loadingUserDetail={false}
         canManageUsers
         isAdmin
@@ -73,7 +92,13 @@ describe('CourseCreateModals, UserDetailModal, and edge cases', () => {
 
     rerender(
       <UserDetailModal
-        viewingUser={{ employee_npk: '200001', fullname: 'Rini', email: 'r@d.co', role: 'reviewer', status: 'inactive' }}
+        viewingUser={{
+          employee_npk: '200001',
+          fullname: 'Rini',
+          email: 'r@d.co',
+          role: 'reviewer',
+          status: 'inactive',
+        }}
         loadingUserDetail={false}
         canManageUsers={false}
         isAdmin={false}
@@ -97,8 +122,17 @@ describe('CourseCreateModals, UserDetailModal, and edge cases', () => {
             position: 'Operator',
             avg_score: 85,
             courses: [
-              { course_code: 'DX-01', course_title: 'LOTO', category: 'Wajib', progress: 100, quiz_score: 90, passing_score: 75, quiz_passed: true, score_released: true }
-            ]
+              {
+                course_code: 'DX-01',
+                course_title: 'LOTO',
+                category: 'Wajib',
+                progress: 100,
+                quiz_score: 90,
+                passing_score: 75,
+                quiz_passed: true,
+                score_released: true,
+              },
+            ],
           }}
           modalCourseSearch="zz_no_match"
           setModalCourseSearch={jest.fn()}
@@ -136,7 +170,7 @@ describe('CourseCreateModals, UserDetailModal, and edge cases', () => {
           description: 'Course published',
           summary: 'Course published',
           created_at: '2026-12-22T10:00:00Z',
-          details: { course_code: 'DX-01' }
+          details: { course_code: 'DX-01' },
         }}
         onClose={jest.fn()}
       />

@@ -25,9 +25,13 @@ jest.mock('../../src/pwa/registerServiceWorker', () => ({
   registerPwaServiceWorker: jest.fn(),
 }));
 
-jest.mock('../../src/features/auth/DX_LMS_M_Auth_Login', () => function MockLogin() {
-  return <div>LoginScreen</div>;
-});
+jest.mock(
+  '../../src/features/auth/DX_LMS_M_Auth_Login',
+  () =>
+    function MockLogin() {
+      return <div>LoginScreen</div>;
+    }
+);
 
 jest.mock('../../src/layouts/AppLayout', () => {
   const PropTypes = require('prop-types');
@@ -36,7 +40,9 @@ jest.mock('../../src/layouts/AppLayout', () => {
     return (
       <div>
         <span>Layout:{user?.npk}</span>
-        <button type="button" onClick={onLogout}>Logout</button>
+        <button type="button" onClick={onLogout}>
+          Logout
+        </button>
         <Outlet />
       </div>
     );
@@ -45,15 +51,27 @@ jest.mock('../../src/layouts/AppLayout', () => {
   return MockLayout;
 });
 
-jest.mock('../../src/features/courses/DX_LMS_T_Courses', () => function MockCourses() {
-  return <div>CoursesScreen</div>;
-});
-jest.mock('../../src/features/dashboard/DX_LMS_T_Dashboard', () => function MockDash() {
-  return <div>DashScreen</div>;
-});
-jest.mock('../../src/features/reviewer/DX_LMS_M_Reviewer_Portal', () => function MockRev() {
-  return <div>ReviewerScreen</div>;
-});
+jest.mock(
+  '../../src/features/courses/DX_LMS_T_Courses',
+  () =>
+    function MockCourses() {
+      return <div>CoursesScreen</div>;
+    }
+);
+jest.mock(
+  '../../src/features/dashboard/DX_LMS_T_Dashboard',
+  () =>
+    function MockDash() {
+      return <div>DashScreen</div>;
+    }
+);
+jest.mock(
+  '../../src/features/reviewer/DX_LMS_M_Reviewer_Portal',
+  () =>
+    function MockRev() {
+      return <div>ReviewerScreen</div>;
+    }
+);
 
 import { Application } from '../../src/main';
 

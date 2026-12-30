@@ -29,7 +29,7 @@ class DxLmsMStudentCourse extends DxLmsMController
             redirectTo('?route=/student/catalog', 303);
         }
         try {
-            require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
+            require_once dirname(__DIR__, 3) . '/includes/services/StudentApi.php';
             apiInstantEnrollOptionalCourse($courseCode, (int) ($_SESSION['student_id'] ?? 0));
             redirectTo('?route=/student/courses&enrolled=1', 303);
         } catch (Throwable $error) {

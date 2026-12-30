@@ -253,8 +253,8 @@ function dlsRenderComponentDxLmsMEditProfileModal(array $dlsVars = []): void
 
     [$epDepartments, $epPositions] = dlsLoadEditProfileOrgUnits($orgDepartments ?? null, $orgPositions ?? null);
     $epAssetPrefix = isset($base_path) ? (string) $base_path : '';
-    $epCssHref = $epAssetPrefix . 'assets/css/DX_LMS_M_Edit_Profile_Modal.css?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/DX_LMS_M_Edit_Profile_Modal.css');
-    $epJsHref = $epAssetPrefix . 'assets/js/DX_LMS_M_Edit_Profile_Modal.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Edit_Profile_Modal.js');
+    $epCssHref = $epAssetPrefix . 'assets/css/components/DX_LMS_M_Edit_Profile_Modal.css?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/components/DX_LMS_M_Edit_Profile_Modal.css');
+    $epJsHref = $epAssetPrefix . 'assets/js/components/DX_LMS_M_Edit_Profile_Modal.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Edit_Profile_Modal.js');
 
     $ep = [
         'profile' => $epProfile,

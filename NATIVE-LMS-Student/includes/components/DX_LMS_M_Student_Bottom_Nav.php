@@ -13,7 +13,7 @@ function dlsFetchAvatarPathFromDb(string $studentNpk): string
     $hasId = !empty($_SESSION['student_id']);
     if (defined('APP_ROOT') && ($hasId || ($studentNpk !== '' && $studentNpk !== 'Student'))) {
         try {
-            require_once APP_ROOT . '/includes/Database.php';
+            require_once APP_ROOT . '/includes/config/Database.php';
             $sql = $hasId
                 ? 'SELECT avatar_path FROM student_accounts WHERE student_id = ? LIMIT 1'
                 : 'SELECT avatar_path FROM student_accounts WHERE npk = ? LIMIT 1';
@@ -346,8 +346,8 @@ function dlsRenderComponentDxLmsMStudentBottomNav(array $dlsVars = []): void
     if (empty($hide_support_chat) && !$isFocusStudyRoute) {
         dlsRenderComponent('DX_LMS_M_Support_Chat_Widget', $dlsVars);
     }
-    $navJsVer = (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_Nav.js');
+    $navJsVer = (int) @filemtime(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Student_Nav.js');
     ?>
-<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Student_Nav.js?v=' . $navJsVer, ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/components/DX_LMS_M_Student_Nav.js?v=' . $navJsVer, ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php
 }

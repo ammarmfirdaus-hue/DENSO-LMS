@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const {
   buildDateWindow,
   normalizeDaysWindow,
-  parseMaterialTypes
-} = require('../../src/services/dashboard-analytics-helpers');
+  parseMaterialTypes,
+} = require('../../src/utils/dashboard-analytics-helpers');
 
 // Verifies normalizeDaysWindow restricts timeframe to supported chart windows.
 test('normalizeDaysWindow restricts timeframe to supported chart windows', () => {
@@ -37,9 +37,9 @@ test('parseMaterialTypes aggregates counts and preserves core display', () => {
     { material_type: 'text', total: 14 },
     { material_type: 'video', total: 7 },
     { material_type: 'pdf', total: 3 },
-    { material_type: 'document', total: 2 }
+    { material_type: 'document', total: 2 },
   ]);
-  const map = new Map(result.map(item => [item.type, item.count]));
+  const map = new Map(result.map((item) => [item.type, item.count]));
   assert.equal(map.get('text'), 14);
   assert.equal(map.get('video'), 7);
   assert.equal(map.get('pdf'), 3);

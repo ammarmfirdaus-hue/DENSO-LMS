@@ -16,7 +16,7 @@ jest.mock('../../src/utils/alert', () => ({
   },
 }));
 
-import OrgUnitsModal from '../../src/features/users/OrgUnitsModal';
+import OrgUnitsModal from '../../src/features/users/components/OrgUnitsModal';
 
 describe('OrgUnitsModal position, department, and error paths', () => {
   beforeEach(() => {
@@ -29,7 +29,9 @@ describe('OrgUnitsModal position, department, and error paths', () => {
       if (String(path).startsWith('/org-units')) {
         return {
           departments: [{ department_id: 1, name: 'Engineering', is_active: true }],
-          positions: [{ position_id: 10, name: 'Technician', department_id: 1, department_name: 'Engineering', is_active: true }],
+          positions: [
+            { position_id: 10, name: 'Technician', department_id: 1, department_name: 'Engineering', is_active: true },
+          ],
           plants: [{ plant_id: 100, name: 'Plant Bekasi', is_active: true }],
         };
       }
@@ -59,10 +61,7 @@ describe('OrgUnitsModal position, department, and error paths', () => {
     fireEvent.change(editInput, { target: { value: 'Senior Technician' } });
     fireEvent.click(screen.getByTitle('Simpan'));
     await waitFor(() =>
-      expect(mockApi).toHaveBeenCalledWith(
-        '/org-units/positions/10',
-        expect.objectContaining({ method: 'PATCH' })
-      )
+      expect(mockApi).toHaveBeenCalledWith('/org-units/positions/10', expect.objectContaining({ method: 'PATCH' }))
     );
 
     // Toggle status

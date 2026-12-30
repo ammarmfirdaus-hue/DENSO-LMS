@@ -56,7 +56,7 @@ test('DX_LMS_M_Table_Scroll_Hint adds edge shadow and edge cases', async () => {
   wrap.getBoundingClientRect = () => ({ width: 320, height: 180, top: 80, right: 320 });
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Table_Scroll_Hint.js');
+  require('../../public/assets/js/utils/DX_LMS_M_Table_Scroll_Hint.js');
 
   await new Promise((r) => origSetTimeout(r, 420));
   while (timers.length) timers.shift()();
@@ -88,7 +88,7 @@ test('DX_LMS_M_Lazy_Images observes and loads queued and session-cached', async 
   win.sessionStorage.setItem('dls_student_img_loaded_v1', JSON.stringify(['https://example.com/cached.webp']));
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Lazy_Images.js');
+  require('../../public/assets/js/utils/DX_LMS_M_Lazy_Images.js');
 
   const img1 = win.document.getElementById('img1');
   const img2 = win.document.getElementById('img2');
@@ -139,7 +139,7 @@ test('DX_LMS_M_Edit_Profile_Modal switches tabs and edge cases', async () => {
   globalThis.FormData = win.FormData;
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Edit_Profile_Modal.js');
+  require('../../public/assets/js/components/DX_LMS_M_Edit_Profile_Modal.js');
 
   win.dlsOpenEditProfileModal('work');
   assert.equal(win.document.getElementById('dlsEditProfileModal').getAttribute('data-open'), 'true');
@@ -248,7 +248,7 @@ test('DX_LMS_M_Table_Scroll_Hint and edge cases', async () => {
   win.setTimeout = globalThis.setTimeout;
   win.clearTimeout = globalThis.clearTimeout;
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Table_Scroll_Hint.js');
+  require('../../public/assets/js/utils/DX_LMS_M_Table_Scroll_Hint.js');
   wrap1.dispatchEvent(new win.Event('scroll'));
   win.dispatchEvent(new win.Event('resize'));
   jest.advanceTimersByTime(2200);
@@ -258,7 +258,7 @@ test('DX_LMS_M_Table_Scroll_Hint and edge cases', async () => {
   assert.ok(tbl2);
 
   // Support chat helpers: desktop + mobile box positioning & pointer drag lifecycle
-  require('../../public/assets/js/DX_LMS_M_Support_Chat_Helpers.js');
+  require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Helpers.js');
   const H = win.DlsSupportChatHelpers;
   Object.defineProperty(win, 'innerWidth', { value: 1280, configurable: true });
   Object.defineProperty(win, 'innerHeight', { value: 800, configurable: true });
@@ -295,7 +295,7 @@ test('DX_LMS_M_Table_Scroll_Hint and edge cases', async () => {
   win.fetch = async () => { throw new Error('cors'); };
   win.open = jest.fn();
   globalThis.fetch = win.fetch;
-  require('../../public/assets/js/DX_LMS_M_Image_Preview.js');
+  require('../../public/assets/js/components/DX_LMS_M_Image_Preview.js');
   win.document.getElementById('imgA').click();
   win.dispatchEvent(new win.KeyboardEvent('keydown', { key: '-', bubbles: true }));
   win.dispatchEvent(new win.KeyboardEvent('keydown', { key: '0', bubbles: true }));
@@ -329,7 +329,7 @@ test('DX_LMS_M_Student_User_Guide handles route variations, fallback DOM', async
     win.document.getElementById('tour-student-guide-btn').getBoundingClientRect = () => ({ width: 40, height: 40, left: 10, top: 10, right: 50, bottom: 50 });
     win.driver = { js: { driver: () => ({ drive: () => {}, destroy: () => {} }) } };
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
+    require('../../public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
     win.document.getElementById('tour-student-guide-btn').click();
     win.document.getElementById('dls-guide-close')?.click();
     visited += 1;

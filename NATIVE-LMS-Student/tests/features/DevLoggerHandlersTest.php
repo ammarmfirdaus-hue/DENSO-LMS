@@ -11,7 +11,7 @@ final class DevLoggerHandlersTest extends TestCase
     // Verifies dlsPhpLog and dlsInstallDevErrorHandlers exist and dlsPhpLog scrubs secrets and CRLF safely.
     public function testDevLoggerFunctionsAndRedactionExecuteSafely(): void
     {
-        require_once APP_ROOT . '/includes/DevLogger.php';
+        require_once APP_ROOT . '/includes/utils/DevLogger.php';
 
         $this->assertTrue(function_exists('dlsPhpLog'));
         $this->assertTrue(function_exists('dlsInstallDevErrorHandlers'));

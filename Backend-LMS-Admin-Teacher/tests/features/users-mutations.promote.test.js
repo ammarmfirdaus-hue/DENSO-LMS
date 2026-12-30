@@ -6,7 +6,15 @@ const express = require('express');
 let mockEmployeeRows = [];
 let mockPendingRows = [];
 let mockAdminCount = 2;
-let mockStudentPromoTarget = { fullname: 'Siswa Satu', email: 's1@denso.test', password_hash: 'hash', department: 'IT', position_name: 'Staff', phone_number: '081', avatar_path: null };
+let mockStudentPromoTarget = {
+  fullname: 'Siswa Satu',
+  email: 's1@denso.test',
+  password_hash: 'hash',
+  department: 'IT',
+  position_name: 'Staff',
+  phone_number: '081',
+  avatar_path: null,
+};
 let mockPromoteShadowOk = true;
 let mockStudentState = { npk: 'STU01' };
 
@@ -14,9 +22,11 @@ function mockMakeSqlReq() {
   const req = {
     input: () => req,
     query: jest.fn(async (q) => {
-      if (q.includes('SELECT role,status,password_hash FROM dbo.employee_accounts')) return { recordset: mockEmployeeRows };
+      if (q.includes('SELECT role,status,password_hash FROM dbo.employee_accounts'))
+        return { recordset: mockEmployeeRows };
       if (q.includes('FROM dbo.material_submissions WHERE reviewer_npk=@npk')) return { recordset: mockPendingRows };
-      if (q.includes('SELECT COUNT(*) AS total FROM dbo.employee_accounts')) return { recordset: [{ total: mockAdminCount }] };
+      if (q.includes('SELECT COUNT(*) AS total FROM dbo.employee_accounts'))
+        return { recordset: [{ total: mockAdminCount }] };
       if (q.includes('DELETE FROM dbo.employee_accounts')) return { recordset: [] };
       return { recordset: [{ employee_npk: 'STU01', role: 'teacher' }] };
     }),
@@ -31,7 +41,9 @@ class MockTransaction {
 }
 
 class MockTxRequest {
-  input() { return this; }
+  input() {
+    return this;
+  }
   async query() {
     return { recordset: [{ employee_npk: 'STU01', fullname: 'Siswa Satu', role: 'teacher', status: 'active' }] };
   }
@@ -61,7 +73,7 @@ jest.mock('../../src/middleware/forum-upload', () => ({
   courseCoverUpload: { single: () => (_req, _res, next) => next() },
 }));
 
-jest.mock('../../src/services/account-mail', () => ({
+jest.mock('../../src/services/mail/account-mail', () => ({
   sendCredentialsEmail: jest.fn(async () => ({ sent: true })),
 }));
 
@@ -73,7 +85,7 @@ jest.mock('../../src/services/student-auth', () => ({
   markStudentPasswordChanged: jest.fn(async () => {}),
 }));
 
-jest.mock('../../src/services/avatar', () => ({
+jest.mock('../../src/services/media/avatar', () => ({
   saveAccountAvatar: jest.fn(async () => '/uploads/avatars/a.webp'),
   deleteAccountAvatar: jest.fn(async () => {}),
 }));
@@ -113,7 +125,10 @@ describe('users/mutations student promotion, reviewer guards, and edge cases', (
   beforeAll(async () => {
     const app = express();
     app.use(express.json());
-    app.use((req, _res, next) => { req.user = mockReqUser; next(); });
+    app.use((req, _res, next) => {
+      req.user = mockReqUser;
+      next();
+    });
     const router = express.Router();
     registerUserMutationRoutes(router);
     app.use('/api/v1/users', router);
@@ -134,22 +149,54 @@ describe('users/mutations student promotion, reviewer guards, and edge cases', (
     mockAdminCount = 2;
     mockPromoteShadowOk = true;
     mockStudentState = { npk: 'STU01' };
-    mockStudentPromoTarget = { fullname: 'Siswa Satu', email: 's1@denso.test', password_hash: 'hash', department: 'IT', position_name: 'Staff', phone_number: '081', avatar_path: null };
+    mockStudentPromoTarget = {
+      fullname: 'Siswa Satu',
+      email: 's1@denso.test',
+      password_hash: 'hash',
+      department: 'IT',
+      position_name: 'Staff',
+      phone_number: '081',
+      avatar_path: null,
+    };
   });
 
   // Missing students 404; sendEmail without password 400s; shadow conflicts 409; successful promotion returns promotedFrom.
   test('promotes student account to teacher and handles conflict / missing', async () => {
     // Missing student -> 404
     mockStudentPromoTarget = null;
-    expect((await fetch(`${baseUrl}/STU01`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'teacher' }) })).status).toBe(404);
+    expect(
+      (
+        await fetch(`${baseUrl}/STU01`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'teacher' }),
+        })
+      ).status
+    ).toBe(404);
 
     // sendEmail without password -> 400
     mockStudentPromoTarget = { fullname: 'Siswa Satu', email: 's1@denso.test', password_hash: 'hash' };
-    expect((await fetch(`${baseUrl}/STU01`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'teacher', sendEmail: true }) })).status).toBe(400);
+    expect(
+      (
+        await fetch(`${baseUrl}/STU01`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'teacher', sendEmail: true }),
+        })
+      ).status
+    ).toBe(400);
 
     // Shadow promotion conflict -> 409
     mockPromoteShadowOk = false;
-    expect((await fetch(`${baseUrl}/STU01`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'teacher' }) })).status).toBe(409);
+    expect(
+      (
+        await fetch(`${baseUrl}/STU01`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'teacher' }),
+        })
+      ).status
+    ).toBe(409);
 
     // Success -> 200 promotedFrom student
     mockPromoteShadowOk = true;
@@ -179,6 +226,14 @@ describe('users/mutations student promotion, reviewer guards, and edge cases', (
     mockReqUser = { sub: 'ADM01', role: 'admin' };
     mockEmployeeRows = [{ role: 'reviewer', status: 'active', password_hash: 'h' }];
     mockPendingRows = [{ has_pending: 1 }];
-    expect((await fetch(`${baseUrl}/REV01`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'teacher' }) })).status).toBe(409);
+    expect(
+      (
+        await fetch(`${baseUrl}/REV01`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'teacher' }),
+        })
+      ).status
+    ).toBe(409);
   });
 });

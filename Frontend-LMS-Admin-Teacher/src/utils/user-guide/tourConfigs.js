@@ -133,8 +133,7 @@ Tanya Jawab yang Sering Diajukan (FAQ);;#faq;;5. Tanya Jawab Cepat (FAQ);;Kumpul
 `;
 
 const STATIC_CONFIGS = Object.fromEntries(
-  STATIC_CONFIG_ENTRIES
-    .trim()
+  STATIC_CONFIG_ENTRIES.trim()
     .split(/^=== /m)
     .filter(Boolean)
     .map((block) => {
@@ -153,8 +152,10 @@ export function buildPageConfig(currentPath, role) {
       : 'Pantau empat metrik utama portal: Total Kursus Aktif, Pengajuan Materi Baru, Antrean Reviewer, dan Total Pengguna Terdaftar.';
     return {
       pageName: 'Dashboard Operasional',
-      roleSummary: 'Ringkasan halaman ini menghubungkan statistik utama, aktivitas terbaru, status materi, dan pintasan menuju pekerjaan yang sering dilakukan.',
-      steps: decodeSteps(`Header & Rentang Waktu;;main header, main > div > div:first-child;;1. Ringkasan Operasional & Filter Waktu;;Pantau tanggal hari ini dan gunakan tombol filter rentang waktu (7 Hari / 14 Hari / 30 Hari) untuk menyesuaikan cakupan seluruh grafik analitik di halaman ini.;;bottom;;start
+      roleSummary:
+        'Ringkasan halaman ini menghubungkan statistik utama, aktivitas terbaru, status materi, dan pintasan menuju pekerjaan yang sering dilakukan.',
+      steps:
+        decodeSteps(`Header & Rentang Waktu;;main header, main > div > div:first-child;;1. Ringkasan Operasional & Filter Waktu;;Pantau tanggal hari ini dan gunakan tombol filter rentang waktu (7 Hari / 14 Hari / 30 Hari) untuk menyesuaikan cakupan seluruh grafik analitik di halaman ini.;;bottom;;start
 4 Kartu KPI Utama;;#tour-overview;;2. Empat Indikator Kinerja Utama (KPI);;${kpiDesc};;bottom;;start
 Grafik Tren Aktivitas;;#tour-charts;;3. Grafik Tren Aktivitas & Keterlibatan;;Grafik interaktif yang mencatat frekuensi login pengguna, aktivitas penyelesaian sesi, dan progres materi harian dalam kurun waktu yang dipilih.;;top;;center
 Alur Persetujuan Materi;;main section:nth-of-type(2) > div:last-child, main section:has(canvas):first-of-type;;4. Distribusi Status Alur Persetujuan Materi;;Memvisualisasikan materi pada tahap Menunggu Tindakan Admin, Sedang Ditinjau Reviewer, Perlu Revisi Trainer, dan Materi Final Terbit.;;top;;start
@@ -169,8 +170,10 @@ Panel Langkah Cepat;;#quick-actions;;9. Akses Cepat Fitur Utama;;Pintasan satu k
   if (currentPath.startsWith('/courses/view/') || currentPath.startsWith('/courses/')) {
     return {
       pageName: 'Detail Kursus & Manajemen Sesi',
-      roleSummary: 'Halaman detail menyatukan informasi course, pengajar, sesi, materi, evaluasi, dan status kesiapan pembelajaran.',
-      steps: decodeSteps(`Banner & Sampul Kursus;;main section:first-of-type;;1. Informasi Kurikulum & Foto Sampul;;Menampilkan kode unik kursus, kategori pelatihan, nama trainer pengampu, dan foto sampul resmi. Klik tombol "Edit Kursus" atau "Unggah Sampul" untuk memperbarui data.;;bottom;;start
+      roleSummary:
+        'Halaman detail menyatukan informasi course, pengajar, sesi, materi, evaluasi, dan status kesiapan pembelajaran.',
+      steps:
+        decodeSteps(`Banner & Sampul Kursus;;main section:first-of-type;;1. Informasi Kurikulum & Foto Sampul;;Menampilkan kode unik kursus, kategori pelatihan, nama trainer pengampu, dan foto sampul resmi. Klik tombol "Edit Kursus" atau "Unggah Sampul" untuk memperbarui data.;;bottom;;start
 Manajemen Sesi Pertemuan;;#course-sessions;;2. Daftar Sesi & Urutan Pertemuan;;Kelola sesi pertemuan (Sesi 1, Sesi 2, dst.). Anda dapat menambahkan sesi baru, menyusun urutan materi, dan mengubah judul fokus sesi.;;top;;start
 Accordion Materi Pembelajaran;;#course-sessions article, #course-sessions div:has(h3);;3. Konten Materi per Sesi;;Buka accordion setiap sesi untuk melihat materi yang terhubung (Video MP4, Dokumen PDF, Teks Pelatihan, atau Link Interaktif). Klik judul materi untuk melihat pratinjaunya.;;top;;start`),
     };
@@ -182,8 +185,10 @@ Accordion Materi Pembelajaran;;#course-sessions article, #course-sessions div:ha
       : 'Admin dapat memantau antrean persetujuan materi yang diajukan oleh trainer seluruh divisi.';
     return {
       pageName: 'Kelola Materi & Alur Persetujuan',
-      roleSummary: 'Ikuti perjalanan materi dari pengajuan, pemeriksaan, revisi, sampai materi final tersedia untuk peserta.',
-      steps: decodeSteps(`Header & Ajukan Materi Baru;;main header;;1. Header Operasional & Pengajuan Materi;;${headerDesc};;bottom;;start
+      roleSummary:
+        'Ikuti perjalanan materi dari pengajuan, pemeriksaan, revisi, sampai materi final tersedia untuk peserta.',
+      steps:
+        decodeSteps(`Header & Ajukan Materi Baru;;main header;;1. Header Operasional & Pengajuan Materi;;${headerDesc};;bottom;;start
 5 Kartu Alur Status Materi;;main section:first-of-type;;2. Ringkasan Siklus Verifikasi 5 Tahap;;Pantau materi pada setiap tahap: Menunggu Admin, Sedang Direview, Perlu Revisi, Materi Final Terbit, dan Total Seluruh Pengajuan.;;bottom;;start
 Tab Filter Status & Pencarian;;#materials-submissions;;3. Tab Filter Alur & Pencarian Cepat;;Gunakan tab status untuk menyaring antrean berdasarkan statusnya, atau gunakan kolom pencarian untuk melacak judul materi atau nama trainer.;;bottom;;start
 Kartu Pengajuan Materi (Klik untuk Pratinjau);;#materials-submissions article;;4. Kartu Materi Interaktif & Media Cover;;Klik di mana saja pada kartu materi untuk membuka modal pratinjau lengkap (pemutar video, pembaca PDF, atau teks materi). Anda juga dapat membaca catatan evaluasi reviewer di sini.;;top;;start

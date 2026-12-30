@@ -51,9 +51,7 @@ function isExcludedElement(el) {
   if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return true;
   if (el.readOnly || el.disabled) return true;
   if (
-    el.closest(
-      '[data-no-persist="true"], [role="search"], .tox-tinymce, .tox-dialog, [data-dls-image-preview-modal]'
-    )
+    el.closest('[data-no-persist="true"], [role="search"], .tox-tinymce, .tox-dialog, [data-dls-image-preview-modal]')
   ) {
     return true;
   }
@@ -94,7 +92,10 @@ function getScopeKey(el, location) {
   const dialog = el.closest('[role="dialog"]');
   if (dialog) {
     const heading = dialog.querySelector('h1, h2, h3, [id*="headline"], [id*="title"]');
-    const titleText = String(heading?.textContent || 'modal').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const titleText = String(heading?.textContent || 'modal')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40);
     return `${routeKey}|modal:${titleText}`;
   }
   return routeKey;
@@ -262,7 +263,7 @@ export default function GlobalFormPersistence() {
         v: String(el.value ?? ''),
         c: isCheck ? Boolean(el.checked) : false,
         isCheck,
-        at: Date.now()
+        at: Date.now(),
       });
     };
 

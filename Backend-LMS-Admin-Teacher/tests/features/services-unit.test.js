@@ -2,12 +2,7 @@ require('../helpers/security-test-helpers');
 const assert = require('node:assert/strict');
 const { test } = require('@jest/globals');
 const { normalizeApiBase } = require('../../src/services/system-settings');
-const {
-  canSendToRoles,
-  canSendToMembers,
-  audienceLabel,
-  emailBatches
-} = require('../../src/services/notification-rules');
+const { canSendToRoles, canSendToMembers, audienceLabel, emailBatches } = require('../../src/utils/notification-rules');
 
 // Verifies normalizeApiBase trims trailing slashes and appends /api/v1 once.
 test('normalizeApiBase trims trailing slashes and appends /api/v1 once', () => {
@@ -39,7 +34,10 @@ test('notification audience rules isolate teacher scope and deduplicate', () => 
     { email: 'alice@example.com' },
     { email: 'not-an-email' },
     { email: 'bob@example.co.id' },
-    { email: '' }
+    { email: '' },
   ]);
-  assert.deepEqual(out.map(x => x.email), ['alice@example.com', 'bob@example.co.id']);
+  assert.deepEqual(
+    out.map((x) => x.email),
+    ['alice@example.com', 'bob@example.co.id']
+  );
 });

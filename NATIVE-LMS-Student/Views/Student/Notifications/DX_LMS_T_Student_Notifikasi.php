@@ -138,7 +138,7 @@ function dlsRenderViewDxLmsTStudentNotifikasi(array $dlsVars = []): void
     $pageTitle = $sectionTitle . ' - DENSO Learning';
     $notifCount = (int) ($stats['unread_notifs'] ?? 0);
     $notifViewJs = 'assets/js/notifications/DX_LMS_M_Notifications_View.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/notifications/DX_LMS_M_Notifications_View.js');
-    $notifClientJs = 'assets/js/DX_LMS_M_Notifications_Client.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Notifications_Client.js');
+    $notifClientJs = 'assets/js/notifications/DX_LMS_M_Notifications_Client.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/notifications/DX_LMS_M_Notifications_Client.js');
     ?>
 <!doctype html>
 <html lang="id">

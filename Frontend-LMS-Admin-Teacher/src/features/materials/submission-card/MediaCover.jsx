@@ -60,17 +60,32 @@ export function externalPreview(value = '') {
     if (YOUTUBE_HOSTS.has(host)) {
       const id = extractYoutubeId(host, url);
       if (id && /^[A-Za-z0-9_-]{6,20}$/.test(id)) {
-        return { platform: 'YouTube', Icon: PlayCircle, image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, url: value };
+        return {
+          platform: 'YouTube',
+          Icon: PlayCircle,
+          image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          url: value,
+        };
       }
     }
     if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
       const id = /\/video\/(\d+)/.exec(url.pathname)?.[1];
-      return { platform: 'TikTok', Icon: Music, embed: id ? `https://www.tiktok.com/player/v1/${id}?description=0&music_info=0` : null, url: value };
+      return {
+        platform: 'TikTok',
+        Icon: Music,
+        embed: id ? `https://www.tiktok.com/player/v1/${id}?description=0&music_info=0` : null,
+        url: value,
+      };
     }
     if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
       const match = /^\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)/.exec(url.pathname);
       const pathType = match?.[1] === 'reels' ? 'reel' : match?.[1];
-      return { platform: 'Instagram', Icon: Camera, embed: match ? `https://www.instagram.com/${pathType}/${match[2]}/embed/` : null, url: value };
+      return {
+        platform: 'Instagram',
+        Icon: Camera,
+        embed: match ? `https://www.instagram.com/${pathType}/${match[2]}/embed/` : null,
+        url: value,
+      };
     }
     return { platform: host, Icon: Link2, url: value };
   } catch {
@@ -85,7 +100,14 @@ export default function MediaCover({ item, onPreview }) {
 
   if (item.material_type === 'video' && item.file_path) {
     return (
-      <button type="button" data-dls-action-ignore="true" data-no-preview="true" onClick={onPreview} className={`group block bg-slate-900 text-left ${wrapClass}`} aria-label={`Pratinjau video ${item.title}`}>
+      <button
+        type="button"
+        data-dls-action-ignore="true"
+        data-no-preview="true"
+        onClick={onPreview}
+        className={`group block bg-slate-900 text-left ${wrapClass}`}
+        aria-label={`Pratinjau video ${item.title}`}
+      >
         <span className="absolute inset-0 grid place-items-center text-white">
           <span className="grid size-12 place-items-center rounded-full bg-black/55 transition group-hover:scale-105 sm:size-14">
             <Play className="ml-0.5 size-6 fill-current" />
@@ -101,14 +123,31 @@ export default function MediaCover({ item, onPreview }) {
 
   if (preview?.image) {
     return (
-      <button type="button" data-dls-action-ignore="true" data-no-preview="true" onClick={onPreview} className={`group block bg-slate-900 text-left ${wrapClass}`} aria-label={`Buka pratinjau ${preview.platform}: ${item.title}`}>
-        <ProgressiveImage src={preview.image} alt={`Thumbnail ${item.title}`} className="size-full object-cover transition duration-200 group-hover:scale-[1.02]" skeletonClassName="bg-slate-800" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+      <button
+        type="button"
+        data-dls-action-ignore="true"
+        data-no-preview="true"
+        onClick={onPreview}
+        className={`group block bg-slate-900 text-left ${wrapClass}`}
+        aria-label={`Buka pratinjau ${preview.platform}: ${item.title}`}
+      >
+        <ProgressiveImage
+          src={preview.image}
+          alt={`Thumbnail ${item.title}`}
+          className="size-full object-cover transition duration-200 group-hover:scale-[1.02]"
+          skeletonClassName="bg-slate-800"
+          onError={(event) => {
+            event.currentTarget.style.display = 'none';
+          }}
+        />
         <span className="absolute inset-0 grid place-items-center bg-black/20 text-white">
           <span className="grid size-10 place-items-center rounded-full bg-black/60 transition group-hover:scale-105 sm:size-12">
             <Play className="ml-0.5 size-5 fill-current" />
           </span>
         </span>
-        <span className="absolute bottom-2 left-2 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white">YouTube</span>
+        <span className="absolute bottom-2 left-2 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white">
+          YouTube
+        </span>
       </button>
     );
   }
@@ -116,7 +155,15 @@ export default function MediaCover({ item, onPreview }) {
   if (preview?.embed) {
     return (
       <div className={`bg-slate-950 ${wrapClass}`}>
-        <iframe title={`${preview.platform}: ${item.title}`} src={preview.embed} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; web-share" allowFullScreen className="size-full border-0" />
+        <iframe
+          title={`${preview.platform}: ${item.title}`}
+          src={preview.embed}
+          loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allow="encrypted-media; picture-in-picture; web-share"
+          allowFullScreen
+          className="size-full border-0"
+        />
       </div>
     );
   }
@@ -128,7 +175,13 @@ export default function MediaCover({ item, onPreview }) {
     'bg-surface-low text-on-surface-variant dark:bg-[#242424] dark:text-[#dedede]';
 
   return (
-    <button type="button" data-dls-action-ignore="true" onClick={onPreview} className={`group flex flex-col items-center justify-center gap-2 px-4 text-center ${color} ${wrapClass}`} aria-label={`Buka pratinjau ${item.title}`}>
+    <button
+      type="button"
+      data-dls-action-ignore="true"
+      onClick={onPreview}
+      className={`group flex flex-col items-center justify-center gap-2 px-4 text-center ${color} ${wrapClass}`}
+      aria-label={`Buka pratinjau ${item.title}`}
+    >
       <span className="grid size-11 place-items-center rounded-full border border-current/20 bg-white/20 dark:bg-black/20">
         <CoverIcon className="size-5" />
       </span>
@@ -148,4 +201,3 @@ MediaCover.propTypes = {
   }).isRequired,
   onPreview: PropTypes.func.isRequired,
 };
-

@@ -11,4 +11,3 @@ registerNotificationCrudRoutes(router);
 registerNotificationSendRoutes(router);
 
 module.exports = router;
-

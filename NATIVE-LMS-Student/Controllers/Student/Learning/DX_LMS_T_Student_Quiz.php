@@ -48,7 +48,7 @@ class DxLmsTStudentQuiz extends DxLmsMController
             http_response_code(403);
             exit('Permintaan tidak valid. Muat ulang halaman lalu coba kembali.');
         }
-        require_once APP_ROOT . '/includes/StudentApi.php';
+        require_once APP_ROOT . '/includes/services/StudentApi.php';
         $postAction = (string) ($_GET['action'] ?? ($_POST['action'] ?? ''));
         if ($postAction === 'record_violation') {
             $vToken = is_string($_POST['_quiz_session'] ?? null) ? $_POST['_quiz_session'] : '';

@@ -181,4 +181,3 @@ function dlsRenderComponentDxLmsMCourseCard(array $dlsVars = []): void
 </article>
     <?php
 }
-

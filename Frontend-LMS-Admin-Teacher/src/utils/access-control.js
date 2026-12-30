@@ -9,7 +9,7 @@ export function hasPermission(user, requiredPermissions) {
   if (!granted) {
     return user.role === 'admin';
   }
-  return list.some(perm => granted.includes(perm));
+  return list.some((perm) => granted.includes(perm));
 }
 
 // Checks whether the user is allowed into the React Staff Portal (falls back to admin/teacher roles).

@@ -3,11 +3,11 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import * as clientModule from '../../src/api/client';
-import { I18nProvider } from '../../src/utils/i18n';
+import { I18nProvider } from '../../src/context/i18n';
 import LoginPage from '../../src/features/auth/DX_LMS_M_Auth_Login';
 import CertificateVerifyPage from '../../src/features/certificates/CertificateVerifyPage';
 import SecurityControlsCard from '../../src/components/profile-modal/SecurityControlsCard';
-import * as sentryModule from '../../src/utils/sentry';
+import * as sentryModule from '../../src/services/sentry';
 import showAlert from '../../src/utils/alert';
 
 jest.mock('../../src/utils/alert', () => ({
@@ -17,8 +17,8 @@ jest.mock('../../src/utils/alert', () => ({
     error: jest.fn(),
     warning: jest.fn(),
     info: jest.fn(),
-    confirm: jest.fn(async () => true)
-  }
+    confirm: jest.fn(async () => true),
+  },
 }));
 
 const originalFetch = global.fetch;
@@ -44,7 +44,7 @@ describe('Frontend Enterprise Security, Verify & Video Features', () => {
           ok: true,
           status: 200,
           headers: { get: () => 'application/json' },
-          json: async () => ({ refreshed: true, token: 'new-short-token' })
+          json: async () => ({ refreshed: true, token: 'new-short-token' }),
         };
       }
       callIdx += 1;
@@ -53,14 +53,14 @@ describe('Frontend Enterprise Security, Verify & Video Features', () => {
           ok: false,
           status: 401,
           headers: { get: () => 'application/json' },
-          json: async () => ({ error: { message: 'Expired' } })
+          json: async () => ({ error: { message: 'Expired' } }),
         };
       }
       return {
         ok: true,
         status: 200,
         headers: { get: () => 'application/json' },
-        json: async () => ({ user: { sub: 'ADM01', role: 'admin' } })
+        json: async () => ({ user: { sub: 'ADM01', role: 'admin' } }),
       };
     });
 
@@ -74,7 +74,7 @@ describe('Frontend Enterprise Security, Verify & Video Features', () => {
       requiresTwoFactor: true,
       pendingToken: 'pending.jwt',
       maskedEmail: 'ad***@denso.co.id',
-      cooldownSeconds: 60
+      cooldownSeconds: 60,
     }));
     const onMfaVerified = jest.fn();
 
@@ -82,7 +82,7 @@ describe('Frontend Enterprise Security, Verify & Video Features', () => {
       ok: true,
       status: 200,
       headers: { get: () => 'application/json' },
-      json: async () => ({ token: 'tok', user: { sub: 'ADM01', role: 'admin' } })
+      json: async () => ({ token: 'tok', user: { sub: 'ADM01', role: 'admin' } }),
     }));
 
     render(
@@ -126,9 +126,9 @@ describe('Frontend Enterprise Security, Verify & Video Features', () => {
           course_title: 'Keselamatan Kerja Lanjut',
           course_code: 'DX-K3L',
           issued_at: '2026-01-10T00:00:00.000Z',
-          expires_at: null
-        }
-      })
+          expires_at: null,
+        },
+      }),
     }));
 
     render(
@@ -160,15 +160,35 @@ describe('Frontend Enterprise Security, Verify & Video Features', () => {
   it('SecurityControlsCard enables Email OTP 2FA and triggers logout-all', async () => {
     global.fetch = jest.fn(async (url) => {
       if (String(url).includes('/auth/2fa/status')) {
-        return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ enabled: false, method: 'none', maskedEmail: 'ad**@denso.co.id' }) };
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ enabled: false, method: 'none', maskedEmail: 'ad**@denso.co.id' }),
+        };
       }
       if (String(url).includes('/auth/2fa/enable-request')) {
-        return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ message: 'OTP dikirim' }) };
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ message: 'OTP dikirim' }),
+        };
       }
       if (String(url).includes('/auth/2fa/enable-confirm')) {
-        return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ message: '2FA aktif' }) };
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ message: '2FA aktif' }),
+        };
       }
-      return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ message: 'Semua sesi dicabut' }) };
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ message: 'Semua sesi dicabut' }),
+      };
     });
 
     render(<SecurityControlsCard currentPassword="Secret123" />);

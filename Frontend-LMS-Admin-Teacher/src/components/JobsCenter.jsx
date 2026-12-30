@@ -14,12 +14,16 @@ import {
   normalizeJobProgress,
   positionStorageKey,
   statusLabels,
-} from './jobs-center/utils';
+} from './jobs-center/utils/jobsCenterUtils';
 
 const DISMISSED_JOB_ID_KEY = 'dls_jobs_dismissed_job_id';
 
 function readDismissedJobId() {
-  try { return Number(localStorage.getItem(DISMISSED_JOB_ID_KEY) || 0) || 0; } catch { return 0; }
+  try {
+    return Number(localStorage.getItem(DISMISSED_JOB_ID_KEY) || 0) || 0;
+  } catch {
+    return 0;
+  }
 }
 
 function writeDismissedJobId(id) {
@@ -38,7 +42,11 @@ export default function JobsCenter() {
   const [events, setEvents] = useState([]);
   const [expanded, setExpanded] = useState(true);
   const [hidden, setHidden] = useState(() => {
-    try { return localStorage.getItem('dls_jobs_center_hidden') === 'true'; } catch { return false; }
+    try {
+      return localStorage.getItem('dls_jobs_center_hidden') === 'true';
+    } catch {
+      return false;
+    }
   });
   const [dismissedIdle, setDismissedIdle] = useState(false);
   const [idleSecondsLeft, setIdleSecondsLeft] = useState(null);
@@ -79,10 +87,14 @@ export default function JobsCenter() {
     setHidden(true);
     setJobId(null);
     setJob(null);
-    try { localStorage.removeItem('dls_active_job_id'); } catch {}
+    try {
+      localStorage.removeItem('dls_active_job_id');
+    } catch {}
   }, []);
 
-  useEffect(() => { jobIdRef.current = jobId; }, [jobId]);
+  useEffect(() => {
+    jobIdRef.current = jobId;
+  }, [jobId]);
 
   const currentJob = useMemo(() => {
     if (Number(job?.job_id) === Number(jobId)) return job;
@@ -90,7 +102,8 @@ export default function JobsCenter() {
   }, [jobs, jobId, job]);
 
   const hasActiveJobs = useMemo(
-    () => Boolean((currentJob && activeStatuses.has(currentJob.status)) || jobs.some((j) => activeStatuses.has(j.status))),
+    () =>
+      Boolean((currentJob && activeStatuses.has(currentJob.status)) || jobs.some((j) => activeStatuses.has(j.status))),
     [currentJob, jobs]
   );
 
@@ -117,7 +130,9 @@ export default function JobsCenter() {
   }, [currentJob, hasActiveJobs, jobs, dismissQueuePanel]);
 
   const resolveCandidateJob = (nextJobs, preferredJobId) => {
-    const currentActive = nextJobs.find((item) => Number(item.job_id) === Number(jobIdRef.current) && activeStatuses.has(item.status));
+    const currentActive = nextJobs.find(
+      (item) => Number(item.job_id) === Number(jobIdRef.current) && activeStatuses.has(item.status)
+    );
     const activeJob = nextJobs.find((item) => activeStatuses.has(item.status));
     const savedId = Number(preferredJobId || jobIdRef.current || localStorage.getItem('dls_active_job_id'));
     const candidate =
@@ -131,66 +146,77 @@ export default function JobsCenter() {
 
   const shouldIgnoreStaleCandidate = (candidate, targetPreferred) => {
     const pendingJobId = Math.max(targetPreferred, Number(jobIdRef.current) || 0);
-    return pendingJobId > 0
-      && Number(candidate.job_id) < pendingJobId
-      && !activeStatuses.has(candidate.status)
-      && lastAutoShownJobIdRef.current === pendingJobId;
+    return (
+      pendingJobId > 0 &&
+      Number(candidate.job_id) < pendingJobId &&
+      !activeStatuses.has(candidate.status) &&
+      lastAutoShownJobIdRef.current === pendingJobId
+    );
   };
 
-  const applyIdleCountdown = useCallback((candidate, nextId) => {
-    if (activeStatuses.has(candidate.status)) {
-      setIdleSecondsLeft(null);
-      return;
-    }
-    notifyJobSettled(nextId);
-    const settledAtMs = getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
-    const remaining = Math.max(0, IDLE_AUTO_DISMISS_MS - Math.max(0, Date.now() - settledAtMs));
-    setIdleSecondsLeft(Math.ceil(remaining / 1000));
-  }, [notifyJobSettled]);
-
-  const refreshJobs = useCallback(async (preferredJobId = null) => {
-    try {
-      const nextJobs = (await api('/jobs')).jobs || [];
-      setJobs(nextJobs);
-      nextJobs.forEach((j) => {
-        if (!activeStatuses.has(j.status) && Number(j.job_id) === Number(jobIdRef.current)) notifyJobSettled(j.job_id);
-      });
-      const targetPreferred = Number(preferredJobId || 0);
-      const { candidate, activeJob } = resolveCandidateJob(nextJobs, preferredJobId);
-      if (!candidate) {
-        if (targetPreferred > 0) return;
-        setJobId(null);
-        setJob(null);
-        try { localStorage.removeItem('dls_active_job_id'); } catch {}
+  const applyIdleCountdown = useCallback(
+    (candidate, nextId) => {
+      if (activeStatuses.has(candidate.status)) {
+        setIdleSecondsLeft(null);
         return;
       }
+      notifyJobSettled(nextId);
+      const settledAtMs = getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
+      const remaining = Math.max(0, IDLE_AUTO_DISMISS_MS - Math.max(0, Date.now() - settledAtMs));
+      setIdleSecondsLeft(Math.ceil(remaining / 1000));
+    },
+    [notifyJobSettled]
+  );
 
-      if (shouldIgnoreStaleCandidate(candidate, targetPreferred)) return;
-
-      const nextId = Number(candidate.job_id);
-      const candidateActive = activeStatuses.has(candidate.status) || Boolean(activeJob);
-      if (!candidateActive) {
-        const staleMs = Date.now() - getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
-        if (nextId <= dismissedJobIdRef.current || (!preferredJobId && staleMs >= IDLE_AUTO_DISMISS_MS)) {
-          dismissQueuePanel(nextId);
+  const refreshJobs = useCallback(
+    async (preferredJobId = null) => {
+      try {
+        const nextJobs = (await api('/jobs')).jobs || [];
+        setJobs(nextJobs);
+        nextJobs.forEach((j) => {
+          if (!activeStatuses.has(j.status) && Number(j.job_id) === Number(jobIdRef.current))
+            notifyJobSettled(j.job_id);
+        });
+        const targetPreferred = Number(preferredJobId || 0);
+        const { candidate, activeJob } = resolveCandidateJob(nextJobs, preferredJobId);
+        if (!candidate) {
+          if (targetPreferred > 0) return;
+          setJobId(null);
+          setJob(null);
+          try {
+            localStorage.removeItem('dls_active_job_id');
+          } catch {}
           return;
         }
-      } else {
-        setDismissedIdle(false);
-      }
 
-      setJobId(nextId);
-      setJob((previous) => mergeJobSnapshot(previous, candidate));
-      localStorage.setItem('dls_active_job_id', String(nextId));
-      applyIdleCountdown(candidate, nextId);
-      if (activeStatuses.has(candidate.status) && lastAutoShownJobIdRef.current !== nextId) {
-        lastAutoShownJobIdRef.current = nextId;
-        setDismissedIdle(false);
-        setHidden(false);
-        setExpanded(true);
-      }
-    } catch {}
-  }, [applyIdleCountdown, dismissQueuePanel, notifyJobSettled]);
+        if (shouldIgnoreStaleCandidate(candidate, targetPreferred)) return;
+
+        const nextId = Number(candidate.job_id);
+        const candidateActive = activeStatuses.has(candidate.status) || Boolean(activeJob);
+        if (!candidateActive) {
+          const staleMs = Date.now() - getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
+          if (nextId <= dismissedJobIdRef.current || (!preferredJobId && staleMs >= IDLE_AUTO_DISMISS_MS)) {
+            dismissQueuePanel(nextId);
+            return;
+          }
+        } else {
+          setDismissedIdle(false);
+        }
+
+        setJobId(nextId);
+        setJob((previous) => mergeJobSnapshot(previous, candidate));
+        localStorage.setItem('dls_active_job_id', String(nextId));
+        applyIdleCountdown(candidate, nextId);
+        if (activeStatuses.has(candidate.status) && lastAutoShownJobIdRef.current !== nextId) {
+          lastAutoShownJobIdRef.current = nextId;
+          setDismissedIdle(false);
+          setHidden(false);
+          setExpanded(true);
+        }
+      } catch {}
+    },
+    [applyIdleCountdown, dismissQueuePanel, notifyJobSettled]
+  );
 
   useEffect(() => {
     void Promise.resolve().then(() => refreshJobs());
@@ -311,7 +337,10 @@ export default function JobsCenter() {
           if (!activeStatuses.has(value.status)) {
             stopPolling();
             notifyJobSettled(jobId);
-            const settledAtMs = getJobSettledAtMs({ ...value, job_id: jobId }, settledObservedAtRef.current[jobId] || null);
+            const settledAtMs = getJobSettledAtMs(
+              { ...value, job_id: jobId },
+              settledObservedAtRef.current[jobId] || null
+            );
             const remaining = Math.max(0, IDLE_AUTO_DISMISS_MS - Math.max(0, Date.now() - settledAtMs));
             setIdleSecondsLeft(Math.ceil(remaining / 1000));
             void refreshJobs();
@@ -333,7 +362,9 @@ export default function JobsCenter() {
       stream.addEventListener('settled', () => {
         if (isStaleRun()) return;
         stopPolling();
-        try { stream.close(); } catch {}
+        try {
+          stream.close();
+        } catch {}
         notifyJobSettled(jobId);
         void refreshJobs();
       });
@@ -352,7 +383,11 @@ export default function JobsCenter() {
     return () => {
       mounted = false;
       if (fallbackTimer) clearInterval(fallbackTimer);
-      if (stream) { try { stream.close(); } catch {} }
+      if (stream) {
+        try {
+          stream.close();
+        } catch {}
+      }
     };
   }, [jobId, refreshJobs, notifyJobSettled]);
 
@@ -375,7 +410,9 @@ export default function JobsCenter() {
   }, [currentText]);
 
   useEffect(() => {
-    try { localStorage.setItem('dls_jobs_center_hidden', String(hidden)); } catch {}
+    try {
+      localStorage.setItem('dls_jobs_center_hidden', String(hidden));
+    } catch {}
   }, [hidden]);
 
   useEffect(() => {
@@ -408,16 +445,21 @@ export default function JobsCenter() {
 
   async function control(action) {
     if (!currentJob) return;
-    setBusy(true); setControlError('');
+    setBusy(true);
+    setControlError('');
     try {
       await api(`/jobs/${currentJob.job_id}/${action}`, { method: 'POST' });
       await refreshJobs();
-    } catch (error) { setControlError(error.message); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setControlError(error.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleClearCompleted() {
-    setBusy(true); setControlError('');
+    setBusy(true);
+    setControlError('');
     try {
       await api('/jobs/completed', { method: 'DELETE' });
       const nextJobs = (await api('/jobs')).jobs || [];
@@ -429,15 +471,21 @@ export default function JobsCenter() {
         localStorage.setItem('dls_active_job_id', String(activeJob.job_id));
       } else {
         localStorage.removeItem('dls_active_job_id');
-        setJobId(null); setJob(null); setHidden(true);
+        setJobId(null);
+        setJob(null);
+        setHidden(true);
       }
-    } catch (error) { setControlError(error.message); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setControlError(error.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleDeleteJob(event, targetJobId) {
     event.stopPropagation();
-    setBusy(true); setControlError('');
+    setBusy(true);
+    setControlError('');
     try {
       await api(`/jobs/${targetJobId}`, { method: 'DELETE' });
       const nextJobs = (await api('/jobs')).jobs || [];
@@ -450,11 +498,16 @@ export default function JobsCenter() {
           localStorage.setItem('dls_active_job_id', String(nextTarget.job_id));
         } else {
           localStorage.removeItem('dls_active_job_id');
-          setJobId(null); setJob(null); setHidden(true);
+          setJobId(null);
+          setJob(null);
+          setHidden(true);
         }
       }
-    } catch (error) { setControlError(error.message); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setControlError(error.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const activeJobList = useMemo(() => jobs.filter((item) => activeStatuses.has(item.status)), [jobs]);
@@ -465,37 +518,54 @@ export default function JobsCenter() {
   if (!currentJob || (dismissedIdle && !hasActiveJobs)) return null;
   const { percent } = normalizeJobProgress(currentJob);
   const isActive = activeStatuses.has(currentJob.status);
-  const floatingPosition = position ? { left: `${position.left}px`, top: `${position.top}px`, right: 'auto', bottom: 'auto' } : undefined;
-  const headerThemeClass = {
-    running: 'border-[#B91C1C] bg-[#DC2626]',
-    queued: 'border-[#B91C1C] bg-[#DC2626]',
-    stopping: 'border-[#B91C1C] bg-[#B91C1C]',
-    stopped: 'border-[#B91C1C] bg-[#B91C1C]',
-    completed: 'border-[#B91C1C] bg-[#DC2626]',
-    completed_with_errors: 'border-[#B91C1C] bg-[#B91C1C]',
-    failed: 'border-[#991B1B] bg-[#991B1B]',
-  }[currentJob.status] || 'border-[#B91C1C] bg-[#DC2626]';
+  const floatingPosition = position
+    ? { left: `${position.left}px`, top: `${position.top}px`, right: 'auto', bottom: 'auto' }
+    : undefined;
+  const headerThemeClass =
+    {
+      running: 'border-[#B91C1C] bg-[#DC2626]',
+      queued: 'border-[#B91C1C] bg-[#DC2626]',
+      stopping: 'border-[#B91C1C] bg-[#B91C1C]',
+      stopped: 'border-[#B91C1C] bg-[#B91C1C]',
+      completed: 'border-[#B91C1C] bg-[#DC2626]',
+      completed_with_errors: 'border-[#B91C1C] bg-[#B91C1C]',
+      failed: 'border-[#991B1B] bg-[#991B1B]',
+    }[currentJob.status] || 'border-[#B91C1C] bg-[#DC2626]';
 
   function startDrag(event) {
     const element = hidden ? restoreRef.current : panelRef.current;
     if ((event.pointerType === 'mouse' && event.button !== 0) || !element) return;
     event.preventDefault();
     const rect = element.getBoundingClientRect();
-    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, left: rect.left, top: rect.top, element };
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: rect.left,
+      top: rect.top,
+      element,
+    };
     setPosition(clampPosition(rect.left, rect.top, element));
-    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {}
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {}
   }
 
   function moveDrag(event) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    setPosition(clampPosition(drag.left + event.clientX - drag.startX, drag.top + event.clientY - drag.startY, drag.element));
+    setPosition(
+      clampPosition(drag.left + event.clientX - drag.startX, drag.top + event.clientY - drag.startY, drag.element)
+    );
   }
 
   function endDrag(event) {
     if (dragRef.current?.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    try { if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } catch {}
+    try {
+      if (event.currentTarget.hasPointerCapture?.(event.pointerId))
+        event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {}
   }
 
   function nudgePosition(event) {
@@ -516,60 +586,153 @@ export default function JobsCenter() {
 
   if (hidden) {
     return (
-      <div ref={restoreRef} style={floatingPosition} className={`fixed bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] right-[max(0.75rem,env(safe-area-inset-right))] z-[60] inline-flex min-h-9 max-w-[calc(100vw-1.5rem)] items-center overflow-hidden rounded-full border text-xs font-semibold text-white shadow-lg sm:bottom-20 sm:right-6 ${headerThemeClass}`} aria-label="Antrean tersembunyi">
-        <button type="button" data-dls-action-ignore="true" onClick={() => setHidden(false)} className="inline-flex min-h-9 min-w-0 items-center gap-1.5 px-3 py-1.5 text-left text-white hover:bg-black/15" aria-label={`Tampilkan antrean ${currentJob.job_id}, progres ${percent}%`} title="Tampilkan progres antrean">
-          <span className="material-symbol text-base text-white" aria-hidden="true">{isActive ? 'pending_actions' : 'task_alt'}</span>
-          <span className="max-w-40 truncate">Antrean #{currentJob.job_id} · {percent}%</span>
+      <div
+        ref={restoreRef}
+        style={floatingPosition}
+        className={`fixed bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] right-[max(0.75rem,env(safe-area-inset-right))] z-[60] inline-flex min-h-9 max-w-[calc(100vw-1.5rem)] items-center overflow-hidden rounded-full border text-xs font-semibold text-white shadow-lg sm:bottom-20 sm:right-6 ${headerThemeClass}`}
+        aria-label="Antrean tersembunyi"
+      >
+        <button
+          type="button"
+          data-dls-action-ignore="true"
+          onClick={() => setHidden(false)}
+          className="inline-flex min-h-9 min-w-0 items-center gap-1.5 px-3 py-1.5 text-left text-white hover:bg-black/15"
+          aria-label={`Tampilkan antrean ${currentJob.job_id}, progres ${percent}%`}
+          title="Tampilkan progres antrean"
+        >
+          <span className="material-symbol text-base text-white" aria-hidden="true">
+            {isActive ? 'pending_actions' : 'task_alt'}
+          </span>
+          <span className="max-w-40 truncate">
+            Antrean #{currentJob.job_id} · {percent}%
+          </span>
         </button>
-        <button type="button" data-dls-action-ignore="true" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onKeyDown={nudgePosition} title="Seret untuk memindahkan; gunakan tombol panah untuk menggeser" aria-label="Pindahkan tombol antrean" className="inline-flex touch-none cursor-move self-stretch border-l border-white/40 px-2 text-white hover:bg-black/15 items-center">
-          <span className="material-symbol text-sm" aria-hidden="true">drag_indicator</span>
+        <button
+          type="button"
+          data-dls-action-ignore="true"
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onKeyDown={nudgePosition}
+          title="Seret untuk memindahkan; gunakan tombol panah untuk menggeser"
+          aria-label="Pindahkan tombol antrean"
+          className="inline-flex touch-none cursor-move self-stretch border-l border-white/40 px-2 text-white hover:bg-black/15 items-center"
+        >
+          <span className="material-symbol text-sm" aria-hidden="true">
+            drag_indicator
+          </span>
         </button>
       </div>
     );
   }
 
   return (
-    <aside ref={panelRef} style={floatingPosition} className="fixed bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] right-[max(0.75rem,env(safe-area-inset-right))] z-[60] w-[min(22rem,calc(100vw-1.5rem))] max-h-[min(28rem,calc(100dvh-7rem))] overflow-hidden rounded-xl border border-outline bg-white shadow-[0_12px_28px_rgba(0,0,0,0.16)] sm:bottom-20 sm:right-6 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] text-xs" aria-label="Progress antrean">
+    <aside
+      ref={panelRef}
+      style={floatingPosition}
+      className="fixed bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] right-[max(0.75rem,env(safe-area-inset-right))] z-[60] w-[min(22rem,calc(100vw-1.5rem))] max-h-[min(28rem,calc(100dvh-7rem))] overflow-hidden rounded-xl border border-outline bg-white shadow-[0_12px_28px_rgba(0,0,0,0.16)] sm:bottom-20 sm:right-6 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] text-xs"
+      aria-label="Progress antrean"
+    >
       <div className={`flex items-center justify-between gap-1.5 border-b px-3 py-2 text-white ${headerThemeClass}`}>
         <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
-          <span className="material-symbol text-base text-white shrink-0" aria-hidden="true">{isActive ? 'pending_actions' : 'task_alt'}</span>
+          <span className="material-symbol text-base text-white shrink-0" aria-hidden="true">
+            {isActive ? 'pending_actions' : 'task_alt'}
+          </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <button type="button" data-dls-action-ignore="true" onClick={() => jobs.length > 1 && setShowJobSelector((prev) => !prev)} className="flex items-center gap-0.5 truncate text-xs font-bold text-white hover:underline cursor-pointer" title={jobs.length > 1 ? 'Pilih antrean lain' : undefined}>
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                onClick={() => jobs.length > 1 && setShowJobSelector((prev) => !prev)}
+                className="flex items-center gap-0.5 truncate text-xs font-bold text-white hover:underline cursor-pointer"
+                title={jobs.length > 1 ? 'Pilih antrean lain' : undefined}
+              >
                 <span>Antrean #{currentJob.job_id}</span>
                 {jobs.length > 1 && <span className="material-symbol text-xs">arrow_drop_down</span>}
               </button>
-              <span className="truncate rounded-sm bg-white/20 px-1 py-0.2 text-[9.5px] font-medium text-white">{jobTypeLabels[currentJob.job_type] || currentJob.job_type}</span>
+              <span className="truncate rounded-sm bg-white/20 px-1 py-0.2 text-[9.5px] font-medium text-white">
+                {jobTypeLabels[currentJob.job_type] || currentJob.job_type}
+              </span>
             </div>
-            <span className="block truncate text-[10px] text-white/90">{statusLabels[currentJob.status] || currentJob.status}</span>
+            <span className="block truncate text-[10px] text-white/90">
+              {statusLabels[currentJob.status] || currentJob.status}
+            </span>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5" data-dls-action-layout-ignore="true">
-          <button type="button" data-dls-action-ignore="true" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onKeyDown={nudgePosition} title="Seret untuk memindahkan; gunakan tombol panah untuk menggeser" aria-label="Pindahkan modal antrean" className="inline-flex touch-none cursor-move rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition">
-            <span className="material-symbol text-xs" aria-hidden="true">drag_indicator</span>
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onKeyDown={nudgePosition}
+            title="Seret untuk memindahkan; gunakan tombol panah untuk menggeser"
+            aria-label="Pindahkan modal antrean"
+            className="inline-flex touch-none cursor-move rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition"
+          >
+            <span className="material-symbol text-xs" aria-hidden="true">
+              drag_indicator
+            </span>
           </button>
           {['stopped', 'failed'].includes(currentJob.status) && currentJob.processed_items < currentJob.total_items && (
-            <button type="button" data-dls-action-ignore="true" disabled={busy} onClick={() => control('resume')} title="Lanjutkan antrean" aria-label="Lanjutkan antrean" className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary disabled:opacity-50 transition">
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              disabled={busy}
+              onClick={() => control('resume')}
+              title="Lanjutkan antrean"
+              aria-label="Lanjutkan antrean"
+              className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary disabled:opacity-50 transition"
+            >
               <span className="material-symbol text-xs">play_arrow</span>
             </button>
           )}
           {isActive && (
-            <button type="button" data-dls-action-ignore="true" disabled={busy || currentJob.status === 'stopping'} onClick={() => control('stop')} title="Hentikan antrean" aria-label="Hentikan antrean" className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary disabled:opacity-50 transition">
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              disabled={busy || currentJob.status === 'stopping'}
+              onClick={() => control('stop')}
+              title="Hentikan antrean"
+              aria-label="Hentikan antrean"
+              className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary disabled:opacity-50 transition"
+            >
               <span className="material-symbol text-xs">stop</span>
             </button>
           )}
-          <button type="button" data-dls-action-ignore="true" onClick={() => setExpanded((value) => !value)} title={expanded ? 'Ciutkan progress' : 'Tampilkan progress'} aria-label={expanded ? 'Ciutkan progress' : 'Tampilkan progress'} className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition">
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={() => setExpanded((value) => !value)}
+            title={expanded ? 'Ciutkan progress' : 'Tampilkan progress'}
+            aria-label={expanded ? 'Ciutkan progress' : 'Tampilkan progress'}
+            className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition"
+          >
             <span className="material-symbol text-xs">{expanded ? 'expand_more' : 'expand_less'}</span>
           </button>
-          <button type="button" data-dls-action-ignore="true" onClick={() => {
-            if (!hasActiveJobs) {
-              dismissQueuePanel(Math.max(Number(currentJob.job_id) || 0, ...jobs.map((j) => Number(j.job_id) || 0)));
-            } else {
-              try { localStorage.removeItem('dls_active_job_id'); } catch {}
-              setHidden(true);
-            }
-          }} title={!hasActiveJobs ? 'Tutup antrean' : 'Kecilkan antrean'} aria-label="Tutup modal antrean" className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition">
-            <span className="material-symbol text-xs" aria-hidden="true">close</span>
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={() => {
+              if (!hasActiveJobs) {
+                dismissQueuePanel(Math.max(Number(currentJob.job_id) || 0, ...jobs.map((j) => Number(j.job_id) || 0)));
+              } else {
+                try {
+                  localStorage.removeItem('dls_active_job_id');
+                } catch {}
+                setHidden(true);
+              }
+            }}
+            title={!hasActiveJobs ? 'Tutup antrean' : 'Kecilkan antrean'}
+            aria-label="Tutup modal antrean"
+            className="rounded-md border border-white/60 bg-white/10 p-1 text-white hover:bg-white hover:text-primary transition"
+          >
+            <span className="material-symbol text-xs" aria-hidden="true">
+              close
+            </span>
           </button>
         </div>
       </div>
@@ -607,7 +770,9 @@ export default function JobsCenter() {
           onDismissBanner={() => {
             const remainingActive = jobs.find((item) => activeStatuses.has(item.status));
             if (remainingActive) {
-              try { localStorage.removeItem('dls_active_job_id'); } catch {}
+              try {
+                localStorage.removeItem('dls_active_job_id');
+              } catch {}
               setJobId(Number(remainingActive.job_id));
               setJob(remainingActive);
               localStorage.setItem('dls_active_job_id', String(remainingActive.job_id));

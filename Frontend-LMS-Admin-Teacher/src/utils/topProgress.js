@@ -54,9 +54,18 @@ function stopRaf() {
 }
 
 function clearTimers() {
-  if (showTimer) { window.clearTimeout(showTimer); showTimer = null; }
-  if (hideTimer) { window.clearTimeout(hideTimer); hideTimer = null; }
-  if (graceTimer) { window.clearTimeout(graceTimer); graceTimer = null; }
+  if (showTimer) {
+    window.clearTimeout(showTimer);
+    showTimer = null;
+  }
+  if (hideTimer) {
+    window.clearTimeout(hideTimer);
+    hideTimer = null;
+  }
+  if (graceTimer) {
+    window.clearTimeout(graceTimer);
+    graceTimer = null;
+  }
   graceToken = null;
   stopRaf();
 }
@@ -104,7 +113,10 @@ function scheduleFrame() {
 
 function revealBar() {
   if (activeTasks.size === 0) return;
-  if (hideTimer) { window.clearTimeout(hideTimer); hideTimer = null; }
+  if (hideTimer) {
+    window.clearTimeout(hideTimer);
+    hideTimer = null;
+  }
   if (!visible) {
     visible = true;
     progress = Math.max(progress, computeTargetProgress(nowMs()), 5);
@@ -143,10 +155,16 @@ export const topProgress = {
       batchTotal += 1;
     }
 
-    if (hideTimer) { window.clearTimeout(hideTimer); hideTimer = null; }
+    if (hideTimer) {
+      window.clearTimeout(hideTimer);
+      hideTimer = null;
+    }
 
     if (immediate) {
-      if (showTimer) { window.clearTimeout(showTimer); showTimer = null; }
+      if (showTimer) {
+        window.clearTimeout(showTimer);
+        showTimer = null;
+      }
       revealBar();
     } else if (!visible && !showTimer) {
       showTimer = window.setTimeout(() => {
@@ -185,7 +203,10 @@ export const topProgress = {
       return;
     }
 
-    if (showTimer) { window.clearTimeout(showTimer); showTimer = null; }
+    if (showTimer) {
+      window.clearTimeout(showTimer);
+      showTimer = null;
+    }
     stopRaf();
 
     if (!visible) {
@@ -226,11 +247,14 @@ export const topProgress = {
     }
     const token = topProgress.start({ immediate, measureLatency: false, countsInBatch: false });
     graceToken = token;
-    graceTimer = window.setTimeout(() => {
-      graceTimer = null;
-      if (graceToken === token) graceToken = null;
-      topProgress.done(token);
-    }, Math.max(40, Number(graceMs) || 120));
+    graceTimer = window.setTimeout(
+      () => {
+        graceTimer = null;
+        if (graceToken === token) graceToken = null;
+        topProgress.done(token);
+      },
+      Math.max(40, Number(graceMs) || 120)
+    );
   },
 
   pulse(durationMs = 160) {

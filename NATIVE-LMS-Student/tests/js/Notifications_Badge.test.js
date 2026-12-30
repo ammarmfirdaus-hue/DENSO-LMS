@@ -62,7 +62,7 @@ describe('DX_LMS_M_Notifications_Badge popup modal and edge cases', () => {
       close() { this.closed = true; }
     };
 
-    require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
+    require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
     await new Promise((r) => setTimeout(r, 30));
     expect(esInstance.url).toContain('token=cross-tok');
 

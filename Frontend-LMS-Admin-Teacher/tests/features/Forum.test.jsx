@@ -14,14 +14,38 @@ const adminUser = {
   email: 'hendra@denso-lms.co.id',
   role: 'admin',
   permissions: [
-    'dashboard.view', 'activity.view', 'courses.view', 'courses.create', 'courses.manage_cover',
-    'courses.assign_trainer', 'courses.manage_sessions', 'materials.view', 'materials.submit',
-    'materials.send_to_reviewer', 'materials.review', 'materials.publish', 'materials.delete',
-    'quizzes.view', 'quizzes.manage', 'grades.view', 'grades.edit', 'users.view', 'users.manage',
-    'enrollments.view', 'enrollments.recommend', 'enrollments.decide', 'reviewers.view',
-    'reviewers.manage', 'forum.view', 'forum.participate', 'forum.moderate', 'notifications.view',
-    'notifications.send', 'settings.api', 'roles.manage'
-  ]
+    'dashboard.view',
+    'activity.view',
+    'courses.view',
+    'courses.create',
+    'courses.manage_cover',
+    'courses.assign_trainer',
+    'courses.manage_sessions',
+    'materials.view',
+    'materials.submit',
+    'materials.send_to_reviewer',
+    'materials.review',
+    'materials.publish',
+    'materials.delete',
+    'quizzes.view',
+    'quizzes.manage',
+    'grades.view',
+    'grades.edit',
+    'users.view',
+    'users.manage',
+    'enrollments.view',
+    'enrollments.recommend',
+    'enrollments.decide',
+    'reviewers.view',
+    'reviewers.manage',
+    'forum.view',
+    'forum.participate',
+    'forum.moderate',
+    'notifications.view',
+    'notifications.send',
+    'settings.api',
+    'roles.manage',
+  ],
 };
 
 let failMethods = new Set();
@@ -33,22 +57,54 @@ function matchForumSecondaryMock(url) {
   }
   if (url.startsWith('/notifications')) {
     return {
-      notifications: [{ notification_id: 1, title: 'Info Penting', message: 'Pesan penting', category: 'announcement', priority: 'important', is_read: 0, created_at: '2026-12-22T10:00:00Z', sender_name: 'Hendra' }],
+      notifications: [
+        {
+          notification_id: 1,
+          title: 'Info Penting',
+          message: 'Pesan penting',
+          category: 'announcement',
+          priority: 'important',
+          is_read: 0,
+          created_at: '2026-12-22T10:00:00Z',
+          sender_name: 'Hendra',
+        },
+      ],
       unreadCount: 1,
-      recipients: [{ npk: '400001' }]
+      recipients: [{ npk: '400001' }],
     };
   }
   if (url.startsWith('/enrollments')) {
     return {
-      requests: [{ request_id: 1, student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: SAFETY_TITLE, status: 'approved', source: 'student' }],
-      courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }]
+      requests: [
+        {
+          request_id: 1,
+          student_npk: '400001',
+          student_name: 'Dina',
+          course_code: 'DX-01',
+          course_title: SAFETY_TITLE,
+          status: 'approved',
+          source: 'student',
+        },
+      ],
+      courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }],
     };
   }
   if (url.startsWith('/dashboard/courses') || url.startsWith('/courses')) {
     return {
-      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1 }],
+      courses: [
+        {
+          course_id: 1,
+          public_id: 'pub-1',
+          course_code: 'DX-01',
+          title: SAFETY_TITLE,
+          category: 'Wajib',
+          review_status: 'published',
+          session_count: 1,
+          material_count: 1,
+        },
+      ],
       course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE },
-      sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [] }]
+      sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [] }],
     };
   }
   return null;
@@ -62,38 +118,111 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     return {
       departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
       positions: [{ position_id: 1, department_id: 1, name: 'Operator', is_active: true }],
-      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
+      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }],
     };
   }
   if (url.startsWith('/courses/review-links/redeem')) {
     return {
       reviewToken: 'rev-tok-99',
       reviewer: { name: 'Rini Reviewer', email: 'rini@denso-lms.co.id' },
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, review_status: 'pending_review', category: 'Wajib' },
-      sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [{ material_id: 10, title: 'Panduan PDF', material_type: 'pdf', file_path: '/uploads/p.pdf' }] }]
+      course: {
+        course_id: 1,
+        public_id: 'pub-1',
+        course_code: 'DX-01',
+        title: SAFETY_TITLE,
+        review_status: 'pending_review',
+        category: 'Wajib',
+      },
+      sessions: [
+        {
+          session_id: 1,
+          title: 'Sesi 1',
+          session_category: 'modul',
+          materials: [{ material_id: 10, title: 'Panduan PDF', material_type: 'pdf', file_path: '/uploads/p.pdf' }],
+        },
+      ],
     };
   }
   if (url === '/courses/reviewer/queue') {
-    return { courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, review_status: 'pending_review', category: 'Wajib' }] };
+    return {
+      courses: [
+        {
+          course_id: 1,
+          public_id: 'pub-1',
+          course_code: 'DX-01',
+          title: SAFETY_TITLE,
+          review_status: 'pending_review',
+          category: 'Wajib',
+        },
+      ],
+    };
   }
   if (url.includes('/review-overview')) {
     return {
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, review_status: 'pending_review', category: 'Wajib' },
-      sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [{ material_id: 10, title: 'Panduan PDF', material_type: 'pdf', file_path: '/uploads/p.pdf' }] }]
+      course: {
+        course_id: 1,
+        public_id: 'pub-1',
+        course_code: 'DX-01',
+        title: SAFETY_TITLE,
+        review_status: 'pending_review',
+        category: 'Wajib',
+      },
+      sessions: [
+        {
+          session_id: 1,
+          title: 'Sesi 1',
+          session_category: 'modul',
+          materials: [{ material_id: 10, title: 'Panduan PDF', material_type: 'pdf', file_path: '/uploads/p.pdf' }],
+        },
+      ],
     };
   }
   if (url.startsWith('/forum/management/courses')) {
-    return { sessions: [{ session_id: 1, course_code: 'DX-01', course_title: SAFETY_TITLE, session_code: '1', session_title: 'Sesi 1', is_open: true, threads_count: 1, unanswered_count: 1 }] };
+    return {
+      sessions: [
+        {
+          session_id: 1,
+          course_code: 'DX-01',
+          course_title: SAFETY_TITLE,
+          session_code: '1',
+          session_title: 'Sesi 1',
+          is_open: true,
+          threads_count: 1,
+          unanswered_count: 1,
+        },
+      ],
+    };
   }
   if (url.startsWith('/forum/management/threads')) {
     return {
-      threads: [{ thread_id: 9, title: 'Tanya LOTO', body: 'Bagaimana prosedur?', author_name: 'Dina', author_role: 'student', status: 'visible', likes_count: 1, replies_count: 1, created_at: '2026-12-22T10:00:00Z' }]
+      threads: [
+        {
+          thread_id: 9,
+          title: 'Tanya LOTO',
+          body: 'Bagaimana prosedur?',
+          author_name: 'Dina',
+          author_role: 'student',
+          status: 'visible',
+          likes_count: 1,
+          replies_count: 1,
+          created_at: '2026-12-22T10:00:00Z',
+        },
+      ],
     };
   }
   if (url.startsWith('/forum/threads/9') && !url.includes('/replies')) {
     return {
       thread: { thread_id: 9, title: 'Tanya LOTO', body: 'Bagaimana prosedur?' },
-      replies: [{ reply_id: 11, body: 'Pakai gembok merah', author_name: 'Raka', author_role: 'teacher', likes_count: 0, created_at: '2026-12-22T11:00:00Z' }]
+      replies: [
+        {
+          reply_id: 11,
+          body: 'Pakai gembok merah',
+          author_name: 'Raka',
+          author_role: 'teacher',
+          likes_count: 0,
+          created_at: '2026-12-22T11:00:00Z',
+        },
+      ],
     };
   }
   if (url.startsWith('/forum/likes')) {
@@ -112,28 +241,78 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
       score: 92,
       ready_for_release: true,
       pending_release_attempts: 1,
-      total_attempts: 1
+      total_attempts: 1,
     };
     return { rows: [item], grades: [item], attempts: [], courses: [] };
   }
   if (url.startsWith('/users')) {
     return {
       users: [
-        { employee_npk: '400001', fullname: DINA_NAME, email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter' },
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 2 },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0 }
-      ]
+        {
+          employee_npk: '400001',
+          fullname: DINA_NAME,
+          email: 'dina@denso-lms.co.id',
+          role: 'student',
+          status: 'active',
+          department: 'Produksi',
+          position: 'Operator',
+          plant: 'Plant 1 Sunter',
+        },
+        {
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          email: 'rini@denso-lms.co.id',
+          role: 'reviewer',
+          status: 'active',
+          active_reviews: 2,
+        },
+        {
+          employee_npk: '200002',
+          fullname: 'Andi Reviewer',
+          email: 'andi@denso-lms.co.id',
+          role: 'reviewer',
+          status: 'active',
+          active_reviews: 0,
+        },
+      ],
     };
   }
   if (url.startsWith('/reviewers')) {
     return {
       reviewers: [
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', status: 'active', department: 'HRD', position: 'Reviewer', active_reviews: 1 },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', status: 'active', department: 'QA', position: 'Lead', active_reviews: 0 }
-      ]
+        {
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          email: 'rini@denso-lms.co.id',
+          status: 'active',
+          department: 'HRD',
+          position: 'Reviewer',
+          active_reviews: 1,
+        },
+        {
+          employee_npk: '200002',
+          fullname: 'Andi Reviewer',
+          email: 'andi@denso-lms.co.id',
+          status: 'active',
+          department: 'QA',
+          position: 'Lead',
+          active_reviews: 0,
+        },
+      ],
     };
   }
-  return matchForumSecondaryMock(url) || { ok: true, message: 'OK', nextCode: 'DX-SAFE-015', releasedAttempts: 1, releasedCourses: 1, releasedStudents: 1, recipients: [{ npk: '400001' }], emailQueued: 1 };
+  return (
+    matchForumSecondaryMock(url) || {
+      ok: true,
+      message: 'OK',
+      nextCode: 'DX-SAFE-015',
+      releasedAttempts: 1,
+      releasedCourses: 1,
+      releasedStudents: 1,
+      recipients: [{ npk: '400001' }],
+      emailQueued: 1,
+    }
+  );
 });
 
 jest.mock('../../src/api/client', () => {
@@ -144,23 +323,31 @@ jest.mock('../../src/api/client', () => {
     authToken: { get: () => 'tok', set: jest.fn(), clear: jest.fn() },
     storeApiBaseUrl: jest.fn(),
     api: (...args) => mock_apiMock(...args),
-    fetchApi: jest.fn(async () => mock_customFetchOk ? ({ ok: true, blob: async () => new Blob(['pdf']), json: async () => ({}) }) : ({ ok: false, status: 500 }))
+    fetchApi: jest.fn(async () =>
+      mock_customFetchOk
+        ? { ok: true, blob: async () => new Blob(['pdf']), json: async () => ({}) }
+        : { ok: false, status: 500 }
+    ),
   };
 });
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
     info: jest.fn(),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Alasan lengkap')
-  }
+    prompt: jest.fn(async () => 'Alasan lengkap'),
+  },
 }));
 
-jest.mock('../../src/components/TinyEditor', () => ({ __esModule: true, default: ({ value, onChange }) => (
+jest.mock('../../src/components/TinyEditor', () => ({
+  __esModule: true,
+  default: ({ value, onChange }) => (
     <textarea aria-label="Editor" value={value || ''} onChange={(e) => onChange?.(e.target.value)} />
-  )
+  ),
 }));
 
 const ForumPage = require('../../src/features/forum/DX_LMS_T_Forum.jsx').default;
@@ -324,7 +511,11 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
     fireEvent.click(screen.getByRole('button', { name: /Detail/i }));
     await waitFor(() => expect(document.querySelector('dialog')).toBeTruthy());
     for (const pat of [/Kirim Pesan|Notifikasi/i, /Hapus Nilai|Hapus/i]) {
-      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')));
+      const btn = screen
+        .queryAllByRole('button')
+        .find((b) =>
+          pat.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || ''))
+        );
       if (btn) fireEvent.click(btn);
     }
     const notifyForm = document.querySelector('form');
@@ -351,7 +542,9 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
     fireEvent.submit(sf);
 
     // Open Add Material -> trigger text, link, video, pdf validation warnings
-    await waitFor(() => expect(screen.queryAllByRole('button').find((b) => /Tambah Konten/i.test(b.textContent || ''))).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.queryAllByRole('button').find((b) => /Tambah Konten/i.test(b.textContent || ''))).toBeTruthy()
+    );
     fireEvent.click(screen.queryAllByRole('button').find((b) => /Tambah Konten/i.test(b.textContent || '')));
     await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
     const mf = document.querySelector(DIALOG_FORM_SEL);
@@ -410,7 +603,12 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
     fireEvent.click(screen.getAllByRole('button').find((b) => /Tambah Pengguna/i.test(b.textContent || '')));
     await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
     const uForm = document.querySelector(DIALOG_FORM_SEL);
-    for (const [name, val] of [['npk', '400099'], ['fullname', 'Sari Test'], ['email', 'sari@denso.co.id'], ['password', 'StrongPass123!']]) {
+    for (const [name, val] of [
+      ['npk', '400099'],
+      ['fullname', 'Sari Test'],
+      ['email', 'sari@denso.co.id'],
+      ['password', 'StrongPass123!'],
+    ]) {
       const el = uForm.querySelector(`[name="${name}"]`);
       if (el) fireEvent.change(el, { target: { value: val } });
     }

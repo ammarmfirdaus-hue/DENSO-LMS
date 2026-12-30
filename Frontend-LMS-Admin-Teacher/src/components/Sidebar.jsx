@@ -6,12 +6,27 @@ import showAlert from '../utils/alert';
 const ProfileModal = lazy(() => import('./ProfileModal'));
 import { getInitialTheme, toggleTheme } from '../utils/theme';
 import { hasPermission } from '../utils/access-control';
-import { MENU_GROUPS, getChildBadge, isMenuLinkActive, isParentRouteActive, isSubmenuMatch } from './sidebar/menuConfig';
+import {
+  MENU_GROUPS,
+  getChildBadge,
+  isMenuLinkActive,
+  isParentRouteActive,
+  isSubmenuMatch,
+} from '../config/menuConfig';
 import SidebarNavItem from './sidebar/SidebarNavItem';
 import SidebarProfileDropup from './sidebar/SidebarProfileDropup';
 
 // Collapsible, permission-filtered navigation sidebar with badge dismissal, menu search, and profile dropup.
-export default function Sidebar({ user, onLogout, open, onClose, collapsed, onToggleCollapse, onUserUpdated, badges = {} }) {
+export default function Sidebar({
+  user,
+  onLogout,
+  open,
+  onClose,
+  collapsed,
+  onToggleCollapse,
+  onUserUpdated,
+  badges = {},
+}) {
   const location = useLocation();
   const isAdmin = user?.role === 'admin';
   const [showDropup, setShowDropup] = useState(false);
@@ -33,7 +48,9 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
       setDismissedBadges((prev) => {
         const next = { ...prev, [badgeKey]: value ?? true };
         if (parentKey && badges[parentKey]) next[parentKey] = badges[parentKey];
-        try { sessionStorage.setItem('dls_dismissed_sidebar_badges', JSON.stringify(next)); } catch {}
+        try {
+          sessionStorage.setItem('dls_dismissed_sidebar_badges', JSON.stringify(next));
+        } catch {}
         return next;
       });
     },
@@ -92,7 +109,8 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
       let node = target instanceof Element ? target : null;
       while (node && node !== rootEl) {
         const style = window.getComputedStyle(node);
-        const canScrollY = (style.overflowY === 'auto' || style.overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1;
+        const canScrollY =
+          (style.overflowY === 'auto' || style.overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1;
         if (canScrollY) return node;
         node = node.parentElement;
       }
@@ -144,19 +162,24 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
     };
   }, [open]);
 
-  useEffect(() => { shouldAutoScrollRef.current = true; }, [location.pathname, location.search, location.hash, isExpanded]);
+  useEffect(() => {
+    shouldAutoScrollRef.current = true;
+  }, [location.pathname, location.search, location.hash, isExpanded]);
 
   useEffect(() => {
     if (!shouldAutoScrollRef.current) return undefined;
     const rafId = window.requestAnimationFrame(() => {
       const navEl = navRef.current;
       if (!navEl) return;
-      const activeEl = navEl.querySelector('[data-sidebar-active="true"], [aria-current="page"]') || navEl.querySelector('[data-sidebar-active-parent="true"]');
+      const activeEl =
+        navEl.querySelector('[data-sidebar-active="true"], [aria-current="page"]') ||
+        navEl.querySelector('[data-sidebar-active-parent="true"]');
       if (!activeEl) {
         shouldAutoScrollRef.current = false;
         return;
       }
-      if (activeEl.dataset.sidebarActiveParent !== undefined && activeEl.getAttribute('aria-expanded') === 'false') return;
+      if (activeEl.dataset.sidebarActiveParent !== undefined && activeEl.getAttribute('aria-expanded') === 'false')
+        return;
       shouldAutoScrollRef.current = false;
 
       const navRect = navEl.getBoundingClientRect();
@@ -258,12 +281,22 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
           open ? 'translate-x-0' : '-translate-x-full'
         } lg:translate-x-0 ${isExpanded ? 'w-64' : 'w-16'}`}
       >
-        <div className={`flex shrink-0 items-center border-b border-white/10 ${isExpanded ? 'h-16 justify-between px-4' : 'min-h-16 flex-col justify-center gap-1.5 px-2 py-2.5'}`}>
+        <div
+          className={`flex shrink-0 items-center border-b border-white/10 ${isExpanded ? 'h-16 justify-between px-4' : 'min-h-16 flex-col justify-center gap-1.5 px-2 py-2.5'}`}
+        >
           <Link to="/" onClick={() => onClose?.()} className="flex min-w-0 items-center gap-2.5">
-            <img src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`} alt="Logo DENSO" width="32" height="32" className={`${isExpanded ? 'size-8' : 'size-7'} shrink-0 object-contain`} />
+            <img
+              src={`${import.meta.env.BASE_URL}assets/img/icon/denso-vector-logo-dark.png`}
+              alt="Logo DENSO"
+              width="32"
+              height="32"
+              className={`${isExpanded ? 'size-8' : 'size-7'} shrink-0 object-contain`}
+            />
             {isExpanded && (
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold tracking-tight text-white">DENSO <span className="text-red-400">LMS</span></p>
+                <p className="truncate text-sm font-bold tracking-tight text-white">
+                  DENSO <span className="text-red-400">LMS</span>
+                </p>
                 <p className="truncate text-[11px] text-white/60">Pengelola &amp; Pengajar</p>
               </div>
             )}
@@ -296,7 +329,10 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
         {isExpanded && (
           <div className="px-4 pt-4 pb-1">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-white/55" aria-hidden="true" />
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-white/55"
+                aria-hidden="true"
+              />
               <input
                 id="sidebar-menu-search"
                 name="sidebar_search"
@@ -308,7 +344,13 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
                 className="dls-shell-input h-9 w-full rounded-md pl-8 pr-7 text-xs outline-none transition placeholder:text-white/50"
               />
               {menuSearch && (
-                <button type="button" data-dls-action-ignore="true" onClick={() => setMenuSearch('')} aria-label="Hapus pencarian menu" className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-white/60 hover:text-white">
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  onClick={() => setMenuSearch('')}
+                  aria-label="Hapus pencarian menu"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-white/60 hover:text-white"
+                >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>
               )}
@@ -316,7 +358,10 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
           </div>
         )}
 
-        <nav ref={navRef} className="dls-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pt-4 pb-6">
+        <nav
+          ref={navRef}
+          className="dls-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pt-4 pb-6"
+        >
           {filteredGroups.length === 0 && query ? (
             <div className="px-3 py-6 text-center text-white/60">
               <p className="text-xs">Menu &quot;{menuSearch}&quot; tidak ditemukan</p>
@@ -326,7 +371,9 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
               <div key={group.title || 'dashboard'} className="space-y-1">
                 {!group.standalone &&
                   (isExpanded ? (
-                    <p className="truncate px-3 pb-1 text-xs font-semibold uppercase tracking-[0.05em] text-white/45">{group.title}</p>
+                    <p className="truncate px-3 pb-1 text-xs font-semibold uppercase tracking-[0.05em] text-white/45">
+                      {group.title}
+                    </p>
                   ) : (
                     <div className="mx-2 my-2 border-t border-white/10" title={group.title} />
                   ))}

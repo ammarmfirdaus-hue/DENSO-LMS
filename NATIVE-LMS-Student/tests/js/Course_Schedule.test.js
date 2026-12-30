@@ -131,7 +131,7 @@ test('DX_LMS_M_Student_Nav.js covers bottom nav sheet and edge cases', () => {
   </body></html>`, { url: 'http://127.0.0.1:8082/?route=/student/dashboard' });
   const w = attachDom(dom);
   try {
-    loadFresh('../../public/assets/js/DX_LMS_M_Student_Nav.js');
+    loadFresh('../../public/assets/js/components/DX_LMS_M_Student_Nav.js');
     w.document.getElementById('mobileMenuBtn').click();
     w.document.getElementById('closeSidebarBtn').click();
     w.document.querySelector('[data-nav-sheet-trigger="more"]')?.click();

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 require_once APP_ROOT . '/Core/DX_LMS_M_Request_Middleware.php';
-require_once APP_ROOT . '/includes/Security.php';
+require_once APP_ROOT . '/includes/security/Security.php';
 
 final class RouteIdsAndHardeningSecurityTest extends TestCase
 {

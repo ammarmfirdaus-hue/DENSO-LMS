@@ -48,7 +48,7 @@ function dlsRenderFooterBrandCol(string $footerBasePath): void
 // Renders the Navigation and Help link columns of the footer.
 function dlsRenderFooterLinksCols(): void
 {
-    $liveChatClick = "if(window.openStudentSupportChat){window.openStudentSupportChat();}"
+    $liveChatClick = 'if(window.openStudentSupportChat){window.openStudentSupportChat();}'
         . "else{var b=document.getElementById('dlsSupportToggleBtn');if(b)b.click();}";
     ?>
         <div>
@@ -234,7 +234,7 @@ function dlsRenderComponentDxLmsMStudentFooter(array $dlsVars = []): void
     extract($dlsVars, EXTR_SKIP);
     $footerBasePath = (string) ($base_path ?? '');
     $currentYear = date('Y');
-    $helpChatClick = "if(window.openStudentSupportChat){window.openStudentSupportChat();}"
+    $helpChatClick = 'if(window.openStudentSupportChat){window.openStudentSupportChat();}'
         . "else{var b=document.getElementById('dlsSupportToggleBtn');if(b)b.click();}";
     ?>
 <footer id="dlsStudentFooter"

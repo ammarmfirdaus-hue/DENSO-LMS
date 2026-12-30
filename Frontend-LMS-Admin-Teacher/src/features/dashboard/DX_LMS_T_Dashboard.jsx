@@ -10,28 +10,39 @@ import {
   UserPlus,
   PlusCircle,
   ClipboardCheck,
-  BarChart3
+  BarChart3,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import StatCard from '../../components/StatCard';
 import Card from '../../components/Card';
 import DeferredViewport from '../../components/DeferredViewport';
+import { SectionErrorBoundary } from '../../errors/ErrorPage';
 import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
-import DashboardRecentLists from './dashboard-page/DashboardRecentLists';
-import DashboardQuickActions from './dashboard-page/DashboardQuickActions';
+import DashboardRecentLists from './components/DashboardRecentLists';
+import DashboardQuickActions from './components/DashboardQuickActions';
 
-const ActivityTrendChart = lazy(() => import('../../components/charts/DashboardCharts').then((m) => ({ default: m.ActivityTrendChart })));
-const CoursePerformanceChart = lazy(() => import('../../components/charts/DashboardCharts').then((m) => ({ default: m.CoursePerformanceChart })));
-const MaterialPipelineChart = lazy(() => import('../../components/charts/DashboardCharts').then((m) => ({ default: m.MaterialPipelineChart })));
-const ProgressBucketChart = lazy(() => import('../../components/charts/DashboardCharts').then((m) => ({ default: m.ProgressBucketChart })));
-const MaterialTypeChart = lazy(() => import('../../components/charts/DashboardCharts').then((m) => ({ default: m.MaterialTypeChart })));
+const ActivityTrendChart = lazy(() =>
+  import('../../components/charts/DashboardCharts').then((m) => ({ default: m.ActivityTrendChart }))
+);
+const CoursePerformanceChart = lazy(() =>
+  import('../../components/charts/DashboardCharts').then((m) => ({ default: m.CoursePerformanceChart }))
+);
+const MaterialPipelineChart = lazy(() =>
+  import('../../components/charts/DashboardCharts').then((m) => ({ default: m.MaterialPipelineChart }))
+);
+const ProgressBucketChart = lazy(() =>
+  import('../../components/charts/DashboardCharts').then((m) => ({ default: m.ProgressBucketChart }))
+);
+const MaterialTypeChart = lazy(() =>
+  import('../../components/charts/DashboardCharts').then((m) => ({ default: m.MaterialTypeChart }))
+);
 
 const WINDOW_OPTIONS = [
   { value: 7, label: '7 Hari' },
   { value: 14, label: '14 Hari' },
-  { value: 30, label: '30 Hari' }
+  { value: 30, label: '30 Hari' },
 ];
 
 // Computes first-to-last delta badge metadata for a KPI sparkline series.
@@ -50,7 +61,7 @@ function buildDashboardQuickActions({
   isAdmin,
   pipelinePendingTotal,
   activeCoursesValue,
-  pendingEnrollmentRequests
+  pendingEnrollmentRequests,
 }) {
   return [
     hasPermission(user, 'materials.review') && {
@@ -61,7 +72,7 @@ function buildDashboardQuickActions({
       count: pipelinePendingTotal,
       countLabel: 'menunggu',
       Icon: FileCheck2,
-      iconColor: 'text-blue-600 dark:text-blue-400'
+      iconColor: 'text-blue-600 dark:text-blue-400',
     },
     hasPermission(user, 'courses.create') && {
       key: 'course-create',
@@ -69,18 +80,19 @@ function buildDashboardQuickActions({
       title: 'Buat course',
       description: 'Tambahkan course baru ke katalog pembelajaran.',
       Icon: PlusCircle,
-      iconColor: 'text-emerald-600 dark:text-emerald-400'
+      iconColor: 'text-emerald-600 dark:text-emerald-400',
     },
-    hasPermission(user, 'courses.view') && !hasPermission(user, 'courses.create') && {
-      key: 'courses',
-      to: '/courses#courses-list',
-      title: 'Buka katalog course',
-      description: 'Lihat course aktif dan sesi pembelajaran.',
-      count: activeCoursesValue,
-      countLabel: 'course aktif',
-      Icon: BookOpen,
-      iconColor: 'text-emerald-600 dark:text-emerald-400'
-    },
+    hasPermission(user, 'courses.view') &&
+      !hasPermission(user, 'courses.create') && {
+        key: 'courses',
+        to: '/courses#courses-list',
+        title: 'Buka katalog course',
+        description: 'Lihat course aktif dan sesi pembelajaran.',
+        count: activeCoursesValue,
+        countLabel: 'course aktif',
+        Icon: BookOpen,
+        iconColor: 'text-emerald-600 dark:text-emerald-400',
+      },
     hasPermission(user, 'enrollments.view') && {
       key: 'enrollments',
       to: '/enrollments#enrollments-list',
@@ -89,23 +101,24 @@ function buildDashboardQuickActions({
       count: Number(pendingEnrollmentRequests || 0),
       countLabel: 'permintaan',
       Icon: ClipboardCheck,
-      iconColor: 'text-amber-600 dark:text-amber-400'
+      iconColor: 'text-amber-600 dark:text-amber-400',
     },
-    isAdmin && hasPermission(user, 'users.manage') && {
-      key: 'users',
-      to: '/users/new',
-      title: 'Tambah pengguna',
-      description: 'Buat akun Student, Teacher, Admin, atau Reviewer.',
-      Icon: UserPlus,
-      iconColor: 'text-purple-600 dark:text-purple-400'
-    },
+    isAdmin &&
+      hasPermission(user, 'users.manage') && {
+        key: 'users',
+        to: '/users/new',
+        title: 'Tambah pengguna',
+        description: 'Buat akun Student, Teacher, Admin, atau Reviewer.',
+        Icon: UserPlus,
+        iconColor: 'text-purple-600 dark:text-purple-400',
+      },
     hasPermission(user, 'quizzes.view') && {
       key: 'quizzes',
       to: '/quizzes#quizzes-list',
       title: 'Kelola quiz',
       description: 'Buat atau periksa quiz dalam course.',
       Icon: Award,
-      iconColor: 'text-indigo-600 dark:text-indigo-400'
+      iconColor: 'text-indigo-600 dark:text-indigo-400',
     },
     hasPermission(user, 'grades.view') && {
       key: 'grades',
@@ -113,8 +126,8 @@ function buildDashboardQuickActions({
       title: 'Lihat nilai',
       description: 'Pantau nilai dan progres peserta.',
       Icon: BarChart3,
-      iconColor: 'text-slate-600 dark:text-[#8f8f8f]'
-    }
+      iconColor: 'text-slate-600 dark:text-[#8f8f8f]',
+    },
   ].filter(Boolean);
 }
 
@@ -127,9 +140,11 @@ function renderDistributionChartContent(loading, distTab, analytics) {
     <DeferredViewport minHeight={224} fallback={chartFallback}>
       <Suspense fallback={chartFallback}>
         <div className="h-56 w-full">
-          {distTab === 'progress'
-            ? <ProgressBucketChart buckets={analytics?.progressDistribution?.buckets || []} />
-            : <MaterialTypeChart materialTypes={analytics?.materialTypes || []} />}
+          {distTab === 'progress' ? (
+            <ProgressBucketChart buckets={analytics?.progressDistribution?.buckets || []} />
+          ) : (
+            <MaterialTypeChart materialTypes={analytics?.materialTypes || []} />
+          )}
         </div>
       </Suspense>
     </DeferredViewport>
@@ -160,7 +175,7 @@ export default function DashboardPage() {
         api(`/dashboard/analytics?days=${days}`),
         api('/dashboard/summary'),
         api('/dashboard/courses?limit=8'),
-        api('/dashboard/activity?limit=12')
+        api('/dashboard/activity?limit=12'),
       ]);
 
       // Ignore responses from superseded loads so newer data never gets overwritten.
@@ -180,10 +195,7 @@ export default function DashboardPage() {
       }
 
       if (analyticsRes.status === 'rejected' && summaryRes.status === 'rejected') {
-        const msg =
-          analyticsRes.reason?.message ||
-          summaryRes.reason?.message ||
-          'Gagal memuat ringkasan dashboard.';
+        const msg = analyticsRes.reason?.message || summaryRes.reason?.message || 'Gagal memuat ringkasan dashboard.';
         setError(msg);
         void showAlert.error('Gagal Memuat Dashboard', msg);
       } else {
@@ -195,11 +207,14 @@ export default function DashboardPage() {
     }
   }, [days]);
 
-  const loadDashboard = useCallback(({ silent = false } = {}) => {
-    if (silent) setRefreshing(true);
-    else setLoading(true);
-    return fetchDashboardBundle();
-  }, [fetchDashboardBundle]);
+  const loadDashboard = useCallback(
+    ({ silent = false } = {}) => {
+      if (silent) setRefreshing(true);
+      else setLoading(true);
+      return fetchDashboardBundle();
+    },
+    [fetchDashboardBundle]
+  );
 
   useEffect(() => {
     void fetchDashboardBundle();
@@ -247,7 +262,7 @@ export default function DashboardPage() {
               className="m-0 min-w-0 inline-flex rounded-lg border border-outline bg-white p-1 dark:bg-[#1a1a1a]"
               aria-label="Rentang waktu grafik"
             >
-              {WINDOW_OPTIONS.map(opt => (
+              {WINDOW_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
@@ -258,9 +273,7 @@ export default function DashboardPage() {
                     setDays(opt.value);
                   }}
                   className={`h-9 sm:h-8 cursor-pointer rounded-md px-3 text-xs font-semibold transition ${
-                    days === opt.value
-                      ? 'bg-primary text-white shadow-xs'
-                      : 'text-muted hover:text-on-surface'
+                    days === opt.value ? 'bg-primary text-white shadow-xs' : 'text-muted hover:text-on-surface'
                   }`}
                 >
                   {opt.label}
@@ -281,7 +294,11 @@ export default function DashboardPage() {
       )}
 
       {/* Row 1: 4 Telemetry StatCards with real Chart.js sparklines */}
-      <section id="tour-overview" className="scroll-mt-20 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Statistik Utama">
+      <section
+        id="tour-overview"
+        className="scroll-mt-20 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+        aria-label="Statistik Utama"
+      >
         <StatCard
           label="Course Aktif"
           to="/courses#courses-list"
@@ -356,7 +373,10 @@ export default function DashboardPage() {
       </section>
 
       {/* Row 2: Activity Trend Line Chart + Material Moderation Doughnut */}
-      <section id="tour-charts" className="scroll-mt-20 grid gap-4 lg:grid-cols-[1.5fr_1fr] items-stretch min-h-[320px]">
+      <section
+        id="tour-charts"
+        className="scroll-mt-20 grid gap-4 lg:grid-cols-[1.5fr_1fr] items-stretch min-h-[320px]"
+      >
         <Card
           title="Tren Aktivitas & Pembelajaran Harian"
           subtitle={`${days} hari terakhir`}
@@ -369,13 +389,18 @@ export default function DashboardPage() {
           {loading ? (
             <div className="h-72 animate-pulse rounded-lg bg-surface-container" />
           ) : (
-            <DeferredViewport minHeight={288} fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}>
-              <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}>
-                <div className="h-72 w-full">
-                  <ActivityTrendChart trends={analytics?.trends || []} />
-                </div>
-              </Suspense>
-            </DeferredViewport>
+            <SectionErrorBoundary resetKey={days} title="Grafik tren aktivitas gagal dimuat.">
+              <DeferredViewport
+                minHeight={288}
+                fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}
+              >
+                <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}>
+                  <div className="h-72 w-full">
+                    <ActivityTrendChart trends={analytics?.trends || []} />
+                  </div>
+                </Suspense>
+              </DeferredViewport>
+            </SectionErrorBoundary>
           )}
         </Card>
 
@@ -394,7 +419,8 @@ export default function DashboardPage() {
           footer={
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                <strong className="font-semibold text-on-surface">{pipelinePendingTotal}</strong> course menunggu persetujuan reviewer
+                <strong className="font-semibold text-on-surface">{pipelinePendingTotal}</strong> course menunggu
+                persetujuan reviewer
               </span>
               {s.pendingEnrollmentRequests > 0 && (
                 <Link to="/enrollments" className="font-semibold text-primary hover:underline">
@@ -407,13 +433,18 @@ export default function DashboardPage() {
           {loading ? (
             <div className="h-64 animate-pulse rounded-lg bg-surface-container" />
           ) : (
-            <DeferredViewport minHeight={256} fallback={<div className="h-64 animate-pulse rounded-lg bg-surface-container" />}>
-              <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-surface-container" />}>
-                <div className="h-64 w-full">
-                  <MaterialPipelineChart pipeline={pipeline} />
-                </div>
-              </Suspense>
-            </DeferredViewport>
+            <SectionErrorBoundary resetKey={days} title="Grafik alur persetujuan gagal dimuat.">
+              <DeferredViewport
+                minHeight={256}
+                fallback={<div className="h-64 animate-pulse rounded-lg bg-surface-container" />}
+              >
+                <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-surface-container" />}>
+                  <div className="h-64 w-full">
+                    <MaterialPipelineChart pipeline={pipeline} />
+                  </div>
+                </Suspense>
+              </DeferredViewport>
+            </SectionErrorBoundary>
           )}
         </Card>
       </section>
@@ -436,13 +467,18 @@ export default function DashboardPage() {
           {loading ? (
             <div className="h-72 animate-pulse rounded-lg bg-surface-container" />
           ) : (
-            <DeferredViewport minHeight={288} fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}>
-              <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}>
-                <div className="h-72 w-full">
-                  <CoursePerformanceChart courses={analytics?.courseBreakdown || []} />
-                </div>
-              </Suspense>
-            </DeferredViewport>
+            <SectionErrorBoundary resetKey={days} title="Grafik perbandingan course gagal dimuat.">
+              <DeferredViewport
+                minHeight={288}
+                fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}
+              >
+                <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}>
+                  <div className="h-72 w-full">
+                    <CoursePerformanceChart courses={analytics?.courseBreakdown || []} />
+                  </div>
+                </Suspense>
+              </DeferredViewport>
+            </SectionErrorBoundary>
           )}
         </Card>
 
@@ -461,7 +497,9 @@ export default function DashboardPage() {
                 aria-pressed={distTab === 'progress'}
                 onClick={() => setDistTab('progress')}
                 className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                  distTab === 'progress' ? 'bg-white text-on-surface shadow-2xs dark:bg-[#242424]' : 'text-muted hover:text-on-surface'
+                  distTab === 'progress'
+                    ? 'bg-white text-on-surface shadow-2xs dark:bg-[#242424]'
+                    : 'text-muted hover:text-on-surface'
                 }`}
               >
                 Progres
@@ -472,7 +510,9 @@ export default function DashboardPage() {
                 aria-pressed={distTab === 'formats'}
                 onClick={() => setDistTab('formats')}
                 className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                  distTab === 'formats' ? 'bg-white text-on-surface shadow-2xs dark:bg-[#242424]' : 'text-muted hover:text-on-surface'
+                  distTab === 'formats'
+                    ? 'bg-white text-on-surface shadow-2xs dark:bg-[#242424]'
+                    : 'text-muted hover:text-on-surface'
                 }`}
               >
                 Format
@@ -502,7 +542,9 @@ export default function DashboardPage() {
             </div>
           }
         >
-          {renderDistributionChartContent(loading, distTab, analytics)}
+          <SectionErrorBoundary resetKey={distTab} title="Grafik distribusi gagal dimuat.">
+            {renderDistributionChartContent(loading, distTab, analytics)}
+          </SectionErrorBoundary>
         </Card>
       </section>
 

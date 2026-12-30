@@ -4,11 +4,11 @@ function importMetaEnvToProcessEnv({ types: t }) {
       MemberExpression(path) {
         const obj = path.node.object;
         if (
-          t.isMetaProperty(obj)
-          && obj.meta.name === 'import'
-          && obj.property.name === 'meta'
-          && path.node.property.name === 'env'
-          && !path.node.computed
+          t.isMetaProperty(obj) &&
+          obj.meta.name === 'import' &&
+          obj.property.name === 'meta' &&
+          path.node.property.name === 'env' &&
+          !path.node.computed
         ) {
           path.replaceWith(t.memberExpression(t.identifier('process'), t.identifier('env')));
         }
@@ -16,24 +16,23 @@ function importMetaEnvToProcessEnv({ types: t }) {
       OptionalMemberExpression(path) {
         const obj = path.node.object;
         if (
-          t.isMetaProperty(obj)
-          && obj.meta.name === 'import'
-          && obj.property.name === 'meta'
-          && path.node.property.name === 'env'
-          && !path.node.computed
+          t.isMetaProperty(obj) &&
+          obj.meta.name === 'import' &&
+          obj.property.name === 'meta' &&
+          path.node.property.name === 'env' &&
+          !path.node.computed
         ) {
           path.replaceWith(t.memberExpression(t.identifier('process'), t.identifier('env')));
         }
-      }
-    }
+      },
+    },
   };
 }
 
 module.exports = {
   presets: [
     ['@babel/preset-env', { targets: { node: 'current' } }],
-    ['@babel/preset-react', { runtime: 'automatic' }]
+    ['@babel/preset-react', { runtime: 'automatic' }],
   ],
-  plugins: [importMetaEnvToProcessEnv]
+  plugins: [importMetaEnvToProcessEnv],
 };
-

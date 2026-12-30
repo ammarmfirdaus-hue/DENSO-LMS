@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import {
-  Award,
-  CheckCircle2,
-  Clock,
-  Eye,
-  Filter,
-  Plus,
-  Users
-} from 'lucide-react';
+import { Award, CheckCircle2, Clock, Eye, Filter, Plus, Users } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
 import DataTable from '../../components/DataTable';
@@ -21,11 +13,11 @@ import StatusBadge from '../../components/StatusBadge';
 import UserAvatar from '../../components/UserAvatar';
 import usePersistentDraft from '../../hooks/usePersistentDraft';
 import showAlert from '../../utils/alert';
-import CertificatePreviewModal from './CertificatePreviewModal';
-import CertificateSendModal from './CertificateSendModal';
-import IssuedCertificatesTable from './IssuedCertificatesTable';
-import StudentCertificateDetailModal from './StudentCertificateDetailModal';
-import { AWARD_TYPE_OPTIONS, formatDateShort } from './certificate-utils';
+import CertificatePreviewModal from './components/CertificatePreviewModal';
+import CertificateSendModal from './components/CertificateSendModal';
+import IssuedCertificatesTable from './components/IssuedCertificatesTable';
+import StudentCertificateDetailModal from './components/StudentCertificateDetailModal';
+import { AWARD_TYPE_OPTIONS, formatDateShort } from './utils/certificate-utils';
 
 // Certificates & awards management page: deduplicated 100%-completed students table + all issued documents.
 export default function DX_LMS_T_Certificates({ session }) {
@@ -46,7 +38,7 @@ export default function DX_LMS_T_Certificates({ session }) {
     title: '',
     certificateNo: '',
     validityDays: '',
-    description: ''
+    description: '',
   }));
   const [isSendModalOpen, setIsSendModalOpen] = useState(false);
   const [file, setFile] = useState(null);
@@ -77,7 +69,7 @@ export default function DX_LMS_T_Certificates({ session }) {
       const certSuffix = certParams.toString() ? `?${certParams}` : '';
       const [eligibleRes, certsRes] = await Promise.all([
         api(`/certificates/eligible-students${eligibleSuffix}`),
-        api(`/certificates${certSuffix}`)
+        api(`/certificates${certSuffix}`),
       ]);
       setEligibleStudents(Array.isArray(eligibleRes?.items) ? eligibleRes.items : []);
       setItems(Array.isArray(certsRes?.items) ? certsRes.items : []);
@@ -113,7 +105,9 @@ export default function DX_LMS_T_Certificates({ session }) {
       .catch(() => {
         // Keep fallback empty.
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   const viewingStudent = useMemo(
@@ -129,7 +123,7 @@ export default function DX_LMS_T_Certificates({ session }) {
       totalEligible,
       totalIssued: items.length,
       awardedStudents,
-      pendingStudents
+      pendingStudents,
     };
   }, [allEligible, items]);
 
@@ -145,7 +139,7 @@ export default function DX_LMS_T_Certificates({ session }) {
         title: course ? `Sertifikat Kelulusan ${course.title}` : '',
         certificateNo: '',
         validityDays: '',
-        description: ''
+        description: '',
       });
     }
     setFile(null);
@@ -175,7 +169,8 @@ export default function DX_LMS_T_Certificates({ session }) {
       formData.append('award_type', certDraft.awardType || 'certificate');
       formData.append('title', certDraft.title.trim());
       if (certDraft.certificateNo?.trim()) formData.append('certificate_no', certDraft.certificateNo.trim());
-      if (String(certDraft.validityDays || '').trim()) formData.append('validity_days', String(certDraft.validityDays).trim());
+      if (String(certDraft.validityDays || '').trim())
+        formData.append('validity_days', String(certDraft.validityDays).trim());
       if (certDraft.description?.trim()) formData.append('description', certDraft.description.trim());
       formData.append('file', file);
 
@@ -183,7 +178,10 @@ export default function DX_LMS_T_Certificates({ session }) {
       setIsSendModalOpen(false);
       clearCertDraft();
       setFile(null);
-      void showAlert.success('Berhasil Dikirim', 'Sertifikat/penghargaan dikirim ke student dan notifikasi telah diterbitkan.');
+      void showAlert.success(
+        'Berhasil Dikirim',
+        'Sertifikat/penghargaan dikirim ke student dan notifikasi telah diterbitkan.'
+      );
       await Promise.all([loadAll(), loadEligibleLookup()]);
     } catch (err) {
       void showAlert.error('Gagal Mengirim', err.message || 'Terjadi kesalahan saat mengirim dokumen.');
@@ -199,7 +197,7 @@ export default function DX_LMS_T_Certificates({ session }) {
       confirmText: 'Ya, Hapus',
       cancelText: 'Batal',
       danger: true,
-      icon: 'warning'
+      icon: 'warning',
     });
     if (!confirmed) return;
 
@@ -219,7 +217,7 @@ export default function DX_LMS_T_Certificates({ session }) {
     { key: 'completed', label: 'Course Selesai 100%', align: 'center', className: 'whitespace-nowrap' },
     { key: 'certs', label: 'Sertifikat / Penghargaan', align: 'center', className: 'whitespace-nowrap' },
     { key: 'latest', label: 'Selesai Terbaru', align: 'center', className: 'whitespace-nowrap' },
-    { key: 'actions', label: 'Aksi', align: 'center', className: 'w-[140px] whitespace-nowrap' }
+    { key: 'actions', label: 'Aksi', align: 'center', className: 'w-[140px] whitespace-nowrap' },
   ];
 
   return (
@@ -333,7 +331,7 @@ export default function DX_LMS_T_Certificates({ session }) {
                 options={[
                   { value: 'all', label: 'Semua Student 100%' },
                   { value: 'pending', label: 'Belum Lengkap Diberi' },
-                  { value: 'awarded', label: 'Sudah Menerima Dokumen' }
+                  { value: 'awarded', label: 'Sudah Menerima Dokumen' },
                 ]}
               />
             ) : (
@@ -389,15 +387,10 @@ export default function DX_LMS_T_Certificates({ session }) {
                   </td>
                   <td className="px-3 py-3 text-left align-middle text-xs">
                     <p className="font-semibold text-on-surface">{student.department || '—'}</p>
-                    {student.position_name && (
-                      <p className="mt-0.5 text-[11px] text-muted">{student.position_name}</p>
-                    )}
+                    {student.position_name && <p className="mt-0.5 text-[11px] text-muted">{student.position_name}</p>}
                   </td>
                   <td className="px-3 py-3 text-center align-middle whitespace-nowrap">
-                    <StatusBadge
-                      status="completed"
-                      label={`${student.completed_courses_count} Course`}
-                    />
+                    <StatusBadge status="completed" label={`${student.completed_courses_count} Course`} />
                   </td>
                   <td className="px-3 py-3 text-center align-middle whitespace-nowrap">
                     {student.certificates_count > 0 ? (

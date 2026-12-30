@@ -1,16 +1,16 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import PropTypes from 'prop-types';
 import { render, act } from '@testing-library/react';
-import { useQueueRefresh } from '../../src/utils/useQueueRefresh';
-import { exportUsersExcel } from '../../src/features/users/users-page/utils';
-import { exportReviewersExcel } from '../../src/features/reviewers/reviewers-page/exportReviewersExcel';
-import { exportCoursesExcel } from '../../src/features/courses/courses-page/exportCoursesExcel';
+import { useQueueRefresh } from '../../src/hooks/useQueueRefresh';
+import { exportUsersExcel } from '../../src/features/users/utils/usersUtils';
+import { exportReviewersExcel } from '../../src/features/reviewers/services/exportReviewersExcel';
+import { exportCoursesExcel } from '../../src/features/courses/services/exportCoursesExcel';
 
 const mockDownloadStyledXlsx = jest.fn();
 
 jest.mock('../../src/utils/xlsx-export', () => ({
   downloadStyledXlsx: (...args) => mockDownloadStyledXlsx(...args),
-  formatNpkAndName: (npk, name) => `${npk || '-'} - ${name || '-'}`
+  formatNpkAndName: (npk, name) => `${npk || '-'} - ${name || '-'}`,
 }));
 
 function QueueProbe({ onRefresh, itemDebounceMs = 150 }) {
@@ -58,40 +58,65 @@ describe('queue refresh hook & selective Excel exporters', () => {
     mockDownloadStyledXlsx.mockClear();
 
     exportUsersExcel(
-      [{ employee_npk: '400001', fullname: 'Dina Rahmawati', email: 'dina@denso.co.id', role: 'student', status: 'active' }],
+      [
+        {
+          employee_npk: '400001',
+          fullname: 'Dina Rahmawati',
+          email: 'dina@denso.co.id',
+          role: 'student',
+          status: 'active',
+        },
+      ],
       { selectedOnly: true }
     );
     expect(mockDownloadStyledXlsx).toHaveBeenLastCalledWith(
       expect.stringContaining('pengguna-terpilih-denso-lms-'),
       expect.objectContaining({
         title: expect.stringContaining('TERPILIH'),
-        rows: [expect.arrayContaining([1, '400001 - Dina Rahmawati'])]
+        rows: [expect.arrayContaining([1, '400001 - Dina Rahmawati'])],
       })
     );
 
     exportReviewersExcel(
-      [{ employee_npk: '200001', fullname: 'Budi Santoso', email: 'budi@denso.co.id', status: 'active', total_reviews: 4, active_reviews: 1 }],
+      [
+        {
+          employee_npk: '200001',
+          fullname: 'Budi Santoso',
+          email: 'budi@denso.co.id',
+          status: 'active',
+          total_reviews: 4,
+          active_reviews: 1,
+        },
+      ],
       { selectedOnly: true }
     );
     expect(mockDownloadStyledXlsx).toHaveBeenLastCalledWith(
       expect.stringContaining('reviewer-terpilih-denso-lms-'),
       expect.objectContaining({
         title: expect.stringContaining('TERPILIH'),
-        rows: [expect.arrayContaining([1, '200001 - Budi Santoso'])]
+        rows: [expect.arrayContaining([1, '200001 - Budi Santoso'])],
       })
     );
 
     exportCoursesExcel(
-      [{ course_code: 'DX-K3-001', title: 'Safety K3', category: 'Wajib', session_count: 3, material_count: 6, review_status: 'published' }],
+      [
+        {
+          course_code: 'DX-K3-001',
+          title: 'Safety K3',
+          category: 'Wajib',
+          session_count: 3,
+          material_count: 6,
+          review_status: 'published',
+        },
+      ],
       { selectedOnly: true }
     );
     expect(mockDownloadStyledXlsx).toHaveBeenLastCalledWith(
       expect.stringContaining('daftar-course-terpilih-denso-lms-'),
       expect.objectContaining({
         title: expect.stringContaining('TERPILIH'),
-        rows: [expect.arrayContaining([1, 'DX-K3-001', 'Safety K3'])]
+        rows: [expect.arrayContaining([1, 'DX-K3-001', 'Safety K3'])],
       })
     );
   });
 });
-

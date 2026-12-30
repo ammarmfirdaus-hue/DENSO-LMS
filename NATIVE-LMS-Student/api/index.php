@@ -1,10 +1,10 @@
 <?php
 
 declare(strict_types=1);
-require_once dirname(__DIR__) . '/includes/Security.php';
+require_once dirname(__DIR__) . '/includes/security/Security.php';
 require_once dirname(__DIR__) . '/Core/DX_LMS_M_Request_Middleware.php';
-require_once dirname(__DIR__) . '/includes/StudentApi.php';
-require_once dirname(__DIR__) . '/includes/Pagination.php';
+require_once dirname(__DIR__) . '/includes/services/StudentApi.php';
+require_once dirname(__DIR__) . '/includes/utils/Pagination.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     header('Allow: GET');

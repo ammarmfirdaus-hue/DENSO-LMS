@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { api, fetchApi } from '../../src/api/client';
 import showAlert from '../../src/utils/alert';
-import AutoBackupStatusCard from '../../src/features/settings/AutoBackupStatusCard';
+import AutoBackupStatusCard from '../../src/features/settings/components/AutoBackupStatusCard';
 import CertificateVerifyPage from '../../src/features/certificates/CertificateVerifyPage';
 import VideoPreviewBox from '../../src/features/materials/VideoPreviewBox';
 import FinalMaterialDetailModal from '../../src/features/materials/FinalMaterialDetailModal';
@@ -49,9 +49,27 @@ describe('critical frontend modules (100% target)', () => {
       encryptionKeyConfigured: true,
       offsite: { enabled: true, bucket: 'denso-lms' },
       archives: [
-        { dbType: 'mysql', filename: 'a.sql.gz.enc', sizeBytes: 512, modifiedAt: '2026-12-30T02:00:00Z', hasSha256: true },
-        { dbType: 'sqlserver', filename: 'b.bak.gz.enc', sizeBytes: 2048, modifiedAt: '2026-12-30T02:00:00Z', hasSha256: false },
-        { dbType: 'sqlserver', filename: 'c.bak.gz.enc', sizeBytes: 2 * 1024 * 1024, modifiedAt: '2026-12-30T02:00:00Z', hasSha256: false },
+        {
+          dbType: 'mysql',
+          filename: 'a.sql.gz.enc',
+          sizeBytes: 512,
+          modifiedAt: '2026-12-30T02:00:00Z',
+          hasSha256: true,
+        },
+        {
+          dbType: 'sqlserver',
+          filename: 'b.bak.gz.enc',
+          sizeBytes: 2048,
+          modifiedAt: '2026-12-30T02:00:00Z',
+          hasSha256: false,
+        },
+        {
+          dbType: 'sqlserver',
+          filename: 'c.bak.gz.enc',
+          sizeBytes: 2 * 1024 * 1024,
+          modifiedAt: '2026-12-30T02:00:00Z',
+          hasSha256: false,
+        },
       ],
     });
 
@@ -112,7 +130,11 @@ describe('critical frontend modules (100% target)', () => {
         };
       }
       if (url.endsWith('/DLS-EXP')) {
-        return { ok: true, status: 200, json: async () => ({ valid: false, status: 'expired', expired: true, certificate: { title: 'Old Cert' } }) };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ valid: false, status: 'expired', expired: true, certificate: { title: 'Old Cert' } }),
+        };
       }
       if (url.endsWith('/DLS-404')) {
         return { ok: false, status: 404, json: async () => ({}) };

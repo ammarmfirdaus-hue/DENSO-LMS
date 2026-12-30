@@ -5,7 +5,8 @@ const DISMISS_HEIGHT_RATIO = 0.28;
 const DISMISS_VELOCITY_THRESHOLD = 0.55; // px/ms
 const FLICK_MIN_DISTANCE = 40;
 const SETTLE_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
-const INTERACTIVE_EXCLUDE = 'button, a, input, select, textarea, label, [contenteditable="true"], .tox-tinymce, [data-no-swipe="true"]';
+const INTERACTIVE_EXCLUDE =
+  'button, a, input, select, textarea, label, [contenteditable="true"], .tox-tinymce, [data-no-swipe="true"]';
 
 function setInlineStyles(el, styles) {
   if (!el) return;
@@ -31,12 +32,7 @@ function findScrollableAncestor(target, boundary) {
  * Vaul-inspired swipe-down-to-dismiss gesture for modals & mobile bottom sheets.
  * Mutates DOM transform/opacity directly during drags to avoid React re-renders per frame.
  */
-export default function useSheetSwipeDismiss({
-  enabled = true,
-  panelRef,
-  backdropRef,
-  onClose,
-}) {
+export default function useSheetSwipeDismiss({ enabled = true, panelRef, backdropRef, onClose }) {
   const onCloseRef = useRef(onClose);
   const closeTimerRef = useRef(null);
   const dragStateRef = useRef({
@@ -55,28 +51,34 @@ export default function useSheetSwipeDismiss({
     onCloseRef.current = onClose;
   });
 
-  useEffect(() => () => {
-    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    },
+    []
+  );
 
-  const resetStyles = useCallback((animate = false) => {
-    setInlineStyles(panelRef?.current, {
-      transition: animate ? `transform 260ms ${SETTLE_EASE}` : '',
-      transform: animate ? 'translate3d(0, 0, 0)' : '',
-      willChange: animate ? 'transform' : '',
-    });
-    setInlineStyles(backdropRef?.current, {
-      transition: animate ? `opacity 260ms ${SETTLE_EASE}` : '',
-      opacity: animate ? '1' : '',
-    });
-    if (animate) {
-      window.setTimeout(() => {
-        if (dragStateRef.current.active) return;
-        setInlineStyles(panelRef?.current, { transition: '', transform: '', willChange: '' });
-        setInlineStyles(backdropRef?.current, { transition: '', opacity: '' });
-      }, 280);
-    }
-  }, [panelRef, backdropRef]);
+  const resetStyles = useCallback(
+    (animate = false) => {
+      setInlineStyles(panelRef?.current, {
+        transition: animate ? `transform 260ms ${SETTLE_EASE}` : '',
+        transform: animate ? 'translate3d(0, 0, 0)' : '',
+        willChange: animate ? 'transform' : '',
+      });
+      setInlineStyles(backdropRef?.current, {
+        transition: animate ? `opacity 260ms ${SETTLE_EASE}` : '',
+        opacity: animate ? '1' : '',
+      });
+      if (animate) {
+        window.setTimeout(() => {
+          if (dragStateRef.current.active) return;
+          setInlineStyles(panelRef?.current, { transition: '', transform: '', willChange: '' });
+          setInlineStyles(backdropRef?.current, { transition: '', opacity: '' });
+        }, 280);
+      }
+    },
+    [panelRef, backdropRef]
+  );
 
   const dismissAnimated = useCallback(() => {
     const panel = panelRef?.current;
@@ -99,19 +101,22 @@ export default function useSheetSwipeDismiss({
     }, 210);
   }, [panelRef, backdropRef]);
 
-  const canStartDrag = useCallback((target, panel, pointerType) => {
-    if (!enabled || !panel || !target) return false;
-    const onHandle = Boolean(target.closest?.('[data-sheet-handle="true"]'));
-    if (onHandle) return true;
-    const onHeader = Boolean(target.closest?.('[data-sheet-header="true"]'));
-    if (onHeader) return !target.closest?.(INTERACTIVE_EXCLUDE);
-    // Body drag-to-dismiss only activates on touch when nested scroll containers are already at top.
-    if (pointerType !== 'touch') return false;
-    if (target.closest?.(INTERACTIVE_EXCLUDE)) return false;
-    const scroller = findScrollableAncestor(target, panel);
-    if (scroller && scroller.scrollTop > 1) return false;
-    return true;
-  }, [enabled]);
+  const canStartDrag = useCallback(
+    (target, panel, pointerType) => {
+      if (!enabled || !panel || !target) return false;
+      const onHandle = Boolean(target.closest?.('[data-sheet-handle="true"]'));
+      if (onHandle) return true;
+      const onHeader = Boolean(target.closest?.('[data-sheet-header="true"]'));
+      if (onHeader) return !target.closest?.(INTERACTIVE_EXCLUDE);
+      // Body drag-to-dismiss only activates on touch when nested scroll containers are already at top.
+      if (pointerType !== 'touch') return false;
+      if (target.closest?.(INTERACTIVE_EXCLUDE)) return false;
+      const scroller = findScrollableAncestor(target, panel);
+      if (scroller && scroller.scrollTop > 1) return false;
+      return true;
+    },
+    [enabled]
+  );
 
   useEffect(() => {
     const panel = panelRef?.current;
@@ -187,8 +192,7 @@ export default function useSheetSwipeDismiss({
       const sheetH = Math.max(240, panel.getBoundingClientRect().height || 480);
       const distanceThreshold = Math.min(DISMISS_DISTANCE_MIN, sheetH * DISMISS_HEIGHT_RATIO);
       const shouldDismiss =
-        offsetY >= distanceThreshold ||
-        (velocity > DISMISS_VELOCITY_THRESHOLD && offsetY > FLICK_MIN_DISTANCE);
+        offsetY >= distanceThreshold || (velocity > DISMISS_VELOCITY_THRESHOLD && offsetY > FLICK_MIN_DISTANCE);
 
       if (shouldDismiss) {
         dismissAnimated();

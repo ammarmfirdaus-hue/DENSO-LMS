@@ -20,7 +20,7 @@ jest.mock('../../src/api/client', () => ({
 
 import MobileTableScrollHint from '../../src/components/MobileTableScrollHint';
 import GlobalFormPersistence from '../../src/components/GlobalFormPersistence';
-import PostTestEditor from '../../src/features/quizzes/PostTestEditor';
+import PostTestEditor from '../../src/features/quizzes/components/PostTestEditor';
 
 describe('MobileTableScrollHint nudge and edge cases', () => {
   beforeEach(() => {
@@ -55,8 +55,18 @@ describe('MobileTableScrollHint nudge and edge cases', () => {
           <MobileTableScrollHint />
           <div className="overflow-x-auto" aria-label="Tabel Kursus">
             <table>
-              <thead><tr><th>Kode</th><th>Judul</th></tr></thead>
-              <tbody><tr><td>K3-01</td><td>Keselamatan Kerja</td></tr></tbody>
+              <thead>
+                <tr>
+                  <th>Kode</th>
+                  <th>Judul</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>K3-01</td>
+                  <td>Keselamatan Kerja</td>
+                </tr>
+              </tbody>
             </table>
           </div>
         </MemoryRouter>
@@ -127,7 +137,8 @@ describe('MobileTableScrollHint nudge and edge cases', () => {
       captured.change?.({ isTrusted: true, target: document.getElementById('rSpec') });
       captured.input?.({ isTrusted: true, target: document.getElementById('editField') });
 
-      const expectedKey = createField.dataset.dlsPersistKey || 'dls_rp_form_v1:/|modal:Tambah Kursus Baru::#createField';
+      const expectedKey =
+        createField.dataset.dlsPersistKey || 'dls_rp_form_v1:/|modal:Tambah Kursus Baru::#createField';
       expect(localStorage.getItem(expectedKey)).toContain('Draft Kursus Baru');
 
       document.getElementById('createForm').dispatchEvent(new Event('reset', { bubbles: true }));
@@ -172,7 +183,9 @@ describe('MobileTableScrollHint nudge and edge cases', () => {
     fireEvent.change(fileInput, { target: { files: [badCsv] } });
 
     // Remove first question
-    const removeButtons = screen.getAllByRole('button').filter((b) => /Hapus/i.test(b.getAttribute('title') || b.getAttribute('aria-label') || ''));
+    const removeButtons = screen
+      .getAllByRole('button')
+      .filter((b) => /Hapus/i.test(b.getAttribute('title') || b.getAttribute('aria-label') || ''));
     if (removeButtons[0]) {
       fireEvent.click(removeButtons[0]);
       expect(onChange).toHaveBeenCalled();

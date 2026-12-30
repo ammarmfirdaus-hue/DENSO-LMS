@@ -6,25 +6,18 @@ module.exports = {
     '^.+\\.[jt]sx?$': [
       'babel-jest',
       {
-        presets: [['@babel/preset-env', { targets: { node: 'current' } }]]
-      }
-    ]
+        presets: [['@babel/preset-env', { targets: { node: 'current' } }]],
+      },
+    ],
   },
-  transformIgnorePatterns: [
-    '/node_modules/(?!htmlparser2|domelementtype|domhandler|domutils|entities|dom-serializer)'
-  ],
-  testMatch: [
-    '<rootDir>/tests/security/**/*.test.js',
-    '<rootDir>/tests/features/**/*.test.js'
-  ],
+  transformIgnorePatterns: ['/node_modules/(?!htmlparser2|domelementtype|domhandler|domutils|entities|dom-serializer)'],
+  testMatch: ['<rootDir>/tests/security/**/*.test.js', '<rootDir>/tests/features/**/*.test.js'],
   moduleNameMapper: {
-    '^web-push$': '<rootDir>/tests/helpers/web-push-stub.cjs'
+    '^web-push$': '<rootDir>/tests/helpers/web-push-stub.cjs',
   },
-  collectCoverageFrom: [
-    'src/**/*.js'
-  ],
+  collectCoverageFrom: ['src/**/*.js'],
   coverageDirectory: 'coverage',
   coverageReporters: ['text-summary', 'lcov'],
   testTimeout: 15000,
-  setupFilesAfterEnv: ['<rootDir>/tests/helpers/jest-setup.cjs']
+  setupFilesAfterEnv: ['<rootDir>/tests/helpers/jest-setup.cjs'],
 };

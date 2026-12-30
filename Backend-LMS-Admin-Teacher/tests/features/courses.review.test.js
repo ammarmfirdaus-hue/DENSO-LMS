@@ -11,13 +11,16 @@ process.env.FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://127.0.0.1:5
 const jwt = require('jsonwebtoken');
 const env = require('../../src/config/env');
 const { pool } = require('../../src/config/database');
-const reviewMail = require('../../src/services/review-mail');
+const reviewMail = require('../../src/services/mail/review-mail');
 const studentAuth = require('../../src/services/student-auth');
 const studentSync = require('../../src/services/student-sync');
 
 function makeToken(payload = { sub: '100001', role: 'admin', name: 'Admin Test' }) {
   return jwt.sign({ session_version: 1, ...payload }, env.JWT_SECRET, {
-    algorithm: 'HS256', expiresIn: '5m', issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
+    algorithm: 'HS256',
+    expiresIn: '5m',
+    issuer: env.JWT_ISSUER,
+    audience: env.JWT_AUDIENCE,
   });
 }
 
@@ -54,7 +57,9 @@ test('courses review, queries, and edge cases', async () => {
   let affectedRows = 1;
 
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
       const s = String(q);
       if (s.includes('session_version')) return { recordset: [currentUser] };
@@ -63,42 +68,92 @@ test('courses review, queries, and edge cases', async () => {
       }
       if (s.includes('COUNT(*) AS cnt FROM dbo.course_sessions')) return { recordset: [{ cnt: pretestCnt }] };
       if (s.includes('SELECT COUNT(*) AS total')) return { recordset: [{ total: 1 }] };
-      if (s.includes("role='reviewer'")) return { recordset: [{ employee_npk: '200001', fullname: 'Rev Satu', email: 'rev@denso.co.id' }] };
+      if (s.includes("role='reviewer'"))
+        return { recordset: [{ employee_npk: '200001', fullname: 'Rev Satu', email: 'rev@denso.co.id' }] };
       if (s.includes('FROM dbo.courses')) {
         return {
-          recordset: [{
-            course_id: 10, course_code: 'DX-CRS-001', title: 'Safety LOTO', status: 'active',
-            review_status: reviewStatus, created_by: '100001', assigned_trainer_npk: '300001',
-            created_by_name: 'Admin', assigned_trainer_name: 'Teacher',
-            reviewer_npk: '200001', reviewer_name: 'Rev Satu', updated_at: new Date()
-          }]
+          recordset: [
+            {
+              course_id: 10,
+              course_code: 'DX-CRS-001',
+              title: 'Safety LOTO',
+              status: 'active',
+              review_status: reviewStatus,
+              created_by: '100001',
+              assigned_trainer_npk: '300001',
+              created_by_name: 'Admin',
+              assigned_trainer_name: 'Teacher',
+              reviewer_npk: '200001',
+              reviewer_name: 'Rev Satu',
+              updated_at: new Date(),
+            },
+          ],
         };
       }
       if (s.includes('FROM dbo.course_sessions') && !s.includes('COUNT')) {
         return {
           recordset: [
-            { session_id: 1, course_id: 10, title: 'Pretest', session_category: 'pretest', status: 'active', sort_order: 1 },
-            { session_id: 2, course_id: 10, title: 'Modul 1', session_category: 'modul', status: 'active', sort_order: 2 },
-            { session_id: 3, course_id: 10, title: 'Posttest', session_category: 'posttest', status: 'active', sort_order: 3 }
-          ]
+            {
+              session_id: 1,
+              course_id: 10,
+              title: 'Pretest',
+              session_category: 'pretest',
+              status: 'active',
+              sort_order: 1,
+            },
+            {
+              session_id: 2,
+              course_id: 10,
+              title: 'Modul 1',
+              session_category: 'modul',
+              status: 'active',
+              sort_order: 2,
+            },
+            {
+              session_id: 3,
+              course_id: 10,
+              title: 'Posttest',
+              session_category: 'posttest',
+              status: 'active',
+              sort_order: 3,
+            },
+          ],
         };
       }
       if (s.includes('FROM dbo.course_materials') || s.includes('FROM dbo.material_submissions')) {
         return { recordset: [{ material_id: 5, submission_id: 5, session_id: 2, title: 'Slide', status: 'approved' }] };
       }
-      if (s.includes('FROM dbo.course_review_links')) return { recordset: [{ link_id: 7, email_delivery_status: 'accepted' }] };
-      if (s.includes('INSERT INTO dbo.course_sessions')) return { recordset: [{ session_id: 99, title: 'Baru', session_category: 'modul', status: 'active', sort_order: 4 }] };
+      if (s.includes('FROM dbo.course_review_links'))
+        return { recordset: [{ link_id: 7, email_delivery_status: 'accepted' }] };
+      if (s.includes('INSERT INTO dbo.course_sessions'))
+        return {
+          recordset: [{ session_id: 99, title: 'Baru', session_category: 'modul', status: 'active', sort_order: 4 }],
+        };
       if (s.includes('SELECT @@ROWCOUNT AS affected')) return { recordset: [{ affected: affectedRows }] };
       if (s.includes('INSERT INTO dbo.course_review_links')) return { recordset: [{ link_id: 8 }] };
       return { recordset: [] };
-    }
+    },
   });
-  reviewMail.validateEmailDeliverability = async (email) => ({ deliverable: true, recipient: email, checks: { mxHosts: ['mx1.denso.co.id'] } });
-  reviewMail.sendReviewInvitation = async () => ({ delivered: true, status: 'accepted', messageId: '<m1>', smtpResponse: '250 OK', checks: { mxHosts: ['mx1.denso.co.id'] } });
+  reviewMail.validateEmailDeliverability = async (email) => ({
+    deliverable: true,
+    recipient: email,
+    checks: { mxHosts: ['mx1.denso.co.id'] },
+  });
+  reviewMail.sendReviewInvitation = async () => ({
+    delivered: true,
+    status: 'accepted',
+    messageId: '<m1>',
+    smtpResponse: '250 OK',
+    checks: { mxHosts: ['mx1.denso.co.id'] },
+  });
   studentSync.syncStudentNow = async () => true;
   studentAuth.getStudentManagementPool = () => ({
-    async query() { return [[]]; },
-    async execute() { return [[]]; }
+    async query() {
+      return [[]];
+    },
+    async execute() {
+      return [[]];
+    },
   });
 
   try {
@@ -111,22 +166,85 @@ test('courses review, queries, and edge cases', async () => {
       assert.equal((await fetch(`${base}/10/review-overview`, { headers })).status, 200);
 
       assert.equal((await fetch(`${base}/verify-reviewer-email`, { method: 'POST', headers, body: '{}' })).status, 400);
-      assert.equal((await fetch(`${base}/verify-reviewer-email`, { method: 'POST', headers, body: JSON.stringify({ email: 'rev@denso.co.id' }) })).status, 200);
+      assert.equal(
+        (
+          await fetch(`${base}/verify-reviewer-email`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ email: 'rev@denso.co.id' }),
+          })
+        ).status,
+        200
+      );
 
       // Duplicate pretest conflict 409 + module session create 201 (when draft)
       reviewStatus = 'draft';
       pretestCnt = 1;
-      assert.equal((await fetch(`${base}/10/sessions`, { method: 'POST', headers, body: JSON.stringify({ title: 'Pretest 2', sessionCategory: 'pretest' }) })).status, 409);
-      assert.equal((await fetch(`${base}/10/sessions`, { method: 'POST', headers, body: JSON.stringify({ title: 'Modul Baru', sessionCategory: 'modul' }) })).status, 201);
+      assert.equal(
+        (
+          await fetch(`${base}/10/sessions`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ title: 'Pretest 2', sessionCategory: 'pretest' }),
+          })
+        ).status,
+        409
+      );
+      assert.equal(
+        (
+          await fetch(`${base}/10/sessions`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ title: 'Modul Baru', sessionCategory: 'modul' }),
+          })
+        ).status,
+        201
+      );
       assert.equal((await fetch(`${base}/sessions/2`, { method: 'PUT', headers, body: '{}' })).status, 400);
-      assert.equal((await fetch(`${base}/sessions/2`, { method: 'PUT', headers, body: JSON.stringify({ title: 'Modul Renamed', status: 'active' }) })).status, 200);
+      assert.equal(
+        (
+          await fetch(`${base}/sessions/2`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({ title: 'Modul Renamed', status: 'active' }),
+          })
+        ).status,
+        200
+      );
       reviewStatus = 'pending_review';
 
       // Review decision approved + conflict 409
-      assert.equal((await fetch(`${base}/10/review-decision`, { method: 'POST', headers, body: JSON.stringify({ decision: 'rejected', comment: 'x' }) })).status, 400);
-      assert.equal((await fetch(`${base}/10/review-decision`, { method: 'POST', headers, body: JSON.stringify({ decision: 'approved', comment: 'LGTM' }) })).status, 200);
+      assert.equal(
+        (
+          await fetch(`${base}/10/review-decision`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ decision: 'rejected', comment: 'x' }),
+          })
+        ).status,
+        400
+      );
+      assert.equal(
+        (
+          await fetch(`${base}/10/review-decision`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ decision: 'approved', comment: 'LGTM' }),
+          })
+        ).status,
+        200
+      );
       affectedRows = 0;
-      assert.equal((await fetch(`${base}/10/review-decision`, { method: 'POST', headers, body: JSON.stringify({ decision: 'approved', comment: 'Again' }) })).status, 409);
+      assert.equal(
+        (
+          await fetch(`${base}/10/review-decision`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ decision: 'approved', comment: 'Again' }),
+          })
+        ).status,
+        409
+      );
     });
   } finally {
     pool.request = origReq;

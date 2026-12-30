@@ -19,36 +19,85 @@ test('role-permissions manages cache, safeguards, and edge cases', async () => {
   try {
     Object.defineProperty(pool, 'connected', { value: true, configurable: true });
     pool.request = () => ({
-      input() { return this; },
+      input() {
+        return this;
+      },
       async query(q) {
         const s = String(q);
         if (s.includes('COUNT(*) AS total')) return { recordset: [{ total: 4 }] };
         if (s.includes('FROM dbo.lms_role_definitions')) {
           return {
             recordset: [
-              { role_key: 'admin', display_name: 'Administrator', description: 'Admin', portal_target: 'staff', can_access_staff_portal: 1 },
-              { role_key: 'teacher', display_name: 'Teacher', description: 'Teacher', portal_target: 'staff', can_access_staff_portal: 1 },
-              { role_key: 'reviewer', display_name: 'Reviewer', description: 'Reviewer', portal_target: 'staff', can_access_staff_portal: 1 },
-              { role_key: 'student', display_name: 'Student', description: 'Student', portal_target: 'student', can_access_staff_portal: 0 }
-            ]
+              {
+                role_key: 'admin',
+                display_name: 'Administrator',
+                description: 'Admin',
+                portal_target: 'staff',
+                can_access_staff_portal: 1,
+              },
+              {
+                role_key: 'teacher',
+                display_name: 'Teacher',
+                description: 'Teacher',
+                portal_target: 'staff',
+                can_access_staff_portal: 1,
+              },
+              {
+                role_key: 'reviewer',
+                display_name: 'Reviewer',
+                description: 'Reviewer',
+                portal_target: 'staff',
+                can_access_staff_portal: 1,
+              },
+              {
+                role_key: 'student',
+                display_name: 'Student',
+                description: 'Student',
+                portal_target: 'student',
+                can_access_staff_portal: 0,
+              },
+            ],
           };
         }
         if (s.includes('FROM dbo.lms_role_permissions')) {
           return {
             recordset: [
               { role_key: 'teacher', permission_key: 'courses.view', is_allowed: 1 },
-              { role_key: 'reviewer', permission_key: 'materials.review', is_allowed: 1 }
-            ]
+              { role_key: 'reviewer', permission_key: 'materials.review', is_allowed: 1 },
+            ],
           };
         }
         if (s.includes('FROM dbo.lms_role_audit_logs')) {
-          return { recordset: [{ audit_id: 1, role_key: 'teacher', changed_by: '100001', changed_by_name: 'Hendra', summary: 'Tambah izin', changes_json: '{"added":["quizzes.manage"]}', created_at: new Date() }] };
+          return {
+            recordset: [
+              {
+                audit_id: 1,
+                role_key: 'teacher',
+                changed_by: '100001',
+                changed_by_name: 'Hendra',
+                summary: 'Tambah izin',
+                changes_json: '{"added":["quizzes.manage"]}',
+                created_at: new Date(),
+              },
+            ],
+          };
         }
         return { recordset: [] };
-      }
+      },
     });
-    sql.Transaction = class { async begin() {} async commit() {} async rollback() {} };
-    sql.Request = class { input() { return this; } async query() { return { recordset: [] }; } };
+    sql.Transaction = class {
+      async begin() {}
+      async commit() {}
+      async rollback() {}
+    };
+    sql.Request = class {
+      input() {
+        return this;
+      }
+      async query() {
+        return { recordset: [] };
+      }
+    };
 
     delete require.cache[rpPath];
     const rp = require('../../src/services/role-permissions');
@@ -69,7 +118,7 @@ test('role-permissions manages cache, safeguards, and edge cases', async () => {
       roleKey: 'teacher',
       permissions: ['courses.view', 'materials.submit'],
       actorNpk: '100001',
-      note: 'Sync desk'
+      note: 'Sync desk',
     });
     assert.ok(updated.diff);
   } finally {
@@ -107,29 +156,40 @@ test('course-enrollments and student-sync execute SQL queries cleanly', async ()
       if (String(q).includes('FROM course_enrollment_requests')) return [[]];
       if (String(q).includes('INSERT INTO departments')) return [{ insertId: 5 }];
       return [{ insertId: 44, affectedRows: 1 }];
-    }
+    },
   };
 
   try {
     studentAuth.getStudentManagementPool = () => ({
-      async getConnection() { return fakeConn; },
+      async getConnection() {
+        return fakeConn;
+      },
       async execute(q) {
         if (String(q).includes('FROM courses')) return [[{ course_id: 10, category: 'Wajib' }]];
         return [[{ affectedRows: 3 }, { affectedRows: 3 }]];
-      }
+      },
     });
     pool.request = () => ({
-      input() { return this; },
+      input() {
+        return this;
+      },
       async query(q) {
-        if (String(q).includes('dbo.departments')) return { recordset: [{ department_id: 1, name: 'Produksi', is_active: true }] };
-        if (String(q).includes('dbo.positions')) return { recordset: [{ position_id: 1, name: 'Operator', dept_name: 'Produksi', is_active: true }] };
+        if (String(q).includes('dbo.departments'))
+          return { recordset: [{ department_id: 1, name: 'Produksi', is_active: true }] };
+        if (String(q).includes('dbo.positions'))
+          return { recordset: [{ position_id: 1, name: 'Operator', dept_name: 'Produksi', is_active: true }] };
         return { recordset: [{ plant_id: 1, name: 'Bekasi', is_active: true }] };
-      }
+      },
     });
 
     delete require.cache[cePath];
     const ce = require('../../src/services/course-enrollments');
-    const recId = await ce.createTeacherRecommendation({ studentNpk: '400001', courseCode: 'DX-K3-001', teacherNpk: '300001', note: 'Wajib' });
+    const recId = await ce.createTeacherRecommendation({
+      studentNpk: '400001',
+      courseCode: 'DX-K3-001',
+      teacherNpk: '300001',
+      note: 'Wajib',
+    });
     assert.equal(recId, 44);
     await ce.enrollCourseAudience({ courseCode: 'DX-K3-001', scope: 'all' });
     await ce.enrollCourseAudience({ courseCode: 'DX-K3-001', scope: 'specific', studentNpks: ['400001', '400002'] });
@@ -137,7 +197,9 @@ test('course-enrollments and student-sync execute SQL queries cleanly', async ()
 
     delete require.cache[syncPath];
     const sync = require('../../src/services/student-sync');
-    assert.ok(sync.resolveStudentThumbnailUrl('/api/v1/courses/thumbnails/x.webp').includes('/courses/thumbnails/x.webp'));
+    assert.ok(
+      sync.resolveStudentThumbnailUrl('/api/v1/courses/thumbnails/x.webp').includes('/courses/thumbnails/x.webp')
+    );
   } finally {
     studentAuth.getStudentManagementPool = origStuPool;
     pool.request = origReq;
@@ -156,7 +218,7 @@ test('review-mail validateEmailDeliverability and sendReviewInvitation', async (
   const origUser = env.SMTP_USER;
   const origPass = env.SMTP_PASSWORD;
   const origFrom = env.SMTP_FROM;
-  const rmPath = require.resolve('../../src/services/review-mail');
+  const rmPath = require.resolve('../../src/services/mail/review-mail');
 
   try {
     env.SMTP_HOST = 'smtp.example.local';
@@ -165,14 +227,16 @@ test('review-mail validateEmailDeliverability and sendReviewInvitation', async (
     env.SMTP_FROM = 'noreply@denso.local';
     dnsPromises.resolveMx = async () => [{ exchange: 'mx.denso.co.id', priority: 10 }];
     nodemailer.createTransport = () => ({
-      async verify() { return true; },
+      async verify() {
+        return true;
+      },
       async sendMail(opts) {
         return { accepted: [opts.to], rejected: [], messageId: '<msg-1@denso.local>', response: '250 OK' };
-      }
+      },
     });
 
     delete require.cache[rmPath];
-    const rm = require('../../src/services/review-mail');
+    const rm = require('../../src/services/mail/review-mail');
     assert.equal(rm.isSmtpConfigured(), true);
     const badCheck = await rm.validateEmailDeliverability('not-an-email');
     assert.equal(badCheck.deliverable, false);
@@ -184,7 +248,7 @@ test('review-mail validateEmailDeliverability and sendReviewInvitation', async (
       courseTitle: 'Safety LOTO',
       reviewUrl: 'http://127.0.0.1:5173/review?t=1',
       expiresAt: new Date(Date.now() + 86400000),
-      throwOnFailure: false
+      throwOnFailure: false,
     });
     assert.equal(report.recipient, 'reviewer@denso.co.id');
     assert.equal(report.checks?.syntaxValid, true);
@@ -196,6 +260,6 @@ test('review-mail validateEmailDeliverability and sendReviewInvitation', async (
     env.SMTP_PASSWORD = origPass;
     env.SMTP_FROM = origFrom;
     delete require.cache[rmPath];
-    require('../../src/services/review-mail');
+    require('../../src/services/mail/review-mail');
   }
 });

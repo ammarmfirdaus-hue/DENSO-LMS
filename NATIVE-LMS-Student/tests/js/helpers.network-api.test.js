@@ -57,7 +57,7 @@ test('DX_LMS_M_Helpers.js covers light/dark dialogs and edge cases', async () =>
     win.addEventListener('DLSReady', () => { readyFired = true; });
     delete globalThis.Swal;
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Helpers.js');
+    require('../../public/assets/js/utils/DX_LMS_M_Helpers.js');
     assert.equal(readyFired, true);
     expect(win.DLS).toBeTruthy();
 
@@ -128,7 +128,7 @@ test('DX_LMS_M_Network.js handles cross-origin SSO token caching', async () => {
 
   try {
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Network.js');
+    require('../../public/assets/js/services/DX_LMS_M_Network.js');
     const tok = await win.dlsGetCrossOriginToken();
     assert.equal(tok, 'sso-tok-123');
     assert.equal(await win.dlsGetCrossOriginToken(), 'sso-tok-123');
@@ -184,7 +184,7 @@ test('DX_LMS_M_Student_Api.js hydrates dashboard stats and edge cases', async ()
 
   try {
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Student_Api.js');
+    require('../../public/assets/js/services/DX_LMS_M_Student_Api.js');
     win.document.dispatchEvent(new win.Event('DOMContentLoaded'));
     await new Promise((r) => setTimeout(r, 25));
     assert.equal(win.document.querySelector('[data-api-total-courses]').textContent, '5');

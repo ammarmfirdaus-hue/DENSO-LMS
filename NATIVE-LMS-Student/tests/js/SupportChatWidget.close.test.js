@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // Tests for support chat widget close confirmation, Escape/outside-click dismissal, and 6-hour cache expiry.
-const helpersPath = '../../public/assets/js/DX_LMS_M_Support_Chat_Helpers.js';
-const widgetPath = '../../public/assets/js/DX_LMS_M_Support_Chat_Widget.js';
+const helpersPath = '../../public/assets/js/components/DX_LMS_M_Support_Chat_Helpers.js';
+const widgetPath = '../../public/assets/js/components/DX_LMS_M_Support_Chat_Widget.js';
 
 function loadScript(rel) {
   jest.resetModules();

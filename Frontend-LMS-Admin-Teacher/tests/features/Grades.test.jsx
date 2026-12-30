@@ -16,7 +16,7 @@ const mockApi = jest.fn();
 jest.mock('../../src/api/client', () => ({
   API_BASE: 'http://127.0.0.1:3001/api/v1',
   api: (...args) => mockApi(...args),
-  authToken: { get: () => 'tok-grades' }
+  authToken: { get: () => 'tok-grades' },
 }));
 
 import DX_LMS_T_Grades from '../../src/features/grades/DX_LMS_T_Grades';
@@ -36,11 +36,9 @@ test('DX_LMS_T_Grades filters by category, teacher, and edge cases', async () =>
       return {
         departments: [
           { department_id: 1, name: 'QA' },
-          { department_id: 2, name: 'Production' }
+          { department_id: 2, name: 'Production' },
         ],
-        positions: [
-          { position_id: 1, department_id: 1, department_name: 'QA', name: 'Inspector' }
-        ]
+        positions: [{ position_id: 1, department_id: 1, department_name: 'QA', name: 'Inspector' }],
       };
     }
     return {
@@ -62,7 +60,7 @@ test('DX_LMS_T_Grades filters by category, teacher, and edge cases', async () =>
           progress: 100,
           total_attempts: 1,
           released_attempts: 1,
-          pending_release_attempts: 0
+          pending_release_attempts: 0,
         },
         {
           student_npk: '400002',
@@ -81,10 +79,10 @@ test('DX_LMS_T_Grades filters by category, teacher, and edge cases', async () =>
           progress: 40,
           total_attempts: 1,
           released_attempts: 0,
-          pending_release_attempts: 1
-        }
+          pending_release_attempts: 1,
+        },
       ],
-      submissions: []
+      submissions: [],
     };
   });
 
@@ -122,7 +120,7 @@ test('Sidebar toggles desktop collapse and edge cases', () => {
           sub: '100001',
           name: 'Admin Kedua',
           role: 'admin',
-          permissions: ['dashboard.view', 'courses.view', 'settings.api', 'users.view']
+          permissions: ['dashboard.view', 'courses.view', 'settings.api', 'users.view'],
         }}
         onLogout={jest.fn()}
         open={false}

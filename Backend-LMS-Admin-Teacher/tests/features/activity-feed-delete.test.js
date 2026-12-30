@@ -10,14 +10,17 @@ const mockPool = {
   request: () => {
     const inputs = {};
     const req = {
-      input: (k, _t, v) => { inputs[k] = v; return req; },
+      input: (k, _t, v) => {
+        inputs[k] = v;
+        return req;
+      },
       query: async (q) => {
         mockMssqlCalls.push({ sql: String(q).replace(/\s+/g, ' ').trim(), inputs: { ...inputs } });
         return { recordset: [], rowsAffected: [mockRowsAffected] };
-      }
+      },
     };
     return req;
-  }
+  },
 };
 
 const mockMysqlCalls = [];
@@ -26,21 +29,21 @@ const mockStudentPool = {
   query: jest.fn(async (sqlText, params) => {
     mockMysqlCalls.push({ sql: String(sqlText).replace(/\s+/g, ' ').trim(), params });
     return [{ affectedRows: mockMysqlAffected }];
-  })
+  }),
 };
 
 jest.mock('../../src/config/database', () => ({
   sql: { BigInt: 'BigInt', VarChar: () => 'VarChar', Int: 'Int' },
-  pool: mockPool
+  pool: mockPool,
 }));
 
 jest.mock('../../src/services/student-auth', () => ({
   listStudentActivityLogs: jest.fn(async () => []),
-  getStudentManagementPool: jest.fn(() => mockStudentPool)
+  getStudentManagementPool: jest.fn(() => mockStudentPool),
 }));
 
 jest.mock('../../src/middleware/trusted-origin', () => ({
-  createTrustedOriginGuard: () => (_req, _res, next) => next()
+  createTrustedOriginGuard: () => (_req, _res, next) => next(),
 }));
 
 const dashboardRouter = require('../../src/routes/dashboard');
@@ -48,7 +51,10 @@ const { errorHandler } = require('../../src/middleware/errors');
 
 function signToken(payload) {
   return `Bearer ${jwt.sign({ session_version: 1, ...payload }, env.JWT_SECRET, {
-    algorithm: 'HS256', expiresIn: '5m', issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
+    algorithm: 'HS256',
+    expiresIn: '5m',
+    issuer: env.JWT_ISSUER,
+    audience: env.JWT_AUDIENCE,
   })}`;
 }
 
@@ -83,7 +89,7 @@ beforeEach(() => {
 async function apiDelete(path, token) {
   const res = await fetch(`${baseUrl}${path}`, {
     method: 'DELETE',
-    headers: { Authorization: token }
+    headers: { Authorization: token },
   });
   const body = await res.json().catch(() => ({}));
   return { status: res.status, body };

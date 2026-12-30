@@ -3,21 +3,31 @@ const bcrypt = require('bcrypt');
 
 const mockQuery = jest.fn();
 const mockReq = {
-  input: jest.fn(function () { return this; }),
-  query: mockQuery
+  input: jest.fn(function () {
+    return this;
+  }),
+  query: mockQuery,
 };
 const mockPool = {
   connected: true,
-  request: jest.fn(() => mockReq)
+  request: jest.fn(() => mockReq),
 };
 
 const mockLogin = jest.fn();
 const mockRotateRefreshSession = jest.fn();
 const mockRevokeAllStaffSessions = jest.fn(async () => 2);
-const mockCreateRefreshSession = jest.fn(async () => ({ sessionId: 'sid-new', refreshToken: 'raw-ref', tokenVersion: 2 }));
+const mockCreateRefreshSession = jest.fn(async () => ({
+  sessionId: 'sid-new',
+  refreshToken: 'raw-ref',
+  tokenVersion: 2,
+}));
 const mockIssuePendingMfaToken = jest.fn(() => 'pending.jwt.token');
 const mockVerifyPendingMfaToken = jest.fn(() => ({ sub: 'ADM01', role: 'admin', name: 'Admin', rememberMe: false }));
-const mockIssueAndSendStaffOtp = jest.fn(async () => ({ maskedEmail: 'ad**@denso.co.id', cooldownSeconds: 60, expiresMinutes: 5 }));
+const mockIssueAndSendStaffOtp = jest.fn(async () => ({
+  maskedEmail: 'ad**@denso.co.id',
+  cooldownSeconds: 60,
+  expiresMinutes: 5,
+}));
 const mockVerifyAndConsumeStaffOtp = jest.fn(async () => true);
 const mockRecordStaffOtpFailure = jest.fn(async () => ({ locked: false, attemptsLeft: 2, lockoutMinutes: 0 }));
 const mockResetStaffOtpLockout = jest.fn(async () => {});
@@ -28,9 +38,9 @@ jest.mock('../../src/config/database', () => ({
     BigInt: 'BigInt',
     Int: 'Int',
     VarChar: jest.fn(() => 'VarChar'),
-    NVarChar: jest.fn(() => 'NVarChar')
+    NVarChar: jest.fn(() => 'NVarChar'),
   },
-  pool: mockPool
+  pool: mockPool,
 }));
 
 jest.mock('../../src/middleware/auth', () => ({
@@ -38,11 +48,11 @@ jest.mock('../../src/middleware/auth', () => ({
     req.user = { sub: 'ADM01', role: 'admin', name: 'Admin', permissions: [] };
     next();
   },
-  allowRoles: () => (_req, _res, next) => next()
+  allowRoles: () => (_req, _res, next) => next(),
 }));
 
 jest.mock('../../src/services/role-permissions', () => ({
-  getRoleAccessProfile: jest.fn(async () => ({ canAccessStaffPortal: true, permissions: ['dashboard.view'] }))
+  getRoleAccessProfile: jest.fn(async () => ({ canAccessStaffPortal: true, permissions: ['dashboard.view'] })),
 }));
 
 jest.mock('../../src/services/auth', () => ({
@@ -51,7 +61,7 @@ jest.mock('../../src/services/auth', () => ({
   setSsoCookie: jest.fn(),
   setRefreshCookie: jest.fn(),
   clearSsoCookie: jest.fn(),
-  readRefreshCookie: jest.fn((req) => req.headers['x-refresh-cookie'] || '')
+  readRefreshCookie: jest.fn((req) => req.headers['x-refresh-cookie'] || ''),
 }));
 
 jest.mock('../../src/services/auth-sessions', () => ({
@@ -61,10 +71,10 @@ jest.mock('../../src/services/auth-sessions', () => ({
   revokeSessionByRefreshToken: jest.fn(async () => {}),
   revokeAllStaffSessions: (...args) => mockRevokeAllStaffSessions(...args),
   extractClientIp: jest.fn(() => '127.0.0.1'),
-  extractUserAgent: jest.fn(() => 'Jest')
+  extractUserAgent: jest.fn(() => 'Jest'),
 }));
 
-jest.mock('../../src/services/staff-mfa', () => ({
+jest.mock('../../src/services/security/staff-mfa', () => ({
   isValidEmailAddress: (v) => String(v || '').includes('@'),
   maskEmail: (v) => `**@${String(v || '').split('@')[1] || 'denso.co.id'}`,
   getStaffLockoutState: jest.fn(() => ({ locked: false, remainingSeconds: 0 })),
@@ -74,7 +84,7 @@ jest.mock('../../src/services/staff-mfa', () => ({
   issueAndSendStaffOtp: (...args) => mockIssueAndSendStaffOtp(...args),
   verifyAndConsumeStaffOtp: (...args) => mockVerifyAndConsumeStaffOtp(...args),
   recordStaffOtpFailure: (...args) => mockRecordStaffOtpFailure(...args),
-  resetStaffOtpLockout: (...args) => mockResetStaffOtpLockout(...args)
+  resetStaffOtpLockout: (...args) => mockResetStaffOtpLockout(...args),
 }));
 
 const authRouter = require('../../src/routes/auth');
@@ -120,7 +130,7 @@ describe('auth routes MFA, refresh rotation & logout-all', () => {
       user: { npk: 'ADM01', name: 'Admin', email: 'adm@denso.co.id', role: 'admin' },
       tokenVersion: 1,
       twoFactorEnabled: true,
-      accountRow: { employee_npk: 'ADM01', email: 'adm@denso.co.id' }
+      accountRow: { employee_npk: 'ADM01', email: 'adm@denso.co.id' },
     });
 
     const res = await callAuth('POST', '/login', { npk: 'ADM01', password: 'SecretPassword123', portal: 'staff' });
@@ -136,7 +146,7 @@ describe('auth routes MFA, refresh rotation & logout-all', () => {
       refreshToken: 'ref-2',
       rememberMe: true,
       tokenVersion: 1,
-      user: { npk: 'ADM01', name: 'Admin', email: 'adm@denso.co.id', role: 'admin' }
+      user: { npk: 'ADM01', name: 'Admin', email: 'adm@denso.co.id', role: 'admin' },
     });
     const okRes = await callAuth('POST', '/refresh', {}, { 'x-refresh-cookie': 'ref-1' });
     expect(okRes.status).toBe(200);
@@ -151,15 +161,17 @@ describe('auth routes MFA, refresh rotation & logout-all', () => {
   test('2FA verify, resend, status, enable-request, enable-confirm, disable, and logout-all endpoints', async () => {
     // /2fa/verify invalid then valid
     mockQuery.mockResolvedValue({
-      recordset: [{
-        employee_npk: 'ADM01',
-        fullname: 'Admin',
-        email: 'adm@denso.co.id',
-        role: 'admin',
-        status: 'active',
-        token_version: 1,
-        two_factor_enabled: 0
-      }]
+      recordset: [
+        {
+          employee_npk: 'ADM01',
+          fullname: 'Admin',
+          email: 'adm@denso.co.id',
+          role: 'admin',
+          status: 'active',
+          token_version: 1,
+          two_factor_enabled: 0,
+        },
+      ],
     });
     mockVerifyAndConsumeStaffOtp.mockResolvedValueOnce(false);
     const badOtp = await callAuth('POST', '/2fa/verify', { pendingToken: 'pending.jwt.token', code: '111111' });

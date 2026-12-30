@@ -7,7 +7,9 @@ jest.mock('../../src/config/database', () => ({
   pool: {
     request() {
       const req = {
-        input() { return req; },
+        input() {
+          return req;
+        },
         query: jest.fn(async () => ({ recordset: [{ course_code: 'CRS-1', title: 'Safety' }] })),
       };
       return req;
@@ -20,9 +22,12 @@ jest.mock('../../src/services/student-auth', () => ({
 }));
 
 jest.mock('../../src/services/student-sync', () => ({ syncStudentNow: jest.fn(async () => {}) }));
-jest.mock('../../src/services/notification-events', () => ({ publishNotificationEvent: jest.fn() }));
+jest.mock('../../src/services/events/notification-events', () => ({ publishNotificationEvent: jest.fn() }));
 jest.mock('../../src/middleware/auth', () => ({
-  authenticate: (req, _res, next) => { req.user = { sub: 'ADM01', role: 'admin' }; next(); },
+  authenticate: (req, _res, next) => {
+    req.user = { sub: 'ADM01', role: 'admin' };
+    next();
+  },
   requirePermission: () => (_req, _res, next) => next(),
 }));
 jest.mock('../../src/middleware/trusted-origin', () => ({
@@ -56,7 +61,9 @@ describe('enrollments multi-term active student search', () => {
     const port = server.address().port;
 
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/v1/enrollments/options?studentSearch=Dina&studentSearch=Bima`);
+      const res = await fetch(
+        `http://127.0.0.1:${port}/api/v1/enrollments/options?studentSearch=Dina&studentSearch=Bima`
+      );
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.students).toHaveLength(1);
@@ -67,4 +74,3 @@ describe('enrollments multi-term active student search', () => {
     }
   });
 });
-

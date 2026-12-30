@@ -3,7 +3,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const env = require('../../src/config/env');
-const backupCrypto = require('../../src/services/db-backup-crypto');
+const backupCrypto = require('../../src/services/security/db-backup-crypto');
 
 const originalFetch = global.fetch;
 
@@ -47,10 +47,16 @@ describe('db-backup-crypto service', () => {
       expect(backupCrypto.buildOffsiteObjectKey('sqlserver', 'a.enc', date)).toBe('backups/sqlserver/2026/12/a.enc');
 
       // Local-only mode when S3 is unconfigured
-      const localRes = await backupCrypto.uploadEncryptedBackupToOffsite({ dbType: 'sqlserver', filePath: encPath, date });
+      const localRes = await backupCrypto.uploadEncryptedBackupToOffsite({
+        dbType: 'sqlserver',
+        filePath: encPath,
+        date,
+      });
       expect(localRes.uploaded).toBe(false);
       expect(localRes.mode).toBe('local-only');
-      expect((await backupCrypto.downloadLatestBackupFromOffsite('sqlserver', path.join(tmpDir, 'dl.enc'))).downloaded).toBe(false);
+      expect(
+        (await backupCrypto.downloadLatestBackupFromOffsite('sqlserver', path.join(tmpDir, 'dl.enc'))).downloaded
+      ).toBe(false);
 
       // Enable S3 mock
       env.S3_ENDPOINT = 'https://r2.example.test';
@@ -68,17 +74,22 @@ describe('db-backup-crypto service', () => {
           return {
             ok: true,
             status: 200,
-            json: async () => ({ objectKey: localRes.objectKey, sha256: sha })
+            json: async () => ({ objectKey: localRes.objectKey, sha256: sha }),
           };
         }
         return {
           ok: true,
           status: 200,
-          arrayBuffer: async () => enc
+          arrayBuffer: async () => enc,
         };
       });
 
-      const s3Up = await backupCrypto.uploadEncryptedBackupToOffsite({ dbType: 'sqlserver', filePath: encPath, sha256Hex: sha, date });
+      const s3Up = await backupCrypto.uploadEncryptedBackupToOffsite({
+        dbType: 'sqlserver',
+        filePath: encPath,
+        sha256Hex: sha,
+        date,
+      });
       expect(s3Up.uploaded).toBe(true);
       expect(putCalls).toHaveLength(3);
 

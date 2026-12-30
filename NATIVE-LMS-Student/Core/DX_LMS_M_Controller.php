@@ -55,7 +55,7 @@ class DxLmsMController
     {
         $course = DxLmsMStudentData::getCourseById($id, true);
         if (!$course) {
-            require_once APP_ROOT . '/includes/StudentApi.php';
+            require_once APP_ROOT . '/includes/services/StudentApi.php';
             $pubStatus = apiGetCoursePublishStatus((string) $id);
             if ($pubStatus['found'] && !$pubStatus['published']) {
                 $titleParam = $pubStatus['title'] !== '' ? '&course_title=' . rawurlencode($pubStatus['title']) : '';

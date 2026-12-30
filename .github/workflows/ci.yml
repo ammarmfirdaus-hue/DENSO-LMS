@@ -150,9 +150,11 @@ jobs:
           npm ci
           npm run lint
           npm run format:check
-      - name: Lint Student (PHP-CS-Fixer + PHPCS)
+      - name: Lint Student (ESLint + PHP-CS-Fixer + PHPCS)
         working-directory: NATIVE-LMS-Student
         run: |
+          npm ci
+          npx eslint public/assets/js tests/js
           if [ -f composer.json ]; then composer install --no-interaction --prefer-dist; fi
           if [ -f vendor/bin/php-cs-fixer ]; then vendor/bin/php-cs-fixer fix --dry-run --diff; fi
           if [ -f vendor/bin/phpcs ]; then vendor/bin/phpcs -n; fi

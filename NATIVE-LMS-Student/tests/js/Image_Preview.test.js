@@ -49,7 +49,7 @@ test('DX_LMS_M_Image_Preview opens lightbox on img click & direct call', async (
     img.getBoundingClientRect = () => ({ width: 200, height: 150, top: 0, left: 0, right: 200, bottom: 150 });
   });
 
-  runScript('public/assets/js/DX_LMS_M_Image_Preview.js');
+  runScript('public/assets/js/components/DX_LMS_M_Image_Preview.js');
   imgs[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
   const backdrop = document.getElementById('dlsImgPreviewBackdrop');

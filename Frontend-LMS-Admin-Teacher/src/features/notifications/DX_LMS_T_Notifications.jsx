@@ -12,10 +12,10 @@ import Pagination from '../../components/Pagination';
 import SearchInput from '../../components/SearchInput';
 import SwipeToDeleteRow from '../../components/SwipeToDeleteRow';
 import { hasPermission } from '../../utils/access-control';
-import NotificationCard from './notifications-page/NotificationCard';
-import NotificationComposeModal from './notifications-page/NotificationComposeModal';
-import { useNotificationsState } from './notifications-page/useNotificationsState';
-import { CATEGORIES } from './notifications-page/utils';
+import NotificationCard from './components/NotificationCard';
+import NotificationComposeModal from './components/NotificationComposeModal';
+import { useNotificationsState } from './hooks/useNotificationsState';
+import { CATEGORIES } from './utils/notificationsUtils';
 
 function renderNotificationRows(s) {
   if (s.loading || s.page.listLoading) {
@@ -26,7 +26,9 @@ function renderNotificationRows(s) {
       <Card className="border-dashed py-10 text-center">
         <p className="font-bold text-on-surface">{s.items.length ? 'Tidak ada hasil' : 'Belum ada notifikasi'}</p>
         <p className="mt-1 text-xs text-muted">
-          {s.items.length ? 'Coba ubah kata kunci pencarian atau pilih kategori lain.' : 'Notifikasi baru akan tampil di sini.'}
+          {s.items.length
+            ? 'Coba ubah kata kunci pencarian atau pilih kategori lain.'
+            : 'Notifikasi baru akan tampil di sini.'}
         </p>
       </Card>
     );
@@ -87,12 +89,26 @@ export default function NotificationsPage() {
               {s.unreadCount} pesan belum dibaca
             </span>
             {isAdmin && (
-              <Button type="button" variant="outline" loading={runningReminders} disabled={runningReminders} icon={<BellRing className="size-4" />} onClick={() => { void handleRunReminders(); }}>
+              <Button
+                type="button"
+                variant="outline"
+                loading={runningReminders}
+                disabled={runningReminders}
+                icon={<BellRing className="size-4" />}
+                onClick={() => {
+                  void handleRunReminders();
+                }}
+              >
                 Jalankan Pengingat
               </Button>
             )}
             {canSendNotifications && (
-              <Button type="button" variant="primary" icon={<Plus className="size-4" />} onClick={() => s.setSendModalOpen(true)}>
+              <Button
+                type="button"
+                variant="primary"
+                icon={<Plus className="size-4" />}
+                onClick={() => s.setSendModalOpen(true)}
+              >
                 Kirim Notifikasi
               </Button>
             )}
@@ -100,8 +116,19 @@ export default function NotificationsPage() {
         }
       />
 
-      {s.error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{s.error}</div>}
-      {s.notice && <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{s.notice}</output>}
+      {s.error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {s.error}
+        </div>
+      )}
+      {s.notice && (
+        <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {s.notice}
+        </output>
+      )}
 
       {canSendNotifications && (
         <NotificationComposeModal
@@ -141,16 +168,40 @@ export default function NotificationsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-on-surface">Notifikasi Terbaru</h2>
-            <p className="text-xs text-muted">Menampilkan sampai 100 notifikasi terakhir.{s.filtered.length ? ' Geser item ke kiri untuk menghapus.' : ''}</p>
+            <p className="text-xs text-muted">
+              Menampilkan sampai 100 notifikasi terakhir.
+              {s.filtered.length ? ' Geser item ke kiri untuk menghapus.' : ''}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={!s.pagedKeys.length} icon={<ChevronsUpDown className="size-4" />} onClick={s.toggleAllNotifications}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!s.pagedKeys.length}
+              icon={<ChevronsUpDown className="size-4" />}
+              onClick={s.toggleAllNotifications}
+            >
               {s.allPagedExpanded ? 'Tutup Semua' : 'Buka Semua'}
             </Button>
-            <Button type="button" size="sm" variant="outline" disabled={s.busy || s.unreadCount === 0} icon={<CheckCheck className="size-4" />} onClick={s.markAllRead}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={s.busy || s.unreadCount === 0}
+              icon={<CheckCheck className="size-4" />}
+              onClick={s.markAllRead}
+            >
               Tandai Semua Dibaca
             </Button>
-            <Button type="button" size="sm" variant="danger" disabled={s.busy || s.items.length === 0} icon={<Trash2 className="size-4" />} onClick={s.clearNotificationHistory}>
+            <Button
+              type="button"
+              size="sm"
+              variant="danger"
+              disabled={s.busy || s.items.length === 0}
+              icon={<Trash2 className="size-4" />}
+              onClick={s.clearNotificationHistory}
+            >
               Hapus Riwayat
             </Button>
           </div>
@@ -169,7 +220,11 @@ export default function NotificationsPage() {
           />
 
           <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
-            <div className="flex w-max min-w-full gap-1 rounded-lg border border-outline/50 bg-surface-lowest p-1 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]" role="tablist" aria-label="Filter kategori notifikasi">
+            <div
+              className="flex w-max min-w-full gap-1 rounded-lg border border-outline/50 bg-surface-lowest p-1 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]"
+              role="tablist"
+              aria-label="Filter kategori notifikasi"
+            >
               {CATEGORIES.map(([key, label]) => (
                 <button
                   key={key}
@@ -179,7 +234,9 @@ export default function NotificationsPage() {
                   aria-selected={s.filter === key}
                   onClick={() => s.setFilter(key)}
                   className={`min-h-10 sm:min-h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition ${
-                    s.filter === key ? 'bg-primary text-white shadow-xs' : 'text-muted hover:bg-surface-low hover:text-on-surface dark:hover:bg-[#242424]'
+                    s.filter === key
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'text-muted hover:bg-surface-low hover:text-on-surface dark:hover:bg-[#242424]'
                   }`}
                 >
                   {label}
@@ -191,7 +248,13 @@ export default function NotificationsPage() {
 
         {Boolean(s.filtered.length) && (
           <Card noPadding className="overflow-hidden">
-            <Pagination position="top" {...s.page} onPageChange={s.page.setPage} onPageSizeChange={s.page.setPageSize} pageSizes={[25, 50, 100, 200]} />
+            <Pagination
+              position="top"
+              {...s.page}
+              onPageChange={s.page.setPage}
+              onPageSizeChange={s.page.setPageSize}
+              pageSizes={[25, 50, 100, 200]}
+            />
           </Card>
         )}
 
@@ -201,19 +264,18 @@ export default function NotificationsPage() {
 
         {Boolean(s.filtered.length) && (
           <Card noPadding className="overflow-hidden">
-            <Pagination {...s.page} onPageChange={s.page.setPage} onPageSizeChange={s.page.setPageSize} pageSizes={[25, 50, 100, 200]} />
+            <Pagination
+              {...s.page}
+              onPageChange={s.page.setPage}
+              onPageSizeChange={s.page.setPageSize}
+              pageSizes={[25, 50, 100, 200]}
+            />
           </Card>
         )}
 
         {s.hasMoreServer && (
           <div className="flex justify-center pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              loading={s.loadingMore}
-              onClick={s.loadMoreNotifications}
-            >
+            <Button type="button" variant="outline" size="sm" loading={s.loadingMore} onClick={s.loadMoreNotifications}>
               Muat Lebih Banyak Notifikasi
             </Button>
           </div>
@@ -225,9 +287,11 @@ export default function NotificationsPage() {
         notification={s.selectedDetail}
         onClose={() => {
           if (s.selectedDetail?.notification_id != null) {
-            window.dispatchEvent(new CustomEvent('dls_notif_modal_closed', {
-              detail: { notificationId: s.selectedDetail.notification_id },
-            }));
+            window.dispatchEvent(
+              new CustomEvent('dls_notif_modal_closed', {
+                detail: { notificationId: s.selectedDetail.notification_id },
+              })
+            );
           }
           s.setSelectedDetail(null);
         }}

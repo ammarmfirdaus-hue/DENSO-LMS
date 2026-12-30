@@ -6,7 +6,7 @@ import { SUITE_ADMIN_USER, SUITE_TEACHER_USER, createFullMockApi } from '../help
 
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
-const { state, mock_apiProxy, mockAlert } = ({
+const { state, mock_apiProxy, mockAlert } = {
   state: { failUrls: new Set(), notifCallCount: 0, reviewerTransferEmailSent: false, apiFn: async () => ({}) },
   mock_apiProxy: jest.fn((...args) => state.apiFn(...args)),
   mockAlert: {
@@ -14,9 +14,9 @@ const { state, mock_apiProxy, mockAlert } = ({
     error: jest.fn(async () => {}),
     warning: jest.fn(async () => {}),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Ditolak karena belum memenuhi syarat')
-  }
-});
+    prompt: jest.fn(async () => 'Ditolak karena belum memenuhi syarat'),
+  },
+};
 state.apiFn = createFullMockApi(state);
 
 jest.mock('../../src/api/client', () => {
@@ -27,22 +27,22 @@ jest.mock('../../src/api/client', () => {
     resolveCourseThumbnailUrl: (v) => v || '',
     resolveAvatarUrl: (v) => v || '',
     getApiBase: () => 'http://127.0.0.1:3001/api/v1',
-    API_BASE: 'http://127.0.0.1:3001/api/v1'
+    API_BASE: 'http://127.0.0.1:3001/api/v1',
   };
 });
 
 jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: mockAlert, showAlert: mockAlert }));
 jest.mock('../../src/utils/xlsx-export', () => ({
   downloadStyledXlsx: jest.fn(() => {}),
-  formatNpkAndName: (n, f) => `${n} / ${f}`
+  formatNpkAndName: (n, f) => `${n} / ${f}`,
 }));
 jest.mock('../../src/utils/userGuide', () => ({ startUserGuide: jest.fn() }));
-jest.mock('../../src/utils/browserNotifications', () => ({
+jest.mock('../../src/services/browserNotifications', () => ({
   getBrowserNotificationPermission: () => 'granted',
   hasAskedBrowserNotificationPermission: () => true,
   requestBrowserNotificationPermission: async () => 'granted',
   showBrowserNotification: jest.fn(() => {}),
-  ensureWebPushSubscription: jest.fn(async () => {})
+  ensureWebPushSubscription: jest.fn(async () => {}),
 }));
 
 const AppLayout = require('../../src/layouts/AppLayout.jsx').default;
@@ -146,58 +146,58 @@ describe('AppLayout, Notifications, Users', () => {
     await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
   });
 
-async function submitReviewerCreationForm() {
-  const revForm = document.querySelector('form');
-  if (!revForm) return;
-  const fieldValues = [
-    ['npk', '200099'],
-    ['fullname', 'Budi Reviewer'],
-    ['email', 'budi.rev@denso-lms.co.id'],
-    ['password', 'PasswordKuat123!']
-  ];
-  for (const [name, value] of fieldValues) {
-    const inp = revForm.querySelector(`input[name="${name}"]`);
-    if (inp) fireEvent.change(inp, { target: { value } });
+  async function submitReviewerCreationForm() {
+    const revForm = document.querySelector('form');
+    if (!revForm) return;
+    const fieldValues = [
+      ['npk', '200099'],
+      ['fullname', 'Budi Reviewer'],
+      ['email', 'budi.rev@denso-lms.co.id'],
+      ['password', 'PasswordKuat123!'],
+    ];
+    for (const [name, value] of fieldValues) {
+      const inp = revForm.querySelector(`input[name="${name}"]`);
+      if (inp) fireEvent.change(inp, { target: { value } });
+    }
+    const sendCb = revForm.querySelector('input[name="sendEmail"]');
+    if (sendCb && !sendCb.checked) fireEvent.click(sendCb);
+    fireEvent.submit(revForm);
+    await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
   }
-  const sendCb = revForm.querySelector('input[name="sendEmail"]');
-  if (sendCb && !sendCb.checked) fireEvent.click(sendCb);
-  fireEvent.submit(revForm);
-  await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
-}
 
-async function exerciseEditUserFormValidation() {
-  const editForm = document.getElementById('edit-user-account-form');
-  const editSendCb = editForm.querySelector('input[name="sendEmail"]');
-  const editPw = editForm.querySelector('input[name="password"]');
-  if (editSendCb && !editSendCb.checked) fireEvent.click(editSendCb);
-  if (editPw) fireEvent.change(editPw, { target: { value: 'short' } });
-  fireEvent.submit(editForm);
-  await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
+  async function exerciseEditUserFormValidation() {
+    const editForm = document.getElementById('edit-user-account-form');
+    const editSendCb = editForm.querySelector('input[name="sendEmail"]');
+    const editPw = editForm.querySelector('input[name="password"]');
+    if (editSendCb && !editSendCb.checked) fireEvent.click(editSendCb);
+    if (editPw) fireEvent.change(editPw, { target: { value: 'short' } });
+    fireEvent.submit(editForm);
+    await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
 
-  mockAlert.success.mockClear();
-  mockAlert.error.mockClear();
-  if (editPw) fireEvent.change(editPw, { target: { value: 'PasswordKuat123!' } });
-  const editNpk = editForm.querySelector('input[name="newNpk"]');
-  if (editNpk) fireEvent.change(editNpk, { target: { value: '400099' } });
-  fireEvent.submit(editForm);
-  await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
-  await waitFor(() => expect(document.getElementById('edit-user-account-form')).toBeFalsy());
-}
+    mockAlert.success.mockClear();
+    mockAlert.error.mockClear();
+    if (editPw) fireEvent.change(editPw, { target: { value: 'PasswordKuat123!' } });
+    const editNpk = editForm.querySelector('input[name="newNpk"]');
+    if (editNpk) fireEvent.change(editNpk, { target: { value: '400099' } });
+    fireEvent.submit(editForm);
+    await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());
+    await waitFor(() => expect(document.getElementById('edit-user-account-form')).toBeFalsy());
+  }
 
-async function exerciseReviewerTransferAndDeactivate() {
-  fireEvent.click(screen.getByRole('button', { name: /Nonaktifkan Dina Rahmawati/i }));
-  await tick();
-  fireEvent.click(screen.getByRole('button', { name: /Nonaktifkan Rini Reviewer/i }));
-  await tick();
-  const transferForm = document.querySelector('select[name="targetReviewerNpk"]')?.closest('form');
-  if (!transferForm) return;
-  fireEvent.submit(transferForm);
-  await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
-  const sel = transferForm.querySelector('select[name="targetReviewerNpk"]');
-  fireEvent.change(sel, { target: { value: '200002' } });
-  fireEvent.submit(transferForm);
-  await tick();
-}
+  async function exerciseReviewerTransferAndDeactivate() {
+    fireEvent.click(screen.getByRole('button', { name: /Nonaktifkan Dina Rahmawati/i }));
+    await tick();
+    fireEvent.click(screen.getByRole('button', { name: /Nonaktifkan Rini Reviewer/i }));
+    await tick();
+    const transferForm = document.querySelector('select[name="targetReviewerNpk"]')?.closest('form');
+    if (!transferForm) return;
+    fireEvent.submit(transferForm);
+    await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
+    const sel = transferForm.querySelector('select[name="targetReviewerNpk"]');
+    fireEvent.change(sel, { target: { value: '200002' } });
+    fireEvent.submit(transferForm);
+    await tick();
+  }
 
   // covers Users create-reviewer, remove avatar, and edge cases.
   it('covers Users create-reviewer, remove avatar, and edge cases', async () => {

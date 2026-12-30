@@ -1,15 +1,15 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 /* Ordered CSS partials preserving exact cascade order (must precede non-@import at-rules). */
-@import "./partials/tokens.css";
-@import "./partials/dark-mode.css";
-@import "./partials/shell-and-actions.css";
-@import "./partials/tables-and-cards.css";
-@import "./partials/modals-and-guides.css";
+@import './partials/tokens.css';
+@import './partials/dark-mode.css';
+@import './partials/shell-and-actions.css';
+@import './partials/tables-and-cards.css';
+@import './partials/modals-and-guides.css';
 @custom-variant dark (&:where(.dark, .dark *));
 @source "../";
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* DENSO brand palette on warm operational surfaces (matched with Student portal) */
@@ -34,7 +34,7 @@
   /* Neutral Charcoal Application Shell (Zero blue-navy tint) */
   --color-shell-bg: rgba(26, 26, 26, 0.96);
   --color-shell-bg-strong: rgba(20, 20, 20, 0.98);
-  --color-shell-border: rgba(255, 255, 255, 0.10);
+  --color-shell-border: rgba(255, 255, 255, 0.1);
   --color-shell-text: #ededed;
   --color-shell-muted: rgba(237, 237, 237, 0.68);
   --color-shell-input: rgba(255, 255, 255, 0.08);

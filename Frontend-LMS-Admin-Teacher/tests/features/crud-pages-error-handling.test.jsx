@@ -4,10 +4,10 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 import { SUITE_ADMIN_USER, SUITE_TEACHER_USER, createCatchesApi } from '../helpers/suiteApiMocks.js';
 
-const { state, mock_apiProxy } = ({
+const { state, mock_apiProxy } = {
   state: { failMethods: new Set(), apiFn: async () => ({}) },
-  mock_apiProxy: jest.fn((...args) => state.apiFn(...args))
-});
+  mock_apiProxy: jest.fn((...args) => state.apiFn(...args)),
+};
 state.apiFn = createCatchesApi(state);
 
 jest.mock('../../src/api/client', () => {
@@ -18,18 +18,20 @@ jest.mock('../../src/api/client', () => {
     authToken: { get: () => 'tok', set: jest.fn(), clear: jest.fn() },
     storeApiBaseUrl: jest.fn(),
     api: (...args) => mock_apiProxy(...args),
-    fetchApi: jest.fn(async () => ({ ok: true, blob: async () => new Blob(['pdf']), json: async () => ({}) }))
+    fetchApi: jest.fn(async () => ({ ok: true, blob: async () => new Blob(['pdf']), json: async () => ({}) })),
   };
 });
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
     info: jest.fn(),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Alasan tidak memenuhi syarat')
-  }
+    prompt: jest.fn(async () => 'Alasan tidak memenuhi syarat'),
+  },
 }));
 
 const UsersPage = require('../../src/features/users/DX_LMS_M_Users.jsx').default;
@@ -148,7 +150,9 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
     expect(await screen.findByText('Dina')).toBeTruthy();
     state.failMethods.add('POST');
     for (const pattern of [/Setujui/i, /Tolak/i, /Antrean/i]) {
-      const b = screen.queryAllByRole('button').find((x) => pattern.test((x.title || '') + ' ' + (x.textContent || '')));
+      const b = screen
+        .queryAllByRole('button')
+        .find((x) => pattern.test((x.title || '') + ' ' + (x.textContent || '')));
       if (b) fireEvent.click(b);
     }
     state.failMethods.delete('POST');
@@ -205,4 +209,3 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
     await waitFor(() => expect(mock_apiProxy).toHaveBeenCalled());
   });
 });
-

@@ -39,8 +39,8 @@ final class StudentQuizPostActionsTest extends TestCase
     // Verifies invalid quiz types redirect and exceeding the tab-violation threshold triggers a 303 auto-submit redirect on reload.
     public function testInvalidTypeRedirectsAndLiveViolationAutoSubmits(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/StudentApi.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/StudentApi.php';
         require_once APP_ROOT . '/Core/DX_LMS_M_Controller.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Quiz.php';

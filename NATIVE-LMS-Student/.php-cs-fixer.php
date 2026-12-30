@@ -21,6 +21,10 @@ $finder = (new PhpCsFixer\Finder())
 return (new PhpCsFixer\Config())
     ->setRules([
         '@PSR12' => true,
+        'statement_indentation' => false,
+        'control_structure_continuation_position' => false,
+        'single_space_around_construct' => false,
+        'no_spaces_after_function_name' => true,
         'array_syntax' => ['syntax' => 'short'],
         'no_unused_imports' => true,
         'single_quote' => true,

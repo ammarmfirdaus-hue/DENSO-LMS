@@ -7,9 +7,11 @@ export default function DeferredViewport({
   fallback = null,
   rootMargin = '220px 0px',
   minHeight = 260,
-  className = ''
+  className = '',
 }) {
-  const [visible, setVisible] = useState(() => typeof window === 'undefined' || typeof IntersectionObserver === 'undefined');
+  const [visible, setVisible] = useState(
+    () => typeof window === 'undefined' || typeof IntersectionObserver === 'undefined'
+  );
   const hostRef = useRef(null);
 
   useEffect(() => {

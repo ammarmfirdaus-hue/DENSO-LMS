@@ -14,14 +14,16 @@ export default function RefreshButton({
   variant = 'outline',
   responsiveIconOnly = false,
   className = '',
-  title = 'Muat ulang data halaman ini'
+  title = 'Muat ulang data halaman ini',
 }) {
   const [pending, setPending] = useState(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   function handleClick(event) {

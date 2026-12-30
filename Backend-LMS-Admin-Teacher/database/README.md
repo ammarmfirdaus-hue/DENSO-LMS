@@ -3,6 +3,7 @@
 Laravel-style versioned migrations and modular seeders for `DX_LMS_AdminTeacher`.
 
 ## Structure
+
 - `migrate.js` — CLI runner (`status`, `migrate`, `migrate:fresh`, `seed`, `fresh:seed`)
 - `migrations/` — Timestamped SQL Server migrations (`YYYY_MM_DD_HHMMSS_action_table.sql`)
 - `seeders/`
@@ -15,6 +16,7 @@ Laravel-style versioned migrations and modular seeders for `DX_LMS_AdminTeacher`
 - `init-sqlserver.{sql,sh,js}` — Idempotent container/login bootstrap
 
 ## Commands
+
 ```bash
 npm run db:migrate:status
 npm run db:migrate
@@ -22,5 +24,5 @@ npm run db:migrate:fresh
 npm run db:seed
 npm run db:fresh:seed
 ```
-> Run the **Student** `fresh:seed` first so `student_progress_snapshots`, `student_certificates`, and `support_chat_messages` link to live MySQL `student_id`s.
 
+> Run the **Student** `fresh:seed` first so `student_progress_snapshots`, `student_certificates`, and `support_chat_messages` link to live MySQL `student_id`s.

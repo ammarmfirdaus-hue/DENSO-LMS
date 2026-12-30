@@ -6,9 +6,9 @@ const SubmissionPreviewModal = require('../../src/features/materials/SubmissionP
 import MaterialContentPreview, {
   resolveVideoEmbed,
   resolveDirectVideoUrl,
-  resolveMaterialFileUrl
+  resolveMaterialFileUrl,
 } from '../../src/features/materials/MaterialContentPreview';
-const TargetStudentSelector = require('../../src/features/courses/TargetStudentSelector').default;
+const TargetStudentSelector = require('../../src/features/courses/components/TargetStudentSelector').default;
 const Footer = require('../../src/components/Footer').default;
 
 const mock_apiMock = jest.fn(async (url) => {
@@ -16,8 +16,8 @@ const mock_apiMock = jest.fn(async (url) => {
     return {
       students: [
         { student_id: 1, npk: '400001', fullname: 'Dina Rahmawati', department: 'Produksi' },
-        { student_id: 2, npk: '400002', fullname: 'Bagus Saputra', department: 'QC' }
-      ]
+        { student_id: 2, npk: '400002', fullname: 'Bagus Saputra', department: 'QC' },
+      ],
     };
   }
   return {};
@@ -26,9 +26,11 @@ const mock_apiMock = jest.fn(async (url) => {
 jest.mock('../../src/api/client', () => ({
   API_BASE: 'http://127.0.0.1:3001/api/v1',
   api: (...args) => mock_apiMock(...args),
-  getAssetUrl: (p) => p || ''
+  getAssetUrl: (p) => p || '',
 }));
-jest.mock('../../src/features/materials/PdfCanvasViewer', () => ({ __esModule: true, default: ({ title }) => <div data-testid="pdf-canvas">{title}</div>
+jest.mock('../../src/features/materials/PdfCanvasViewer', () => ({
+  __esModule: true,
+  default: ({ title }) => <div data-testid="pdf-canvas">{title}</div>,
 }));
 
 describe('MaterialContentPreview & SubmissionPreviewModal', () => {
@@ -44,23 +46,63 @@ describe('MaterialContentPreview & SubmissionPreviewModal', () => {
     expect(resolveMaterialFileUrl({ submission_id: 9, file_path: 'sub.pdf' })).toContain('/submissions/9/file');
 
     const { rerender } = render(
-      <MaterialContentPreview material={{ title: 'Materi Teks', material_type: 'text', content: '<p>Konten safety</p>' }} />
+      <MaterialContentPreview
+        material={{ title: 'Materi Teks', material_type: 'text', content: '<p>Konten safety</p>' }}
+      />
     );
     expect(screen.getByText(/Konten safety/)).toBeTruthy();
 
-    rerender(<MaterialContentPreview material={{ title: 'Link LOTO', material_type: 'link', content: 'https://denso.co.id/loto' }} />);
+    rerender(
+      <MaterialContentPreview
+        material={{ title: 'Link LOTO', material_type: 'link', content: 'https://denso.co.id/loto' }}
+      />
+    );
     expect(screen.getByText(/Kunjungi Tautan/i)).toBeTruthy();
 
-    rerender(<MaterialContentPreview material={{ title: 'Video YT', material_type: 'video', content: 'https://youtu.be/dQw4w9WgXcQ' }} />);
+    rerender(
+      <MaterialContentPreview
+        material={{ title: 'Video YT', material_type: 'video', content: 'https://youtu.be/dQw4w9WgXcQ' }}
+      />
+    );
     expect(document.querySelector('iframe')).toBeTruthy();
 
-    rerender(<MaterialContentPreview material={{ title: 'Audio Briefing', material_type: 'audio', submission_id: 2, file_path: 'b.mp3', original_file_name: 'b.mp3' }} />);
+    rerender(
+      <MaterialContentPreview
+        material={{
+          title: 'Audio Briefing',
+          material_type: 'audio',
+          submission_id: 2,
+          file_path: 'b.mp3',
+          original_file_name: 'b.mp3',
+        }}
+      />
+    );
     expect(document.querySelector('audio')).toBeTruthy();
 
-    rerender(<MaterialContentPreview material={{ title: 'Infografis K3', material_type: 'image', material_id: 3, file_path: 'k3.webp', original_file_name: 'k3.webp' }} />);
+    rerender(
+      <MaterialContentPreview
+        material={{
+          title: 'Infografis K3',
+          material_type: 'image',
+          material_id: 3,
+          file_path: 'k3.webp',
+          original_file_name: 'k3.webp',
+        }}
+      />
+    );
     expect(document.querySelector('img')).toBeTruthy();
 
-    rerender(<MaterialContentPreview material={{ title: 'Slide Safety', material_type: 'document', submission_id: 4, file_path: 's.pptx', original_file_name: 's.pptx' }} />);
+    rerender(
+      <MaterialContentPreview
+        material={{
+          title: 'Slide Safety',
+          material_type: 'document',
+          submission_id: 4,
+          file_path: 's.pptx',
+          original_file_name: 's.pptx',
+        }}
+      />
+    );
     expect(screen.getByText(/s\.pptx/)).toBeTruthy();
   });
 
@@ -80,7 +122,7 @@ describe('MaterialContentPreview & SubmissionPreviewModal', () => {
           status: 'pending_review',
           content: '<p>Langkah penguncian breaker</p>',
           submitter_name: 'Budi',
-          reviewer_name: 'Rini'
+          reviewer_name: 'Rini',
         }}
         onClose={onClose}
         onEdit={onEdit}
@@ -140,9 +182,9 @@ describe('TargetStudentSelector & Footer', () => {
     const origGeo = navigator.geolocation;
     Object.defineProperty(navigator, 'geolocation', {
       value: {
-        getCurrentPosition: jest.fn((ok) => ok({ coords: { latitude: -6.3, longitude: 107.1 } }))
+        getCurrentPosition: jest.fn((ok) => ok({ coords: { latitude: -6.3, longitude: 107.1 } })),
       },
-      configurable: true
+      configurable: true,
     });
 
     render(

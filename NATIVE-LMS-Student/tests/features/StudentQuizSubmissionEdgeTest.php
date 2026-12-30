@@ -11,8 +11,8 @@ final class StudentQuizSubmissionEdgeTest extends TestCase
     // Verifies file size, extension, and MIME guards alongside strict required-answer checks and allowPartial submission behavior.
     public function testSaveQuizAnswerFileGuardsAndPartialSubmitValidation(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/StudentApi.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/StudentApi.php';
 
         $savedPaths = [];
 

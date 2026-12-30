@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowLeft,
-  Clock,
-  FileJson,
-  RefreshCw,
-  RotateCcw,
-  UploadCloud
-} from 'lucide-react';
+import { ArrowLeft, Clock, FileJson, RefreshCw, RotateCcw, UploadCloud } from 'lucide-react';
 import { api, fetchApi } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
@@ -63,7 +56,9 @@ export default function BackupRestorePage() {
       .finally(() => {
         if (active) setLoadingHistory(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Poll the active restore job every 1.5s and refresh history once it reaches a terminal state.
@@ -73,7 +68,7 @@ export default function BackupRestorePage() {
     const poll = async () => {
       try {
         const result = await fetchApi(`/jobs/${restoreJob.jobId}/events?after=0`, {
-          credentials: 'include'
+          credentials: 'include',
         });
         if (!result.ok) return;
         const body = await result.json();
@@ -112,13 +107,13 @@ export default function BackupRestorePage() {
       const datasetSummary = Object.entries(parsed.datasets).map(([key, val]) => ({
         key,
         label: DATASET_LABEL_MAP[key] || key,
-        count: Array.isArray(val?.rows) ? val.rows.length : Number(val?.count || 0)
+        count: Array.isArray(val?.rows) ? val.rows.length : Number(val?.count || 0),
       }));
       setFilePreview({
         exportedAt: parsed.exportedAt || null,
         exportedBy: parsed.exportedBy || '-',
         scope: parsed.scope || 'selected',
-        datasets: datasetSummary
+        datasets: datasetSummary,
       });
     } catch {
       setFileError('File bukan JSON yang valid atau rusak.');
@@ -137,7 +132,7 @@ export default function BackupRestorePage() {
       text: 'Data dari file backup akan diproses melalui antrean dan memperbarui data yang cocok.',
       confirmText: 'Ya, Pulihkan Data',
       cancelText: 'Batal',
-      icon: 'warning'
+      icon: 'warning',
     });
     if (!confirmed) return;
 
@@ -148,20 +143,22 @@ export default function BackupRestorePage() {
       const response = await fetchApi('/settings/backup/restore', {
         method: 'POST',
         body: formData,
-        credentials: 'include'
+        credentials: 'include',
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(body?.error?.message || `Restore gagal (HTTP ${response.status}).`);
       }
       if (body?.jobId) {
-        window.dispatchEvent(new CustomEvent('dls_job_created', {
-          detail: {
-            jobId: Number(body.jobId),
-            jobType: 'backup_restore',
-            total: Number(body.total || 0),
-          }
-        }));
+        window.dispatchEvent(
+          new CustomEvent('dls_job_created', {
+            detail: {
+              jobId: Number(body.jobId),
+              jobType: 'backup_restore',
+              total: Number(body.total || 0),
+            },
+          })
+        );
       }
       setRestoreJob({
         jobId: body.jobId,
@@ -169,9 +166,12 @@ export default function BackupRestorePage() {
         total_items: body.total,
         processed_items: 0,
         success_count: 0,
-        failure_count: 0
+        failure_count: 0,
       });
-      void showAlert.success('Pemulihan Masuk Antrean', 'Proses pemulihan sedang berjalan dan dapat dipantau di halaman ini.');
+      void showAlert.success(
+        'Pemulihan Masuk Antrean',
+        'Proses pemulihan sedang berjalan dan dapat dipantau di halaman ini.'
+      );
       loadRestoreHistory();
     } catch (error) {
       void showAlert.error('Pemulihan Gagal', error);
@@ -269,16 +269,15 @@ export default function BackupRestorePage() {
         <Card
           title="Progres Pemulihan Aktif"
           subtitle="Pantau proses antrean restore yang baru saja dijalankan."
-          action={
-            restoreJob && <StatusBadge status={restoreJob.status} />
-          }
+          action={restoreJob && <StatusBadge status={restoreJob.status} />}
         >
           {!restoreJob ? (
             <div className="py-10 text-center">
               <RotateCcw className="mx-auto mb-2.5 size-8 text-muted opacity-40" />
               <p className="text-sm font-semibold text-on-surface">Belum ada proses berjalan</p>
               <p className="mt-1 text-xs text-muted">
-                Setelah Anda menekan &ldquo;Mulai Pulihkan Data&rdquo;, progres per batch akan muncul secara langsung di sini.
+                Setelah Anda menekan &ldquo;Mulai Pulihkan Data&rdquo;, progres per batch akan muncul secara langsung di
+                sini.
               </p>
             </div>
           ) : (
@@ -308,9 +307,7 @@ export default function BackupRestorePage() {
                 <div className="mb-1.5 flex items-center justify-between text-xs text-muted">
                   <span>Job #{restoreJob.jobId}</span>
                   <span className="font-mono font-semibold text-on-surface">
-                    {Math.round(
-                      ((restoreJob.processed_items || 0) / Math.max(1, restoreJob.total_items || 1)) * 100
-                    )}%
+                    {Math.round(((restoreJob.processed_items || 0) / Math.max(1, restoreJob.total_items || 1)) * 100)}%
                   </span>
                 </div>
                 <div className="h-2.5 overflow-hidden rounded-full bg-surface-container">
@@ -320,7 +317,7 @@ export default function BackupRestorePage() {
                       width: `${Math.min(
                         100,
                         ((restoreJob.processed_items || 0) / Math.max(1, restoreJob.total_items || 1)) * 100
-                      )}%`
+                      )}%`,
                     }}
                   />
                 </div>
@@ -353,9 +350,7 @@ export default function BackupRestorePage() {
             <p className="text-sm font-semibold text-on-surface">
               {loadingHistory ? 'Memuat riwayat pemulihan...' : 'Belum ada riwayat pemulihan data'}
             </p>
-            <p className="mt-1 text-xs text-muted">
-              Proses pemulihan yang dijalankan akan tercatat otomatis di sini.
-            </p>
+            <p className="mt-1 text-xs text-muted">Proses pemulihan yang dijalankan akan tercatat otomatis di sini.</p>
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -366,20 +361,13 @@ export default function BackupRestorePage() {
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-on-surface">
-                      Restore Job #{job.job_id}
-                    </span>
+                    <span className="font-mono text-xs font-bold text-on-surface">Restore Job #{job.job_id}</span>
                     <StatusBadge status={job.status || 'pending'} />
                   </div>
                   <p className="text-xs text-muted">
                     Diproses {job.processed_items || 0}/{job.total_items || 0} batch · Berhasil{' '}
-                    <strong className="text-emerald-700 dark:text-emerald-300">
-                      {job.success_count || 0}
-                    </strong>{' '}
-                    · Gagal{' '}
-                    <strong className="text-red-700 dark:text-red-300">
-                      {job.failure_count || 0}
-                    </strong>
+                    <strong className="text-emerald-700 dark:text-emerald-300">{job.success_count || 0}</strong> · Gagal{' '}
+                    <strong className="text-red-700 dark:text-red-300">{job.failure_count || 0}</strong>
                     {job.owner_npk ? ` · Oleh ${job.owner_npk}` : ''}
                   </p>
                 </div>
@@ -395,4 +383,3 @@ export default function BackupRestorePage() {
     </div>
   );
 }
-

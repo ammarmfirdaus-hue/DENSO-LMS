@@ -106,12 +106,12 @@ test('WebAuthn, User Guide menu, and edge cases', async () => {
   globalThis.EventSource = win.EventSource;
   win.DLS_FORUM_API_BASE = 'http://127.0.0.1:3001/api/v1';
 
-  require('../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
-  require('../../public/assets/js/DX_LMS_M_Form_Persist.js');
+  require('../../public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
+  require('../../public/assets/js/utils/DX_LMS_M_Form_Persist.js');
   require('../../public/assets/js/notifications/DX_LMS_M_Notifications_View.js');
   require('../../public/assets/js/forum/DX_LMS_M_Forum_Utils.js');
   require('../../public/assets/js/forum/DX_LMS_M_Forum_Category_View.js');
-  require('../../public/assets/js/DX_LMS_M_Forum_Client.js');
+  require('../../public/assets/js/forum/DX_LMS_M_Forum_Client.js');
 
   await new Promise((r) => origTimeout(r, 40));
 
@@ -259,8 +259,8 @@ test('DX_LMS_M_Notifications_Client filters, paginates, and edge cases', async (
 
   for (const rel of [
     '../../public/assets/js/notifications/DX_LMS_M_Notifications_View.js',
-    '../../public/assets/js/DX_LMS_M_Notifications_Client.js',
-    '../../public/assets/js/DX_LMS_M_Notifications_Badge.js'
+    '../../public/assets/js/notifications/DX_LMS_M_Notifications_Client.js',
+    '../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js'
   ]) {
     const p = require.resolve(rel);
     jest.resetModules();
@@ -315,7 +315,7 @@ test('DX_LMS_M_Student_User_Guide builds section tour steps and renders', () => 
     }
   };
 
-  const guidePath = require.resolve('../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
+  const guidePath = require.resolve('../../public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
   jest.resetModules();
   require(guidePath);
   win.document.dispatchEvent(new win.Event('DOMContentLoaded'));

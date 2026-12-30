@@ -28,7 +28,9 @@ describe('DX_LMS_M_Support_Chat SSE, send, delete history, and refresh', () => {
     sseListeners = {};
     origEventSource = window.EventSource;
     window.EventSource = class MockEventSource {
-      addEventListener(type, fn) { sseListeners[type] = fn; }
+      addEventListener(type, fn) {
+        sseListeners[type] = fn;
+      }
       close() {}
     };
 
@@ -96,7 +98,9 @@ describe('DX_LMS_M_Support_Chat SSE, send, delete history, and refresh', () => {
     const replyInput = screen.getByLabelText('Tulis balasan untuk siswa');
     fireEvent.change(replyInput, { target: { value: 'Siap dibantu!' } });
     fireEvent.submit(replyInput.closest('form'));
-    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/support-chat/messages', expect.objectContaining({ method: 'POST' })));
+    await waitFor(() =>
+      expect(mockApi).toHaveBeenCalledWith('/support-chat/messages', expect.objectContaining({ method: 'POST' }))
+    );
 
     // Refresh button
     const refreshBtn = screen.queryByTitle(/Muat ulang/i);
@@ -106,7 +110,10 @@ describe('DX_LMS_M_Support_Chat SSE, send, delete history, and refresh', () => {
     const deleteBtn = screen.getByRole('button', { name: /Hapus Riwayat/i });
     fireEvent.click(deleteBtn);
     await waitFor(() =>
-      expect(mockApi).toHaveBeenCalledWith('/support-chat/conversations/5', expect.objectContaining({ method: 'DELETE' }))
+      expect(mockApi).toHaveBeenCalledWith(
+        '/support-chat/conversations/5',
+        expect.objectContaining({ method: 'DELETE' })
+      )
     );
 
     // Trigger SSE cleared event cleanly

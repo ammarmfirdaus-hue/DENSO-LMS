@@ -29,11 +29,39 @@ const actionIcons = [
 ];
 
 const ICON_ONLY_ACTION_SET = new Set([
-  'detail', 'lihat', 'buka', 'pratinjau', 'preview', 'edit', 'ubah', 'perbarui',
-  'hapus', 'delete', 'remove', 'unduh', 'download', 'salin', 'copy', 'setujui',
-  'tolak', 'kirim', 'reset', 'nonaktifkan', 'aktifkan', 'pulihkan', 'restore',
-  'arsip', 'email', 'koreksi', 'nilai', 'review', 'lihat detail', 'lihat jawaban',
-  'buka detail', 'buka lagi', 'detail nilai'
+  'detail',
+  'lihat',
+  'buka',
+  'pratinjau',
+  'preview',
+  'edit',
+  'ubah',
+  'perbarui',
+  'hapus',
+  'delete',
+  'remove',
+  'unduh',
+  'download',
+  'salin',
+  'copy',
+  'setujui',
+  'tolak',
+  'kirim',
+  'reset',
+  'nonaktifkan',
+  'aktifkan',
+  'pulihkan',
+  'restore',
+  'arsip',
+  'email',
+  'koreksi',
+  'nilai',
+  'review',
+  'lihat detail',
+  'lihat jawaban',
+  'buka detail',
+  'buka lagi',
+  'detail nilai',
 ]);
 const ACTION_SOLID_RULES = [
   [/(?:^(?:edit|ubah|perbarui)\b)|\bedit\b/i, 'dls-action-solid-edit'],
@@ -112,7 +140,10 @@ function decorateAction(control) {
 
   const visibleText = (control.innerText || control.value || '').replace(/\s+/g, ' ').trim();
   const label = [control.getAttribute('aria-label'), control.getAttribute('title'), visibleText]
-    .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!control.querySelector(ICON_CHILD_SELECTOR) && label && control.tagName !== 'INPUT') {
     const iconName = iconFor(label);
     if (iconName) {
@@ -120,7 +151,8 @@ function decorateAction(control) {
       icon.className = 'material-symbol dls-action-icon';
       icon.setAttribute('aria-hidden', 'true');
       icon.textContent = iconName;
-      const iconTarget = (control.classList.contains('dls-btn') && control.querySelector(':scope > .dls-btn-content')) || control;
+      const iconTarget =
+        (control.classList.contains('dls-btn') && control.querySelector(':scope > .dls-btn-content')) || control;
       iconTarget.prepend(icon);
     }
   }
@@ -132,7 +164,8 @@ function decorateAction(control) {
 
   const background = /rgba?\(([^)]+)\)/.exec(getComputedStyle(control).backgroundColor)?.[1].split(',').map(Number);
   const alpha = background?.length === 4 ? background[3] : 1;
-  const isPureWhiteBg = background && background.length >= 3 && background[0] >= 248 && background[1] >= 248 && background[2] >= 248;
+  const isPureWhiteBg =
+    background && background.length >= 3 && background[0] >= 248 && background[1] >= 248 && background[2] >= 248;
   if (!background || alpha < 0.85 || isPureWhiteBg) {
     applyActionSolidClass(control, label);
   }
@@ -140,7 +173,11 @@ function decorateAction(control) {
 
 function isActionVisible(control) {
   for (let element = control; element instanceof Element; element = element.parentElement) {
-    if (element.hidden || getComputedStyle(element).display === 'none' || getComputedStyle(element).visibility === 'hidden') {
+    if (
+      element.hidden ||
+      getComputedStyle(element).display === 'none' ||
+      getComputedStyle(element).visibility === 'hidden'
+    ) {
       return false;
     }
   }
@@ -156,12 +193,11 @@ function updateActionGroup(group) {
   }
 
   const controls = Array.from(group.children);
-  const containsOnlyActions = controls.length > 0 && controls.every(control =>
-    control.matches(actionSelector) && control.dataset.dlsActionIgnore !== 'true'
-  );
-  const hasIconOnly = controls.some(control =>
-    control.classList.contains('dls-action-icon-only') ||
-    control.classList.contains('dls-action-icon-btn')
+  const containsOnlyActions =
+    controls.length > 0 &&
+    controls.every((control) => control.matches(actionSelector) && control.dataset.dlsActionIgnore !== 'true');
+  const hasIconOnly = controls.some(
+    (control) => control.classList.contains('dls-action-icon-only') || control.classList.contains('dls-action-icon-btn')
   );
   const visibleCount = containsOnlyActions ? controls.filter(isActionVisible).length : 0;
   group.classList.toggle('dls-action-grid-2x2', visibleCount === 4 && !hasIconOnly);
@@ -181,7 +217,7 @@ function scan(root = document) {
 
   controls.forEach(decorateAction);
   const visitedGroups = new Set();
-  controls.forEach(control => {
+  controls.forEach((control) => {
     const parent = control.parentElement;
     if (parent && !visitedGroups.has(parent)) {
       visitedGroups.add(parent);
@@ -196,10 +232,10 @@ let flushTimer = null;
 
 function flushPendingScans() {
   flushTimer = null;
-  const roots = Array.from(pendingRoots).filter(node => node?.isConnected);
+  const roots = Array.from(pendingRoots).filter((node) => node?.isConnected);
   pendingRoots.clear();
   // Skip child nodes already covered by an ancestor scheduled in the same frame.
-  const topRoots = roots.filter(node => !roots.some(other => other !== node && other.contains(node)));
+  const topRoots = roots.filter((node) => !roots.some((other) => other !== node && other.contains(node)));
   for (const node of topRoots) {
     scan(node);
   }
@@ -218,7 +254,7 @@ function scheduleMutationScan(node) {
 }
 
 scan();
-new MutationObserver(records => {
+new MutationObserver((records) => {
   for (const record of records) {
     scheduleMutationScan(record.target);
     for (const node of record.addedNodes) {
@@ -229,18 +265,74 @@ new MutationObserver(records => {
 
 // Universal centered-spinner & rate-limit controller for processing, submit, fetch, and render buttons.
 const PROCESS_VERBS = new Set([
-  'masuk', 'login', 'daftar', 'enroll', 'simpan', 'save', 'kirim', 'send',
-  'hapus', 'delete', 'remove', 'edit', 'ubah', 'perbarui', 'update', 'buat',
-  'tambah', 'create', 'add', 'unduh', 'download', 'export', 'ekspor', 'cetak',
-  'print', 'cari', 'search', 'filter', 'reset', 'muat', 'load', 'lacak',
-  'refresh', 'sinkron', 'sync', 'pulihkan', 'restore', 'setuju', 'setujui',
-  'approve', 'tolak', 'reject', 'mulai', 'lanjut', 'lanjutkan', 'selesai',
-  'koreksi', 'verify', 'verifikasi', 'ajukan', 'publikasi', 'publish',
-  'aktivasi', 'nonaktif', 'nonaktifkan', 'arsip', 'tandai', 'salin', 'copy',
-  'otp', 'keluar', 'logout', 'uji', 'test'
+  'masuk',
+  'login',
+  'daftar',
+  'enroll',
+  'simpan',
+  'save',
+  'kirim',
+  'send',
+  'hapus',
+  'delete',
+  'remove',
+  'edit',
+  'ubah',
+  'perbarui',
+  'update',
+  'buat',
+  'tambah',
+  'create',
+  'add',
+  'unduh',
+  'download',
+  'export',
+  'ekspor',
+  'cetak',
+  'print',
+  'cari',
+  'search',
+  'filter',
+  'reset',
+  'muat',
+  'load',
+  'lacak',
+  'refresh',
+  'sinkron',
+  'sync',
+  'pulihkan',
+  'restore',
+  'setuju',
+  'setujui',
+  'approve',
+  'tolak',
+  'reject',
+  'mulai',
+  'lanjut',
+  'lanjutkan',
+  'selesai',
+  'koreksi',
+  'verify',
+  'verifikasi',
+  'ajukan',
+  'publikasi',
+  'publish',
+  'aktivasi',
+  'nonaktif',
+  'nonaktifkan',
+  'arsip',
+  'tandai',
+  'salin',
+  'copy',
+  'otp',
+  'keluar',
+  'logout',
+  'uji',
+  'test',
 ]);
 const CLOSE_LABEL_WORDS = new Set(['tutup', 'batal', 'cancel', 'close', 'tutup modal', 'batal modal']);
-const SPIN_IGNORE_CONTAINERS = '[data-dls-spin-ignore="true"], #dlsAdminSidebar, #bottomNavBar, #studentMobileProfileDropup, #dlsRightPanel, #curriculumDropdown, .eb-nav-aside, .dls-shell-chrome-strong, aside nav, nav.fixed.bottom-0, .driver-popover, .tox-tinymce, .tox-tbtn, #dlsImagePreviewOverlay';
+const SPIN_IGNORE_CONTAINERS =
+  '[data-dls-spin-ignore="true"], #dlsAdminSidebar, #bottomNavBar, #studentMobileProfileDropup, #dlsRightPanel, #curriculumDropdown, .eb-nav-aside, .dls-shell-chrome-strong, aside nav, nav.fixed.bottom-0, .driver-popover, .tox-tinymce, .tox-tbtn, #dlsImagePreviewOverlay';
 const processClickSelector = 'button, a[role="button"], a[href], input[type="submit"], input[type="button"]';
 const activeButtonStates = new WeakMap();
 const activeControls = new Set();
@@ -249,11 +341,17 @@ let recentInteractContext = null;
 function resolveControlLabel(control) {
   const visible = (control.innerText || control.textContent || control.value || '').replace(/\s+/g, ' ').trim();
   return [control.getAttribute('aria-label'), control.getAttribute('title'), visible]
-    .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function hasProcessVerb(label) {
-  const normalized = String(label || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
+  const normalized = String(label || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .trim();
   if (!normalized) return false;
   return normalized.split(/\s+/).some((token) => PROCESS_VERBS.has(token));
 }
@@ -268,7 +366,8 @@ function isSpinIgnoredControl(control) {
   const isSubmit = control.getAttribute('type') === 'submit';
   const label = resolveControlLabel(control).toLowerCase();
   if (!isSubmit && CLOSE_LABEL_WORDS.has(label)) return true;
-  if (!isSubmit && /^(reset pencarian|hapus kata kunci|hapus pencarian|perkecil|lebarkan|tutup\b)/i.test(label)) return true;
+  if (!isSubmit && /^(reset pencarian|hapus kata kunci|hapus pencarian|perkecil|lebarkan|tutup\b)/i.test(label))
+    return true;
   return !isSubmit && /password|kata sandi/i.test(control.getAttribute('aria-label') || '');
 }
 
@@ -276,10 +375,20 @@ function isNavigationCtaAnchor(control) {
   if (control.tagName !== 'A') return false;
   if (control.hasAttribute('download') || (control.target && control.target !== '_self')) return false;
   const href = control.getAttribute('href') || '';
-  if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) {
+  if (
+    !href ||
+    href.startsWith('#') ||
+    href.startsWith('javascript:') ||
+    href.startsWith('mailto:') ||
+    href.startsWith('tel:')
+  ) {
     return false;
   }
-  return control.classList.contains('dls-btn') || control.classList.contains('dls-action-control') || control.getAttribute('role') === 'button';
+  return (
+    control.classList.contains('dls-btn') ||
+    control.classList.contains('dls-action-control') ||
+    control.getAttribute('role') === 'button'
+  );
 }
 
 function isProcessActionControl(control) {
@@ -346,9 +455,10 @@ function finalizeStop(control) {
   if (injectedWrap) {
     injectedWrap.remove();
   } else {
-    const legacyWrap = !control.classList.contains('dls-btn') && control.dataset.dlsSpinManaged !== 'true'
-      ? control.querySelector(':scope > .dls-btn-spinner-wrap[aria-hidden="true"]')
-      : null;
+    const legacyWrap =
+      !control.classList.contains('dls-btn') && control.dataset.dlsSpinManaged !== 'true'
+        ? control.querySelector(':scope > .dls-btn-spinner-wrap[aria-hidden="true"]')
+        : null;
     if (legacyWrap) legacyWrap.remove();
   }
   control.dataset.dlsCooldownUntil = String(Date.now() + 260);
@@ -387,7 +497,7 @@ function startControlProcessing(control, options = {}) {
     minUntil: now + minMs,
     pendingPromises: new Set(),
     releaseTimer: null,
-    safetyTimer: window.setTimeout(() => finalizeStop(control), timeoutMs)
+    safetyTimer: window.setTimeout(() => finalizeStop(control), timeoutMs),
   };
   activeButtonStates.set(control, state);
   activeControls.add(control);
@@ -423,7 +533,7 @@ function recordRecentInteraction(control) {
     fetchStarted: false,
     clearTimer: window.setTimeout(() => {
       if (recentInteractContext?.control === control) recentInteractContext = null;
-    }, 60)
+    }, 60),
   };
 }
 
@@ -434,8 +544,14 @@ function trackFetchForControl(control, promise) {
   if (!state) return;
   state.pendingPromises.add(promise);
   Promise.resolve(promise).then(
-    () => { state.pendingPromises.delete(promise); scheduleRelease(control); },
-    () => { state.pendingPromises.delete(promise); scheduleRelease(control); }
+    () => {
+      state.pendingPromises.delete(promise);
+      scheduleRelease(control);
+    },
+    () => {
+      state.pendingPromises.delete(promise);
+      scheduleRelease(control);
+    }
   );
 }
 
@@ -527,6 +643,8 @@ window.dlsButtonLoading = {
   stop: (control) => scheduleRelease(control, true),
   withLock: (control, asyncFn) => {
     startControlProcessing(control, { minMs: 280, timeoutMs: 30000 });
-    return Promise.resolve().then(asyncFn).finally(() => scheduleRelease(control));
-  }
+    return Promise.resolve()
+      .then(asyncFn)
+      .finally(() => scheduleRelease(control));
+  },
 };

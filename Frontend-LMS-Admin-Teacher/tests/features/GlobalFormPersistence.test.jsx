@@ -6,7 +6,7 @@ const { default: GlobalFormPersistence, clearFormPersistence } = require('../../
 const MobileTableScrollHint = require('../../src/components/MobileTableScrollHint').default;
 const { default: GlobalImagePreview, isPreviewableImageElement } = require('../../src/components/GlobalImagePreview');
 const ReviewerTransferModalBase = require('../../src/components/ReviewerTransferModalBase').default;
-const { buildAccountDirectoryColumns } = require('../../src/utils/table-columns');
+const { buildAccountDirectoryColumns } = require('../../src/components/table/table-columns');
 
 describe('GlobalFormPersistence & clearFormPersistence', () => {
   beforeEach(() => {
@@ -19,7 +19,10 @@ describe('GlobalFormPersistence & clearFormPersistence', () => {
 
   // Persists opted-in form inputs/selects/checkboxes and restores.
   it('persists opted-in form inputs/selects/checkboxes and restores', () => {
-    window.localStorage.setItem('dls_rp_form_v1:custom:create_draft::#titleInput', JSON.stringify({ v: 'Materi K3', at: Date.now() }));
+    window.localStorage.setItem(
+      'dls_rp_form_v1:custom:create_draft::#titleInput',
+      JSON.stringify({ v: 'Materi K3', at: Date.now() })
+    );
     const { rerender } = render(
       <MemoryRouter initialEntries={['/courses/new?tab=materi']}>
         <GlobalFormPersistence />
@@ -59,7 +62,11 @@ describe('MobileTableScrollHint, GlobalImagePreview, and edge cases', () => {
   // Runs MobileTableScrollHint safely on overflowed mobile tables.
   it('runs MobileTableScrollHint safely on overflowed mobile tables', () => {
     const origMatchMedia = window.matchMedia;
-    window.matchMedia = jest.fn((q) => ({ matches: q.includes('max-width: 1023px'), addEventListener: jest.fn(), removeEventListener: jest.fn() }));
+    window.matchMedia = jest.fn((q) => ({
+      matches: q.includes('max-width: 1023px'),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    }));
     jest.useFakeTimers();
 
     render(
@@ -67,8 +74,18 @@ describe('MobileTableScrollHint, GlobalImagePreview, and edge cases', () => {
         <MobileTableScrollHint />
         <div id="wrap" className="overflow-x-auto">
           <table aria-label="Daftar Staf">
-            <thead><tr><th>NPK</th><th>Nama</th></tr></thead>
-            <tbody><tr><td>100001</td><td>Hendra</td></tr></tbody>
+            <thead>
+              <tr>
+                <th>NPK</th>
+                <th>Nama</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>100001</td>
+                <td>Hendra</td>
+              </tr>
+            </tbody>
           </table>
         </div>
       </MemoryRouter>
@@ -78,9 +95,13 @@ describe('MobileTableScrollHint, GlobalImagePreview, and edge cases', () => {
     Object.defineProperty(wrap, 'clientWidth', { value: 320, configurable: true });
     wrap.getBoundingClientRect = () => ({ width: 320, height: 180, top: 80, right: 320 });
 
-    act(() => { jest.advanceTimersByTime(600); });
+    act(() => {
+      jest.advanceTimersByTime(600);
+    });
     expect(document.querySelector('[aria-label="Daftar Staf"]')).not.toBeNull();
-    act(() => { jest.advanceTimersByTime(2000); });
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
     expect(wrap.scrollWidth).toBeGreaterThan(wrap.clientWidth);
     jest.useRealTimers();
     window.matchMedia = origMatchMedia;
@@ -91,7 +112,9 @@ describe('MobileTableScrollHint, GlobalImagePreview, and edge cases', () => {
     render(
       <div>
         <GlobalImagePreview />
-        <header><img id="hdrLogo" src="/denso-vector-logo.png" alt="Logo DENSO" /></header>
+        <header>
+          <img id="hdrLogo" src="/denso-vector-logo.png" alt="Logo DENSO" />
+        </header>
         <main>
           <img id="imgA" src="https://example.com/a.webp" alt="Diagram A" />
           <img id="imgB" src="https://example.com/b.webp" alt="Diagram B" />
@@ -120,7 +143,11 @@ describe('MobileTableScrollHint, GlobalImagePreview, and edge cases', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
 
     act(() => {
-      window.dispatchEvent(new CustomEvent('dls:open-image-preview', { detail: { src: 'https://example.com/custom.webp', alt: 'Sertifikat' } }));
+      window.dispatchEvent(
+        new CustomEvent('dls:open-image-preview', {
+          detail: { src: 'https://example.com/custom.webp', alt: 'Sertifikat' },
+        })
+      );
     });
     expect(screen.getByText(/Sertifikat/)).toBeTruthy();
   });
@@ -131,10 +158,15 @@ describe('MobileTableScrollHint, GlobalImagePreview, and edge cases', () => {
     const onClose = jest.fn();
     render(
       <ReviewerTransferModalBase
-        transferTarget={{ employee_npk: '200001', fullname: 'Rini Reviewer', active_reviews: 2, pendingAction: 'deactivate' }}
+        transferTarget={{
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          active_reviews: 2,
+          pendingAction: 'deactivate',
+        }}
         reviewers={[
           { employee_npk: '200001', fullname: 'Rini Reviewer', active_reviews: 2 },
-          { employee_npk: '200002', fullname: 'Andi Reviewer', active_reviews: 1 }
+          { employee_npk: '200002', fullname: 'Andi Reviewer', active_reviews: 1 },
         ]}
         busy={false}
         onClose={onClose}
@@ -150,7 +182,7 @@ describe('MobileTableScrollHint, GlobalImagePreview, and edge cases', () => {
       selectAriaLabel: 'Pilih semua',
       disableSelect: false,
       allSelected: false,
-      onToggleSelectAll: jest.fn()
+      onToggleSelectAll: jest.fn(),
     });
     expect(cols).toHaveLength(7);
     expect(cols[0].key).toBe('select');

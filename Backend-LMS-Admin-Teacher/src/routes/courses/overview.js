@@ -1,26 +1,28 @@
 const { sql, pool } = require('../../config/database');
-const { encodePublicId } = require('../../services/public-route-id');
+const { encodePublicId } = require('../../utils/public-route-id');
 const { getQuizStore } = require('../../services/quiz-store');
 const { getStudentManagementPool } = require('../../services/student-auth');
 const { getActiveLearnersForCourse } = require('./helpers');
 
 async function loadOverviewTargetStudents(courseId) {
-  const targetRes = await pool.request().input('id', sql.BigInt, courseId)
+  const targetRes = await pool
+    .request()
+    .input('id', sql.BigInt, courseId)
     .query('SELECT student_npk, created_at FROM dbo.course_target_students WHERE course_id=@id ORDER BY id');
-  const targetStudents = targetRes.recordset.map(r => ({ npk: r.student_npk, fullname: r.student_npk }));
+  const targetStudents = targetRes.recordset.map((r) => ({ npk: r.student_npk, fullname: r.student_npk }));
   const studentPool = getStudentManagementPool();
   if (!studentPool || !targetStudents.length) return targetStudents;
   try {
-    const npks = targetStudents.map(t => t.npk);
+    const npks = targetStudents.map((t) => t.npk);
     const [stuRows] = await studentPool.query(
       `SELECT npk,fullname,department FROM student_accounts WHERE npk IN (${npks.map(() => '?').join(',')})`,
       npks
     );
-    const map = new Map(stuRows.map(s => [s.npk, s]));
-    return targetStudents.map(t => ({
+    const map = new Map(stuRows.map((s) => [s.npk, s]));
+    return targetStudents.map((t) => ({
       npk: t.npk,
       fullname: map.get(t.npk)?.fullname || t.npk,
-      department: map.get(t.npk)?.department || ''
+      department: map.get(t.npk)?.department || '',
     }));
   } catch {
     return targetStudents;
@@ -37,7 +39,7 @@ async function loadOverviewQuizzes(courseCode, sessions, hideDrafts) {
        FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id WHERE c.course_code=?`,
       [courseCode]
     );
-    const visibleSessionIds = new Set(sessions.map(s => String(s.session_id)));
+    const visibleSessionIds = new Set(sessions.map((s) => String(s.session_id)));
     const quizIds = quizRows.map((qz) => qz.quiz_id).filter(Boolean);
     const questionsByQuiz = new Map();
     if (quizIds.length) {
@@ -59,15 +61,15 @@ async function loadOverviewQuizzes(courseCode, sessions, hideDrafts) {
         passing_score: Number(qz.passing_score ?? 75),
         max_tab_violations: Number(qz.max_tab_violations ?? 3),
         total_points: Number(questions.reduce((acc, q) => acc + Number(q.points ?? 0), 0).toFixed(2)),
-        questions: questions.map(q => ({
+        questions: questions.map((q) => ({
           ...q,
           question_type: q.question_type || 'pg',
           image_path: q.image_path || null,
-          options: typeof q.options === 'string' ? JSON.parse(q.options) : (q.options || []),
+          options: typeof q.options === 'string' ? JSON.parse(q.options) : q.options || [],
           correct_option: Number(q.correct_option ?? 0),
           answer_key: q.answer_key || null,
-          points: Number(q.points ?? 10)
-        }))
+          points: Number(q.points ?? 10),
+        })),
       };
       if (qz.quiz_type === 'module_quiz' && Number(qz.session_id) > 0) {
         if (!hideDrafts || visibleSessionIds.has(String(qz.session_id))) {
@@ -102,15 +104,20 @@ async function loadLatestReviewEmailDelivery(courseId) {
       reviewerNpk: latest.reviewer_npk,
       reviewerName: latest.reviewer_name || null,
       recipientEmail: latest.recipient_email || null,
-      status: latest.used_at ? 'opened' : (latest.email_delivery_status || 'unknown'),
+      status: latest.used_at ? 'opened' : latest.email_delivery_status || 'unknown',
       rawStatus: latest.email_delivery_status || null,
       messageId: latest.email_message_id || null,
       smtpResponse: latest.email_smtp_response || null,
-      mxHosts: latest.email_mx_hosts ? String(latest.email_mx_hosts).split(',').map(s => s.trim()).filter(Boolean) : [],
+      mxHosts: latest.email_mx_hosts
+        ? String(latest.email_mx_hosts)
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [],
       error: latest.email_error || null,
       sentAt: latest.email_sent_at || latest.created_at || null,
       usedAt: latest.used_at || null,
-      expiresAt: latest.expires_at || null
+      expiresAt: latest.expires_at || null,
     };
   } catch {
     return null;
@@ -118,8 +125,11 @@ async function loadLatestReviewEmailDelivery(courseId) {
 }
 
 // Loads the complete course payload (metadata, sessions, materials, target students, quizzes, learners, email status).
-async function loadCourseOverview(courseId, { includeSubmissions = true, user = null, excludeDraftSessions = null } = {}) {
-  const hideDrafts = excludeDraftSessions ?? (user?.role === 'reviewer');
+async function loadCourseOverview(
+  courseId,
+  { includeSubmissions = true, user = null, excludeDraftSessions = null } = {}
+) {
+  const hideDrafts = excludeDraftSessions ?? user?.role === 'reviewer';
   const courseResult = await pool.request().input('id', sql.BigInt, courseId)
     .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.target_department_id,c.enrollment_scope,
       c.validity_days,c.recertify_course_id,
@@ -142,8 +152,12 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
   course.public_id = encodePublicId('course', course.course_id);
   course.review_status = course.review_status || 'draft';
   course.enrollment_scope = course.enrollment_scope || 'all';
-  const prereqRes = await pool.request().input('cid', sql.BigInt, courseId)
-    .query('SELECT prerequisite_course_id FROM dbo.course_prerequisites WHERE course_id=@cid ORDER BY prerequisite_course_id');
+  const prereqRes = await pool
+    .request()
+    .input('cid', sql.BigInt, courseId)
+    .query(
+      'SELECT prerequisite_course_id FROM dbo.course_prerequisites WHERE course_id=@cid ORDER BY prerequisite_course_id'
+    );
   course.prerequisite_course_ids = prereqRes.recordset.map((r) => Number(r.prerequisite_course_id));
 
   const draftClause = hideDrafts ? "AND status='active'" : '';
@@ -160,34 +174,39 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
         FROM dbo.course_materials m JOIN dbo.course_sessions s ON s.session_id=m.session_id
         LEFT JOIN dbo.material_submissions ms ON ms.published_material_id=m.material_id AND ms.status='published'
         WHERE s.course_id=@id ${draftSessionJoinClause}
-        ORDER BY s.sort_order,s.session_id,m.sort_order,m.material_id`)
+        ORDER BY s.sort_order,s.session_id,m.sort_order,m.material_id`),
   ]);
 
-  const sessions = sessionsResult.recordset.map(session => ({
+  const sessions = sessionsResult.recordset.map((session) => ({
     ...session,
-    materials: materialResult.recordset.filter(material => material.session_id === session.session_id).map(material => ({
-      material_id: material.material_id,
-      title: material.title,
-      material_type: material.material_type,
-      min_read_minutes: Number(material.min_read_minutes ?? 1),
-      content: material.content,
-      sort_order: material.sort_order,
-      created_at: material.created_at,
-      original_file_name: material.original_file_name || null,
-      fileUrl: material.file_path ? `/material-workflow/published/${material.material_id}/file` : null
-    }))
+    materials: materialResult.recordset
+      .filter((material) => material.session_id === session.session_id)
+      .map((material) => ({
+        material_id: material.material_id,
+        title: material.title,
+        material_type: material.material_type,
+        min_read_minutes: Number(material.min_read_minutes ?? 1),
+        content: material.content,
+        sort_order: material.sort_order,
+        created_at: material.created_at,
+        original_file_name: material.original_file_name || null,
+        fileUrl: material.file_path ? `/material-workflow/published/${material.material_id}/file` : null,
+      })),
   }));
 
   const [targetStudents, { quiz, moduleQuizzes }, emailDelivery] = await Promise.all([
     loadOverviewTargetStudents(courseId),
     loadOverviewQuizzes(course.course_code, sessions, hideDrafts),
-    loadLatestReviewEmailDelivery(courseId)
+    loadLatestReviewEmailDelivery(courseId),
   ]);
 
   let submissions = [];
   if (includeSubmissions && user) {
-    const submissionsResult = await pool.request().input('id', sql.BigInt, courseId)
-      .input('npk', sql.VarChar(50), user.sub).input('isAdmin', sql.Bit, user.role === 'admin')
+    const submissionsResult = await pool
+      .request()
+      .input('id', sql.BigInt, courseId)
+      .input('npk', sql.VarChar(50), user.sub)
+      .input('isAdmin', sql.Bit, user.role === 'admin')
       .query(`SELECT ms.submission_id,ms.session_id,ms.title,ms.material_type,ms.content,ms.original_file_name,
         ms.status,ms.submitted_by,COALESCE(submitter.fullname, ms.submitter_name, ms.submitted_by) AS submitter_name,ms.reviewer_npk,COALESCE(reviewer.fullname, ms.reviewer_name, ms.reviewer_npk) AS reviewer_name,
         ms.reviewer_comment,ms.admin_comment,ms.created_at,ms.published_material_id
@@ -206,7 +225,15 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
     console.warn('Active learners lookup skipped:', err?.message || err);
   }
 
-  return { course: { ...course, active_learners_count: activeLearnersCount }, sessions, targetStudents, quiz, moduleQuizzes, submissions, emailDelivery };
+  return {
+    course: { ...course, active_learners_count: activeLearnersCount },
+    sessions,
+    targetStudents,
+    quiz,
+    moduleQuizzes,
+    submissions,
+    emailDelivery,
+  };
 }
 
 // Creates or updates the course's Post Test in MySQL inline during course create/edit.
@@ -218,9 +245,19 @@ async function upsertCourseQuizInline(courseRow, quizData, actorNpk) {
     `INSERT INTO courses(course_code,title,description,category,target_division,enrollment_scope,status)
      VALUES(?,?,?,?,?,?,?)
      ON DUPLICATE KEY UPDATE title=VALUES(title),description=VALUES(description),category=VALUES(category),target_division=VALUES(target_division),enrollment_scope=VALUES(enrollment_scope)`,
-    [courseRow.course_code, courseRow.title, courseRow.description || '', ['Wajib', 'Pilihan'].includes(courseRow.category) ? courseRow.category : 'Wajib', courseRow.target_division || null, courseRow.enrollment_scope === 'specific' ? 'specific' : 'all', isPublished ? 'active' : 'inactive']
+    [
+      courseRow.course_code,
+      courseRow.title,
+      courseRow.description || '',
+      ['Wajib', 'Pilihan'].includes(courseRow.category) ? courseRow.category : 'Wajib',
+      courseRow.target_division || null,
+      courseRow.enrollment_scope === 'specific' ? 'specific' : 'all',
+      isPublished ? 'active' : 'inactive',
+    ]
   );
-  const [cRows] = await store.execute('SELECT course_id FROM courses WHERE course_code=? LIMIT 1', [courseRow.course_code]);
+  const [cRows] = await store.execute('SELECT course_id FROM courses WHERE course_code=? LIMIT 1', [
+    courseRow.course_code,
+  ]);
   if (!cRows.length) return null;
 
   const conn = await store.getConnection();
@@ -233,20 +270,40 @@ async function upsertCourseQuizInline(courseRow, quizData, actorNpk) {
     let quizId;
     if (existing.length) {
       quizId = existing[0].quiz_id;
-      await conn.execute('UPDATE course_quizzes SET title=?,description=?,passing_score=?,max_tab_violations=?,status=?,updated_by=? WHERE quiz_id=?',
-        [quizData.title, quizData.description || null, quizData.passingScore ?? 75, Number(quizData.maxTabViolations ?? 3), quizData.status || 'published', actorNpk, quizId]);
+      await conn.execute(
+        'UPDATE course_quizzes SET title=?,description=?,passing_score=?,max_tab_violations=?,status=?,updated_by=? WHERE quiz_id=?',
+        [
+          quizData.title,
+          quizData.description || null,
+          quizData.passingScore ?? 75,
+          Number(quizData.maxTabViolations ?? 3),
+          quizData.status || 'published',
+          actorNpk,
+          quizId,
+        ]
+      );
       await conn.execute('DELETE FROM course_quiz_questions WHERE quiz_id=?', [quizId]);
     } else {
       const [created] = await conn.execute(
         "INSERT INTO course_quizzes(course_id,session_id,quiz_type,title,description,passing_score,max_tab_violations,status,created_by,updated_by) VALUES(?,0,'post_test',?,?,?,?,?,?,?)",
-        [cRows[0].course_id, quizData.title, quizData.description || null, quizData.passingScore ?? 75, Number(quizData.maxTabViolations ?? 3), quizData.status || 'published', actorNpk, actorNpk]
+        [
+          cRows[0].course_id,
+          quizData.title,
+          quizData.description || null,
+          quizData.passingScore ?? 75,
+          Number(quizData.maxTabViolations ?? 3),
+          quizData.status || 'published',
+          actorNpk,
+          actorNpk,
+        ]
       );
       quizId = created.insertId;
     }
-    await conn.execute(
-      'UPDATE course_quizzes SET max_tab_violations=?,updated_by=? WHERE course_id=?',
-      [Number(quizData.maxTabViolations ?? 3), actorNpk, cRows[0].course_id]
-    );
+    await conn.execute('UPDATE course_quizzes SET max_tab_violations=?,updated_by=? WHERE course_id=?', [
+      Number(quizData.maxTabViolations ?? 3),
+      actorNpk,
+      cRows[0].course_id,
+    ]);
     const questionValues = [];
     const questionParams = [];
     for (const [idx, q] of quizData.questions.entries()) {
@@ -258,7 +315,7 @@ async function upsertCourseQuizInline(courseRow, quizData, actorNpk) {
         qType,
         q.text,
         q.imagePath || null,
-        JSON.stringify(qType === 'pg' ? (q.options || []) : []),
+        JSON.stringify(qType === 'pg' ? q.options || [] : []),
         qType === 'pg' ? (q.correctOption ?? 0) : 0,
         q.answerKey || null,
         qPoints,
@@ -283,5 +340,5 @@ async function upsertCourseQuizInline(courseRow, quizData, actorNpk) {
 
 module.exports = {
   loadCourseOverview,
-  upsertCourseQuizInline
+  upsertCourseQuizInline,
 };

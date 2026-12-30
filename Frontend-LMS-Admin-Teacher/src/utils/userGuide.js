@@ -46,7 +46,9 @@ export function getPageGuideInfo(pathname, role) {
   }
 
   if (visibleSteps.length === 0) {
-    const sections = Array.from(document.querySelectorAll('main section, main form, main article, main table')).filter(isElementVisible).slice(0, 6);
+    const sections = Array.from(document.querySelectorAll('main section, main form, main article, main table'))
+      .filter(isElementVisible)
+      .slice(0, 6);
     sections.forEach((sec, idx) => {
       const heading = sec.querySelector('h1, h2, h3, h4')?.textContent?.trim();
       visibleSteps.push({
@@ -54,7 +56,8 @@ export function getPageGuideInfo(pathname, role) {
         element: sec,
         popover: {
           title: heading || `Bagian Halaman ${idx + 1}`,
-          description: 'Bagian ini memuat data operasional, filter pencarian, tabel informasi, atau formulir interaktif pada modul yang sedang Anda buka.',
+          description:
+            'Bagian ini memuat data operasional, filter pencarian, tabel informasi, atau formulir interaktif pada modul yang sedang Anda buka.',
           side: 'top',
           align: 'start',
         },
@@ -79,7 +82,9 @@ function animateTourSuckBack(driverInstance) {
   isDestroyingTour = true;
 
   const finishDestroy = () => {
-    try { driverInstance.destroy(); } catch {}
+    try {
+      driverInstance.destroy();
+    } catch {}
     if (activeDriver === driverInstance) activeDriver = null;
     isDestroyingTour = false;
   };
@@ -87,7 +92,10 @@ function animateTourSuckBack(driverInstance) {
   const popoverEl = document.querySelector('.driver-popover');
   const overlayEl = document.querySelector('.driver-overlay');
   const bubbleEl = document.getElementById('tour-guide-btn');
-  if (!popoverEl || !bubbleEl) { finishDestroy(); return; }
+  if (!popoverEl || !bubbleEl) {
+    finishDestroy();
+    return;
+  }
 
   const pRect = popoverEl.getBoundingClientRect();
   const bRect = bubbleEl.getBoundingClientRect();
@@ -108,7 +116,9 @@ function animateTourSuckBack(driverInstance) {
 // Destroys any active tour and starts a new Driver.js walkthrough for the given route and role.
 export function startUserGuide(pathname, role, startIndex = 0) {
   if (activeDriver) {
-    try { activeDriver.destroy(); } catch {}
+    try {
+      activeDriver.destroy();
+    } catch {}
     activeDriver = null;
   }
 

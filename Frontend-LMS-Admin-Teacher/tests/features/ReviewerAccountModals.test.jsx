@@ -3,9 +3,9 @@ import {
   CreateReviewerModal,
   EditReviewerModal,
   EmailReviewerModal,
-} from '../../src/features/reviewers/reviewers-page/ReviewerAccountModals';
-import SubmissionRow from '../../src/features/courses/course-detail/SubmissionRow';
-import { I18nProvider, LangSwitcher } from '../../src/utils/i18n';
+} from '../../src/features/reviewers/components/ReviewerAccountModals';
+import SubmissionRow from '../../src/features/courses/components/course-detail/SubmissionRow';
+import { I18nProvider, LangSwitcher } from '../../src/context/i18n';
 
 describe('reviewer modals, submission row, LangSwitcher, and action-controls', () => {
   beforeEach(() => {

@@ -18,14 +18,38 @@ const adminUser = {
   email: 'hendra@denso-lms.co.id',
   role: 'admin',
   permissions: [
-    'dashboard.view', 'activity.view', 'courses.view', 'courses.create', 'courses.manage_cover',
-    'courses.assign_trainer', 'courses.manage_sessions', 'materials.view', 'materials.submit',
-    'materials.send_to_reviewer', 'materials.review', 'materials.publish', 'materials.delete',
-    'quizzes.view', 'quizzes.manage', 'grades.view', 'grades.edit', 'users.view', 'users.manage',
-    'enrollments.view', 'enrollments.recommend', 'enrollments.decide', 'reviewers.view',
-    'reviewers.manage', 'forum.view', 'forum.participate', 'forum.moderate', 'notifications.view',
-    'notifications.send', 'settings.api', 'roles.manage'
-  ]
+    'dashboard.view',
+    'activity.view',
+    'courses.view',
+    'courses.create',
+    'courses.manage_cover',
+    'courses.assign_trainer',
+    'courses.manage_sessions',
+    'materials.view',
+    'materials.submit',
+    'materials.send_to_reviewer',
+    'materials.review',
+    'materials.publish',
+    'materials.delete',
+    'quizzes.view',
+    'quizzes.manage',
+    'grades.view',
+    'grades.edit',
+    'users.view',
+    'users.manage',
+    'enrollments.view',
+    'enrollments.recommend',
+    'enrollments.decide',
+    'reviewers.view',
+    'reviewers.manage',
+    'forum.view',
+    'forum.participate',
+    'forum.moderate',
+    'notifications.view',
+    'notifications.send',
+    'settings.api',
+    'roles.manage',
+  ],
 };
 
 let failMethods = new Set();
@@ -41,27 +65,90 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     return {
       departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
       positions: [{ position_id: 1, department_id: 1, name: 'Operator', is_active: true }],
-      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
+      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }],
     };
   }
   if (url.startsWith('/users')) {
     return {
       users: [
-        { employee_npk: '100001', fullname: 'Hendra Wijaya', email: 'hendra@denso-lms.co.id', role: 'admin', status: 'active' },
-        { employee_npk: '400001', fullname: DINA_NAME, email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter', avatar_path: '/uploads/d.webp' },
-        { employee_npk: '400002', fullname: 'Budi Nonaktif', email: 'budi@denso-lms.co.id', role: 'student', status: 'inactive', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter' },
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 2 },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0 }
-      ]
+        {
+          employee_npk: '100001',
+          fullname: 'Hendra Wijaya',
+          email: 'hendra@denso-lms.co.id',
+          role: 'admin',
+          status: 'active',
+        },
+        {
+          employee_npk: '400001',
+          fullname: DINA_NAME,
+          email: 'dina@denso-lms.co.id',
+          role: 'student',
+          status: 'active',
+          department: 'Produksi',
+          position: 'Operator',
+          plant: 'Plant 1 Sunter',
+          avatar_path: '/uploads/d.webp',
+        },
+        {
+          employee_npk: '400002',
+          fullname: 'Budi Nonaktif',
+          email: 'budi@denso-lms.co.id',
+          role: 'student',
+          status: 'inactive',
+          department: 'Produksi',
+          position: 'Operator',
+          plant: 'Plant 1 Sunter',
+        },
+        {
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          email: 'rini@denso-lms.co.id',
+          role: 'reviewer',
+          status: 'active',
+          active_reviews: 2,
+        },
+        {
+          employee_npk: '200002',
+          fullname: 'Andi Reviewer',
+          email: 'andi@denso-lms.co.id',
+          role: 'reviewer',
+          status: 'active',
+          active_reviews: 0,
+        },
+      ],
     };
   }
   if (url.startsWith('/reviewers')) {
     return {
       reviewers: [
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', status: 'active', department: 'HRD', position: 'Reviewer', active_reviews: 1 },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', status: 'active', department: 'QA', position: 'Lead', active_reviews: 0 },
-        { employee_npk: '200003', fullname: 'Cici Off', email: 'cici@denso-lms.co.id', status: 'inactive', department: 'QA', position: 'Lead', active_reviews: 0 }
-      ]
+        {
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          email: 'rini@denso-lms.co.id',
+          status: 'active',
+          department: 'HRD',
+          position: 'Reviewer',
+          active_reviews: 1,
+        },
+        {
+          employee_npk: '200002',
+          fullname: 'Andi Reviewer',
+          email: 'andi@denso-lms.co.id',
+          status: 'active',
+          department: 'QA',
+          position: 'Lead',
+          active_reviews: 0,
+        },
+        {
+          employee_npk: '200003',
+          fullname: 'Cici Off',
+          email: 'cici@denso-lms.co.id',
+          status: 'inactive',
+          department: 'QA',
+          position: 'Lead',
+          active_reviews: 0,
+        },
+      ],
     };
   }
   if (url.startsWith('/enrollments/options')) {
@@ -69,44 +156,58 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   }
   if (url.startsWith('/enrollments')) {
     return {
-      requests: [{ request_id: 1, student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: SAFETY_TITLE, status: 'pending', source: 'student' }],
-      courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }]
+      requests: [
+        {
+          request_id: 1,
+          student_npk: '400001',
+          student_name: 'Dina',
+          course_code: 'DX-01',
+          course_title: SAFETY_TITLE,
+          status: 'pending',
+          source: 'student',
+        },
+      ],
+      courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }],
     };
   }
   if (url.startsWith('/certificates/eligible-students')) {
     return {
-      items: [{
-        student_id: 1,
-        student_npk: '400001',
-        student_name: DINA_NAME,
-        department: 'Produksi',
-        position: 'Operator',
-        completed_courses_count: 1,
-        certificates_count: 0,
-        pending_courses_count: 1,
-        courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }]
-      }]
+      items: [
+        {
+          student_id: 1,
+          student_npk: '400001',
+          student_name: DINA_NAME,
+          department: 'Produksi',
+          position: 'Operator',
+          completed_courses_count: 1,
+          certificates_count: 0,
+          pending_courses_count: 1,
+          courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE }],
+        },
+      ],
     };
   }
   if (url.startsWith('/certificates')) {
     return {
-      items: [{
-        certificate_id: 77,
-        student_id: 1,
-        student_npk: '400001',
-        student_name: DINA_NAME,
-        course_id: 1,
-        course_code: 'DX-01',
-        course_title: SAFETY_TITLE,
-        award_type: 'certificate',
-        title: 'Sertifikat LOTO',
-        file_path: '/uploads/cert.pdf',
-        file_name: 'cert.pdf',
-        original_filename: 'cert.pdf',
-        file_size: 2048,
-        issued_by_name: 'Hendra',
-        issued_at: '2026-12-22T10:00:00Z'
-      }]
+      items: [
+        {
+          certificate_id: 77,
+          student_id: 1,
+          student_npk: '400001',
+          student_name: DINA_NAME,
+          course_id: 1,
+          course_code: 'DX-01',
+          course_title: SAFETY_TITLE,
+          award_type: 'certificate',
+          title: 'Sertifikat LOTO',
+          file_path: '/uploads/cert.pdf',
+          file_name: 'cert.pdf',
+          original_filename: 'cert.pdf',
+          file_size: 2048,
+          issued_by_name: 'Hendra',
+          issued_at: '2026-12-22T10:00:00Z',
+        },
+      ],
     };
   }
   if (url.startsWith('/notifications/members')) {
@@ -114,9 +215,20 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   }
   if (url.startsWith('/notifications')) {
     return {
-      notifications: [{ notification_id: 1, title: 'Info Penting', message: 'Pesan penting', category: 'announcement', priority: 'important', is_read: 0, created_at: '2026-12-22T10:00:00Z', sender_name: 'Hendra' }],
+      notifications: [
+        {
+          notification_id: 1,
+          title: 'Info Penting',
+          message: 'Pesan penting',
+          category: 'announcement',
+          priority: 'important',
+          is_read: 0,
+          created_at: '2026-12-22T10:00:00Z',
+          sender_name: 'Hendra',
+        },
+      ],
       unreadCount: 1,
-      recipients: [{ npk: '400001' }]
+      recipients: [{ npk: '400001' }],
     };
   }
   if (url.startsWith('/quizzes/DX-01')) {
@@ -128,20 +240,47 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
         passing_score: 75,
         max_tab_violations: 3,
         status: 'published',
-        questions: [{ text: 'Q1', options: ['A', 'B'], correct_option: 0, points: 100 }]
-      }
+        questions: [{ text: 'Q1', options: ['A', 'B'], correct_option: 0, points: 100 }],
+      },
     };
   }
   if (url.startsWith('/quizzes')) {
     return {
-      courses: [{ course_id: 1, course_code: 'DX-01', title: SAFETY_TITLE, category: 'Wajib', quiz: { quiz_id: 5, title: 'Post Test', passing_score: 75, question_count: 1, attempt_count: 1, status: 'published' } }]
+      courses: [
+        {
+          course_id: 1,
+          course_code: 'DX-01',
+          title: SAFETY_TITLE,
+          category: 'Wajib',
+          quiz: {
+            quiz_id: 5,
+            title: 'Post Test',
+            passing_score: 75,
+            question_count: 1,
+            attempt_count: 1,
+            status: 'published',
+          },
+        },
+      ],
     };
   }
   if (url.startsWith('/dashboard/courses') || url.startsWith('/courses')) {
     return {
-      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE, category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1, assigned_trainer_npk: '300001' }],
+      courses: [
+        {
+          course_id: 1,
+          public_id: 'pub-1',
+          course_code: 'DX-01',
+          title: SAFETY_TITLE,
+          category: 'Wajib',
+          review_status: 'published',
+          session_count: 1,
+          material_count: 1,
+          assigned_trainer_npk: '300001',
+        },
+      ],
       course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: SAFETY_TITLE },
-      sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [] }]
+      sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [] }],
     };
   }
   if (url.startsWith('/material-workflow/trainers')) {
@@ -150,7 +289,16 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   if (url.startsWith('/backup')) {
     return { tables: [], jobs: [], job: { job_id: 9, status: 'completed' } };
   }
-  return { ok: true, items: [], total: 1, message: 'OK', session: { session_id: 22, title: 'Sesi Baru' }, avatarPath: '/uploads/a.webp', emailSent: false, recipients: [{ npk: '400001' }] };
+  return {
+    ok: true,
+    items: [],
+    total: 1,
+    message: 'OK',
+    session: { session_id: 22, title: 'Sesi Baru' },
+    avatarPath: '/uploads/a.webp',
+    emailSent: false,
+    recipients: [{ npk: '400001' }],
+  };
 });
 
 jest.mock('../../src/api/client', () => {
@@ -161,28 +309,32 @@ jest.mock('../../src/api/client', () => {
     authToken: { get: () => 'tok', set: jest.fn(), clear: jest.fn() },
     storeApiBaseUrl: jest.fn(),
     api: (...args) => mock_apiMock(...args),
-    fetchApi: jest.fn(async () => ({ ok: true, blob: async () => new Blob(['ok']), json: async () => ({ ok: true }) }))
+    fetchApi: jest.fn(async () => ({ ok: true, blob: async () => new Blob(['ok']), json: async () => ({ ok: true }) })),
   };
 });
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
     info: jest.fn(),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => mock_customPromptVal)
-  }
+    prompt: jest.fn(async () => mock_customPromptVal),
+  },
 }));
 
-jest.mock('../../src/components/TinyEditor', () => ({ __esModule: true, default: ({ value, onChange }) => (
+jest.mock('../../src/components/TinyEditor', () => ({
+  __esModule: true,
+  default: ({ value, onChange }) => (
     <textarea aria-label="Editor" value={value || ''} onChange={(e) => onChange?.(e.target.value)} />
-  )
+  ),
 }));
 
 const Pagination = require('../../src/components/Pagination.jsx').default;
-const PlantUnitsTab = require('../../src/features/users/PlantUnitsTab.jsx').default;
-const OrgUnitsModal = require('../../src/features/users/OrgUnitsModal.jsx').default;
+const PlantUnitsTab = require('../../src/features/users/components/PlantUnitsTab.jsx').default;
+const OrgUnitsModal = require('../../src/features/users/components/OrgUnitsModal.jsx').default;
 const CoursesPage = require('../../src/features/courses/DX_LMS_T_Courses.jsx').default;
 const CertificatesPage = require('../../src/features/certificates/DX_LMS_T_Certificates.jsx').default;
 const QuizzesPage = require('../../src/features/quizzes/DX_LMS_T_Quizzes.jsx').default;
@@ -226,7 +378,18 @@ describe('PlantUnitsTab', () => {
   // Verifies pagination, PlantUnitsTab, and edge cases.
   it('Pagination, PlantUnitsTab, and edge cases', async () => {
     const setPage = jest.fn();
-    render(<Pagination page={1} totalPages={5} totalItems={50} pageSize={10} start={1} end={10} setPage={setPage} setPageSize={jest.fn()} />);
+    render(
+      <Pagination
+        page={1}
+        totalPages={5}
+        totalItems={50}
+        pageSize={10}
+        start={1}
+        end={10}
+        setPage={setPage}
+        setPageSize={jest.fn()}
+      />
+    );
     const jumpInp = document.querySelector('input[type="number"], input[aria-label*="Halaman"]');
     const jumpForm = jumpInp?.closest('form');
     if (jumpInp && jumpForm) {
@@ -239,29 +402,48 @@ describe('PlantUnitsTab', () => {
 
     cleanup();
     failMethods = new Set(['POST', 'PATCH', 'DELETE']);
-    render(<PlantUnitsTab plants={[{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]} busy={false} setBusy={jest.fn()} notifyUpdated={jest.fn()} />);
-    const editBtn = screen.getAllByRole('button').find((b) => /Edit|Ubah/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
+    render(
+      <PlantUnitsTab
+        plants={[{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]}
+        busy={false}
+        setBusy={jest.fn()}
+        notifyUpdated={jest.fn()}
+      />
+    );
+    const editBtn = screen
+      .getAllByRole('button')
+      .find((b) => /Edit|Ubah/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
     if (editBtn) {
       fireEvent.click(editBtn);
-      const saveBtn = screen.getAllByRole('button').find((b) => /Simpan/i.test((b.title || '') + ' ' + (b.textContent || '')));
+      const saveBtn = screen
+        .getAllByRole('button')
+        .find((b) => /Simpan/i.test((b.title || '') + ' ' + (b.textContent || '')));
       if (saveBtn) fireEvent.click(saveBtn);
     }
     for (const pat of [/Nonaktif|Aktif|Status/i, /Hapus/i]) {
-      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
+      const btn = screen
+        .queryAllByRole('button')
+        .find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
       if (btn) fireEvent.click(btn);
     }
 
     cleanup();
     render(<OrgUnitsModal isOpen onClose={jest.fn()} onUpdated={jest.fn()} />);
     expect(await screen.findByText('Produksi')).toBeTruthy();
-    const dEdit = screen.getAllByRole('button').find((b) => /Edit/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
+    const dEdit = screen
+      .getAllByRole('button')
+      .find((b) => /Edit/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
     if (dEdit) {
       fireEvent.click(dEdit);
-      const sBtn = screen.queryAllByRole('button').find((b) => /Simpan/i.test((b.title || '') + ' ' + (b.textContent || '')));
+      const sBtn = screen
+        .queryAllByRole('button')
+        .find((b) => /Simpan/i.test((b.title || '') + ' ' + (b.textContent || '')));
       if (sBtn) fireEvent.click(sBtn);
     }
     for (const pat of [/Nonaktif|Aktif|Status/i, /Hapus/i]) {
-      const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
+      const btn = screen
+        .queryAllByRole('button')
+        .find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
       if (btn) fireEvent.click(btn);
     }
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
@@ -310,7 +492,9 @@ describe('PlantUnitsTab', () => {
     const assignBtn = screen.getAllByRole('button').find((b) => /^Simpan$/i.test((b.textContent || '').trim()));
     if (assignBtn) fireEvent.click(assignBtn); // L231
     failMethods = new Set(['DELETE']);
-    const delCourse = screen.queryAllByRole('button').find((b) => /Hapus Course/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
+    const delCourse = screen
+      .queryAllByRole('button')
+      .find((b) => /Hapus Course/i.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '')));
     if (delCourse) fireEvent.click(delCourse); // L272
     failMethods.clear();
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
@@ -325,7 +509,9 @@ describe('PlantUnitsTab', () => {
     const cb = document.querySelector('input[type="checkbox"]');
     if (cb) {
       fireEvent.click(cb);
-      const bulkDel = screen.queryAllByRole('button').find((b) => /Hapus Quiz Terpilih|Hapus Terpilih|Hapus \(/i.test(b.textContent || ''));
+      const bulkDel = screen
+        .queryAllByRole('button')
+        .find((b) => /Hapus Quiz Terpilih|Hapus Terpilih|Hapus \(/i.test(b.textContent || ''));
       if (bulkDel) {
         fireEvent.click(bulkDel);
         failMethods = new Set(['POST']);
@@ -344,7 +530,9 @@ describe('PlantUnitsTab', () => {
     }
 
     // Open editor with invalid option / violations
-    fireEvent.click(screen.getAllByRole('button').find((b) => /^(Edit Quiz|Buat Quiz)$/i.test((b.textContent || '').trim())));
+    fireEvent.click(
+      screen.getAllByRole('button').find((b) => /^(Edit Quiz|Buat Quiz)$/i.test((b.textContent || '').trim()))
+    );
     await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
     const qf = document.querySelector(DIALOG_FORM_SEL);
     const violInp = qf.querySelectorAll('input[type="number"]')[1];
@@ -361,7 +549,16 @@ describe('PlantUnitsTab', () => {
 
     // Select course from dropdown / SearchableSelect -> check dropzone keydown & video validation
     cleanup();
-    render(<SubmitMaterialModal initialCourseId={1} initialSessionId={1} initialCourseTitle="Safety" initialSessionTitle="Sesi 1" onClose={jest.fn()} onSuccess={jest.fn()} />);
+    render(
+      <SubmitMaterialModal
+        initialCourseId={1}
+        initialSessionId={1}
+        initialCourseTitle="Safety"
+        initialSessionTitle="Sesi 1"
+        onClose={jest.fn()}
+        onSuccess={jest.fn()}
+      />
+    );
     expect(await screen.findByText(/Simpan & Selesai/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Simpan & Selesai/i })); // L230 missing title
     const mTitle = document.querySelector('input[placeholder*="Contoh:"]');
@@ -385,90 +582,110 @@ describe('PlantUnitsTab', () => {
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
   });
 
-async function exerciseNotificationsAndEnrollmentsEdgeCases() {
-  wrapOutlet(<NotificationsPage />, '/notifications#send-notification');
-  await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
-  const nf = document.querySelector(DIALOG_FORM_SEL);
-  const imgInp = nf.querySelector('input[type="file"]');
-  if (imgInp) {
-    fireEvent.change(imgInp, { target: { files: [new File(['txt'], 'bad.txt', { type: 'text/plain' })] } });
-    fireEvent.change(imgInp, { target: { files: [new File(['png'], 'ok.png', { type: 'image/png' })] } });
-  }
-  const membersBtn = screen.queryAllByRole('button').find((b) => /Pilih Anggota|Anggota Tertentu/i.test(b.textContent || ''));
-  if (membersBtn) {
-    failUrls = ['/notifications/members'];
-    fireEvent.click(membersBtn);
-    failUrls = [];
-  }
-  fireEvent.submit(nf);
-
-  cleanup();
-  wrapOutlet(<NotificationsPage />);
-  expect(await screen.findByText('Info Penting')).toBeTruthy();
-  failMethods = new Set(['POST', 'DELETE']);
-  for (const pat of [/Tandai sudah dibaca/i, /Tandai Semua/i, /Hapus Notifikasi/i, /Hapus Riwayat/i]) {
-    const btn = screen.queryAllByRole('button').find((b) => pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '') + ' ' + (b.textContent || '')));
-    if (btn) fireEvent.click(btn);
-  }
-  failMethods.clear();
-
-  cleanup();
-  wrapOutlet(<EnrollmentsPage />);
-  expect(await screen.findByText('Dina')).toBeTruthy();
-  window.dispatchEvent(new Event('focus'));
-  mock_customPromptVal = 'ab';
-  const rejBtn = screen.queryAllByRole('button').find((b) => /Tolak/i.test((b.title || '') + ' ' + (b.textContent || '')));
-  if (rejBtn) fireEvent.click(rejBtn);
-  mock_customPromptVal = 'Alasan lengkap';
-  const courseSel = document.getElementById('bulk-course-select');
-  if (courseSel) {
-    fireEvent.change(courseSel, { target: { value: 'DX-01' } });
-    fireEvent.submit(courseSel.closest('form'));
-    failMethods = new Set(['POST']);
-    fireEvent.submit(courseSel.closest('form'));
-    failMethods.clear();
-  }
-}
-
-async function exerciseProfilePasswordAndReviewerModalEdgeCases() {
-  cleanup();
-  render(<ProfileModal isOpen user={{ ...adminUser, avatar_path: '/uploads/x.webp' }} onClose={jest.fn()} onUserUpdated={jest.fn()} />);
-  expect(await screen.findByRole('dialog', { name: /Edit Profil Akun/i })).toBeTruthy();
-  const secTab = screen.getAllByRole('button').find((b) => /Keamanan|Kata Sandi/i.test(b.textContent || ''));
-  if (secTab) fireEvent.click(secTab);
-  const pwds = document.querySelectorAll('input[type="password"]');
-  const pf = document.querySelector('form');
-  if (pwds.length >= 3 && pf) {
-    fireEvent.change(pwds[0], { target: { value: 'OldPass123' } });
-    fireEvent.submit(pf);
-    fireEvent.change(pwds[1], { target: { value: 'short' } });
-    fireEvent.submit(pf);
-    fireEvent.change(pwds[1], { target: { value: 'StrongNew1!' } });
-    fireEvent.change(pwds[2], { target: { value: 'DiffNew1!' } });
-    fireEvent.submit(pf);
-    fireEvent.change(pwds[0], { target: { value: '' } });
-    fireEvent.change(pwds[2], { target: { value: 'StrongNew1!' } });
-    fireEvent.submit(pf);
-  }
-
-  cleanup();
-  wrapOutlet(<UsersPage />);
-  expect(await screen.findByText('Hendra Wijaya')).toBeTruthy();
-  const addRevShortcut = screen.queryAllByRole('button').find((b) => /Tambah Reviewer/i.test(b.textContent || ''));
-  if (addRevShortcut) {
-    fireEvent.click(addRevShortcut);
+  async function exerciseNotificationsAndEnrollmentsEdgeCases() {
+    wrapOutlet(<NotificationsPage />, '/notifications#send-notification');
     await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
-    const rf = document.querySelector(DIALOG_FORM_SEL);
-    for (const [k, v] of [['npk', '200099'], ['fullname', 'Rev Baru'], ['email', 'revb@denso.co.id'], ['password', 'StrongPass123!']]) {
-      const inp = rf.querySelector(`[name="${k}"]`);
-      if (inp) fireEvent.change(inp, { target: { value: v } });
+    const nf = document.querySelector(DIALOG_FORM_SEL);
+    const imgInp = nf.querySelector('input[type="file"]');
+    if (imgInp) {
+      fireEvent.change(imgInp, { target: { files: [new File(['txt'], 'bad.txt', { type: 'text/plain' })] } });
+      fireEvent.change(imgInp, { target: { files: [new File(['png'], 'ok.png', { type: 'image/png' })] } });
     }
-    fireEvent.submit(rf);
-    failMethods = new Set(['POST']);
-    fireEvent.submit(rf);
+    const membersBtn = screen
+      .queryAllByRole('button')
+      .find((b) => /Pilih Anggota|Anggota Tertentu/i.test(b.textContent || ''));
+    if (membersBtn) {
+      failUrls = ['/notifications/members'];
+      fireEvent.click(membersBtn);
+      failUrls = [];
+    }
+    fireEvent.submit(nf);
+
+    cleanup();
+    wrapOutlet(<NotificationsPage />);
+    expect(await screen.findByText('Info Penting')).toBeTruthy();
+    failMethods = new Set(['POST', 'DELETE']);
+    for (const pat of [/Tandai sudah dibaca/i, /Tandai Semua/i, /Hapus Notifikasi/i, /Hapus Riwayat/i]) {
+      const btn = screen
+        .queryAllByRole('button')
+        .find((b) =>
+          pat.test((b.title || '') + ' ' + (b.getAttribute(ARIA_LABEL_ATTR) || '') + ' ' + (b.textContent || ''))
+        );
+      if (btn) fireEvent.click(btn);
+    }
     failMethods.clear();
+
+    cleanup();
+    wrapOutlet(<EnrollmentsPage />);
+    expect(await screen.findByText('Dina')).toBeTruthy();
+    window.dispatchEvent(new Event('focus'));
+    mock_customPromptVal = 'ab';
+    const rejBtn = screen
+      .queryAllByRole('button')
+      .find((b) => /Tolak/i.test((b.title || '') + ' ' + (b.textContent || '')));
+    if (rejBtn) fireEvent.click(rejBtn);
+    mock_customPromptVal = 'Alasan lengkap';
+    const courseSel = document.getElementById('bulk-course-select');
+    if (courseSel) {
+      fireEvent.change(courseSel, { target: { value: 'DX-01' } });
+      fireEvent.submit(courseSel.closest('form'));
+      failMethods = new Set(['POST']);
+      fireEvent.submit(courseSel.closest('form'));
+      failMethods.clear();
+    }
   }
-}
+
+  async function exerciseProfilePasswordAndReviewerModalEdgeCases() {
+    cleanup();
+    render(
+      <ProfileModal
+        isOpen
+        user={{ ...adminUser, avatar_path: '/uploads/x.webp' }}
+        onClose={jest.fn()}
+        onUserUpdated={jest.fn()}
+      />
+    );
+    expect(await screen.findByRole('dialog', { name: /Edit Profil Akun/i })).toBeTruthy();
+    const secTab = screen.getAllByRole('button').find((b) => /Keamanan|Kata Sandi/i.test(b.textContent || ''));
+    if (secTab) fireEvent.click(secTab);
+    const pwds = document.querySelectorAll('input[type="password"]');
+    const pf = document.querySelector('form');
+    if (pwds.length >= 3 && pf) {
+      fireEvent.change(pwds[0], { target: { value: 'OldPass123' } });
+      fireEvent.submit(pf);
+      fireEvent.change(pwds[1], { target: { value: 'short' } });
+      fireEvent.submit(pf);
+      fireEvent.change(pwds[1], { target: { value: 'StrongNew1!' } });
+      fireEvent.change(pwds[2], { target: { value: 'DiffNew1!' } });
+      fireEvent.submit(pf);
+      fireEvent.change(pwds[0], { target: { value: '' } });
+      fireEvent.change(pwds[2], { target: { value: 'StrongNew1!' } });
+      fireEvent.submit(pf);
+    }
+
+    cleanup();
+    wrapOutlet(<UsersPage />);
+    expect(await screen.findByText('Hendra Wijaya')).toBeTruthy();
+    const addRevShortcut = screen.queryAllByRole('button').find((b) => /Tambah Reviewer/i.test(b.textContent || ''));
+    if (addRevShortcut) {
+      fireEvent.click(addRevShortcut);
+      await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
+      const rf = document.querySelector(DIALOG_FORM_SEL);
+      for (const [k, v] of [
+        ['npk', '200099'],
+        ['fullname', 'Rev Baru'],
+        ['email', 'revb@denso.co.id'],
+        ['password', 'StrongPass123!'],
+      ]) {
+        const inp = rf.querySelector(`[name="${k}"]`);
+        if (inp) fireEvent.change(inp, { target: { value: v } });
+      }
+      fireEvent.submit(rf);
+      failMethods = new Set(['POST']);
+      fireEvent.submit(rf);
+      failMethods.clear();
+    }
+  }
 
   // Verifies notificationsPage, EnrollmentsPage, and edge cases.
   it('NotificationsPage, EnrollmentsPage, and edge cases', async () => {
@@ -477,4 +694,3 @@ async function exerciseProfilePasswordAndReviewerModalEdgeCases() {
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalled());
   });
 });
-

@@ -68,4 +68,3 @@ function dlsRenderComponentDxLmsMHeader(array $dlsVars = []): void
 </header>
     <?php
 }
-

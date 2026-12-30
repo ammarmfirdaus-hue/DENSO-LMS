@@ -2,7 +2,7 @@
 const { test } = require('@jest/globals');
 const assert = require('node:assert/strict');
 require('../helpers/security-test-helpers');
-const { encodePublicId, decodePublicId } = require('../../src/services/public-route-id');
+const { encodePublicId, decodePublicId } = require('../../src/utils/public-route-id');
 
 // The same entity encodes differently each time, decodes only for its own type, and tampered or plaintext IDs decode to null.
 test('public route IDs are opaque, random per issuance, and edge cases', () => {

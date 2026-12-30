@@ -3,9 +3,9 @@ const path = require('node:path');
 const { z } = require('zod');
 const env = require('../../config/env');
 const { uploadDirectory, hasExpectedFileSignature } = require('../../middleware/material-upload');
-const { convertDiskImageToWebP } = require('../../services/image-converter');
-const { scanFileForMalware } = require('../../services/malware-scan');
-const { putObjectFromFile } = require('../../services/object-storage');
+const { convertDiskImageToWebP } = require('../../services/media/image-converter');
+const { scanFileForMalware } = require('../../services/security/malware-scan');
+const { putObjectFromFile } = require('../../services/media/object-storage');
 
 const materialTypes = ['text', 'video', 'pdf', 'image', 'link', 'audio', 'document'];
 const officeExtensions = new Set(['.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.odt', '.ods', '.odp']);
@@ -14,7 +14,7 @@ const typeExtensions = {
   image: new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp']),
   video: new Set(['.mp4', '.webm', '.mov', '.ogv']),
   audio: new Set(['.mp3', '.wav', '.ogg', '.m4a']),
-  document: officeExtensions
+  document: officeExtensions,
 };
 
 const submissionInputSchema = z.object({
@@ -22,14 +22,22 @@ const submissionInputSchema = z.object({
   type: z.enum(materialTypes),
   content: z.string().max(20000).optional().default(''),
   sortOrder: z.coerce.number().int().min(0).max(10000).default(0),
-  minReadMinutes: z.coerce.number().int().min(0).max(180).default(1)
+  minReadMinutes: z.coerce.number().int().min(0).max(180).default(1),
 });
 
 function isYouTubeUrl(value) {
   try {
     const url = new URL(value);
-    return ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com', 'youtube-nocookie.com'].includes(url.hostname.toLowerCase())
-      && url.protocol === 'https:';
+    return (
+      [
+        'youtube.com',
+        'www.youtube.com',
+        'm.youtube.com',
+        'youtu.be',
+        'www.youtube-nocookie.com',
+        'youtube-nocookie.com',
+      ].includes(url.hostname.toLowerCase()) && url.protocol === 'https:'
+    );
   } catch {
     return false;
   }
@@ -50,14 +58,20 @@ function fileOnDisk(filePath) {
 async function processUploadedSubmissionFile(req, type) {
   if (!req.file) return null;
   const extension = path.extname(req.file.filename).toLowerCase();
-  if (!await hasExpectedFileSignature(req.file.path, extension)) {
+  if (!(await hasExpectedFileSignature(req.file.path, extension))) {
     cleanFile(req.file);
-    return { status: 415, error: { code: 'INVALID_FILE_CONTENT', message: 'Isi file tidak cocok dengan format yang dipilih.' } };
+    return {
+      status: 415,
+      error: { code: 'INVALID_FILE_CONTENT', message: 'Isi file tidak cocok dengan format yang dipilih.' },
+    };
   }
   const scanResult = await scanFileForMalware(req.file.path);
   if (!scanResult.clean) {
     cleanFile(req.file);
-    return { status: 422, error: { code: 'MALWARE_DETECTED', message: `File ditolak oleh pemindai keamanan (${scanResult.virus}).` } };
+    return {
+      status: 422,
+      error: { code: 'MALWARE_DETECTED', message: `File ditolak oleh pemindai keamanan (${scanResult.virus}).` },
+    };
   }
   if (type === 'image' || typeExtensions.image.has(extension)) {
     const webpConversion = await convertDiskImageToWebP(req.file.path);
@@ -68,7 +82,11 @@ async function processUploadedSubmissionFile(req, type) {
       req.file.size = webpConversion.size;
     }
   }
-  await putObjectFromFile(`materials/${req.file.filename}`, req.file.path, req.file.mimetype || 'application/octet-stream').catch(() => {});
+  await putObjectFromFile(
+    `materials/${req.file.filename}`,
+    req.file.path,
+    req.file.mimetype || 'application/octet-stream'
+  ).catch(() => {});
   return null;
 }
 
@@ -105,7 +123,9 @@ function buildAllowedFrameAncestors() {
         const portPart = u.port ? `:${u.port}` : '';
         origins.add(`${u.protocol}//127.0.0.1${portPart}`);
       }
-    } catch { /* ignore invalid */ }
+    } catch {
+      /* ignore invalid */
+    }
   }
   return `frame-ancestors ${[...origins].join(' ')}`;
 }
@@ -122,7 +142,22 @@ async function sendStoredFile(res, record) {
     return res.status(404).json({ error: { code: 'FILE_NOT_FOUND', message: 'File materi tidak ditemukan.' } });
   }
   const extension = path.extname(filePath).toLowerCase();
-  const inline = ['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.webm', '.mov', '.ogv', '.mp3', '.wav', '.ogg', '.m4a'].includes(extension);
+  const inline = [
+    '.pdf',
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.gif',
+    '.webp',
+    '.mp4',
+    '.webm',
+    '.mov',
+    '.ogv',
+    '.mp3',
+    '.wav',
+    '.ogg',
+    '.m4a',
+  ].includes(extension);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.setHeader('Cache-Control', 'private, max-age=86400');
@@ -162,7 +197,7 @@ async function prepareSubmissionRequest(req, res, next, rawId) {
   return {
     id: id.data,
     data: input.data,
-    extension: req.file ? path.extname(req.file.filename).toLowerCase() : ''
+    extension: req.file ? path.extname(req.file.filename).toLowerCase() : '',
   };
 }
 
@@ -177,6 +212,5 @@ module.exports = {
   validateTextOrLinkMaterial,
   buildAllowedFrameAncestors,
   sendStoredFile,
-  prepareSubmissionRequest
+  prepareSubmissionRequest,
 };
-

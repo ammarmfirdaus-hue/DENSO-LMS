@@ -7,7 +7,7 @@ class DxLmsTStudentRiwayatDetail extends DxLmsMController
     public function index()
     {
         startAppSession();
-        require_once APP_ROOT . '/includes/DX_LMS_M_Student_Certificates.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Certificates.php';
 
         // Resolve course identity from the URL token.
         $publicCourseId = $_GET['id'] ?? '';

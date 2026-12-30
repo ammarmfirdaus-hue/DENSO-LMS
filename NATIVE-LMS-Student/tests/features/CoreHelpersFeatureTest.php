@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once APP_ROOT . '/includes/Lang.php';
-require_once APP_ROOT . '/includes/DevLogger.php';
-require_once APP_ROOT . '/includes/DX_LMS_M_Student_Certificates.php';
-require_once APP_ROOT . '/includes/DX_LMS_M_Notification_Prefs.php';
+require_once APP_ROOT . '/includes/utils/Lang.php';
+require_once APP_ROOT . '/includes/utils/DevLogger.php';
+require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Certificates.php';
+require_once APP_ROOT . '/includes/services/DX_LMS_M_Notification_Prefs.php';
 require_once APP_ROOT . '/Core/DX_LMS_M_Request_Middleware.php';
 require_once APP_ROOT . '/Core/DX_LMS_M_Controller.php';
 

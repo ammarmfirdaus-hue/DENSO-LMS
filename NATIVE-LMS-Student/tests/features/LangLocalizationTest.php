@@ -13,7 +13,7 @@ final class LangLocalizationTest extends TestCase
 
     protected function setUp(): void
     {
-        require_once APP_ROOT . '/includes/Lang.php';
+        require_once APP_ROOT . '/includes/utils/Lang.php';
         $this->cacheFile = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR
             . 'dls_student_api_' . hash('sha256', APP_ROOT) . '.json';
         if (is_file($this->cacheFile)) {

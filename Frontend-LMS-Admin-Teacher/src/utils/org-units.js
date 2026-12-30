@@ -40,7 +40,9 @@ export function useOrgUnits(includeInactive = false) {
       setPlants(next.plants);
       setLoading(false);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [fetchOrgUnits]);
 
   // Returns global positions (department_id === null) plus those scoped to the given department, deduplicated by name.
@@ -61,4 +63,3 @@ export function useOrgUnits(includeInactive = false) {
 
   return { departments, positions, plants, loading, refresh, getPositionsForDepartment };
 }
-

@@ -10,7 +10,7 @@ const {
   getRoleAccessProfile,
   getRoleManagementSnapshot,
   getRoleAuditLogs,
-  updateRolePermissions
+  updateRolePermissions,
 } = require('../services/role-permissions');
 
 const router = express.Router();
@@ -19,21 +19,26 @@ const { isAllowedOrigin } = require('../middleware/trusted-origin');
 
 function trustedStaffOrigin(req, res, next) {
   if (!isAllowedOrigin(req, [env.FRONTEND_ORIGIN])) {
-    return res.status(403).json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan pengelolaan hak akses ditolak.' } });
+    return res
+      .status(403)
+      .json({ error: { code: 'UNTRUSTED_ORIGIN', message: 'Permintaan pengelolaan hak akses ditolak.' } });
   }
   next();
 }
 
-const roleUpdateSchema = z.object({
-  displayName: z.string().trim().min(2).max(100),
-  description: z.string().trim().max(500).default(''),
-  canAccessStaffPortal: z.boolean(),
-  permissions: z.array(z.string().trim().min(2).max(80)).refine(
-    items => items.every(key => PERMISSION_KEY_SET.has(key)),
-    { message: 'Terdapat kunci izin yang tidak terdaftar pada katalog sistem.' }
-  ),
-  note: z.string().trim().max(240).optional().default('')
-}).strict();
+const roleUpdateSchema = z
+  .object({
+    displayName: z.string().trim().min(2).max(100),
+    description: z.string().trim().max(500).default(''),
+    canAccessStaffPortal: z.boolean(),
+    permissions: z
+      .array(z.string().trim().min(2).max(80))
+      .refine((items) => items.every((key) => PERMISSION_KEY_SET.has(key)), {
+        message: 'Terdapat kunci izin yang tidak terdaftar pada katalog sistem.',
+      }),
+    note: z.string().trim().max(240).optional().default(''),
+  })
+  .strict();
 
 // Returns the effective portal access and permission list for the authenticated user.
 router.get('/me', authenticate, async (req, res, next) => {
@@ -42,12 +47,14 @@ router.get('/me', authenticate, async (req, res, next) => {
       return res.json({
         role_key: 'reviewer',
         canAccessStaffPortal: false,
-        permissions: ['materials.review']
+        permissions: ['materials.review'],
       });
     }
     const profile = await getRoleAccessProfile(req.user.role);
     res.json(profile);
-  } catch (error) { next(error); }
+  } catch (error) {
+    next(error);
+  }
 });
 
 // Returns the full permission catalog, role matrix, presets, and recent audit logs (Admin only).
@@ -56,7 +63,9 @@ router.get('/', authenticate, requirePermission('roles.manage'), async (_req, re
     const snapshot = await getRoleManagementSnapshot();
     res.set('Cache-Control', 'private, no-store');
     res.json(snapshot);
-  } catch (error) { next(error); }
+  } catch (error) {
+    next(error);
+  }
 });
 
 // Lists paginated role-permission audit logs.
@@ -65,7 +74,9 @@ router.get('/audit', authenticate, requirePermission('roles.manage'), async (req
     const logs = await getRoleAuditLogs(200);
     const page = paginateCollection(req, logs);
     res.json({ auditLogs: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
-  } catch (error) { next(error); }
+  } catch (error) {
+    next(error);
+  }
 });
 
 // Updates a role's metadata, staff portal access, and active permissions transactionally.
@@ -79,62 +90,73 @@ router.put('/:roleKey', authenticate, requirePermission('roles.manage'), trusted
     return res.status(400).json({
       error: {
         code: 'INVALID_INPUT',
-        message: parsed.error.issues?.[0]?.message || 'Konfigurasi role dan hak akses tidak valid.'
-      }
+        message: parsed.error.issues?.[0]?.message || 'Konfigurasi role dan hak akses tidak valid.',
+      },
     });
   }
   try {
     const outcome = await updateRolePermissions({
       roleKey,
       ...parsed.data,
-      actorNpk: req.user.sub
+      actorNpk: req.user.sub,
     });
     const snapshot = await getRoleManagementSnapshot();
     res.json({
       updated: true,
       diff: outcome.diff,
       summary: outcome.summary,
-      ...snapshot
+      ...snapshot,
     });
-  } catch (error) { next(error); }
+  } catch (error) {
+    next(error);
+  }
 });
 
 // Applies a built-in permission preset to the target role and logs the change.
-router.post('/:roleKey/preset', authenticate, requirePermission('roles.manage'), trustedStaffOrigin, async (req, res, next) => {
-  const roleKey = String(req.params.roleKey || '').toLowerCase();
-  if (!ROLE_KEYS.includes(roleKey)) {
-    return res.status(404).json({ error: { code: 'ROLE_NOT_FOUND', message: 'Role tidak ditemukan.' } });
+router.post(
+  '/:roleKey/preset',
+  authenticate,
+  requirePermission('roles.manage'),
+  trustedStaffOrigin,
+  async (req, res, next) => {
+    const roleKey = String(req.params.roleKey || '').toLowerCase();
+    if (!ROLE_KEYS.includes(roleKey)) {
+      return res.status(404).json({ error: { code: 'ROLE_NOT_FOUND', message: 'Role tidak ditemukan.' } });
+    }
+    const parsed = z.object({ presetKey: z.string().trim().min(2).max(50) }).safeParse(req.body);
+    if (!parsed.success || !ROLE_PRESETS[parsed.data.presetKey]) {
+      return res.status(400).json({ error: { code: 'INVALID_PRESET', message: 'Preset role tidak tersedia.' } });
+    }
+    const preset = ROLE_PRESETS[parsed.data.presetKey];
+    if (!preset.applicableRoles.includes(roleKey)) {
+      return res
+        .status(400)
+        .json({ error: { code: 'PRESET_MISMATCH', message: 'Preset tidak berlaku untuk role ini.' } });
+    }
+    try {
+      const resolved = preset.resolve(roleKey);
+      const currentSnapshot = await getRoleManagementSnapshot();
+      const roleMeta = currentSnapshot.roles.find((r) => r.role_key === roleKey);
+      const outcome = await updateRolePermissions({
+        roleKey,
+        displayName: roleMeta?.display_name || roleKey,
+        description: roleMeta?.description || '',
+        canAccessStaffPortal: resolved.canAccessStaffPortal,
+        permissions: resolved.permissions,
+        actorNpk: req.user.sub,
+        note: `Preset: ${preset.label}`,
+      });
+      const snapshot = await getRoleManagementSnapshot();
+      res.json({
+        updated: true,
+        diff: outcome.diff,
+        summary: outcome.summary,
+        ...snapshot,
+      });
+    } catch (error) {
+      next(error);
+    }
   }
-  const parsed = z.object({ presetKey: z.string().trim().min(2).max(50) }).safeParse(req.body);
-  if (!parsed.success || !ROLE_PRESETS[parsed.data.presetKey]) {
-    return res.status(400).json({ error: { code: 'INVALID_PRESET', message: 'Preset role tidak tersedia.' } });
-  }
-  const preset = ROLE_PRESETS[parsed.data.presetKey];
-  if (!preset.applicableRoles.includes(roleKey)) {
-    return res.status(400).json({ error: { code: 'PRESET_MISMATCH', message: 'Preset tidak berlaku untuk role ini.' } });
-  }
-  try {
-    const resolved = preset.resolve(roleKey);
-    const currentSnapshot = await getRoleManagementSnapshot();
-    const roleMeta = currentSnapshot.roles.find(r => r.role_key === roleKey);
-    const outcome = await updateRolePermissions({
-      roleKey,
-      displayName: roleMeta?.display_name || roleKey,
-      description: roleMeta?.description || '',
-      canAccessStaffPortal: resolved.canAccessStaffPortal,
-      permissions: resolved.permissions,
-      actorNpk: req.user.sub,
-      note: `Preset: ${preset.label}`
-    });
-    const snapshot = await getRoleManagementSnapshot();
-    res.json({
-      updated: true,
-      diff: outcome.diff,
-      summary: outcome.summary,
-      ...snapshot
-    });
-  } catch (error) { next(error); }
-});
+);
 
 module.exports = router;
-

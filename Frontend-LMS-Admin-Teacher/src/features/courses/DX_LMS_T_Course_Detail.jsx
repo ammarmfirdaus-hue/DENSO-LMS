@@ -7,19 +7,19 @@ import ListSkeleton from '../../components/ListSkeleton';
 import useAutoClear from '../../hooks/useAutoClear';
 import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
-import { useQueryParamState } from '../../utils/useQueryParamState';
-import { useQueueRefresh } from '../../utils/useQueueRefresh';
+import { useQueryParamState } from '../../hooks/useQueryParamState';
+import { useQueueRefresh } from '../../hooks/useQueueRefresh';
 import { useListTransition } from '../../hooks/useListTransition';
-import { useCourseDetailDerived } from './course-detail/useCourseDetailDerived';
-import { useCourseContentActions } from './course-detail/useCourseContentActions';
-import { useCourseQuizActions } from './course-detail/useCourseQuizActions';
-import { useCourseWorkflowActions } from './course-detail/useCourseWorkflowActions';
-import CourseHeaderCard from './course-detail/CourseHeaderCard';
-import ParticipantsPanel from './course-detail/ParticipantsPanel';
-import CourseReviewPanel from './course-detail/CourseReviewPanel';
-import SessionSection from './course-detail/SessionSection';
-import CourseModals from './course-detail/CourseModals';
-import { EnrollmentTabCard, PostTestTabCard } from './course-detail/CourseTabCards';
+import { useCourseDetailDerived } from './hooks/useCourseDetailDerived';
+import { useCourseContentActions } from './hooks/useCourseContentActions';
+import { useCourseQuizActions } from './hooks/useCourseQuizActions';
+import { useCourseWorkflowActions } from './hooks/useCourseWorkflowActions';
+import CourseHeaderCard from './components/course-detail/CourseHeaderCard';
+import ParticipantsPanel from './components/course-detail/ParticipantsPanel';
+import CourseReviewPanel from './components/course-detail/CourseReviewPanel';
+import SessionSection from './components/course-detail/SessionSection';
+import CourseModals from './components/course-detail/CourseModals';
+import { EnrollmentTabCard, PostTestTabCard } from './components/course-detail/CourseTabCards';
 
 // Course detail workspace: manages sessions, materials, quizzes/post-test, enrollment target, participants, and review/publish flow.
 export default function CourseDetailPage() {
@@ -65,7 +65,7 @@ export default function CourseDetailPage() {
   const [emailCheckReport, setEmailCheckReport] = useState(null);
   const [participantsState, setParticipantsState] = useState({
     summary: { total: 0, in_progress: 0, completed: 0, not_started: 0 },
-    participants: []
+    participants: [],
   });
   const [participantsLoading, setParticipantsLoading] = useState(false);
   const [participantStatusFilter, setParticipantStatusFilter] = useState('all');
@@ -78,7 +78,7 @@ export default function CourseDetailPage() {
       const res = await api(`/courses/${id}/participants`);
       setParticipantsState({
         summary: res?.summary || { total: 0, in_progress: 0, completed: 0, not_started: 0 },
-        participants: Array.isArray(res?.participants) ? res.participants : []
+        participants: Array.isArray(res?.participants) ? res.participants : [],
       });
     } catch {
       // Ignore transient participant fetch failures
@@ -87,18 +87,23 @@ export default function CourseDetailPage() {
     }
   }, [id]);
 
-  const applyDetailResponse = useCallback((response) => {
-    setDetail(response);
-    setEnrollmentScope(response.course?.enrollment_scope || 'all');
-    setTargetStudentNpks((response.targetStudents || []).map((s) => s.npk));
-    hydrateQuizzesRef.current?.(response);
-    void loadParticipants();
-    if (canSendToReviewer || hasPermission(user, 'courses.create')) {
-      api('/material-workflow/reviewers').then((r) => setReviewers(r.reviewers || [])).catch(() => {});
-    }
-    setCoverImgFailed(false);
-    setError('');
-  }, [canSendToReviewer, user, loadParticipants]);
+  const applyDetailResponse = useCallback(
+    (response) => {
+      setDetail(response);
+      setEnrollmentScope(response.course?.enrollment_scope || 'all');
+      setTargetStudentNpks((response.targetStudents || []).map((s) => s.npk));
+      hydrateQuizzesRef.current?.(response);
+      void loadParticipants();
+      if (canSendToReviewer || hasPermission(user, 'courses.create')) {
+        api('/material-workflow/reviewers')
+          .then((r) => setReviewers(r.reviewers || []))
+          .catch(() => {});
+      }
+      setCoverImgFailed(false);
+      setError('');
+    },
+    [canSendToReviewer, user, loadParticipants]
+  );
 
   // Fetches full course detail, enrollment target, module quizzes, reviewer list, and participant progress.
   const load = useCallback(async () => {
@@ -123,7 +128,7 @@ export default function CourseDetailPage() {
     hydrateQuizzes,
     savePostTest,
     openModuleQuizModal,
-    saveModuleQuiz
+    saveModuleQuiz,
   } = useCourseQuizActions({ detail, setBusy, load });
 
   useEffect(() => {
@@ -148,7 +153,9 @@ export default function CourseDetailPage() {
         void showAlert.error('Gagal Memuat Detail Course', e.message);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   useQueueRefresh(load, { includeItemSettled: true });
@@ -173,7 +180,7 @@ export default function CourseDetailPage() {
     isCourseEditLocked,
     editLockTitle,
     canUnpublishCourse,
-    canDeleteAny
+    canDeleteAny,
   } = useCourseDetailDerived({
     detail,
     user,
@@ -184,7 +191,7 @@ export default function CourseDetailPage() {
     contentSearch,
     participantsState,
     participantStatusFilter,
-    participantSearch
+    participantSearch,
   });
 
   const {
@@ -197,7 +204,7 @@ export default function CourseDetailPage() {
     saveEnrollmentTarget,
     uploadCover,
     removeCover,
-    addSession
+    addSession,
   } = useCourseContentActions({
     id,
     enrollmentScope,
@@ -214,7 +221,7 @@ export default function CourseDetailPage() {
     setNewSessionCategory,
     setNewSessionStatus,
     setShowAddSessionModal,
-    load
+    load,
   });
 
   const {
@@ -222,7 +229,7 @@ export default function CourseDetailPage() {
     verifySelectedReviewerEmail,
     publishEntireCourse,
     handleAdminReject,
-    unpublishCourseForEdit
+    unpublishCourseForEdit,
   } = useCourseWorkflowActions({
     id,
     navigate,
@@ -244,7 +251,7 @@ export default function CourseDetailPage() {
     setRejectingSubmission,
     setRejectComment,
     setShowAddSessionModal,
-    load
+    load,
   });
 
   if (error && !detail) {
@@ -312,27 +319,29 @@ export default function CourseDetailPage() {
         search={contentSearch}
         onSearch={setContentSearch}
         placeholder="Cari nama sesi, judul materi, atau tipe konten..."
-        filter={['sessions', 'participants', 'post-test', 'enrollment', 'review'].includes(activeTab) ? activeTab : 'sessions'}
+        filter={
+          ['sessions', 'participants', 'post-test', 'enrollment', 'review'].includes(activeTab) ? activeTab : 'sessions'
+        }
         onFilter={setActiveTab}
         label="Pilih bagian workspace course"
         options={[
           { value: 'sessions', label: `Sesi & Materi (${sessions.length} sesi)` },
           {
             value: 'participants',
-            label: `Student Mengerjakan (${participantsSummary.in_progress} aktif · ${participantsSummary.total} peserta)`
+            label: `Student Mengerjakan (${participantsSummary.in_progress} aktif · ${participantsSummary.total} peserta)`,
           },
           {
             value: 'post-test',
-            label: `Post Test (${hasExistingQuiz ? (postTest.questions || []).length + ' soal' : 'Belum diatur'})`
+            label: `Post Test (${hasExistingQuiz ? (postTest.questions || []).length + ' soal' : 'Belum diatur'})`,
           },
           {
             value: 'enrollment',
-            label: `Target Peserta (${enrollmentScope === 'specific' ? 'Specific (' + targetStudentNpks.length + ')' : 'All Student'})`
+            label: `Target Peserta (${enrollmentScope === 'specific' ? 'Specific (' + targetStudentNpks.length + ')' : 'All Student'})`,
           },
           {
             value: 'review',
-            label: `Review & Publikasi (${courseReviewLabel})`
-          }
+            label: `Review & Publikasi (${courseReviewLabel})`,
+          },
         ]}
       />
 
@@ -424,13 +433,15 @@ export default function CourseDetailPage() {
               canPublishMaterial={canPublishMaterial}
               courseReviewStatus={courseReviewStatus}
               toggleSessionStatus={toggleSessionStatus}
-              onEditSession={(sess) => setEditingSession({
-                session_id: sess.session_id,
-                title: sess.title || '',
-                sessionCategory: String(sess.session_category || 'modul').toLowerCase(),
-                originalCategory: String(sess.session_category || 'modul').toLowerCase(),
-                status: sess.status === 'draft' ? 'draft' : 'active',
-              })}
+              onEditSession={(sess) =>
+                setEditingSession({
+                  session_id: sess.session_id,
+                  title: sess.title || '',
+                  sessionCategory: String(sess.session_category || 'modul').toLowerCase(),
+                  originalCategory: String(sess.session_category || 'modul').toLowerCase(),
+                  status: sess.status === 'draft' ? 'draft' : 'active',
+                })
+              }
               onDeleteSession={deleteSession}
               openModuleQuizModal={openModuleQuizModal}
               setActiveTab={setActiveTab}

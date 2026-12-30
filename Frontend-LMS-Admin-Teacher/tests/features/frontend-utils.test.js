@@ -6,7 +6,7 @@ import {
   getCourseReviewStatus,
   getCourseReviewLabel,
   getCourseReviewBadgeStatus,
-  getCourseCategoryLabel
+  getCourseCategoryLabel,
 } from '../../src/utils/course-status.js';
 import { sanitizeHtml } from '../../src/utils/sanitizeHtml.js';
 import {
@@ -16,27 +16,23 @@ import {
   formatDateTime,
   formatDateShort,
   isImageFile,
-  isPdfFile
-} from '../../src/features/certificates/certificate-utils.js';
+  isPdfFile,
+} from '../../src/features/certificates/utils/certificate-utils.js';
 import {
   sessionKey,
   formatDate,
   formatRelativeDate,
   normalizeCategoryLabel,
   isMandatoryCategory,
-  groupSessionsByCourse
-} from '../../src/features/forum/forum-utils.js';
+  groupSessionsByCourse,
+} from '../../src/features/forum/utils/forum-utils.js';
 import {
   DENSO_LOCATIONS,
   MAP_VIEW_MODES,
   buildGoogleMapsEmbedUrl,
-  buildGoogleMapsDirectUrl
+  buildGoogleMapsDirectUrl,
 } from '../../src/data/densoLocations.js';
-import {
-  getInitialTheme,
-  applyTheme,
-  toggleTheme
-} from '../../src/utils/theme.js';
+import { getInitialTheme, applyTheme, toggleTheme } from '../../src/utils/theme.js';
 
 // Verifies course-status helpers map workflow states and categories.
 test('course-status helpers map workflow states and categories', () => {
@@ -76,13 +72,21 @@ test('sanitizeHtml strips dangerous tags, event handlers, and edge cases', () =>
       childNodes: children,
       parentNode: null,
       textContent: text,
-      get firstChild() { return node.childNodes[0] || null; },
+      get firstChild() {
+        return node.childNodes[0] || null;
+      },
       get attributes() {
         return Array.from(attrMap.entries()).map(([name, value]) => ({ name, value }));
       },
-      removeAttribute(name) { attrMap.delete(name); },
-      getAttribute(name) { return attrMap.get(name) ?? null; },
-      setAttribute(name, value) { attrMap.set(name, value); },
+      removeAttribute(name) {
+        attrMap.delete(name);
+      },
+      getAttribute(name) {
+        return attrMap.get(name) ?? null;
+      },
+      setAttribute(name, value) {
+        attrMap.set(name, value);
+      },
       remove() {
         if (node.parentNode) node.parentNode.removeChild(node);
       },
@@ -98,12 +102,16 @@ test('sanitizeHtml strips dangerous tags, event handlers, and edge cases', () =>
         else node.childNodes.push(newNode);
       },
       get innerHTML() {
-        return node.childNodes.map((c) => {
-          if (c.nodeType === 3) return c.textContent;
-          const attrStr = Array.from(c.attributes).map((a) => ` ${a.name}="${a.value}"`).join('');
-          return `<${c.tagName.toLowerCase()}${attrStr}>${c.innerHTML}</${c.tagName.toLowerCase()}>`;
-        }).join('');
-      }
+        return node.childNodes
+          .map((c) => {
+            if (c.nodeType === 3) return c.textContent;
+            const attrStr = Array.from(c.attributes)
+              .map((a) => ` ${a.name}="${a.value}"`)
+              .join('');
+            return `<${c.tagName.toLowerCase()}${attrStr}>${c.innerHTML}</${c.tagName.toLowerCase()}>`;
+          })
+          .join('');
+      },
     };
     for (const c of children) c.parentNode = node;
     return node;
@@ -113,15 +121,30 @@ test('sanitizeHtml strips dangerous tags, event handlers, and edge cases', () =>
     parseFromString() {
       const comment = makeNode(8);
       const script = makeNode(1, 'SCRIPT', {}, [], 'evil()');
-      const linkBad = makeNode(1, 'A', { href: 'javascript:alert(1)', onclick: 'bad()' }, [makeNode(3, '', {}, [], 'bad')]);
-      const linkGood = makeNode(1, 'A', { href: 'https://example.com', target: '_blank' }, [makeNode(3, '', {}, [], 'ok')]);
+      const linkBad = makeNode(1, 'A', { href: 'javascript:alert(1)', onclick: 'bad()' }, [
+        makeNode(3, '', {}, [], 'bad'),
+      ]);
+      const linkGood = makeNode(1, 'A', { href: 'https://example.com', target: '_blank' }, [
+        makeNode(3, '', {}, [], 'ok'),
+      ]);
       const linkRel = makeNode(1, 'A', { href: '/home', onclick: 'x' }, []);
       const linkMail = makeNode(1, 'A', { href: 'mailto:a@b.com' }, []);
       const linkEmpty = makeNode(1, 'A', { href: '   ' }, []);
       const imgGood = makeNode(1, 'IMG', { src: 'data:image/png;base64,AAAA', alt: 'pic' }, []);
       const imgBad = makeNode(1, 'IMG', { src: 'vbscript:bad', onerror: 'alert(1)' }, []);
       const unknownTag = makeNode(1, 'CUSTOM', {}, [makeNode(1, 'STRONG', {}, [makeNode(3, '', {}, [], 'keep')])]);
-      const root = makeNode(1, 'DIV', {}, [comment, script, linkBad, linkGood, linkRel, linkMail, linkEmpty, imgGood, imgBad, unknownTag]);
+      const root = makeNode(1, 'DIV', {}, [
+        comment,
+        script,
+        linkBad,
+        linkGood,
+        linkRel,
+        linkMail,
+        linkEmpty,
+        imgGood,
+        imgBad,
+        unknownTag,
+      ]);
       return { body: { firstElementChild: root } };
     }
   };
@@ -196,10 +219,41 @@ test('forum-utils format dates, normalize categories, and edge cases', () => {
   assert.equal(isMandatoryCategory('Pilihan'), false);
 
   const grouped = groupSessionsByCourse([
-    { course_code: 'B', course_title: 'Beta', threads_count: 1, unanswered_count: 0, locked_count: 0, is_open: true, last_activity_at: '2026-12-20T00:00:00Z' },
-    { course_code: 'A', course_title: 'Alpha', threads_count: 2, unanswered_count: 2, locked_count: 1, is_open: false, last_activity_at: '2026-12-19T00:00:00Z' },
-    { course_code: 'A', course_title: 'Alpha', threads_count: 3, unanswered_count: 1, locked_count: 0, is_open: true, last_activity_at: '2026-12-21T00:00:00Z' },
-    { course_code: 'C', course_title: 'Charlie', threads_count: 5, unanswered_count: 0, locked_count: 0, is_open: true }
+    {
+      course_code: 'B',
+      course_title: 'Beta',
+      threads_count: 1,
+      unanswered_count: 0,
+      locked_count: 0,
+      is_open: true,
+      last_activity_at: '2026-12-20T00:00:00Z',
+    },
+    {
+      course_code: 'A',
+      course_title: 'Alpha',
+      threads_count: 2,
+      unanswered_count: 2,
+      locked_count: 1,
+      is_open: false,
+      last_activity_at: '2026-12-19T00:00:00Z',
+    },
+    {
+      course_code: 'A',
+      course_title: 'Alpha',
+      threads_count: 3,
+      unanswered_count: 1,
+      locked_count: 0,
+      is_open: true,
+      last_activity_at: '2026-12-21T00:00:00Z',
+    },
+    {
+      course_code: 'C',
+      course_title: 'Charlie',
+      threads_count: 5,
+      unanswered_count: 0,
+      locked_count: 0,
+      is_open: true,
+    },
   ]);
   assert.equal(grouped[0].course_code, 'A');
   assert.equal(grouped[0].threads_count, 5);
@@ -232,7 +286,7 @@ test('theme helpers safely handle SSR and browser toggle lifecycle', () => {
   const dispatched = [];
   globalThis.localStorage = {
     getItem: (k) => store.get(k) ?? null,
-    setItem: (k, v) => store.set(k, String(v))
+    setItem: (k, v) => store.set(k, String(v)),
   };
   const dataset = {};
   globalThis.document = {
@@ -240,14 +294,14 @@ test('theme helpers safely handle SSR and browser toggle lifecycle', () => {
       classList: {
         add: (c) => classes.add(c),
         remove: (c) => classes.delete(c),
-        contains: (c) => classes.has(c)
+        contains: (c) => classes.has(c),
       },
       dataset,
-      setAttribute: (k, v) => attrs.set(k, v)
-    }
+      setAttribute: (k, v) => attrs.set(k, v),
+    },
   };
   globalThis.window = {
-    dispatchEvent: (evt) => dispatched.push(evt.detail)
+    dispatchEvent: (evt) => dispatched.push(evt.detail),
   };
   try {
     assert.equal(getInitialTheme(), 'light');
@@ -266,4 +320,3 @@ test('theme helpers safely handle SSR and browser toggle lifecycle', () => {
     globalThis.localStorage = prevLS;
   }
 });
-

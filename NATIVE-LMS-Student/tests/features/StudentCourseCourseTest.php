@@ -41,7 +41,7 @@ final class StudentCourseCourseTest extends TestCase
     // Verifies course catalog, course detail, and profile controller actions render non-empty HTML for an enrolled student.
     public function testCourseDetailCourseCatalogAndProfilControllersRender(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Courses/DX_LMS_M_Student_Course.php';
         require_once APP_ROOT . '/Controllers/Student/Courses/DX_LMS_M_Student_Course_Detail.php';
@@ -94,8 +94,8 @@ final class StudentCourseCourseTest extends TestCase
     // Verifies EmailOtp2FA lockout & hashing helpers and completed course detail view rendering.
     public function testTwoFactorHelpersAndCourseDetailView(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
 
         $lockAfterReset = DlsEmailOtp2FA::getLockoutState(['two_factor_failed_attempts' => 0, 'two_factor_lockout_level' => 0, 'two_factor_locked_until' => null]);
         $this->assertFalse($lockAfterReset['locked']);

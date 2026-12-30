@@ -17,7 +17,7 @@ test('rejects privilege escalation and missing identity claims', async () => {
     ['teacher requesting admin-only access', { role: 'teacher' }],
     ['invented superuser role', { role: 'superadmin' }],
     ['missing user claim', undefined],
-    ['empty role claim', { sub: 'employee-17' }]
+    ['empty role claim', { sub: 'employee-17' }],
   ]) {
     await (async () => {
       const { res, nextCalled } = invokeMiddleware(allowRoles('admin'), { user });

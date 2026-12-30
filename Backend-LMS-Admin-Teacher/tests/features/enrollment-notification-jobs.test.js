@@ -17,16 +17,19 @@ test('enrollments_decision job handler approves enrollment and sends', async () 
         studentNpk: 'DLS-DEMO-STU-100',
         studentName: 'Budi Santoso',
         courseCode: 'MOD-039',
-        courseTitle: 'Modul Operasional 039'
+        courseTitle: 'Modul Operasional 039',
       };
-    }
+    },
   };
 
   const fakePool = {
     request() {
       const inputs = {};
       return {
-        input(name, _type, value) { inputs[name] = value; return this; },
+        input(name, _type, value) {
+          inputs[name] = value;
+          return this;
+        },
         async query(statement) {
           if (statement.includes('INSERT INTO dbo.lms_notifications')) {
             notificationInserted = true;
@@ -34,17 +37,20 @@ test('enrollments_decision job handler approves enrollment and sends', async () 
             return { recordset: [{ notification_id: 888 }] };
           }
           return { recordset: [] };
-        }
+        },
       };
-    }
+    },
   };
 
   let handlerModule;
   jest.isolateModules(() => {
-    jest.doMock('../../src/config/database', () => ({ sql: { VarChar: () => {}, NVarChar: () => {}, BigInt: 'BigInt' }, pool: fakePool }));
+    jest.doMock('../../src/config/database', () => ({
+      sql: { VarChar: () => {}, NVarChar: () => {}, BigInt: 'BigInt' },
+      pool: fakePool,
+    }));
     jest.doMock('../../src/services/course-enrollments', () => fakeEnrollmentsService);
-    jest.doMock('../../src/services/notification-events', () => ({ publishNotificationEvent: () => {} }));
-    handlerModule = require('../../src/services/enrollment-job-handler');
+    jest.doMock('../../src/services/events/notification-events', () => ({ publishNotificationEvent: () => {} }));
+    handlerModule = require('../../src/services/jobs/enrollment-job-handler');
   });
 
   let registeredHandler = null;
@@ -63,4 +69,3 @@ test('enrollments_decision job handler approves enrollment and sends', async () 
   assert.ok(enrollmentDecided, 'decideEnrollmentRequest must be called');
   assert.ok(notificationInserted, 'Notification record must be inserted');
 });
-

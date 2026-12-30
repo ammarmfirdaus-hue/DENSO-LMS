@@ -33,7 +33,7 @@ trait StudentProfileDataTrait
     {
         $studentId = (int) ($_SESSION['student_id'] ?? 0);
         if ($studentId > 0) {
-            require_once APP_ROOT . '/includes/Database.php';
+            require_once APP_ROOT . '/includes/config/Database.php';
             $statement = db()->prepare('SELECT npk,fullname,email,department,position_name,phone_number,avatar_path,status FROM student_accounts WHERE student_id=:student_id LIMIT 1');
             $statement->execute(['student_id' => $studentId]);
             $account = $statement->fetch();

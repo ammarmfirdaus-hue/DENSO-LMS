@@ -11,14 +11,17 @@ process.env.FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://127.0.0.1:5
 const jwt = require('jsonwebtoken');
 const env = require('../../src/config/env');
 const { pool } = require('../../src/config/database');
-const reviewMail = require('../../src/services/review-mail');
+const reviewMail = require('../../src/services/mail/review-mail');
 const reviewTransfer = require('../../src/services/review-transfer');
 const enrollmentsSvc = require('../../src/services/course-enrollments');
 const rolePermissions = require('../../src/services/role-permissions');
 
 function makeToken(payload = { sub: '100001', role: 'admin', name: 'Admin Test' }) {
   return jwt.sign({ session_version: 1, ...payload }, env.JWT_SECRET, {
-    algorithm: 'HS256', expiresIn: '5m', issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
+    algorithm: 'HS256',
+    expiresIn: '5m',
+    issuer: env.JWT_ISSUER,
+    audience: env.JWT_AUDIENCE,
   });
 }
 
@@ -50,25 +53,51 @@ test('reviewers routes list, register, and edge cases', async () => {
 
   let mode = 'ok';
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
       const s = String(q);
-      if (s.includes('session_version')) return { recordset: [{ employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 }] };
-      if (mode === 'dup') { const e = new Error('dup'); e.number = 2627; throw e; }
+      if (s.includes('session_version'))
+        return { recordset: [{ employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 }] };
+      if (mode === 'dup') {
+        const e = new Error('dup');
+        e.number = 2627;
+        throw e;
+      }
       if (s.includes("WHERE ea.role = 'reviewer'")) {
-        return { recordset: [{ employee_npk: '200001', fullname: 'Rev Satu', email: 'rev1@denso.co.id', role: 'reviewer', status: 'active', total_reviews: 2, active_reviews: 1 }] };
+        return {
+          recordset: [
+            {
+              employee_npk: '200001',
+              fullname: 'Rev Satu',
+              email: 'rev1@denso.co.id',
+              role: 'reviewer',
+              status: 'active',
+              total_reviews: 2,
+              active_reviews: 1,
+            },
+          ],
+        };
       }
       if (s.includes('SELECT TOP 1 1 AS exists_pending')) {
         return { recordset: mode === 'pending_block' || mode === 'pending_transfer' ? [{ exists_pending: 1 }] : [] };
       }
       if (s.includes('UPDATE dbo.employee_accounts') || s.includes('DELETE FROM dbo.employee_accounts')) {
-        return { recordset: mode === 'missing' ? [] : [{ employee_npk: '200001', fullname: 'Rev Updated', status: 'active' }] };
+        return {
+          recordset: mode === 'missing' ? [] : [{ employee_npk: '200001', fullname: 'Rev Updated', status: 'active' }],
+        };
       }
       return { recordset: [] };
-    }
+    },
   });
   reviewTransfer.transferReviewerTasks = async () => {
-    if (mode === 'transfer_err') { const e = new Error('Target invalid'); e.code = 'INVALID_TARGET'; e.status = 400; throw e; }
+    if (mode === 'transfer_err') {
+      const e = new Error('Target invalid');
+      e.code = 'INVALID_TARGET';
+      e.status = 400;
+      throw e;
+    }
     return { transferred: 2, targetReviewerNpk: '200002' };
   };
   reviewMail.sendReviewInvitation = async () => {};
@@ -83,46 +112,113 @@ test('reviewers routes list, register, and edge cases', async () => {
       // Validation fail
       assert.equal((await fetch(base, { method: 'POST', headers, body: JSON.stringify({ npk: '' }) })).status, 400);
       // Create valid reviewer
-      assert.equal((await fetch(base, {
-        method: 'POST', headers,
-        body: JSON.stringify({ npk: '200009', fullname: 'Rev Baru', email: 'rev9@denso.co.id', password: 'PasswordKuat123!' })
-      })).status, 201);
+      assert.equal(
+        (
+          await fetch(base, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              npk: '200009',
+              fullname: 'Rev Baru',
+              email: 'rev9@denso.co.id',
+              password: 'PasswordKuat123!',
+            }),
+          })
+        ).status,
+        201
+      );
 
       // Duplicate 409
       mode = 'dup';
-      assert.equal((await fetch(base, {
-        method: 'POST', headers,
-        body: JSON.stringify({ npk: '200009', fullname: 'Rev Baru', email: 'rev9@denso.co.id', password: 'PasswordKuat123!' })
-      })).status, 409);
+      assert.equal(
+        (
+          await fetch(base, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              npk: '200009',
+              fullname: 'Rev Baru',
+              email: 'rev9@denso.co.id',
+              password: 'PasswordKuat123!',
+            }),
+          })
+        ).status,
+        409
+      );
 
       // Update validation fail & pending block
       mode = 'pending_block';
       assert.equal((await fetch(`${base}/200001`, { method: 'PUT', headers, body: '{}' })).status, 400);
-      assert.equal((await fetch(`${base}/200001`, {
-        method: 'PUT', headers,
-        body: JSON.stringify({ fullname: 'Rev Satu', email: 'rev1@denso.co.id', status: 'inactive' })
-      })).status, 409);
+      assert.equal(
+        (
+          await fetch(`${base}/200001`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({ fullname: 'Rev Satu', email: 'rev1@denso.co.id', status: 'inactive' }),
+          })
+        ).status,
+        409
+      );
 
       // Update with transfer & new password
       mode = 'pending_transfer';
-      assert.equal((await fetch(`${base}/200001`, {
-        method: 'PUT', headers,
-        body: JSON.stringify({ fullname: 'Rev Satu', email: 'rev1@denso.co.id', status: 'inactive', targetReviewerNpk: '200002', password: 'PasswordBaru123!' })
-      })).status, 200);
+      assert.equal(
+        (
+          await fetch(`${base}/200001`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+              fullname: 'Rev Satu',
+              email: 'rev1@denso.co.id',
+              status: 'inactive',
+              targetReviewerNpk: '200002',
+              password: 'PasswordBaru123!',
+            }),
+          })
+        ).status,
+        200
+      );
 
       // Missing reviewer 404
       mode = 'missing';
-      assert.equal((await fetch(`${base}/200099`, {
-        method: 'PUT', headers,
-        body: JSON.stringify({ fullname: 'Rev', email: 'rev@denso.co.id', status: 'active' })
-      })).status, 404);
+      assert.equal(
+        (
+          await fetch(`${base}/200099`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({ fullname: 'Rev', email: 'rev@denso.co.id', status: 'active' }),
+          })
+        ).status,
+        404
+      );
 
       // Transfer endpoint + error path
       mode = 'ok';
-      assert.equal((await fetch(`${base}/200001/transfer-review-tasks`, { method: 'POST', headers, body: '{}' })).status, 400);
-      assert.equal((await fetch(`${base}/200001/transfer-review-tasks`, { method: 'POST', headers, body: JSON.stringify({ targetReviewerNpk: '200002' }) })).status, 200);
+      assert.equal(
+        (await fetch(`${base}/200001/transfer-review-tasks`, { method: 'POST', headers, body: '{}' })).status,
+        400
+      );
+      assert.equal(
+        (
+          await fetch(`${base}/200001/transfer-review-tasks`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ targetReviewerNpk: '200002' }),
+          })
+        ).status,
+        200
+      );
       mode = 'transfer_err';
-      assert.equal((await fetch(`${base}/200001/transfer-review-tasks`, { method: 'POST', headers, body: JSON.stringify({ targetReviewerNpk: '200002' }) })).status, 400);
+      assert.equal(
+        (
+          await fetch(`${base}/200001/transfer-review-tasks`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ targetReviewerNpk: '200002' }),
+          })
+        ).status,
+        400
+      );
 
       // Delete pending block, delete with transfer, and missing 404
       mode = 'pending_block';
@@ -154,40 +250,115 @@ test('enrollments, roles, and edge cases', async () => {
 
   let courseExists = true;
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
       const s = String(q);
-      if (s.includes('session_version')) return { recordset: [{ employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 }] };
-      if (s.includes('FROM dbo.courses')) return { recordset: courseExists ? [{ course_code: 'DX-01', title: 'Safety LOTO' }] : [] };
+      if (s.includes('session_version'))
+        return { recordset: [{ employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 }] };
+      if (s.includes('FROM dbo.courses'))
+        return { recordset: courseExists ? [{ course_code: 'DX-01', title: 'Safety LOTO' }] : [] };
       return { recordset: [] };
-    }
+    },
   });
   enrollmentsSvc.listActiveStudents = async () => [{ student_id: 1, employee_npk: '400001', fullname: 'Dina' }];
   enrollmentsSvc.createTeacherRecommendation = async () => 55;
   enrollmentsSvc.listEnrollmentRequests = async () => [{ request_id: 55, status: 'pending' }];
-  enrollmentsSvc.decideEnrollmentRequest = async () => ({ studentNpk: '400001', courseCode: 'DX-01', courseTitle: 'Safety LOTO' });
+  enrollmentsSvc.decideEnrollmentRequest = async () => ({
+    studentNpk: '400001',
+    courseCode: 'DX-01',
+    courseTitle: 'Safety LOTO',
+  });
   enrollmentsSvc.enrollCourseAudience = async () => ({ enrolledCount: 1 });
-  rolePermissions.getRoleAccessProfile = async () => ({ role_key: 'admin', canAccessStaffPortal: true, permissions: ['roles.manage'] });
+  rolePermissions.getRoleAccessProfile = async () => ({
+    role_key: 'admin',
+    canAccessStaffPortal: true,
+    permissions: ['roles.manage'],
+  });
   rolePermissions.getRoleManagementSnapshot = async () => ({ roles: [], catalog: [], presets: {} });
   rolePermissions.getRoleAuditLogs = async () => [{ log_id: 1, role_key: 'teacher' }];
   rolePermissions.updateRolePermissions = async () => ({ diff: { added: [], removed: [] }, summary: 'Updated' });
 
   try {
     const enrollmentsRouter = require('../../src/routes/enrollments');
-    await withRouter('/api/v1/enrollments', enrollmentsRouter, { sub: '100001', role: 'admin' }, async (base, headers) => {
-      assert.equal((await fetch(`${base}/options`, { headers })).status, 200);
-      assert.equal((await fetch(`${base}/requests?status=pending`, { headers })).status, 200);
-      // Untrusted origin 403
-      assert.equal((await fetch(`${base}/recommendations`, { method: 'POST', headers: { Authorization: headers.Authorization, Origin: 'https://evil.test', 'Content-Type': 'application/json' }, body: '{}' })).status, 403);
-      assert.equal((await fetch(`${base}/recommendations`, { method: 'POST', headers, body: '{}' })).status, 400);
-      assert.equal((await fetch(`${base}/recommendations`, { method: 'POST', headers, body: JSON.stringify({ studentNpk: '400001', courseCode: 'DX-01', note: 'Ok' }) })).status, 201);
-      courseExists = false;
-      assert.equal((await fetch(`${base}/recommendations`, { method: 'POST', headers, body: JSON.stringify({ studentNpk: '400001', courseCode: 'NOPE' }) })).status, 404);
-      courseExists = true;
-      assert.equal((await fetch(`${base}/55/decision`, { method: 'POST', headers, body: JSON.stringify({ action: 'rejected', note: 'a' }) })).status, 400);
-      assert.equal((await fetch(`${base}/55/decision`, { method: 'POST', headers, body: JSON.stringify({ action: 'approved' }) })).status, 200);
-      assert.equal((await fetch(`${base}/bulk`, { method: 'POST', headers, body: JSON.stringify({ courseCode: 'DX-01', scope: 'all', studentNpks: [] }) })).status, 200);
-    });
+    await withRouter(
+      '/api/v1/enrollments',
+      enrollmentsRouter,
+      { sub: '100001', role: 'admin' },
+      async (base, headers) => {
+        assert.equal((await fetch(`${base}/options`, { headers })).status, 200);
+        assert.equal((await fetch(`${base}/requests?status=pending`, { headers })).status, 200);
+        // Untrusted origin 403
+        assert.equal(
+          (
+            await fetch(`${base}/recommendations`, {
+              method: 'POST',
+              headers: {
+                Authorization: headers.Authorization,
+                Origin: 'https://evil.test',
+                'Content-Type': 'application/json',
+              },
+              body: '{}',
+            })
+          ).status,
+          403
+        );
+        assert.equal((await fetch(`${base}/recommendations`, { method: 'POST', headers, body: '{}' })).status, 400);
+        assert.equal(
+          (
+            await fetch(`${base}/recommendations`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ studentNpk: '400001', courseCode: 'DX-01', note: 'Ok' }),
+            })
+          ).status,
+          201
+        );
+        courseExists = false;
+        assert.equal(
+          (
+            await fetch(`${base}/recommendations`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ studentNpk: '400001', courseCode: 'NOPE' }),
+            })
+          ).status,
+          404
+        );
+        courseExists = true;
+        assert.equal(
+          (
+            await fetch(`${base}/55/decision`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ action: 'rejected', note: 'a' }),
+            })
+          ).status,
+          400
+        );
+        assert.equal(
+          (
+            await fetch(`${base}/55/decision`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ action: 'approved' }),
+            })
+          ).status,
+          200
+        );
+        assert.equal(
+          (
+            await fetch(`${base}/bulk`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ courseCode: 'DX-01', scope: 'all', studentNpks: [] }),
+            })
+          ).status,
+          200
+        );
+      }
+    );
 
     const rolesRouter = require('../../src/routes/roles');
     await withRouter('/api/v1/roles', rolesRouter, { sub: '100001', role: 'admin' }, async (base, headers) => {
@@ -195,13 +366,41 @@ test('enrollments, roles, and edge cases', async () => {
       assert.equal((await fetch(base, { headers })).status, 200);
       assert.equal((await fetch(`${base}/audit`, { headers })).status, 200);
       assert.equal((await fetch(`${base}/unknown`, { method: 'PUT', headers, body: '{}' })).status, 404);
-      assert.equal((await fetch(`${base}/teacher`, { method: 'PUT', headers, body: JSON.stringify({ displayName: 'x', canAccessStaffPortal: true, permissions: ['invalid.perm'] }) })).status, 400);
-      assert.equal((await fetch(`${base}/teacher`, { method: 'PUT', headers, body: JSON.stringify({ displayName: 'Teacher', description: 'Trainer', canAccessStaffPortal: true, permissions: ['courses.view'] }) })).status, 200);
+      assert.equal(
+        (
+          await fetch(`${base}/teacher`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({ displayName: 'x', canAccessStaffPortal: true, permissions: ['invalid.perm'] }),
+          })
+        ).status,
+        400
+      );
+      assert.equal(
+        (
+          await fetch(`${base}/teacher`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+              displayName: 'Teacher',
+              description: 'Trainer',
+              canAccessStaffPortal: true,
+              permissions: ['courses.view'],
+            }),
+          })
+        ).status,
+        200
+      );
     });
-    await withRouter('/api/v1/roles', rolesRouter, { sub: '200001', role: 'reviewer', scope: 'reviewer_portal' }, async (base, headers) => {
-      const revMe = await (await fetch(`${base}/me`, { headers })).json();
-      assert.equal(revMe.role_key, 'reviewer');
-    });
+    await withRouter(
+      '/api/v1/roles',
+      rolesRouter,
+      { sub: '200001', role: 'reviewer', scope: 'reviewer_portal' },
+      async (base, headers) => {
+        const revMe = await (await fetch(`${base}/me`, { headers })).json();
+        assert.equal(revMe.role_key, 'reviewer');
+      }
+    );
 
     // Server Express app guards + 404 + bad URL
     const app = require('../../src/server');

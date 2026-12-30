@@ -28,7 +28,7 @@ function clampBubblePosition(x, y, el) {
   const maxY = Math.max(margin, window.innerHeight - height - margin);
   return {
     x: Math.min(Math.max(margin, x), maxX),
-    y: Math.min(Math.max(margin, y), maxY)
+    y: Math.min(Math.max(margin, y), maxY),
   };
 }
 
@@ -46,7 +46,7 @@ function getGuideMenuPositionStyle({ inlineHeader, isSmallScreen, anchorRect }) 
       width: 'auto',
       maxHeight: '72vh',
       overflowY: 'auto',
-      bottom: `${Math.max(76, bottomOffset)}px`
+      bottom: `${Math.max(76, bottomOffset)}px`,
     };
   }
   if (!anchorRect) {
@@ -63,7 +63,7 @@ function getGuideMenuPositionStyle({ inlineHeader, isSmallScreen, anchorRect }) 
       : { left: `${Math.max(12, anchorRect.left)}px` }),
     ...(openUp
       ? { bottom: `${Math.max(12, window.innerHeight - anchorRect.top + 10)}px` }
-      : { top: `${Math.max(12, anchorRect.bottom + 10)}px` })
+      : { top: `${Math.max(12, anchorRect.bottom + 10)}px` }),
   };
 }
 
@@ -90,9 +90,7 @@ function GuideMenuPopover({ menuRef, menuPositionStyle, guideInfo, closeMenuWith
         </button>
       </div>
 
-      <p className="mt-1.5 text-xs leading-relaxed text-muted dark:text-[#b8b8b8]">
-        {guideInfo.roleSummary}
-      </p>
+      <p className="mt-1.5 text-xs leading-relaxed text-muted dark:text-[#b8b8b8]">{guideInfo.roleSummary}</p>
 
       {guideInfo.sections.length > 0 && (
         <div className="mt-3">
@@ -168,7 +166,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
       left: window.innerWidth - 44,
       top: window.innerHeight - 44,
       width: 44,
-      height: 44
+      height: 44,
     };
     const dx = bRect.left + bRect.width / 2 - (mRect.left + mRect.width / 2);
     const dy = bRect.top + bRect.height / 2 - (mRect.top + mRect.height / 2);
@@ -176,12 +174,12 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
     const anim = menuEl.animate(
       [
         { transform: 'translate3d(0px, 0px, 0) scale(1)', opacity: 1 },
-        { transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.08)`, opacity: 0 }
+        { transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.08)`, opacity: 0 },
       ],
       {
         duration: 260,
         easing: 'cubic-bezier(0.32, 0, 0.24, 1)',
-        fill: 'forwards'
+        fill: 'forwards',
       }
     );
 
@@ -204,9 +202,11 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
       setAnchorRect(bubbleRef.current?.getBoundingClientRect() || null);
       setMenuState({ open: true, closing: false, pathname });
       setShowTooltip(false);
-      void loadUserGuide().then(({ getPageGuideInfo }) => {
-        setGuideInfo(getPageGuideInfo(pathname, role));
-      }).catch(() => {});
+      void loadUserGuide()
+        .then(({ getPageGuideInfo }) => {
+          setGuideInfo(getPageGuideInfo(pathname, role));
+        })
+        .catch(() => {});
     } else {
       closeMenuWithSuck();
     }
@@ -248,7 +248,7 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
       startY: e.clientY,
       initialLeft: rect.left,
       initialTop: rect.top,
-      hasMoved: false
+      hasMoved: false,
     };
 
     try {
@@ -315,16 +315,20 @@ export default function FloatingGuideBubble({ role, inlineHeader = true }) {
 
   function handleSelectSection(sectionIndex) {
     setMenuState({ open: false, closing: false, pathname });
-    void loadUserGuide().then(({ startUserGuide }) => {
-      startUserGuide(pathname, role, sectionIndex, false);
-    }).catch(() => {});
+    void loadUserGuide()
+      .then(({ startUserGuide }) => {
+        startUserGuide(pathname, role, sectionIndex, false);
+      })
+      .catch(() => {});
   }
 
   function handleStartTour() {
     setMenuState({ open: false, closing: false, pathname });
-    void loadUserGuide().then(({ startUserGuide }) => {
-      startUserGuide(pathname, role, 0, true);
-    }).catch(() => {});
+    void loadUserGuide()
+      .then(({ startUserGuide }) => {
+        startUserGuide(pathname, role, 0, true);
+      })
+      .catch(() => {});
   }
 
   return (

@@ -20,7 +20,10 @@ function resolveMaterialModalDraftKey(initialCourseId, initialSessionId) {
 function resolveMaterialVideoUrl(urlInput, setUrlInput) {
   let normalized = urlInput.trim();
   if (!normalized) {
-    void showAlert.warning('URL Video Diperlukan', 'Silakan masukkan URL video yang valid (YouTube, Vimeo, atau tautan MP4).');
+    void showAlert.warning(
+      'URL Video Diperlukan',
+      'Silakan masukkan URL video yang valid (YouTube, Vimeo, atau tautan MP4).'
+    );
     return null;
   }
   if (!/^https?:\/\//i.test(normalized)) {
@@ -76,10 +79,20 @@ function validateAndPrepareMaterialPayload({
   minReadMinutes,
   titleInputRef,
 }) {
-  if (!selectedCourseId) { void showAlert.warning('Course Belum Dipilih', 'Silakan pilih course terlebih dahulu.'); return null; }
-  if (!selectedSessionId) { void showAlert.warning('Sesi Belum Dipilih', 'Silakan pilih atau buat sesi pembelajaran terlebih dahulu.'); return null; }
+  if (!selectedCourseId) {
+    void showAlert.warning('Course Belum Dipilih', 'Silakan pilih course terlebih dahulu.');
+    return null;
+  }
+  if (!selectedSessionId) {
+    void showAlert.warning('Sesi Belum Dipilih', 'Silakan pilih atau buat sesi pembelajaran terlebih dahulu.');
+    return null;
+  }
   const trimmedTitle = title.trim();
-  if (!trimmedTitle) { void showAlert.warning('Judul Wajib Diisi', 'Silakan masukkan judul materi pembelajaran.'); titleInputRef.current?.focus(); return null; }
+  if (!trimmedTitle) {
+    void showAlert.warning('Judul Wajib Diisi', 'Silakan masukkan judul materi pembelajaran.');
+    titleInputRef.current?.focus();
+    return null;
+  }
 
   const resolved = resolveContentAndType({ type, videoSource, htmlContent, urlInput, setUrlInput, file });
   if (!resolved) return null;
@@ -121,29 +134,49 @@ export default function SubmitMaterialModal({
   const [courses, setCourses] = useState([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
   const selectedCourseId = modalDraft.selectedCourseId || (initialCourseId ? String(initialCourseId) : '');
-  const setSelectedCourseId = useCallback((val) =>
-    setModalDraft((prev) => ({ ...prev, selectedCourseId: typeof val === 'function' ? val(prev.selectedCourseId || '') : val })), [setModalDraft]);
+  const setSelectedCourseId = useCallback(
+    (val) =>
+      setModalDraft((prev) => ({
+        ...prev,
+        selectedCourseId: typeof val === 'function' ? val(prev.selectedCourseId || '') : val,
+      })),
+    [setModalDraft]
+  );
 
   const [sessions, setSessions] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const selectedSessionId = modalDraft.selectedSessionId || (initialSessionId ? String(initialSessionId) : '');
-  const setSelectedSessionId = useCallback((val) =>
-    setModalDraft((prev) => ({ ...prev, selectedSessionId: typeof val === 'function' ? val(prev.selectedSessionId || '') : val })), [setModalDraft]);
+  const setSelectedSessionId = useCallback(
+    (val) =>
+      setModalDraft((prev) => ({
+        ...prev,
+        selectedSessionId: typeof val === 'function' ? val(prev.selectedSessionId || '') : val,
+      })),
+    [setModalDraft]
+  );
 
   const [showNewSessionInput, setShowNewSessionInput] = useState(false);
   const [newSessionTitle, setNewSessionTitle] = useState('');
   const [creatingSession, setCreatingSession] = useState(false);
 
   const title = modalDraft.title || '';
-  const setTitle = (val) => setModalDraft((prev) => ({ ...prev, title: typeof val === 'function' ? val(prev.title || '') : val }));
+  const setTitle = (val) =>
+    setModalDraft((prev) => ({ ...prev, title: typeof val === 'function' ? val(prev.title || '') : val }));
   const minReadMinutes = modalDraft.minReadMinutes ?? 1;
   const setMinReadMinutes = (val) =>
-    setModalDraft((prev) => ({ ...prev, minReadMinutes: typeof val === 'function' ? val(prev.minReadMinutes ?? 1) : val }));
+    setModalDraft((prev) => ({
+      ...prev,
+      minReadMinutes: typeof val === 'function' ? val(prev.minReadMinutes ?? 1) : val,
+    }));
   const type = modalDraft.type || 'text';
-  const setType = (val) => setModalDraft((prev) => ({ ...prev, type: typeof val === 'function' ? val(prev.type || 'text') : val }));
+  const setType = (val) =>
+    setModalDraft((prev) => ({ ...prev, type: typeof val === 'function' ? val(prev.type || 'text') : val }));
   const videoSource = modalDraft.videoSource || 'url';
   const setVideoSource = (val) =>
-    setModalDraft((prev) => ({ ...prev, videoSource: typeof val === 'function' ? val(prev.videoSource || 'url') : val }));
+    setModalDraft((prev) => ({
+      ...prev,
+      videoSource: typeof val === 'function' ? val(prev.videoSource || 'url') : val,
+    }));
   const htmlContent = modalDraft.htmlContent || '';
   const setHtmlContent = (val) =>
     setModalDraft((prev) => ({ ...prev, htmlContent: typeof val === 'function' ? val(prev.htmlContent || '') : val }));
@@ -180,10 +213,14 @@ export default function SubmitMaterialModal({
           setError(msg);
           void showAlert.error('Gagal Memuat Course', msg);
         }
-      } finally { if (active) setLoadingCourses(false); }
+      } finally {
+        if (active) setLoadingCourses(false);
+      }
     }
     void loadCourses();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [initialCourseId, setSelectedCourseId]);
 
   useEffect(() => {
@@ -195,7 +232,11 @@ export default function SubmitMaterialModal({
         if (!active) return;
         const sessList = res.sessions || [];
         setSessions(sessList);
-        if (initialSessionId && String(selectedCourseId) === String(initialCourseId) && sessList.some((s) => String(s.session_id) === String(initialSessionId))) {
+        if (
+          initialSessionId &&
+          String(selectedCourseId) === String(initialCourseId) &&
+          sessList.some((s) => String(s.session_id) === String(initialSessionId))
+        ) {
           setSelectedSessionId(String(initialSessionId));
           setShowNewSessionInput(false);
         } else if (sessList.length > 0) {
@@ -211,29 +252,39 @@ export default function SubmitMaterialModal({
           setError(msg);
           void showAlert.error('Gagal Memuat Sesi', msg);
         }
-      } finally { if (active) setLoadingSessions(false); }
+      } finally {
+        if (active) setLoadingSessions(false);
+      }
     }
     void loadSessions();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [selectedCourseId, initialCourseId, initialSessionId, setSelectedSessionId]);
 
-  const handleSelectCourse = useCallback((nextCourseId) => {
-    setSelectedCourseId(nextCourseId);
-    if (!nextCourseId) {
-      setSessions([]);
-      setSelectedSessionId('');
-      setLoadingSessions(false);
-      return;
-    }
-    setLoadingSessions(true);
-  }, [setSelectedCourseId, setSelectedSessionId]);
+  const handleSelectCourse = useCallback(
+    (nextCourseId) => {
+      setSelectedCourseId(nextCourseId);
+      if (!nextCourseId) {
+        setSessions([]);
+        setSelectedSessionId('');
+        setLoadingSessions(false);
+        return;
+      }
+      setLoadingSessions(true);
+    },
+    [setSelectedCourseId, setSelectedSessionId]
+  );
 
   async function handleCreateSession(e) {
     e.preventDefault();
     if (!selectedCourseId || !newSessionTitle.trim()) return;
     setCreatingSession(true);
     try {
-      await api(`/courses/${selectedCourseId}/sessions`, { method: 'POST', body: JSON.stringify({ title: newSessionTitle.trim() }) });
+      await api(`/courses/${selectedCourseId}/sessions`, {
+        method: 'POST',
+        body: JSON.stringify({ title: newSessionTitle.trim() }),
+      });
       const res = await api(`/courses/${selectedCourseId}/detail`);
       const sessList = res.sessions || [];
       setSessions(sessList);
@@ -244,7 +295,9 @@ export default function SubmitMaterialModal({
       void showAlert.success('Sesi Berhasil Dibuat', 'Sesi pembelajaran baru telah ditambahkan ke course.');
     } catch (err) {
       void showAlert.error('Gagal Membuat Sesi', err.message);
-    } finally { setCreatingSession(false); }
+    } finally {
+      setCreatingSession(false);
+    }
   }
 
   async function handleSubmit(e, continueAdding = false) {
@@ -265,9 +318,12 @@ export default function SubmitMaterialModal({
     if (!prepared) return;
 
     const { trimmedTitle, formData } = prepared;
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
-      const endpoint = directCourseMode ? `/courses/sessions/${selectedSessionId}/materials` : `/material-workflow/sessions/${selectedSessionId}/submissions`;
+      const endpoint = directCourseMode
+        ? `/courses/sessions/${selectedSessionId}/materials`
+        : `/material-workflow/sessions/${selectedSessionId}/submissions`;
       await api(endpoint, { method: 'POST', body: formData });
 
       const nextCount = submittedCount + 1;
@@ -276,19 +332,35 @@ export default function SubmitMaterialModal({
       onSuccess?.();
 
       if (continueAdding || keepOpenAfterSave) {
-        setTitle(''); setMinReadMinutes(1); setHtmlContent(''); setUrlInput(''); setFile(null);
+        setTitle('');
+        setMinReadMinutes(1);
+        setHtmlContent('');
+        setUrlInput('');
+        setFile(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
-        setNotice(`Materi "${trimmedTitle}" berhasil diajukan (${nextCount} materi tersimpan). Form siap untuk materi berikutnya.`);
-        void showAlert.success('Materi Berhasil Diajukan', `"${trimmedTitle}" telah diajukan. Silakan isi materi berikutnya.`);
-        setTimeout(() => { titleInputRef.current?.focus(); }, 100);
+        setNotice(
+          `Materi "${trimmedTitle}" berhasil diajukan (${nextCount} materi tersimpan). Form siap untuk materi berikutnya.`
+        );
+        void showAlert.success(
+          'Materi Berhasil Diajukan',
+          `"${trimmedTitle}" telah diajukan. Silakan isi materi berikutnya.`
+        );
+        setTimeout(() => {
+          titleInputRef.current?.focus();
+        }, 100);
       } else {
-        void showAlert.success('Materi Berhasil Diajukan', `Materi "${trimmedTitle}" telah berhasil dikirimkan ke antrean persetujuan Admin.`);
+        void showAlert.success(
+          'Materi Berhasil Diajukan',
+          `Materi "${trimmedTitle}" telah berhasil dikirimkan ke antrean persetujuan Admin.`
+        );
         onClose();
       }
     } catch (err) {
       setError(err.message || 'Gagal mengajukan materi.');
       void showAlert.error('Gagal Mengajukan Materi', err.message);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -305,25 +377,46 @@ export default function SubmitMaterialModal({
       }
       maxWidth="4xl"
       bodyClassName="space-y-5"
-      footer={(
+      footer={
         <div className="flex w-full flex-col-reverse items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <label className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-semibold text-on-surface-variant">
-            <input type="checkbox" checked={keepOpenAfterSave} onChange={(e) => setKeepOpenAfterSave(e.target.checked)} className="size-4 rounded accent-primary" />
+            <input
+              type="checkbox"
+              checked={keepOpenAfterSave}
+              onChange={(e) => setKeepOpenAfterSave(e.target.checked)}
+              className="size-4 rounded accent-primary"
+            />
             <span>Tetap buka modal untuk isi materi berikutnya</span>
           </label>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={busy}>
               {submittedCount > 0 ? 'Selesai & Tutup' : 'Batal'}
             </Button>
-            <Button type="button" variant="secondary" size="sm" disabled={busy || !selectedCourseId || !selectedSessionId || !title.trim()} icon={<PlusCircle className="size-4" />} onClick={(e) => handleSubmit(e, true)} title="Simpan materi ini dan bersihkan form untuk langsung menambah materi baru">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={busy || !selectedCourseId || !selectedSessionId || !title.trim()}
+              icon={<PlusCircle className="size-4" />}
+              onClick={(e) => handleSubmit(e, true)}
+              title="Simpan materi ini dan bersihkan form untuk langsung menambah materi baru"
+            >
               Simpan &amp; Tambah Lagi
             </Button>
-            <Button type="button" variant="primary" size="sm" loading={busy} disabled={busy || !selectedCourseId || !selectedSessionId || !title.trim()} icon={<Send className="size-4" />} onClick={(e) => handleSubmit(e, false)}>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              loading={busy}
+              disabled={busy || !selectedCourseId || !selectedSessionId || !title.trim()}
+              icon={<Send className="size-4" />}
+              onClick={(e) => handleSubmit(e, false)}
+            >
               Simpan &amp; Selesai
             </Button>
           </div>
         </div>
-      )}
+      }
     >
       {submittedCount > 0 && (
         <div>
@@ -331,88 +424,99 @@ export default function SubmitMaterialModal({
         </div>
       )}
       {notice && (
-            <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-              <div className="flex min-w-0 items-center gap-2">
-                <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
-                <span className="break-words font-semibold">{notice}</span>
-              </div>
-              <button type="button" data-dls-action-ignore="true" onClick={() => setNotice('')} className="shrink-0 rounded-md px-2 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/50">
-                Tutup
-              </button>
-            </div>
-          )}
-
-          {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
-
-          <CourseSessionPicker
-            directCourseMode={directCourseMode}
-            initialCourseTitle={initialCourseTitle}
-            initialSessionTitle={initialSessionTitle}
-            selectedCourseId={selectedCourseId}
-            setSelectedCourseId={handleSelectCourse}
-            selectedSessionId={selectedCourseId ? selectedSessionId : ''}
-            setSelectedSessionId={setSelectedSessionId}
-            courses={courses}
-            sessions={selectedCourseId ? sessions : []}
-            loadingCourses={loadingCourses}
-            loadingSessions={loadingSessions}
-            busy={busy}
-            showNewSessionInput={showNewSessionInput}
-            setShowNewSessionInput={setShowNewSessionInput}
-            newSessionTitle={newSessionTitle}
-            setNewSessionTitle={setNewSessionTitle}
-            creatingSession={creatingSession}
-            onCreateSession={handleCreateSession}
-          />
-
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
-            <div>
-              <label htmlFor="submitmaterialmodal-f528" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-                Judul Materi Pembelajaran <span className="text-red-600">*</span>
-              </label>
-              <input
-                id="submitmaterialmodal-f528"
-                ref={titleInputRef}
-                type="text"
-                required
-                maxLength={200}
-                placeholder="Contoh: Pengenalan Standar Kualitas 5S di Area Produksi"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3.5 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
-              />
-            </div>
-            <div>
-              <label htmlFor="submitmaterialmodal-f543" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-                Waktu Baca &amp; Pahami (Menit)
-              </label>
-              <input
-                id="submitmaterialmodal-f543"
-                type="number"
-                name="minReadMinutes"
-                min={0}
-                max={180}
-                value={minReadMinutes}
-                onChange={(e) => setMinReadMinutes(e.target.value)}
-                className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3.5 text-sm font-semibold tabular-nums text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
-              />
-              <p className="mt-1 text-[11px] text-muted">Durasi wajib sebelum tombol Tandai Selesai aktif (0 = tanpa batas).</p>
-            </div>
+        <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <div className="flex min-w-0 items-center gap-2">
+            <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
+            <span className="break-words font-semibold">{notice}</span>
           </div>
+          <button
+            type="button"
+            data-dls-action-ignore="true"
+            onClick={() => setNotice('')}
+            className="shrink-0 rounded-md px-2 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
-          <ContentSourceFields
-            type={type}
-            setType={setType}
-            videoSource={videoSource}
-            setVideoSource={setVideoSource}
-            htmlContent={htmlContent}
-            setHtmlContent={setHtmlContent}
-            urlInput={urlInput}
-            setUrlInput={setUrlInput}
-            file={file}
-            setFile={setFile}
-            fileInputRef={fileInputRef}
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+          {error}
+        </div>
+      )}
+
+      <CourseSessionPicker
+        directCourseMode={directCourseMode}
+        initialCourseTitle={initialCourseTitle}
+        initialSessionTitle={initialSessionTitle}
+        selectedCourseId={selectedCourseId}
+        setSelectedCourseId={handleSelectCourse}
+        selectedSessionId={selectedCourseId ? selectedSessionId : ''}
+        setSelectedSessionId={setSelectedSessionId}
+        courses={courses}
+        sessions={selectedCourseId ? sessions : []}
+        loadingCourses={loadingCourses}
+        loadingSessions={loadingSessions}
+        busy={busy}
+        showNewSessionInput={showNewSessionInput}
+        setShowNewSessionInput={setShowNewSessionInput}
+        newSessionTitle={newSessionTitle}
+        setNewSessionTitle={setNewSessionTitle}
+        creatingSession={creatingSession}
+        onCreateSession={handleCreateSession}
+      />
+
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
+        <div>
+          <label htmlFor="submitmaterialmodal-f528" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
+            Judul Materi Pembelajaran <span className="text-red-600">*</span>
+          </label>
+          <input
+            id="submitmaterialmodal-f528"
+            ref={titleInputRef}
+            type="text"
+            required
+            maxLength={200}
+            placeholder="Contoh: Pengenalan Standar Kualitas 5S di Area Produksi"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3.5 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
           />
+        </div>
+        <div>
+          <label htmlFor="submitmaterialmodal-f543" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
+            Waktu Baca &amp; Pahami (Menit)
+          </label>
+          <input
+            id="submitmaterialmodal-f543"
+            type="number"
+            name="minReadMinutes"
+            min={0}
+            max={180}
+            value={minReadMinutes}
+            onChange={(e) => setMinReadMinutes(e.target.value)}
+            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3.5 text-sm font-semibold tabular-nums text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
+          />
+          <p className="mt-1 text-[11px] text-muted">
+            Durasi wajib sebelum tombol Tandai Selesai aktif (0 = tanpa batas).
+          </p>
+        </div>
+      </div>
+
+      <ContentSourceFields
+        type={type}
+        setType={setType}
+        videoSource={videoSource}
+        setVideoSource={setVideoSource}
+        htmlContent={htmlContent}
+        setHtmlContent={setHtmlContent}
+        urlInput={urlInput}
+        setUrlInput={setUrlInput}
+        file={file}
+        setFile={setFile}
+        fileInputRef={fileInputRef}
+      />
     </Modal>
   );
 }

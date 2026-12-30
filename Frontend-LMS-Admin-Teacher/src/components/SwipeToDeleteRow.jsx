@@ -55,7 +55,9 @@ export default function SwipeToDeleteRow({
       if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
         drag.axis = 'x';
         setDragging(true);
-        try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {}
+        try {
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+        } catch {}
       } else {
         return;
       }

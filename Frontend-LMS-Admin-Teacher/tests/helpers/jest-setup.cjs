@@ -15,8 +15,12 @@ if (globalThis.Response === undefined) {
       this.ok = this.status >= 200 && this.status < 300;
       this.headers = new Map(Object.entries(init.headers || {}));
     }
-    async text() { return this._body; }
-    async json() { return JSON.parse(this._body || 'null'); }
+    async text() {
+      return this._body;
+    }
+    async json() {
+      return JSON.parse(this._body || 'null');
+    }
   }
   globalThis.Response = SimpleResponse;
 }
@@ -37,7 +41,9 @@ if (typeof window !== 'undefined') {
       removeListener() {},
       addEventListener() {},
       removeEventListener() {},
-      dispatchEvent() { return false; }
+      dispatchEvent() {
+        return false;
+      },
     });
   }
   if (!window.scrollTo) window.scrollTo = () => {};
@@ -50,21 +56,33 @@ if (typeof window !== 'undefined') {
   if (!globalThis.ResizeObserver) {
     globalThis.ResizeObserver = class ResizeObserver {
       _observed = null;
-      observe(target) { this._observed = target ?? null; }
-      unobserve() { this._observed = null; }
-      disconnect() { this._observed = null; }
+      observe(target) {
+        this._observed = target ?? null;
+      }
+      unobserve() {
+        this._observed = null;
+      }
+      disconnect() {
+        this._observed = null;
+      }
     };
   }
   if (!globalThis.IntersectionObserver) {
     globalThis.IntersectionObserver = class IntersectionObserver {
       _observed = null;
-      constructor(cb) { this._cb = typeof cb === 'function' ? cb : () => {}; }
+      constructor(cb) {
+        this._cb = typeof cb === 'function' ? cb : () => {};
+      }
       observe(target) {
         this._observed = target ?? null;
         this._cb([{ isIntersecting: true, intersectionRatio: 1, target }], this);
       }
-      unobserve() { this._observed = null; }
-      disconnect() { this._observed = null; }
+      unobserve() {
+        this._observed = null;
+      }
+      disconnect() {
+        this._observed = null;
+      }
     };
   }
   if (!globalThis.PointerEvent && typeof window.MouseEvent === 'function') {

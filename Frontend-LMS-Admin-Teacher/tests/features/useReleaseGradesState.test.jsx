@@ -3,7 +3,7 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { renderHook, act, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const { mock_apiMock, mock_alertMock, mock_compressMock } = ({
+const { mock_apiMock, mock_alertMock, mock_compressMock } = {
   mock_apiMock: jest.fn(async (url) => {
     if (url.startsWith('/notifications/members')) {
       return { members: [{ npk: '400001', name: 'Dina', department: 'Produksi', role: 'student' }] };
@@ -11,25 +11,41 @@ const { mock_apiMock, mock_alertMock, mock_compressMock } = ({
     if (url.startsWith('/notifications')) {
       return {
         notifications: [
-          { notification_id: 1, title: 'Info Penting', message: 'Baca ini', sender_name: 'Admin', category: 'announcement', priority: 'important', is_read: 0 },
-          { notification_id: 2, title: 'Info Umum', message: 'Biasa', sender_name: 'Guru', category: 'system', priority: 'normal', is_read: 1 }
+          {
+            notification_id: 1,
+            title: 'Info Penting',
+            message: 'Baca ini',
+            sender_name: 'Admin',
+            category: 'announcement',
+            priority: 'important',
+            is_read: 0,
+          },
+          {
+            notification_id: 2,
+            title: 'Info Umum',
+            message: 'Biasa',
+            sender_name: 'Guru',
+            category: 'system',
+            priority: 'normal',
+            is_read: 1,
+          },
         ],
-        unreadCount: 1
+        unreadCount: 1,
       };
     }
     return { releasedAttempts: 1, releasedCourses: 1, releasedStudents: 1 };
   }),
   mock_alertMock: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), confirm: jest.fn(async () => true) },
-  mock_compressMock: jest.fn(async () => new File(['webp'], 'out.webp', { type: 'image/webp' }))
-});
+  mock_compressMock: jest.fn(async () => new File(['webp'], 'out.webp', { type: 'image/webp' })),
+};
 
 jest.mock('../../src/api/client', () => ({ api: mock_apiMock }));
 jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: mock_alertMock }));
 jest.mock('../../src/utils/compress-forum-image', () => ({ compressImageToWebP: mock_compressMock }));
 
-const { useReleaseGradesState } = require('../../src/features/grades/grades-page/useReleaseGradesState');
-const { useCreateCourseState } = require('../../src/features/courses/create-course/useCreateCourseState');
-const { useNotificationsState } = require('../../src/features/notifications/notifications-page/useNotificationsState');
+const { useReleaseGradesState } = require('../../src/features/grades/hooks/useReleaseGradesState');
+const { useCreateCourseState } = require('../../src/features/courses/hooks/useCreateCourseState');
+const { useNotificationsState } = require('../../src/features/notifications/hooks/useNotificationsState');
 
 describe('release grades, create course, and notifications hooks', () => {
   beforeEach(() => {
@@ -52,7 +68,18 @@ describe('release grades, create course, and notifications hooks', () => {
     });
     expect(mock_alertMock.warning).toHaveBeenCalled();
 
-    const baseRow = { course_code: 'DX-01', course_title: 'LOTO', student_npk: '400001', student_name: 'Dina', department: 'Produksi', ready_for_release: true, pending_release_attempts: 1, total_attempts: 1, ungraded_manual_count: 0, invalid_weight_quiz_count: 0 };
+    const baseRow = {
+      course_code: 'DX-01',
+      course_title: 'LOTO',
+      student_npk: '400001',
+      student_name: 'Dina',
+      department: 'Produksi',
+      ready_for_release: true,
+      pending_release_attempts: 1,
+      total_attempts: 1,
+      ungraded_manual_count: 0,
+      invalid_weight_quiz_count: 0,
+    };
     rerender({ rows: [{ ...baseRow, invalid_weight_quiz_count: 1 }] });
     act(() => result.current.openReleaseModal());
     await act(async () => {
@@ -83,7 +110,9 @@ describe('release grades, create course, and notifications hooks', () => {
   // covers useCreateCourseState sessions and edge cases.
   it('covers useCreateCourseState sessions and edge cases', () => {
     let draftState = { sessions: [] };
-    const setDraft = jest.fn((patch) => { draftState = { ...draftState, ...patch }; });
+    const setDraft = jest.fn((patch) => {
+      draftState = { ...draftState, ...patch };
+    });
 
     const { result, rerender } = renderHook(
       ({ draft }) => useCreateCourseState({ draft, setDraft, trainerNpk: '300001', canAssignTrainer: true }),
@@ -91,20 +120,26 @@ describe('release grades, create course, and notifications hooks', () => {
     );
 
     act(() => result.current.openAddSessionModal('pretest'));
-    act(() => { result.current.setNewSessionTitle('Pretest 1'); });
+    act(() => {
+      result.current.setNewSessionTitle('Pretest 1');
+    });
     act(() => result.current.handleConfirmAddSession({ preventDefault() {}, stopPropagation() {} }));
     rerender({ draft: draftState });
     expect(draftState.sessions).toHaveLength(1);
 
     act(() => result.current.openAddSessionModal('modul'));
-    act(() => { result.current.setNewSessionTitle('Modul Inti'); });
+    act(() => {
+      result.current.setNewSessionTitle('Modul Inti');
+    });
     act(() => result.current.handleConfirmAddSession({ preventDefault() {}, stopPropagation() {} }));
     rerender({ draft: draftState });
     expect(draftState.sessions).toHaveLength(2);
 
     const modKey = draftState.sessions[1].key;
     act(() => result.current.openEditSessionModal(draftState.sessions[1]));
-    act(() => { result.current.setNewSessionTitle('Modul Inti Rev'); });
+    act(() => {
+      result.current.setNewSessionTitle('Modul Inti Rev');
+    });
     act(() => result.current.handleConfirmAddSession({ preventDefault() {}, stopPropagation() {} }));
     rerender({ draft: draftState });
 
@@ -115,7 +150,7 @@ describe('release grades, create course, and notifications hooks', () => {
     act(() => {
       result.current.setMaterialModalState((prev) => ({
         ...prev,
-        form: { title: 'Bacaan LOTO', type: 'text', minReadMinutes: 2, content: 'Panduan lengkap penguncian energi.' }
+        form: { title: 'Bacaan LOTO', type: 'text', minReadMinutes: 2, content: 'Panduan lengkap penguncian energi.' },
       }));
     });
     act(() => result.current.handleSaveMaterialModal({ preventDefault() {}, stopPropagation() {} }));
@@ -133,8 +168,12 @@ describe('release grades, create course, and notifications hooks', () => {
 
   // covers useNotificationsState members, filtering, and edge cases.
   it('covers useNotificationsState members, filtering, and edge cases', async () => {
-    const wrapper = ({ children }) => <MemoryRouter initialEntries={['/notifications#send-notification']}>{children}</MemoryRouter>;
-    const { result } = renderHook(() => useNotificationsState({ isAdmin: true, canSendNotifications: true }), { wrapper });
+    const wrapper = ({ children }) => (
+      <MemoryRouter initialEntries={['/notifications#send-notification']}>{children}</MemoryRouter>
+    );
+    const { result } = renderHook(() => useNotificationsState({ isAdmin: true, canSendNotifications: true }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.items).toHaveLength(2));
 
     act(() => {
@@ -159,12 +198,15 @@ describe('release grades, create course, and notifications hooks', () => {
     });
 
     await act(async () => {
-      await result.current.handleImageSelect({ target: { files: [new File(['bad'], 'a.txt', { type: 'text/plain' })] } });
-      await result.current.handleImageSelect({ target: { files: [new File(['img'], 'a.png', { type: 'image/png' })] } });
+      await result.current.handleImageSelect({
+        target: { files: [new File(['bad'], 'a.txt', { type: 'text/plain' })] },
+      });
+      await result.current.handleImageSelect({
+        target: { files: [new File(['img'], 'a.png', { type: 'image/png' })] },
+      });
     });
     expect(result.current.imagePreview).toBe('blob:mock-webp');
     act(() => result.current.removeImage());
     expect(result.current.imagePreview).toBeNull();
   });
 });
-

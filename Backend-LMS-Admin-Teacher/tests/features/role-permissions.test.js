@@ -14,7 +14,7 @@ const {
   getRoleAccessProfile,
   hasRolePermission,
   computePermissionDiff,
-  invalidateRoleCache
+  invalidateRoleCache,
 } = require('../../src/services/role-permissions');
 const { requirePermission, requestHasPermission } = require('../../src/middleware/auth');
 
@@ -26,10 +26,18 @@ async function invokeAsyncMiddleware(middleware, req) {
   const res = {
     statusCode: 200,
     body: null,
-    status(code) { this.statusCode = code; return this; },
-    json(body) { this.body = body; return this; }
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
   };
-  await middleware(req, res, () => { nextCalled = true; });
+  await middleware(req, res, () => {
+    nextCalled = true;
+  });
   return { res, nextCalled };
 }
 
@@ -50,7 +58,7 @@ test('enforceSystemSafeguards prevents admin lockout', () => {
     display_name: 'Administrator',
     description: 'Admin',
     can_access_staff_portal: false,
-    permissions: new Set([DASH_VIEW])
+    permissions: new Set([DASH_VIEW]),
   });
   assert.equal(result.can_access_staff_portal, true);
   assert.equal(result.permissions.has('roles.manage'), true);
@@ -59,7 +67,7 @@ test('enforceSystemSafeguards prevents admin lockout', () => {
   const reviewerResult = enforceSystemSafeguards('reviewer', {
     role_key: 'reviewer',
     can_access_staff_portal: false,
-    permissions: new Set([MAT_REVIEW])
+    permissions: new Set([MAT_REVIEW]),
   });
   assert.equal(reviewerResult.can_access_staff_portal, false);
   assert.equal(reviewerResult.permissions.has('roles.manage'), false);
@@ -67,10 +75,7 @@ test('enforceSystemSafeguards prevents admin lockout', () => {
 
 // Verifies computePermissionDiff detects added and removed keys in catalog.
 test('computePermissionDiff detects added and removed keys in catalog', () => {
-  const diff = computePermissionDiff(
-    [DASH_VIEW, MAT_REVIEW],
-    [DASH_VIEW, 'courses.view', 'forum.view']
-  );
+  const diff = computePermissionDiff([DASH_VIEW, MAT_REVIEW], [DASH_VIEW, 'courses.view', 'forum.view']);
   assert.deepEqual(diff.added, ['courses.view', 'forum.view']);
   assert.deepEqual(diff.removed, [MAT_REVIEW]);
 });
@@ -100,16 +105,14 @@ test('fallback role matrix resolves default access when database is', async () =
 
 // Verifies requirePermission enforces dynamic permissions and isolates.
 test('requirePermission enforces dynamic permissions and isolates', async () => {
-  const teacherAllowed = await invokeAsyncMiddleware(
-    requirePermission('courses.create'),
-    { user: { role: 'teacher', sub: 'T-01' } }
-  );
+  const teacherAllowed = await invokeAsyncMiddleware(requirePermission('courses.create'), {
+    user: { role: 'teacher', sub: 'T-01' },
+  });
   assert.equal(teacherAllowed.nextCalled, true);
 
-  const reviewerDeniedAdmin = await invokeAsyncMiddleware(
-    requirePermission('roles.manage'),
-    { user: { role: 'reviewer', sub: 'REV-01' } }
-  );
+  const reviewerDeniedAdmin = await invokeAsyncMiddleware(requirePermission('roles.manage'), {
+    user: { role: 'reviewer', sub: 'REV-01' },
+  });
   assert.equal(reviewerDeniedAdmin.nextCalled, false);
   assert.equal(reviewerDeniedAdmin.res.statusCode, 403);
   assert.equal(reviewerDeniedAdmin.res.body.error.code, 'FORBIDDEN');

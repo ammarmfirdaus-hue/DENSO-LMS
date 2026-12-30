@@ -9,7 +9,7 @@ jest.mock('../../src/api/client', () => ({
   API_BASE: 'http://127.0.0.1:3001/api/v1',
   api: (...args) => mockApi(...args),
   authToken: { get: () => 'tok-test' },
-  default: (...args) => mockApi(...args)
+  default: (...args) => mockApi(...args),
 }));
 
 jest.mock('../../src/utils/alert', () => {
@@ -20,21 +20,21 @@ jest.mock('../../src/utils/alert', () => {
       success: jest.fn(async () => ({})),
       error: jest.fn(async () => ({})),
       warning: jest.fn(async () => ({})),
-      confirm: jest.fn(async () => true)
-    })
+      confirm: jest.fn(async () => true),
+    }),
   };
 });
 
 jest.mock('driver.js', () => ({
   __esModule: true,
-  driver: jest.fn(() => ({ drive: jest.fn(), destroy: jest.fn(), refresh: jest.fn() }))
+  driver: jest.fn(() => ({ drive: jest.fn(), destroy: jest.fn(), refresh: jest.fn() })),
 }));
 
 jest.mock('../../src/utils/userGuide', () => {
   const actual = jest.requireActual('../../src/utils/userGuide');
   return {
     __esModule: true,
-    ...actual
+    ...actual,
   };
 });
 
@@ -50,9 +50,13 @@ beforeEach(() => {
   mockApi.mockImplementation(async (path, opts) => {
     if (path === '/courses') return { courses: [{ course_id: 10, course_code: 'DX-01', title: 'Course LOTO' }] };
     if (String(path).includes('/detail')) {
-      return { course: { course_id: 10, title: 'Course LOTO' }, sessions: [{ session_id: 5, title: 'Modul 1', session_category: 'modul', materials: [] }] };
+      return {
+        course: { course_id: 10, title: 'Course LOTO' },
+        sessions: [{ session_id: 5, title: 'Modul 1', session_category: 'modul', materials: [] }],
+      };
     }
-    if (String(path).includes('/sessions') && opts?.method === 'POST') return { session: { session_id: 6, title: 'Sesi Baru' } };
+    if (String(path).includes('/sessions') && opts?.method === 'POST')
+      return { session: { session_id: 6, title: 'Sesi Baru' } };
     return { ok: true, material: { material_id: 11 } };
   });
   global.CSS = { escape: (v) => String(v) };
@@ -70,9 +74,18 @@ test('GlobalFormPersistence saves trusted events and edge cases', () => {
   assert.equal(localStorage.getItem('dls_rp:stale'), null);
 
   window.history.pushState({}, '', '/courses');
-  localStorage.setItem('dls_rp_form_v1:/courses::#title', JSON.stringify({ v: 'Saved Course', isCheck: false, at: Date.now() }));
-  localStorage.setItem('dls_rp_form_v1:/courses::#kind', JSON.stringify({ v: 'Pilihan', isCheck: false, at: Date.now() }));
-  localStorage.setItem('dls_rp_form_v1:/courses::#chk', JSON.stringify({ v: 'on', c: true, isCheck: true, at: Date.now() }));
+  localStorage.setItem(
+    'dls_rp_form_v1:/courses::#title',
+    JSON.stringify({ v: 'Saved Course', isCheck: false, at: Date.now() })
+  );
+  localStorage.setItem(
+    'dls_rp_form_v1:/courses::#kind',
+    JSON.stringify({ v: 'Pilihan', isCheck: false, at: Date.now() })
+  );
+  localStorage.setItem(
+    'dls_rp_form_v1:/courses::#chk',
+    JSON.stringify({ v: 'on', c: true, isCheck: true, at: Date.now() })
+  );
 
   const captured = {};
   const origAdd = document.addEventListener.bind(document);
@@ -97,7 +110,9 @@ test('GlobalFormPersistence saves trusted events and edge cases', () => {
         <textarea id="notes" name="notes" defaultValue="" />
       </form>
       <div role="dialog" aria-label="Edit Data">
-        <form data-persist-form="true"><input id="ignoredEdit" name="ignored" /></form>
+        <form data-persist-form="true">
+          <input id="ignoredEdit" name="ignored" />
+        </form>
       </div>
     </MemoryRouter>
   );
@@ -163,7 +178,7 @@ test('SubmitMaterialModal & EditMaterialModal handle validation, type', async ()
           material_type: 'video',
           content_type: 'video',
           content: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-          min_read_minutes: 2
+          min_read_minutes: 2,
         }}
         mode="course_material"
         onClose={jest.fn()}

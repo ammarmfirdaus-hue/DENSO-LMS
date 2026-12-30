@@ -31,8 +31,8 @@ final class StudentQuizStudentApiTest extends TestCase
     // Verifies session, material-completion, missing-PG, partial auto-submit, and duplicate-attempt guards in apiSubmitStudentCourseQuiz.
     public function testApiSubmitStudentQuizAttempts(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/StudentApi.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/StudentApi.php';
 
         // Seed course + active quiz with PG + Essay questions via clean PDO fixture
         $pdo = db();
@@ -110,8 +110,8 @@ final class StudentQuizStudentApiTest extends TestCase
     // Verifies quiz controller violation beacon JSON response and GET quiz review rendering.
     public function testQuizControllerViolationsAndSubmit(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/StudentApi.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/StudentApi.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Quiz.php';
 

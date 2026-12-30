@@ -25,19 +25,30 @@ function mockMakeSqlRequest() {
       if (sqlText.includes('FROM dbo.course_materials m JOIN dbo.course_sessions s')) {
         if (!mockCourseExists) return { recordset: [] };
         return {
-          recordset: [{
-            material_id: inputs.mid || 5,
-            file_path: 'old-doc.pdf',
-            original_file_name: 'Old Doc.pdf',
-            course_id: 10,
-            review_status: mockSessLock ? 'published' : 'draft',
-          }],
+          recordset: [
+            {
+              material_id: inputs.mid || 5,
+              file_path: 'old-doc.pdf',
+              original_file_name: 'Old Doc.pdf',
+              course_id: 10,
+              review_status: mockSessLock ? 'published' : 'draft',
+            },
+          ],
         };
       }
       if (sqlText.includes('MAX(sort_order)')) return { recordset: [{ next_order: 3 }] };
       if (sqlText.includes('OUTPUT INSERTED.material_id')) {
         return {
-          recordset: [{ material_id: 42, session_id: 2, title: inputs.title, material_type: inputs.type, min_read_minutes: 5, sort_order: 3 }],
+          recordset: [
+            {
+              material_id: 42,
+              session_id: 2,
+              title: inputs.title,
+              material_type: inputs.type,
+              min_read_minutes: 5,
+              sort_order: 3,
+            },
+          ],
         };
       }
       return { recordset: [] };
@@ -47,14 +58,20 @@ function mockMakeSqlRequest() {
 }
 
 class MockTransaction {
-  constructor() { this._aborted = false; }
+  constructor() {
+    this._aborted = false;
+  }
   async begin() {}
   async commit() {}
-  async rollback() { this._aborted = true; }
+  async rollback() {
+    this._aborted = true;
+  }
 }
 
 class MockTxRequest {
-  input() { return this; }
+  input() {
+    return this;
+  }
   async query() {
     if (mockTxFail) throw new Error('TX failure');
     return { recordset: [] };
@@ -92,7 +109,7 @@ jest.mock('../../src/middleware/material-upload', () => ({
   hasExpectedFileSignature: () => true,
 }));
 
-jest.mock('../../src/services/image-converter', () => ({
+jest.mock('../../src/services/media/image-converter', () => ({
   convertDiskImageToWebP: jest.fn(async () => ({ buffer: Buffer.from('WEBP'), extension: '.webp' })),
 }));
 
@@ -166,7 +183,9 @@ describe('courses/sessions-materials routes', () => {
       mockParsedUpload = { data: { title: 'Mat', type: 'text', content: 'hi', minReadMinutes: 2 } };
       expect((await fetch(`${baseUrl}/sessions/2/materials`, { method: 'POST' })).status).toBe(400);
 
-      mockParsedUpload = { data: { title: 'Mat', type: 'link', content: 'http://localhost/insecure', minReadMinutes: 2 } };
+      mockParsedUpload = {
+        data: { title: 'Mat', type: 'link', content: 'http://localhost/insecure', minReadMinutes: 2 },
+      };
       expect((await fetch(`${baseUrl}/sessions/2/materials`, { method: 'POST' })).status).toBe(400);
 
       mockParsedUpload = { data: { title: 'Mat', type: 'video', content: 'not-youtube', minReadMinutes: 2 } };
@@ -191,13 +210,32 @@ describe('courses/sessions-materials routes', () => {
   test('reorders, updates, and deletes materials cleanly', async () => {
     const { server, baseUrl } = await startServer();
     try {
-      expect((await fetch(`${baseUrl}/sessions/0/materials/reorder`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(400);
+      expect(
+        (
+          await fetch(`${baseUrl}/sessions/0/materials/reorder`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+          })
+        ).status
+      ).toBe(400);
 
       mockTxFail = true;
-      expect((await fetch(`${baseUrl}/sessions/2/materials/reorder`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ materialIds: [1, 2] }) })).status).toBe(500);
+      expect(
+        (
+          await fetch(`${baseUrl}/sessions/2/materials/reorder`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ materialIds: [1, 2] }),
+          })
+        ).status
+      ).toBe(500);
       mockTxFail = false;
 
-      mockParsedUpload = { data: { title: 'Updated Doc', type: 'document', content: '', minReadMinutes: 4 }, extension: '.pdf' };
+      mockParsedUpload = {
+        data: { title: 'Updated Doc', type: 'document', content: '', minReadMinutes: 4 },
+        extension: '.pdf',
+      };
       mockUploadedFile = { filename: 'new-doc.pdf', originalname: 'New Doc.pdf' };
       const putRes = await fetch(`${baseUrl}/materials/5`, { method: 'PUT' });
       expect(putRes.status).toBe(200);
@@ -211,7 +249,10 @@ describe('courses/sessions-materials routes', () => {
       expect((await fetch(`${baseUrl}/materials/bad`, { method: 'DELETE' })).status).toBe(400);
       const delRes = await fetch(`${baseUrl}/materials/5`, { method: 'DELETE' });
       const delBody = await delRes.json();
-      expect({ status: delRes.status, delBody }).toEqual({ status: 200, delBody: expect.objectContaining({ deleted: true }) });
+      expect({ status: delRes.status, delBody }).toEqual({
+        status: 200,
+        delBody: expect.objectContaining({ deleted: true }),
+      });
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

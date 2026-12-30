@@ -218,7 +218,11 @@ export function registerModalLayer(modalId, onClose, minZIndex = 0, containerEl 
         const prevEl = savedActiveElement;
         savedActiveElement = null;
         if (prevEl && document.contains(prevEl) && typeof prevEl.focus === 'function') {
-          try { prevEl.focus({ preventScroll: true }); } catch { /* ignore */ }
+          try {
+            prevEl.focus({ preventScroll: true });
+          } catch {
+            /* ignore */
+          }
         }
       } else {
         syncBackgroundInteractivity();

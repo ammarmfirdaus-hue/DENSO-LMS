@@ -30,8 +30,8 @@ final class AuthProcessTest extends TestCase
     // Verifies credential errors, upstream 503 handling, student login hydration, teacher-mode exchange, and 403 cert abort.
     public function testTeacherPreviewAndCertFileProxy(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Certificate_File.php';
 

@@ -17,14 +17,38 @@ const mock_adminUser = {
   email: 'hendra@denso-lms.co.id',
   role: 'admin',
   permissions: [
-    'dashboard.view', 'activity.view', 'courses.view', 'courses.create', 'courses.manage_cover',
-    'courses.assign_trainer', 'courses.manage_sessions', 'materials.view', 'materials.submit',
-    'materials.send_to_reviewer', 'materials.review', 'materials.publish', 'materials.delete',
-    'quizzes.view', 'quizzes.manage', 'grades.view', 'grades.edit', 'users.view', 'users.manage',
-    'enrollments.view', 'enrollments.recommend', 'enrollments.decide', 'reviewers.view',
-    'reviewers.manage', 'forum.view', 'forum.participate', 'forum.moderate', 'notifications.view',
-    'notifications.send', 'settings.api', 'roles.manage'
-  ]
+    'dashboard.view',
+    'activity.view',
+    'courses.view',
+    'courses.create',
+    'courses.manage_cover',
+    'courses.assign_trainer',
+    'courses.manage_sessions',
+    'materials.view',
+    'materials.submit',
+    'materials.send_to_reviewer',
+    'materials.review',
+    'materials.publish',
+    'materials.delete',
+    'quizzes.view',
+    'quizzes.manage',
+    'grades.view',
+    'grades.edit',
+    'users.view',
+    'users.manage',
+    'enrollments.view',
+    'enrollments.recommend',
+    'enrollments.decide',
+    'reviewers.view',
+    'reviewers.manage',
+    'forum.view',
+    'forum.participate',
+    'forum.moderate',
+    'notifications.view',
+    'notifications.send',
+    'settings.api',
+    'roles.manage',
+  ],
 };
 
 jest.mock('../../src/api/client', () => ({
@@ -36,48 +60,130 @@ jest.mock('../../src/api/client', () => ({
       return {
         departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
         positions: [{ position_id: 1, department_id: 1, name: 'Operator', is_active: true }],
-        plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
+        plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }],
       };
     }
     if (url.startsWith('/jobs')) return { jobs: [], events: [] };
     if (url.startsWith('/roles')) {
       return {
         roles: [
-          { role_key: 'admin', display_name: 'Administrator', can_access_staff_portal: true, permissions: mock_adminUser.permissions },
-          { role_key: 'teacher', display_name: 'Teacher', can_access_staff_portal: true, permissions: ['courses.view'] }
+          {
+            role_key: 'admin',
+            display_name: 'Administrator',
+            can_access_staff_portal: true,
+            permissions: mock_adminUser.permissions,
+          },
+          {
+            role_key: 'teacher',
+            display_name: 'Teacher',
+            can_access_staff_portal: true,
+            permissions: ['courses.view'],
+          },
         ],
-        catalog: [{ key: 'courses.view', category: 'courses', categoryLabel: 'Course', label: 'Lihat Course', description: 'Desc', riskLevel: 'low' }],
-        presets: []
+        catalog: [
+          {
+            key: 'courses.view',
+            category: 'courses',
+            categoryLabel: 'Course',
+            label: 'Lihat Course',
+            description: 'Desc',
+            riskLevel: 'low',
+          },
+        ],
+        presets: [],
       };
     }
     if (url.startsWith('/settings/api-base')) return { apiBaseUrl: 'http://127.0.0.1:3001/api/v1' };
-    if (url.startsWith('/activity')) return { activities: [{ activity_id: 'e-1', activity_type: 'Login', description: 'Admin login', actor_name: 'Hendra', actor_role: 'admin', created_at: '2026-12-22T10:00:00Z' }] };
+    if (url.startsWith('/activity'))
+      return {
+        activities: [
+          {
+            activity_id: 'e-1',
+            activity_type: 'Login',
+            description: 'Admin login',
+            actor_name: 'Hendra',
+            actor_role: 'admin',
+            created_at: '2026-12-22T10:00:00Z',
+          },
+        ],
+      };
     if (url.startsWith('/certificates/eligible-students')) {
-      return { items: [{ student_id: 1, student_npk: '400001', student_name: 'Dina', department: 'Produksi', completed_courses_count: 1, certificates_count: 0, pending_courses_count: 1, courses: [] }] };
+      return {
+        items: [
+          {
+            student_id: 1,
+            student_npk: '400001',
+            student_name: 'Dina',
+            department: 'Produksi',
+            completed_courses_count: 1,
+            certificates_count: 0,
+            pending_courses_count: 1,
+            courses: [],
+          },
+        ],
+      };
     }
     if (url.startsWith('/certificates')) return { items: [] };
-    if (url.startsWith('/courses')) return { courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety', category: 'Wajib', review_status: 'published', session_count: 2, material_count: 3 }] };
+    if (url.startsWith('/courses'))
+      return {
+        courses: [
+          {
+            course_id: 1,
+            course_code: 'DX-01',
+            title: 'Safety',
+            category: 'Wajib',
+            review_status: 'published',
+            session_count: 2,
+            material_count: 3,
+          },
+        ],
+      };
     if (url.startsWith('/enrollments')) return { requests: [], courses: [] };
-    if (url.startsWith('/reviewers')) return { reviewers: [{ employee_npk: '200001', fullname: 'Rini', email: 'rini@denso-lms.co.id', status: 'active', active_reviews: 0 }] };
-    if (url.startsWith('/users')) return { users: [{ employee_npk: '400001', fullname: 'Dina', email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi' }] };
+    if (url.startsWith('/reviewers'))
+      return {
+        reviewers: [
+          {
+            employee_npk: '200001',
+            fullname: 'Rini',
+            email: 'rini@denso-lms.co.id',
+            status: 'active',
+            active_reviews: 0,
+          },
+        ],
+      };
+    if (url.startsWith('/users'))
+      return {
+        users: [
+          {
+            employee_npk: '400001',
+            fullname: 'Dina',
+            email: 'dina@denso-lms.co.id',
+            role: 'student',
+            status: 'active',
+            department: 'Produksi',
+          },
+        ],
+      };
     if (url.startsWith('/grades')) return { grades: [], courses: [], rows: [] };
     if (url.startsWith('/forum')) return { courses: [], sessions: [], threads: [] };
     if (url.startsWith('/quizzes')) return { courses: [], quizzes: [] };
     if (url.startsWith('/notifications')) return { notifications: [], recipients: [] };
     return { items: [], users: [], courses: [] };
   }),
-  fetchApi: jest.fn(async () => ({ ok: true, json: async () => ({}) }))
+  fetchApi: jest.fn(async () => ({ ok: true, json: async () => ({}) })),
 }));
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
-    confirm: jest.fn(async () => true)
-  }
+    confirm: jest.fn(async () => true),
+  },
 }));
 
-const OrgUnitsModal = require('../../src/features/users/OrgUnitsModal.jsx').default;
+const OrgUnitsModal = require('../../src/features/users/components/OrgUnitsModal.jsx').default;
 const JobsCenter = require('../../src/components/JobsCenter.jsx').default;
 const ProfileModal = require('../../src/components/ProfileModal.jsx').default;
 const SettingsApiPage = require('../../src/features/settings/DX_LMS_M_Settings_Api.jsx').default;
@@ -145,4 +251,3 @@ describe('Feature pages and modals smoke + interaction', () => {
     await waitFor(() => expect(document.body.textContent.length).toBeGreaterThan(40));
   });
 });
-

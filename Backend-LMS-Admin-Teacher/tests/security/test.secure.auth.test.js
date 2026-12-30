@@ -8,14 +8,17 @@ const { authenticate } = require('../../src/middleware/auth');
 
 // Builds a minimal request exposing the given token via the Authorization header.
 function bearer(token) {
-  return { get: name => name.toLowerCase() === 'authorization' ? `Bearer ${token}` : '' };
+  return { get: (name) => (name.toLowerCase() === 'authorization' ? `Bearer ${token}` : '') };
 }
 
 // Signs a token with the configured secret, issuer, audience, and HS256 algorithm.
 function signedToken(overrides = {}, options = {}) {
   return jwt.sign({ sub: 'employee-17', role: 'admin', ...overrides }, env.JWT_SECRET, {
-    algorithm: 'HS256', issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE,
-    expiresIn: '5m', ...options
+    algorithm: 'HS256',
+    issuer: env.JWT_ISSUER,
+    audience: env.JWT_AUDIENCE,
+    expiresIn: '5m',
+    ...options,
   });
 }
 
@@ -46,9 +49,17 @@ test('rejects tampered, expired, and edge cases', async () => {
     ['expired token', signedToken({}, { expiresIn: -1 })],
     ['wrong issuer', signedToken({}, { issuer: 'attacker.local' })],
     ['wrong audience', signedToken({}, { audience: 'other-app' })],
-    ['wrong signature', jwt.sign({ sub: 'attacker', role: 'admin' }, 'attacker-secret', { algorithm: 'HS256', issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE, expiresIn: '5m' })],
+    [
+      'wrong signature',
+      jwt.sign({ sub: 'attacker', role: 'admin' }, 'attacker-secret', {
+        algorithm: 'HS256',
+        issuer: env.JWT_ISSUER,
+        audience: env.JWT_AUDIENCE,
+        expiresIn: '5m',
+      }),
+    ],
     ['HS512 algorithm', signedToken({}, { algorithm: 'HS512' })],
-    ['malformed token', `${header}..not-a-signature`]
+    ['malformed token', `${header}..not-a-signature`],
   ];
 
   for (const [, token] of cases) {
@@ -63,7 +74,7 @@ test('rejects tampered, expired, and edge cases', async () => {
 
 // A malformed percent-encoded SSO cookie yields 401 instead of an unhandled decode crash.
 test('invalid encoded SSO cookie is rejected without crashing', () => {
-  const req = { get: name => name.toLowerCase() === 'cookie' ? 'dls_sso=%E0%A4%A' : '' };
+  const req = { get: (name) => (name.toLowerCase() === 'cookie' ? 'dls_sso=%E0%A4%A' : '') };
   const { res, nextCalled } = invokeMiddleware(authenticate, req);
   assert.equal(nextCalled, false);
   assert.equal(res.statusCode, 401);

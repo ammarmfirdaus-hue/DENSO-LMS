@@ -1,16 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { registerModalLayer } from '../utils/modalStack';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Image as ImageIcon,
-  RotateCw,
-  X,
-  ZoomIn,
-  ZoomOut
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Image as ImageIcon, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react';
 
 const EXCLUDED_SRC_RE = /(denso-vector-logo|dls-admin-teacher-|dls-student-pwa-|brand-placeholder)/i;
 const MIN_ZOOM = 0.5;
@@ -26,9 +17,7 @@ export function isPreviewableImageElement(img) {
   if (img?.tagName !== 'IMG') return false;
   if (!img.complete || img.naturalWidth === 0) return false;
   if (
-    img.closest(
-      '[data-dls-image-preview-modal], [data-no-preview="true"], .dls-pwa-banner, footer, .driver-popover'
-    )
+    img.closest('[data-dls-image-preview-modal], [data-no-preview="true"], .dls-pwa-banner, footer, .driver-popover')
   ) {
     return false;
   }
@@ -66,7 +55,7 @@ function collectGalleryItems(clickedImg) {
       src,
       alt: resolveImgLabel(el),
       width: el.naturalWidth || 0,
-      height: el.naturalHeight || 0
+      height: el.naturalHeight || 0,
     });
   }
   const clickedSrc = clickedImg.currentSrc || clickedImg.getAttribute('src') || '';
@@ -76,7 +65,7 @@ function collectGalleryItems(clickedImg) {
       src: clickedSrc,
       alt: resolveImgLabel(clickedImg),
       width: clickedImg.naturalWidth || 0,
-      height: clickedImg.naturalHeight || 0
+      height: clickedImg.naturalHeight || 0,
     });
     activeIndex = 0;
   }
@@ -106,7 +95,7 @@ export default function GlobalImagePreview() {
     setDims({ width, height });
     setViewer({
       items: [{ src, alt, width, height }],
-      index: 0
+      index: 0,
     });
   }, []);
 
@@ -253,9 +242,7 @@ export default function GlobalImagePreview() {
             <ImageIcon className="size-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-white sm:text-sm">
-              {current.alt || 'Pratinjau Gambar'}
-            </p>
+            <p className="truncate text-xs font-semibold text-white sm:text-sm">{current.alt || 'Pratinjau Gambar'}</p>
             <p className="font-mono text-[11px] text-slate-300">
               {shownWidth > 0 && shownHeight > 0 ? `${shownWidth} × ${shownHeight} px` : 'Gambar'}
               {hasGallery ? ` · ${viewer.index + 1} / ${viewer.items.length}` : ''}
@@ -367,7 +354,7 @@ export default function GlobalImagePreview() {
             }}
             style={{
               transform: `scale(${zoom}) rotate(${rotation}deg)`,
-              transformOrigin: 'center center'
+              transformOrigin: 'center center',
             }}
             className="max-h-[78dvh] max-w-[90vw] select-none rounded-xl border border-white/15 bg-slate-900/70 object-contain shadow-2xl transition-transform duration-150"
           />
@@ -391,7 +378,9 @@ export default function GlobalImagePreview() {
 
       {/* Footer Hint */}
       <div className="relative z-10 hidden shrink-0 items-center justify-center border-t border-white/10 bg-slate-950/70 px-4 py-2 text-[11px] text-slate-300 sm:flex">
-        Klik luar area gambar atau tekan <span className="mx-1 rounded bg-white/10 px-1.5 py-0.5 font-mono text-white">ESC</span> untuk menutup · Klik 2× pada gambar untuk perbesar
+        Klik luar area gambar atau tekan{' '}
+        <span className="mx-1 rounded bg-white/10 px-1.5 py-0.5 font-mono text-white">ESC</span> untuk menutup · Klik 2×
+        pada gambar untuk perbesar
       </div>
     </dialog>
   );

@@ -41,7 +41,7 @@ describe('DX_LMS_M_Notifications_Badge cross-page & refresh persistence', () => 
     };
 
     // Page 1: Receive popup 501 and non-popup toast 502
-    require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
+    require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
     await flush();
 
     qIdx = 0;
@@ -62,7 +62,7 @@ describe('DX_LMS_M_Notifications_Badge cross-page & refresh persistence', () => 
     listeners.ready = null;
     listeners.notification = null;
 
-    require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
+    require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
     await flush();
 
     // Both unclosed popup modal and toast must restore immediately without waiting for SSE
@@ -79,7 +79,7 @@ describe('DX_LMS_M_Notifications_Badge cross-page & refresh persistence', () => 
     jest.resetModules();
     document.body.innerHTML = '<a href="?route=/student/notifikasi"><span data-notification-count hidden>0</span></a>';
     qIdx = 0;
-    require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
+    require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
     await flush();
     await listeners.ready?.();
     await flush();

@@ -5,7 +5,7 @@ export const COURSE_REVIEW_LABELS = {
   pending_review: 'Menunggu Review',
   revision_requested: 'Perlu Revisi',
   approved: 'Disetujui Reviewer',
-  published: 'Dipublikasikan'
+  published: 'Dipublikasikan',
 };
 
 export function getCourseReviewStatus(courseOrStatus) {
@@ -32,4 +32,3 @@ export function getCourseCategoryLabel(category, { detailed = false } = {}) {
   if (detailed) return isOptional ? 'Opsional (Catalog)' : 'Mandatory (Wajib)';
   return isOptional ? 'Opsional' : 'Mandatory';
 }
-

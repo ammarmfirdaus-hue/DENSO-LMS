@@ -10,9 +10,14 @@ const {
   logAppEvent,
   inferActionAndResource,
   requestLoggerMiddleware,
-  installProcessErrorHandlers
+  installProcessErrorHandlers,
 } = require('../../src/services/app-logger');
-const { normalizeApiBase, loadSystemSettings, saveApiBaseUrl, getApiBaseUrl } = require('../../src/services/system-settings');
+const {
+  normalizeApiBase,
+  loadSystemSettings,
+  saveApiBaseUrl,
+  getApiBaseUrl,
+} = require('../../src/services/system-settings');
 const { sql, pool } = require('../../src/config/database');
 const { getQuizStore, closeQuizStore } = require('../../src/services/quiz-store');
 const { authenticate } = require('../../src/middleware/auth');
@@ -67,7 +72,7 @@ test('app-logger infers actions, redacts secrets, and edge cases', () => {
   assert.deepEqual(inferActionAndResource('POST', '/api/v1/auth/login'), {
     action: 'LOGIN',
     resource: 'AUTH',
-    cleanPath: '/api/v1/auth/login'
+    cleanPath: '/api/v1/auth/login',
   });
   assert.equal(inferActionAndResource('POST', '/api/v1/users/upload').action, 'UPLOAD');
   assert.equal(inferActionAndResource('GET', '/api/v1/grades/export?a=1').action, 'DOWNLOAD');
@@ -88,7 +93,9 @@ test('app-logger infers actions, redacts secrets, and edge cases', () => {
     logAppEvent({ level: 'INFO', message: 'token=abc123\ninjected', requestId: 'r1', user: '100001', durationMs: 5 });
     logAppEvent({ level: 'WARNING', message: 'password:secret' });
     logAppEvent({ level: 'ERROR', message: 'boom', error: new Error('fail') });
-    assert.ok(logs.some(([t, l]) => t === 'log' && l.includes('token=[REDACTED]') && !l.includes('abc123') && !l.includes('\n')));
+    assert.ok(
+      logs.some(([t, l]) => t === 'log' && l.includes('token=[REDACTED]') && !l.includes('abc123') && !l.includes('\n'))
+    );
     assert.ok(logs.some(([t, l]) => t === 'warn' && l.includes('password=[REDACTED]')));
     assert.ok(logs.some(([t, l]) => t === 'error' && l.includes('boom')));
 
@@ -98,7 +105,9 @@ test('app-logger infers actions, redacts secrets, and edge cases', () => {
       const res = new EventEmitter();
       res.statusCode = statusCode;
       let nextCalled = false;
-      mw(req, res, () => { nextCalled = true; });
+      mw(req, res, () => {
+        nextCalled = true;
+      });
       assert.equal(nextCalled, true);
       assert.ok(req.requestId);
       res.emit('finish');
@@ -133,11 +142,13 @@ test('system-settings normalizes API base URLs and persists/loads', async () => 
   const origReq = pool.request;
   pool.request = () => {
     const chain = {
-      input() { return chain; },
+      input() {
+        return chain;
+      },
       async query(q) {
         if (q.includes('SELECT setting_value')) return { recordset: [{ setting_value: 'https://lms.example.com/' }] };
         return { recordset: [] };
-      }
+      },
     };
     return chain;
   };
@@ -169,19 +180,30 @@ test('auth middleware handles cookie token extraction and missing token', async 
   const res = {
     statusCode: 200,
     body: null,
-    status(code) { this.statusCode = code; return this; },
-    json(body) { this.body = body; return this; }
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
   };
   let nextCalled = false;
-  await authenticate({
-    headers: {},
-    query: {},
-    path: USERS_API_PATH,
-    get: () => ''
-  }, res, () => { nextCalled = true; });
+  await authenticate(
+    {
+      headers: {},
+      query: {},
+      path: USERS_API_PATH,
+      get: () => '',
+    },
+    res,
+    () => {
+      nextCalled = true;
+    }
+  );
   assert.equal(nextCalled, false);
   assert.equal(res.statusCode, 401);
   assert.ok(env.SSO_COOKIE_NAME);
   assert.ok(invokeMiddleware);
 });
-

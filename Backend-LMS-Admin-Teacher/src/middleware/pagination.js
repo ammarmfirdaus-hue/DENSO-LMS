@@ -4,9 +4,11 @@ const MAX_PAGE = 1_000_000;
 
 // Strictly parses a base-10 positive integer query value within [1, max].
 function parsePositiveInteger(value, name, max) {
-  if (typeof value !== 'string' || !/^\d+$/.test(value)) return { error: `${name} harus berupa bilangan bulat positif.` };
+  if (typeof value !== 'string' || !/^\d+$/.test(value))
+    return { error: `${name} harus berupa bilangan bulat positif.` };
   const number = Number(value);
-  if (!Number.isSafeInteger(number) || number < 1 || number > max) return { error: `${name} berada di luar batas yang diizinkan.` };
+  if (!Number.isSafeInteger(number) || number < 1 || number > max)
+    return { error: `${name} berada di luar batas yang diizinkan.` };
   return { value: number };
 }
 
@@ -46,7 +48,7 @@ function buildPaginationMeta(req, totalCount, pageOverride = null) {
     to: total ? startIndex + returned : 0,
     previousPage: page > 1 ? page - 1 : null,
     nextPage: page < totalPages ? page + 1 : null,
-    hasMore: page < totalPages
+    hasMore: page < totalPages,
   };
 }
 
@@ -58,7 +60,7 @@ function paginateCollection(req, rows) {
   const startIndex = (pagination.page - 1) * pagination.limit;
   return {
     data: safeRows.slice(startIndex, startIndex + pagination.limit),
-    pagination
+    pagination,
   };
 }
 

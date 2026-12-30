@@ -44,5 +44,3 @@ function dlsRenderComponentDxLmsMPageHeader(array $dlsVars = []): void
 </header>
     <?php
 }
-
-

@@ -70,7 +70,7 @@ module.exports = [
       'node_modules/**',
       'coverage/**',
       'vendor/**',
-      'public/assets/js/*.min.js',
+      'public/assets/js/**/*.min.js',
       'public/assets/css/**'
     ]
   },

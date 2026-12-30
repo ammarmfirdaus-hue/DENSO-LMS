@@ -24,18 +24,25 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
             division: 'IT',
             role: 'admin',
             status: 'active',
-            password_hash: validHash
-          }
-        ]
+            password_hash: validHash,
+          },
+        ],
       })
       .mockResolvedValueOnce({ recordset: [] });
 
     jest.doMock('../../src/config/database', () => ({
       sql: { NVarChar: (len) => `NVarChar(${len})` },
-      pool: { request: () => ({ input() { return this; }, query: queryMock }) }
+      pool: {
+        request: () => ({
+          input() {
+            return this;
+          },
+          query: queryMock,
+        }),
+      },
     }));
     jest.doMock('../../src/services/student-auth', () => ({
-      authenticateStudent: jest.fn(async () => null)
+      authenticateStudent: jest.fn(async () => null),
     }));
     jest.doMock('../../src/config/env', () => ({
       JWT_SECRET: 'test-jwt-secret-must-be-long-enough-1234',
@@ -46,20 +53,22 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
       SSO_COOKIE_DOMAIN: '',
       SSO_COOKIE_SAMESITE: 'lax',
       SSO_COOKIE_SECURE: false,
-      STUDENT_AUTH_ENABLED: 'false'
+      STUDENT_AUTH_ENABLED: 'false',
     }));
 
     const { login } = require('../../src/services/auth');
 
     const ok = await login('ADM01', 'Secret123!');
-    expect(ok).toEqual(expect.objectContaining({
-      token: expect.any(String),
-      user: expect.objectContaining({
-        npk: 'ADM01',
-        role: 'admin',
-        name: 'Admin Satu'
+    expect(ok).toEqual(
+      expect.objectContaining({
+        token: expect.any(String),
+        user: expect.objectContaining({
+          npk: 'ADM01',
+          role: 'admin',
+          name: 'Admin Satu',
+        }),
       })
-    }));
+    );
 
     const miss = await login('UNKNOWN', 'WrongPass');
     expect(miss).toBeNull();
@@ -72,7 +81,14 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
 
     jest.doMock('../../src/config/database', () => ({
       sql: { NVarChar: (len) => `NVarChar(${len})` },
-      pool: { request: () => ({ input() { return this; }, query: queryMock }) }
+      pool: {
+        request: () => ({
+          input() {
+            return this;
+          },
+          query: queryMock,
+        }),
+      },
     }));
     jest.doMock('../../src/services/student-auth', () => ({
       authenticateStudent: jest.fn(async () => ({
@@ -80,8 +96,8 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
         employee_npk: 'STU01',
         fullname: 'Student One',
         email: 'stu@denso.co.id',
-        role: 'student'
-      }))
+        role: 'student',
+      })),
     }));
     jest.doMock('../../src/config/env', () => ({
       JWT_SECRET: 'test-jwt-secret-must-be-long-enough-1234',
@@ -92,20 +108,22 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
       SSO_COOKIE_DOMAIN: '',
       SSO_COOKIE_SAMESITE: 'lax',
       SSO_COOKIE_SECURE: false,
-      STUDENT_AUTH_ENABLED: 'true'
+      STUDENT_AUTH_ENABLED: 'true',
     }));
 
     const { login } = require('../../src/services/auth');
     const student = await login('STU01', 'Student123!');
-    expect(student).toEqual(expect.objectContaining({
-      token: expect.any(String),
-      user: {
-        npk: 'STU01',
-        name: 'Student One',
-        email: 'stu@denso.co.id',
-        role: 'student'
-      }
-    }));
+    expect(student).toEqual(
+      expect.objectContaining({
+        token: expect.any(String),
+        user: {
+          npk: 'STU01',
+          name: 'Student One',
+          email: 'stu@denso.co.id',
+          role: 'student',
+        },
+      })
+    );
   });
 
   // Cross-site HTTPS requests get SameSite=None cookies; remember-me extends maxAge; clearCookie mirrors domain and secure flags.
@@ -113,10 +131,17 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
     jest.resetModules();
     jest.doMock('../../src/config/database', () => ({
       sql: { NVarChar: (len) => `NVarChar(${len})` },
-      pool: { request: () => ({ input() { return this; }, query: jest.fn() }) }
+      pool: {
+        request: () => ({
+          input() {
+            return this;
+          },
+          query: jest.fn(),
+        }),
+      },
     }));
     jest.doMock('../../src/services/student-auth', () => ({
-      authenticateStudent: jest.fn(async () => null)
+      authenticateStudent: jest.fn(async () => null),
     }));
     jest.doMock('../../src/config/env', () => ({
       JWT_SECRET: 'test-jwt-secret-must-be-long-enough-1234',
@@ -126,7 +151,7 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
       SSO_COOKIE_NAME: 'dls_sso',
       SSO_COOKIE_DOMAIN: '.denso.local',
       NODE_ENV: 'test',
-      STUDENT_AUTH_ENABLED: 'false'
+      STUDENT_AUTH_ENABLED: 'false',
     }));
 
     const { issueToken, setSsoCookie, clearSsoCookie } = require('../../src/services/auth');
@@ -136,14 +161,11 @@ describe('services/auth.js cookie security & dummy-hash fallback', () => {
     const makeRes = (headers = {}, secure = false) => ({
       req: { secure, get: (h) => headers[String(h).toLowerCase()] || '' },
       cookie: (name, val, opts) => cookies.push({ name, val, opts }),
-      clearCookie: (name, opts) => cleared.push({ name, opts })
+      clearCookie: (name, opts) => cleared.push({ name, opts }),
     });
 
     const teacherTok = issueToken({ sub: 'TCH01', mode: 'teacher_student', source_role: 'teacher' });
-    setSsoCookie(
-      makeRes({ 'x-forwarded-proto': 'https', origin: 'https://student.denso.co.id' }, false),
-      teacherTok
-    );
+    setSsoCookie(makeRes({ 'x-forwarded-proto': 'https', origin: 'https://student.denso.co.id' }, false), teacherTok);
 
     const stdTok = issueToken({ sub: 'ADM01', role: 'admin' });
     const stuTok = issueToken({ sub: 'STU01', role: 'student' });

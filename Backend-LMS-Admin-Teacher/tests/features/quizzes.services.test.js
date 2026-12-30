@@ -10,13 +10,15 @@ async function invokeHttp(app, method, urlPath, body, headers = {}) {
       method,
       headers: {
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
-        ...headers
+        ...headers,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const text = await res.text();
     let parsed = text;
-    try { parsed = JSON.parse(text); } catch {}
+    try {
+      parsed = JSON.parse(text);
+    } catch {}
     return { status: res.status, body: parsed };
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -41,7 +43,9 @@ describe('services/role-permissions and routes/quizzes locks & image routes', ()
       async rollback() {}
     }
     class MockReq {
-      input() { return this; }
+      input() {
+        return this;
+      }
       async query(q) {
         queries.push(q);
         if (q.includes('SELECT COUNT(*) AS total FROM dbo.lms_role_definitions')) {
@@ -50,24 +54,48 @@ describe('services/role-permissions and routes/quizzes locks & image routes', ()
         if (q.includes('FROM dbo.lms_role_definitions')) {
           return {
             recordset: [
-              { role_key: 'admin', display_name: 'Administrator', description: 'All', portal_target: 'staff', can_access_staff_portal: true },
-              { role_key: 'teacher', display_name: 'Trainer', description: 'Teach', portal_target: 'staff', can_access_staff_portal: true }
-            ]
+              {
+                role_key: 'admin',
+                display_name: 'Administrator',
+                description: 'All',
+                portal_target: 'staff',
+                can_access_staff_portal: true,
+              },
+              {
+                role_key: 'teacher',
+                display_name: 'Trainer',
+                description: 'Teach',
+                portal_target: 'staff',
+                can_access_staff_portal: true,
+              },
+            ],
           };
         }
         if (q.includes('FROM dbo.lms_role_permissions')) {
           return {
-            recordset: [
-              { role_key: 'teacher', permission_key: 'courses.view', is_allowed: true }
-            ]
+            recordset: [{ role_key: 'teacher', permission_key: 'courses.view', is_allowed: true }],
           };
         }
         if (q.includes('FROM dbo.lms_role_audit_logs')) {
           return {
             recordset: [
-              { audit_id: 1, role_key: 'teacher', changed_by: 'ADM01', changed_by_name: 'Admin', summary: '+1 izin', changes_json: '{"added":["grades.view"]}' },
-              { audit_id: 2, role_key: 'teacher', changed_by: 'ADM01', changed_by_name: 'Admin', summary: 'bad', changes_json: '{bad' }
-            ]
+              {
+                audit_id: 1,
+                role_key: 'teacher',
+                changed_by: 'ADM01',
+                changed_by_name: 'Admin',
+                summary: '+1 izin',
+                changes_json: '{"added":["grades.view"]}',
+              },
+              {
+                audit_id: 2,
+                role_key: 'teacher',
+                changed_by: 'ADM01',
+                changed_by_name: 'Admin',
+                summary: 'bad',
+                changes_json: '{bad',
+              },
+            ],
           };
         }
         return { recordset: [] };
@@ -82,9 +110,9 @@ describe('services/role-permissions and routes/quizzes locks & image routes', ()
         VarChar: () => 'V',
         NVarChar: () => 'NV',
         Transaction: MockTx,
-        Request: MockReq
+        Request: MockReq,
       },
-      pool: { connected: true, request: () => new MockReq() }
+      pool: { connected: true, request: () => new MockReq() },
     }));
 
     const rp = require('../../src/services/role-permissions');
@@ -100,12 +128,18 @@ describe('services/role-permissions and routes/quizzes locks & image routes', ()
     expect(queries).toHaveLength(beforeCount);
 
     // Unknown role guards
-    expect(await rp.getRoleAccessProfile('unknown')).toEqual({ role_key: 'unknown', canAccessStaffPortal: false, permissions: [] });
+    expect(await rp.getRoleAccessProfile('unknown')).toEqual({
+      role_key: 'unknown',
+      canAccessStaffPortal: false,
+      permissions: [],
+    });
     expect(await rp.hasRolePermission('unknown', 'courses.view')).toBe(false);
     expect(await rp.hasRolePermission('teacher', [])).toBe(true);
     expect(await rp.hasRolePermission('teacher', ['courses.view'])).toBe(true);
 
-    await expect(rp.updateRolePermissions({ roleKey: 'invalid', actorNpk: 'ADM01' })).rejects.toMatchObject({ status: 400 });
+    await expect(rp.updateRolePermissions({ roleKey: 'invalid', actorNpk: 'ADM01' })).rejects.toMatchObject({
+      status: 400,
+    });
 
     const upd = await rp.updateRolePermissions({
       roleKey: 'admin',
@@ -114,7 +148,7 @@ describe('services/role-permissions and routes/quizzes locks & image routes', ()
       canAccessStaffPortal: false, // safeguard keeps admin portal true + roles.manage
       permissions: ['courses.view'],
       actorNpk: 'ADM01',
-      note: 'Audit note'
+      note: 'Audit note',
     });
     expect(upd.summary).toBeTruthy();
 
@@ -127,34 +161,45 @@ describe('services/role-permissions and routes/quizzes locks & image routes', ()
   // Verifies routes/quizzes enforces course locks on POST/PUT/DELETE.
   test('routes/quizzes enforces course locks on POST/PUT/DELETE', async () => {
     jest.resetModules();
-    let courseState = { course_id: 1, course_code: 'C01', title: 'K3', review_status: 'published', created_by: 'TCH01' };
+    let courseState = {
+      course_id: 1,
+      course_code: 'C01',
+      title: 'K3',
+      review_status: 'published',
+      created_by: 'TCH01',
+    };
 
     jest.doMock('../../src/middleware/auth', () => ({
-      authenticate: (req, _res, next) => { req.user = { sub: 'TCH01', role: 'teacher' }; next(); },
-      requirePermission: () => (_req, _res, next) => next()
+      authenticate: (req, _res, next) => {
+        req.user = { sub: 'TCH01', role: 'teacher' };
+        next();
+      },
+      requirePermission: () => (_req, _res, next) => next(),
     }));
     jest.doMock('../../src/middleware/trusted-origin', () => ({
-      createTrustedOriginGuard: () => (_req, _res, next) => next()
+      createTrustedOriginGuard: () => (_req, _res, next) => next(),
     }));
     jest.doMock('../../src/middleware/rate-limit', () => ({ uploadLimiter: (_req, _res, next) => next() }));
     jest.doMock('../../src/middleware/forum-upload', () => ({
-      courseCoverUpload: { single: () => (_req, _res, next) => next() }
+      courseCoverUpload: { single: () => (_req, _res, next) => next() },
     }));
     jest.doMock('../../src/services/quiz-store', () => ({
-      getQuizStore: () => ({ execute: jest.fn(async () => [[]]) })
+      getQuizStore: () => ({ execute: jest.fn(async () => [[]]) }),
     }));
     jest.doMock('../../src/config/database', () => ({
       sql: { VarChar: () => 'V', BigInt: 'B', Bit: 'Bit' },
       pool: {
         request() {
           return {
-            input() { return this; },
+            input() {
+              return this;
+            },
             async query() {
               return { recordset: courseState ? [courseState] : [] };
-            }
+            },
           };
-        }
-      }
+        },
+      },
     }));
 
     const quizzesRouter = require('../../src/routes/quizzes');
@@ -176,7 +221,7 @@ describe('services/role-permissions and routes/quizzes locks & image routes', ()
       passingScore: 75,
       maxTabViolations: 3,
       status: 'draft',
-      questions: [{ questionType: 'pg', text: 'Soal 1', options: ['A', 'B'], correctOption: 0, points: 100 }]
+      questions: [{ questionType: 'pg', text: 'Soal 1', options: ['A', 'B'], correctOption: 0, points: 100 }],
     };
     const pubLock = await invokeHttp(app, 'POST', '/C01', payload);
     expect(pubLock.status).toBe(409);

@@ -4,8 +4,10 @@ const express = require('express');
 const http = require('node:http');
 
 const mockReq = {
-  input: jest.fn(function () { return this; }),
-  query: jest.fn()
+  input: jest.fn(function () {
+    return this;
+  }),
+  query: jest.fn(),
 };
 const mockPool = { request: jest.fn(() => mockReq) };
 const mockMysqlConn = {
@@ -13,19 +15,26 @@ const mockMysqlConn = {
   execute: jest.fn(async () => [[]]),
   commit: jest.fn(async () => {}),
   rollback: jest.fn(async () => {}),
-  release: jest.fn()
+  release: jest.fn(),
 };
 const mockMysqlPool = {
   query: jest.fn(),
   execute: jest.fn(),
-  getConnection: jest.fn(async () => mockMysqlConn)
+  getConnection: jest.fn(async () => mockMysqlConn),
 };
 
 jest.resetModules();
 jest.doMock('mysql2/promise', () => ({ createPool: jest.fn(() => mockMysqlPool) }));
 jest.doMock('../../src/config/database', () => ({
-  sql: { Bit: 'Bit', Date: 'Date', BigInt: 'BigInt', Int: 'Int', VarChar: jest.fn(() => 'VarChar'), NVarChar: jest.fn(() => 'NVarChar') },
-  pool: mockPool
+  sql: {
+    Bit: 'Bit',
+    Date: 'Date',
+    BigInt: 'BigInt',
+    Int: 'Int',
+    VarChar: jest.fn(() => 'VarChar'),
+    NVarChar: jest.fn(() => 'NVarChar'),
+  },
+  pool: mockPool,
 }));
 jest.doMock('../../src/services/quiz-store', () => ({ getQuizStore: jest.fn(() => mockMysqlPool) }));
 jest.doMock('../../src/middleware/auth', () => ({
@@ -35,15 +44,15 @@ jest.doMock('../../src/middleware/auth', () => ({
       sub: req.headers['x-sub'] || '1001',
       student_id: req.headers['x-sid'] ? Number(req.headers['x-sid']) : undefined,
       name: 'User Test',
-      permissions: ['quizzes.manage']
+      permissions: ['quizzes.manage'],
     };
     next();
   },
-  requirePermission: () => (_req, _res, next) => next()
+  requirePermission: () => (_req, _res, next) => next(),
 }));
 jest.doMock('../../src/middleware/trusted-origin', () => ({
   createTrustedOriginGuard: () => (_req, _res, next) => next(),
-  trustedWriteOrigin: (_req, _res, next) => next()
+  trustedWriteOrigin: (_req, _res, next) => next(),
 }));
 
 const studentAuth = require('../../src/services/student-auth');
@@ -75,13 +84,17 @@ test('student-auth CRUD, activity logs, and edge cases', async () => {
 
   mockMysqlPool.query.mockImplementation(async (q) => {
     if (q.includes('activity_logs')) return [[{ activity_id: 1, activity_type: 'login', employee_npk: '30001' }]];
-    if (q.includes('WHERE account_type=\'student\' AND status=\'active\'')) return [[{ npk: '30001', fullname: 'Sari', email: 'sari@denso.co.id' }]];
+    if (q.includes("WHERE account_type='student' AND status='active'"))
+      return [[{ npk: '30001', fullname: 'Sari', email: 'sari@denso.co.id' }]];
     return [[{ employee_npk: '30001', fullname: 'Sari', role: 'student' }]];
   });
   mockMysqlPool.execute.mockImplementation(async (q, params) => {
-    if (q.includes('SELECT status,password_hash')) return [[{ status: 'active', password_hash: 'h', fullname: 'Sari', email: 'sari@denso.co.id' }]];
-    if (q.includes('SELECT student_id, npk')) return [[{ student_id: 9, npk: '30001', department: 'QA', position_name: 'Staff' }]];
-    if (q.includes('SELECT student_id FROM student_accounts WHERE npk=?') && params[0] === 'DUP01') return [[{ student_id: 10 }]];
+    if (q.includes('SELECT status,password_hash'))
+      return [[{ status: 'active', password_hash: 'h', fullname: 'Sari', email: 'sari@denso.co.id' }]];
+    if (q.includes('SELECT student_id, npk'))
+      return [[{ student_id: 9, npk: '30001', department: 'QA', position_name: 'Staff' }]];
+    if (q.includes('SELECT student_id FROM student_accounts WHERE npk=?') && params[0] === 'DUP01')
+      return [[{ student_id: 10 }]];
     if (q.includes('DELETE FROM student_accounts')) {
       const fkErr = new Error('FK conflict');
       fkErr.code = 'ER_ROW_IS_REFERENCED_2';
@@ -97,10 +110,16 @@ test('student-auth CRUD, activity logs, and edge cases', async () => {
   const st = await studentAuth.getStudentAccountState('30001');
   expect(st.hasPassword).toBe(true);
 
-  await expect(studentAuth.updateStudentAccount('30001', { newNpk: 'DUP01', fullname: 'X', email: 'x@d.id', status: 'active' }))
-    .rejects.toMatchObject({ status: 409, code: 'NPK_EXISTS' });
+  await expect(
+    studentAuth.updateStudentAccount('30001', { newNpk: 'DUP01', fullname: 'X', email: 'x@d.id', status: 'active' })
+  ).rejects.toMatchObject({ status: 409, code: 'NPK_EXISTS' });
 
-  const upd = await studentAuth.updateStudentAccount('30001', { newNpk: '30001', fullname: 'Sari Baru', email: 's@d.id', status: 'active' });
+  const upd = await studentAuth.updateStudentAccount('30001', {
+    newNpk: '30001',
+    fullname: 'Sari Baru',
+    email: 's@d.id',
+    status: 'active',
+  });
   expect(upd.npk).toBe('30001');
 
   await expect(studentAuth.deleteStudentAccount('30001')).rejects.toThrow(/riwayat course/);
@@ -117,7 +136,10 @@ test('support-chat routes handle student & admin messages and edge cases', async
 
   await withServer('/api/support-chat', supportChatRouter, async (base) => {
     // Non-admin clear history -> 403
-    const rForbid = await fetch(`${base}/api/support-chat/conversations/1`, { method: 'DELETE', headers: { 'x-role': 'teacher' } });
+    const rForbid = await fetch(`${base}/api/support-chat/conversations/1`, {
+      method: 'DELETE',
+      headers: { 'x-role': 'teacher' },
+    });
     expect(rForbid.status).toBe(403);
 
     // Invalid ID -> 400
@@ -132,7 +154,7 @@ test('support-chat routes handle student & admin messages and edge cases', async
     const rPost = await fetch(`${base}/api/support-chat/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-role': 'student', 'x-sid': '1' },
-      body: JSON.stringify({ message_text: 'Butuh bantuan materi' })
+      body: JSON.stringify({ message_text: 'Butuh bantuan materi' }),
     });
     expect(rPost.status).toBe(201);
   });
@@ -142,7 +164,11 @@ test('support-chat routes handle student & admin messages and edge cases', async
 test('quizzes routes cover create 201, conflict 409, and edge cases', async () => {
   mockReq.query.mockImplementation(async (q) => {
     if (q.includes('SELECT TOP 1')) {
-      return { recordset: [{ course_id: 1, course_code: 'CRS-1', title: 'Safety', status: 'active', review_status: 'approved' }] };
+      return {
+        recordset: [
+          { course_id: 1, course_code: 'CRS-1', title: 'Safety', status: 'active', review_status: 'approved' },
+        ],
+      };
     }
     return { recordset: [{ affected: 1 }] };
   });
@@ -168,8 +194,8 @@ test('quizzes routes cover create 201, conflict 409, and edge cases', async () =
         passingScore: 75,
         maxTabViolations: 3,
         status: 'published',
-        questions: [{ questionType: 'essay', text: 'Jelaskan prosedur LOTO', points: 100 }]
-      })
+        questions: [{ questionType: 'essay', text: 'Jelaskan prosedur LOTO', points: 100 }],
+      }),
     });
     expect(rCreate.status).toBe(201);
 
@@ -179,4 +205,3 @@ test('quizzes routes cover create 201, conflict 409, and edge cases', async () =
     expect(jArch.archived).toBe(true);
   });
 });
-

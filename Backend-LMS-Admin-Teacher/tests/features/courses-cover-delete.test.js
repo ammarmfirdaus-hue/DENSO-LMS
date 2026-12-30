@@ -19,7 +19,10 @@ function mockMakeSqlRequest() {
     },
     async query(sqlText) {
       if (sqlText.includes('SELECT course_code, thumbnail_path FROM dbo.courses')) {
-        return { recordset: inputs.id === 404 ? [] : [{ course_code: 'CRS-10', thumbnail_path: '/uploads/courses/old-cover.webp' }] };
+        return {
+          recordset:
+            inputs.id === 404 ? [] : [{ course_code: 'CRS-10', thumbnail_path: '/uploads/courses/old-cover.webp' }],
+        };
       }
       if (sqlText.includes("role='teacher' AND status='active'")) {
         return { recordset: inputs.npk === 'T01' ? [{ valid: 1 }] : [] };
@@ -29,9 +32,17 @@ function mockMakeSqlRequest() {
       }
       if (sqlText.includes('SELECT course_id, course_code, title, thumbnail_path FROM dbo.courses')) {
         return {
-          recordset: inputs.cid === 404
-            ? []
-            : [{ course_id: inputs.cid, course_code: 'CRS-10', title: 'Basic Safety', thumbnail_path: '/uploads/courses/cover.webp' }],
+          recordset:
+            inputs.cid === 404
+              ? []
+              : [
+                  {
+                    course_id: inputs.cid,
+                    course_code: 'CRS-10',
+                    title: 'Basic Safety',
+                    thumbnail_path: '/uploads/courses/cover.webp',
+                  },
+                ],
         };
       }
       if (sqlText.includes('SELECT m.file_path FROM dbo.course_materials')) {
@@ -79,7 +90,7 @@ jest.mock('../../src/middleware/forum-upload', () => ({
   },
 }));
 
-jest.mock('../../src/services/image-converter', () => ({
+jest.mock('../../src/services/media/image-converter', () => ({
   convertImageBufferToWebP: jest.fn(async () => ({ buffer: Buffer.from('WEBP'), extension: '.webp' })),
 }));
 
@@ -87,7 +98,7 @@ jest.mock('../../src/services/student-sync', () => ({
   syncStudentNow: jest.fn(async () => ({ ok: true })),
 }));
 
-jest.mock('../../src/services/public-route-id', () => ({
+jest.mock('../../src/utils/public-route-id', () => ({
   encodePublicId: (n) => `pub-${n}`,
 }));
 

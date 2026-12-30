@@ -4,14 +4,17 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 import { SUITE_ADMIN_USER, createCatchesApi } from '../helpers/suiteApiMocks.js';
 
-const { mock_state, mock_apiProxy } = ({
+const { mock_state, mock_apiProxy } = {
   mock_state: {
     failMethods: new Set(),
-    parseExcelImpl: async () => ({ questions: [{ questionType: 'pg', text: 'Imported Q', options: ['A', 'B'], correctOption: 0, points: 50 }], totalPoints: 50 }),
-    apiFn: async () => ({})
+    parseExcelImpl: async () => ({
+      questions: [{ questionType: 'pg', text: 'Imported Q', options: ['A', 'B'], correctOption: 0, points: 50 }],
+      totalPoints: 50,
+    }),
+    apiFn: async () => ({}),
   },
-  mock_apiProxy: jest.fn((...args) => mock_state.apiFn(...args))
-});
+  mock_apiProxy: jest.fn((...args) => mock_state.apiFn(...args)),
+};
 mock_state.apiFn = createCatchesApi(mock_state);
 
 jest.mock('../../src/api/client', () => {
@@ -22,31 +25,35 @@ jest.mock('../../src/api/client', () => {
     authToken: { get: () => 'tok', set: jest.fn(), clear: jest.fn() },
     storeApiBaseUrl: jest.fn(),
     api: (...args) => mock_apiProxy(...args),
-    fetchApi: jest.fn(async () => ({ ok: true, blob: async () => new Blob(['pdf']), json: async () => ({}) }))
+    fetchApi: jest.fn(async () => ({ ok: true, blob: async () => new Blob(['pdf']), json: async () => ({}) })),
   };
 });
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
     info: jest.fn(),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Alasan tidak memenuhi syarat')
-  }
+    prompt: jest.fn(async () => 'Alasan tidak memenuhi syarat'),
+  },
 }));
 
-jest.mock('../../src/features/quizzes/quiz-excel', () => {
-  const actual = jest.requireActual('../../src/features/quizzes/quiz-excel');
+jest.mock('../../src/features/quizzes/utils/quiz-excel', () => {
+  const actual = jest.requireActual('../../src/features/quizzes/utils/quiz-excel');
   return {
     ...actual,
-    parseAndValidateQuizImportFile: (...args) => mock_state.parseExcelImpl(...args)
+    parseAndValidateQuizImportFile: (...args) => mock_state.parseExcelImpl(...args),
   };
 });
 
-jest.mock('../../src/components/TinyEditor', () => ({ __esModule: true, default: ({ value, onChange }) => (
+jest.mock('../../src/components/TinyEditor', () => ({
+  __esModule: true,
+  default: ({ value, onChange }) => (
     <textarea aria-label="Editor" value={value || ''} onChange={(e) => onChange?.(e.target.value)} />
-  )
+  ),
 }));
 
 const UsersPage = require('../../src/features/users/DX_LMS_M_Users.jsx').default;
@@ -57,9 +64,9 @@ const NotificationsPage = require('../../src/features/notifications/DX_LMS_T_Not
 const CoursesPage = require('../../src/features/courses/DX_LMS_T_Courses.jsx').default;
 const CertificatesPage = require('../../src/features/certificates/DX_LMS_T_Certificates.jsx').default;
 const GradesPage = require('../../src/features/grades/DX_LMS_T_Grades.jsx').default;
-const OrgUnitsModal = require('../../src/features/users/OrgUnitsModal.jsx').default;
-const PlantUnitsTab = require('../../src/features/users/PlantUnitsTab.jsx').default;
-const PostTestEditor = require('../../src/features/quizzes/PostTestEditor.jsx').default;
+const OrgUnitsModal = require('../../src/features/users/components/OrgUnitsModal.jsx').default;
+const PlantUnitsTab = require('../../src/features/users/components/PlantUnitsTab.jsx').default;
+const PostTestEditor = require('../../src/features/quizzes/components/PostTestEditor.jsx').default;
 
 function wrapOutlet(el, user = SUITE_ADMIN_USER) {
   return render(
@@ -93,7 +100,15 @@ describe('Comprehensive alert/catch/validation branches part 1', () => {
   // Verifies hits GET load error catches across all list pages.
   it('hits GET load error catches across all list pages', async () => {
     mock_state.failMethods = new Set(['GET']);
-    for (const El of [UsersPage, ReviewersPage, EnrollmentsPage, QuizzesPage, NotificationsPage, CoursesPage, GradesPage]) {
+    for (const El of [
+      UsersPage,
+      ReviewersPage,
+      EnrollmentsPage,
+      QuizzesPage,
+      NotificationsPage,
+      CoursesPage,
+      GradesPage,
+    ]) {
       wrapOutlet(<El />);
       await waitFor(() => expect(mock_apiProxy).toHaveBeenCalled());
       cleanup();
@@ -103,16 +118,16 @@ describe('Comprehensive alert/catch/validation branches part 1', () => {
     await waitFor(() => expect(mock_apiProxy).toHaveBeenCalled());
   });
 
-function submitAndExerciseTabActions(inputValue) {
-  const inp = document.querySelector('input[type="text"], input:not([type])');
-  if (inp) fireEvent.change(inp, { target: { value: inputValue } });
-  const form = document.querySelector('form');
-  if (form) fireEvent.submit(form);
-  for (const btn of screen.getAllByRole('button')) {
-    const lbl = (btn.title || '') + ' ' + (btn.getAttribute('aria-label') || '');
-    if (/Nonaktifkan|Aktifkan|Hapus/i.test(lbl)) fireEvent.click(btn);
+  function submitAndExerciseTabActions(inputValue) {
+    const inp = document.querySelector('input[type="text"], input:not([type])');
+    if (inp) fireEvent.change(inp, { target: { value: inputValue } });
+    const form = document.querySelector('form');
+    if (form) fireEvent.submit(form);
+    for (const btn of screen.getAllByRole('button')) {
+      const lbl = (btn.title || '') + ' ' + (btn.getAttribute('aria-label') || '');
+      if (/Nonaktifkan|Aktifkan|Hapus/i.test(lbl)) fireEvent.click(btn);
+    }
   }
-}
 
   // Verifies exercises OrgUnitsModal & PlantUnitsTab write errors across all.
   it('exercises OrgUnitsModal & PlantUnitsTab write errors across all', async () => {
@@ -127,7 +142,14 @@ function submitAndExerciseTabActions(inputValue) {
     submitAndExerciseTabActions('Pos Error');
 
     cleanup();
-    render(<PlantUnitsTab plants={[{ plant_id: 1, name: 'Plant 1', is_active: true }]} busy={false} setBusy={jest.fn()} notifyUpdated={jest.fn()} />);
+    render(
+      <PlantUnitsTab
+        plants={[{ plant_id: 1, name: 'Plant 1', is_active: true }]}
+        busy={false}
+        setBusy={jest.fn()}
+        notifyUpdated={jest.fn()}
+      />
+    );
     submitAndExerciseTabActions('Plant Fail');
     await waitFor(() => expect(mock_apiProxy).toHaveBeenCalled());
   });
@@ -142,13 +164,15 @@ function submitAndExerciseTabActions(inputValue) {
           description: '',
           passingScore: 75,
           status: 'published',
-          questions: [{ questionType: 'pg', text: 'Existing', options: ['A', 'B'], correctOption: 0, points: 50 }]
+          questions: [{ questionType: 'pg', text: 'Existing', options: ['A', 'B'], correctOption: 0, points: 50 }],
         }}
         onChange={onChange}
       />
     );
     const fileInput = document.querySelector('input[type="file"]');
-    const xlsxFile = new File(['dummy'], 'soal.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const xlsxFile = new File(['dummy'], 'soal.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
 
     mock_state.parseExcelImpl = async () => ({ errors: ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7'] });
     fireEvent.change(fileInput, { target: { files: [xlsxFile] } });
@@ -158,15 +182,25 @@ function submitAndExerciseTabActions(inputValue) {
     fireEvent.change(fileInput, { target: { files: [xlsxFile] } });
     await new Promise((r) => setTimeout(r, 20));
 
-    mock_state.parseExcelImpl = async () => ({ errors: [], questions: [{ questionType: 'pg', text: 'Q', options: ['A', 'B'], correctOption: 0, points: 40 }], totalPoints: 40 });
+    mock_state.parseExcelImpl = async () => ({
+      errors: [],
+      questions: [{ questionType: 'pg', text: 'Q', options: ['A', 'B'], correctOption: 0, points: 40 }],
+      totalPoints: 40,
+    });
     fireEvent.change(fileInput, { target: { files: [xlsxFile] } });
     await new Promise((r) => setTimeout(r, 20));
 
-    mock_state.parseExcelImpl = async () => ({ errors: [], questions: [{ questionType: 'pg', text: 'Q', options: ['A', 'B'], correctOption: 0, points: 80 }], totalPoints: 80 });
+    mock_state.parseExcelImpl = async () => ({
+      errors: [],
+      questions: [{ questionType: 'pg', text: 'Q', options: ['A', 'B'], correctOption: 0, points: 80 }],
+      totalPoints: 80,
+    });
     fireEvent.change(fileInput, { target: { files: [xlsxFile] } });
     await new Promise((r) => setTimeout(r, 20));
 
-    mock_state.parseExcelImpl = async () => { throw new Error('Korup'); };
+    mock_state.parseExcelImpl = async () => {
+      throw new Error('Korup');
+    };
     fireEvent.change(fileInput, { target: { files: [xlsxFile] } });
     await new Promise((r) => setTimeout(r, 20));
 

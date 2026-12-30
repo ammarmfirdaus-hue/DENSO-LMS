@@ -19,8 +19,8 @@ declare(strict_types=1);
  * the shared password, and the course code used for quizzes.
  */
 
-require_once __DIR__ . '/../includes/Config.php';
-require_once __DIR__ . '/../includes/Database.php';
+require_once __DIR__ . '/../includes/config/Config.php';
+require_once __DIR__ . '/../includes/config/Database.php';
 
 $count = (int) (getenv('LOAD_STUDENT_COUNT') ?: 300);
 $courseCode = 'DX-ISO9-010';

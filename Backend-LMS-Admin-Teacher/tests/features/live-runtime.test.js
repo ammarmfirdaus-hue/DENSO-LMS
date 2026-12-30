@@ -21,7 +21,10 @@ function setup() {
 function makeToken(role, sub = `DLS-QA-${role.toUpperCase()}`, extra = {}) {
   const config = setup();
   return jwt.sign({ sub, role, name: `QA ${role}`, ...extra }, config.JWT_SECRET, {
-    algorithm: 'HS256', expiresIn: '3m', issuer: config.JWT_ISSUER, audience: config.JWT_AUDIENCE
+    algorithm: 'HS256',
+    expiresIn: '3m',
+    issuer: config.JWT_ISSUER,
+    audience: config.JWT_AUDIENCE,
   });
 }
 
@@ -29,7 +32,7 @@ async function apiRequest(pathname, token, options = {}) {
   const config = setup();
   const response = await fetch(`${config.FRONTEND_ORIGIN.replace(/:\d+$/, '')}:${config.PORT}/api/v1${pathname}`, {
     ...options,
-    headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers }
+    headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers },
   });
   const body = await response.json().catch(() => ({}));
   return { status: response.status, body };
@@ -44,7 +47,7 @@ async function readSse(pathname, cookie) {
   const abort = new AbortController();
   const response = await fetch(`http://127.0.0.1:${config.PORT}/api/v1${pathname}`, {
     headers: { Accept: 'text/event-stream', Cookie: cookie },
-    signal: abort.signal
+    signal: abort.signal,
   });
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type') || '', /text\/event-stream/);
@@ -79,7 +82,7 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
     [config.FRONTEND_ORIGIN, 200],
     [`${config.REVIEW_PORTAL_URL}/review`, 200],
     [envValueFromStudent('APP_URL'), 200],
-    [`${envValueFromStudent('APP_URL')}/?route=/student`, 303]
+    [`${envValueFromStudent('APP_URL')}/?route=/student`, 303],
   ];
 
   for (const [url, expectedStatus] of targets) {
@@ -102,10 +105,22 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
   assert.equal(anonymous.status, 401);
 
   const adminPaths = [
-    '/auth/me', '/dashboard/summary', '/dashboard/courses', '/dashboard/activity', '/courses', '/users',
-    '/reviewers', '/grades', '/material-workflow/reviewers', '/material-workflow/trainers',
-    '/material-workflow/submissions', '/material-workflow/published', '/forum/management/courses',
-    NOTIFICATIONS_PATH, '/notifications/unread-count', '/jobs'
+    '/auth/me',
+    '/dashboard/summary',
+    '/dashboard/courses',
+    '/dashboard/activity',
+    '/courses',
+    '/users',
+    '/reviewers',
+    '/grades',
+    '/material-workflow/reviewers',
+    '/material-workflow/trainers',
+    '/material-workflow/submissions',
+    '/material-workflow/published',
+    '/forum/management/courses',
+    NOTIFICATIONS_PATH,
+    '/notifications/unread-count',
+    '/jobs',
   ];
   for (const pathname of adminPaths) {
     await (async () => {
@@ -117,7 +132,16 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
     })();
   }
 
-  for (const pathname of ['/dashboard/summary', '/courses', '/grades', '/users', '/material-workflow/submissions', '/material-workflow/published', '/forum/management/courses', NOTIFICATIONS_PATH]) {
+  for (const pathname of [
+    '/dashboard/summary',
+    '/courses',
+    '/grades',
+    '/users',
+    '/material-workflow/submissions',
+    '/material-workflow/published',
+    '/forum/management/courses',
+    NOTIFICATIONS_PATH,
+  ]) {
     const result = await apiRequest(pathname, teacher);
     assert.equal(result.status, 200, `Teacher GET ${pathname}`);
   }
@@ -149,19 +173,34 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
   const sessionName = studentConfig.SESSION_NAME || 'DLS_STUDENT';
 
   const login = await fetch(`${appUrl}/?route=/login`, {
-    headers: { Cookie: `${cookieName}=${studentToken}` }, redirect: 'manual'
+    headers: { Cookie: `${cookieName}=${studentToken}` },
+    redirect: 'manual',
   });
   assert.equal(login.status, 303, 'PHP consumes the signed SSO cookie and starts a Student session');
   const cookies = login.headers.getSetCookie?.() || [login.headers.get('set-cookie') || ''];
-  const sessionCookie = cookies.map(value => value.split(';')[0]).find(value => value.startsWith(`${sessionName}=`));
+  const sessionCookie = cookies
+    .map((value) => value.split(';')[0])
+    .find((value) => value.startsWith(`${sessionName}=`));
   assert.ok(sessionCookie, 'PHP session cookie is set');
   const cookie = `${cookieName}=${studentToken}; ${sessionCookie}`;
 
   const paths = [
-    '/student', '/student/courses', '/student/courses/filters', '/student/riwayat', '/student/notifikasi',
-    '/student/profil', '/student/profil/detail', '/student/profil/pengaturan', '/student/profil/bantuan',
-    '/student/course/detail', '/student/forum/category', '/student/forum/thread', '/student/forum/new',
-    '/student/riwayat/detail', '/student/learning', '/student/quiz'
+    '/student',
+    '/student/courses',
+    '/student/courses/filters',
+    '/student/riwayat',
+    '/student/notifikasi',
+    '/student/profil',
+    '/student/profil/detail',
+    '/student/profil/pengaturan',
+    '/student/profil/bantuan',
+    '/student/course/detail',
+    '/student/forum/category',
+    '/student/forum/thread',
+    '/student/forum/new',
+    '/student/riwayat/detail',
+    '/student/learning',
+    '/student/quiz',
   ];
   let courseHtml = '';
   for (const route of paths) {
@@ -196,7 +235,10 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
 
     const forumPageUrl = new URL('/', appUrl);
     forumPageUrl.search = new URLSearchParams({
-      route: '/student/forum/new', course_id: forumCourse, category_type: 'materi', session_id: forumSession
+      route: '/student/forum/new',
+      course_id: forumCourse,
+      category_type: 'materi',
+      session_id: forumSession,
     }).toString();
     const forumPage = await fetch(forumPageUrl, { headers: { Cookie: cookie }, redirect: 'manual' });
     assert.equal(forumPage.status, 200, 'Student can open the discussion form for a session from Course detail');
@@ -204,13 +246,26 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
     const apiCourseCode = forumPageHtml.match(/data-course-code="([^"]+)"/)?.[1] || forumCourse;
     const apiSessionCode = forumPageHtml.match(/data-session-code="([^"]+)"/)?.[1] || forumSession;
 
-    const forumStatus = await apiRequest(`/forum/courses/${encodeURIComponent(apiCourseCode)}/sessions/${encodeURIComponent(apiSessionCode)}`, studentToken);
+    const forumStatus = await apiRequest(
+      `/forum/courses/${encodeURIComponent(apiCourseCode)}/sessions/${encodeURIComponent(apiSessionCode)}`,
+      studentToken
+    );
     assert.equal(forumStatus.status, 200, JSON.stringify(forumStatus.body.error || {}));
-    assert.equal(typeof forumStatus.body.isOpen, 'boolean', 'forum status endpoint returns an explicit open/closed state');
+    assert.equal(
+      typeof forumStatus.body.isOpen,
+      'boolean',
+      'forum status endpoint returns an explicit open/closed state'
+    );
 
-    const forumCreate = await apiRequest(`/forum/courses/${encodeURIComponent(apiCourseCode)}/sessions/${encodeURIComponent(apiSessionCode)}/threads`, studentToken, {
-      method: 'POST', headers: { Origin: appUrl, 'Content-Type': 'application/json' }, body: '{}'
-    });
+    const forumCreate = await apiRequest(
+      `/forum/courses/${encodeURIComponent(apiCourseCode)}/sessions/${encodeURIComponent(apiSessionCode)}/threads`,
+      studentToken,
+      {
+        method: 'POST',
+        headers: { Origin: appUrl, 'Content-Type': 'application/json' },
+        body: '{}',
+      }
+    );
     assert.equal(forumCreate.status, 400, 'discussion endpoint is reachable and rejects an empty form before writes');
     assert.notEqual(forumCreate.body.error?.message, 'Endpoint tidak ditemukan.');
   }
@@ -218,54 +273,77 @@ test('live runtime helpers validate timing thresholds and edge cases', () => {
 });
 
 // Mutation routes reject anonymous writes and invalid role/input before touching data.
-(enabled ? test : test.skip)('live mutation routes reject missing credentials and invalid role/input before touching data', async () => {
-  const config = setup();
-  const teacher = makeToken('teacher');
-  const anonymousWrites = [
-    ['/courses', 'POST'],
-    [NOTIFICATIONS_PATH, 'POST'],
-    ['/forum/management/sessions/DLS-QA-NOOP/1', 'PATCH'],
-    ['/material-workflow/sessions/1/submissions', 'POST']
-  ];
-  for (const [pathname, method] of anonymousWrites) {
-    await (async () => {
-      const response = await apiRequest(pathname, null, { method, headers: { 'Content-Type': 'application/json' }, body: '{}' });
-      assert.equal(response.status, 401);
-    })();
+(enabled ? test : test.skip)(
+  'live mutation routes reject missing credentials and invalid role/input before touching data',
+  async () => {
+    const config = setup();
+    const teacher = makeToken('teacher');
+    const anonymousWrites = [
+      ['/courses', 'POST'],
+      [NOTIFICATIONS_PATH, 'POST'],
+      ['/forum/management/sessions/DLS-QA-NOOP/1', 'PATCH'],
+      ['/material-workflow/sessions/1/submissions', 'POST'],
+    ];
+    for (const [pathname, method] of anonymousWrites) {
+      await (async () => {
+        const response = await apiRequest(pathname, null, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+        assert.equal(response.status, 401);
+      })();
+    }
+
+    const forbiddenUserCreate = await apiRequest('/users', teacher, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(forbiddenUserCreate.status, 403, 'Teacher cannot create staff accounts');
+
+    const forbiddenAudience = await apiRequest(NOTIFICATIONS_PATH, teacher, {
+      method: 'POST',
+      headers: { Origin: config.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'DLS QA',
+        message: 'No data should be written',
+        targetRoles: ['admin'],
+        sendEmail: false,
+      }),
+    });
+    assert.equal(forbiddenAudience.status, 403, 'Teacher cannot send notification to admin');
+
+    const invalidNotification = await apiRequest(NOTIFICATIONS_PATH, makeToken('admin'), {
+      method: 'POST',
+      headers: { Origin: config.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: '', message: '', targetRoles: ['student'], sendEmail: false }),
+    });
+    assert.equal(invalidNotification.status, 400, 'Invalid notification content is rejected before storage');
+
+    const invalidForumStatus = await apiRequest('/forum/management/sessions/DLS-QA-NOOP/1', makeToken('admin'), {
+      method: 'PATCH',
+      headers: { Origin: config.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isOpen: 'yes' }),
+    });
+    assert.equal(invalidForumStatus.status, 400, 'Forum session setting requires a boolean and does not change state');
+
+    const studentConfig = parseStudentEnv();
+    const student = makeToken('student', 'DLS-DEMO-STU-001', { student_id: 1 });
+    const forumOrigin = studentConfig.APP_URL || config.STUDENT_APP_URL;
+    const invalidThread = await apiRequest('/forum/courses/DLS-QA-NOOP/sessions/1/threads', student, {
+      method: 'POST',
+      headers: { Origin: forumOrigin, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(
+      invalidThread.status,
+      400,
+      'Student thread creation endpoint is mounted and validates input before database writes'
+    );
+    assert.notEqual(invalidThread.body.error?.message, 'Endpoint tidak ditemukan.');
   }
-
-  const forbiddenUserCreate = await apiRequest('/users', teacher, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
-  });
-  assert.equal(forbiddenUserCreate.status, 403, 'Teacher cannot create staff accounts');
-
-  const forbiddenAudience = await apiRequest(NOTIFICATIONS_PATH, teacher, {
-    method: 'POST', headers: { Origin: config.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: 'DLS QA', message: 'No data should be written', targetRoles: ['admin'], sendEmail: false })
-  });
-  assert.equal(forbiddenAudience.status, 403, 'Teacher cannot send notification to admin');
-
-  const invalidNotification = await apiRequest(NOTIFICATIONS_PATH, makeToken('admin'), {
-    method: 'POST', headers: { Origin: config.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: '', message: '', targetRoles: ['student'], sendEmail: false })
-  });
-  assert.equal(invalidNotification.status, 400, 'Invalid notification content is rejected before storage');
-
-  const invalidForumStatus = await apiRequest('/forum/management/sessions/DLS-QA-NOOP/1', makeToken('admin'), {
-    method: 'PATCH', headers: { Origin: config.FRONTEND_ORIGIN, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ isOpen: 'yes' })
-  });
-  assert.equal(invalidForumStatus.status, 400, 'Forum session setting requires a boolean and does not change state');
-
-  const studentConfig = parseStudentEnv();
-  const student = makeToken('student', 'DLS-DEMO-STU-001', { student_id: 1 });
-  const forumOrigin = studentConfig.APP_URL || config.STUDENT_APP_URL;
-  const invalidThread = await apiRequest('/forum/courses/DLS-QA-NOOP/sessions/1/threads', student, {
-    method: 'POST', headers: { Origin: forumOrigin, 'Content-Type': 'application/json' }, body: '{}'
-  });
-  assert.equal(invalidThread.status, 400, 'Student thread creation endpoint is mounted and validates input before database writes');
-  assert.notEqual(invalidThread.body.error?.message, 'Endpoint tidak ditemukan.');
-});
+);
 
 function parseStudentEnv() {
   const envPath = path.resolve(__dirname, '../../../NATIVE-LMS-Student/.env');
@@ -280,5 +358,5 @@ function parseStudentEnv() {
 
 function envValueFromStudent(key) {
   const config = parseStudentEnv();
-  return key === 'APP_URL' ? (config.APP_URL || 'http://127.0.0.1:8082') : config[key];
+  return key === 'APP_URL' ? config.APP_URL || 'http://127.0.0.1:8082' : config[key];
 }

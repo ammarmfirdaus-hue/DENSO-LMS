@@ -43,7 +43,7 @@ final class RequestMiddlewareTest extends TestCase
     // Verifies Lang switcher HTML output, safe redirect filtering against external URLs, and translation helpers.
     public function testLangLocalizationSwitcherAndSafeRedirectTargets(): void
     {
-        require_once APP_ROOT . '/includes/Lang.php';
+        require_once APP_ROOT . '/includes/utils/Lang.php';
         Lang::setLocale('en');
         $this->assertSame('en', Lang::locale());
         $htmlEn = Lang::switcherHtml('mt-1');

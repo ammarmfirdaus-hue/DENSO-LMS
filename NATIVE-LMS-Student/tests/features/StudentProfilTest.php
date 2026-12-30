@@ -11,7 +11,7 @@ final class StudentProfilTest extends TestCase
     // Verifies email masking, OTP hashing, resend cooldowns, single-use consumption, expiration, and invalid email rejection.
     public function testOtpMaskHashAndSqliteConsume(): void
     {
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
 
         $this->assertSame('***', DlsEmailOtp2FA::maskEmail('invalid'));
         $this->assertSame('a**@denso.co.id', DlsEmailOtp2FA::maskEmail('ab@denso.co.id'));
@@ -66,7 +66,7 @@ final class StudentProfilTest extends TestCase
     // Verifies DevLogger redacts sensitive values when logging and registers dev error handler functions.
     public function testDevLoggerFormattingAndErrorHandlers(): void
     {
-        require_once APP_ROOT . '/includes/DevLogger.php';
+        require_once APP_ROOT . '/includes/utils/DevLogger.php';
         dlsPhpLog('info', 'login', 'auth', "password=secret123 token=tok1\nnext");
         $this->assertTrue(function_exists('dlsPhpLog'));
         $this->assertTrue(function_exists('dlsInstallDevErrorHandlers'));

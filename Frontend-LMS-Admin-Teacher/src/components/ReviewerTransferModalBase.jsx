@@ -3,7 +3,7 @@ import { ArrowRightLeft } from 'lucide-react';
 import Button from './Button';
 import Modal from './Modal';
 import SearchableSelect from './SearchableSelect';
-import { FIELD_CLASS } from '../utils/form-classes';
+import { FIELD_CLASS } from '../constants/form-classes';
 
 function getTransferModalTitle(pendingAction) {
   if (pendingAction === 'deactivate') return 'Alihkan Tugas & Nonaktifkan Reviewer';
@@ -25,7 +25,7 @@ export default function ReviewerTransferModalBase({
   onClose,
   onSubmit,
   hintText = 'Seluruh tugas review akan dialihkan kepada reviewer pengganti yang dipilih di bawah ini.',
-  selectClassName = FIELD_CLASS
+  selectClassName = FIELD_CLASS,
 }) {
   const modalTitle = getTransferModalTitle(transferTarget?.pendingAction);
   const actionOutcomeLabel = transferTarget?.pendingAction === 'delete' ? 'dihapus / dinonaktifkan' : 'dinonaktifkan';
@@ -38,7 +38,11 @@ export default function ReviewerTransferModalBase({
       isOpen={Boolean(transferTarget)}
       onClose={() => !busy && onClose()}
       title={modalTitle}
-      subtitle={transferTarget ? `${transferTarget.fullname} memiliki ${transferTarget.active_reviews || 0} tugas review aktif.` : ''}
+      subtitle={
+        transferTarget
+          ? `${transferTarget.fullname} memiliki ${transferTarget.active_reviews || 0} tugas review aktif.`
+          : ''
+      }
       maxWidth="md"
     >
       {transferTarget && (
@@ -47,7 +51,9 @@ export default function ReviewerTransferModalBase({
             {infoText}
           </p>
           <label className="block">
-            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Reviewer Tujuan / Pengganti <span className="text-red-600">*</span></span>
+            <span className="text-xs font-semibold text-secondary dark:text-[#b8b8b8]">
+              Reviewer Tujuan / Pengganti <span className="text-red-600">*</span>
+            </span>
             <SearchableSelect
               name="targetReviewerNpk"
               title="Pilih Reviewer Tujuan"
@@ -58,7 +64,7 @@ export default function ReviewerTransferModalBase({
                 .filter((r) => r.employee_npk !== transferTarget.employee_npk)
                 .map((r) => ({
                   value: r.employee_npk,
-                  label: `${r.fullname} (${r.employee_npk}) — ${r.active_reviews || 0} tugas aktif`
+                  label: `${r.fullname} (${r.employee_npk}) — ${r.active_reviews || 0} tugas aktif`,
                 }))}
             />
           </label>
@@ -85,4 +91,3 @@ ReviewerTransferModalBase.propTypes = {
   hintText: PropTypes.string,
   selectClassName: PropTypes.string,
 };
-

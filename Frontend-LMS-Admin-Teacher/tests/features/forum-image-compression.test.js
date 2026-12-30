@@ -17,29 +17,39 @@ function installCanvas({ width = 4000, height = 2000, outputSize = 500_000, fail
       return {
         width: 0,
         height: 0,
-        getContext() { return { drawImage() {} }; },
+        getContext() {
+          return { drawImage() {} };
+        },
         toBlob(callback, mime, quality) {
           draw.calls += 1;
           draw.mime = mime;
           draw.quality = quality;
           callback(fail ? null : new Blob([Buffer.alloc(outputSize)], { type: mime }));
-        }
+        },
       };
-    }
+    },
   };
   const createElement = globalThis.document.createElement;
-  globalThis.document.createElement = tag => {
+  globalThis.document.createElement = (tag) => {
     const canvas = createElement(tag);
-    canvas.getContext = () => ({ drawImage() { draw.width = canvas.width; draw.height = canvas.height; } });
+    canvas.getContext = () => ({
+      drawImage() {
+        draw.width = canvas.width;
+        draw.height = canvas.height;
+      },
+    });
     return canvas;
   };
   return draw;
 }
 
 afterAll(() => {
-  if (previousFile === undefined) delete globalThis.File; else globalThis.File = previousFile;
-  if (previousDocument === undefined) delete globalThis.document; else globalThis.document = previousDocument;
-  if (previousBitmap === undefined) delete globalThis.createImageBitmap; else globalThis.createImageBitmap = previousBitmap;
+  if (previousFile === undefined) delete globalThis.File;
+  else globalThis.File = previousFile;
+  if (previousDocument === undefined) delete globalThis.document;
+  else globalThis.document = previousDocument;
+  if (previousBitmap === undefined) delete globalThis.createImageBitmap;
+  else globalThis.createImageBitmap = previousBitmap;
 });
 
 // Verifies compresses large static photos to a capped WebP while preserving.
@@ -70,8 +80,11 @@ test('leaves small images and GIF animation untouched', async () => {
 test('leaves animated WebP unchanged and only uses compressed output', async () => {
   installCanvas();
   const animatedBytes = Buffer.alloc(24);
-  animatedBytes.write('RIFF', 0); animatedBytes.writeUInt32LE(16, 4); animatedBytes.write('WEBP', 8);
-  animatedBytes.write('ANIM', 12); animatedBytes.writeUInt32LE(4, 16);
+  animatedBytes.write('RIFF', 0);
+  animatedBytes.writeUInt32LE(16, 4);
+  animatedBytes.write('WEBP', 8);
+  animatedBytes.write('ANIM', 12);
+  animatedBytes.writeUInt32LE(4, 16);
   const animated = new File([animatedBytes], 'motion.webp', { type: 'image/webp' });
   assert.equal(await compressForumImage(animated), animated);
 

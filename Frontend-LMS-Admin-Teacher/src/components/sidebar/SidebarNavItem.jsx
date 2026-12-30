@@ -2,14 +2,24 @@ import PropTypes from 'prop-types';
 import { Link, NavLink } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import SidebarBadge from './SidebarBadge';
-import { getChildBadge, isMenuLinkActive, isParentRouteActive, isSubmenuMatch } from './menuConfig';
+import { getChildBadge, isMenuLinkActive, isParentRouteActive, isSubmenuMatch } from '../../config/menuConfig';
 
 function resolveCollapsedItemTitle(label, badge, isDismissed, isExpanded) {
   if (isExpanded) return undefined;
   return badge && !isDismissed ? `${label} (${badge})` : label;
 }
 
-function SidebarSubmenuChildren({ link, location, badges, dismissedBadges, dismissBadge, menuSearch, setMenuSearch, onClose, badge }) {
+function SidebarSubmenuChildren({
+  link,
+  location,
+  badges,
+  dismissedBadges,
+  dismissBadge,
+  menuSearch,
+  setMenuSearch,
+  onClose,
+  badge,
+}) {
   return (
     <div className="ml-[19px] mt-1 space-y-0.5 border-l border-white/15 pl-3">
       {link.children.map((child) => {
@@ -18,9 +28,11 @@ function SidebarSubmenuChildren({ link, location, badges, dismissedBadges, dismi
         const childBadgeKey = `${link.id}_${child.to}`;
         const isChildDismissed = Boolean(
           childActive ||
-            isParentRouteActive(link, location) ||
-            (childBadge && dismissedBadges[childBadgeKey] !== undefined && dismissedBadges[childBadgeKey] === childBadge) ||
-            (badge && dismissedBadges[link.id] !== undefined && dismissedBadges[link.id] === badge)
+          isParentRouteActive(link, location) ||
+          (childBadge &&
+            dismissedBadges[childBadgeKey] !== undefined &&
+            dismissedBadges[childBadgeKey] === childBadge) ||
+          (badge && dismissedBadges[link.id] !== undefined && dismissedBadges[link.id] === badge)
         );
         return (
           <Link
@@ -33,10 +45,15 @@ function SidebarSubmenuChildren({ link, location, badges, dismissedBadges, dismi
               onClose?.();
             }}
             className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors ${
-              childActive ? 'bg-primary font-semibold text-white shadow-xs' : 'font-medium text-white/65 hover:bg-white/10 hover:text-white'
+              childActive
+                ? 'bg-primary font-semibold text-white shadow-xs'
+                : 'font-medium text-white/65 hover:bg-white/10 hover:text-white'
             }`}
           >
-            <span className={`size-1.5 shrink-0 rounded-full ${childActive ? 'bg-white' : 'bg-white/35'}`} aria-hidden="true" />
+            <span
+              className={`size-1.5 shrink-0 rounded-full ${childActive ? 'bg-white' : 'bg-white/35'}`}
+              aria-hidden="true"
+            />
             <span className="truncate flex-1">{child.label}</span>
             <SidebarBadge badge={childBadge} isDismissed={isChildDismissed} mode="submenu" />
           </Link>
@@ -77,8 +94,7 @@ export default function SidebarNavItem({
   const badge = badges?.[link.id];
   const isCurrentRouteActive = isMenuLinkActive(link, location);
   const isDismissed = Boolean(
-    isCurrentRouteActive ||
-      (badge && dismissedBadges[link.id] !== undefined && dismissedBadges[link.id] === badge)
+    isCurrentRouteActive || (badge && dismissedBadges[link.id] !== undefined && dismissedBadges[link.id] === badge)
   );
 
   if (!link.children?.length) {
@@ -193,4 +209,3 @@ SidebarNavItem.propTypes = {
   setMenuSearch: PropTypes.func,
   onClose: PropTypes.func,
 };
-

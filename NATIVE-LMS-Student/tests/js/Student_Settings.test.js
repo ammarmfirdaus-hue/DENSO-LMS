@@ -127,7 +127,7 @@ test('DX_LMS_M_Form_Persist restores inputs/radios/selects, prunes', () => {
     </main>
   `;
 
-  runScript('public/assets/js/DX_LMS_M_Form_Persist.js');
+  runScript('public/assets/js/utils/DX_LMS_M_Form_Persist.js');
 
   const form = document.getElementById('f1');
   const title = form.querySelector('input[name="title"]');

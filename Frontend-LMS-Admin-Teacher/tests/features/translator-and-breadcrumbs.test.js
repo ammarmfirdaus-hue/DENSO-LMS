@@ -1,5 +1,5 @@
 import { lookupDict, translateRaw } from '../../src/utils/i18n/translator';
-import { buildHeaderBreadcrumbs } from '../../src/layouts/app-layout/breadcrumbs';
+import { buildHeaderBreadcrumbs } from '../../src/layouts/utils/breadcrumbs';
 
 describe('i18n translator', () => {
   test('lookupDict handles exact, case-insensitive, uppercase, punctuation, and misses', () => {
@@ -127,7 +127,10 @@ describe('i18n translator', () => {
       ['Anda tidak dapat menghapus akun sendiri.', 'You cannot delete your own account.'],
       ['Anda tidak dapat menonaktifkan akun sendiri.', 'You cannot deactivate your own account.'],
       ['5 soal berhasil diimpor (Total Skor 100).', '5 question(s) successfully imported (Total Score 100).'],
-      ['5 soal berhasil ditambahkan ke daftar (Total Skor 100).', '5 question(s) successfully added (Total Score 100).'],
+      [
+        '5 soal berhasil ditambahkan ke daftar (Total Skor 100).',
+        '5 question(s) successfully added (Total Score 100).',
+      ],
       ['5 soal berhasil dimuat (Total Skor 100).', '5 question(s) successfully loaded (Total Score 100).'],
       ['Backup gagal (HTTP 500).', 'Backup failed (HTTP 500).'],
       ['Backend memberi HTTP 503.', 'Backend returned HTTP 503.'],
@@ -139,7 +142,10 @@ describe('i18n translator', () => {
       ['+5 lagi', '+5 more'],
       ['Notifikasi baru · 3', 'New notifications · 3'],
       ['Aktivitas baru · 2', 'New activities · 2'],
-      ['DENSO Learning Management System · Kode Status HTTP 404', 'DENSO Learning Management System · HTTP Status Code 404'],
+      [
+        'DENSO Learning Management System · Kode Status HTTP 404',
+        'DENSO Learning Management System · HTTP Status Code 404',
+      ],
       ['Agu 2026', 'Aug 2026'],
       ['Aktifkan Simpan untuk Admin', 'Enable Save for Admin'],
       ['Nonaktifkan Simpan untuk Teacher', 'Disable Save for Instructor'],
@@ -188,16 +194,40 @@ describe('i18n translator', () => {
       ['Modul 2', 'Module 2'],
       ['Langkah 3', 'Step 3'],
       ['Backend terhubung dengan baik di http://api.local', 'Backend connected successfully at http://api.local'],
-      ['Antrean #j1 memproses penghapusan 3 course secara bertahap dan real-time.', 'Queue #j1 is deleting 3 course(s) incrementally in real time.'],
-      ['Antrean #j2 memproses 4 akun secara bertahap dan real-time.', 'Queue #j2 is processing 4 account(s) incrementally in real time.'],
-      ['Antrean #j3 berjalan untuk 5 akun secara real-time (1 baris dilewati karena tidak valid)', 'Queue #j3 running for 5 account(s) in real time (1 rows skipped as invalid)'],
-      ['Antrean #j4 untuk 6 pendaftaran course sedang diproses secara realtime.', 'Queue #j4 for 6 course enrollment(s) is processing in real time.'],
-      ['2 permintaan pending akan diproses di latar belakang secara realtime.', '2 pending request(s) will be processed in the background in real time.'],
-      ['Penugasan teacher untuk course "ISO 9001" telah diperbarui.', 'Instructor assignment for course "ISO 9001" has been updated.'],
+      [
+        'Antrean #j1 memproses penghapusan 3 course secara bertahap dan real-time.',
+        'Queue #j1 is deleting 3 course(s) incrementally in real time.',
+      ],
+      [
+        'Antrean #j2 memproses 4 akun secara bertahap dan real-time.',
+        'Queue #j2 is processing 4 account(s) incrementally in real time.',
+      ],
+      [
+        'Antrean #j3 berjalan untuk 5 akun secara real-time (1 baris dilewati karena tidak valid)',
+        'Queue #j3 running for 5 account(s) in real time (1 rows skipped as invalid)',
+      ],
+      [
+        'Antrean #j4 untuk 6 pendaftaran course sedang diproses secara realtime.',
+        'Queue #j4 for 6 course enrollment(s) is processing in real time.',
+      ],
+      [
+        '2 permintaan pending akan diproses di latar belakang secara realtime.',
+        '2 pending request(s) will be processed in the background in real time.',
+      ],
+      [
+        'Penugasan teacher untuk course "ISO 9001" telah diperbarui.',
+        'Instructor assignment for course "ISO 9001" has been updated.',
+      ],
       ['Course "ISO 9001" (DX-1) berhasil dihapus.', 'Course "ISO 9001" (DX-1) deleted successfully.'],
-      ['Course "ISO 9001" (DX-1) telah dihapus permanen dari sistem.', 'Course "ISO 9001" (DX-1) was permanently deleted from the system.'],
+      [
+        'Course "ISO 9001" (DX-1) telah dihapus permanen dari sistem.',
+        'Course "ISO 9001" (DX-1) was permanently deleted from the system.',
+      ],
       ['Dina akan mendapatkan akses ke ISO 9001.', 'Dina will be granted access to ISO 9001.'],
-      ['Akun Dina akan dibuat dan kredensial dikirim ke dina@d.id.', 'Account Dina will be created and credentials sent to dina@d.id.'],
+      [
+        'Akun Dina akan dibuat dan kredensial dikirim ke dina@d.id.',
+        'Account Dina will be created and credentials sent to dina@d.id.',
+      ],
       ['Akun untuk Dina berhasil dibuat.', 'Account for Dina created successfully.'],
       ['Akun Dina berhasil ditambahkan.', 'Account Dina added successfully.'],
       ['Foto profil Dina berhasil diperbarui.', 'Profile photo for Dina updated.'],
@@ -206,31 +236,52 @@ describe('i18n translator', () => {
       ['Akun Dina sedang diproses untuk dinonaktifkan.', 'Account Dina is being deactivated.'],
       ['Penghapusan akun Dina sedang diproses.', 'Deletion of account Dina is being processed.'],
       ['Akses masuk untuk Dina berhasil dipulihkan.', 'Sign-in access for Dina restored successfully.'],
-      ['Seluruh antrean review aktif dari Citra dialihkan ke reviewer pengganti.', 'All active review queues from Citra were transferred to the replacement reviewer.'],
-      ['Kredensial akun untuk Dina akan dikirim ke dina@d.id.', 'Account credentials for Dina will be sent to dina@d.id.'],
+      [
+        'Seluruh antrean review aktif dari Citra dialihkan ke reviewer pengganti.',
+        'All active review queues from Citra were transferred to the replacement reviewer.',
+      ],
+      [
+        'Kredensial akun untuk Dina akan dikirim ke dina@d.id.',
+        'Account credentials for Dina will be sent to dina@d.id.',
+      ],
       ['4 akun dijadwalkan untuk dihapus secara berurutan.', '4 account(s) queued for sequential deletion.'],
       ['Penghapusan reviewer Citra diproses melalui antrean.', 'Deletion of reviewer Citra is queued.'],
-      ['3 reviewer akan diproses satu per satu. X', '3 reviewer(s) will be processed sequentially. Progress is saved if you reload.'],
-      ['2 quiz akan diproses satu per satu. X', '2 quiz(zes) will be processed sequentially. Progress is saved if you reload.'],
+      [
+        '3 reviewer akan diproses satu per satu. X',
+        '3 reviewer(s) will be processed sequentially. Progress is saved if you reload.',
+      ],
+      [
+        '2 quiz akan diproses satu per satu. X',
+        '2 quiz(zes) will be processed sequentially. Progress is saved if you reload.',
+      ],
       ['Quiz untuk "Sesi 1" berhasil disimpan.', 'Quiz for "Sesi 1" saved successfully.'],
       ['Quiz untuk Sesi 1 akan dihapus.', 'Quiz for Sesi 1 will be deleted.'],
       ['Departemen "QC" akan dihapus dari daftar pilihan.', 'Department "QC" will be removed from options.'],
       ['Jabatan "Staff" akan dihapus dari daftar pilihan.', 'Position "Staff" will be removed from options.'],
       ['Penempatan plant "P1" akan dihapus dari daftar pilihan.', 'Plant "P1" will be removed from options.'],
       ['Riwayat chat Dina berhasil dihapus.', 'Chat history for Dina deleted successfully.'],
-      ['Seluruh riwayat chat dengan Dina (NPK 400001) akan dihapus permanen.', 'All chat history with Dina (NPK 400001) will be permanently deleted.'],
+      [
+        'Seluruh riwayat chat dengan Dina (NPK 400001) akan dihapus permanen.',
+        'All chat history with Dina (NPK 400001) will be permanently deleted.',
+      ],
       ['Diskusi berhasil diubah ke status "Terbuka".', 'Discussion status updated to "Open".'],
       ['Notifikasi terkirim ke 5 penerima. Email masuk antrean.', 'Notification sent to 5 recipient(s). Email queued.'],
       ['Hak akses untuk Admin berhasil disimpan.', 'Permissions for Admin saved successfully.'],
       ['Layanan LMS bermasalah (HTTP 502). Coba kembali.', 'LMS service error (HTTP 502). Please try again.'],
       ['Apakah Anda yakin ingin menghapus konten "Video 1"?', 'Are you sure you want to delete "Video 1"?'],
       ['"Video 1" telah dihapus dari sesi.', '"Video 1" has been removed from the session.'],
-      ['Pengaturan disimpan dan 4 student langsung terdaftar.', 'Settings saved and 4 student(s) enrolled immediately.'],
+      [
+        'Pengaturan disimpan dan 4 student langsung terdaftar.',
+        'Settings saved and 4 student(s) enrolled immediately.',
+      ],
       ['Total skor soal wajib tepat 100 pada: Post Test', 'Question score weights must total 100 for: Post Test'],
       ['Validasi Import Gagal (3 Kesalahan)', 'Import Validation Failed (3 Errors)'],
       ['Impor 10 Soal (100 Poin)', 'Import 10 Questions (100 Points)'],
       ['Ganti Daftar Soal dengan 10 Soal Baru?', 'Replace Question List with 10 New Questions?'],
-      ['3 jenis data pilihan Anda akan diunduh ke file JSON.', '3 selected dataset(s) will be downloaded as a JSON file.'],
+      [
+        '3 jenis data pilihan Anda akan diunduh ke file JSON.',
+        '3 selected dataset(s) will be downloaded as a JSON file.',
+      ],
       ['Target: Specific (5 student)', 'Target: Specific (5 student)'],
       ['PERCAKAPAN (4)', 'CONVERSATIONS (4)'],
       ['3 Sesi Diskusi', '3 Discussion Sessions'],

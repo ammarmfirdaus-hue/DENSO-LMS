@@ -1,0 +1,6 @@
+node_modules/
+coverage/
+uploads/
+storage/
+.git/
+package-lock.json

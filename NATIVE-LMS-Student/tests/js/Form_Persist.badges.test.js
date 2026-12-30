@@ -62,7 +62,7 @@ test('DX_LMS_M_Form_Persist saves trusted events and edge cases', async () => {
   win.setTimeout = globalThis.setTimeout;
   win.clearTimeout = globalThis.clearTimeout;
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Form_Persist.js');
+  require('../../public/assets/js/utils/DX_LMS_M_Form_Persist.js');
   jest.advanceTimersByTime(300);
 
   assert.equal(win.document.getElementById('fBody').value, 'Pertanyaan draft');
@@ -153,8 +153,8 @@ test('DX_LMS_M_Notifications_Badge & DX_LMS_M_Notifications_Client', async () =>
   globalThis.EventSource = win.EventSource;
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
-  require('../../public/assets/js/DX_LMS_M_Notifications_Client.js');
+  require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
+  require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Client.js');
 
   await new Promise((r) => setTimeout(r, 40));
 

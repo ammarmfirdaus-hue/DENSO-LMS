@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
-import { useLang } from '../utils/i18n';
+import { useLang } from '../context/i18n';
 
 const DEFAULT_PAGE_SIZES = [25, 50, 100, 200];
 
@@ -18,9 +18,12 @@ export function usePagination(items, initialPageSize = 25) {
     setPage(1);
   }
 
-  useEffect(() => () => {
-    if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+    },
+    []
+  );
 
   const total = items.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -51,7 +54,7 @@ export function usePagination(items, initialPageSize = 25) {
     total,
     pageCount,
     listLoading,
-    pagedItems: items.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+    pagedItems: items.slice((currentPage - 1) * pageSize, currentPage * pageSize),
   };
 }
 
@@ -78,7 +81,7 @@ export default function Pagination({
   onPageChange,
   onPageSizeChange,
   pageSizes = DEFAULT_PAGE_SIZES,
-  position = 'bottom'
+  position = 'bottom',
 }) {
   const { locale } = useLang();
   const jumpInputId = useId();
@@ -117,8 +120,11 @@ export default function Pagination({
       {/* Left side: entry summary and page-size selector */}
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-xs text-muted sm:justify-start sm:text-left">
         <span aria-live="polite" className="select-none">
-          Menampilkan <strong className="font-semibold text-on-surface">{start}–{end}</strong> dari{' '}
-          <strong className="font-semibold text-on-surface">{total}</strong> data
+          Menampilkan{' '}
+          <strong className="font-semibold text-on-surface">
+            {start}–{end}
+          </strong>{' '}
+          dari <strong className="font-semibold text-on-surface">{total}</strong> data
         </span>
 
         <label className="flex items-center gap-1.5 select-none">
@@ -126,10 +132,10 @@ export default function Pagination({
           <select
             aria-label="Pilih jumlah data per halaman"
             value={pageSize}
-            onChange={event => onPageSizeChange?.(Number(event.target.value))}
+            onChange={(event) => onPageSizeChange?.(Number(event.target.value))}
             className="h-7 cursor-pointer rounded-lg border border-outline bg-white px-2 text-xs font-semibold text-on-surface outline-none transition focus:border-primary dark:bg-[#242424] dark:border-[#3f3f3f] dark:text-[#dedede]"
           >
-            {pageSizes.map(size => (
+            {pageSizes.map((size) => (
               <option key={size} value={size}>
                 {size} / {locale === 'en' ? 'page' : 'hal'}
               </option>
@@ -143,9 +149,7 @@ export default function Pagination({
         {/* Compact direct page-number jump form */}
         {pageCount > 1 && (
           <form onSubmit={handleJumpSubmit} className="flex items-center gap-1.5 text-xs text-muted">
-            <span className="whitespace-nowrap font-medium text-on-surface-variant select-none">
-              Ke hal:
-            </span>
+            <span className="whitespace-nowrap font-medium text-on-surface-variant select-none">Ke hal:</span>
             <div className="flex items-center rounded-lg border border-outline bg-white p-0.5 transition focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 dark:border-[#3f3f3f] dark:bg-[#242424]">
               <input
                 id={jumpInputId}

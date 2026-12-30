@@ -46,7 +46,7 @@ test('DX_LMS_M_Lazy_Images observes data-src imgs and edge cases', () => {
     </div>
   `;
 
-  runScript('public/assets/js/DX_LMS_M_Lazy_Images.js');
+  runScript('public/assets/js/utils/DX_LMS_M_Lazy_Images.js');
 
   const cached = document.getElementById('imgCached');
   Object.defineProperty(cached, 'complete', { configurable: true, value: true });

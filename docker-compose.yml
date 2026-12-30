@@ -4,10 +4,12 @@ services:
     container_name: denso-lms-sqlserver
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-DimasErlan123}"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD must be set in .env}"
       MSSQL_PID: "Express"
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"
+    mem_limit: 2560m
+    cpus: 2.0
     volumes:
       - sqlserver_data:/var/opt/mssql
     healthcheck:
@@ -27,7 +29,7 @@ services:
     environment:
       SQLSERVER_HOST: "sqlserver"
       SQLSERVER_PORT: "1433"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-DimasErlan123}"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD must be set in .env}"
     volumes:
       - ./Backend-LMS-Admin-Teacher/database/init-sqlserver.sql:/init/init-sqlserver.sql:ro
       - ./Backend-LMS-Admin-Teacher/database/init-sqlserver.sh:/init/init-sqlserver.sh:ro
@@ -40,8 +42,10 @@ services:
     container_name: denso-lms-mysql
     command: ["--max-connections=1200", "--innodb-buffer-pool-size=512M"]
     environment:
-      MARIADB_ROOT_PASSWORD: "${STUDENT_DB_PASSWORD:-root123}"
+      MARIADB_ROOT_PASSWORD: "${STUDENT_DB_PASSWORD:?STUDENT_DB_PASSWORD must be set in .env}"
       MARIADB_DATABASE: "${STUDENT_DB_NAME:-dls_student}"
+    mem_limit: 1024m
+    cpus: 1.5
     ports:
       - "127.0.0.1:3308:3306"
     volumes:
@@ -61,7 +65,9 @@ services:
       dockerfile: Dockerfile
     container_name: denso-lms-backend
     ports:
-      - "3001:3001"
+      - "${BIND_HOST:-127.0.0.1}:3001:3001"
+    mem_limit: 1024m
+    cpus: 1.5
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -96,6 +102,8 @@ services:
     image: redis:7-alpine
     container_name: denso-lms-redis
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 384m
+    cpus: 0.5
     volumes:
       - redis_data:/data
     healthcheck:
@@ -113,8 +121,10 @@ services:
       - "127.0.0.1:9002:9000"
       - "127.0.0.1:9003:9001"
     environment:
-      MINIO_ROOT_USER: "${S3_ACCESS_KEY:-denso_minio_admin}"
-      MINIO_ROOT_PASSWORD: "${S3_SECRET_KEY:-denso_minio_secret_2026}"
+      MINIO_ROOT_USER: "${S3_ACCESS_KEY:?S3_ACCESS_KEY must be set in .env}"
+      MINIO_ROOT_PASSWORD: "${S3_SECRET_KEY:?S3_SECRET_KEY must be set in .env}"
+    mem_limit: 768m
+    cpus: 1.0
     volumes:
       - minio_data:/data
     restart: unless-stopped
@@ -134,7 +144,9 @@ services:
       dockerfile: Dockerfile
     container_name: denso-lms-frontend
     ports:
-      - "5173:5173"
+      - "${BIND_HOST:-127.0.0.1}:5173:5173"
+    mem_limit: 256m
+    cpus: 0.5
     depends_on:
       backend:
         condition: service_healthy
@@ -154,7 +166,9 @@ services:
       dockerfile: Dockerfile
     container_name: denso-lms-student
     ports:
-      - "8082:8082"
+      - "${BIND_HOST:-127.0.0.1}:8082:8082"
+    mem_limit: 512m
+    cpus: 1.0
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -200,17 +214,28 @@ services:
       mysql:
         condition: service_healthy
     environment:
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-DimasErlan123}"
-      STUDENT_DB_PASSWORD: "${STUDENT_DB_PASSWORD:-root123}"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD must be set in .env}"
+      STUDENT_DB_PASSWORD: "${STUDENT_DB_PASSWORD:?STUDENT_DB_PASSWORD must be set in .env}"
       BACKUP_RETENTION_DAYS: "${BACKUP_RETENTION_DAYS:-30}"
       BACKUP_ENCRYPTION_KEY: "${BACKUP_ENCRYPTION_KEY:-}"
       S3_ENDPOINT: "${S3_ENDPOINT:-http://minio:9000}"
       S3_BUCKET: "${S3_BUCKET:-denso-lms}"
       S3_ACCESS_KEY: "${S3_ACCESS_KEY:-}"
       S3_SECRET_KEY: "${S3_SECRET_KEY:-}"
+    mem_limit: 512m
+    cpus: 0.5
     volumes:
-      - .:/workspace
-      - /var/run/docker.sock:/var/run/docker.sock
+      - ./deploy:/workspace/deploy
+      - ./Backend-LMS-Admin-Teacher/.env:/workspace/Backend-LMS-Admin-Teacher/.env:ro
+      - ./Backend-LMS-Admin-Teacher/scripts:/workspace/Backend-LMS-Admin-Teacher/scripts:ro
+      - ./Backend-LMS-Admin-Teacher/src/services/security:/workspace/Backend-LMS-Admin-Teacher/src/services/security:ro
+      - ./Backend-LMS-Admin-Teacher/src/services/media:/workspace/Backend-LMS-Admin-Teacher/src/services/media:ro
+      - ./Backend-LMS-Admin-Teacher/src/config:/workspace/Backend-LMS-Admin-Teacher/src/config:ro
+      - ./Backend-LMS-Admin-Teacher/node_modules:/workspace/Backend-LMS-Admin-Teacher/node_modules:ro
+      - ./Backend-LMS-Admin-Teacher/package.json:/workspace/Backend-LMS-Admin-Teacher/package.json:ro
+      - ./NATIVE-LMS-Student/.env:/workspace/NATIVE-LMS-Student/.env:ro
+      - ./.env:/workspace/.env:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     working_dir: /workspace
     entrypoint: ["/bin/sh", "-c"]
     command:

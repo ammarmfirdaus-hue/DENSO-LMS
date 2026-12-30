@@ -15,14 +15,38 @@ const adminUser = {
   email: 'hendra@denso-lms.co.id',
   role: 'admin',
   permissions: [
-    'dashboard.view', 'activity.view', 'courses.view', 'courses.create', 'courses.manage_cover',
-    'courses.assign_trainer', 'courses.manage_sessions', 'materials.view', 'materials.submit',
-    'materials.send_to_reviewer', 'materials.review', 'materials.publish', 'materials.delete',
-    'quizzes.view', 'quizzes.manage', 'grades.view', 'grades.edit', 'users.view', 'users.manage',
-    'enrollments.view', 'enrollments.recommend', 'enrollments.decide', 'reviewers.view',
-    'reviewers.manage', 'forum.view', 'forum.participate', 'forum.moderate', 'notifications.view',
-    'notifications.send', 'settings.api', 'roles.manage'
-  ]
+    'dashboard.view',
+    'activity.view',
+    'courses.view',
+    'courses.create',
+    'courses.manage_cover',
+    'courses.assign_trainer',
+    'courses.manage_sessions',
+    'materials.view',
+    'materials.submit',
+    'materials.send_to_reviewer',
+    'materials.review',
+    'materials.publish',
+    'materials.delete',
+    'quizzes.view',
+    'quizzes.manage',
+    'grades.view',
+    'grades.edit',
+    'users.view',
+    'users.manage',
+    'enrollments.view',
+    'enrollments.recommend',
+    'enrollments.decide',
+    'reviewers.view',
+    'reviewers.manage',
+    'forum.view',
+    'forum.participate',
+    'forum.moderate',
+    'notifications.view',
+    'notifications.send',
+    'settings.api',
+    'roles.manage',
+  ],
 };
 
 let failMethods = new Set();
@@ -37,57 +61,161 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     return {
       departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
       positions: [{ position_id: 1, department_id: 1, name: 'Operator', is_active: true }],
-      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
+      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }],
     };
   }
   if (url.startsWith('/users')) {
     return {
       users: [
-        { employee_npk: '400001', fullname: 'Dina Rahmawati', email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter', avatar_path: '/uploads/d.webp' },
-        { employee_npk: '400002', fullname: 'Budi Nonaktif', email: 'budi@denso-lms.co.id', role: 'student', status: 'inactive', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter' },
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 2 },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0 }
-      ]
+        {
+          employee_npk: '400001',
+          fullname: 'Dina Rahmawati',
+          email: 'dina@denso-lms.co.id',
+          role: 'student',
+          status: 'active',
+          department: 'Produksi',
+          position: 'Operator',
+          plant: 'Plant 1 Sunter',
+          avatar_path: '/uploads/d.webp',
+        },
+        {
+          employee_npk: '400002',
+          fullname: 'Budi Nonaktif',
+          email: 'budi@denso-lms.co.id',
+          role: 'student',
+          status: 'inactive',
+          department: 'Produksi',
+          position: 'Operator',
+          plant: 'Plant 1 Sunter',
+        },
+        {
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          email: 'rini@denso-lms.co.id',
+          role: 'reviewer',
+          status: 'active',
+          active_reviews: 2,
+        },
+        {
+          employee_npk: '200002',
+          fullname: 'Andi Reviewer',
+          email: 'andi@denso-lms.co.id',
+          role: 'reviewer',
+          status: 'active',
+          active_reviews: 0,
+        },
+      ],
     };
   }
   if (url.startsWith('/reviewers')) {
     return {
       reviewers: [
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', status: 'active', department: 'HRD', position: 'Reviewer', active_reviews: 1 },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', status: 'active', department: 'QA', position: 'Lead', active_reviews: 0 },
-        { employee_npk: '200003', fullname: 'Cici Off', email: 'cici@denso-lms.co.id', status: 'inactive', department: 'QA', position: 'Lead', active_reviews: 0 }
-      ]
+        {
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          email: 'rini@denso-lms.co.id',
+          status: 'active',
+          department: 'HRD',
+          position: 'Reviewer',
+          active_reviews: 1,
+        },
+        {
+          employee_npk: '200002',
+          fullname: 'Andi Reviewer',
+          email: 'andi@denso-lms.co.id',
+          status: 'active',
+          department: 'QA',
+          position: 'Lead',
+          active_reviews: 0,
+        },
+        {
+          employee_npk: '200003',
+          fullname: 'Cici Off',
+          email: 'cici@denso-lms.co.id',
+          status: 'inactive',
+          department: 'QA',
+          position: 'Lead',
+          active_reviews: 0,
+        },
+      ],
     };
   }
   if (url.startsWith('/roles')) {
     return {
       roles: [
-        { role_key: 'admin', display_name: 'Administrator', can_access_staff_portal: true, permissions: ['roles.manage', 'courses.view'] },
-        { role_key: 'teacher', display_name: 'Teacher', can_access_staff_portal: true, permissions: ['courses.view'] }
+        {
+          role_key: 'admin',
+          display_name: 'Administrator',
+          can_access_staff_portal: true,
+          permissions: ['roles.manage', 'courses.view'],
+        },
+        { role_key: 'teacher', display_name: 'Teacher', can_access_staff_portal: true, permissions: ['courses.view'] },
       ],
       catalog: [
-        { key: 'roles.manage', category: 'roles', categoryLabel: 'Roles', label: 'Kelola Matriks', description: 'RBAC', riskLevel: 'high' },
-        { key: 'courses.view', category: 'courses', categoryLabel: 'Course', label: 'Lihat Course', description: 'View', riskLevel: 'low' },
-        { key: 'grades.view', category: 'grades', categoryLabel: 'Grades', label: 'Lihat Nilai', description: 'View grades', riskLevel: 'low' }
+        {
+          key: 'roles.manage',
+          category: 'roles',
+          categoryLabel: 'Roles',
+          label: 'Kelola Matriks',
+          description: 'RBAC',
+          riskLevel: 'high',
+        },
+        {
+          key: 'courses.view',
+          category: 'courses',
+          categoryLabel: 'Course',
+          label: 'Lihat Course',
+          description: 'View',
+          riskLevel: 'low',
+        },
+        {
+          key: 'grades.view',
+          category: 'grades',
+          categoryLabel: 'Grades',
+          label: 'Lihat Nilai',
+          description: 'View grades',
+          riskLevel: 'low',
+        },
       ],
-      presets: []
+      presets: [],
     };
   }
   if (url.startsWith('/grades/400001/DX-01/quiz-answers')) {
     return {
-      attempts: [{
-        attempt_id: 55,
-        quiz_title: 'Post Test Safety',
-        score: 50,
-        passing_score: 75,
-        status: 'submitted',
-        submitted_at: '2026-12-22T10:00:00Z',
-        is_released: false,
-        questions: [
-          { question_id: 101, question_index: 0, question_type: 'pg', text: 'Q1', options: ['A', 'B'], selected_option: 0, correct_option: 0, points: 50, is_correct: true },
-          { question_id: 102, question_index: 1, question_type: 'essay', text: 'Q2', answer_text: 'Isi', image_path: '/uploads/ans.png', points: 50, is_correct: null }
-        ]
-      }]
+      attempts: [
+        {
+          attempt_id: 55,
+          quiz_title: 'Post Test Safety',
+          score: 50,
+          passing_score: 75,
+          status: 'submitted',
+          submitted_at: '2026-12-22T10:00:00Z',
+          is_released: false,
+          questions: [
+            {
+              question_id: 101,
+              question_index: 0,
+              question_type: 'pg',
+              text: 'Q1',
+              options: ['A', 'B'],
+              selected_option: 0,
+              correct_option: 0,
+              points: 50,
+              is_correct: true,
+            },
+            {
+              question_id: 102,
+              question_index: 1,
+              question_type: 'essay',
+              text: 'Q2',
+              answer_text: 'Isi',
+              image_path: '/uploads/ans.png',
+              points: 50,
+              is_correct: null,
+            },
+          ],
+        },
+      ],
     };
   }
   if (url.startsWith('/grades')) {
@@ -103,24 +231,42 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
       score: 92,
       ready_for_release: true,
       pending_release_attempts: 1,
-      total_attempts: 1
+      total_attempts: 1,
     };
     return { rows: [item], grades: [item] };
   }
   if (url.startsWith('/dashboard/courses/1') || url.startsWith('/courses/1')) {
     return {
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: COURSE_TITLE, category: 'Wajib', review_status: 'draft' },
+      course: {
+        course_id: 1,
+        public_id: 'pub-1',
+        course_code: 'DX-01',
+        title: COURSE_TITLE,
+        category: 'Wajib',
+        review_status: 'draft',
+      },
       sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', status: 'active', materials: [] }],
       submissions: [],
       reviewers: [{ employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso.co.id' }],
-      trainers: [{ employee_npk: '300001', fullname: 'Raka' }]
+      trainers: [{ employee_npk: '300001', fullname: 'Raka' }],
     };
   }
   if (url.startsWith('/courses/1/participants')) {
     return { participants: [{ student_npk: '400001', fullname: 'Dina' }] };
   }
   if (url.startsWith('/dashboard/activity')) {
-    return { activities: [{ activity_id: 'a1', activity_type: 'login', description: 'Admin login', actor_name: 'Hendra', actor_role: 'admin', created_at: '2026-12-22T10:00:00Z' }] };
+    return {
+      activities: [
+        {
+          activity_id: 'a1',
+          activity_type: 'login',
+          description: 'Admin login',
+          actor_name: 'Hendra',
+          actor_role: 'admin',
+          created_at: '2026-12-22T10:00:00Z',
+        },
+      ],
+    };
   }
   if (url.startsWith('/settings/backup')) {
     return { tables: [{ key: 'users', label: 'Pengguna', count: 10 }], jobs: [], history: [] };
@@ -129,7 +275,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     return {
       conversations: [{ student_npk: '400001', student_name: 'Dina', unread_count: 1, last_message: 'Halo' }],
       messages: [{ message_id: 1, sender_role: 'student', message: 'Halo admin', created_at: '2026-12-22T10:00:00Z' }],
-      online: true
+      online: true,
     };
   }
   if (url.startsWith('/courses/next-code')) {
@@ -137,15 +283,34 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   }
   if (url.startsWith('/courses') || url.startsWith('/dashboard/courses')) {
     return {
-      courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: COURSE_TITLE, category: 'Wajib', review_status: 'published', session_count: 1, material_count: 1 }],
+      courses: [
+        {
+          course_id: 1,
+          public_id: 'pub-1',
+          course_code: 'DX-01',
+          title: COURSE_TITLE,
+          category: 'Wajib',
+          review_status: 'published',
+          session_count: 1,
+          material_count: 1,
+        },
+      ],
       course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: COURSE_TITLE },
-      total: 1
+      total: 1,
     };
   }
   if (url.startsWith('/auth/student-handoff')) {
     return { redirectUrl: 'http://127.0.0.1:8082/' };
   }
-  return { ok: true, message: 'OK', total: 1, emailSent: false, releasedAttempts: 1, releasedCourses: 1, releasedStudents: 1 };
+  return {
+    ok: true,
+    message: 'OK',
+    total: 1,
+    emailSent: false,
+    releasedAttempts: 1,
+    releasedCourses: 1,
+    releasedStudents: 1,
+  };
 });
 
 jest.mock('../../src/api/client', () => {
@@ -157,34 +322,47 @@ jest.mock('../../src/api/client', () => {
     storeApiBaseUrl: jest.fn(),
     api: (...args) => mock_apiMock(...args),
     fetchApi: jest.fn(async (url) => {
-      if (!mock_customFetchOk) return { ok: false, status: 500, json: async () => ({ error: { message: 'Restore fail' } }) };
+      if (!mock_customFetchOk)
+        return { ok: false, status: 500, json: async () => ({ error: { message: 'Restore fail' } }) };
       if (String(url).includes('/settings/backup/restore/')) {
-        return { ok: true, status: 200, json: async () => ({ job: { job_id: 88, status: 'completed', total_items: 1, processed_items: 1 } }) };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ job: { job_id: 88, status: 'completed', total_items: 1, processed_items: 1 } }),
+        };
       }
       if (String(url).includes('/settings/backup/restore')) {
-        return { ok: mock_fetchBehavior === 'restore_ok', status: mock_fetchBehavior === 'restore_ok' ? 200 : 400, json: async () => ({ jobId: 88, total: 1, error: { message: 'Restore err' } }) };
+        return {
+          ok: mock_fetchBehavior === 'restore_ok',
+          status: mock_fetchBehavior === 'restore_ok' ? 200 : 400,
+          json: async () => ({ jobId: 88, total: 1, error: { message: 'Restore err' } }),
+        };
       }
       return { ok: true, status: 200, blob: async () => new Blob(['{"ok":true}']), json: async () => ({ ok: true }) };
-    })
+    }),
   };
 });
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
     info: jest.fn(),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Alasan valid')
-  }
+    prompt: jest.fn(async () => 'Alasan valid'),
+  },
 }));
 
-jest.mock('../../src/components/TinyEditor', () => ({ __esModule: true, default: ({ value, onChange }) => (
+jest.mock('../../src/components/TinyEditor', () => ({
+  __esModule: true,
+  default: ({ value, onChange }) => (
     <textarea aria-label="Editor" value={value || ''} onChange={(e) => onChange?.(e.target.value)} />
-  )
+  ),
 }));
 
-const StudentQuizAnswersModal = require('../../src/features/grades/StudentQuizAnswersModal.jsx').default;
+const StudentQuizAnswersModal = require('../../src/features/grades/components/StudentQuizAnswersModal.jsx').default;
 const SubmitMaterialForm = require('../../src/features/materials/SubmitMaterialForm.jsx').default;
 const BackupRestorePage = require('../../src/features/settings/DX_LMS_M_Backup_Restore.jsx').default;
 const BackupPage = require('../../src/features/settings/DX_LMS_M_Backup.jsx').default;
@@ -224,11 +402,20 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
     HTMLElement.prototype.scrollTo = jest.fn();
     Element.prototype.scrollIntoView = jest.fn();
     globalThis.EventSource = class {
-      constructor(u) { this.url = u; this.listeners = {}; esInstances.push(this); }
-      addEventListener(n, cb) { this.listeners[n] = this.listeners[n] || []; this.listeners[n].push(cb); }
+      constructor(u) {
+        this.url = u;
+        this.listeners = {};
+        esInstances.push(this);
+      }
+      addEventListener(n, cb) {
+        this.listeners[n] = this.listeners[n] || [];
+        this.listeners[n].push(cb);
+      }
       removeEventListener() {}
       close() {}
-      emit(n, p) { for (const cb of this.listeners[n] || []) cb({ data: JSON.stringify(p) }); }
+      emit(n, p) {
+        for (const cb of this.listeners[n] || []) cb({ data: JSON.stringify(p) });
+      }
     };
   });
 
@@ -281,13 +468,17 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
         fireEvent.change(urlInp, { target: { value: ['http', '://[bad'].join('') } });
         fireEvent.submit(mForm); // L144 invalid URL
       }
-      const fileSourceRadio = Array.from(document.querySelectorAll('input[type="radio"]')).find((r) => r.value === 'file');
+      const fileSourceRadio = Array.from(document.querySelectorAll('input[type="radio"]')).find(
+        (r) => r.value === 'file'
+      );
       if (fileSourceRadio) {
         fireEvent.click(fileSourceRadio);
         fireEvent.submit(mForm); // L153 missing video file
       }
     }
-    const pdfRadio = document.querySelector('input[type="radio"][name="type"][value="pdf"], input[type="radio"][name="type"][value="document"]');
+    const pdfRadio = document.querySelector(
+      'input[type="radio"][name="type"][value="pdf"], input[type="radio"][name="type"][value="document"]'
+    );
     if (pdfRadio) {
       fireEvent.click(pdfRadio);
       fireEvent.submit(mForm); // L178 missing file
@@ -297,7 +488,11 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
 
   // Verifies backup, BackupRestore, and edge cases.
   it('Backup, BackupRestore, and edge cases', async () => {
-    render(<MemoryRouter><BackupPage /></MemoryRouter>);
+    render(
+      <MemoryRouter>
+        <BackupPage />
+      </MemoryRouter>
+    );
     await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(0));
     const dlBtn = screen.getAllByRole('button').find((b) => /Unduh Backup JSON/i.test(b.textContent || ''));
     if (dlBtn) {
@@ -308,15 +503,26 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
     }
 
     cleanup();
-    render(<MemoryRouter><BackupRestorePage /></MemoryRouter>);
+    render(
+      <MemoryRouter>
+        <BackupRestorePage />
+      </MemoryRouter>
+    );
     const rInp = document.querySelector('input[type="file"]');
     if (rInp) {
-      const jsonText = JSON.stringify({ format: 'dls-lms-json-backup', exportedAt: '2026-12-22', exportedBy: 'Admin', datasets: { users: { rows: [{ npk: '1' }] } } });
+      const jsonText = JSON.stringify({
+        format: 'dls-lms-json-backup',
+        exportedAt: '2026-12-22',
+        exportedBy: 'Admin',
+        datasets: { users: { rows: [{ npk: '1' }] } },
+      });
       const bFile = new File([jsonText], 'backup.json', { type: 'application/json' });
       bFile.text = async () => jsonText;
       fireEvent.change(rInp, { target: { files: [bFile] } });
       await waitFor(() => expect(screen.getAllByText(/Mulai Pulihkan Data/i).length).toBeGreaterThan(0));
-      const restoreBtn = screen.getAllByRole('button').find((b) => /^Mulai Pulihkan Data/i.test((b.textContent || '').trim()));
+      const restoreBtn = screen
+        .getAllByRole('button')
+        .find((b) => /^Mulai Pulihkan Data/i.test((b.textContent || '').trim()));
       if (restoreBtn) {
         fireEvent.click(restoreBtn); // L152 + poll L76
         mock_fetchBehavior = 'restore_fail';
@@ -362,9 +568,18 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
       </MemoryRouter>
     );
     await waitFor(() => expect(esInstances.length).toBeGreaterThan(0));
-    esInstances[0].emit('notification', { type: 'notification_created', notification: { title: 'Live', message: 'Ada notif' } });
+    esInstances[0].emit('notification', {
+      type: 'notification_created',
+      notification: { title: 'Live', message: 'Ada notif' },
+    });
     failMethods = new Set(['POST']);
-    const switchBtn = screen.queryAllByRole('button').find((b) => /Buka Portal Student|Mode Belajar|Student View/i.test((b.title || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')));
+    const switchBtn = screen
+      .queryAllByRole('button')
+      .find((b) =>
+        /Buka Portal Student|Mode Belajar|Student View/i.test(
+          (b.title || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')
+        )
+      );
     if (switchBtn) fireEvent.click(switchBtn);
     failMethods.clear();
   });
@@ -381,7 +596,9 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
 
     // Select checkboxes for bulk delete
     for (const cb of document.querySelectorAll('table input[type="checkbox"]')) fireEvent.click(cb);
-    const bulkDelUser = screen.queryAllByRole('button').find((b) => /Hapus Terpilih|Hapus \(/i.test(b.textContent || ''));
+    const bulkDelUser = screen
+      .queryAllByRole('button')
+      .find((b) => /Hapus Terpilih|Hapus \(/i.test(b.textContent || ''));
     if (bulkDelUser) {
       fireEvent.click(bulkDelUser); // L855
       failMethods = new Set(['POST']);
@@ -413,7 +630,9 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
     wrapOutlet(<ReviewersPage />);
     expect(await screen.findByText('Andi Reviewer')).toBeTruthy();
     for (const cb of document.querySelectorAll('table input[type="checkbox"]')) fireEvent.click(cb);
-    const bulkDelRev = screen.queryAllByRole('button').find((b) => /Hapus Terpilih|Hapus \(/i.test(b.textContent || ''));
+    const bulkDelRev = screen
+      .queryAllByRole('button')
+      .find((b) => /Hapus Terpilih|Hapus \(/i.test(b.textContent || ''));
     if (bulkDelRev) {
       fireEvent.click(bulkDelRev); // L370
       failMethods = new Set(['POST']);

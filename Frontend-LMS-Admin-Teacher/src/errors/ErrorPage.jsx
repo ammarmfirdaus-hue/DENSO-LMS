@@ -5,40 +5,40 @@ import { ArrowLeft, Home } from 'lucide-react';
 const ERROR_CATALOG = {
   400: {
     title: 'Permintaan Tidak Valid',
-    message: 'Format permintaan tidak valid atau tidak dapat dibaca. Periksa kembali input Anda.'
+    message: 'Format permintaan tidak valid atau tidak dapat dibaca. Periksa kembali input Anda.',
   },
   401: {
     title: 'Tidak Terautentikasi',
-    message: 'Sesi Anda belum aktif atau telah berakhir. Silakan masuk kembali untuk melanjutkan.'
+    message: 'Sesi Anda belum aktif atau telah berakhir. Silakan masuk kembali untuk melanjutkan.',
   },
   403: {
     title: 'Akses Ditolak',
-    message: 'Anda tidak memiliki izin untuk mengakses halaman atau melakukan tindakan ini.'
+    message: 'Anda tidak memiliki izin untuk mengakses halaman atau melakukan tindakan ini.',
   },
   404: {
     title: 'Halaman Tidak Ditemukan',
-    message: 'Halaman yang Anda cari tidak tersedia, telah dipindahkan, atau alamat URL tidak valid.'
+    message: 'Halaman yang Anda cari tidak tersedia, telah dipindahkan, atau alamat URL tidak valid.',
   },
   413: {
     title: 'Request Terlalu Besar',
-    message: 'Ukuran data yang dikirim melebihi batas server. Kurangi ukuran lalu coba lagi.'
+    message: 'Ukuran data yang dikirim melebihi batas server. Kurangi ukuran lalu coba lagi.',
   },
   419: {
     title: 'Sesi Halaman Kedaluwarsa',
-    message: 'Token keamanan halaman telah kedaluwarsa. Muat ulang halaman lalu coba kembali.'
+    message: 'Token keamanan halaman telah kedaluwarsa. Muat ulang halaman lalu coba kembali.',
   },
   429: {
     title: 'Terlalu Banyak Permintaan',
-    message: 'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Silakan tunggu beberapa saat.'
+    message: 'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Silakan tunggu beberapa saat.',
   },
   500: {
     title: 'Kesalahan Aplikasi',
-    message: 'Terjadi gangguan tak terduga saat memuat halaman ini. Muat ulang halaman atau kembali ke Dashboard.'
+    message: 'Terjadi gangguan tak terduga saat memuat halaman ini. Muat ulang halaman atau kembali ke Dashboard.',
   },
   503: {
     title: 'Layanan Sedang Tidak Tersedia',
-    message: 'Server sedang dalam pemeliharaan atau tidak dapat dihubungi saat ini.'
-  }
+    message: 'Server sedang dalam pemeliharaan atau tidak dapat dihubungi saat ini.',
+  },
 };
 
 // Branded HTTP status error screen with history-back fallback to homeHref.
@@ -68,13 +68,9 @@ export function ErrorPage({ status = 404, title, message, homeHref = '/', homeLa
           <span className="font-mono text-sm font-bold tracking-widest">ERROR {code}</span>
         </div>
 
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-          {displayTitle}
-        </h1>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">{displayTitle}</h1>
 
-        <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-[#8f8f8f]">
-          {displayMessage}
-        </p>
+        <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-[#8f8f8f]">{displayMessage}</p>
 
         <div className="mt-8 flex flex-col-reverse sm:flex-row items-center justify-center gap-3">
           <button
@@ -135,6 +131,58 @@ export class ErrorBoundary extends React.Component {
 
 ErrorBoundary.propTypes = {
   children: PropTypes.node,
+};
+
+// Feature- or widget-scoped error boundary that isolates crashes without tearing down the app shell.
+export class SectionErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+    this.handleRetry = this.handleRetry.bind(this);
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  handleRetry() {
+    this.setState({ hasError: false });
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 rounded-xl border border-red-200 bg-red-50/70 p-6 text-center dark:border-red-900/50 dark:bg-red-950/20"
+        >
+          <p className="text-sm font-semibold text-red-700 dark:text-red-300">
+            {this.props.title || 'Bagian ini gagal dimuat.'}
+          </p>
+          <button
+            type="button"
+            onClick={this.handleRetry}
+            className="cursor-pointer rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-800 dark:bg-neutral-900 dark:text-red-300 dark:hover:bg-neutral-800"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+SectionErrorBoundary.propTypes = {
+  children: PropTypes.node,
+  title: PropTypes.string,
+  resetKey: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
 };
 
 export default ErrorPage;

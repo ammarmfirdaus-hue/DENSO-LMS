@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import useAutoClear from '../../hooks/useAutoClear';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Lock,
-  RotateCcw,
-  Save
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Lock, RotateCcw, Save } from 'lucide-react';
 import { api } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
@@ -25,23 +19,22 @@ const RISK_META = {
   low: {
     label: 'Rendah',
     className:
-      'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300'
+      'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300',
   },
   medium: {
     label: 'Menengah',
     className:
-      'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-300'
+      'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-300',
   },
   high: {
     label: 'Tinggi',
     className:
-      'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300'
+      'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300',
   },
   critical: {
     label: 'Kritis',
-    className:
-      'border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-950/50 dark:text-red-300'
-  }
+    className: 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-950/50 dark:text-red-300',
+  },
 };
 
 function hasPermissionChanges(savedRole, draftPermissions) {
@@ -69,8 +62,8 @@ async function saveModifiedRolesSequentially(roles, drafts, index = 0) {
       description: role.description,
       canAccessStaffPortal: Boolean(role.can_access_staff_portal),
       permissions: drafts[role.role_key] || [],
-      note: 'Pembaruan melalui Matriks Hak Akses'
-    })
+      note: 'Pembaruan melalui Matriks Hak Akses',
+    }),
   });
   await saveModifiedRolesSequentially(roles, drafts, index + 1);
 }
@@ -94,7 +87,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
       setSnapshot({
         catalog: data.catalog || [],
         categories: data.categories || [],
-        roles: data.roles || []
+        roles: data.roles || [],
       });
       const nextDrafts = {};
       for (const role of data.roles || []) {
@@ -119,7 +112,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
         setSnapshot({
           catalog: data.catalog || [],
           categories: data.categories || [],
-          roles: data.roles || []
+          roles: data.roles || [],
         });
         const nextDrafts = {};
         for (const role of data.roles || []) {
@@ -137,14 +130,13 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   const modifiedRoles = useMemo(
-    () =>
-      (snapshot.roles || []).filter((role) =>
-        hasPermissionChanges(role, drafts[role.role_key])
-      ),
+    () => (snapshot.roles || []).filter((role) => hasPermissionChanges(role, drafts[role.role_key])),
     [snapshot.roles, drafts]
   );
 
@@ -153,9 +145,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
     return (snapshot.catalog || []).filter((item) => {
       if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
       if (!q) return true;
-      return `${item.key} ${item.label} ${item.description} ${item.categoryLabel}`
-        .toLowerCase()
-        .includes(q);
+      return `${item.key} ${item.label} ${item.description} ${item.categoryLabel}`.toLowerCase().includes(q);
     });
   }, [snapshot.catalog, categoryFilter, search]);
 
@@ -257,9 +247,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
       )}
 
       {notice && (
-        <output
-          className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-        >
+        <output className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
           <span>{notice}</span>
         </output>
@@ -270,10 +258,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
         subtitle={`Menampilkan ${filteredCatalog.length} dari ${totalCatalogCount} izin sistem.`}
         action={
           modifiedRoles.length > 0 && (
-            <StatusBadge
-              status="warning"
-              label={`${modifiedRoles.length} role belum disimpan`}
-            />
+            <StatusBadge status="warning" label={`${modifiedRoles.length} role belum disimpan`} />
           )
         }
       >
@@ -314,9 +299,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
                   <th className="px-4 py-3 text-center">Modul &amp; Izin</th>
                   {snapshot.roles.map((role) => (
                     <th key={role.role_key} className="w-32 px-3 py-3 text-center">
-                      <span className="block text-[#25292e] dark:text-[#ededed]">
-                        {role.display_name}
-                      </span>
+                      <span className="block text-[#25292e] dark:text-[#ededed]">{role.display_name}</span>
                       <span className="font-mono text-[10px] font-normal text-muted">
                         {(drafts[role.role_key] || []).length}/{totalCatalogCount}
                       </span>
@@ -342,10 +325,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
                   filteredCatalog.map((perm) => {
                     const risk = RISK_META[perm.riskLevel] || RISK_META.low;
                     return (
-                      <tr
-                        key={perm.key}
-                        className="transition hover:bg-surface-low/50 dark:hover:bg-[#242424]/40"
-                      >
+                      <tr key={perm.key} className="transition hover:bg-surface-low/50 dark:hover:bg-[#242424]/40">
                         <td className="px-4 py-3 text-left">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-semibold text-on-surface">{perm.label}</span>
@@ -370,8 +350,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
                         </td>
                         {snapshot.roles.map((role) => {
                           const checked = (drafts[role.role_key] || []).includes(perm.key);
-                          const locked =
-                            role.role_key === 'admin' && Boolean(perm.systemProtectedForAdmin);
+                          const locked = role.role_key === 'admin' && Boolean(perm.systemProtectedForAdmin);
                           return (
                             <td key={`${perm.key}-${role.role_key}`} className="px-3 py-3 text-center">
                               <div className="flex items-center justify-center">
@@ -381,9 +360,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
                                   disabled={locked || saving}
                                   ariaLabel={`${perm.label} untuk ${role.display_name}`}
                                   title={buildPermissionToggleTitle(locked, checked, perm.label, role.display_name)}
-                                  onChange={(nextVal) =>
-                                    togglePermission(role.role_key, perm.key, nextVal)
-                                  }
+                                  onChange={(nextVal) => togglePermission(role.role_key, perm.key, nextVal)}
                                 />
                               </div>
                             </td>

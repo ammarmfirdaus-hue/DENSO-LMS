@@ -261,7 +261,7 @@ test('DX_LMS_M_Notifications_Badge handles SSE popup modal, toast', async () => 
     return { ok: true, json: async () => ({ unreadCount: 5 }) };
   });
 
-  runScript('public/assets/js/DX_LMS_M_Notifications_Badge.js');
+  runScript('public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
   await Promise.resolve();
   await Promise.resolve();
   await Promise.resolve();

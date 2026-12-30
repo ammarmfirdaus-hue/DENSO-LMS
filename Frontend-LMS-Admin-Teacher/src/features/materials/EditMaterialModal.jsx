@@ -12,7 +12,7 @@ import VideoPreviewBox from './VideoPreviewBox';
 const MATERIAL_TYPES = [
   { value: 'text', label: 'Materi Teks' },
   { value: 'video', label: 'Video (URL / Upload)' },
-  { value: 'document', label: 'Dokumen (PDF / Office)' }
+  { value: 'document', label: 'Dokumen (PDF / Office)' },
 ];
 
 const FIELD_CLASS =
@@ -89,11 +89,9 @@ function applyEditSubmissionPayload(formData, { type, isText, showUrlInput, fina
 // Modal for editing rejected or pending-admin submissions and direct published course materials.
 export default function EditMaterialModal({ submission, onClose, onSuccess }) {
   // Normalizes PDF/document types to a single dropdown value and infers initial video source.
-  const initialType = submission?.material_type === 'pdf' ? 'document' : (submission?.material_type || 'text');
+  const initialType = submission?.material_type === 'pdf' ? 'document' : submission?.material_type || 'text';
   const defaultType = ['text', 'video', 'document'].includes(initialType) ? initialType : 'document';
-  const isInitialUrl = Boolean(
-    submission?.content && /^https?:\/\//i.test(submission.content.trim())
-  );
+  const isInitialUrl = Boolean(submission?.content && /^https?:\/\//i.test(submission.content.trim()));
   const defaultVideoSource = resolveInitialEditVideoSource(submission, isInitialUrl);
   const [type, setType] = useState(defaultType);
   const [videoSource, setVideoSource] = useState(defaultVideoSource);
@@ -109,8 +107,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
   const isText = type === 'text';
   const showUrlInput = type === 'link' || (type === 'video' && videoSource === 'youtube');
   const showFileInput =
-    ['pdf', 'document', 'image', 'audio'].includes(type) ||
-    (type === 'video' && videoSource === 'file');
+    ['pdf', 'document', 'image', 'audio'].includes(type) || (type === 'video' && videoSource === 'file');
 
   // Normalizes URL/HTML content and maps uploaded PDF files back to type "pdf" before PUT.
   async function handleSubmit(e) {
@@ -139,12 +136,13 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
 
     // Published course materials edit directly; workflow items update the submission record.
     try {
-      const endpoint = submission.directCourseMaterial && submission.material_id
-        ? `/courses/materials/${submission.material_id}`
-        : `/material-workflow/submissions/${submission.submission_id}`;
+      const endpoint =
+        submission.directCourseMaterial && submission.material_id
+          ? `/courses/materials/${submission.material_id}`
+          : `/material-workflow/submissions/${submission.submission_id}`;
       const result = await api(endpoint, {
         method: 'PUT',
-        body: formData
+        body: formData,
       });
       void showAlert.success('Perubahan Materi Disimpan', result.message || 'Materi berhasil diperbarui.');
       onSuccess(result.message);
@@ -169,7 +167,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
           : 'Perbarui materi sebelum diteruskan ke reviewer.'
       }
       maxWidth="2xl"
-      footer={(
+      footer={
         <div className="flex w-full items-center justify-end gap-2">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Batal
@@ -186,7 +184,7 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
             Simpan &amp; Ajukan Ulang
           </Button>
         </div>
-      )}
+      }
     >
       <div data-no-persist="true">
         {error && (
@@ -211,175 +209,189 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
         )}
 
         <form id="edit-material-form" onSubmit={handleSubmit} data-no-persist="true" className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
-              <div>
-                <label htmlFor="editmaterialmodal-f187" className="block text-xs font-bold text-on-surface-variant">
-                  Judul Materi <span className="text-red-600">*</span>
-                </label>
-                <input id="editmaterialmodal-f187"
-                  name="title"
-                  required
-                  maxLength="200"
-                  defaultValue={submission.title}
-                  placeholder="Contoh: Pengenalan Safety DENSO"
-                  className={FIELD_CLASS}
-                />
-              </div>
-              <div>
-                <label htmlFor="editmaterialmodal-f200" className="block text-xs font-bold text-on-surface-variant">
-                  Waktu Baca (Menit)
-                </label>
-                <input id="editmaterialmodal-f200"
-                  name="minReadMinutes"
-                  type="number"
-                  min="0"
-                  max="180"
-                  defaultValue={submission.min_read_minutes ?? 1}
-                  className={FIELD_CLASS}
-                />
-                <p className="mt-1 text-[11px] text-muted">0 = tanpa timer wajib.</p>
-              </div>
-            </div>
-
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
             <div>
-              <label htmlFor="editmaterialmodal-f216" className="block text-xs font-bold text-on-surface-variant">
-                Tipe Materi <span className="text-red-600">*</span>
+              <label htmlFor="editmaterialmodal-f187" className="block text-xs font-bold text-on-surface-variant">
+                Judul Materi <span className="text-red-600">*</span>
               </label>
-              <select id="editmaterialmodal-f216"
-                name="type"
-                value={type}
-                onChange={(e) => setType(e.target.value)}
+              <input
+                id="editmaterialmodal-f187"
+                name="title"
+                required
+                maxLength="200"
+                defaultValue={submission.title}
+                placeholder="Contoh: Pengenalan Safety DENSO"
                 className={FIELD_CLASS}
-              >
-                {MATERIAL_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
+            <div>
+              <label htmlFor="editmaterialmodal-f200" className="block text-xs font-bold text-on-surface-variant">
+                Waktu Baca (Menit)
+              </label>
+              <input
+                id="editmaterialmodal-f200"
+                name="minReadMinutes"
+                type="number"
+                min="0"
+                max="180"
+                defaultValue={submission.min_read_minutes ?? 1}
+                className={FIELD_CLASS}
+              />
+              <p className="mt-1 text-[11px] text-muted">0 = tanpa timer wajib.</p>
+            </div>
+          </div>
 
-            {type === 'video' && (
-              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 dark:border-primary/30 dark:bg-primary/10">
-                <p className="mb-2 text-xs font-bold text-on-surface-variant">
-                  Pilih Sumber Video <span className="text-red-600">*</span>
+          <div>
+            <label htmlFor="editmaterialmodal-f216" className="block text-xs font-bold text-on-surface-variant">
+              Tipe Materi <span className="text-red-600">*</span>
+            </label>
+            <select
+              id="editmaterialmodal-f216"
+              name="type"
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              className={FIELD_CLASS}
+            >
+              {MATERIAL_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {type === 'video' && (
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 dark:border-primary/30 dark:bg-primary/10">
+              <p className="mb-2 text-xs font-bold text-on-surface-variant">
+                Pilih Sumber Video <span className="text-red-600">*</span>
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  onClick={() => setVideoSource('youtube')}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                    videoSource === 'youtube'
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
+                  }`}
+                >
+                  <PlayCircle className="size-4" />
+                  Link YouTube (HTTPS)
+                </button>
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  onClick={() => setVideoSource('file')}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                    videoSource === 'file'
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
+                  }`}
+                >
+                  <Film className="size-4" />
+                  Unggah File Video (MP4)
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isText && (
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
+                Isi Materi <span className="text-red-600">*</span>{' '}
+                <span className="font-normal text-muted">(Bold, Heading, Tabel, dll.)</span>
+              </label>
+              <input type="hidden" name="content" value={htmlContent} readOnly />
+              <TinyEditor value={htmlContent} onChange={setHtmlContent} />
+              {!htmlContent.trim() && (
+                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">Isi materi wajib diisi.</p>
+              )}
+            </div>
+          )}
+
+          {showUrlInput && (
+            <div>
+              <label className="block text-xs font-bold text-on-surface-variant">
+                {type === 'link' ? (
+                  <>
+                    Tautan HTTPS <span className="text-red-600">*</span>
+                  </>
+                ) : (
+                  <>
+                    Link YouTube HTTPS <span className="text-red-600">*</span>
+                  </>
+                )}
+              </label>
+              <input
+                name="content"
+                type="url"
+                required
+                maxLength="2000"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                placeholder={
+                  type === 'link'
+                    ? 'https://contoh.com/halaman'
+                    : 'https://www.youtube.com/watch?v=... atau https://youtu.be/...'
+                }
+                className={FIELD_CLASS}
+              />
+              {type === 'video' && <VideoPreviewBox url={urlInput} />}
+            </div>
+          )}
+
+          {showFileInput && (
+            <div>
+              <label className="block text-xs font-bold text-on-surface-variant">
+                {type === 'video' ? (
+                  'Unggah File Video (MP4, WebM)'
+                ) : (
+                  <>
+                    Unggah File <span className="text-red-600">*</span>
+                  </>
+                )}
+              </label>
+              {submission.original_file_name && (
+                <p className="mt-1 text-xs text-muted">
+                  <span>File saat ini: </span>
+                  <span className="font-semibold text-primary">{submission.original_file_name}</span>
+                  <span>. Unggah berkas baru jika ingin mengganti.</span>
                 </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    data-dls-action-ignore="true"
-                    onClick={() => setVideoSource('youtube')}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                      videoSource === 'youtube'
-                        ? 'bg-primary text-white shadow-xs'
-                        : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
-                    }`}
-                  >
-                    <PlayCircle className="size-4" />
-                    Link YouTube (HTTPS)
-                  </button>
-                  <button
-                    type="button"
-                    data-dls-action-ignore="true"
-                    onClick={() => setVideoSource('file')}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                      videoSource === 'file'
-                        ? 'bg-primary text-white shadow-xs'
-                        : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
-                    }`}
-                  >
-                    <Film className="size-4" />
-                    Unggah File Video (MP4)
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {isText && (
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-                  Isi Materi <span className="text-red-600">*</span>{' '}
-                  <span className="font-normal text-muted">(Bold, Heading, Tabel, dll.)</span>
-                </label>
-                <input type="hidden" name="content" value={htmlContent} readOnly />
-                <TinyEditor value={htmlContent} onChange={setHtmlContent} />
-                {!htmlContent.trim() && (
-                  <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
-                    Isi materi wajib diisi.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {showUrlInput && (
-              <div>
-                <label className="block text-xs font-bold text-on-surface-variant">
-                  {type === 'link' ? <>Tautan HTTPS <span className="text-red-600">*</span></> : <>Link YouTube HTTPS <span className="text-red-600">*</span></>}
-                </label>
-                <input
-                  name="content"
-                  type="url"
-                  required
-                  maxLength="2000"
-                  value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
-                  placeholder={
-                    type === 'link'
-                      ? 'https://contoh.com/halaman'
-                      : 'https://www.youtube.com/watch?v=... atau https://youtu.be/...'
-                  }
-                  className={FIELD_CLASS}
+              )}
+              <input
+                ref={editFileInputRef}
+                type="file"
+                name="file"
+                required={!submission.file_path && ['pdf', 'document', 'image', 'audio'].includes(type)}
+                accept={
+                  { video: '.mp4,.webm,.mov,.ogv', image: '.png,.jpg,.jpeg,.gif,.webp' }[type] ||
+                  '.pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp,.mp3,.wav,.ogg,.m4a'
+                }
+                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                className="mt-1.5 block w-full rounded-md border border-outline/60 bg-surface-lowest p-2 text-xs text-on-surface dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#dedede]"
+              />
+              <p className="mt-1 text-[11px] text-muted">
+                {type === 'video' && 'Format MP4, WebM, MOV, atau OGV · Maks. 250 MB'}
+                {type === 'image' && 'Format PNG, JPG, GIF, atau WebP · Maks. 1920 px · Maks. 250 MB'}
+                {type !== 'video' &&
+                  type !== 'image' &&
+                  'Format PDF, JPG/PNG/GIF/WebP, Office, atau Audio · Maks. 250 MB'}
+                {selectedFile ? ` · Dipilih: ${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB` : ''}
+              </p>
+              {type === 'video' && (
+                <VideoPreviewBox
+                  file={selectedFile}
+                  existingFileUrl={resolveMaterialFileUrl(submission) || ''}
+                  existingFileName={submission.original_file_name || ''}
+                  onClearFile={() => {
+                    setSelectedFile(null);
+                    if (editFileInputRef.current) editFileInputRef.current.value = '';
+                  }}
                 />
-                {type === 'video' && <VideoPreviewBox url={urlInput} />}
-              </div>
-            )}
-
-            {showFileInput && (
-              <div>
-                <label className="block text-xs font-bold text-on-surface-variant">
-                  {type === 'video' ? 'Unggah File Video (MP4, WebM)' : <>Unggah File <span className="text-red-600">*</span></>}
-                </label>
-                {submission.original_file_name && (
-                  <p className="mt-1 text-xs text-muted">
-                    <span>File saat ini: </span>
-                    <span className="font-semibold text-primary">
-                      {submission.original_file_name}
-                    </span>
-                    <span>. Unggah berkas baru jika ingin mengganti.</span>
-                  </p>
-                )}
-                <input
-                  ref={editFileInputRef}
-                  type="file"
-                  name="file"
-                  required={!submission.file_path && ['pdf', 'document', 'image', 'audio'].includes(type)}
-                  accept={
-                    ({ video: '.mp4,.webm,.mov,.ogv', image: '.png,.jpg,.jpeg,.gif,.webp' })[type]
-                    || '.pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp,.mp3,.wav,.ogg,.m4a'
-                  }
-                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                  className="mt-1.5 block w-full rounded-md border border-outline/60 bg-surface-lowest p-2 text-xs text-on-surface dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#dedede]"
-                />
-                <p className="mt-1 text-[11px] text-muted">
-                  {type === 'video' && 'Format MP4, WebM, MOV, atau OGV · Maks. 250 MB'}
-                  {type === 'image' && 'Format PNG, JPG, GIF, atau WebP · Maks. 1920 px · Maks. 250 MB'}
-                  {type !== 'video' && type !== 'image' && 'Format PDF, JPG/PNG/GIF/WebP, Office, atau Audio · Maks. 250 MB'}
-                  {selectedFile ? ` · Dipilih: ${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB` : ''}
-                </p>
-                {type === 'video' && (
-                  <VideoPreviewBox
-                    file={selectedFile}
-                    existingFileUrl={resolveMaterialFileUrl(submission) || ''}
-                    existingFileName={submission.original_file_name || ''}
-                    onClearFile={() => {
-                      setSelectedFile(null);
-                      if (editFileInputRef.current) editFileInputRef.current.value = '';
-                    }}
-                  />
-                )}
-              </div>
-            )}
-
+              )}
+            </div>
+          )}
         </form>
       </div>
     </Modal>

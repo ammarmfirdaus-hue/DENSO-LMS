@@ -2,7 +2,7 @@ const { z } = require('zod');
 const db = require('../../config/database');
 const studentAuth = require('../../services/student-auth');
 const { createTrustedOriginGuard } = require('../../middleware/trusted-origin');
-const { publishNotificationEvent } = require('../../services/notification-events');
+const { publishNotificationEvent } = require('../../services/events/notification-events');
 const { syncStudentGradeNow } = require('../../services/student-sync');
 
 const trustedWriteOrigin = createTrustedOriginGuard('Permintaan nilai ditolak.');
@@ -13,39 +13,79 @@ function queueStudentGradeSync(npk, courseCode) {
 }
 
 const identitySchema = z.object({
-  npk: z.string().trim().min(1).max(50).regex(/^[A-Za-z0-9._-]+$/),
-  courseCode: z.string().trim().min(1).max(30).regex(/^[A-Za-z0-9._-]+$/)
+  npk: z
+    .string()
+    .trim()
+    .min(1)
+    .max(50)
+    .regex(/^[A-Za-z0-9._-]+$/),
+  courseCode: z
+    .string()
+    .trim()
+    .min(1)
+    .max(30)
+    .regex(/^[A-Za-z0-9._-]+$/),
 });
 
-const gradeSchema = z.object({
-  score: z.coerce.number().min(0).max(100).optional(),
-  feedback: z.string().trim().max(1000).default(''),
-  questionScores: z.record(z.string(), z.coerce.number().min(0).max(100)).optional(),
-  questionResults: z.record(z.string(), z.boolean()).optional(),
-  releaseScore: z.boolean().optional().default(false)
-}).strict();
+const gradeSchema = z
+  .object({
+    score: z.coerce.number().min(0).max(100).optional(),
+    feedback: z.string().trim().max(1000).default(''),
+    questionScores: z.record(z.string(), z.coerce.number().min(0).max(100)).optional(),
+    questionResults: z.record(z.string(), z.boolean()).optional(),
+    releaseScore: z.boolean().optional().default(false),
+  })
+  .strict();
 
-const releaseSchema = z.object({
-  courseScope: z.enum(['single', 'selected_courses', 'all_courses']).optional().default('selected_courses'),
-  courseCode: z.string().trim().max(30).regex(/^[A-Za-z0-9._-]*$/).optional().default(''),
-  courseCodes: z.array(z.string().trim().min(1).max(30).regex(/^[A-Za-z0-9._-]+$/)).max(200).optional().default([]),
-  mode: z.enum(['selected', 'all']).default('all'),
-  studentNpks: z.array(z.string().trim().min(1).max(50)).max(500).optional().default([]),
-  attemptId: z.coerce.number().int().positive().optional(),
-  forceResend: z.boolean().optional().default(false)
-}).strict();
+const releaseSchema = z
+  .object({
+    courseScope: z.enum(['single', 'selected_courses', 'all_courses']).optional().default('selected_courses'),
+    courseCode: z
+      .string()
+      .trim()
+      .max(30)
+      .regex(/^[A-Za-z0-9._-]*$/)
+      .optional()
+      .default(''),
+    courseCodes: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(30)
+          .regex(/^[A-Za-z0-9._-]+$/)
+      )
+      .max(200)
+      .optional()
+      .default([]),
+    mode: z.enum(['selected', 'all']).default('all'),
+    studentNpks: z.array(z.string().trim().min(1).max(50)).max(500).optional().default([]),
+    attemptId: z.coerce.number().int().positive().optional(),
+    forceResend: z.boolean().optional().default(false),
+  })
+  .strict();
 
-const bulkStudentReleaseSchema = z.object({
-  attemptIds: z.array(z.coerce.number().int().positive()).min(1).max(200),
-  feedback: z.string().trim().max(1000).optional().default(''),
-  forceResend: z.boolean().optional().default(false)
-}).strict();
+const bulkStudentReleaseSchema = z
+  .object({
+    attemptIds: z.array(z.coerce.number().int().positive()).min(1).max(200),
+    feedback: z.string().trim().max(1000).optional().default(''),
+    forceResend: z.boolean().optional().default(false),
+  })
+  .strict();
 
-const notificationSchema = z.object({
-  title: z.string().trim().min(3).max(180).regex(/^[^\r\n\0]+$/),
-  message: z.string().trim().min(1).max(2000),
-  sendEmail: z.boolean().default(false)
-}).strict();
+const notificationSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(3)
+      .max(180)
+      .regex(/^[^\r\n\0]+$/),
+    message: z.string().trim().min(1).max(2000),
+    sendEmail: z.boolean().default(false),
+  })
+  .strict();
 
 const ANSWER_FILE_REGEX = /^qa_\d+_\d+_[0-9a-f]{16}\.(pdf|png|jpg|jpeg|gif|webp|doc|docx|xls|xlsx|ppt|pptx)$/i;
 const ANSWER_MIME_MAP = {
@@ -60,7 +100,7 @@ const ANSWER_MIME_MAP = {
   '.xls': 'application/vnd.ms-excel',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.ppt': 'application/vnd.ms-powerpoint',
-  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 
 // Safely parses a JSON object or returns an empty map on invalid/null input.
@@ -75,7 +115,8 @@ function parseJsonMap(raw) {
 
 // Binds student/course identifiers and teacher ownership scope to a SQL Server request.
 function bindIdentity(request, npk, courseCode, user) {
-  return request.input('npk', db.sql.VarChar(50), npk)
+  return request
+    .input('npk', db.sql.VarChar(50), npk)
     .input('courseCode', db.sql.VarChar(30), courseCode)
     .input('isAdmin', db.sql.Bit, user.role !== 'teacher')
     .input('teacher', db.sql.VarChar(50), user.sub);
@@ -89,8 +130,8 @@ function collectUngradedBlockers(rows, manualByQuiz, includeStudentName = false)
     if (!reqManualIds.length) continue;
     const parsedQScores = parseJsonMap(r.question_scores);
     const missingCount = reqManualIds.filter((qId) => {
-      const hasVal = parsedQScores && Object.hasOwn(parsedQScores, qId)
-        && parsedQScores[qId] !== null && parsedQScores[qId] !== '';
+      const hasVal =
+        parsedQScores && Object.hasOwn(parsedQScores, qId) && parsedQScores[qId] !== null && parsedQScores[qId] !== '';
       return !hasVal;
     }).length;
     if (missingCount > 0) {
@@ -102,7 +143,17 @@ function collectUngradedBlockers(rows, manualByQuiz, includeStudentName = false)
 }
 
 // Syncs a released post-test score into MySQL course_enrollments and SQL Server progress snapshots.
-async function syncReleasedPostTestEnrollment({ studentPool, npk, courseCode, studentId, courseId, score, passingScore, feedback, actorNpk }) {
+async function syncReleasedPostTestEnrollment({
+  studentPool,
+  npk,
+  courseCode,
+  studentId,
+  courseId,
+  score,
+  passingScore,
+  feedback,
+  actorNpk,
+}) {
   const ptScore = Number(score ?? 0);
   const passed = ptScore >= Number(passingScore ?? 75);
   const effFeedback = feedback || null;
@@ -125,14 +176,14 @@ async function syncReleasedPostTestEnrollment({ studentPool, npk, courseCode, st
     );
   }
 
-  await db.pool.request()
+  await db.pool
+    .request()
     .input('npk', db.sql.VarChar(50), npk)
     .input('courseCode', db.sql.VarChar(30), courseCode)
     .input('score', db.sql.Decimal(5, 2), ptScore)
     .input('feedback', db.sql.NVarChar(1000), effFeedback)
     .input('by', db.sql.VarChar(50), actorNpk)
-    .input('passed', db.sql.Bit, passed ? 1 : 0)
-    .query(`UPDATE dbo.student_progress_snapshots
+    .input('passed', db.sql.Bit, passed ? 1 : 0).query(`UPDATE dbo.student_progress_snapshots
       SET quiz_score=@score, score=@score, grade_feedback=COALESCE(@feedback, grade_feedback),
           graded_by=@by, graded_at=SYSUTCDATETIME(), synced_at=SYSUTCDATETIME(),
           enrollment_status=CASE WHEN @passed=1 THEN 'completed' ELSE enrollment_status END,
@@ -141,8 +192,16 @@ async function syncReleasedPostTestEnrollment({ studentPool, npk, courseCode, st
 }
 
 // Queries all released evaluations for a student+course and fires an in-app popup notification.
-async function notifyStudentGradePublished({ studentPool, studentNpk, courseTitle, courseCode, fallbackSummary, actor }) {
-  const [allReleased] = await studentPool.execute(`
+async function notifyStudentGradePublished({
+  studentPool,
+  studentNpk,
+  courseTitle,
+  courseCode,
+  fallbackSummary,
+  actor,
+}) {
+  const [allReleased] = await studentPool.execute(
+    `
     SELECT a.score, q.quiz_type, q.session_id, q.title AS quiz_title, q.passing_score, cs.session_category
     FROM course_quiz_attempts a
     JOIN course_quizzes q ON q.quiz_id = a.quiz_id
@@ -151,7 +210,9 @@ async function notifyStudentGradePublished({ studentPool, studentNpk, courseTitl
     LEFT JOIN course_sessions cs ON cs.course_id = q.course_id AND (cs.source_session_id = q.session_id OR cs.session_id = q.session_id)
     WHERE COALESCE(s.npk, a.student_npk) = ? AND c.course_code = ? AND COALESCE(a.score_released, 0) = 1
     ORDER BY FIELD(COALESCE(cs.session_category, IF(q.quiz_type='post_test','posttest','modul')), 'pretest', 'modul', 'module', 'posttest'), a.attempt_id ASC
-  `, [studentNpk, courseCode]);
+  `,
+    [studentNpk, courseCode]
+  );
 
   const attemptsSummary = allReleased.length ? allReleased : fallbackSummary;
   const lines = (attemptsSummary || []).map((item) => {
@@ -165,10 +226,14 @@ async function notifyStudentGradePublished({ studentPool, studentNpk, courseTitl
   const message = [
     `Halo, nilai evaluasi Anda pada course "${courseTitle}" (${courseCode}) telah dikoreksi dan dipublikasikan oleh ${actor.name || actor.sub}.`,
     lines.length ? '\nRincian Nilai:\n' + lines.join('\n') : '',
-    '\nSilakan buka menu Detail Riwayat / Nilai untuk melihat rincian lengkap skor Pretest, Quiz Modul, dan Post Test Anda.'
-  ].filter(Boolean).join('\n').slice(0, 2000);
+    '\nSilakan buka menu Detail Riwayat / Nilai untuk melihat rincian lengkap skor Pretest, Quiz Modul, dan Post Test Anda.',
+  ]
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 2000);
 
-  await db.pool.request()
+  await db.pool
+    .request()
     .input('npk', db.sql.VarChar(50), studentNpk)
     .input('title', db.sql.NVarChar(180), title)
     .input('message', db.sql.NVarChar(2000), message)
@@ -213,14 +278,14 @@ function guardReleaseAttemptRows(res, { rows, manualByQuiz, forceResend, include
     res.status(422).json({
       error: {
         code: 'UNGRADED_MANUAL_QUESTIONS',
-        message: `Publikasi ditahan karena masih ada soal Essay / Upload File yang belum dikoreksi: ${ungradedBlockers.slice(0, 3).join('; ')}${extraCount}.`
-      }
+        message: `Publikasi ditahan karena masih ada soal Essay / Upload File yang belum dikoreksi: ${ungradedBlockers.slice(0, 3).join('; ')}${extraCount}.`,
+      },
     });
     return false;
   }
   if (rows.every((r) => Number(r.score_released || 0) === 1) && !forceResend) {
     res.status(409).json({
-      error: { code: 'ALL_ALREADY_RELEASED', message: alreadyReleasedMessage }
+      error: { code: 'ALL_ALREADY_RELEASED', message: alreadyReleasedMessage },
     });
     return false;
   }
@@ -245,6 +310,5 @@ module.exports = {
   syncReleasedPostTestEnrollment,
   notifyStudentGradePublished,
   resolveAuthorizedGradeContext,
-  guardReleaseAttemptRows
+  guardReleaseAttemptRows,
 };
-

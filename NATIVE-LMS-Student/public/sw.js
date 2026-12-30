@@ -2,7 +2,7 @@
 
 // Service worker caching static shell assets (stale-while-revalidate) and images (bounded cache-first).
 const CACHE_PREFIX = 'dls-student-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v6';
+const CACHE_NAME = CACHE_PREFIX + 'v7';
 const MEDIA_CACHE_PREFIX = 'dls-student-media-';
 const MEDIA_CACHE_NAME = MEDIA_CACHE_PREFIX + 'v2';
 const MAX_MEDIA_ENTRIES = 240;

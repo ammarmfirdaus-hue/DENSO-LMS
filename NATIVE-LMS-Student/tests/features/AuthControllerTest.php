@@ -24,8 +24,8 @@ final class AuthControllerTest extends TestCase
     // Verifies login rendering, empty/rate-limited login redirects, email OTP consumption, and POST logout.
     public function testAuthControllerLoginViewProcessEmail2FaAndLogout(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
 
         $auth = new DxLmsMAuth();
@@ -101,8 +101,8 @@ final class AuthControllerTest extends TestCase
     // Verifies quiz page session token generation and successful POST quiz answer submission.
     public function testStudentQuizAttemptSubmissionAndAttemptReview(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/StudentApi.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/StudentApi.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Quiz.php';
 
@@ -165,7 +165,7 @@ final class AuthControllerTest extends TestCase
     // Verifies video material rendering, completion redirect, and certificate file 404 guard on invalid ID.
     public function testLearningVideoAndCertFileGuards(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Learning.php';
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Certificate_File.php';

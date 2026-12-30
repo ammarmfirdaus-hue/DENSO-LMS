@@ -13,37 +13,62 @@ describe('critical backend modules (100% target)', () => {
   });
 
   test('material-workflow-rules covers all role, ownership, and status branches', () => {
-    const { getSubmissionEditDecision } = require('../../src/services/material-workflow-rules');
+    const { getSubmissionEditDecision } = require('../../src/utils/material-workflow-rules');
 
-    expect(getSubmissionEditDecision({ userRole: 'reviewer', isSubmitter: true, status: 'rejected' }))
-      .toEqual({ allowed: false, code: 'FORBIDDEN' });
-    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: false, status: 'rejected' }))
-      .toEqual({ allowed: false, code: 'FORBIDDEN' });
-    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'pending_admin' }))
-      .toEqual({ allowed: false, code: 'CANNOT_EDIT_PENDING_APPROVAL' });
-    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'pending_review' }))
-      .toEqual({ allowed: false, code: 'CANNOT_EDIT_IN_REVIEW' });
-    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'approved' }))
-      .toEqual({ allowed: false, code: 'CANNOT_EDIT_FINAL' });
-    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'published' }))
-      .toEqual({ allowed: false, code: 'CANNOT_EDIT_FINAL' });
-    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'rejected' }))
-      .toEqual({ allowed: true });
-    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'unknown' }))
-      .toEqual({ allowed: false, code: 'INVALID_STATUS' });
+    expect(getSubmissionEditDecision({ userRole: 'reviewer', isSubmitter: true, status: 'rejected' })).toEqual({
+      allowed: false,
+      code: 'FORBIDDEN',
+    });
+    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: false, status: 'rejected' })).toEqual({
+      allowed: false,
+      code: 'FORBIDDEN',
+    });
+    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'pending_admin' })).toEqual({
+      allowed: false,
+      code: 'CANNOT_EDIT_PENDING_APPROVAL',
+    });
+    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'pending_review' })).toEqual({
+      allowed: false,
+      code: 'CANNOT_EDIT_IN_REVIEW',
+    });
+    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'approved' })).toEqual({
+      allowed: false,
+      code: 'CANNOT_EDIT_FINAL',
+    });
+    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'published' })).toEqual({
+      allowed: false,
+      code: 'CANNOT_EDIT_FINAL',
+    });
+    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'rejected' })).toEqual({
+      allowed: true,
+    });
+    expect(getSubmissionEditDecision({ userRole: 'teacher', isSubmitter: true, status: 'unknown' })).toEqual({
+      allowed: false,
+      code: 'INVALID_STATUS',
+    });
 
-    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'pending_review' }))
-      .toEqual({ allowed: false, code: 'CANNOT_EDIT_IN_REVIEW' });
-    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'approved' }))
-      .toEqual({ allowed: false, code: 'CANNOT_EDIT_FINAL' });
-    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'published' }))
-      .toEqual({ allowed: false, code: 'CANNOT_EDIT_FINAL' });
-    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'pending_admin' }))
-      .toEqual({ allowed: true });
-    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'rejected' }))
-      .toEqual({ allowed: true });
-    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'weird' }))
-      .toEqual({ allowed: false, code: 'INVALID_STATUS' });
+    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'pending_review' })).toEqual({
+      allowed: false,
+      code: 'CANNOT_EDIT_IN_REVIEW',
+    });
+    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'approved' })).toEqual({
+      allowed: false,
+      code: 'CANNOT_EDIT_FINAL',
+    });
+    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'published' })).toEqual({
+      allowed: false,
+      code: 'CANNOT_EDIT_FINAL',
+    });
+    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'pending_admin' })).toEqual({
+      allowed: true,
+    });
+    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'rejected' })).toEqual({
+      allowed: true,
+    });
+    expect(getSubmissionEditDecision({ userRole: 'admin', isSubmitter: false, status: 'weird' })).toEqual({
+      allowed: false,
+      code: 'INVALID_STATUS',
+    });
   });
 
   test('certificate-qr covers code generation, fallback URL, short/long NPK masking, and QR output', async () => {
@@ -121,20 +146,21 @@ describe('critical backend modules (100% target)', () => {
         },
       },
     }));
-    jest.doMock('../../src/services/object-storage', () => ({
+    jest.doMock('../../src/services/media/object-storage', () => ({
       isObjectStorageEnabled: () => s3Enabled,
       putObjectBuffer,
     }));
     jest.doMock('../../src/services/app-logger', () => ({ logAppEvent: jest.fn() }));
 
     try {
-      const hls = require('../../src/services/hls-transcoder');
+      const hls = require('../../src/services/media/hls-transcoder');
       expect(hls.safeHlsDir('!!!')).toBeNull();
       expect(hls.safeHlsDir('../evil')).toContain('evil');
       expect(hls.buildFfmpegArgs('/in.mp4', '/out')).toContain('master.m3u8');
 
-      await expect(hls.transcodeVideoToHls({ submissionId: 1, sourceFilePath: '/nonexistent.mp4' }))
-        .rejects.toThrow('File sumber video tidak ditemukan');
+      await expect(hls.transcodeVideoToHls({ submissionId: 1, sourceFilePath: '/nonexistent.mp4' })).rejects.toThrow(
+        'File sumber video tidak ditemukan'
+      );
 
       // S3 enabled + both submissionId and materialId.
       const manifest = await hls.transcodeVideoToHls({ submissionId: 7, materialId: 9, sourceFilePath: sourceVideo });
@@ -149,7 +175,9 @@ describe('critical backend modules (100% target)', () => {
 
       // Spawn error and non-zero exit code.
       spawnMode = 'error';
-      await expect(hls.transcodeVideoToHls({ submissionId: 5, sourceFilePath: sourceVideo })).rejects.toThrow('ffmpeg missing');
+      await expect(hls.transcodeVideoToHls({ submissionId: 5, sourceFilePath: sourceVideo })).rejects.toThrow(
+        'ffmpeg missing'
+      );
       spawnMode = 'fail';
       await expect(hls.transcodeVideoToHls({ submissionId: 5, sourceFilePath: sourceVideo })).rejects.toThrow('code 1');
 
@@ -208,11 +236,13 @@ describe('critical backend modules (100% target)', () => {
       pool: mockPool,
       sql: { Int: 'Int', BigInt: 'BigInt', VarChar: () => 'VarChar', NVarChar: () => 'NVarChar' },
     }));
-    jest.doMock('../../src/services/notification-events', () => ({ publishNotificationEvent: jest.fn() }));
+    jest.doMock('../../src/services/events/notification-events', () => ({ publishNotificationEvent: jest.fn() }));
     jest.doMock('../../src/services/app-logger', () => ({ logAppEvent: jest.fn() }));
-    jest.doMock('../../src/services/mandatory-course-reminder', () => ({ processMandatoryCourseReminders: jest.fn() }));
+    jest.doMock('../../src/services/jobs/mandatory-course-reminder', () => ({
+      processMandatoryCourseReminders: jest.fn(),
+    }));
 
-    const recert = require('../../src/services/recertification-job');
+    const recert = require('../../src/services/jobs/recertification-job');
     expect(await recert.processExpiringCertificates(30)).toEqual({ processed: 0 });
 
     mockPool.connected = true;
@@ -242,8 +272,13 @@ describe('critical backend modules (100% target)', () => {
     const resetCache = jest.fn();
 
     class MockRequest {
-      constructor() { this.params = {}; }
-      input(k, v) { this.params[k] = v; return this; }
+      constructor() {
+        this.params = {};
+      }
+      input(k, v) {
+        this.params[k] = v;
+        return this;
+      }
       async query(text) {
         if (text.includes('sys.columns')) return { recordset: [{ name: 'id' }] };
         if (failSql && text.includes('MERGE')) throw new Error('merge boom');
@@ -251,9 +286,15 @@ describe('critical backend modules (100% target)', () => {
       }
     }
     class MockTransaction {
-      begin() { return tx.begin(); }
-      commit() { return tx.commit(); }
-      rollback() { return tx.rollback(); }
+      begin() {
+        return tx.begin();
+      }
+      commit() {
+        return tx.commit();
+      }
+      rollback() {
+        return tx.rollback();
+      }
     }
 
     jest.doMock('../../src/config/env', () => ({ JWT_SECRET: secret }));
@@ -261,7 +302,7 @@ describe('critical backend modules (100% target)', () => {
       pool: {},
       sql: { Request: MockRequest, Transaction: MockTransaction, NVarChar: () => 'NVarChar' },
     }));
-    jest.doMock('../../src/services/backup-datasets', () => ({
+    jest.doMock('../../src/constants/backup-datasets', () => ({
       BACKUP_DATASETS: {
         users: { source: 'mssql', table: 'employee_accounts', keys: ['id'] },
         students: { source: 'mysql', table: 'student_accounts', keys: ['npk'] },
@@ -278,7 +319,7 @@ describe('critical backend modules (100% target)', () => {
       resetLearnerStatsCache: resetCache,
     }));
 
-    const { registerBackupJobHandler } = require('../../src/services/backup-job-handler');
+    const { registerBackupJobHandler } = require('../../src/services/jobs/backup-job-handler');
     let handler;
     registerBackupJobHandler((name, fn) => {
       if (name === 'backup_restore') handler = fn;
@@ -288,13 +329,15 @@ describe('critical backend modules (100% target)', () => {
     await expect(handler({ dataset: 'users', rows: [{ wrong: 1 }] })).rejects.toThrow('Struktur backup');
 
     // SQL Server restore success with IDENTITY_INSERT ON/OFF and encrypted password_hash.
-    expect(await handler({ dataset: 'users', rows: [{ id: 1, name: 'Admin', password_hash: encryptedField }] }))
-      .toContain('1 baris dipulihkan');
+    expect(
+      await handler({ dataset: 'users', rows: [{ id: 1, name: 'Admin', password_hash: encryptedField }] })
+    ).toContain('1 baris dipulihkan');
     expect(tx.commit).toHaveBeenCalledTimes(1);
 
     // SQL Server bad encrypted format triggers rollback & IDENTITY_INSERT OFF cleanup.
-    await expect(handler({ dataset: 'users', rows: [{ id: 1, password_hash: 'enc:v1:broken' }] }))
-      .rejects.toThrow('Format enkripsi');
+    await expect(handler({ dataset: 'users', rows: [{ id: 1, password_hash: 'enc:v1:broken' }] })).rejects.toThrow(
+      'Format enkripsi'
+    );
     expect(tx.rollback).toHaveBeenCalled();
 
     failSql = true;

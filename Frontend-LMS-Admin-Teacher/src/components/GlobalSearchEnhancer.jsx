@@ -64,9 +64,7 @@ export default function GlobalSearchEnhancer() {
         return;
       }
       const pool = extractNearbySuggestions(input);
-      const matches = pool
-        .filter(item => item.toLowerCase().includes(q))
-        .slice(0, 6);
+      const matches = pool.filter((item) => item.toLowerCase().includes(q)).slice(0, 6);
 
       if (!matches.length) {
         if (activeDropdown) activeDropdown.remove();
@@ -106,7 +104,7 @@ export default function GlobalSearchEnhancer() {
 
         btn.appendChild(dot);
         btn.appendChild(text);
-        btn.addEventListener('mousedown', e => {
+        btn.addEventListener('mousedown', (e) => {
           e.preventDefault();
           setReactInputValue(input, label);
           closeDropdown();
@@ -190,4 +188,3 @@ export default function GlobalSearchEnhancer() {
 
   return null;
 }
-

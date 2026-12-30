@@ -89,7 +89,7 @@ class DxLmsMStudentProfil extends DxLmsMController
         }
 
         $studentId = (int) $_SESSION['student_id'];
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         $profileError = '';
         [$avatarSql, $avatarPath] = $this->processProfileAvatarUpload($profileError);
         if ($profileError !== '') {
@@ -186,7 +186,7 @@ class DxLmsMStudentProfil extends DxLmsMController
     public function pengaturan()
     {
         startAppSession();
-        require_once APP_ROOT . '/includes/DX_LMS_M_Notification_Prefs.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Notification_Prefs.php';
         $studentId = (int) ($_SESSION['student_id'] ?? 0);
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {

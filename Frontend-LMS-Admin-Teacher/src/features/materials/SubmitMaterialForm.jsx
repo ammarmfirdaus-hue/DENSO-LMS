@@ -1,17 +1,6 @@
 import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
-import {
-  File,
-  FileBadge,
-  FileText,
-  Film,
-  Headphones,
-  Image,
-  Link2,
-  PlayCircle,
-  Send,
-  UploadCloud
-} from 'lucide-react';
+import { File, FileBadge, FileText, Film, Headphones, Image, Link2, PlayCircle, Send, UploadCloud } from 'lucide-react';
 import Button from '../../components/Button';
 import TinyEditor from '../../components/TinyEditor';
 import usePersistentDraft from '../../hooks/usePersistentDraft';
@@ -22,44 +11,44 @@ const MATERIAL_TYPES = [
     value: 'text',
     label: 'Materi Teks',
     Icon: FileText,
-    desc: 'Konten artikel/bacaan dengan format HTML (Bold, Heading, tabel, dll.)'
+    desc: 'Konten artikel/bacaan dengan format HTML (Bold, Heading, tabel, dll.)',
   },
   {
     value: 'video',
     label: 'Video YouTube / File',
     Icon: PlayCircle,
-    desc: 'Link YouTube atau unggah file video (mp4, webm, mov)'
+    desc: 'Link YouTube atau unggah file video (mp4, webm, mov)',
   },
   {
     value: 'pdf',
     label: 'Dokumen PDF',
     Icon: FileBadge,
-    desc: 'Unggah file PDF'
+    desc: 'Unggah file PDF',
   },
   {
     value: 'image',
     label: 'Gambar / Infografis',
     Icon: Image,
-    desc: 'Unggah gambar (PNG, JPG, WebP, GIF)'
+    desc: 'Unggah gambar (PNG, JPG, WebP, GIF)',
   },
   {
     value: 'document',
     label: 'Dokumen Office / ODF',
     Icon: File,
-    desc: 'Unggah file Word, PowerPoint, Excel, atau ODF'
+    desc: 'Unggah file Word, PowerPoint, Excel, atau ODF',
   },
   {
     value: 'audio',
     label: 'Audio',
     Icon: Headphones,
-    desc: 'Unggah file audio (MP3, WAV, OGG, M4A)'
+    desc: 'Unggah file audio (MP3, WAV, OGG, M4A)',
   },
   {
     value: 'link',
     label: 'Tautan HTTPS',
     Icon: Link2,
-    desc: 'Masukkan URL tautan eksternal (harus HTTPS)'
-  }
+    desc: 'Masukkan URL tautan eksternal (harus HTTPS)',
+  },
 ];
 
 const ACCEPT_MAP = {
@@ -67,7 +56,7 @@ const ACCEPT_MAP = {
   image: '.png,.jpg,.jpeg,.gif,.webp',
   video: '.mp4,.webm,.mov,.ogv',
   audio: '.mp3,.wav,.ogg,.m4a',
-  document: '.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp'
+  document: '.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp',
 };
 
 const FIELD_CLASS =
@@ -79,16 +68,13 @@ const YOUTUBE_VALID_HOSTS = new Set([
   'm.youtube.com',
   'youtu.be',
   'www.youtube-nocookie.com',
-  'youtube-nocookie.com'
+  'youtube-nocookie.com',
 ]);
 
 function validateYoutubeMaterialUrl(urlInput, setUrlInput) {
   let normalizedUrl = urlInput.trim();
   if (!normalizedUrl) {
-    void showAlert.warning(
-      'Tautan YouTube Diperlukan',
-      'Silakan masukkan URL YouTube yang valid (diawali https://).'
-    );
+    void showAlert.warning('Tautan YouTube Diperlukan', 'Silakan masukkan URL YouTube yang valid (diawali https://).');
     return false;
   }
   if (!/^https?:\/\//i.test(normalizedUrl)) {
@@ -106,10 +92,7 @@ function validateYoutubeMaterialUrl(urlInput, setUrlInput) {
     }
     return true;
   } catch {
-    void showAlert.warning(
-      'Tautan Tidak Valid',
-      'Silakan periksa kembali format URL YouTube Anda.'
-    );
+    void showAlert.warning('Tautan Tidak Valid', 'Silakan periksa kembali format URL YouTube Anda.');
     return false;
   }
 }
@@ -117,10 +100,7 @@ function validateYoutubeMaterialUrl(urlInput, setUrlInput) {
 function validateExternalLinkUrl(urlInput, setUrlInput) {
   const normalizedUrl = urlInput.trim();
   if (!normalizedUrl) {
-    void showAlert.warning(
-      'Tautan URL Diperlukan',
-      'Silakan masukkan tautan eksternal yang valid (diawali https://).'
-    );
+    void showAlert.warning('Tautan URL Diperlukan', 'Silakan masukkan tautan eksternal yang valid (diawali https://).');
     return false;
   }
   if (!/^https?:\/\//i.test(normalizedUrl)) {
@@ -147,13 +127,13 @@ function validateSubmitMaterialForm({ type, videoSource, isText, htmlContent, ur
     return validateExternalLinkUrl(urlInput, setUrlInput);
   }
   const requiresFile =
-    (type === 'video' && videoSource === 'file') ||
-    ['pdf', 'image', 'document', 'audio'].includes(type);
+    (type === 'video' && videoSource === 'file') || ['pdf', 'image', 'document', 'audio'].includes(type);
   if (requiresFile && !formEl?.querySelector('input[name="file"]')?.files?.length) {
     const title = type === 'video' ? 'File Video Diperlukan' : 'File Materi Diperlukan';
-    const message = type === 'video'
-      ? 'Silakan pilih file video (MP4/WebM) dari perangkat Anda.'
-      : 'Silakan pilih file materi yang ingin diunggah.';
+    const message =
+      type === 'video'
+        ? 'Silakan pilih file video (MP4/WebM) dari perangkat Anda.'
+        : 'Silakan pilih file materi yang ingin diunggah.';
     void showAlert.warning(title, message);
     return false;
   }
@@ -168,26 +148,28 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
       type: 'text',
       videoSource: 'youtube',
       htmlContent: '',
-      urlInput: ''
+      urlInput: '',
     })
   );
   const type = matDraft.type || 'text';
   const setType = (val) => setMatDraft((prev) => ({ ...prev, type: typeof val === 'function' ? val(prev.type) : val }));
   const videoSource = matDraft.videoSource || 'youtube';
-  const setVideoSource = (val) => setMatDraft((prev) => ({ ...prev, videoSource: typeof val === 'function' ? val(prev.videoSource) : val }));
+  const setVideoSource = (val) =>
+    setMatDraft((prev) => ({ ...prev, videoSource: typeof val === 'function' ? val(prev.videoSource) : val }));
   const htmlContent = matDraft.htmlContent || '';
-  const setHtmlContent = (val) => setMatDraft((prev) => ({ ...prev, htmlContent: typeof val === 'function' ? val(prev.htmlContent) : val }));
+  const setHtmlContent = (val) =>
+    setMatDraft((prev) => ({ ...prev, htmlContent: typeof val === 'function' ? val(prev.htmlContent) : val }));
   const urlInput = matDraft.urlInput || '';
-  const setUrlInput = (val) => setMatDraft((prev) => ({ ...prev, urlInput: typeof val === 'function' ? val(prev.urlInput) : val }));
+  const setUrlInput = (val) =>
+    setMatDraft((prev) => ({ ...prev, urlInput: typeof val === 'function' ? val(prev.urlInput) : val }));
   const formRef = useRef(null);
 
   const needsFile =
-    ['pdf', 'image', 'document', 'audio'].includes(type) ||
-    (type === 'video' && videoSource === 'file');
+    ['pdf', 'image', 'document', 'audio'].includes(type) || (type === 'video' && videoSource === 'file');
   const needsUrl = type === 'link' || (type === 'video' && videoSource === 'youtube');
   const isText = type === 'text';
 
-// Validates material content/URL/file per type and syncs TinyMCE HTML into the hidden input.
+  // Validates material content/URL/file per type and syncs TinyMCE HTML into the hidden input.
   function handleSubmit(e) {
     e.preventDefault();
     const ok = validateSubmitMaterialForm({
@@ -231,10 +213,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
           <div>
-            <label
-              htmlFor={`title-${sessionId}`}
-              className="block text-xs font-semibold text-on-surface-variant"
-            >
+            <label htmlFor={`title-${sessionId}`} className="block text-xs font-semibold text-on-surface-variant">
               Judul Materi <span className="text-red-600">*</span>
             </label>
             <input
@@ -247,10 +226,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
             />
           </div>
           <div>
-            <label
-              htmlFor={`min-read-${sessionId}`}
-              className="block text-xs font-semibold text-on-surface-variant"
-            >
+            <label htmlFor={`min-read-${sessionId}`} className="block text-xs font-semibold text-on-surface-variant">
               Waktu Baca &amp; Pahami (Menit)
             </label>
             <input
@@ -283,7 +259,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
                     'flex cursor-pointer select-none items-center gap-2 rounded-lg border p-2.5 text-xs transition-all',
                     selected
                       ? 'border-primary bg-primary/10 font-bold text-primary ring-1 ring-primary/30 dark:bg-red-950/40 dark:text-red-300'
-                      : 'border-outline/50 bg-surface-lowest text-on-surface-variant hover:border-primary/40 hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424]/60 dark:text-[#b8b8b8]'
+                      : 'border-outline/50 bg-surface-lowest text-on-surface-variant hover:border-primary/40 hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424]/60 dark:text-[#b8b8b8]',
                   ].join(' ')}
                 >
                   <input
@@ -357,11 +333,16 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
 
         {needsUrl && (
           <div>
-            <label
-              htmlFor={`url-${sessionId}`}
-              className="block text-xs font-semibold text-on-surface-variant"
-            >
-              {type === 'link' ? <>URL Tautan HTTPS <span className="text-red-600">*</span></> : <>Link Video YouTube HTTPS <span className="text-red-600">*</span></>}
+            <label htmlFor={`url-${sessionId}`} className="block text-xs font-semibold text-on-surface-variant">
+              {type === 'link' ? (
+                <>
+                  URL Tautan HTTPS <span className="text-red-600">*</span>
+                </>
+              ) : (
+                <>
+                  Link Video YouTube HTTPS <span className="text-red-600">*</span>
+                </>
+              )}
             </label>
             <input
               id={`url-${sessionId}`}
@@ -389,8 +370,7 @@ export default function SubmitMaterialForm({ sessionId, busy, onSubmit }) {
         {needsFile && (
           <div>
             <label className="block text-xs font-semibold text-on-surface-variant">
-              Unggah File {type === 'video' ? 'Video' : typeInfo?.label}{' '}
-              <span className="text-red-600">*</span>
+              Unggah File {type === 'video' ? 'Video' : typeInfo?.label} <span className="text-red-600">*</span>
             </label>
             <div className="mt-1.5 rounded-xl border border-dashed border-outline bg-surface-low/50 p-4 transition hover:border-primary/50 dark:border-[#3f3f3f] dark:bg-[#242424]/40">
               <div className="flex items-start gap-3">

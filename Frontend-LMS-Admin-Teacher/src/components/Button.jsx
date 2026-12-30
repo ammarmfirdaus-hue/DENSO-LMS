@@ -15,7 +15,9 @@ function resolveSemanticVariant(variant, labelText) {
   const explicitSemantic = new Set(['info', 'indigo', 'warning', 'danger', 'success', 'teal', 'purple', 'neutral']);
   if (explicitSemantic.has(variant)) return variant;
 
-  const label = String(labelText || '').replace(/\s+/g, ' ').trim();
+  const label = String(labelText || '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!label) return variant;
 
   // Keep cancel/close/back/filter controls calm neutral
@@ -24,7 +26,10 @@ function resolveSemanticVariant(variant, labelText) {
   }
 
   // Only keep explicit destructive actions red; leave outline/secondary/ghost buttons calm & flat
-  if ((variant === 'outline' || variant === 'secondary' || variant === 'ghost') && /\b(hapus|delete|remove)\b/i.test(label)) {
+  if (
+    (variant === 'outline' || variant === 'secondary' || variant === 'ghost') &&
+    /\b(hapus|delete|remove)\b/i.test(label)
+  ) {
     return 'danger';
   }
 
@@ -53,9 +58,12 @@ export default function Button({
   const timeoutRef = useRef(null);
   const effectiveLoading = loading || pending;
 
-  useEffect(() => () => {
-    if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
+    },
+    []
+  );
 
   // Locks async clicks until settled (30s failsafe) and throttles sync clicks for 300ms to prevent double submits.
   function handleClick(event) {
@@ -93,24 +101,33 @@ export default function Button({
 
   const variants = {
     primary: 'bg-[#d71920] text-white hover:bg-[#b9141b] border border-[#d71920]',
-    secondary: 'border border-[#e2dfda] bg-white text-[#25292e] hover:bg-[#f3f1ee] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
-    outline: 'border border-[#e2dfda] bg-white text-[#25292e] font-semibold hover:bg-[#f3f1ee] dark:bg-[#1a1a1a] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#242424]',
-    ghost: 'border border-transparent bg-transparent text-[#475569] hover:bg-[#f3f1ee] hover:text-[#25292e] dark:text-[#b8b8b8] dark:hover:bg-[#242424] dark:hover:text-[#ededed]',
+    secondary:
+      'border border-[#e2dfda] bg-white text-[#25292e] hover:bg-[#f3f1ee] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
+    outline:
+      'border border-[#e2dfda] bg-white text-[#25292e] font-semibold hover:bg-[#f3f1ee] dark:bg-[#1a1a1a] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#242424]',
+    ghost:
+      'border border-transparent bg-transparent text-[#475569] hover:bg-[#f3f1ee] hover:text-[#25292e] dark:text-[#b8b8b8] dark:hover:bg-[#242424] dark:hover:text-[#ededed]',
     info: 'border border-[#cfd8e3] bg-[#e8eef5] text-[#173e67] hover:bg-[#dce5f0] dark:bg-[#2c5282]/20 dark:text-[#93c5fd] dark:border-[#2c5282]/40 dark:hover:bg-[#2c5282]/30',
-    indigo: 'border border-[#e2dfda] bg-[#f8f7f5] text-[#25292e] hover:bg-[#eceae6] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
-    warning: 'border border-[#fde68a] bg-[#fef3c7] text-[#92400e] hover:bg-[#fde68a]/70 dark:bg-[#b45309]/20 dark:text-[#fbbf24] dark:border-[#b45309]/40 dark:hover:bg-[#b45309]/30',
-    danger: 'border border-[#fecdd3] bg-[#fff1f2] text-[#b9141b] hover:bg-[#d71920] hover:text-white disabled:opacity-65 dark:bg-[#d71920]/15 dark:text-[#fca5a5] dark:border-[#d71920]/45 dark:hover:bg-[#d71920] dark:hover:text-white',
-    success: 'border border-[#bbf7d0] bg-[#dcfce7] text-[#15803d] hover:bg-[#bbf7d0]/70 dark:bg-[#15803d]/20 dark:text-[#4ade80] dark:border-[#15803d]/40 dark:hover:bg-[#15803d]/30',
+    indigo:
+      'border border-[#e2dfda] bg-[#f8f7f5] text-[#25292e] hover:bg-[#eceae6] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
+    warning:
+      'border border-[#fde68a] bg-[#fef3c7] text-[#92400e] hover:bg-[#fde68a]/70 dark:bg-[#b45309]/20 dark:text-[#fbbf24] dark:border-[#b45309]/40 dark:hover:bg-[#b45309]/30',
+    danger:
+      'border border-[#fecdd3] bg-[#fff1f2] text-[#b9141b] hover:bg-[#d71920] hover:text-white disabled:opacity-65 dark:bg-[#d71920]/15 dark:text-[#fca5a5] dark:border-[#d71920]/45 dark:hover:bg-[#d71920] dark:hover:text-white',
+    success:
+      'border border-[#bbf7d0] bg-[#dcfce7] text-[#15803d] hover:bg-[#bbf7d0]/70 dark:bg-[#15803d]/20 dark:text-[#4ade80] dark:border-[#15803d]/40 dark:hover:bg-[#15803d]/30',
     teal: 'border border-[#e2dfda] bg-white text-[#25292e] hover:bg-[#f3f1ee] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
-    purple: 'border border-[#e2dfda] bg-white text-[#25292e] hover:bg-[#f3f1ee] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
-    neutral: 'border border-[#e2dfda] bg-[#f3f1ee] text-[#25292e] hover:bg-[#e5e2dc] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]'
+    purple:
+      'border border-[#e2dfda] bg-white text-[#25292e] hover:bg-[#f3f1ee] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
+    neutral:
+      'border border-[#e2dfda] bg-[#f3f1ee] text-[#25292e] hover:bg-[#e5e2dc] dark:bg-[#242424] dark:text-[#ededed] dark:border-[#3f3f3f] dark:hover:bg-[#2e2e2e]',
   };
 
   const sizes = {
     xs: 'min-h-9 sm:min-h-0 h-9 sm:h-7 px-3 sm:px-2.5 text-xs gap-1.5 rounded-lg sm:rounded-md',
     sm: 'min-h-10 sm:min-h-0 h-10 sm:h-8 px-3.5 sm:px-3 text-xs gap-1.5 rounded-lg',
     md: 'h-10 px-4 text-sm gap-2 rounded-lg',
-    lg: 'h-11 px-5 text-sm gap-2 rounded-lg'
+    lg: 'h-11 px-5 text-sm gap-2 rounded-lg',
   };
 
   return (
@@ -124,22 +141,24 @@ export default function Button({
       {...props}
       onClick={handleClick}
     >
-      <span className={`dls-btn-content inline-flex min-w-0 items-center justify-center [gap:inherit] ${effectiveLoading ? 'opacity-0 invisible' : ''}`}>
-        {icon && (
-          typeof icon === 'string'
-            ? <span className="material-symbol text-[18px] leading-none">{icon}</span>
-            : <span className="inline-flex shrink-0 items-center">{icon}</span>
-        )}
+      <span
+        className={`dls-btn-content inline-flex min-w-0 items-center justify-center [gap:inherit] ${effectiveLoading ? 'opacity-0 invisible' : ''}`}
+      >
+        {icon &&
+          (typeof icon === 'string' ? (
+            <span className="material-symbol text-[18px] leading-none">{icon}</span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center">{icon}</span>
+          ))}
 
         {children && <span>{children}</span>}
 
-        {iconRight && (
-          typeof iconRight === 'string' ? (
+        {iconRight &&
+          (typeof iconRight === 'string' ? (
             <span className="material-symbol text-[18px] leading-none">{iconRight}</span>
           ) : (
             <span className="inline-flex shrink-0 items-center">{iconRight}</span>
-          )
-        )}
+          ))}
       </span>
       {effectiveLoading && (
         <span className="dls-btn-spinner-wrap" aria-hidden="true">

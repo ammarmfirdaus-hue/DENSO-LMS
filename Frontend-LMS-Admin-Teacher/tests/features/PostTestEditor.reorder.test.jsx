@@ -5,7 +5,7 @@ import React from 'react';
 jest.mock('../../src/api/client', () => ({
   api: jest.fn(),
   fetchApi: jest.fn(),
-  MEDIA_URL: 'http://127.0.0.1:3001'
+  MEDIA_URL: 'http://127.0.0.1:3001',
 }));
 
 jest.mock('../../src/utils/alert', () => ({
@@ -14,11 +14,11 @@ jest.mock('../../src/utils/alert', () => ({
     warning: jest.fn(async () => ({})),
     error: jest.fn(async () => ({})),
     success: jest.fn(async () => ({})),
-    confirm: jest.fn(async () => true)
-  }
+    confirm: jest.fn(async () => true),
+  },
 }));
 
-const PostTestEditor = require('../../src/features/quizzes/PostTestEditor').default;
+const PostTestEditor = require('../../src/features/quizzes/components/PostTestEditor').default;
 const showAlert = require('../../src/utils/alert').default;
 
 function EditorHarness({ initialQuiz }) {
@@ -51,8 +51,8 @@ describe('PostTestEditor reordering, point auto-balance, and edge cases', () => 
           status: 'published',
           questions: [
             { questionType: 'pg', text: 'Pertanyaan A', options: ['1', '2', '3', '4'], correctOption: 0, points: 40 },
-            { questionType: 'pg', text: 'Pertanyaan B', options: ['1', '2', '3', '4'], correctOption: 1, points: 40 }
-          ]
+            { questionType: 'pg', text: 'Pertanyaan B', options: ['1', '2', '3', '4'], correctOption: 1, points: 40 },
+          ],
         }}
       />
     );
@@ -89,9 +89,7 @@ describe('PostTestEditor reordering, point auto-balance, and edge cases', () => 
           passingScore: 70,
           maxTabViolations: 3,
           status: 'published',
-          questions: [
-            { questionType: 'pg', text: 'Existing', options: ['A', 'B'], correctOption: 0, points: 0 }
-          ]
+          questions: [{ questionType: 'pg', text: 'Existing', options: ['A', 'B'], correctOption: 0, points: 0 }],
         }}
       />
     );
@@ -102,31 +100,30 @@ describe('PostTestEditor reordering, point auto-balance, and edge cases', () => 
     expect(violInput.value).toBe('3');
 
     const fileInput = document.querySelector('input[type="file"][accept=".xlsx,.csv"]');
-    const hdr = 'No,Tipe Soal,Pertanyaan / Instruksi,Skor,Opsi A,Opsi B,Opsi C,Opsi D,Opsi E,Opsi F,Kunci PG,Kunci Jawaban Essay / Petunjuk Upload File';
+    const hdr =
+      'No,Tipe Soal,Pertanyaan / Instruksi,Skor,Opsi A,Opsi B,Opsi C,Opsi D,Opsi E,Opsi F,Kunci PG,Kunci Jawaban Essay / Petunjuk Upload File';
 
     // 1. > 6 validation errors triggers condensed preview list
-    const badCsv = [
-      hdr,
-      ...Array.from({ length: 8 }, (_, idx) => `${idx + 1},pg,,10,A,B,,,,,Z,`)
-    ].join('\n');
+    const badCsv = [hdr, ...Array.from({ length: 8 }, (_, idx) => `${idx + 1},pg,,10,A,B,,,,,Z,`)].join('\n');
     fireEvent.change(fileInput, { target: { files: [{ name: 'bad.csv', text: async () => badCsv }] } });
-    await waitFor(() => expect(showAlert.error).toHaveBeenCalledWith(expect.stringContaining('Validasi Import Gagal'), expect.stringContaining('error lainnya')));
+    await waitFor(() =>
+      expect(showAlert.error).toHaveBeenCalledWith(
+        expect.stringContaining('Validasi Import Gagal'),
+        expect.stringContaining('error lainnya')
+      )
+    );
 
     // 2. Valid 100-pt CSV over existing 0-pt question -> combinedTotal <= 100 -> append when user cancels replace
     showAlert.confirm.mockResolvedValueOnce(false);
-    const appendCsv = [
-      hdr,
-      '1,pg,Soal Import Baru,100,Ya,Tidak,,,,,A,'
-    ].join('\n');
+    const appendCsv = [hdr, '1,pg,Soal Import Baru,100,Ya,Tidak,,,,,A,'].join('\n');
     fireEvent.change(fileInput, { target: { files: [{ name: 'ok.csv', text: async () => appendCsv }] } });
-    await waitFor(() => expect(showAlert.success).toHaveBeenCalledWith('Soal Ditambahkan', expect.stringContaining('100 / 100')));
+    await waitFor(() =>
+      expect(showAlert.success).toHaveBeenCalledWith('Soal Ditambahkan', expect.stringContaining('100 / 100'))
+    );
 
     // 3. Valid 100-pt CSV over existing 100 -> exceeds 100 -> replace confirmed
     showAlert.confirm.mockResolvedValueOnce(true);
-    const replaceCsv = [
-      hdr,
-      '1,essay,Jelaskan 5S,100,,,,,,,Kunci 5S'
-    ].join('\n');
+    const replaceCsv = [hdr, '1,essay,Jelaskan 5S,100,,,,,,,Kunci 5S'].join('\n');
     fireEvent.change(fileInput, { target: { files: [{ name: 'replace.csv', text: async () => replaceCsv }] } });
     await waitFor(() => expect(screen.getByTestId('question-order').textContent).toBe('Jelaskan 5S'));
   });

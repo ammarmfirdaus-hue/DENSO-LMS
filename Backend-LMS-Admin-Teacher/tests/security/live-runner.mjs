@@ -15,7 +15,7 @@ const scripts = [
   'live-03-injection.mjs',
   'live-04-idor.mjs',
   'live-06-session-and-hardening.mjs',
-  'live-05-rate-limit.mjs'
+  'live-05-rate-limit.mjs',
 ];
 
 let passed = 0;

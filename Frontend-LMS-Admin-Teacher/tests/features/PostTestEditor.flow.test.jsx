@@ -5,7 +5,7 @@ import React from 'react';
 jest.mock('../../src/api/client', () => ({
   api: jest.fn(),
   fetchApi: jest.fn(),
-  MEDIA_URL: 'http://127.0.0.1:3001'
+  MEDIA_URL: 'http://127.0.0.1:3001',
 }));
 
 jest.mock('../../src/utils/alert', () => ({
@@ -14,8 +14,8 @@ jest.mock('../../src/utils/alert', () => ({
     warning: jest.fn(async () => ({})),
     error: jest.fn(async () => ({})),
     success: jest.fn(async () => ({})),
-    confirm: jest.fn(async () => true)
-  }
+    confirm: jest.fn(async () => true),
+  },
 }));
 
 jest.mock('../../src/components/TinyEditor', () => {
@@ -28,9 +28,9 @@ jest.mock('../../src/components/TinyEditor', () => {
 });
 
 const { api } = require('../../src/api/client');
-const PostTestEditor = require('../../src/features/quizzes/PostTestEditor').default;
+const PostTestEditor = require('../../src/features/quizzes/components/PostTestEditor').default;
 const SubmitMaterialForm = require('../../src/features/materials/SubmitMaterialForm').default;
-const { useCourseQuizActions } = require('../../src/features/courses/course-detail/useCourseQuizActions');
+const { useCourseQuizActions } = require('../../src/features/courses/hooks/useCourseQuizActions');
 const showAlert = require('../../src/utils/alert').default;
 
 beforeEach(() => {
@@ -53,10 +53,12 @@ test('PostTestEditor adds, edits types, and edge cases', () => {
     questions: [
       { questionType: 'pg', text: 'Soal 1', options: ['Opsi A', 'Opsi B'], correctOption: 0, points: 50 },
       { questionType: 'essay', text: 'Soal 2', options: [], correctOption: 0, answerKey: 'Kunci', points: 25 },
-      { questionType: 'file_upload', text: 'Upload PDF', options: [], correctOption: 0, points: 10 }
-    ]
+      { questionType: 'file_upload', text: 'Upload PDF', options: [], correctOption: 0, points: 10 },
+    ],
   };
-  const onChange = jest.fn((next) => { latestQuiz = next; });
+  const onChange = jest.fn((next) => {
+    latestQuiz = next;
+  });
   render(<PostTestEditor value={latestQuiz} onChange={onChange} disabled={false} />);
 
   fireEvent.click(screen.getByRole('button', { name: /Bagi Rata 100/i }));
@@ -97,7 +99,7 @@ test('useCourseQuizActions hydrates quizzes and edge cases', async () => {
     const load = React.useCallback(async () => {}, []);
     apiHook = {
       busy,
-      ...useCourseQuizActions({ detail: { course: { course_code: 'DX-01', title: 'LOTO' } }, setBusy, load })
+      ...useCourseQuizActions({ detail: { course: { course_code: 'DX-01', title: 'LOTO' } }, setBusy, load }),
     };
     return <div data-testid="pt-title">{apiHook.postTest.title}</div>;
   }
@@ -110,9 +112,9 @@ test('useCourseQuizActions hydrates quizzes and edge cases', async () => {
         passing_score: 80,
         max_tab_violations: 2,
         status: 'published',
-        questions: [{ question_type: 'pg', text: 'Q1', options: ['A', 'B'], correct_option: 0, points: 100 }]
+        questions: [{ question_type: 'pg', text: 'Q1', options: ['A', 'B'], correct_option: 0, points: 100 }],
       },
-      moduleQuizzes: { 10: { title: 'QM 1', questions: [] } }
+      moduleQuizzes: { 10: { title: 'QM 1', questions: [] } },
     });
   });
   expect(screen.getByTestId('pt-title').textContent).toBe('Post Test LOTO');

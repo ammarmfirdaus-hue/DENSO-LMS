@@ -59,7 +59,9 @@ export default function ContentSourceFields({
                     : 'border-outline/50 bg-surface-lowest text-on-surface-variant hover:border-outline-strong hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#b8b8b8]'
                 }`}
               >
-                <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${isSelected ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-[#242424]'}`}>
+                <span
+                  className={`grid size-9 shrink-0 place-items-center rounded-lg ${isSelected ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-[#242424]'}`}
+                >
                   <IconComp className="size-4" />
                 </span>
                 <div className="min-w-0">
@@ -83,7 +85,9 @@ export default function ContentSourceFields({
               data-dls-action-ignore="true"
               onClick={() => setVideoSource('url')}
               className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                videoSource === 'url' ? 'bg-primary text-white shadow-xs' : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
+                videoSource === 'url'
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
               }`}
             >
               <PlayCircle className="size-4" />
@@ -94,7 +98,9 @@ export default function ContentSourceFields({
               data-dls-action-ignore="true"
               onClick={() => setVideoSource('file')}
               className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                videoSource === 'file' ? 'bg-primary text-white shadow-xs' : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
+                videoSource === 'file'
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'border border-outline bg-surface-lowest text-on-surface-variant hover:bg-surface-low dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#b8b8b8]'
               }`}
             >
               <Film className="size-4" />
@@ -131,7 +137,9 @@ export default function ContentSourceFields({
             placeholder="https://www.youtube.com/watch?v=... atau https://.../video.mp4"
             className={MATERIAL_FIELD_CLASS}
           />
-          <p className="mt-1 text-[11px] text-muted">Video akan disematkan dan dapat diputar langsung di dalam modal detail maupun portal student.</p>
+          <p className="mt-1 text-[11px] text-muted">
+            Video akan disematkan dan dapat diputar langsung di dalam modal detail maupun portal student.
+          </p>
           {type === 'video' && <VideoPreviewBox url={urlInput} />}
         </div>
       )}
@@ -139,7 +147,8 @@ export default function ContentSourceFields({
       {needsFile && (
         <div>
           <label className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-            Unggah File {type === 'video' ? 'Video (MP4 / WebM / MOV)' : 'Dokumen (PDF / Word / PPT / Excel)'} <span className="text-red-600">*</span>
+            Unggah File {type === 'video' ? 'Video (MP4 / WebM / MOV)' : 'Dokumen (PDF / Word / PPT / Excel)'}{' '}
+            <span className="text-red-600">*</span>
           </label>
           <button
             type="button"
@@ -148,13 +157,22 @@ export default function ContentSourceFields({
           >
             <UploadCloud className="size-8 shrink-0 text-primary dark:text-red-400" />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-on-surface sm:text-sm">{file ? file.name : 'Klik untuk memilih file materi'}</p>
+              <p className="text-xs font-bold text-on-surface sm:text-sm">
+                {file ? file.name : 'Klik untuk memilih file materi'}
+              </p>
               <p className="mt-0.5 text-[11px] text-muted">
-                {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · ` : ''}Format didukung: {ACCEPT_MAP[type] || '*'} · Maks. 250 MB
+                {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · ` : ''}Format didukung: {ACCEPT_MAP[type] || '*'}{' '}
+                · Maks. 250 MB
               </p>
             </div>
           </button>
-          <input ref={fileInputRef} type="file" accept={ACCEPT_MAP[type] || ''} onChange={(e) => setFile(e.target.files?.[0] || null)} className="hidden" />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept={ACCEPT_MAP[type] || ''}
+            onChange={(e) => setFile(e.target.files?.[0] || null)}
+            className="hidden"
+          />
           {type === 'video' && file && (
             <VideoPreviewBox
               file={file}
@@ -188,4 +206,3 @@ ContentSourceFields.propTypes = {
     current: PropTypes.any,
   }).isRequired,
 };
-

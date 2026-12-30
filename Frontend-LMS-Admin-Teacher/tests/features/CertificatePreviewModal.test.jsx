@@ -10,8 +10,8 @@ jest.mock('sweetalert2', () => ({
     mixin: () => ({ fire: (...args) => mockSwalFire(...args) }),
     fire: (...args) => mockSwalFire(...args),
     showLoading: jest.fn(),
-    close: jest.fn()
-  }
+    close: jest.fn(),
+  },
 }));
 
 const mockApi = jest.fn();
@@ -21,17 +21,18 @@ jest.mock('../../src/api/client', () => ({
   api: (...args) => mockApi(...args),
   authToken: { get: () => 'tok', clear: jest.fn() },
   initializeApiBase: jest.fn(async () => 'http://127.0.0.1:3001/api/v1'),
-  default: (...args) => mockApi(...args)
+  default: (...args) => mockApi(...args),
 }));
 
 const showAlert = require('../../src/utils/alert').default;
-const CertificatePreviewModal = require('../../src/features/certificates/CertificatePreviewModal').default;
+const CertificatePreviewModal = require('../../src/features/certificates/components/CertificatePreviewModal').default;
 const FinalMaterialDetailModal = require('../../src/features/materials/FinalMaterialDetailModal').default;
 const SubmissionPreviewModal = require('../../src/features/materials/SubmissionPreviewModal').default;
-const SessionQuickPublishBar = require('../../src/features/courses/course-detail/SessionQuickPublishBar').default;
-const PostTestEditor = require('../../src/features/quizzes/PostTestEditor').default;
-const { emptyPostTestQuestion, resolveQuizImageUrl } = require('../../src/features/quizzes/PostTestEditor');
-const { useCourseDetailDerived } = require('../../src/features/courses/course-detail/useCourseDetailDerived');
+const SessionQuickPublishBar =
+  require('../../src/features/courses/components/course-detail/SessionQuickPublishBar').default;
+const PostTestEditor = require('../../src/features/quizzes/components/PostTestEditor').default;
+const { emptyPostTestQuestion, resolveQuizImageUrl } = require('../../src/features/quizzes/components/PostTestEditor');
+const { useCourseDetailDerived } = require('../../src/features/courses/hooks/useCourseDetailDerived');
 
 beforeEach(() => {
   localStorage.clear();
@@ -67,7 +68,15 @@ test('CertificatePreviewModal, FinalMaterialDetailModal, and edge cases', async 
   const onDeleteCert = jest.fn();
   const { rerender } = render(
     <CertificatePreviewModal
-      cert={{ certificate_id: 1, title: 'Sertifikat K3', award_type: 'certificate', original_filename: 'cert.png', mime_type: 'image/png', recipient_name: 'Dina', recipient_npk: '400001' }}
+      cert={{
+        certificate_id: 1,
+        title: 'Sertifikat K3',
+        award_type: 'certificate',
+        original_filename: 'cert.png',
+        mime_type: 'image/png',
+        recipient_name: 'Dina',
+        recipient_npk: '400001',
+      }}
       onClose={onCloseCert}
       canDelete
       onDelete={onDeleteCert}
@@ -79,7 +88,14 @@ test('CertificatePreviewModal, FinalMaterialDetailModal, and edge cases', async 
 
   rerender(
     <FinalMaterialDetailModal
-      material={{ material_id: 2, material_type: 'pdf', title: 'SOP PDF', course_title: 'LOTO', session_title: 'Sesi 1', created_at: new Date().toISOString() }}
+      material={{
+        material_id: 2,
+        material_type: 'pdf',
+        title: 'SOP PDF',
+        course_title: 'LOTO',
+        session_title: 'Sesi 1',
+        created_at: new Date().toISOString(),
+      }}
       onClose={jest.fn()}
       canDelete
       onDelete={jest.fn()}
@@ -89,7 +105,14 @@ test('CertificatePreviewModal, FinalMaterialDetailModal, and edge cases', async 
 
   rerender(
     <SubmissionPreviewModal
-      submission={{ submission_id: 3, material_type: 'document', title: 'Doc Sub', status: 'pending_review', admin_comment: 'Cek', reviewer_comment: 'Oke' }}
+      submission={{
+        submission_id: 3,
+        material_type: 'document',
+        title: 'Doc Sub',
+        status: 'pending_review',
+        admin_comment: 'Cek',
+        reviewer_comment: 'Oke',
+      }}
       onClose={jest.fn()}
       onEdit={jest.fn()}
       onOpenReject={jest.fn()}
@@ -108,7 +131,14 @@ test('CertificatePreviewModal, FinalMaterialDetailModal, and edge cases', async 
 
   rerender(
     <CertificatePreviewModal
-      cert={{ certificate_id: 2, title: 'PDF Cert', award_type: 'award', original_filename: 'doc.pdf', mime_type: 'application/pdf', description: 'Juara 1' }}
+      cert={{
+        certificate_id: 2,
+        title: 'PDF Cert',
+        award_type: 'award',
+        original_filename: 'doc.pdf',
+        mime_type: 'application/pdf',
+        description: 'Juara 1',
+      }}
       onClose={onCloseCert}
       canDelete={false}
       onDelete={onDeleteCert}
@@ -162,10 +192,16 @@ test('PostTestEditor supports CSV import/export and edge cases', async () => {
       detail: {
         course: { course_id: 1, review_status: 'pending_review', active_learners_count: 2, created_by: '100001' },
         sessions: [
-          { session_id: 10, session_category: 'pretest', sort_order: 1, title: 'Pre', materials: [{ title: 'M1', material_type: 'text' }] },
+          {
+            session_id: 10,
+            session_category: 'pretest',
+            sort_order: 1,
+            title: 'Pre',
+            materials: [{ title: 'M1', material_type: 'text' }],
+          },
           { session_id: 11, session_category: 'modul', sort_order: 2, title: 'Mod', materials: [] },
-          { session_id: 12, session_category: 'posttest', sort_order: 3, title: 'Post', materials: [] }
-        ]
+          { session_id: 12, session_category: 'posttest', sort_order: 3, title: 'Post', materials: [] },
+        ],
       },
       user: { npk: '100001', role: 'admin', permissions: ['courses.create'] },
       isAdmin: true,
@@ -173,9 +209,12 @@ test('PostTestEditor supports CSV import/export and edge cases', async () => {
       canPublishMaterial: true,
       canDeleteMaterial: true,
       contentSearch: '',
-      participantsState: { participants: [{ npk: '400001', fullname: 'Dina', learning_status: 'in_progress' }], summary: { total: 1 } },
+      participantsState: {
+        participants: [{ npk: '400001', fullname: 'Dina', learning_status: 'in_progress' }],
+        summary: { total: 1 },
+      },
       participantStatusFilter: 'in_progress',
-      participantSearch: 'dina'
+      participantSearch: 'dina',
     });
     return null;
   }
@@ -191,8 +230,8 @@ test('PostTestEditor supports CSV import/export and edge cases', async () => {
           status: 'published',
           questions: [
             { questionType: 'pg', text: 'Q1?', points: 40, options: ['A', 'B'], correctOption: 0 },
-            { questionType: 'pg', text: 'Q2?', points: 40, options: ['C', 'D'], correctOption: 1 }
-          ]
+            { questionType: 'pg', text: 'Q2?', points: 40, options: ['C', 'D'], correctOption: 1 },
+          ],
         }}
         onChange={onChange}
       />
@@ -207,7 +246,8 @@ test('PostTestEditor supports CSV import/export and edge cases', async () => {
   const fileInput = document.querySelector('input[type="file"]');
   const validCsv = {
     name: 'import.csv',
-    text: async () => 'NO,TIPE SOAL,PERTANYAAN / INSTRUKSI,SKOR (0-100),OPSI A,OPSI B,,,,,KUNCI PG (A-F),\n1,pg,Imported Q?,20,A,B,,,,,A,'
+    text: async () =>
+      'NO,TIPE SOAL,PERTANYAAN / INSTRUKSI,SKOR (0-100),OPSI A,OPSI B,,,,,KUNCI PG (A-F),\n1,pg,Imported Q?,20,A,B,,,,,A,',
   };
   fireEvent.change(fileInput, { target: { files: [validCsv] } });
   await waitFor(() => assert.equal(mockSwalFire.mock.calls.length > 0, true));
@@ -216,4 +256,3 @@ test('PostTestEditor supports CSV import/export and edge cases', async () => {
   fireEvent.change(fileInput, { target: { files: [badCsv] } });
   await waitFor(() => assert.ok(mockSwalFire.mock.calls.some(([o]) => o?.icon === 'error')));
 });
-

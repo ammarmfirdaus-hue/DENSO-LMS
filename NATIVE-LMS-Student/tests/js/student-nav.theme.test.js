@@ -49,7 +49,7 @@ test('DX_LMS_M_Student_Nav.js covers sidebar hide/show and edge cases', () => {
   let submitted = 0;
   w.document.getElementById('logoutForm').submit = () => { submitted++; };
   try {
-    loadFresh('../../public/assets/js/DX_LMS_M_Student_Nav.js');
+    loadFresh('../../public/assets/js/components/DX_LMS_M_Student_Nav.js');
     w.dlsSetSidebarCollapsed?.(true);
     w.dlsSetSidebarCollapsed?.(false);
     w.document.getElementById('dlsSidebarHideBtn').click();

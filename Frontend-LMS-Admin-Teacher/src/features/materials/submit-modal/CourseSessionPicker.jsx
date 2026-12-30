@@ -49,7 +49,14 @@ function renderSessionInputField({
         maxLength={200}
         className={MATERIAL_FIELD_CLASS}
       />
-      <Button type="button" size="sm" variant="secondary" disabled={creatingSession || !newSessionTitle.trim()} loading={creatingSession} onClick={onCreateSession}>
+      <Button
+        type="button"
+        size="sm"
+        variant="secondary"
+        disabled={creatingSession || !newSessionTitle.trim()}
+        loading={creatingSession}
+        onClick={onCreateSession}
+      >
         Simpan Sesi
       </Button>
       {sessions.length > 0 && (
@@ -121,7 +128,12 @@ export default function CourseSessionPicker({
               Pilih Sesi Pembelajaran <span className="text-red-600">*</span>
             </span>
             {selectedCourseId && !showNewSessionInput && (
-              <button type="button" data-dls-action-ignore="true" onClick={() => setShowNewSessionInput(true)} className="text-[11px] font-bold text-primary hover:underline">
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                onClick={() => setShowNewSessionInput(true)}
+                className="text-[11px] font-bold text-primary hover:underline"
+              >
                 + Buat Sesi Baru
               </button>
             )}
@@ -167,4 +179,3 @@ CourseSessionPicker.propTypes = {
   creatingSession: PropTypes.bool,
   onCreateSession: PropTypes.func.isRequired,
 };
-

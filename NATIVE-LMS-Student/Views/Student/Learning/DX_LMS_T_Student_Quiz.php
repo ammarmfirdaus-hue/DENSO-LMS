@@ -154,11 +154,11 @@ function dlsRenderViewDxLmsTStudentQuiz(array $dlsVars = []): void
     </main>
 
     <?php if ($state['isStrictExam']) : ?>
-    <script src="<?= e($basePathStr . 'assets/js/DX_LMS_M_Quiz_Protection.js') ?>" defer></script>
+    <script src="<?= e($basePathStr . 'assets/js/services/DX_LMS_M_Quiz_Protection.js') ?>" defer></script>
     <?php endif; ?>
     <script type="application/json" id="dlsQuizConfig"><?= json_encode($state['jsConfig'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
-    <script src="assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
-    <script src="assets/js/DX_LMS_M_Helpers.js" defer></script>
+    <script src="assets/js/vendor/DX_LMS_M_SweetAlert2.min.js" defer></script>
+    <script src="assets/js/utils/DX_LMS_M_Helpers.js" defer></script>
     <script src="<?= htmlspecialchars($ebDraftsJs, ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <script src="<?= htmlspecialchars($ebProctorJs, ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <script src="<?= htmlspecialchars($ebRunnerJs, ENT_QUOTES, 'UTF-8') ?>" defer></script>

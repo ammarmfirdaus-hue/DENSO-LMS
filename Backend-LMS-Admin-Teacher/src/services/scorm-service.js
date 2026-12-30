@@ -4,7 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const AdmZip = require('adm-zip');
 const { uploadDirectory } = require('../middleware/material-upload');
-const { scanBufferForMalware } = require('./malware-scan');
+const { scanBufferForMalware } = require('./security/malware-scan');
 
 const scormRootDir = path.resolve(uploadDirectory, '../scorm');
 fs.mkdirSync(scormRootDir, { recursive: true });
@@ -12,9 +12,31 @@ fs.mkdirSync(scormRootDir, { recursive: true });
 const MAX_SCORM_ENTRIES = 500;
 const MAX_SCORM_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
 const ALLOWED_SCORM_EXT = new Set([
-  '.html', '.htm', '.js', '.css', '.json', '.xml', '.xsd', '.dtd', '.txt',
-  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.woff', '.woff2', '.ttf',
-  '.mp3', '.wav', '.ogg', '.mp4', '.webm', '.pdf', '.swf'
+  '.html',
+  '.htm',
+  '.js',
+  '.css',
+  '.json',
+  '.xml',
+  '.xsd',
+  '.dtd',
+  '.txt',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.svg',
+  '.woff',
+  '.woff2',
+  '.ttf',
+  '.mp3',
+  '.wav',
+  '.ogg',
+  '.mp4',
+  '.webm',
+  '.pdf',
+  '.swf',
 ]);
 
 function parseImsManifestXml(xmlText) {
@@ -22,14 +44,15 @@ function parseImsManifestXml(xmlText) {
   const schemaVer = /<schemaversion>([^<]+)<\/schemaversion>/i.exec(xml)?.[1]?.trim() || '';
   const is2004 = schemaVer.includes('2004') || /adlcp_v1p3/i.test(xml);
   const titleMatch = /<title>([^<]+)<\/title>/i.exec(xml)?.[1]?.trim() || '';
-  const resourceMatch = /<resource\b[^>]*\bhref=["']([^"']+)["'][^>]*>/i.exec(xml)
-    || /<resource\b[^>]*\btype=["']webcontent["'][^>]*\bhref=["']([^"']+)["']/i.exec(xml);
+  const resourceMatch =
+    /<resource\b[^>]*\bhref=["']([^"']+)["'][^>]*>/i.exec(xml) ||
+    /<resource\b[^>]*\btype=["']webcontent["'][^>]*\bhref=["']([^"']+)["']/i.exec(xml);
   const rawHref = (resourceMatch?.[1] || 'index.html').split('?')[0].replaceAll('\\', '/').replace(/^\/+/, '');
   const safeLaunch = rawHref.includes('..') ? 'index.html' : rawHref;
   return {
     scormVersion: is2004 ? '2004' : '1.2',
     manifestTitle: titleMatch,
-    launchHref: safeLaunch || 'index.html'
+    launchHref: safeLaunch || 'index.html',
   };
 }
 
@@ -43,7 +66,9 @@ function safePackageSubdir(folderName) {
 function resolveScormAssetPath(storageDir, relativeFile) {
   const pkgRoot = safePackageSubdir(storageDir);
   if (!pkgRoot) return null;
-  const cleanRel = String(relativeFile || 'index.html').replaceAll('\\', '/').replace(/^\/+/, '');
+  const cleanRel = String(relativeFile || 'index.html')
+    .replaceAll('\\', '/')
+    .replace(/^\/+/, '');
   if (!cleanRel || cleanRel.includes('..') || cleanRel.includes('\0')) return null;
   const resolved = path.resolve(pkgRoot, cleanRel);
   if (!resolved.startsWith(`${pkgRoot}${path.sep}`) && resolved !== pkgRoot) return null;
@@ -57,7 +82,9 @@ function collectSafeScormWrites(entries, destRoot) {
 
   for (const entry of entries) {
     if (entry.isDirectory) continue;
-    const cleanName = String(entry.entryName || '').replaceAll('\\', '/').replace(/^\/+/, '');
+    const cleanName = String(entry.entryName || '')
+      .replaceAll('\\', '/')
+      .replace(/^\/+/, '');
     if (!cleanName || cleanName.includes('..') || cleanName.includes('\0')) {
       throw Object.assign(new Error('Struktur path file SCORM tidak valid.'), { status: 400 });
     }
@@ -119,7 +146,7 @@ async function extractScormZipPackage(zipBuffer, originalTitle = '') {
     scormVersion: parsed.scormVersion,
     launchHref: parsed.launchHref,
     title: originalTitle || parsed.manifestTitle || 'Paket SCORM',
-    manifestXml: manifestXml.slice(0, 64000)
+    manifestXml: manifestXml.slice(0, 64000),
   };
 }
 
@@ -128,5 +155,5 @@ module.exports = {
   parseImsManifestXml,
   safePackageSubdir,
   resolveScormAssetPath,
-  extractScormZipPackage
+  extractScormZipPackage,
 };

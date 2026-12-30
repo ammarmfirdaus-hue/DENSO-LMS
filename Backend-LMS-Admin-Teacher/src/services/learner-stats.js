@@ -4,7 +4,7 @@ const DEFAULT_LEARNER_STATS = Object.freeze({
   enrolled_students: 0,
   in_progress_students: 0,
   completed_students: 0,
-  not_started_students: 0
+  not_started_students: 0,
 });
 
 const STATS_CACHE_TTL_MS = 15000;
@@ -59,7 +59,7 @@ async function queryCourseLearnerStatsMap(cleanCodes) {
       enrolled_students: enrolled,
       in_progress_students: inProgress,
       completed_students: completed,
-      not_started_students: Math.max(0, enrolled - completed - inProgress)
+      not_started_students: Math.max(0, enrolled - completed - inProgress),
     });
   }
   return statsMap;
@@ -111,6 +111,5 @@ async function loadCourseLearnerStatsMap(courseCodes, logContext = 'courses', op
 module.exports = {
   DEFAULT_LEARNER_STATS,
   loadCourseLearnerStatsMap,
-  resetLearnerStatsCache
+  resetLearnerStatsCache,
 };
-

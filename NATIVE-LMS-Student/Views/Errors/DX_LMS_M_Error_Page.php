@@ -46,9 +46,9 @@ function dlsRenderViewDxLmsMErrorPage(array $dlsVars = []): void
     <link rel="icon" type="image/png" href="assets/img/icon/denso-vector-logo.png">
     <link rel="stylesheet" href="assets/css/DX_LMS_M_Tailwind_Output.css">
     <?php if (class_exists('Lang') && Lang::locale() === 'en') :
-        $i18nVer = (int) @filemtime(__DIR__ . '/../../public/assets/js/dls-i18n.js'); ?>
+        $i18nVer = (int) @filemtime(__DIR__ . '/../../public/assets/js/utils/dls-i18n.js'); ?>
     <script>window.DLS_I18N={locale:"en",dict:<?= json_encode(Lang::all('en'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>};</script>
-    <script src="assets/js/dls-i18n.js?v=<?= $i18nVer ?>" defer></script>
+    <script src="assets/js/utils/dls-i18n.js?v=<?= $i18nVer ?>" defer></script>
     <?php endif; ?>
     <script>
         (function () {

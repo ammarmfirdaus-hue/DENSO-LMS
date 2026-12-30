@@ -11,7 +11,7 @@ import {
   getInstallPromptState,
   subscribeInstallPrompt,
   dismissInstallPrompt,
-  requestPwaInstall
+  requestPwaInstall,
 } from '../../src/pwa/installPrompt';
 
 jest.mock('../../src/utils/userGuide', () => ({
@@ -21,10 +21,10 @@ jest.mock('../../src/utils/userGuide', () => ({
     roleSummary: 'Ringkasan metrik LMS',
     sections: [
       { index: 0, label: 'KPI Utama' },
-      { index: 1, label: 'Tren Aktivitas' }
-    ]
+      { index: 1, label: 'Tren Aktivitas' },
+    ],
   }),
-  startUserGuide: jest.fn()
+  startUserGuide: jest.fn(),
 }));
 
 describe('ErrorPage, HelpCenterPage, ListFilterBar & GlobalSearchEnhancer', () => {
@@ -58,7 +58,10 @@ describe('ErrorPage, HelpCenterPage, ListFilterBar & GlobalSearchEnhancer', () =
         onSearch={onSearch}
         filter="all"
         onFilter={onFilter}
-        options={[{ value: 'all', label: 'Semua' }, { value: 'wajib', label: 'Wajib' }]}
+        options={[
+          { value: 'all', label: 'Semua' },
+          { value: 'wajib', label: 'Wajib' },
+        ]}
         suggestions={['Safety LOTO', 'Kaizen 5S']}
         hasActiveFilters
         onReset={onReset}
@@ -84,11 +87,20 @@ describe('ErrorPage, HelpCenterPage, ListFilterBar & GlobalSearchEnhancer', () =
         <input id="tblSearch" type="search" placeholder="Cari kursus..." defaultValue="" />
         <table>
           <thead>
-            <tr><th>Kursus</th><th>Kategori</th></tr>
+            <tr>
+              <th>Kursus</th>
+              <th>Kategori</th>
+            </tr>
           </thead>
           <tbody>
-            <tr><td>Keselamatan LOTO</td><td>Wajib</td></tr>
-            <tr><td>Produktivitas 5S</td><td>Opsional</td></tr>
+            <tr>
+              <td>Keselamatan LOTO</td>
+              <td>Wajib</td>
+            </tr>
+            <tr>
+              <td>Produktivitas 5S</td>
+              <td>Opsional</td>
+            </tr>
           </tbody>
         </table>
       </main>

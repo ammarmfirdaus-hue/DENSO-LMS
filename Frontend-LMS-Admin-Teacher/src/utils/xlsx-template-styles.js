@@ -44,45 +44,45 @@ export function buildCorporateTemplateStylesXml() {
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     '<numFmts count="2">' +
-      '<numFmt numFmtId="164" formatCode="#,##0"/>' +
-      '<numFmt numFmtId="165" formatCode="0.##"/>' +
+    '<numFmt numFmtId="164" formatCode="#,##0"/>' +
+    '<numFmt numFmtId="165" formatCode="0.##"/>' +
     '</numFmts>' +
     '<fonts count="3">' +
-      '<font><sz val="10.5"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font>' +
-      '<font><b/><sz val="10.5"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>' +
-      '<font><b/><sz val="10.5"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font>' +
+    '<font><sz val="10.5"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font>' +
+    '<font><b/><sz val="10.5"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>' +
+    '<font><b/><sz val="10.5"/><color rgb="FF18181B"/><name val="Calibri"/><family val="2"/></font>' +
     '</fonts>' +
     '<fills count="3">' +
-      '<fill><patternFill patternType="none"/></fill>' +
-      '<fill><patternFill patternType="gray125"/></fill>' +
-      '<fill><patternFill patternType="solid"><fgColor rgb="FFDC2626"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="none"/></fill>' +
+    '<fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFDC2626"/><bgColor indexed="64"/></patternFill></fill>' +
     '</fills>' +
     '<borders count="3">' +
-      '<border><left/><right/><top/><bottom/><diagonal/></border>' +
-      '<border><left/><right style="thin"><color rgb="FFE4E4E7"/></right><top/><bottom style="thin"><color rgb="FFE4E4E7"/></bottom><diagonal/></border>' +
-      '<border><left/><right style="thin"><color rgb="FFE4E4E7"/></right><top/><bottom style="medium"><color rgb="FF18181B"/></bottom><diagonal/></border>' +
+    '<border><left/><right/><top/><bottom/><diagonal/></border>' +
+    '<border><left/><right style="thin"><color rgb="FFE4E4E7"/></right><top/><bottom style="thin"><color rgb="FFE4E4E7"/></bottom><diagonal/></border>' +
+    '<border><left/><right style="thin"><color rgb="FFE4E4E7"/></right><top/><bottom style="medium"><color rgb="FF18181B"/></bottom><diagonal/></border>' +
     '</borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
     '<cellXfs count="19">' +
-      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf>' +
-      '<xf numFmtId="0" fontId="1" fillId="2" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
-      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-      '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
-      '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
-      '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-      '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
-      '<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
-      '<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-      '<xf numFmtId="164" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
-      '<xf numFmtId="165" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
-      '<xf numFmtId="49" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-      '<xf numFmtId="49" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
-      '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
-      '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-      '<xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
-      '<xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-      '<xf numFmtId="165" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="164" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="165" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="49" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="49" fontId="0" fillId="0" borderId="2" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="left" vertical="center" indent="1" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="165" fontId="2" fillId="0" borderId="2" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
     '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>'

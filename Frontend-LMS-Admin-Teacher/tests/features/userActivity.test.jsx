@@ -12,7 +12,7 @@ import {
   normalizeViolationEntries,
   exportUserDirectoryExcel,
   exportUserActivityDetailExcel,
-} from '../../src/features/activity/activity-page/userActivityUtils';
+} from '../../src/features/activity/utils/userActivityUtils';
 import {
   TimelineEventItem,
   StudentExamsTab,
@@ -21,9 +21,9 @@ import {
   StaffCoursesReviewsTab,
   StaffSessionsTab,
   StaffJobsNotificationsTab,
-} from '../../src/features/activity/activity-page/UserActivitySections';
-import UserActivityDirectory from '../../src/features/activity/activity-page/UserActivityDirectory';
-import UserActivityModal from '../../src/features/activity/activity-page/UserActivityModal';
+} from '../../src/features/activity/components/UserActivitySections';
+import UserActivityDirectory from '../../src/features/activity/components/UserActivityDirectory';
+import UserActivityModal from '../../src/features/activity/components/UserActivityModal';
 
 jest.mock('../../src/api/client', () => ({
   api: jest.fn(),
@@ -92,20 +92,21 @@ function buildStudentDetail() {
     description: `Deskripsi event ${idx}`,
     source: 'course_quiz_attempts',
     occurred_at: now,
-    meta: idx === 0
-      ? {
-          course_code: 'DX-ISO9-010',
-          grader_feedback: 'Harap fokus',
-          feedback: 'Perlu evaluasi',
-          decision_note: 'Disetujui',
-          reviewer_comment: 'OK',
-          admin_comment: 'Tercatat',
-          certificate_no: 'CERT-001',
-          excerpt: 'Cuplikan diskusi',
-          user_agent: 'Mozilla/5.0 Chrome',
-          violation_logs: [{ reason: 'tab_switch', at: now }],
-        }
-      : { course_code: 'DX-ISO9-010' },
+    meta:
+      idx === 0
+        ? {
+            course_code: 'DX-ISO9-010',
+            grader_feedback: 'Harap fokus',
+            feedback: 'Perlu evaluasi',
+            decision_note: 'Disetujui',
+            reviewer_comment: 'OK',
+            admin_comment: 'Tercatat',
+            certificate_no: 'CERT-001',
+            excerpt: 'Cuplikan diskusi',
+            user_agent: 'Mozilla/5.0 Chrome',
+            violation_logs: [{ reason: 'tab_switch', at: now }],
+          }
+        : { course_code: 'DX-ISO9-010' },
   }));
 
   return {
@@ -194,18 +195,29 @@ function buildStudentDetail() {
           last_active_at: now,
         },
       ],
-      certificates: [
-        { certificate_id: 1, course_title: 'ISO 9001', certificate_no: 'CERT-001', issued_at: now },
-      ],
+      certificates: [{ certificate_id: 1, course_title: 'ISO 9001', certificate_no: 'CERT-001', issued_at: now }],
       scorm: [
-        { attempt_id: 1, package_title: 'SCORM Safety', lesson_status: 'passed', score_raw: 95, score_max: 100, total_time: '00:10:00', updated_at: now },
+        {
+          attempt_id: 1,
+          package_title: 'SCORM Safety',
+          lesson_status: 'passed',
+          score_raw: 95,
+          score_max: 100,
+          total_time: '00:10:00',
+          updated_at: now,
+        },
       ],
       requests: [
-        { request_id: 1, course_code: 'DX-ISO9-010', title: 'ISO 9001', request_type: 'enroll', decision_note: 'Disetujui', status: 'approved' },
+        {
+          request_id: 1,
+          course_code: 'DX-ISO9-010',
+          title: 'ISO 9001',
+          request_type: 'enroll',
+          decision_note: 'Disetujui',
+          status: 'approved',
+        },
       ],
-      forum: [
-        { id: 't-1', title: 'Pertanyaan Klausul 4', excerpt: 'Mohon penjelasan', created_at: now },
-      ],
+      forum: [{ id: 't-1', title: 'Pertanyaan Klausul 4', excerpt: 'Mohon penjelasan', created_at: now }],
     },
   };
 }
@@ -250,24 +262,67 @@ function buildStaffDetail() {
     ],
     sections: {
       courses: [
-        { course_id: 1, title: 'ISO 9001', course_code: 'DX-ISO9-010', category: 'Quality', review_status: 'published', updated_at: now },
+        {
+          course_id: 1,
+          title: 'ISO 9001',
+          course_code: 'DX-ISO9-010',
+          category: 'Quality',
+          review_status: 'published',
+          updated_at: now,
+        },
       ],
       submissions: [
-        { id: 'sub-1', role_action: 'Pengajuan', title: 'SOP PDF', course_code: 'DX-ISO9-010', status: 'approved', note: 'OK', occurred_at: now },
+        {
+          id: 'sub-1',
+          role_action: 'Pengajuan',
+          title: 'SOP PDF',
+          course_code: 'DX-ISO9-010',
+          status: 'approved',
+          note: 'OK',
+          occurred_at: now,
+        },
       ],
       sessions: [
-        { session_id: 1, device: 'Google Chrome', ip_address: '10.0.0.1', created_at: now, last_used_at: now, revoked_at: null },
-        { session_id: 2, device: 'Firefox', ip_address: '10.0.0.2', created_at: now, last_used_at: now, revoked_at: now, revoked_reason: 'Logout' },
+        {
+          session_id: 1,
+          device: 'Google Chrome',
+          ip_address: '10.0.0.1',
+          created_at: now,
+          last_used_at: now,
+          revoked_at: null,
+        },
+        {
+          session_id: 2,
+          device: 'Firefox',
+          ip_address: '10.0.0.2',
+          created_at: now,
+          last_used_at: now,
+          revoked_at: now,
+          revoked_reason: 'Logout',
+        },
       ],
       jobs: [
-        { job_id: 1, job_type: 'Email Akun Demo', processed_items: 5, total_items: 5, success_count: 5, failure_count: 0, status: 'completed' },
+        {
+          job_id: 1,
+          job_type: 'Email Akun Demo',
+          processed_items: 5,
+          total_items: 5,
+          success_count: 5,
+          failure_count: 0,
+          status: 'completed',
+        },
       ],
       notifications: [
-        { notification_id: 1, title: 'Info Ujian', category: 'exam', audience_role: 'student', recipient_npk: '400001', created_at: now },
+        {
+          notification_id: 1,
+          title: 'Info Ujian',
+          category: 'exam',
+          audience_role: 'student',
+          recipient_npk: '400001',
+          created_at: now,
+        },
       ],
-      forum: [
-        { id: 'r-1', title: 'Balasan Thread #1', excerpt: 'Sudah diperjelas', created_at: now },
-      ],
+      forum: [{ id: 'r-1', title: 'Balasan Thread #1', excerpt: 'Sudah diperjelas', created_at: now }],
     },
   };
 }
@@ -307,7 +362,9 @@ describe('userActivity feature suite', () => {
     expect(getRoleDisplayLabel('other')).toBe('Student');
 
     expect(normalizeViolationEntries(null)).toEqual([]);
-    expect(normalizeViolationEntries(['keluar tab', { type: 'blur', occurred_at: '2026-12-30T00:00:00Z' }, {}])).toEqual([
+    expect(
+      normalizeViolationEntries(['keluar tab', { type: 'blur', occurred_at: '2026-12-30T00:00:00Z' }, {}])
+    ).toEqual([
       { id: 'v-0', label: 'keluar tab', time: null, reason: '' },
       { id: 'v-1', label: 'blur', time: '2026-12-30T00:00:00Z', reason: 'blur' },
       { id: 'v-2', label: 'Keluar tab / jendela ujian', time: null, reason: 'Keluar tab / jendela ujian' },
@@ -325,7 +382,18 @@ describe('userActivity feature suite', () => {
     render(
       <div>
         <TimelineEventItem event={detail.timeline[0]} />
-        <TimelineEventItem event={{ id: 'p-1', category: 'system', status: 'pending', title: 'Pending Item', description: 'Menunggu', source: 'sys', occurred_at: null, meta: {} }} />
+        <TimelineEventItem
+          event={{
+            id: 'p-1',
+            category: 'system',
+            status: 'pending',
+            title: 'Pending Item',
+            description: 'Menunggu',
+            source: 'sys',
+            occurred_at: null,
+            meta: {},
+          }}
+        />
         <StudentExamsTab exams={{ attempts: [], sessions: [] }} />
         <StudentCoursesMaterialsTab courses={[]} materials={[]} />
         <StudentExtrasTab />
@@ -350,19 +418,20 @@ describe('userActivity feature suite', () => {
 
     api.mockResolvedValueOnce({
       users: [SAMPLE_STUDENT_USER, SAMPLE_STAFF_USER],
-      summary: { total_users: 2, total_students: 1, total_staff: 1, total_teachers: 1, total_reviewers: 0, active_7d: 1, total_violations: 2 },
+      summary: {
+        total_users: 2,
+        total_students: 1,
+        total_staff: 1,
+        total_teachers: 1,
+        total_reviewers: 0,
+        active_7d: 1,
+        total_violations: 2,
+      },
       departments: ['Quality', 'Production'],
       pagination: { page: 1, limit: 25, total: 2, totalPages: 1 },
     });
 
-    render(
-      <UserActivityDirectory
-        isAdmin
-        refreshSignal={0}
-        onSelectUser={onSelectUser}
-        onDataChange={onDataChange}
-      />
-    );
+    render(<UserActivityDirectory isAdmin refreshSignal={0} onSelectUser={onSelectUser} onDataChange={onDataChange} />);
 
     await waitFor(() => {
       expect(screen.getAllByText('Dina Student').length).toBeGreaterThan(0);

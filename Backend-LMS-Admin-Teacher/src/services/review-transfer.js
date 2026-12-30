@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const { sql, pool: defaultPool } = require('../config/database');
-const { sendReviewInvitation } = require('./review-mail');
+const { sendReviewInvitation } = require('./mail/review-mail');
 const env = require('../config/env');
 
 async function loadTransferParticipants(transaction, sourceNpk, targetReviewerNpk) {
@@ -37,7 +37,7 @@ async function sendTransferredReviewEmail({ targetRow, tasks, rawToken, expiresA
       materialTitle: `${tasks.length} tugas review yang dialihkan`,
       courseTitle: tasks[0].course_title,
       reviewUrl,
-      expiresAt
+      expiresAt,
     });
     return true;
   } catch (mailErr) {
@@ -90,7 +90,7 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
         FROM dbo.courses WITH (UPDLOCK, HOLDLOCK)
         WHERE reviewer_npk = @source AND review_status IN ('pending_review', 'pending_admin')
         ORDER BY course_id
-      `)
+      `),
     ]);
 
     const tasks = tasksRes.recordset;
@@ -104,8 +104,7 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
       await new sql.Request(transaction)
         .input('source', sql.VarChar(50), sourceNpk)
         .input('target', sql.VarChar(50), targetRow.employee_npk)
-        .input('revokedAt', sql.DateTime2, revokedAt)
-        .query(`
+        .input('revokedAt', sql.DateTime2, revokedAt).query(`
           IF OBJECT_ID(N'dbo.course_review_links', N'U') IS NOT NULL
             UPDATE crl SET revoked_at = @revokedAt
             FROM dbo.course_review_links crl
@@ -125,15 +124,14 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
         emailSent: false,
         target: targetRow,
         source: sourceRow,
-        message: `${totalTransferred} tugas review berhasil dialihkan ke ${targetRow.fullname}.`
+        message: `${totalTransferred} tugas review berhasil dialihkan ke ${targetRow.fullname}.`,
       };
     }
 
     await new sql.Request(transaction)
       .input('source', sql.VarChar(50), sourceNpk)
       .input('target', sql.VarChar(50), targetRow.employee_npk)
-      .input('revokedAt', sql.DateTime2, revokedAt)
-      .query(`
+      .input('revokedAt', sql.DateTime2, revokedAt).query(`
         UPDATE rl SET revoked_at = @revokedAt
         FROM dbo.material_review_links rl
         JOIN dbo.material_submissions ms ON ms.submission_id = rl.submission_id
@@ -147,8 +145,7 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
       .input('submissionId', sql.BigInt, tasks[0].submission_id)
       .input('target', sql.VarChar(50), targetRow.employee_npk)
       .input('hash', sql.Char(64), tokenHash)
-      .input('expires', sql.DateTime2, expiresAt)
-      .query(`
+      .input('expires', sql.DateTime2, expiresAt).query(`
         INSERT INTO dbo.material_review_links (submission_id, reviewer_npk, token_hash, expires_at)
         VALUES (@submissionId, @target, @hash, @expires)
       `);
@@ -162,7 +159,7 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
       expiresAt,
       target: targetRow,
       source: sourceRow,
-      message: `${tasks.length} tugas review berhasil dialihkan ke ${targetRow.fullname}.`
+      message: `${tasks.length} tugas review berhasil dialihkan ke ${targetRow.fullname}.`,
     };
   } catch (err) {
     if (ownsTransaction) await transaction.rollback().catch(() => {});
@@ -171,4 +168,3 @@ async function transferReviewerTasks({ sourceNpk, targetReviewerNpk, tx = null, 
 }
 
 module.exports = { transferReviewerTasks };
-

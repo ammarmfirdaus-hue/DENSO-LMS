@@ -8,11 +8,13 @@ let pool;
 function getQuizStore() {
   // Support passwordless local MySQL development; config/env.js requires a
   // strong Student database password for production deployments.
-  pool ||= mysql.createPool(buildStudentDbConfig(env, {
-    waitForConnections: true,
-    connectionLimit: 25,
-    queueLimit: 0
-  }));
+  pool ||= mysql.createPool(
+    buildStudentDbConfig(env, {
+      waitForConnections: true,
+      connectionLimit: 25,
+      queueLimit: 0,
+    })
+  );
   return pool;
 }
 

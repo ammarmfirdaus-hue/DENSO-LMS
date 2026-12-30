@@ -6,14 +6,14 @@ const {
   ROLE_KEYS,
   DEFAULT_ROLE_DEFINITIONS,
   DEFAULT_ROLE_PERMISSIONS,
-  ROLE_PRESETS
-} = require('./role-permission-catalog');
+  ROLE_PRESETS,
+} = require('../constants/role-permission-catalog');
 
 const CACHE_TTL_MS = 30 * 1000;
 
 let cache = {
   loadedAt: 0,
-  roles: null
+  roles: null,
 };
 let inFlightMatrixLoad = null;
 let seededOnce = false;
@@ -24,7 +24,7 @@ function buildDefaultMatrix() {
   for (const roleKey of ROLE_KEYS) {
     result[roleKey] = {
       ...DEFAULT_ROLE_DEFINITIONS[roleKey],
-      permissions: new Set(DEFAULT_ROLE_PERMISSIONS[roleKey])
+      permissions: new Set(DEFAULT_ROLE_PERMISSIONS[roleKey]),
     };
   }
   return result;
@@ -38,7 +38,7 @@ function enforceSystemSafeguards(roleKey, definition) {
   return {
     ...definition,
     can_access_staff_portal: true,
-    permissions: perms
+    permissions: perms,
   };
 }
 
@@ -47,27 +47,35 @@ async function ensureSeeded() {
   const existing = await pool.request().query(`SELECT COUNT(*) AS total FROM dbo.lms_role_definitions`);
   if (Number(existing.recordset[0]?.total || 0) >= ROLE_KEYS.length) return;
 
-  await Promise.all(ROLE_KEYS.map(async (roleKey) => {
-    const def = DEFAULT_ROLE_DEFINITIONS[roleKey];
-    await pool.request()
-      .input('key', sql.VarChar(30), def.role_key)
-      .input('name', sql.NVarChar(100), def.display_name)
-      .input('desc', sql.NVarChar(500), def.description)
-      .input('portal', sql.VarChar(30), def.portal_target)
-      .input('staff', sql.Bit, def.can_access_staff_portal ? 1 : 0)
-      .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_role_definitions WHERE role_key=@key)
+  await Promise.all(
+    ROLE_KEYS.map(async (roleKey) => {
+      const def = DEFAULT_ROLE_DEFINITIONS[roleKey];
+      await pool
+        .request()
+        .input('key', sql.VarChar(30), def.role_key)
+        .input('name', sql.NVarChar(100), def.display_name)
+        .input('desc', sql.NVarChar(500), def.description)
+        .input('portal', sql.VarChar(30), def.portal_target)
+        .input('staff', sql.Bit, def.can_access_staff_portal ? 1 : 0)
+        .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_role_definitions WHERE role_key=@key)
         INSERT INTO dbo.lms_role_definitions(role_key,display_name,description,portal_target,can_access_staff_portal)
         VALUES(@key,@name,@desc,@portal,@staff);`);
 
-    const defaultAllowed = new Set(DEFAULT_ROLE_PERMISSIONS[roleKey] || []);
-    await Promise.all(PERMISSION_KEYS.map((permKey) => pool.request()
-      .input('role', sql.VarChar(30), roleKey)
-      .input('perm', sql.VarChar(80), permKey)
-      .input('allowed', sql.Bit, defaultAllowed.has(permKey) ? 1 : 0)
-      .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_role_permissions WHERE role_key=@role AND permission_key=@perm)
+      const defaultAllowed = new Set(DEFAULT_ROLE_PERMISSIONS[roleKey] || []);
+      await Promise.all(
+        PERMISSION_KEYS.map((permKey) =>
+          pool
+            .request()
+            .input('role', sql.VarChar(30), roleKey)
+            .input('perm', sql.VarChar(80), permKey)
+            .input('allowed', sql.Bit, defaultAllowed.has(permKey) ? 1 : 0)
+            .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_role_permissions WHERE role_key=@role AND permission_key=@perm)
         INSERT INTO dbo.lms_role_permissions(role_key,permission_key,is_allowed)
-        VALUES(@role,@perm,@allowed);`)));
-  }));
+        VALUES(@role,@perm,@allowed);`)
+        )
+      );
+    })
+  );
 }
 
 function mergeRoleDefinitionsIntoMatrix(matrix, defRows) {
@@ -82,13 +90,13 @@ function mergeRoleDefinitionsIntoMatrix(matrix, defRows) {
       can_access_staff_portal: Boolean(row.can_access_staff_portal),
       updated_by: row.updated_by || null,
       updated_at: row.updated_at || null,
-      permissions: new Set()
+      permissions: new Set(),
     };
   }
 }
 
 function mergePermissionsIntoMatrix(matrix, permRows) {
-  const seenByRole = new Map(ROLE_KEYS.map(k => [k, new Set()]));
+  const seenByRole = new Map(ROLE_KEYS.map((k) => [k, new Set()]));
   for (const row of permRows) {
     if (!matrix[row.role_key] || !PERMISSION_KEY_SET.has(row.permission_key)) continue;
     seenByRole.get(row.role_key).add(row.permission_key);
@@ -109,7 +117,7 @@ function mergePermissionsIntoMatrix(matrix, permRows) {
 // Loads the active role-permission matrix from SQL Server with 30s cache + singleflight coalescing (falls back to defaults on error).
 async function loadRoleMatrix({ forceRefresh = false } = {}) {
   const now = Date.now();
-  if (!forceRefresh && cache.roles && (now - cache.loadedAt) < CACHE_TTL_MS) {
+  if (!forceRefresh && cache.roles && now - cache.loadedAt < CACHE_TTL_MS) {
     return cache.roles;
   }
   if (!forceRefresh && inFlightMatrixLoad) {
@@ -124,8 +132,12 @@ async function loadRoleMatrix({ forceRefresh = false } = {}) {
         seededOnce = true;
       }
       const [defsRes, permsRes] = await Promise.all([
-        pool.request().query(`SELECT role_key,display_name,description,portal_target,can_access_staff_portal,updated_by,updated_at FROM dbo.lms_role_definitions`),
-        pool.request().query(`SELECT role_key,permission_key,is_allowed FROM dbo.lms_role_permissions`)
+        pool
+          .request()
+          .query(
+            `SELECT role_key,display_name,description,portal_target,can_access_staff_portal,updated_by,updated_at FROM dbo.lms_role_definitions`
+          ),
+        pool.request().query(`SELECT role_key,permission_key,is_allowed FROM dbo.lms_role_permissions`),
       ]);
 
       const matrix = buildDefaultMatrix();
@@ -143,7 +155,9 @@ async function loadRoleMatrix({ forceRefresh = false } = {}) {
   })();
 
   if (!forceRefresh) {
-    inFlightMatrixLoad = run.finally(() => { inFlightMatrixLoad = null; });
+    inFlightMatrixLoad = run.finally(() => {
+      inFlightMatrixLoad = null;
+    });
     return inFlightMatrixLoad;
   }
   return run;
@@ -161,14 +175,13 @@ async function getRoleAccessProfile(roleKey) {
   }
   const matrix = await loadRoleMatrix();
   const entry = matrix[roleKey] || DEFAULT_ROLE_DEFINITIONS[roleKey];
-  const permissions = entry?.permissions instanceof Set
-    ? Array.from(entry.permissions)
-    : [...(DEFAULT_ROLE_PERMISSIONS[roleKey] || [])];
+  const permissions =
+    entry?.permissions instanceof Set ? Array.from(entry.permissions) : [...(DEFAULT_ROLE_PERMISSIONS[roleKey] || [])];
   return {
     role_key: roleKey,
     display_name: entry.display_name,
     canAccessStaffPortal: Boolean(entry.can_access_staff_portal),
-    permissions
+    permissions,
   };
 }
 
@@ -180,7 +193,7 @@ async function hasRolePermission(roleKey, requiredPermissions = []) {
   const matrix = await loadRoleMatrix();
   const entry = matrix[roleKey];
   if (!entry) return false;
-  return list.some(perm => entry.permissions.has(perm));
+  return list.some((perm) => entry.permissions.has(perm));
 }
 
 // Computes added and removed permission keys between two states for audit logging.
@@ -204,7 +217,7 @@ async function updateRolePermissions({
   canAccessStaffPortal,
   permissions,
   actorNpk,
-  note = ''
+  note = '',
 }) {
   if (!ROLE_KEYS.includes(roleKey)) {
     const error = new Error('Role tidak dikenal.');
@@ -214,13 +227,17 @@ async function updateRolePermissions({
 
   const currentMatrix = await loadRoleMatrix({ forceRefresh: true });
   const prevEntry = currentMatrix[roleKey];
-  const validPerms = (Array.isArray(permissions) ? permissions : []).filter(key => PERMISSION_KEY_SET.has(key));
+  const validPerms = (Array.isArray(permissions) ? permissions : []).filter((key) => PERMISSION_KEY_SET.has(key));
   const nextSafe = enforceSystemSafeguards(roleKey, {
     ...prevEntry,
-    display_name: String(displayName || prevEntry.display_name).trim().slice(0, 100),
-    description: String(description ?? prevEntry.description).trim().slice(0, 500),
+    display_name: String(displayName || prevEntry.display_name)
+      .trim()
+      .slice(0, 100),
+    description: String(description ?? prevEntry.description)
+      .trim()
+      .slice(0, 500),
     can_access_staff_portal: Boolean(canAccessStaffPortal),
-    permissions: new Set(validPerms)
+    permissions: new Set(validPerms),
   });
 
   const diff = computePermissionDiff(prevEntry.permissions, nextSafe.permissions);
@@ -243,8 +260,7 @@ async function updateRolePermissions({
       .input('name', sql.NVarChar(100), nextSafe.display_name)
       .input('desc', sql.NVarChar(500), nextSafe.description)
       .input('staff', sql.Bit, nextSafe.can_access_staff_portal ? 1 : 0)
-      .input('actor', sql.VarChar(50), actorNpk)
-      .query(`UPDATE dbo.lms_role_definitions
+      .input('actor', sql.VarChar(50), actorNpk).query(`UPDATE dbo.lms_role_definitions
         SET display_name=@name, description=@desc, can_access_staff_portal=@staff, updated_by=@actor, updated_at=SYSUTCDATETIME()
         WHERE role_key=@key;`);
 
@@ -252,7 +268,8 @@ async function updateRolePermissions({
       .input('role', sql.VarChar(30), roleKey)
       .input('actor', sql.VarChar(50), actorNpk);
     const mergeValues = PERMISSION_KEYS.map((permKey, idx) => {
-      mergeReq.input(`perm${idx}`, sql.VarChar(80), permKey)
+      mergeReq
+        .input(`perm${idx}`, sql.VarChar(80), permKey)
         .input(`allowed${idx}`, sql.Bit, nextSafe.permissions.has(permKey) ? 1 : 0);
       return `(@role, @perm${idx}, @allowed${idx})`;
     });
@@ -266,15 +283,18 @@ async function updateRolePermissions({
       .input('role', sql.VarChar(30), roleKey)
       .input('actor', sql.VarChar(50), actorNpk)
       .input('summary', sql.NVarChar(500), summary)
-      .input('changes', sql.NVarChar(sql.MAX), JSON.stringify({
-        added: diff.added,
-        removed: diff.removed,
-        portalAccess: portalChanged
-          ? { from: prevEntry.can_access_staff_portal, to: nextSafe.can_access_staff_portal }
-          : null,
-        note: note || null
-      }))
-      .query(`INSERT INTO dbo.lms_role_audit_logs(role_key, changed_by, summary, changes_json)
+      .input(
+        'changes',
+        sql.NVarChar(sql.MAX),
+        JSON.stringify({
+          added: diff.added,
+          removed: diff.removed,
+          portalAccess: portalChanged
+            ? { from: prevEntry.can_access_staff_portal, to: nextSafe.can_access_staff_portal }
+            : null,
+          note: note || null,
+        })
+      ).query(`INSERT INTO dbo.lms_role_audit_logs(role_key, changed_by, summary, changes_json)
         VALUES(@role, @actor, @summary, @changes);
         INSERT INTO dbo.activity_logs(employee_npk, activity_type, description)
         VALUES(@actor, 'role_permissions_updated', CONCAT(N'Mengubah hak akses role ', @role, N': ', @summary));`);
@@ -292,17 +312,20 @@ async function updateRolePermissions({
 async function getRoleAuditLogs(limit = 50) {
   if (!pool.connected) return [];
   const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50));
-  const result = await pool.request()
-    .input('limit', sql.Int, safeLimit)
+  const result = await pool.request().input('limit', sql.Int, safeLimit)
     .query(`SELECT TOP (@limit) l.audit_id, l.role_key, l.changed_by,
       COALESCE(ea.fullname, l.changed_by) AS changed_by_name,
       l.summary, l.changes_json, l.created_at
       FROM dbo.lms_role_audit_logs l
       LEFT JOIN dbo.employee_accounts ea ON ea.employee_npk = l.changed_by
       ORDER BY l.audit_id DESC`);
-  return result.recordset.map(row => {
+  return result.recordset.map((row) => {
     let parsedChanges = {};
-    try { parsedChanges = JSON.parse(row.changes_json || '{}'); } catch { /* ignore */ }
+    try {
+      parsedChanges = JSON.parse(row.changes_json || '{}');
+    } catch {
+      /* ignore */
+    }
     return {
       audit_id: row.audit_id,
       role_key: row.role_key,
@@ -310,7 +333,7 @@ async function getRoleAuditLogs(limit = 50) {
       changed_by_name: row.changed_by_name,
       summary: row.summary,
       changes: parsedChanges,
-      created_at: row.created_at
+      created_at: row.created_at,
     };
   });
 }
@@ -318,7 +341,7 @@ async function getRoleAuditLogs(limit = 50) {
 // Returns the full role management payload (catalog, categories, roles, presets, audit logs) for the Admin UI.
 async function getRoleManagementSnapshot() {
   const matrix = await loadRoleMatrix({ forceRefresh: true });
-  const roles = ROLE_KEYS.map(key => ({
+  const roles = ROLE_KEYS.map((key) => ({
     role_key: matrix[key].role_key,
     display_name: matrix[key].display_name,
     description: matrix[key].description,
@@ -326,7 +349,7 @@ async function getRoleManagementSnapshot() {
     can_access_staff_portal: matrix[key].can_access_staff_portal,
     updated_by: matrix[key].updated_by || null,
     updated_at: matrix[key].updated_at || null,
-    permissions: Array.from(matrix[key].permissions)
+    permissions: Array.from(matrix[key].permissions),
   }));
   const categories = Array.from(
     PERMISSION_CATALOG.reduce((map, item) => {
@@ -338,7 +361,7 @@ async function getRoleManagementSnapshot() {
     key,
     label,
     description,
-    applicableRoles
+    applicableRoles,
   }));
   const auditLogs = await getRoleAuditLogs(40);
   return {
@@ -346,7 +369,7 @@ async function getRoleManagementSnapshot() {
     categories,
     roles,
     presets,
-    auditLogs
+    auditLogs,
   };
 }
 
@@ -366,5 +389,5 @@ module.exports = {
   computePermissionDiff,
   updateRolePermissions,
   getRoleAuditLogs,
-  getRoleManagementSnapshot
+  getRoleManagementSnapshot,
 };

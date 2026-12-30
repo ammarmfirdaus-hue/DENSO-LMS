@@ -52,7 +52,7 @@ test('DX_LMS_M_Action_Controls.js decorates buttons and edge cases', async () =>
 
   try {
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Action_Controls.js');
+    require('../../public/assets/js/utils/DX_LMS_M_Action_Controls.js');
     const detailBtn = win.document.getElementById('rowDetail');
     assert.equal(detailBtn.classList.contains('dls-action-icon-only'), true);
     assert.equal(detailBtn.getAttribute('title'), 'Detail');
@@ -180,7 +180,7 @@ test('DX_LMS_M_Pwa_Install.js registers SW and edge cases', async () => {
 
   try {
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Pwa_Install.js');
+    require('../../public/assets/js/components/DX_LMS_M_Pwa_Install.js');
     expect(swRegistered).toBe('./sw.js');
 
     let prompted = 0;

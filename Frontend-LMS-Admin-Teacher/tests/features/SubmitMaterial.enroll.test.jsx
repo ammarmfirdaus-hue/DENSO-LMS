@@ -16,14 +16,14 @@ const mockApi = jest.fn();
 jest.mock('../../src/api/client', () => ({
   API_BASE: 'http://127.0.0.1:3001/api/v1',
   api: (...args) => mockApi(...args),
-  authToken: { get: () => 'tok' }
+  authToken: { get: () => 'tok' },
 }));
 
 jest.mock('../../src/components/TinyEditor', () => ({
   __esModule: true,
   default: ({ value, onChange }) => (
     <textarea aria-label="EditorTeks" value={value} onChange={(e) => onChange(e.target.value)} />
-  )
+  ),
 }));
 
 import showAlert from '../../src/utils/alert';
@@ -43,7 +43,8 @@ test('SubmitMaterialModal loads courses & sessions and edge cases', async () => 
   mockApi.mockImplementation(async (url, opts) => {
     if (url === '/courses') return { courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }] };
     if (url === '/courses/1/detail') return { sessions: [{ session_id: 10, title: 'Sesi 1' }] };
-    if (url === '/courses/1/sessions' && opts?.method === 'POST') return { session: { session_id: 11, title: 'Sesi Baru' } };
+    if (url === '/courses/1/sessions' && opts?.method === 'POST')
+      return { session: { session_id: 11, title: 'Sesi Baru' } };
     return { message: 'Berhasil disimpan' };
   });
 
@@ -53,7 +54,8 @@ test('SubmitMaterialModal loads courses & sessions and edge cases', async () => 
 
   await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/courses/1/detail'));
 
-  const titleInput = screen.queryByPlaceholderText(/Pengenalan Safety|Judul/i) || document.querySelector('input[type="text"]');
+  const titleInput =
+    screen.queryByPlaceholderText(/Pengenalan Safety|Judul/i) || document.querySelector('input[type="text"]');
   if (titleInput) fireEvent.change(titleInput, { target: { value: 'Materi Safety 1' } });
   const editor = screen.getByLabelText('EditorTeks');
   fireEvent.change(editor, { target: { value: 'Konten safety lengkap minimal lima karakter' } });
@@ -62,7 +64,12 @@ test('SubmitMaterialModal loads courses & sessions and edge cases', async () => 
   if (checkbox) fireEvent.click(checkbox);
 
   fireEvent.click(screen.getByRole('button', { name: /Simpan & Tambah Lagi/i }));
-  await waitFor(() => expect(mockApi).toHaveBeenCalledWith(expect.stringContaining('/courses/sessions/10/materials'), expect.objectContaining({ method: 'POST' })));
+  await waitFor(() =>
+    expect(mockApi).toHaveBeenCalledWith(
+      expect.stringContaining('/courses/sessions/10/materials'),
+      expect.objectContaining({ method: 'POST' })
+    )
+  );
   if (titleInput) fireEvent.change(titleInput, { target: { value: 'Materi Safety 2' } });
   fireEvent.change(editor, { target: { value: 'Konten safety lanjutan minimal lima karakter' } });
   fireEvent.click(screen.getByRole('button', { name: /Simpan & Selesai/i }));
@@ -78,8 +85,8 @@ test('MobileTableScrollHint nudges overflowing table on mobile viewport', () => 
       addListener: jest.fn(),
       removeListener: jest.fn(),
       addEventListener: jest.fn(),
-      removeEventListener: jest.fn()
-    }))
+      removeEventListener: jest.fn(),
+    })),
   });
 
   let ioCb = null;
@@ -101,8 +108,18 @@ test('MobileTableScrollHint nudges overflowing table on mobile viewport', () => 
       <MobileTableScrollHint />
       <div className="overflow-x-auto" data-testid="tbl-wrap">
         <table>
-          <thead><tr><th>Nama</th><th>Nilai</th></tr></thead>
-          <tbody><tr><td>Dina</td><td>95</td></tr></tbody>
+          <thead>
+            <tr>
+              <th>Nama</th>
+              <th>Nilai</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Dina</td>
+              <td>95</td>
+            </tr>
+          </tbody>
         </table>
       </div>
     </MemoryRouter>
@@ -141,7 +158,12 @@ test('Sidebar searches menus, dismisses badges, and edge cases', async () => {
   render(
     <MemoryRouter initialEntries={['/courses']}>
       <Sidebar
-        user={{ sub: '100001', name: 'Admin Utama', role: 'admin', permissions: ['dashboard.view', 'courses.view', 'grades.view', 'users.view'] }}
+        user={{
+          sub: '100001',
+          name: 'Admin Utama',
+          role: 'admin',
+          permissions: ['dashboard.view', 'courses.view', 'grades.view', 'users.view'],
+        }}
         onLogout={onLogout}
         open={true}
         onClose={onClose}
@@ -180,10 +202,17 @@ test('DX_LMS_T_Enrollments validates bulk enrollment scope and submits', async (
     if (url.includes('/enrollments')) {
       return {
         requests: [
-          { request_id: 1, student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: 'LOTO', status: 'pending' }
+          {
+            request_id: 1,
+            student_npk: '400001',
+            student_name: 'Dina',
+            course_code: 'DX-01',
+            course_title: 'LOTO',
+            status: 'pending',
+          },
         ],
         courses: [{ course_id: 1, course_code: 'DX-01', title: 'LOTO', enrollment_scope: 'all' }],
-        students: [{ npk: '400001', fullname: 'Dina', department: 'QA' }]
+        students: [{ npk: '400001', fullname: 'Dina', department: 'QA' }],
       };
     }
     return { message: 'Target diperbarui' };

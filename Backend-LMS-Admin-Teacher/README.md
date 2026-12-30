@@ -69,6 +69,7 @@ The API supports SSO, course/material workflow, account/reviewer administration,
 ### Live security & pentest checks
 
 Authorized local stack live security probes reside in `tests/security/live-*.mjs` (shared helper: `tests/helpers/live-security.helper.mjs`):
+
 - Scope: `http://127.0.0.1:3001/api/v1` (non-destructive probes using seeded local demo accounts; created forum test threads are cleaned up automatically).
 - Coverage: login brute-force & enumeration (`live-01-auth.mjs`), JWT signing/claims/algorithm pinning & RBAC (`live-02-authz-jwt.mjs`), XSS/SQLi & payload limits (`live-03-injection.mjs`), cross-role IDOR & Origin checks (`live-04-idor.mjs`), SSO cookie flags, CORS, TRACE/PROPFIND, dotfiles, spoofed-MIME uploads & XFF rate-limit resilience (`live-06-session-and-hardening.mjs`), and read/write rate-limit saturation (`live-05-rate-limit.mjs`).
 - Run isolated tests: `npm test` (or `npm run test:security`).

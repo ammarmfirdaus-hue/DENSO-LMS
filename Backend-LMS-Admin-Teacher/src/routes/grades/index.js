@@ -13,4 +13,3 @@ registerGradeQuizAnswerRoutes(router);
 registerGradeReleaseRoutes(router);
 
 module.exports = router;
-

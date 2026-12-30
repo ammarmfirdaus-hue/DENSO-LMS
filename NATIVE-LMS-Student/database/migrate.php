@@ -20,7 +20,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $projectRoot = dirname(__DIR__);
-require_once $projectRoot . '/includes/Database.php';
+require_once $projectRoot . '/includes/config/Database.php';
 
 $rawCommand = strtolower((string) ($argv[1] ?? 'status'));
 $commandMap = [

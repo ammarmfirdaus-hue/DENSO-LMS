@@ -4,10 +4,10 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes, Outlet } from 'react-router-dom';
 import { SUITE_ADMIN_USER, createMockApi } from '../helpers/suiteApiMocks.js';
 
-const { mock_state, mock_apiProxy } = ({
+const { mock_state, mock_apiProxy } = {
   mock_state: { failMethods: new Set(), customFetchOk: true, apiFn: async () => ({}) },
-  mock_apiProxy: jest.fn((...args) => mock_state.apiFn(...args))
-});
+  mock_apiProxy: jest.fn((...args) => mock_state.apiFn(...args)),
+};
 mock_state.apiFn = createMockApi(mock_state);
 
 jest.mock('../../src/api/client', () => {
@@ -18,29 +18,37 @@ jest.mock('../../src/api/client', () => {
     authToken: { get: () => 'tok', set: jest.fn(), clear: jest.fn() },
     storeApiBaseUrl: jest.fn(),
     api: (...args) => mock_apiProxy(...args),
-    fetchApi: jest.fn(async () => mock_state.customFetchOk ? ({ ok: true, blob: async () => new Blob(['pdf']), json: async () => ({}) }) : ({ ok: false, status: 500 }))
+    fetchApi: jest.fn(async () =>
+      mock_state.customFetchOk
+        ? { ok: true, blob: async () => new Blob(['pdf']), json: async () => ({}) }
+        : { ok: false, status: 500 }
+    ),
   };
 });
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
     info: jest.fn(),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Tidak memenuhi')
-  }
+    prompt: jest.fn(async () => 'Tidak memenuhi'),
+  },
 }));
 
-jest.mock('../../src/components/TinyEditor', () => ({ __esModule: true, default: ({ value, onChange }) => (
+jest.mock('../../src/components/TinyEditor', () => ({
+  __esModule: true,
+  default: ({ value, onChange }) => (
     <textarea aria-label="Editor" value={value || ''} onChange={(e) => onChange?.(e.target.value)} />
-  )
+  ),
 }));
 
 const JobsCenter = require('../../src/components/JobsCenter.jsx').default;
 const SettingsApiPage = require('../../src/features/settings/DX_LMS_M_Settings_Api.jsx').default;
 const RoleAccessPage = require('../../src/features/roles/DX_LMS_M_Role_Access.jsx').default;
-const QuestionFormModal = require('../../src/features/quizzes/QuestionFormModal.jsx').default;
+const QuestionFormModal = require('../../src/features/quizzes/components/QuestionFormModal.jsx').default;
 const SubmitMaterialForm = require('../../src/features/materials/SubmitMaterialForm.jsx').default;
 const EditMaterialModal = require('../../src/features/materials/EditMaterialModal.jsx').default;
 
@@ -86,8 +94,14 @@ describe('Jobs, Settings, Roles, Modals', () => {
     if (completedItem) fireEvent.keyDown(completedItem, { key: 'Enter', bubbles: true });
 
     cleanup();
-    globalThis.fetch = jest.fn(async () => { throw new Error('Offline'); });
-    render(<MemoryRouter><SettingsApiPage /></MemoryRouter>);
+    globalThis.fetch = jest.fn(async () => {
+      throw new Error('Offline');
+    });
+    render(
+      <MemoryRouter>
+        <SettingsApiPage />
+      </MemoryRouter>
+    );
     expect(await screen.findByText(/Integrasi API/i)).toBeTruthy();
     const testBtn = screen.getAllByRole('button').find((b) => /Uji|Test/i.test(b.textContent || ''));
     if (testBtn) fireEvent.click(testBtn);
@@ -99,9 +113,17 @@ describe('Jobs, Settings, Roles, Modals', () => {
 
     cleanup();
     mock_state.failMethods = new Set(['GET']);
-    render(<MemoryRouter><SettingsApiPage /></MemoryRouter>);
+    render(
+      <MemoryRouter>
+        <SettingsApiPage />
+      </MemoryRouter>
+    );
     cleanup();
-    render(<MemoryRouter><RoleAccessPage /></MemoryRouter>);
+    render(
+      <MemoryRouter>
+        <RoleAccessPage />
+      </MemoryRouter>
+    );
     await waitFor(() => expect(mock_apiProxy).toHaveBeenCalled());
     mock_state.failMethods.clear();
 
@@ -127,7 +149,14 @@ describe('Jobs, Settings, Roles, Modals', () => {
         onClose={jest.fn()}
         onSave={jest.fn()}
         remainingPoints={50}
-        initialQuestion={{ questionType: 'pg', text: 'Q1', imagePath: '/uploads/q.png', options: ['A', 'B'], correctOption: 0, points: 20 }}
+        initialQuestion={{
+          questionType: 'pg',
+          text: 'Q1',
+          imagePath: '/uploads/q.png',
+          options: ['A', 'B'],
+          correctOption: 0,
+          points: 20,
+        }}
       />
     );
     const fileInp = document.querySelector('input[type="file"]');
@@ -165,10 +194,22 @@ describe('Jobs, Settings, Roles, Modals', () => {
 
     cleanup();
     const onSucc = jest.fn();
-    render(<EditMaterialModal submission={{ submission_id: 1, title: 'Vid', material_type: 'video', content: '' }} onClose={jest.fn()} onSuccess={onSucc} />);
+    render(
+      <EditMaterialModal
+        submission={{ submission_id: 1, title: 'Vid', material_type: 'video', content: '' }}
+        onClose={jest.fn()}
+        onSuccess={onSucc}
+      />
+    );
     fireEvent.submit(document.querySelector('form'));
     cleanup();
-    render(<EditMaterialModal submission={{ submission_id: 2, title: 'Vid', material_type: 'video', content: 'https://youtu.be/abc' }} onClose={jest.fn()} onSuccess={onSucc} />);
+    render(
+      <EditMaterialModal
+        submission={{ submission_id: 2, title: 'Vid', material_type: 'video', content: 'https://youtu.be/abc' }}
+        onClose={jest.fn()}
+        onSuccess={onSucc}
+      />
+    );
     fireEvent.submit(document.querySelector('form'));
     await waitFor(() => expect(onSucc).toHaveBeenCalled());
   });

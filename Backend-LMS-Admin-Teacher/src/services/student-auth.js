@@ -3,7 +3,7 @@ const mysql = require('mysql2/promise');
 const crypto = require('node:crypto');
 const env = require('../config/env');
 const { buildStudentDbConfig } = require('../config/student-db');
-const { comparePassword, hashPassword } = require('./bcrypt-pool');
+const { comparePassword, hashPassword } = require('./security/bcrypt-pool');
 
 let pool;
 let managementPool;
@@ -14,26 +14,30 @@ const STUDENT_POOL_MAX = Math.max(25, Number(process.env.STUDENT_DB_POOL_MAX) ||
 // Separate MySQL pool for student login/auth checks; disabled when STUDENT_AUTH_ENABLED !== 'true'.
 function getStudentPool() {
   if (env.STUDENT_AUTH_ENABLED !== 'true') return null;
-  pool ||= mysql.createPool(buildStudentDbConfig(env, {
-    waitForConnections: true,
-    connectionLimit: STUDENT_POOL_MAX,
-    queueLimit: 0,
-    enableKeepAlive: true,
-    keepAliveInitialDelay: 10000
-  }));
+  pool ||= mysql.createPool(
+    buildStudentDbConfig(env, {
+      waitForConnections: true,
+      connectionLimit: STUDENT_POOL_MAX,
+      queueLimit: 0,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000,
+    })
+  );
   return pool;
 }
 
 function getStudentManagementPool() {
   // A blank password is supported only by local development setups that use
   // passwordless MySQL. config/env.js enforces a strong password in production.
-  managementPool ||= mysql.createPool(buildStudentDbConfig(env, {
-    waitForConnections: true,
-    connectionLimit: STUDENT_POOL_MAX,
-    queueLimit: 0,
-    enableKeepAlive: true,
-    keepAliveInitialDelay: 10000
-  }));
+  managementPool ||= mysql.createPool(
+    buildStudentDbConfig(env, {
+      waitForConnections: true,
+      connectionLimit: STUDENT_POOL_MAX,
+      queueLimit: 0,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000,
+    })
+  );
   return managementPool;
 }
 
@@ -56,7 +60,7 @@ async function authenticateStudent(npk, password) {
     fullname: student.fullname,
     email: student.email,
     role: 'student',
-    student_id: Number(student.student_id)
+    student_id: Number(student.student_id),
   };
 }
 
@@ -76,8 +80,13 @@ async function isStudentSessionActive({ studentId, npk, mode = '', sourceRole = 
 
 async function studentHasCourseAccess(studentId, courseCode, accountType = 'student') {
   const studentPool = getStudentPool();
-  if (!studentPool || !['student', 'teacher_shadow'].includes(accountType)
-    || !Number.isSafeInteger(Number(studentId)) || Number(studentId) < 1) return false;
+  if (
+    !studentPool ||
+    !['student', 'teacher_shadow'].includes(accountType) ||
+    !Number.isSafeInteger(Number(studentId)) ||
+    Number(studentId) < 1
+  )
+    return false;
   const [rows] = await studentPool.execute(
     `SELECT 1 FROM student_accounts s
      JOIN course_enrollments e ON e.student_id=s.student_id
@@ -91,8 +100,13 @@ async function studentHasCourseAccess(studentId, courseCode, accountType = 'stud
 
 async function studentHasSessionAccess(studentId, courseCode, sessionCode, accountType = 'student') {
   const studentPool = getStudentPool();
-  if (!studentPool || !['student', 'teacher_shadow'].includes(accountType)
-    || !Number.isSafeInteger(Number(studentId)) || Number(studentId) < 1) return false;
+  if (
+    !studentPool ||
+    !['student', 'teacher_shadow'].includes(accountType) ||
+    !Number.isSafeInteger(Number(studentId)) ||
+    Number(studentId) < 1
+  )
+    return false;
   const [rows] = await studentPool.execute(
     `SELECT 1 FROM student_accounts s
      JOIN course_enrollments e ON e.student_id=s.student_id
@@ -163,7 +177,19 @@ async function getActiveStudentRecipient(npk) {
   return rows[0] || null;
 }
 
-async function createStudentAccount({ npk, fullname, email, passwordHash, status = 'active', department = null, position = null, phoneNumber = null, birthDate = null, birthPlace = null, plant = null }) {
+async function createStudentAccount({
+  npk,
+  fullname,
+  email,
+  passwordHash,
+  status = 'active',
+  department = null,
+  position = null,
+  phoneNumber = null,
+  birthDate = null,
+  birthPlace = null,
+  plant = null,
+}) {
   if (env.NODE_ENV === 'production' && !env.STUDENT_DB_PASSWORD) {
     const error = new Error('Kredensial database Student belum dikonfigurasi.');
     error.status = 503;
@@ -172,7 +198,19 @@ async function createStudentAccount({ npk, fullname, email, passwordHash, status
   const activePool = getStudentManagementPool();
   const [insRes] = await activePool.execute(
     `INSERT INTO student_accounts(npk,fullname,email,password_hash,status,department,position_name,phone_number,birth_date,birth_place,plant) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-    [npk, fullname, email, passwordHash, status, department || null, position || null, phoneNumber || null, birthDate || null, birthPlace || null, plant || null]
+    [
+      npk,
+      fullname,
+      email,
+      passwordHash,
+      status,
+      department || null,
+      position || null,
+      phoneNumber || null,
+      birthDate || null,
+      birthPlace || null,
+      plant || null,
+    ]
   );
   const insertedId = Number(insRes?.insertId || 0);
   if (insertedId > 0) {
@@ -191,7 +229,10 @@ async function listStudentAccounts() {
 }
 
 // Updates a student account; throws 409 NPK_EXISTS on NPK collision and preserves omitted optional profile fields.
-async function updateStudentAccount(npk, { newNpk, fullname, email, status, passwordHash, department, position, phoneNumber, birthDate, birthPlace, plant }) {
+async function updateStudentAccount(
+  npk,
+  { newNpk, fullname, email, status, passwordHash, department, position, phoneNumber, birthDate, birthPlace, plant }
+) {
   const pool = getStudentManagementPool();
   const [existing] = await pool.execute(
     "SELECT student_id, npk, department, position_name, phone_number, birth_date, birth_place, plant, avatar_path FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
@@ -208,16 +249,29 @@ async function updateStudentAccount(npk, { newNpk, fullname, email, status, pass
       throw err;
     }
   }
-  const nextDept = department !== undefined ? (department || null) : existing[0].department;
-  const nextPos = position !== undefined ? (position || null) : existing[0].position_name;
-  const nextPhone = phoneNumber !== undefined ? (phoneNumber || null) : existing[0].phone_number;
-  const nextBirthDate = birthDate !== undefined ? (birthDate || null) : existing[0].birth_date;
-  const nextBirthPlace = birthPlace !== undefined ? (birthPlace || null) : existing[0].birth_place;
-  const nextPlant = plant !== undefined ? (plant || null) : existing[0].plant;
+  const nextDept = department !== undefined ? department || null : existing[0].department;
+  const nextPos = position !== undefined ? position || null : existing[0].position_name;
+  const nextPhone = phoneNumber !== undefined ? phoneNumber || null : existing[0].phone_number;
+  const nextBirthDate = birthDate !== undefined ? birthDate || null : existing[0].birth_date;
+  const nextBirthPlace = birthPlace !== undefined ? birthPlace || null : existing[0].birth_place;
+  const nextPlant = plant !== undefined ? plant || null : existing[0].plant;
   await pool.execute(
     `UPDATE student_accounts SET npk=?,fullname=?,email=?,status=?,department=?,position_name=?,phone_number=?,birth_date=?,birth_place=?,plant=?,
      password_hash=COALESCE(?,password_hash),updated_at=CURRENT_TIMESTAMP WHERE student_id=?`,
-    [targetNpk, fullname, email, status, nextDept, nextPos, nextPhone, nextBirthDate, nextBirthPlace, nextPlant, passwordHash, existing[0].student_id]
+    [
+      targetNpk,
+      fullname,
+      email,
+      status,
+      nextDept,
+      nextPos,
+      nextPhone,
+      nextBirthDate,
+      nextBirthPlace,
+      nextPlant,
+      passwordHash,
+      existing[0].student_id,
+    ]
   );
   return {
     npk: targetNpk,
@@ -227,7 +281,7 @@ async function updateStudentAccount(npk, { newNpk, fullname, email, status, pass
     birth_date: nextBirthDate,
     birth_place: nextBirthPlace,
     plant: nextPlant,
-    avatar_path: existing[0].avatar_path || null
+    avatar_path: existing[0].avatar_path || null,
   };
 }
 
@@ -236,7 +290,15 @@ async function getStudentAccountState(npk) {
     "SELECT status,password_hash,fullname,email FROM student_accounts WHERE npk=? AND account_type='student' LIMIT 1",
     [npk]
   );
-  return rows[0] ? { status: rows[0].status, hasPassword: Boolean(rows[0].password_hash), fullname: rows[0].fullname, email: rows[0].email, role: 'student' } : null;
+  return rows[0]
+    ? {
+        status: rows[0].status,
+        hasPassword: Boolean(rows[0].password_hash),
+        fullname: rows[0].fullname,
+        email: rows[0].email,
+        role: 'student',
+      }
+    : null;
 }
 
 async function deactivateStudentAccount(npk) {
@@ -252,10 +314,9 @@ async function deactivateStudentAccount(npk) {
 async function deleteStudentAccount(npk) {
   const activePool = getStudentManagementPool();
   try {
-    const [result] = await activePool.execute(
-      "DELETE FROM student_accounts WHERE npk=? AND account_type='student'",
-      [npk]
-    );
+    const [result] = await activePool.execute("DELETE FROM student_accounts WHERE npk=? AND account_type='student'", [
+      npk,
+    ]);
     return Number(result?.affectedRows || 0) > 0;
   } catch (error) {
     if (error.code === 'ER_ROW_IS_REFERENCED_2' || error.errno === 1451) {
@@ -265,11 +326,13 @@ async function deleteStudentAccount(npk) {
         const outcome = await preserveAndDeleteStudentAccount(npk, {
           studentPool: activePool,
           mssqlPool,
-          accountTypes: ['student']
+          accountTypes: ['student'],
         });
         if (outcome && typeof outcome === 'object') return Boolean(outcome.deleted);
       }
-      const blocked = new Error('Akun Student memiliki riwayat course, progres, atau aktivitas. Gunakan Nonaktifkan agar riwayat tetap tersimpan.');
+      const blocked = new Error(
+        'Akun Student memiliki riwayat course, progres, atau aktivitas. Gunakan Nonaktifkan agar riwayat tetap tersimpan.'
+      );
       blocked.code = 'USER_HAS_HISTORY';
       throw blocked;
     }
@@ -291,7 +354,7 @@ async function promoteStudentAccountToTeacherShadow(npk, { fullname, email, pass
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute(
-      "SELECT student_id,account_type FROM student_accounts WHERE npk=? FOR UPDATE",
+      'SELECT student_id,account_type FROM student_accounts WHERE npk=? FOR UPDATE',
       [npk]
     );
     if (!rows.length || rows[0].account_type !== 'student') {
@@ -308,7 +371,9 @@ async function promoteStudentAccountToTeacherShadow(npk, { fullname, email, pass
   } catch (error) {
     await connection.rollback().catch(() => {});
     throw error;
-  } finally { connection.release(); }
+  } finally {
+    connection.release();
+  }
 }
 
 // Provisions or refreshes the teacher_shadow account used when a teacher previews the Student portal.
@@ -329,14 +394,18 @@ async function ensureTeacherShadowAccount({ npk, fullname, email: teacherEmail, 
     if (rows.length) {
       if (rows[0].account_type !== 'teacher_shadow') {
         await connection.rollback();
-        const error = new Error('Akun Student dengan NPK ini perlu dipromosikan melalui Kelola Pengguna terlebih dahulu.');
+        const error = new Error(
+          'Akun Student dengan NPK ini perlu dipromosikan melalui Kelola Pengguna terlebih dahulu.'
+        );
         error.status = 409;
         error.code = 'STUDENT_PROMOTION_REQUIRED';
         throw error;
       }
       if (rows[0].status !== 'active') {
         await connection.rollback();
-        const error = new Error('Akun belajar teacher tidak aktif pada database Student. Hubungi Admin untuk menyinkronkan akun.');
+        const error = new Error(
+          'Akun belajar teacher tidak aktif pada database Student. Hubungi Admin untuk menyinkronkan akun.'
+        );
         error.status = 403;
         error.code = 'TEACHER_SHADOW_INACTIVE';
         throw error;
@@ -364,14 +433,36 @@ async function ensureTeacherShadowAccount({ npk, fullname, email: teacherEmail, 
   } catch (error) {
     await connection.rollback().catch(() => {});
     throw error;
-  } finally { connection.release(); }
+  } finally {
+    connection.release();
+  }
 }
 
 async function closeStudentAuthPool() {
   const pools = [pool, managementPool].filter(Boolean);
   pool = null;
   managementPool = null;
-  await Promise.all(pools.map(activePool => activePool.end()));
+  await Promise.all(pools.map((activePool) => activePool.end()));
 }
 
-module.exports = { authenticateStudent, isStudentSessionActive, studentHasCourseAccess, studentHasSessionAccess, getStudentIdentity, listStudentActivityLogs, listActiveStudentRecipients, getActiveStudentRecipient, createStudentAccount, listStudentAccounts, updateStudentAccount, getStudentAccountState, deactivateStudentAccount, deleteStudentAccount, getStudentAccountForPromotion, promoteStudentAccountToTeacherShadow, ensureTeacherShadowAccount, getStudentManagementPool, closeStudentAuthPool };
+module.exports = {
+  authenticateStudent,
+  isStudentSessionActive,
+  studentHasCourseAccess,
+  studentHasSessionAccess,
+  getStudentIdentity,
+  listStudentActivityLogs,
+  listActiveStudentRecipients,
+  getActiveStudentRecipient,
+  createStudentAccount,
+  listStudentAccounts,
+  updateStudentAccount,
+  getStudentAccountState,
+  deactivateStudentAccount,
+  deleteStudentAccount,
+  getStudentAccountForPromotion,
+  promoteStudentAccountToTeacherShadow,
+  ensureTeacherShadowAccount,
+  getStudentManagementPool,
+  closeStudentAuthPool,
+};

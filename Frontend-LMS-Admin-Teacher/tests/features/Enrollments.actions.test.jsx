@@ -83,12 +83,15 @@ describe('DX_LMS_T_Enrollments decisions, batch queue, and bulk actions', () => 
     // Batch approve all pending requests
     const batchBtn = screen.getByRole('button', { name: /Setujui Semua/i });
     fireEvent.click(batchBtn);
-    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/jobs/enrollments', expect.objectContaining({ method: 'POST' })));
+    await waitFor(() =>
+      expect(mockApi).toHaveBeenCalledWith('/jobs/enrollments', expect.objectContaining({ method: 'POST' }))
+    );
     expect(localStorage.getItem('dls_active_job_id')).toBe('88');
 
     // Reject with short note -> error, then valid note -> decision POST
     mockPrompt.mockResolvedValueOnce('no');
-    const rejectBtn = document.querySelector('button[title*="Tolak"], button[aria-label*="Tolak"]') ||
+    const rejectBtn =
+      document.querySelector('button[title*="Tolak"], button[aria-label*="Tolak"]') ||
       screen.getAllByRole('button').find((b) => /Tolak/i.test(b.textContent || b.title || ''));
     if (rejectBtn) {
       fireEvent.click(rejectBtn);
@@ -96,7 +99,9 @@ describe('DX_LMS_T_Enrollments decisions, batch queue, and bulk actions', () => 
 
       mockPrompt.mockResolvedValueOnce('Data tidak lengkap');
       fireEvent.click(rejectBtn);
-      await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/enrollments/11/decision', expect.objectContaining({ method: 'POST' })));
+      await waitFor(() =>
+        expect(mockApi).toHaveBeenCalledWith('/enrollments/11/decision', expect.objectContaining({ method: 'POST' }))
+      );
     }
 
     // Approve single request

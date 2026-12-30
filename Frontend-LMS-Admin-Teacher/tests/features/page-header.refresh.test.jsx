@@ -3,7 +3,7 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, Outlet } from 'react-router-dom';
 
-const { mock_apiMock } = ({ mock_apiMock: jest.fn() });
+const { mock_apiMock } = { mock_apiMock: jest.fn() };
 
 jest.mock('../../src/api/client', () => ({
   api: mock_apiMock,
@@ -12,7 +12,15 @@ jest.mock('../../src/api/client', () => ({
   API_BASE: '/api/v1',
   resolveCourseThumbnailUrl: (u) => u || '',
 }));
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: { error: jest.fn(), success: jest.fn(), warning: jest.fn(), info: jest.fn(), confirm: jest.fn(async () => true) },
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
+    error: jest.fn(),
+    success: jest.fn(),
+    warning: jest.fn(),
+    info: jest.fn(),
+    confirm: jest.fn(async () => true),
+  },
 }));
 
 const PageHeader = require('../../src/components/PageHeader').default;
@@ -35,8 +43,17 @@ describe('RefreshButton, PageHeader, and edge cases', () => {
   // Verifies refreshButton and PageHeader spin during async promise and restore.
   it('RefreshButton and PageHeader spin during async promise and restore', async () => {
     let resolveFn;
-    const onRefresh = jest.fn(() => new Promise((r) => { resolveFn = r; }));
-    render(<StrictMode><PageHeader title="Test" onRefresh={onRefresh} /></StrictMode>);
+    const onRefresh = jest.fn(
+      () =>
+        new Promise((r) => {
+          resolveFn = r;
+        })
+    );
+    render(
+      <StrictMode>
+        <PageHeader title="Test" onRefresh={onRefresh} />
+      </StrictMode>
+    );
     const btn = screen.getByRole('button', { name: /Muat Ulang/i });
     fireEvent.click(btn);
     expect(onRefresh).toHaveBeenCalledTimes(1);
@@ -51,13 +68,19 @@ describe('RefreshButton, PageHeader, and edge cases', () => {
   it('ForumPage, SupportChatPage, and edge cases', async () => {
     mock_apiMock.mockImplementation(async (url) => {
       if (url === '/forum/management/courses') return { sessions: [] };
-      if (url === '/support-chat/conversations') return { data: [{ student_id: 8, student_name: 'Rina', unread_count: 1 }] };
+      if (url === '/support-chat/conversations')
+        return { data: [{ student_id: 8, student_name: 'Rina', unread_count: 1 }] };
       if (url.startsWith('/support-chat/messages')) return { data: [], presence: { online: true, online_count: 1 } };
-      if (url === '/settings/api') return { apiBaseUrl: 'http://127.0.0.1:3001/api/v1', studentSync: { running: true, configured: true } };
+      if (url === '/settings/api')
+        return { apiBaseUrl: 'http://127.0.0.1:3001/api/v1', studentSync: { running: true, configured: true } };
       return {};
     });
 
-    const user = { sub: '100001', role: 'admin', permissions: ['forum.view', 'forum.participate', 'forum.moderate', 'settings.api'] };
+    const user = {
+      sub: '100001',
+      role: 'admin',
+      permissions: ['forum.view', 'forum.participate', 'forum.moderate', 'settings.api'],
+    };
     const { unmount } = render(
       <MemoryRouter initialEntries={['/forum']}>
         <Routes>
@@ -70,21 +93,30 @@ describe('RefreshButton, PageHeader, and edge cases', () => {
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith('/forum/management/courses'));
     await waitFor(() => expect(screen.getByRole('button', { name: /Muat Ulang/i }).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: /Muat Ulang/i }));
-    await waitFor(() => expect(mock_apiMock.mock.calls.filter(([u]) => u === '/forum/management/courses').length).toBeGreaterThanOrEqual(2));
+    await waitFor(() =>
+      expect(mock_apiMock.mock.calls.filter(([u]) => u === '/forum/management/courses').length).toBeGreaterThanOrEqual(
+        2
+      )
+    );
     unmount();
 
     const s2 = render(<SupportChatPage />);
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith('/support-chat/conversations'));
     await waitFor(() => expect(screen.getByRole('button', { name: /Muat Ulang/i }).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: /Muat Ulang/i }));
-    await waitFor(() => expect(mock_apiMock.mock.calls.filter(([u]) => u === '/support-chat/conversations').length).toBeGreaterThanOrEqual(2));
+    await waitFor(() =>
+      expect(
+        mock_apiMock.mock.calls.filter(([u]) => u === '/support-chat/conversations').length
+      ).toBeGreaterThanOrEqual(2)
+    );
     s2.unmount();
 
     render(<ApiSettingsPage />);
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith('/settings/api'));
     await waitFor(() => expect(screen.getByRole('button', { name: /Muat Ulang/i }).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: /Muat Ulang/i }));
-    await waitFor(() => expect(mock_apiMock.mock.calls.filter(([u]) => u === '/settings/api').length).toBeGreaterThanOrEqual(2));
+    await waitFor(() =>
+      expect(mock_apiMock.mock.calls.filter(([u]) => u === '/settings/api').length).toBeGreaterThanOrEqual(2)
+    );
   });
 });
-

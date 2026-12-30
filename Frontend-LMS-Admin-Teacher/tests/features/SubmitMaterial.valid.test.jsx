@@ -56,12 +56,7 @@ describe('SubmitMaterialModal validation and submission', () => {
 
     render(
       <MemoryRouter>
-        <SubmitMaterialModal
-          initialCourseId={10}
-          initialSessionId={5}
-          onClose={onClose}
-          onSuccess={onSuccess}
-        />
+        <SubmitMaterialModal initialCourseId={10} initialSessionId={5} onClose={onClose} onSuccess={onSuccess} />
       </MemoryRouter>
     );
 
@@ -80,7 +75,9 @@ describe('SubmitMaterialModal validation and submission', () => {
     await waitFor(() => expect(mockWarning).toHaveBeenCalledWith('URL Video Diperlukan', expect.any(String)));
     await waitFor(() => expect(screen.getByRole('button', { name: /Simpan & Tambah Lagi/i }).disabled).toBe(false));
 
-    const urlInput = document.querySelector('input[type="url"], input[placeholder*="youtube" i], input[placeholder*="https" i]');
+    const urlInput = document.querySelector(
+      'input[type="url"], input[placeholder*="youtube" i], input[placeholder*="https" i]'
+    );
     if (urlInput) {
       fireEvent.change(urlInput, { target: { value: 'youtube.com/watch?v=dQw4w9WgXcQ' } });
       fireEvent.click(screen.getByRole('button', { name: /Simpan & Tambah Lagi/i }));

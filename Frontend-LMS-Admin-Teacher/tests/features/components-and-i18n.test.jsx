@@ -3,24 +3,26 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const { I18nProvider, useLang } = require('../../src/utils/i18n.jsx');
+const { I18nProvider, useLang } = require('../../src/context/i18n.jsx');
 const DataTable = require('../../src/components/DataTable.jsx').default;
 const PageHeader = require('../../src/components/PageHeader.jsx').default;
 const Modal = require('../../src/components/Modal.jsx').default;
-const UserOrgContactFields = require('../../src/features/users/UserOrgContactFields.jsx').default;
-const PlantUnitsTab = require('../../src/features/users/PlantUnitsTab.jsx').default;
+const UserOrgContactFields = require('../../src/features/users/components/UserOrgContactFields.jsx').default;
+const PlantUnitsTab = require('../../src/features/users/components/PlantUnitsTab.jsx').default;
 
 jest.mock('../../src/api/client', () => ({
   api: jest.fn(async () => ({ ok: true })),
-  API_BASE: 'http://127.0.0.1:3001/api/v1'
+  API_BASE: 'http://127.0.0.1:3001/api/v1',
 }));
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
-    confirm: jest.fn(async () => true)
-  }
+    confirm: jest.fn(async () => true),
+  },
 }));
 
 function I18nProbe() {
@@ -32,8 +34,12 @@ function I18nProbe() {
       <p>Halo, Budi</p>
       <p>Menampilkan 1–5 dari 12 data</p>
       <p>Total 4 course terdaftar</p>
-      <button type="button" onClick={() => setLocale('en')}>Switch EN</button>
-      <button type="button" onClick={() => setLocale('id')}>Switch ID</button>
+      <button type="button" onClick={() => setLocale('en')}>
+        Switch EN
+      </button>
+      <button type="button" onClick={() => setLocale('id')}>
+        Switch ID
+      </button>
     </div>
   );
 }
@@ -72,7 +78,7 @@ describe('i18n, core UI components, and org unit UI', () => {
     const cols = [
       { key: 'name', label: 'Nama', align: 'left' },
       { key: 'score', label: 'Skor', align: 'right' },
-      { key: 'status', label: 'Status' }
+      { key: 'status', label: 'Status' },
     ];
     const { rerender } = render(<DataTable columns={cols} loading />);
     expect(document.querySelectorAll('tbody tr')).toHaveLength(5);
@@ -92,7 +98,11 @@ describe('i18n, core UI components, and org unit UI', () => {
 
     rerender(
       <DataTable columns={cols}>
-        <tr><td>Ani</td><td>90</td><td>Lulus</td></tr>
+        <tr>
+          <td>Ani</td>
+          <td>90</td>
+          <td>Lulus</td>
+        </tr>
       </DataTable>
     );
     expect(screen.getByText('Ani')).toBeTruthy();
@@ -120,7 +130,14 @@ describe('i18n, core UI components, and org unit UI', () => {
   it('Modal renders via portal, closes on Escape and backdrop click', () => {
     const onClose = jest.fn();
     render(
-      <Modal isOpen title="Judul Modal" subtitle="Sub" eyebrow="Info" footer={<button type="button">OK</button>} onClose={onClose}>
+      <Modal
+        isOpen
+        title="Judul Modal"
+        subtitle="Sub"
+        eyebrow="Info"
+        footer={<button type="button">OK</button>}
+        onClose={onClose}
+      >
         <p>Konten Modal</p>
       </Modal>
     );

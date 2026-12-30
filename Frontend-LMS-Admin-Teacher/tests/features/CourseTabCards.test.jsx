@@ -15,7 +15,7 @@ const mockApi = jest.fn();
 jest.mock('../../src/api/client', () => ({
   API_BASE: 'http://127.0.0.1:3001/api/v1',
   api: (...args) => mockApi(...args),
-  authToken: { get: () => 'tok' }
+  authToken: { get: () => 'tok' },
 }));
 
 const mockRefreshOrg = jest.fn(async () => {});
@@ -25,21 +25,21 @@ jest.mock('../../src/utils/org-units', () => ({
     positions: [{ position_id: 10, department_id: 1, department_name: 'QA', name: 'Inspector', is_active: true }],
     plants: [{ plant_id: 5, name: 'Fajar', is_active: true }],
     loading: false,
-    refresh: mockRefreshOrg
-  })
+    refresh: mockRefreshOrg,
+  }),
 }));
 
 jest.mock('../../src/utils/i18n/domTranslator', () => ({
   applyDomTreeLocale: jest.fn(),
-  syncDocumentTitle: jest.fn()
+  syncDocumentTitle: jest.fn(),
 }));
 
-import { EnrollmentTabCard, PostTestTabCard } from '../../src/features/courses/course-detail/CourseTabCards';
-import CourseModals from '../../src/features/courses/course-detail/CourseModals';
-import OrgUnitsModal from '../../src/features/users/OrgUnitsModal';
+import { EnrollmentTabCard, PostTestTabCard } from '../../src/features/courses/components/course-detail/CourseTabCards';
+import CourseModals from '../../src/features/courses/components/course-detail/CourseModals';
+import OrgUnitsModal from '../../src/features/users/components/OrgUnitsModal';
 import SearchInput from '../../src/components/SearchInput';
 import SearchableSelect from '../../src/components/SearchableSelect';
-import { I18nProvider, useLang } from '../../src/utils/i18n';
+import { I18nProvider, useLang } from '../../src/context/i18n';
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -137,7 +137,9 @@ test('OrgUnitsModal adds, toggles, and edge cases', async () => {
   if (deptInput) {
     fireEvent.change(deptInput, { target: { value: 'Engineering' } });
     fireEvent.submit(deptInput.closest('form'));
-    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/org-units/departments', expect.objectContaining({ method: 'POST' })));
+    await waitFor(() =>
+      expect(mockApi).toHaveBeenCalledWith('/org-units/departments', expect.objectContaining({ method: 'POST' }))
+    );
   }
 
   // Toggle status & delete on existing department QA
@@ -162,8 +164,12 @@ test('SearchInput, SearchableSelect, and edge cases', async () => {
     const { locale, setLocale, t } = useLang();
     return (
       <div>
-        <span data-testid="loc">{locale}:{t('Beranda')}</span>
-        <button type="button" onClick={() => setLocale(locale === 'id' ? 'en' : 'id')}>ToggleLang</button>
+        <span data-testid="loc">
+          {locale}:{t('Beranda')}
+        </span>
+        <button type="button" onClick={() => setLocale(locale === 'id' ? 'en' : 'id')}>
+          ToggleLang
+        </button>
       </div>
     );
   }
@@ -178,7 +184,10 @@ test('SearchInput, SearchableSelect, and edge cases', async () => {
       <SearchableSelect
         value="qa"
         onChange={onSelectChange}
-        options={[{ value: 'qa', label: 'Quality' }, { value: 'prod', label: 'Production' }]}
+        options={[
+          { value: 'qa', label: 'Quality' },
+          { value: 'prod', label: 'Production' },
+        ]}
         title="Departemen"
       />
     </I18nProvider>

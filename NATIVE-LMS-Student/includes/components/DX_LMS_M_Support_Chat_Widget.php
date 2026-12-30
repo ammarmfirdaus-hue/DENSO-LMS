@@ -159,10 +159,10 @@ function dlsRenderComponentDxLmsMSupportChatWidget(array $dlsVars = []): void
     $dlsAssetPrefix = isset($base_path) ? (string) $base_path : '';
     $dlsLogoLight = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo.png';
     $dlsLogoDark = $dlsAssetPrefix . 'assets/img/icon/denso-vector-logo-dark.png';
-    $chatHelpersVer = (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Support_Chat_Helpers.js');
-    $chatWidgetVer = (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Support_Chat_Widget.js');
-    $chatHelpersSrc = $dlsAssetPrefix . 'assets/js/DX_LMS_M_Support_Chat_Helpers.js?v=' . $chatHelpersVer;
-    $chatWidgetSrc = $dlsAssetPrefix . 'assets/js/DX_LMS_M_Support_Chat_Widget.js?v=' . $chatWidgetVer;
+    $chatHelpersVer = (int) @filemtime(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Support_Chat_Helpers.js');
+    $chatWidgetVer = (int) @filemtime(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Support_Chat_Widget.js');
+    $chatHelpersSrc = $dlsAssetPrefix . 'assets/js/components/DX_LMS_M_Support_Chat_Helpers.js?v=' . $chatHelpersVer;
+    $chatWidgetSrc = $dlsAssetPrefix . 'assets/js/components/DX_LMS_M_Support_Chat_Widget.js?v=' . $chatWidgetVer;
     ?>
 <div id="dlsSupportChatRoot" class="dls-chat-root" data-api-base="<?= htmlspecialchars($dlsChatApiBase, ENT_QUOTES, 'UTF-8') ?>" data-student-name="<?= htmlspecialchars($dlsStudentName, ENT_QUOTES, 'UTF-8') ?>">
     <?php dlsRenderSupportChatDialog($dlsStudentName, $dlsLogoDark, $dlsLogoLight); ?>

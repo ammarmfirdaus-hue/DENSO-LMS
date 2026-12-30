@@ -6,10 +6,10 @@ import { SUITE_ADMIN_USER, createMockApi } from '../helpers/suiteApiMocks.js';
 
 const DIALOG_FORM_SEL = 'dialog form';
 
-const { mock_state, mock_apiProxy } = ({
+const { mock_state, mock_apiProxy } = {
   mock_state: { failMethods: new Set(), customFetchOk: true, apiFn: async () => ({}) },
-  mock_apiProxy: jest.fn((...args) => mock_state.apiFn(...args))
-});
+  mock_apiProxy: jest.fn((...args) => mock_state.apiFn(...args)),
+};
 mock_state.apiFn = createMockApi(mock_state);
 
 jest.mock('../../src/api/client', () => {
@@ -20,23 +20,30 @@ jest.mock('../../src/api/client', () => {
     authToken: { get: () => 'tok', set: jest.fn(), clear: jest.fn() },
     storeApiBaseUrl: jest.fn(),
     api: (...args) => mock_apiProxy(...args),
-    fetchApi: jest.fn(async () => mock_state.customFetchOk ? ({ ok: true, blob: async () => new Blob(['pdf']), json: async () => ({}) }) : ({ ok: false, status: 500 }))
+    fetchApi: jest.fn(async () =>
+      mock_state.customFetchOk
+        ? { ok: true, blob: async () => new Blob(['pdf']), json: async () => ({}) }
+        : { ok: false, status: 500 }
+    ),
   };
 });
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
     info: jest.fn(),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Tidak memenuhi')
-  }
+    prompt: jest.fn(async () => 'Tidak memenuhi'),
+  },
 }));
 
 const CertificatesPage = require('../../src/features/certificates/DX_LMS_T_Certificates.jsx').default;
-const StudentQuizAnswersModal = require('../../src/features/grades/StudentQuizAnswersModal.jsx').default;
-const StudentOverallGradingModal = require('../../src/features/grades/StudentOverallGradingModal.jsx').default;
+const StudentQuizAnswersModal = require('../../src/features/grades/components/StudentQuizAnswersModal.jsx').default;
+const StudentOverallGradingModal =
+  require('../../src/features/grades/components/StudentOverallGradingModal.jsx').default;
 const ProfileModal = require('../../src/components/ProfileModal.jsx').default;
 const ForumPage = require('../../src/features/forum/DX_LMS_T_Forum.jsx').default;
 const QuizzesPage = require('../../src/features/quizzes/DX_LMS_T_Quizzes.jsx').default;
@@ -96,7 +103,14 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
 
     cleanup();
     mock_state.customFetchOk = false;
-    render(<StudentQuizAnswersModal isOpen courseRow={{ student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: 'Safety' }} onClose={jest.fn()} onScoreSaved={jest.fn()} />);
+    render(
+      <StudentQuizAnswersModal
+        isOpen
+        courseRow={{ student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: 'Safety' }}
+        onClose={jest.fn()}
+        onScoreSaved={jest.fn()}
+      />
+    );
     expect(await screen.findByText(/Post Test Safety/i)).toBeTruthy();
     const pubBtn = screen.getAllByRole('button').find((b) => /Publikasikan/i.test(b.textContent || ''));
     if (pubBtn) fireEvent.click(pubBtn);
@@ -110,7 +124,14 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
     }
 
     cleanup();
-    render(<StudentOverallGradingModal isOpen studentRow={{ student_npk: '400001', student_name: 'Dina', department: 'Produksi' }} onClose={jest.fn()} onPublished={jest.fn()} />);
+    render(
+      <StudentOverallGradingModal
+        isOpen
+        studentRow={{ student_npk: '400001', student_name: 'Dina', department: 'Produksi' }}
+        onClose={jest.fn()}
+        onPublished={jest.fn()}
+      />
+    );
     await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
     window.dispatchEvent(new Event('dls_grades_changed'));
     const ovForm = document.querySelector('form');
@@ -122,7 +143,14 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
     }
 
     cleanup();
-    render(<ProfileModal isOpen user={{ ...SUITE_ADMIN_USER, avatar_path: '/uploads/old.webp' }} onClose={jest.fn()} onUserUpdated={jest.fn()} />);
+    render(
+      <ProfileModal
+        isOpen
+        user={{ ...SUITE_ADMIN_USER, avatar_path: '/uploads/old.webp' }}
+        onClose={jest.fn()}
+        onUserUpdated={jest.fn()}
+      />
+    );
     expect(await screen.findByRole('dialog', { name: /Edit Profil Akun/i })).toBeTruthy();
     const pFile = document.querySelector('input[type="file"]');
     if (pFile) {
@@ -186,7 +214,9 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
     cleanup();
     wrapOutlet(<QuizzesPage />);
     expect(await screen.findByText('Safety LOTO')).toBeTruthy();
-    const editBtn = screen.getAllByRole('button').find((b) => /^(Edit Quiz|Buat Quiz)$/i.test((b.textContent || '').trim()));
+    const editBtn = screen
+      .getAllByRole('button')
+      .find((b) => /^(Edit Quiz|Buat Quiz)$/i.test((b.textContent || '').trim()));
     if (editBtn) fireEvent.click(editBtn);
     await waitFor(() => expect(document.querySelector(DIALOG_FORM_SEL)).toBeTruthy());
     const qForm = document.querySelector(DIALOG_FORM_SEL);
@@ -199,4 +229,3 @@ describe('Certificates, Grades Modals, Profile, Forum, Quizzes', () => {
     await waitFor(() => expect(mock_apiProxy).toHaveBeenCalled());
   });
 });
-

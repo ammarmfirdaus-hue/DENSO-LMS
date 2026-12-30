@@ -103,7 +103,10 @@ function resolveEffectiveClientIp(req, trustedProxyMatchers) {
 
   const xffRaw = String(req.headers?.['x-forwarded-for'] || '').trim();
   if (xffRaw) {
-    const chain = xffRaw.split(',').map((part) => normalizeIp(part)).filter(Boolean);
+    const chain = xffRaw
+      .split(',')
+      .map((part) => normalizeIp(part))
+      .filter(Boolean);
     for (let i = chain.length - 1; i >= 0; i -= 1) {
       if (!isIpInList(chain[i], trustedProxyMatchers)) {
         return { ip: chain[i], isInternalServerCall: false };
@@ -154,7 +157,7 @@ const STUDENT_READ_PATTERNS = [
   /^\/api\/v1\/support-chat\/presence$/,
   /^\/api\/v1\/support-chat\/messages$/,
   /^\/api\/v1\/support-chat\/attachments\/[^/]+$/,
-  /^\/api\/v1\/support-chat\/stream$/
+  /^\/api\/v1\/support-chat\/stream$/,
 ];
 
 const STUDENT_POST_PATTERNS = [
@@ -169,13 +172,10 @@ const STUDENT_POST_PATTERNS = [
   /^\/api\/v1\/notifications\/push\/unsubscribe$/,
   /^\/api\/v1\/support-chat\/messages$/,
   /^\/api\/v1\/auth\/logout$/,
-  /^\/api\/v1\/auth\/refresh$/
+  /^\/api\/v1\/auth\/refresh$/,
 ];
 
-const STUDENT_DELETE_PATTERNS = [
-  /^\/api\/v1\/notifications$/,
-  /^\/api\/v1\/notifications\/[^/]+$/
-];
+const STUDENT_DELETE_PATTERNS = [/^\/api\/v1\/notifications$/, /^\/api\/v1\/notifications\/[^/]+$/];
 
 function isStudentOrPublicEndpoint(method, pathname) {
   const m = String(method || '').toUpperCase();
@@ -207,15 +207,15 @@ function createAdminNetworkGuard(options = {}) {
       level: 'WARNING',
       action: 'ADMIN_IP_BLOCKED',
       resource: 'NETWORK',
-      message: `Blocked ${req.method} ${pathname} from ${ip || 'unknown'}`
+      message: `Blocked ${req.method} ${pathname} from ${ip || 'unknown'}`,
     });
 
     if (wantsHtml(req)) return sendErrorPage(res, 403, BLOCK_MESSAGE);
     return res.status(403).json({
       error: {
         code: 'ADMIN_NETWORK_RESTRICTED',
-        message: BLOCK_MESSAGE
-      }
+        message: BLOCK_MESSAGE,
+      },
     });
   };
 }
@@ -226,5 +226,5 @@ module.exports = {
   isIpInList,
   resolveEffectiveClientIp,
   isStudentOrPublicEndpoint,
-  createAdminNetworkGuard
+  createAdminNetworkGuard,
 };

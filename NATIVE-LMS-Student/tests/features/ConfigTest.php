@@ -11,7 +11,7 @@ final class ConfigTest extends TestCase
     // Verifies unsafe URL fallbacks, fresh cache normalization, and runtime config resolution via a mock server.
     public function testResolveApiUrlCacheAndOverrides(): void
     {
-        require_once APP_ROOT . '/includes/Config.php';
+        require_once APP_ROOT . '/includes/config/Config.php';
 
         // Invalid schemes, userinfo, query/fragment fall back safely
         $this->assertSame('http://127.0.0.1:3001/api/v1', resolveConfiguredApiUrl('sftp://bad.local/api'));
@@ -79,7 +79,7 @@ final class ConfigTest extends TestCase
     // Verifies envValue defaults, CSRF token persistence, missing SSO cookie handling, and public route ID roundtrips.
     public function testEnvValueSecurityAndMiddlewareHelpersCoverGuards(): void
     {
-        require_once APP_ROOT . '/includes/Security.php';
+        require_once APP_ROOT . '/includes/security/Security.php';
         $this->assertSame('default-val', envValue('NON_EXISTENT_DLS_KEY_XYZ', 'default-val'));
         $token1 = csrfToken();
         $this->assertNotEmpty($token1);

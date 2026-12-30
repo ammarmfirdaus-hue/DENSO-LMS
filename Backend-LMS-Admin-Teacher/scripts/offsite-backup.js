@@ -10,8 +10,8 @@ const {
   computeSha256Hex,
   uploadEncryptedBackupToOffsite,
   downloadLatestBackupFromOffsite,
-  pruneExpiredBackups
-} = require('../src/services/db-backup-crypto');
+  pruneExpiredBackups,
+} = require('../src/services/security/db-backup-crypto');
 
 async function main() {
   const [cmd, arg1, arg2] = process.argv.slice(2);
@@ -32,7 +32,9 @@ async function main() {
     const enc = await fs.promises.readFile(arg1);
     const shaPath = `${arg1}.sha256`;
     if (fs.existsSync(shaPath)) {
-      const expected = String(await fs.promises.readFile(shaPath, 'utf8')).trim().split(/\s+/)[0];
+      const expected = String(await fs.promises.readFile(shaPath, 'utf8'))
+        .trim()
+        .split(/\s+/)[0];
       const actual = computeSha256Hex(enc);
       if (expected && actual !== expected) {
         throw new Error(`Checksum SHA-256 tidak cocok untuk ${arg1}`);

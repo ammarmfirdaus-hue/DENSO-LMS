@@ -9,16 +9,15 @@ function stripTrailingSlashes(value) {
 // Resolve API base URL: prefer runtime window override, then Vite env, then same-origin /api/v1.
 // Stored browser overrides are ignored on remote hosts if they point to localhost.
 const runtimeWindowApiBase = stripTrailingSlashes(
-  typeof window !== 'undefined' && typeof window.__DLS_API_BASE_URL__ === 'string'
-    ? window.__DLS_API_BASE_URL__
-    : ''
+  typeof window !== 'undefined' && typeof window.__DLS_API_BASE_URL__ === 'string' ? window.__DLS_API_BASE_URL__ : ''
 );
 const configuredApiBase = runtimeWindowApiBase || stripTrailingSlashes(import.meta.env?.VITE_API_BASE_URL || '');
 const localApiBase = /^http:\/\/(?:127\.0\.0\.1|localhost):3001\/api\/v1$/i;
 const API_BASE_KEY = 'dls_admin_api_base_url';
-const defaultApiBase = import.meta.env?.DEV && (!configuredApiBase || localApiBase.test(configuredApiBase))
-  ? '/api/v1'
-  : (configuredApiBase || '/api/v1');
+const defaultApiBase =
+  import.meta.env?.DEV && (!configuredApiBase || localApiBase.test(configuredApiBase))
+    ? '/api/v1'
+    : configuredApiBase || '/api/v1';
 let activeApiBase = defaultApiBase;
 try {
   const stored = localStorage.getItem(API_BASE_KEY);
@@ -28,11 +27,15 @@ try {
   } else if (stored && !(isRemoteHost && localApiBase.test(stored))) {
     activeApiBase = stored;
   }
-} catch { /* Browser storage may be disabled. */ }
+} catch {
+  /* Browser storage may be disabled. */
+}
 
 // Immutable initial export (avoids S6861 mutable export); use getApiBase() for dynamic updates.
 export const API_BASE = activeApiBase;
-export function getApiBase() { return activeApiBase; }
+export function getApiBase() {
+  return activeApiBase;
+}
 
 // Resolves Student portal origin dynamically for domain, LAN, and localhost deployments.
 export function getStudentAppUrl() {
@@ -79,7 +82,11 @@ export function resolveNotificationImageUrl(imagePath, apiBase = activeApiBase) 
 export function storeApiBaseUrl(value) {
   const normalized = stripTrailingSlashes(value);
   activeApiBase = normalized;
-  try { localStorage.setItem(API_BASE_KEY, normalized); } catch { /* The backend keeps the canonical value. */ }
+  try {
+    localStorage.setItem(API_BASE_KEY, normalized);
+  } catch {
+    /* The backend keeps the canonical value. */
+  }
 }
 
 // Fetches backend runtime config once per session (deduplicated against StrictMode double-invoke).
@@ -88,11 +95,16 @@ export async function initializeApiBase() {
   if (initApiPromise) return initApiPromise;
   initApiPromise = (async () => {
     try {
-      const response = await fetch(`${activeApiBase}/settings/runtime-config`, { credentials: 'include', signal: AbortSignal.timeout(3500) });
+      const response = await fetch(`${activeApiBase}/settings/runtime-config`, {
+        credentials: 'include',
+        signal: AbortSignal.timeout(3500),
+      });
       if (!response.ok) return activeApiBase;
       const config = await response.json();
       if (typeof config.apiBaseUrl === 'string' && config.apiBaseUrl) storeApiBaseUrl(config.apiBaseUrl);
-    } catch { /* Keep Vite/env or the last saved browser fallback when API is offline. */ }
+    } catch {
+      /* Keep Vite/env or the last saved browser fallback when API is offline. */
+    }
     return activeApiBase;
   })();
   return initApiPromise;
@@ -100,9 +112,13 @@ export async function initializeApiBase() {
 
 const TOKEN_KEY = 'dls_admin_teacher_access_token';
 let token = null;
-try { window.sessionStorage.removeItem(TOKEN_KEY); } catch { /* Cookie SSO works without browser storage. */ }
+try {
+  window.sessionStorage.removeItem(TOKEN_KEY);
+} catch {
+  /* Cookie SSO works without browser storage. */
+}
 
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function computeRetryLimit(retryableMethod, retries) {
   if (!retryableMethod) return 0;
@@ -125,7 +141,9 @@ async function runSingleFetchAttempt(path, requestOptions, timeoutMs, externalSi
   } catch (error) {
     if (externalSignal?.aborted) throw error;
     if (timedOut || error?.name === 'AbortError') {
-      throw new Error('Server LMS tidak merespons dalam batas waktu. Periksa koneksi lalu coba kembali.', { cause: error });
+      throw new Error('Server LMS tidak merespons dalam batas waktu. Periksa koneksi lalu coba kembali.', {
+        cause: error,
+      });
     }
     throw error;
   } finally {
@@ -171,7 +189,9 @@ export async function fetchApi(path, options = {}) {
         return attemptRequest(attempt + 1);
       }
       if (error instanceof TypeError) {
-        throw new Error('Tidak dapat terhubung ke server LMS. Pastikan Backend LMS aktif lalu muat ulang halaman.', { cause: error });
+        throw new Error('Tidak dapat terhubung ke server LMS. Pastikan Backend LMS aktif lalu muat ulang halaman.', {
+          cause: error,
+        });
       }
       throw error;
     }
@@ -187,7 +207,9 @@ export async function fetchApi(path, options = {}) {
 // Legacy in-memory token holder; sessions rely on HttpOnly SSO cookies so set() is a no-op.
 export const authToken = {
   get: () => token,
-  set: () => { token = null; },
+  set: () => {
+    token = null;
+  },
   clear: () => {
     token = null;
     try {
@@ -195,7 +217,7 @@ export const authToken = {
     } catch {
       // The in-memory token is still cleared when browser storage is unavailable.
     }
-  }
+  },
 };
 
 let refreshInFlight = null;
@@ -208,7 +230,7 @@ async function tryRefreshSession() {
         method: 'POST',
         credentials: 'include',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: '{}'
+        body: '{}',
       });
       return res.ok;
     } catch {
@@ -221,37 +243,43 @@ async function tryRefreshSession() {
 }
 
 function isAuthEndpointPath(path) {
-  return path.startsWith('/auth/login')
-    || path.startsWith('/auth/logout')
-    || path.startsWith('/auth/refresh')
-    || path.startsWith('/auth/2fa/');
+  return (
+    path.startsWith('/auth/login') ||
+    path.startsWith('/auth/logout') ||
+    path.startsWith('/auth/refresh') ||
+    path.startsWith('/auth/2fa/')
+  );
 }
 
 function handleApiUnauthorized(path, requestToken, body) {
   if (requestToken !== undefined) return;
   authToken.clear();
   if (!isAuthEndpointPath(path) && path !== '/auth/me' && typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('dls_session_expired', {
-      detail: {
-        status: 401,
-        path,
-        message: body?.error?.message || 'Sesi Anda telah berakhir atau tidak valid.'
-      }
-    }));
+    window.dispatchEvent(
+      new CustomEvent('dls_session_expired', {
+        detail: {
+          status: 401,
+          path,
+          message: body?.error?.message || 'Sesi Anda telah berakhir atau tidak valid.',
+        },
+      })
+    );
   }
 }
 
 function emitJobCreatedIfPresent(body) {
   const createdJobId = Number(body?.jobId || body?.job_id || body?.job?.job_id || 0);
   if (createdJobId > 0 && typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('dls_job_created', {
-      detail: {
-        jobId: createdJobId,
-        jobType: body?.jobType || body?.job?.job_type || null,
-        total: Number(body?.total || body?.job?.total_items || 0),
-        job: body?.job || null
-      }
-    }));
+    window.dispatchEvent(
+      new CustomEvent('dls_job_created', {
+        detail: {
+          jobId: createdJobId,
+          jobType: body?.jobType || body?.job?.job_type || null,
+          total: Number(body?.total || body?.job?.total_items || 0),
+          job: body?.job || null,
+        },
+      })
+    );
   }
 }
 
@@ -263,13 +291,14 @@ async function executeApiRequest(path, options) {
   const headers = new Headers(options.headers || {});
   headers.set('Accept', 'application/json');
   if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
-  const activeToken = requestToken === null ? null : (requestToken || token);
+  const activeToken = requestToken === null ? null : requestToken || token;
   if (activeToken) headers.set('Authorization', `Bearer ${activeToken}`);
   const response = await fetchApi(path, { ...fetchOptions, headers, credentials: 'include' });
   if (response.status === 204) return {};
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const canRetryRefresh = response.status === 401 && requestToken === undefined && !isAuthEndpointPath(path) && !_isRefreshRetry;
+    const canRetryRefresh =
+      response.status === 401 && requestToken === undefined && !isAuthEndpointPath(path) && !_isRefreshRetry;
     if (canRetryRefresh && (await tryRefreshSession())) {
       return executeApiRequest(path, { ...options, _isRefreshRetry: true });
     }
@@ -283,10 +312,15 @@ async function executeApiRequest(path, options) {
 // Shared REST API client with HttpOnly SSO cookie, in-flight GET deduplication, transparent refresh retry, and error handling.
 export async function api(path, options = {}) {
   const method = String(options.method || 'GET').toUpperCase();
-  const canDedupe = method === 'GET' && options.dedupe !== false && !options.signal && !options._isRefreshRetry && !path.startsWith('/jobs');
+  const canDedupe =
+    method === 'GET' &&
+    options.dedupe !== false &&
+    !options.signal &&
+    !options._isRefreshRetry &&
+    !path.startsWith('/jobs');
   if (!canDedupe) return executeApiRequest(path, options);
 
-  const authKey = options.token === null ? 'anon' : (options.token || token || 'cookie');
+  const authKey = options.token === null ? 'anon' : options.token || token || 'cookie';
   const key = `${activeApiBase}|${authKey}|${path}`;
   const existing = inFlightGetRequests.get(key);
   if (existing) return existing;

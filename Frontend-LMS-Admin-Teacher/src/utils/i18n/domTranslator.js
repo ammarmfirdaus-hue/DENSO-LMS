@@ -99,4 +99,3 @@ export function syncDocumentTitle(locale) {
   const mapped = parts.map((p) => lookupDict(p.trim()) || translateRaw(p.trim()) || p.trim()).join(sep);
   if (mapped !== document.title) document.title = mapped;
 }
-

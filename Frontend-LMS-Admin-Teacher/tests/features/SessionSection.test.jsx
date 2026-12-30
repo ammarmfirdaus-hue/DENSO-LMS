@@ -7,7 +7,7 @@ const mockDriveSpy = jest.fn();
 const mockDestroySpy = jest.fn();
 
 jest.mock('driver.js', () => ({
-  driver: jest.fn(() => ({ drive: mockDriveSpy, destroy: mockDestroySpy }))
+  driver: jest.fn(() => ({ drive: mockDriveSpy, destroy: mockDestroySpy })),
 }));
 jest.mock('driver.js/dist/driver.css', () => ({}));
 
@@ -15,13 +15,20 @@ const { getPageGuideInfo, startUserGuide } = require('../../src/utils/userGuide'
 const FloatingGuideBubble = require('../../src/components/FloatingGuideBubble').default;
 const GlobalFormPersistence = require('../../src/components/GlobalFormPersistence').default;
 const { clearFormPersistence } = require('../../src/components/GlobalFormPersistence');
-const SessionSection = require('../../src/features/courses/course-detail/SessionSection').default;
-const ForumCourseDetail = require('../../src/features/forum/ForumCourseDetail').default;
+const SessionSection = require('../../src/features/courses/components/course-detail/SessionSection').default;
+const ForumCourseDetail = require('../../src/features/forum/components/ForumCourseDetail').default;
 
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
-  window.HTMLElement.prototype.getBoundingClientRect = () => ({ width: 180, height: 48, left: 20, top: 20, right: 200, bottom: 68 });
+  window.HTMLElement.prototype.getBoundingClientRect = () => ({
+    width: 180,
+    height: 48,
+    left: 20,
+    top: 20,
+    right: 200,
+    bottom: 68,
+  });
 });
 
 afterEach(() => {
@@ -33,7 +40,9 @@ test('userGuide discovers visible page sections and FloatingGuideBubble', async 
   render(
     <MemoryRouter initialEntries={['/courses']}>
       <main>
-        <section><h2>Daftar Course</h2></section>
+        <section>
+          <h2>Daftar Course</h2>
+        </section>
       </main>
       <FloatingGuideBubble role="admin" inlineHeader={false} />
     </MemoryRouter>
@@ -56,9 +65,18 @@ test('userGuide discovers visible page sections and FloatingGuideBubble', async 
 
 // Verifies globalFormPersistence saves, restores, and edge cases.
 test('GlobalFormPersistence saves, restores, and edge cases', async () => {
-  localStorage.setItem('dls_rp_form_v1:/courses/new::#course-title-input', JSON.stringify({ v: 'LOTO Draft', c: false, isCheck: false, at: Date.now() }));
-  localStorage.setItem('dls_rp_form_v1:/courses/new::#course-opt-check', JSON.stringify({ v: 'on', c: true, isCheck: true, at: Date.now() }));
-  localStorage.setItem('dls_rp_form_v1:/courses/new::#course-cat-select', JSON.stringify({ v: 'Pilihan', c: false, isCheck: false, at: Date.now() }));
+  localStorage.setItem(
+    'dls_rp_form_v1:/courses/new::#course-title-input',
+    JSON.stringify({ v: 'LOTO Draft', c: false, isCheck: false, at: Date.now() })
+  );
+  localStorage.setItem(
+    'dls_rp_form_v1:/courses/new::#course-opt-check',
+    JSON.stringify({ v: 'on', c: true, isCheck: true, at: Date.now() })
+  );
+  localStorage.setItem(
+    'dls_rp_form_v1:/courses/new::#course-cat-select',
+    JSON.stringify({ v: 'Pilihan', c: false, isCheck: false, at: Date.now() })
+  );
 
   render(
     <MemoryRouter initialEntries={['/courses/new']}>
@@ -86,7 +104,13 @@ test('GlobalFormPersistence saves, restores, and edge cases', async () => {
 test('SessionSection and ForumCourseDetail render accordion states', () => {
   const sessions = [
     { session_id: 1, title: 'Pretest Safety', session_category: 'pretest', status: 'active', materials: [] },
-    { session_id: 2, title: 'Modul 1 LOTO', session_category: 'modul', status: 'draft', materials: [{ material_id: 11, title: 'PDF Panduan', material_type: 'pdf', content: '' }] }
+    {
+      session_id: 2,
+      title: 'Modul 1 LOTO',
+      session_category: 'modul',
+      status: 'draft',
+      materials: [{ material_id: 11, title: 'PDF Panduan', material_type: 'pdf', content: '' }],
+    },
   ];
   const openAdd = jest.fn();
 
@@ -143,10 +167,22 @@ test('SessionSection and ForumCourseDetail render accordion states', () => {
           course_code: 'DX-01',
           course_title: 'LOTO',
           category: 'Wajib',
-          sessions: [{ session_code: '2', session_title: 'Modul 1', is_open: true, threads_count: 1, unanswered_count: 1 }]
+          sessions: [
+            { session_code: '2', session_title: 'Modul 1', is_open: true, threads_count: 1, unanswered_count: 1 },
+          ],
         }}
         selectedSession={{ session_code: '2', session_title: 'Modul 1', is_open: true }}
-        threads={[{ thread_id: 7, title: 'Tanya Isolasi', body: 'Bagaimana cara gembok?', author_name: 'Dina', status: 'visible', replies_count: 0, created_at: '2026-12-22T01:00:00Z' }]}
+        threads={[
+          {
+            thread_id: 7,
+            title: 'Tanya Isolasi',
+            body: 'Bagaimana cara gembok?',
+            author_name: 'Dina',
+            status: 'visible',
+            replies_count: 0,
+            created_at: '2026-12-22T01:00:00Z',
+          },
+        ]}
         details={{}}
         expanded={{}}
         loading={false}

@@ -3,7 +3,7 @@
 const path = require('node:path');
 
 const stepsPath = path.resolve(__dirname, '../../public/assets/js/guide/DX_LMS_M_Student_Guide_Steps.js');
-const guidePath = path.resolve(__dirname, '../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
+const guidePath = path.resolve(__dirname, '../../public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
 
 describe('DX_LMS_M_Student_User_Guide tour launch and edge cases', () => {
   beforeEach(() => {

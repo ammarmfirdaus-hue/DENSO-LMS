@@ -14,14 +14,19 @@ function buildRedisOptions() {
     maxRetriesPerRequest: 1,
     enableReadyCheck: true,
     lazyConnect: true,
-    retryStrategy: (times) => (times > 5 ? null : Math.min(times * 250, 2000))
+    retryStrategy: (times) => (times > 5 ? null : Math.min(times * 250, 2000)),
   };
 }
 
 function attachRedisErrorGuard(client, label) {
   client.on('error', (err) => {
     if (process.env.NODE_ENV !== 'test') {
-      logAppEvent({ level: 'WARNING', action: 'REDIS', resource: label, message: `Redis warning: ${err?.message || 'connection issue'}` });
+      logAppEvent({
+        level: 'WARNING',
+        action: 'REDIS',
+        resource: label,
+        message: `Redis warning: ${err?.message || 'connection issue'}`,
+      });
     }
   });
 }
@@ -44,7 +49,9 @@ function ensureClients() {
         const msg = JSON.parse(raw);
         if (msg?.originInstanceId === INSTANCE_ID) return;
         for (const fn of handlers) fn(msg.payload);
-      } catch { /* ignore malformed pubsub frame */ }
+      } catch {
+        /* ignore malformed pubsub frame */
+      }
     });
     void subscriberClient.connect().catch(() => {});
   } catch {
@@ -76,7 +83,11 @@ async function pingRedis() {
 async function get(key) {
   const client = ensureClients();
   if (client?.status !== 'ready') return null;
-  try { return await client.get(key); } catch { return null; }
+  try {
+    return await client.get(key);
+  } catch {
+    return null;
+  }
 }
 
 async function set(key, value, ttlSeconds = 300) {
@@ -86,13 +97,20 @@ async function set(key, value, ttlSeconds = 300) {
     if (ttlSeconds > 0) await client.set(key, String(value), 'EX', Math.ceil(ttlSeconds));
     else await client.set(key, String(value));
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 async function del(key) {
   const client = ensureClients();
   if (client?.status !== 'ready') return false;
-  try { await client.del(key); return true; } catch { return false; }
+  try {
+    await client.del(key);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function publishJson(channel, payload) {
@@ -149,7 +167,9 @@ function createRedisRateLimitStore(prefix = 'dls:rl:') {
             pttl = windowMs;
           }
           return { totalHits: hits, resetTime: new Date(Date.now() + Math.max(1000, pttl)) };
-        } catch { /* fall back seamlessly to local counter */ }
+        } catch {
+          /* fall back seamlessly to local counter */
+        }
       }
       return incrementLocal(fullKey);
     },
@@ -157,7 +177,12 @@ function createRedisRateLimitStore(prefix = 'dls:rl:') {
       const client = ensureClients();
       const fullKey = `${prefix}${key}`;
       if (client?.status === 'ready') {
-        try { await client.decr(fullKey); return; } catch { /* ignore */ }
+        try {
+          await client.decr(fullKey);
+          return;
+        } catch {
+          /* ignore */
+        }
       }
       const entry = fallback.get(fullKey);
       if (entry && entry.totalHits > 0) entry.totalHits -= 1;
@@ -167,9 +192,13 @@ function createRedisRateLimitStore(prefix = 'dls:rl:') {
       fallback.delete(fullKey);
       const client = ensureClients();
       if (client?.status === 'ready') {
-        try { await client.del(fullKey); } catch { /* ignore */ }
+        try {
+          await client.del(fullKey);
+        } catch {
+          /* ignore */
+        }
       }
-    }
+    },
   };
 }
 
@@ -194,5 +223,5 @@ module.exports = {
   publishJson,
   subscribeJson,
   createRedisRateLimitStore,
-  closeRedis
+  closeRedis,
 };

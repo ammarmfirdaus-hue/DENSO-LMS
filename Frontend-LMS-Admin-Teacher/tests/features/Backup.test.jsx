@@ -10,14 +10,38 @@ const adminUser = {
   email: 'hendra@denso-lms.co.id',
   role: 'admin',
   permissions: [
-    'dashboard.view', 'activity.view', 'courses.view', 'courses.create', 'courses.manage_cover',
-    'courses.assign_trainer', 'courses.manage_sessions', 'materials.view', 'materials.submit',
-    'materials.send_to_reviewer', 'materials.review', 'materials.publish', 'materials.delete',
-    'quizzes.view', 'quizzes.manage', 'grades.view', 'grades.edit', 'users.view', 'users.manage',
-    'enrollments.view', 'enrollments.recommend', 'enrollments.decide', 'reviewers.view',
-    'reviewers.manage', 'forum.view', 'forum.participate', 'forum.moderate', 'notifications.view',
-    'notifications.send', 'settings.api', 'roles.manage'
-  ]
+    'dashboard.view',
+    'activity.view',
+    'courses.view',
+    'courses.create',
+    'courses.manage_cover',
+    'courses.assign_trainer',
+    'courses.manage_sessions',
+    'materials.view',
+    'materials.submit',
+    'materials.send_to_reviewer',
+    'materials.review',
+    'materials.publish',
+    'materials.delete',
+    'quizzes.view',
+    'quizzes.manage',
+    'grades.view',
+    'grades.edit',
+    'users.view',
+    'users.manage',
+    'enrollments.view',
+    'enrollments.recommend',
+    'enrollments.decide',
+    'reviewers.view',
+    'reviewers.manage',
+    'forum.view',
+    'forum.participate',
+    'forum.moderate',
+    'notifications.view',
+    'notifications.send',
+    'settings.api',
+    'roles.manage',
+  ],
 };
 
 let failRules = new Set();
@@ -33,47 +57,88 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     return {
       departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
       positions: [{ position_id: 1, department_id: 1, name: 'Operator', is_active: true }],
-      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
+      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }],
     };
   }
   if (url.startsWith('/users')) {
     return {
       users: [
-        { employee_npk: '400001', fullname: 'Dina Rahmawati', email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter', avatar_path: '/uploads/d.webp' },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0 }
-      ]
+        {
+          employee_npk: '400001',
+          fullname: 'Dina Rahmawati',
+          email: 'dina@denso-lms.co.id',
+          role: 'student',
+          status: 'active',
+          department: 'Produksi',
+          position: 'Operator',
+          plant: 'Plant 1 Sunter',
+          avatar_path: '/uploads/d.webp',
+        },
+        {
+          employee_npk: '200002',
+          fullname: 'Andi Reviewer',
+          email: 'andi@denso-lms.co.id',
+          role: 'reviewer',
+          status: 'active',
+          active_reviews: 0,
+        },
+      ],
     };
   }
   if (url.startsWith('/courses/next-code')) return { code: 'DX-NEW-099' };
-  if (url.startsWith('/material-workflow/reviewers')) return { reviewers: [{ employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id' }] };
-  if (url.startsWith('/material-workflow/trainers')) return { trainers: [{ employee_npk: '300001', fullname: 'Budi Teacher' }] };
+  if (url.startsWith('/material-workflow/reviewers'))
+    return { reviewers: [{ employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id' }] };
+  if (url.startsWith('/material-workflow/trainers'))
+    return { trainers: [{ employee_npk: '300001', fullname: 'Budi Teacher' }] };
   if (url.startsWith('/jobs/users')) return { jobId: 91, total: 1 };
   if (url.startsWith('/settings/api')) {
     if (method === 'POST') return { ok: true };
-    return { apiBaseUrl: 'http://127.0.0.1:3001/api/v1', studentSync: { configured: true, running: true, enabled: true, intervalMs: 30000, host: '127.0.0.1', database: 'dls_student' } };
+    return {
+      apiBaseUrl: 'http://127.0.0.1:3001/api/v1',
+      studentSync: {
+        configured: true,
+        running: true,
+        enabled: true,
+        intervalMs: 30000,
+        host: '127.0.0.1',
+        database: 'dls_student',
+      },
+    };
   }
   if (url.includes('/transfer-review-tasks')) return { message: 'Dialihkan', emailSent: reviewerTransferEmailSent };
   if (url.startsWith('/reviewers')) {
     return {
       reviewers: [
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', status: 'active', active_reviews: 2 },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', status: 'active', active_reviews: 0 }
-      ]
+        {
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          email: 'rini@denso-lms.co.id',
+          status: 'active',
+          active_reviews: 2,
+        },
+        {
+          employee_npk: '200002',
+          fullname: 'Andi Reviewer',
+          email: 'andi@denso-lms.co.id',
+          status: 'active',
+          active_reviews: 0,
+        },
+      ],
     };
   }
   if (url.startsWith('/settings/backup')) return { tables: [{ key: 'users', label: 'Users', count: 10 }], history: [] };
   return { ok: true };
 });
 
-const { mockAlert } = ({
+const { mockAlert } = {
   mockAlert: {
     success: jest.fn(async () => {}),
     error: jest.fn(async () => {}),
     warning: jest.fn(async () => {}),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Alasan')
-  }
-});
+    prompt: jest.fn(async () => 'Alasan'),
+  },
+};
 
 jest.mock('../../src/api/client', () => {
   const actual = jest.requireActual('../../src/api/client');
@@ -81,11 +146,12 @@ jest.mock('../../src/api/client', () => {
     ...actual,
     api: (...args) => mock_apiMock(...args),
     fetchApi: jest.fn(() => {
-      if (mock_fetchFail) return { ok: false, status: 500, json: async () => ({ error: { message: 'Backup failed' } }) };
+      if (mock_fetchFail)
+        return { ok: false, status: 500, json: async () => ({ error: { message: 'Backup failed' } }) };
       return { ok: true, status: 200, blob: async () => ({ size: 128 }) };
     }),
     resolveCourseThumbnailUrl: (v) => v || '',
-    resolveAvatarUrl: (v) => v || ''
+    resolveAvatarUrl: (v) => v || '',
   };
 });
 
@@ -122,7 +188,11 @@ describe('Backup', () => {
     HTMLAnchorElement.prototype.click = jest.fn();
   });
 
-  afterEach(() => { cleanup(); sessionStorage.clear(); localStorage.clear(); });
+  afterEach(() => {
+    cleanup();
+    sessionStorage.clear();
+    localStorage.clear();
+  });
 
   // covers Users sendEmail queued update, update error, and edge cases.
   it('covers Users sendEmail queued update, update error, and edge cases', async () => {
@@ -138,7 +208,10 @@ describe('Backup', () => {
     if (!sendCb.checked) fireEvent.click(sendCb);
     fireEvent.change(editForm.querySelector('input[name="password"]'), { target: { value: 'PasswordKuat123!' } });
     fireEvent.submit(editForm);
-    await waitFor(() => { expect(mockAlert.error.mock.calls).toEqual([]); expect(mockAlert.success).toHaveBeenCalled(); });
+    await waitFor(() => {
+      expect(mockAlert.error.mock.calls).toEqual([]);
+      expect(mockAlert.success).toHaveBeenCalled();
+    });
     await waitFor(() => expect(document.getElementById('edit-user-account-form')).toBeFalsy());
     await waitFor(() => expect(screen.getByRole('button', { name: /Edit Dina Rahmawati/i }).disabled).toBe(false));
 
@@ -174,7 +247,10 @@ describe('Backup', () => {
     await waitFor(() => expect(syncBtn.disabled).toBe(false));
     mockAlert.success.mockClear();
     fireEvent.click(syncBtn);
-    await waitFor(() => { expect(mockAlert.error.mock.calls).toEqual([]); expect(mockAlert.success).toHaveBeenCalled(); });
+    await waitFor(() => {
+      expect(mockAlert.error.mock.calls).toEqual([]);
+      expect(mockAlert.success).toHaveBeenCalled();
+    });
 
     failRules.add('/student-sync');
     mockAlert.error.mockClear();
@@ -230,17 +306,74 @@ describe('Backup', () => {
   // covers CourseBuilderSessionsCard accordion and edge cases.
   it('covers CourseBuilderSessionsCard accordion and edge cases', async () => {
     const firstMaterialTitle = 'Materi Pertama';
-    localStorage.setItem('dls_draft_create_course_v3', JSON.stringify({
-      courseCode: 'DX-TREE-01', title: 'Tree Connector Test Course', category: 'Wajib',
-      targetDivision: 'Produksi', trainerNpk: '300001', description: 'Testing hierarchy',
-      enrollmentScope: 'all', targetStudentNpks: [], targetStudentBulkText: '',
-      publishMode: 'draft', reviewerEmail: '', reviewComment: '',
-      sessions: [
-        { key: 's-pre', title: 'Pretest Awal', sessionCategory: 'pretest', status: 'active', hasQuiz: true, materials: [], quiz: { title: 'Pretest', passingScore: 75, maxTabViolations: 3, questions: [{ questionType: 'pg', text: 'Soal 1?', options: ['Ya', 'Tidak'], correctOption: 0, points: 100 }] } },
-        { key: 's-mod', title: 'Modul Inti LOTO', sessionCategory: 'modul', status: 'active', hasQuiz: false, materials: [{ key: 'm1', title: firstMaterialTitle, type: 'text', minReadMinutes: 2, content: '<p>Paragraf <strong>pertama</strong></p>' }, { key: 'm2', title: 'Materi Kedua', type: 'link', minReadMinutes: 0, content: 'https://denso-lms.co.id/sop' }], quiz: { title: 'Quiz Modul', passingScore: 75, maxTabViolations: 3, questions: [] } },
-        { key: 's-post', title: 'Post Test Evaluasi', sessionCategory: 'posttest', status: 'draft', hasQuiz: true, materials: [], quiz: { title: 'Post Test', passingScore: 75, maxTabViolations: 3, questions: [] } }
-      ]
-    }));
+    localStorage.setItem(
+      'dls_draft_create_course_v3',
+      JSON.stringify({
+        courseCode: 'DX-TREE-01',
+        title: 'Tree Connector Test Course',
+        category: 'Wajib',
+        targetDivision: 'Produksi',
+        trainerNpk: '300001',
+        description: 'Testing hierarchy',
+        enrollmentScope: 'all',
+        targetStudentNpks: [],
+        targetStudentBulkText: '',
+        publishMode: 'draft',
+        reviewerEmail: '',
+        reviewComment: '',
+        sessions: [
+          {
+            key: 's-pre',
+            title: 'Pretest Awal',
+            sessionCategory: 'pretest',
+            status: 'active',
+            hasQuiz: true,
+            materials: [],
+            quiz: {
+              title: 'Pretest',
+              passingScore: 75,
+              maxTabViolations: 3,
+              questions: [
+                { questionType: 'pg', text: 'Soal 1?', options: ['Ya', 'Tidak'], correctOption: 0, points: 100 },
+              ],
+            },
+          },
+          {
+            key: 's-mod',
+            title: 'Modul Inti LOTO',
+            sessionCategory: 'modul',
+            status: 'active',
+            hasQuiz: false,
+            materials: [
+              {
+                key: 'm1',
+                title: firstMaterialTitle,
+                type: 'text',
+                minReadMinutes: 2,
+                content: '<p>Paragraf <strong>pertama</strong></p>',
+              },
+              {
+                key: 'm2',
+                title: 'Materi Kedua',
+                type: 'link',
+                minReadMinutes: 0,
+                content: 'https://denso-lms.co.id/sop',
+              },
+            ],
+            quiz: { title: 'Quiz Modul', passingScore: 75, maxTabViolations: 3, questions: [] },
+          },
+          {
+            key: 's-post',
+            title: 'Post Test Evaluasi',
+            sessionCategory: 'posttest',
+            status: 'draft',
+            hasQuiz: true,
+            materials: [],
+            quiz: { title: 'Post Test', passingScore: 75, maxTabViolations: 3, questions: [] },
+          },
+        ],
+      })
+    );
 
     renderWithUser(<CreateCoursePage />);
     expect(await screen.findByText(firstMaterialTitle)).toBeTruthy();
@@ -265,4 +398,3 @@ describe('Backup', () => {
     expect(screen.queryByText('Post Test Evaluasi')).toBeNull();
   });
 });
-

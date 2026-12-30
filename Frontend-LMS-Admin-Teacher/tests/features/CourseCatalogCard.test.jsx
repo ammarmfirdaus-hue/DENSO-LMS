@@ -5,11 +5,11 @@ import { MemoryRouter } from 'react-router-dom';
 
 jest.mock('../../src/api/client', () => ({
   API_BASE: 'http://127.0.0.1:3001/api/v1',
-  resolveCourseThumbnailUrl: (p) => (p ? `/thumb/${p}` : '')
+  resolveCourseThumbnailUrl: (p) => (p ? `/thumb/${p}` : ''),
 }));
 
-const CourseCatalogCard = require('../../src/features/courses/courses-page/CourseCatalogCard').default;
-const UserEditModal = require('../../src/features/users/users-page/UserEditModal').default;
+const CourseCatalogCard = require('../../src/features/courses/components/courses-page/CourseCatalogCard').default;
+const UserEditModal = require('../../src/features/users/components/users-page/UserEditModal').default;
 
 describe('CourseCatalogCard and UserEditModal', () => {
   beforeEach(() => jest.clearAllMocks());
@@ -35,7 +35,7 @@ describe('CourseCatalogCard and UserEditModal', () => {
         reviewer_name: 'Rini',
         thumbnail_path: review_status === 'published' ? 'cover.jpg' : '',
         session_count: 3,
-        material_count: 4
+        material_count: 4,
       };
       const { unmount } = render(
         <MemoryRouter>
@@ -85,7 +85,7 @@ describe('CourseCatalogCard and UserEditModal', () => {
           department: 'CustomDept',
           position: 'CustomPos',
           plant: 'CustomPlant',
-          birth_date: '1995-05-05'
+          birth_date: '1995-05-05',
         }}
         setEditTarget={setEditTarget}
         editRole="reviewer"

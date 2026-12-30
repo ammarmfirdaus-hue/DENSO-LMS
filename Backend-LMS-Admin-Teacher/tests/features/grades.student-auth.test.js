@@ -24,7 +24,7 @@ async function withServer(user, fn) {
   const headers = {
     Authorization: `Bearer ${token}`,
     Origin: env.FRONTEND_ORIGIN || 'http://127.0.0.1:5173',
-    'Content-Type': 'application/json'
+    'Content-Type': 'application/json',
   };
   try {
     return await fn(baseUrl, headers);
@@ -41,16 +41,34 @@ test('grades summary routes cover telemetry enrichment and edge cases', async ()
   const origGetPool = studentAuth.getStudentManagementPool;
   const origGetRecipient = studentAuth.getActiveStudentRecipient;
 
-  sql.Transaction = class { async begin() {} async commit() {} async rollback() {} };
+  sql.Transaction = class {
+    async begin() {}
+    async commit() {}
+    async rollback() {}
+  };
   sql.Request = class {
-    input() { return this; }
-    async query() { return { recordset: [{ notification_id: 901 }] }; }
+    input() {
+      return this;
+    }
+    async query() {
+      return { recordset: [{ notification_id: 901 }] };
+    }
   };
 
   studentAuth.getStudentManagementPool = () => ({
     async query(sqlText) {
       if (sqlText.includes('FROM student_accounts')) {
-        return [[{ npk: '400001', fullname: 'Dina Rahmawati', department: 'Produksi', position_name: 'Operator', avatar_path: '/a.webp' }]];
+        return [
+          [
+            {
+              npk: '400001',
+              fullname: 'Dina Rahmawati',
+              department: 'Produksi',
+              position_name: 'Operator',
+              avatar_path: '/a.webp',
+            },
+          ],
+        ];
       }
       if (sqlText.includes('SELECT c.course_code,q.passing_score')) {
         return [[{ course_code: 'DX-01', passing_score: 75 }]];
@@ -62,63 +80,128 @@ test('grades summary routes cover telemetry enrichment and edge cases', async ()
         return [[{ quiz_id: 1, question_id: 10 }]];
       }
       if (sqlText.includes('a.question_scores')) {
-        return [[{ npk: '400001', course_code: 'DX-01', quiz_id: 1, quiz_status: 'active', question_scores: '{}', score_released: 0 }]];
+        return [
+          [
+            {
+              npk: '400001',
+              course_code: 'DX-01',
+              quiz_id: 1,
+              quiz_status: 'active',
+              question_scores: '{}',
+              score_released: 0,
+            },
+          ],
+        ];
       }
       if (sqlText.includes('AS total_attempts')) {
-        return [[{
-          npk: '400001', course_code: 'DX-01', total_attempts: 1, released_attempts: 0,
-          pending_release_attempts: 1, auto_submit_count: 0, max_violation_count: 1,
-          total_correct_answers: 1, total_attempt_questions: 2, avg_released_score: null, avg_raw_score: 80,
-          latest_submitted_at: SAMPLE_ISO_TS
-        }]];
+        return [
+          [
+            {
+              npk: '400001',
+              course_code: 'DX-01',
+              total_attempts: 1,
+              released_attempts: 0,
+              pending_release_attempts: 1,
+              auto_submit_count: 0,
+              max_violation_count: 1,
+              total_correct_answers: 1,
+              total_attempt_questions: 2,
+              avg_released_score: null,
+              avg_raw_score: 80,
+              latest_submitted_at: SAMPLE_ISO_TS,
+            },
+          ],
+        ];
       }
-      return [[{
-        npk: '400001', course_code: 'DX-01', opened_at: '2026-12-19T10:00:00Z',
-        enrolled_at: '2026-12-18T10:00:00Z', completed_at: null, enrollment_updated_at: SAMPLE_ISO_TS,
-        first_material_opened_at: '2026-12-19T10:00:00Z', latest_material_progress_at: '2026-12-20T09:00:00Z'
-      }]];
+      return [
+        [
+          {
+            npk: '400001',
+            course_code: 'DX-01',
+            opened_at: '2026-12-19T10:00:00Z',
+            enrolled_at: '2026-12-18T10:00:00Z',
+            completed_at: null,
+            enrollment_updated_at: SAMPLE_ISO_TS,
+            first_material_opened_at: '2026-12-19T10:00:00Z',
+            latest_material_progress_at: '2026-12-20T09:00:00Z',
+          },
+        ],
+      ];
     },
     async execute(sqlText) {
       if (sqlText.includes('FROM course_enrollments e')) {
-        return [[{
-          enrollment_id: 1, student_id: 1, course_id: 1, progress: 100, enrollment_status: 'completed',
-          opened_at: null, enrolled_at: '2026-12-18T10:00:00Z', completed_at: SAMPLE_ISO_TS,
-          score: 85, quiz_score: 85, npk: '400001', fullname: 'Dina', course_code: 'DX-01', course_title: 'LOTO'
-        }]];
+        return [
+          [
+            {
+              enrollment_id: 1,
+              student_id: 1,
+              course_id: 1,
+              progress: 100,
+              enrollment_status: 'completed',
+              opened_at: null,
+              enrolled_at: '2026-12-18T10:00:00Z',
+              completed_at: SAMPLE_ISO_TS,
+              score: 85,
+              quiz_score: 85,
+              npk: '400001',
+              fullname: 'Dina',
+              course_code: 'DX-01',
+              course_title: 'LOTO',
+            },
+          ],
+        ];
       }
       if (sqlText.includes('FROM course_sessions cs')) {
-        return [[
-          { session_id: 1, material_id: 1, progress_status: 'completed', opened_at: '2026-12-19T08:00:00Z' },
-          { session_id: 1, material_id: 2, progress_status: 'in_progress', opened_at: '2026-12-19T09:00:00Z' }
-        ]];
+        return [
+          [
+            { session_id: 1, material_id: 1, progress_status: 'completed', opened_at: '2026-12-19T08:00:00Z' },
+            { session_id: 1, material_id: 2, progress_status: 'in_progress', opened_at: '2026-12-19T09:00:00Z' },
+          ],
+        ];
       }
       return [[]];
-    }
+    },
   });
 
-  studentAuth.getActiveStudentRecipient = async (npk) => (npk === '400001' ? { npk, fullname: 'Dina', email: 'd@d.co' } : null);
+  studentAuth.getActiveStudentRecipient = async (npk) =>
+    npk === '400001' ? { npk, fullname: 'Dina', email: 'd@d.co' } : null;
 
   let affected = 1;
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
       if (q.includes('SELECT TOP 500 p.student_npk')) {
         return {
-          recordset: [{
-            student_npk: '400001', course_code: 'DX-01', course_title: 'LOTO', category: 'Wajib',
-            teacher_npk: '300001', teacher_name: 'Raka', progress: 100, enrollment_status: 'completed',
-            score: 80, quiz_score: 80, grade_feedback: 'OK', graded_by: '100001', graded_at: SAMPLE_ISO_TS,
-            source_updated_at: SAMPLE_ISO_TS
-          }]
+          recordset: [
+            {
+              student_npk: '400001',
+              course_code: 'DX-01',
+              course_title: 'LOTO',
+              category: 'Wajib',
+              teacher_npk: '300001',
+              teacher_name: 'Raka',
+              progress: 100,
+              enrollment_status: 'completed',
+              score: 80,
+              quiz_score: 80,
+              grade_feedback: 'OK',
+              graded_by: '100001',
+              graded_at: SAMPLE_ISO_TS,
+              source_updated_at: SAMPLE_ISO_TS,
+            },
+          ],
         };
       }
       if (q.includes('SELECT @@ROWCOUNT AS affected')) return { recordset: [{ affected }] };
       if (q.includes('FROM dbo.student_progress_snapshots p') && q.includes('SELECT TOP 1')) {
         return { recordset: affected ? [{ score: 80, course_title: 'LOTO' }] : [] };
       }
-      if (q.includes('SELECT TOP 1 c.course_id')) return { recordset: [{ course_id: 1, course_code: 'DX-01', title: 'LOTO' }] };
+      if (q.includes('SELECT TOP 1 c.course_id'))
+        return { recordset: [{ course_id: 1, course_code: 'DX-01', title: 'LOTO' }] };
       return { recordset: [] };
-    }
+    },
   });
 
   try {
@@ -130,18 +213,26 @@ test('grades summary routes cover telemetry enrichment and edge cases', async ()
 
       r = await fetch(`${baseUrl}/400001/DX-01`, { method: 'PATCH', headers, body: JSON.stringify({ score: 200 }) });
       assert.equal(r.status, 400);
-      r = await fetch(`${baseUrl}/400001/DX-01`, { method: 'PATCH', headers, body: JSON.stringify({ score: 88, feedback: 'Bagus' }) });
+      r = await fetch(`${baseUrl}/400001/DX-01`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ score: 88, feedback: 'Bagus' }),
+      });
       assert.equal(r.status, 200);
 
       r = await fetch(`${baseUrl}/400001/DX-01`, { method: 'DELETE', headers });
       assert.equal(r.status, 200);
 
       r = await fetch(`${baseUrl}/400999/DX-01/notify`, {
-        method: 'POST', headers, body: JSON.stringify({ title: 'Nilai', message: 'Sudah rilis', sendEmail: false })
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ title: 'Nilai', message: 'Sudah rilis', sendEmail: false }),
       });
       assert.equal(r.status, 404);
       r = await fetch(`${baseUrl}/400001/DX-01/notify`, {
-        method: 'POST', headers, body: JSON.stringify({ title: 'Nilai', message: 'Sudah rilis', sendEmail: false })
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ title: 'Nilai', message: 'Sudah rilis', sendEmail: false }),
       });
       assert.equal(r.status, 201);
 
@@ -174,7 +265,9 @@ test('grades release, per-attempt grading, and edge cases', async () => {
   let scoreReleased = 0;
 
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
       if (q.includes('FROM dbo.courses c') && q.includes("c.status='active'")) {
         return { recordset: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }] };
@@ -183,18 +276,34 @@ test('grades release, per-attempt grading, and edge cases', async () => {
         return { recordset: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }] };
       }
       return { recordset: [] };
-    }
+    },
   });
 
   studentAuth.getStudentManagementPool = () => ({
     async execute(sqlText) {
       if (sqlText.includes('FROM course_quiz_attempts a') && !sqlText.includes('LIMIT 1')) {
-        return [[{
-          attempt_id: 55, quiz_id: 10, student_id: 1, score: 85, grader_feedback: 'OK',
-          question_scores: qScores, score_released: scoreReleased, student_npk: '400001',
-          student_name: 'Dina', course_code: 'DX-01', course_id: 1, quiz_type: 'post_test',
-          session_id: 0, quiz_title: 'Post Test', passing_score: 75, session_category: 'post_test'
-        }]];
+        return [
+          [
+            {
+              attempt_id: 55,
+              quiz_id: 10,
+              student_id: 1,
+              score: 85,
+              grader_feedback: 'OK',
+              question_scores: qScores,
+              score_released: scoreReleased,
+              student_npk: '400001',
+              student_name: 'Dina',
+              course_code: 'DX-01',
+              course_id: 1,
+              quiz_type: 'post_test',
+              session_id: 0,
+              quiz_title: 'Post Test',
+              passing_score: 75,
+              session_category: 'post_test',
+            },
+          ],
+        ];
       }
       if (sqlText.includes('COUNT(qq.question_id) AS q_count')) {
         return [[{ quiz_id: 10, course_code: 'DX-01', quiz_title: 'Post Test', q_count: 1, total_points: quizPoints }]];
@@ -206,10 +315,21 @@ test('grades release, per-attempt grading, and edge cases', async () => {
         return [[{ quiz_id: 10, question_id: 2, question_type: manualType, points: quizPoints }]];
       }
       if (sqlText.includes('FROM course_quiz_attempts a') && sqlText.includes('LIMIT 1')) {
-        return [[{
-          attempt_id: 55, quiz_id: 10, student_id: 1, score_released: scoreReleased,
-          course_id: 1, quiz_type: 'post_test', session_id: 0, quiz_title: 'Post Test', passing_score: 75
-        }]];
+        return [
+          [
+            {
+              attempt_id: 55,
+              quiz_id: 10,
+              student_id: 1,
+              score_released: scoreReleased,
+              course_id: 1,
+              quiz_type: 'post_test',
+              session_id: 0,
+              quiz_title: 'Post Test',
+              passing_score: 75,
+            },
+          ],
+        ];
       }
       if (sqlText.includes('FROM student_accounts')) {
         return [[{ student_id: 1, employee_npk: '400001', fullname: 'Dina' }]];
@@ -218,7 +338,7 @@ test('grades release, per-attempt grading, and edge cases', async () => {
         return [[{ question_id: 2, points: 100 }]];
       }
       return [[]];
-    }
+    },
   });
 
   try {
@@ -226,40 +346,70 @@ test('grades release, per-attempt grading, and edge cases', async () => {
       let r = await fetch(`${baseUrl}/release`, { method: 'POST', headers, body: JSON.stringify({}) });
       assert.equal(r.status, 400);
 
-      r = await fetch(`${baseUrl}/release`, { method: 'POST', headers, body: JSON.stringify({ courseCode: 'DX-99', mode: 'all' }) });
+      r = await fetch(`${baseUrl}/release`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ courseCode: 'DX-99', mode: 'all' }),
+      });
       assert.equal(r.status, 404);
 
-      r = await fetch(`${baseUrl}/release`, { method: 'POST', headers, body: JSON.stringify({ courseCode: 'DX-01', mode: 'all' }) });
+      r = await fetch(`${baseUrl}/release`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ courseCode: 'DX-01', mode: 'all' }),
+      });
       assert.equal(r.status, 422);
 
       quizPoints = 100;
-      r = await fetch(`${baseUrl}/release`, { method: 'POST', headers, body: JSON.stringify({ courseCode: 'DX-01', mode: 'all' }) });
+      r = await fetch(`${baseUrl}/release`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ courseCode: 'DX-01', mode: 'all' }),
+      });
       assert.equal(r.status, 422);
 
       qScores = JSON.stringify({ 2: 85 });
-      r = await fetch(`${baseUrl}/release`, { method: 'POST', headers, body: JSON.stringify({ courseCode: 'DX-01', mode: 'selected', studentNpks: ['400001'] }) });
+      r = await fetch(`${baseUrl}/release`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ courseCode: 'DX-01', mode: 'selected', studentNpks: ['400001'] }),
+      });
       assert.equal(r.status, 200);
 
       scoreReleased = 1;
-      r = await fetch(`${baseUrl}/release`, { method: 'POST', headers, body: JSON.stringify({ courseCode: 'DX-01', mode: 'all' }) });
+      r = await fetch(`${baseUrl}/release`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ courseCode: 'DX-01', mode: 'all' }),
+      });
       assert.equal(r.status, 409);
 
-      r = await fetch(`${baseUrl}/release`, { method: 'POST', headers, body: JSON.stringify({ courseScope: 'all_courses', mode: 'all', forceResend: true }) });
+      r = await fetch(`${baseUrl}/release`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ courseScope: 'all_courses', mode: 'all', forceResend: true }),
+      });
       assert.equal(r.status, 200);
 
       r = await fetch(`${baseUrl}/400001/DX-01/quiz-attempts/55`, {
-        method: 'PATCH', headers, body: JSON.stringify({ score: 90, questionResults: { 2: true }, feedback: 'Mantap', releaseScore: true })
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ score: 90, questionResults: { 2: true }, feedback: 'Mantap', releaseScore: true }),
       });
       assert.equal(r.status, 200);
 
       r = await fetch(`${baseUrl}/400001/bulk-release`, {
-        method: 'POST', headers, body: JSON.stringify({ attemptIds: [55], feedback: 'Rilis semua', forceResend: true })
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ attemptIds: [55], feedback: 'Rilis semua', forceResend: true }),
       });
       assert.equal(r.status, 200);
 
       scoreReleased = 1;
       r = await fetch(`${baseUrl}/400001/bulk-release`, {
-        method: 'POST', headers, body: JSON.stringify({ attemptIds: [55], forceResend: false })
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ attemptIds: [55], forceResend: false }),
       });
       assert.equal(r.status, 409);
 
@@ -271,7 +421,11 @@ test('grades release, per-attempt grading, and edge cases', async () => {
 
     await withServer({ sub: '300001', role: 'teacher' }, async (baseUrl, headers) => {
       assert.ok([200, 404].includes((await fetch(`${baseUrl}/400001/all-quiz-attempts`, { headers })).status));
-      const r = await fetch(`${baseUrl}/release`, { method: 'POST', headers, body: JSON.stringify({ courseCode: 'DX-01', mode: 'all', forceResend: true }) });
+      const r = await fetch(`${baseUrl}/release`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ courseCode: 'DX-01', mode: 'all', forceResend: true }),
+      });
       assert.ok([200, 403, 409].includes(r.status));
     });
   } finally {
@@ -279,4 +433,3 @@ test('grades release, per-attempt grading, and edge cases', async () => {
     studentAuth.getStudentManagementPool = origGetPool;
   }
 });
-

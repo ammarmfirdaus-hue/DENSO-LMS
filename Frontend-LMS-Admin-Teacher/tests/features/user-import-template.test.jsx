@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { buildUserImportTemplateXlsx, downloadUserImportTemplate, parseUserImportFile } from '../../src/features/users/user-import-template';
-import { UserCreateModals } from '../../src/features/users/users-page/UserCreateModals';
-import { readXlsxWorkbookMatrices } from '../../src/features/quizzes/quiz-excel';
+import {
+  buildUserImportTemplateXlsx,
+  downloadUserImportTemplate,
+  parseUserImportFile,
+} from '../../src/features/users/utils/user-import-template';
+import { UserCreateModals } from '../../src/features/users/components/users-page/UserCreateModals';
+import { readXlsxWorkbookMatrices } from '../../src/features/quizzes/utils/quiz-excel';
 
 describe('user-import-template and UserCreateModals bulk import', () => {
   beforeEach(() => {
@@ -32,7 +36,11 @@ describe('user-import-template and UserCreateModals bulk import', () => {
       expect(matrices[0]).toHaveLength(2);
       const parsed = await parseUserImportFile(
         { name: 'template-import-pengguna.xlsx', arrayBuffer: async () => bytes.buffer },
-        { departments: [{ name: 'IT' }, { name: 'HRD' }], positions: [{ name: 'Engineer' }], plants: [{ name: 'Bekasi' }] }
+        {
+          departments: [{ name: 'IT' }, { name: 'HRD' }],
+          positions: [{ name: 'Engineer' }],
+          plants: [{ name: 'Bekasi' }],
+        }
       );
       expect(parsed).toHaveLength(1);
       expect(parsed[0].issue).toBe('');

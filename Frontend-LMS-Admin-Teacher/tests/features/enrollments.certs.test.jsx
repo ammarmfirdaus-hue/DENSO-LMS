@@ -6,17 +6,23 @@ import { SUITE_ADMIN_USER, SUITE_TEACHER_USER, createFullMockApi } from '../help
 
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
-const { state, mock_apiProxy, mockAlert } = ({
-  state: { failUrls: new Set(), confirmResult: true, notifCallCount: 0, reviewerTransferEmailSent: false, apiFn: async () => ({}) },
+const { state, mock_apiProxy, mockAlert } = {
+  state: {
+    failUrls: new Set(),
+    confirmResult: true,
+    notifCallCount: 0,
+    reviewerTransferEmailSent: false,
+    apiFn: async () => ({}),
+  },
   mock_apiProxy: jest.fn((...args) => state.apiFn(...args)),
   mockAlert: {
     success: jest.fn(async () => {}),
     error: jest.fn(async () => {}),
     warning: jest.fn(async () => {}),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Ditolak karena belum memenuhi syarat')
-  }
-});
+    prompt: jest.fn(async () => 'Ditolak karena belum memenuhi syarat'),
+  },
+};
 state.apiFn = createFullMockApi(state);
 
 jest.mock('../../src/api/client', () => {
@@ -27,7 +33,7 @@ jest.mock('../../src/api/client', () => {
     resolveCourseThumbnailUrl: (v) => v || '',
     resolveAvatarUrl: (v) => v || '',
     getApiBase: () => 'http://127.0.0.1:3001/api/v1',
-    API_BASE: 'http://127.0.0.1:3001/api/v1'
+    API_BASE: 'http://127.0.0.1:3001/api/v1',
   };
 });
 
@@ -72,7 +78,9 @@ describe('Enrollments, Reviewers, Certificates', () => {
   it('covers Enrollments student search and edge cases', async () => {
     renderWithUser(<EnrollmentsPage />, SUITE_TEACHER_USER);
     await tick();
-    const searchInput = document.querySelector('input[placeholder*="NPK"], input[placeholder*="Cari nama"], input[placeholder*="Cari student"]');
+    const searchInput = document.querySelector(
+      'input[placeholder*="NPK"], input[placeholder*="Cari nama"], input[placeholder*="Cari student"]'
+    );
     if (searchInput) {
       fireEvent.change(searchInput, { target: { value: 'Dina' } });
       await tick(320);
@@ -150,4 +158,3 @@ describe('Enrollments, Reviewers, Certificates', () => {
     }
   });
 });
-

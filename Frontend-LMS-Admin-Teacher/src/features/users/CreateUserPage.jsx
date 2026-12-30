@@ -11,13 +11,13 @@ import {
   RotateCcw,
   ShieldCheck,
   Upload,
-  UserPlus
+  UserPlus,
 } from 'lucide-react';
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router-dom';
 import { api } from '../../api/client';
 import { hasPermission } from '../../utils/access-control';
 import { useOrgUnits } from '../../utils/org-units';
-import { downloadUserImportTemplate, parseUserImportFile } from './user-import-template';
+import { downloadUserImportTemplate, parseUserImportFile } from './utils/user-import-template';
 import usePersistentDraft from '../../hooks/usePersistentDraft';
 import BatchItemCard from '../../components/BatchItemCard';
 import Button from '../../components/Button';
@@ -29,17 +29,43 @@ const FIELD_CLASS =
   'h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]';
 
 const ROLE_OPTIONS = [
-  { value: 'student', label: 'Student', description: 'Mengikuti course dan mengerjakan kuis.', Icon: GraduationCap, color: 'blue' },
-  { value: 'teacher', label: 'Teacher', description: 'Mengelola course dan materi pembelajaran.', Icon: Presentation, color: 'emerald' },
-  { value: 'admin', label: 'Admin', description: 'Mengelola pengguna dan pengaturan sistem.', Icon: ShieldCheck, color: 'red' },
-  { value: 'reviewer', label: 'Reviewer', description: 'Meninjau materi sebelum diterbitkan.', Icon: FileCheck2, color: 'purple' }
+  {
+    value: 'student',
+    label: 'Student',
+    description: 'Mengikuti course dan mengerjakan kuis.',
+    Icon: GraduationCap,
+    color: 'blue',
+  },
+  {
+    value: 'teacher',
+    label: 'Teacher',
+    description: 'Mengelola course dan materi pembelajaran.',
+    Icon: Presentation,
+    color: 'emerald',
+  },
+  {
+    value: 'admin',
+    label: 'Admin',
+    description: 'Mengelola pengguna dan pengaturan sistem.',
+    Icon: ShieldCheck,
+    color: 'red',
+  },
+  {
+    value: 'reviewer',
+    label: 'Reviewer',
+    description: 'Meninjau materi sebelum diterbitkan.',
+    Icon: FileCheck2,
+    color: 'purple',
+  },
 ];
 
 const ROLE_COLOR = {
   blue: 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-300',
-  emerald: 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+  emerald:
+    'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
   red: 'border-red-300 bg-red-50 text-red-700 dark:border-red-700 dark:bg-red-950/40 dark:text-red-300',
-  purple: 'border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/40 dark:text-purple-300'
+  purple:
+    'border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/40 dark:text-purple-300',
 };
 
 const CREATE_USER_DRAFT_KEY = 'dls_draft_create_user_v1';
@@ -126,7 +152,9 @@ export default function CreateUserPage() {
 
   function updateUserItem(key, patch) {
     setRawDraft((prev) => ({
-      users: extractUserDraftList(prev).map((item) => (item._key === key ? { ...item, ...patch, _key: item._key } : item)),
+      users: extractUserDraftList(prev).map((item) =>
+        item._key === key ? { ...item, ...patch, _key: item._key } : item
+      ),
     }));
   }
 
@@ -144,7 +172,9 @@ export default function CreateUserPage() {
     setCollapsedKeys(new Set(userList.map((u) => u._key)));
     setRawDraft((prev) => ({ users: [...extractUserDraftList(prev), newItem] }));
     setTimeout(() => {
-      document.getElementById(`user-draft-card-${newItem._key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document
+        .getElementById(`user-draft-card-${newItem._key}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
   }
 
@@ -171,23 +201,26 @@ export default function CreateUserPage() {
 
   function loadImportIntoCards(mode = 'append') {
     if (!importRows.length) return;
-    const incoming = importRows.map((row) => makeUserDraftItem({
-      npk: String(row.npk || ''),
-      fullname: String(row.fullname || ''),
-      email: String(row.email || ''),
-      password: String(row.password || ''),
-      selectedRole: VALID_ROLES.has(row.role) ? row.role : 'student',
-      department: String(row.department || ''),
-      position: String(row.position || ''),
-      plant: String(row.plant || ''),
-      phoneNumber: String(row.phoneNumber || ''),
-      birthPlace: String(row.birthPlace || ''),
-      birthDate: String(row.birthDate || ''),
-      sendEmail: Boolean(row.sendEmail),
-    }));
+    const incoming = importRows.map((row) =>
+      makeUserDraftItem({
+        npk: String(row.npk || ''),
+        fullname: String(row.fullname || ''),
+        email: String(row.email || ''),
+        password: String(row.password || ''),
+        selectedRole: VALID_ROLES.has(row.role) ? row.role : 'student',
+        department: String(row.department || ''),
+        position: String(row.position || ''),
+        plant: String(row.plant || ''),
+        phoneNumber: String(row.phoneNumber || ''),
+        birthPlace: String(row.birthPlace || ''),
+        birthDate: String(row.birthDate || ''),
+        sendEmail: Boolean(row.sendEmail),
+      })
+    );
     if (mode === 'append') {
       const existing = extractUserDraftList(rawDraft);
-      const hasTypedFirst = existing.length > 1 || Boolean(existing[0]?.npk || existing[0]?.fullname || existing[0]?.email);
+      const hasTypedFirst =
+        existing.length > 1 || Boolean(existing[0]?.npk || existing[0]?.fullname || existing[0]?.email);
       const merged = hasTypedFirst ? [...existing, ...incoming] : incoming;
       setCollapsedKeys(new Set(merged.slice(1).map((u) => u._key)));
       setRawDraft({ users: merged });
@@ -234,7 +267,10 @@ export default function CreateUserPage() {
               items: [{ ...values, action: 'upsert', status: 'active', label: `${values.fullname} (${values.npk})` }],
             }),
           });
-          void showAlert.success('Pembuatan Akun Masuk Antrean', `Akun ${values.npk} akan dibuat dan kredensial dikirim ke ${values.email}.`);
+          void showAlert.success(
+            'Pembuatan Akun Masuk Antrean',
+            `Akun ${values.npk} akan dibuat dan kredensial dikirim ke ${values.email}.`
+          );
         } else {
           await api('/users', { method: 'POST', body: JSON.stringify(values) });
           void showAlert.success('Pengguna Berhasil Ditambahkan', `Akun untuk ${values.fullname} berhasil dibuat.`);
@@ -296,7 +332,9 @@ export default function CreateUserPage() {
   }
 
   async function readImportFile(file) {
-    setError(''); setImportRows([]); setImportName(file?.name || '');
+    setError('');
+    setImportRows([]);
+    setImportName(file?.name || '');
     if (!file) return;
     try {
       const rows = await parseUserImportFile(file, {
@@ -306,13 +344,16 @@ export default function CreateUserPage() {
         allowedRoles: ['student', 'teacher', 'admin', 'reviewer'],
       });
       setImportRows(rows);
-    } catch (e) { setError(e.message || 'File CSV tidak dapat dibaca.'); }
+    } catch (e) {
+      setError(e.message || 'File CSV tidak dapat dibaca.');
+    }
   }
 
   async function importUsers() {
     const validRows = importRows.filter((row) => !row.issue);
     if (!validRows.length) return;
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
       const result = await api('/jobs/users', {
         method: 'POST',
@@ -331,7 +372,9 @@ export default function CreateUserPage() {
         'Impor Masuk Antrean',
         `Antrean #${result?.jobId || '-'} berjalan untuk ${validRows.length} akun secara real-time${skippedNote}.`
       );
-      setImportRows([]); setImportName(''); void navigate('/users#users-list');
+      setImportRows([]);
+      setImportName('');
+      void navigate('/users#users-list');
     } catch (e) {
       setError(e.message || 'Impor pengguna gagal diproses.');
       void showAlert.error('Impor Gagal', e.message || 'Silakan periksa data dan coba lagi.');
@@ -377,12 +420,18 @@ export default function CreateUserPage() {
       />
 
       {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+        >
           {error}
         </div>
       )}
 
-      <Card title="Impor Massal (Excel / CSV)" subtitle="Unduh template dropdown master data, lalu impor langsung atau muat menjadi card form yang bisa diedit.">
+      <Card
+        title="Impor Massal (Excel / CSV)"
+        subtitle="Unduh template dropdown master data, lalu impor langsung atau muat menjadi card form yang bisa diedit."
+      >
         <section aria-label="Impor pengguna" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -393,14 +442,27 @@ export default function CreateUserPage() {
               <button
                 type="button"
                 data-dls-action-ignore="true"
-                onClick={() => downloadUserImportTemplate({ departments: departments.map((item) => item.name), positions: positions.map((item) => item.name), plants: plants.map((item) => item.name) })}
+                onClick={() =>
+                  downloadUserImportTemplate({
+                    departments: departments.map((item) => item.name),
+                    positions: positions.map((item) => item.name),
+                    plants: plants.map((item) => item.name),
+                  })
+                }
                 className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
               >
-                <Download className="size-4" />Unduh template Excel
+                <Download className="size-4" />
+                Unduh template Excel
               </button>
               <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-white transition hover:bg-primary/90">
-                <Upload className="size-4" />Pilih file
-                <input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" onChange={(event) => readImportFile(event.target.files?.[0])} />
+                <Upload className="size-4" />
+                Pilih file
+                <input
+                  type="file"
+                  accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                  className="sr-only"
+                  onChange={(event) => readImportFile(event.target.files?.[0])}
+                />
               </label>
             </div>
           </div>
@@ -427,7 +489,9 @@ export default function CreateUserPage() {
                       <td className="p-2 font-mono">{row.line}</td>
                       <td className="p-2 font-mono">{row.npk || '—'}</td>
                       <td className="p-2">{row.fullname || '—'}</td>
-                      <td className={`p-2 ${row.issue ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                      <td
+                        className={`p-2 ${row.issue ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}
+                      >
                         {row.issue || 'Siap diimpor'}
                       </td>
                     </tr>
@@ -438,11 +502,24 @@ export default function CreateUserPage() {
           )}
           {importRows.length > 0 && (
             <div className="flex flex-wrap justify-end gap-2">
-              <Button type="button" variant="outline" size="sm" icon={<Plus className="size-3.5" />} onClick={() => loadImportIntoCards('append')}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon={<Plus className="size-3.5" />}
+                onClick={() => loadImportIntoCards('append')}
+              >
                 Muat ke Form Card (+{importRows.length})
               </Button>
               {validImportCount > 0 && (
-                <Button type="button" size="sm" onClick={importUsers} disabled={busy} loading={busy} icon={<Upload className="size-4" />}>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={importUsers}
+                  disabled={busy}
+                  loading={busy}
+                  icon={<Upload className="size-4" />}
+                >
                   Impor {validImportCount} Pengguna
                 </Button>
               )}
@@ -455,7 +532,8 @@ export default function CreateUserPage() {
         {isMulti && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-outline/60 bg-surface-lowest px-4 py-2.5 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
             <p className="text-xs font-semibold text-on-surface-variant">
-              Daftar Pengguna (<span className="font-mono font-bold tabular-nums text-primary">{userList.length}</span> form)
+              Daftar Pengguna (<span className="font-mono font-bold tabular-nums text-primary">{userList.length}</span>{' '}
+              form)
             </p>
             <button
               type="button"
@@ -553,7 +631,9 @@ export default function CreateUserPage() {
                 </div>
 
                 <fieldset>
-                  <legend className="text-xs font-semibold text-on-surface-variant">Pilih peran <span className="text-red-600">*</span></legend>
+                  <legend className="text-xs font-semibold text-on-surface-variant">
+                    Pilih peran <span className="text-red-600">*</span>
+                  </legend>
                   <div className="mt-2 grid gap-3 sm:grid-cols-2">
                     {ROLE_OPTIONS.map(({ value, label, description, Icon, color }) => {
                       const selected = item.selectedRole === value;

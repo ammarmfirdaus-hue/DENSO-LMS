@@ -32,7 +32,7 @@ const COMMAND_MAP = {
   seed: 'seed',
   'db:seed': 'seed',
   'fresh:seed': 'fresh:seed',
-  'migrate:fresh:seed': 'fresh:seed'
+  'migrate:fresh:seed': 'fresh:seed',
 };
 
 const command = COMMAND_MAP[rawCommand];
@@ -55,7 +55,7 @@ function loadMigrations() {
     .sort()
     .map((name) => ({
       name,
-      sql: fs.readFileSync(path.join(folder, name), 'utf8').replace(/^\uFEFF/, '')
+      sql: fs.readFileSync(path.join(folder, name), 'utf8').replace(/^\uFEFF/, ''),
     }));
 }
 
@@ -86,10 +86,10 @@ async function createPool() {
     options: {
       encrypt: env.DB_ENCRYPT === 'true',
       trustServerCertificate: env.DB_TRUST_SERVER_CERTIFICATE === 'true',
-      enableArithAbort: true
+      enableArithAbort: true,
     },
     connectionTimeout: 10000,
-    requestTimeout: 30000
+    requestTimeout: 30000,
   });
   await pool.connect();
   return pool;
@@ -201,4 +201,3 @@ async function showStatus(pool) {
   console.error(error.message || error);
   process.exit(1);
 });
-

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+coverage-vitest/
+public/assets/
+.git/
+package-lock.json

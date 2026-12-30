@@ -2,11 +2,20 @@ const PAGE_TUPLES = {
   400: ['Permintaan Tidak Valid', 'Format permintaan tidak valid atau tidak dapat dibaca.'],
   401: ['Tidak Terautentikasi', 'Sesi Anda belum aktif atau telah berakhir. Silakan masuk kembali untuk melanjutkan.'],
   403: ['Akses Ditolak', 'Anda tidak memiliki izin untuk mengakses halaman atau melakukan tindakan ini.'],
-  404: ['Halaman Tidak Ditemukan', 'Halaman yang Anda cari tidak tersedia, telah dipindahkan, atau alamat URL tidak valid.'],
+  404: [
+    'Halaman Tidak Ditemukan',
+    'Halaman yang Anda cari tidak tersedia, telah dipindahkan, atau alamat URL tidak valid.',
+  ],
   413: ['Request Terlalu Besar', 'Ukuran data yang dikirim melebihi batas server. Kurangi ukuran lalu coba lagi.'],
-  429: ['Terlalu Banyak Permintaan', 'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Silakan tunggu beberapa saat.'],
-  500: ['Kesalahan Aplikasi', 'Terjadi gangguan tak terduga saat memproses permintaan ini. Muat ulang halaman atau coba lagi.'],
-  503: ['Layanan Sedang Tidak Tersedia', 'Server sedang dalam pemeliharaan atau tidak dapat dihubungi saat ini.']
+  429: [
+    'Terlalu Banyak Permintaan',
+    'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Silakan tunggu beberapa saat.',
+  ],
+  500: [
+    'Kesalahan Aplikasi',
+    'Terjadi gangguan tak terduga saat memproses permintaan ini. Muat ulang halaman atau coba lagi.',
+  ],
+  503: ['Layanan Sedang Tidak Tersedia', 'Server sedang dalam pemeliharaan atau tidak dapat dihubungi saat ini.'],
 };
 
 // Browsers send Accept: text/html,...; API clients (fetch/axios) send */* or json.
@@ -15,9 +24,17 @@ function wantsHtml(req) {
 }
 
 function escapeHtml(value) {
-  return String(value).replaceAll(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
+  return String(value).replaceAll(
+    /[&<>"']/g,
+    (c) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[c]
+  );
 }
 
 function errorHtml(status, message) {
@@ -58,7 +75,10 @@ function errorHtml(status, message) {
 }
 
 function sendErrorPage(res, status, message) {
-  return res.status(Number(status) || 500).type('html').send(errorHtml(status, message));
+  return res
+    .status(Number(status) || 500)
+    .type('html')
+    .send(errorHtml(status, message));
 }
 
 module.exports = { wantsHtml, sendErrorPage, errorHtml };

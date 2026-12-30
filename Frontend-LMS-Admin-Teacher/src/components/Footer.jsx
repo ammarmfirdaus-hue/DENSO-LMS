@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useLang } from '../utils/i18n';
+import { useLang } from '../context/i18n';
 import {
   MapPin,
   ExternalLink,
@@ -14,13 +14,13 @@ import {
   Award,
   HelpCircle,
   MessageSquare,
-  Users
+  Users,
 } from 'lucide-react';
 
 const DEFAULT_COORDS = {
   lat: -6.2088,
   lng: 106.8456,
-  label: 'Indonesia'
+  label: 'Indonesia',
 };
 
 // Portal footer with quick links and an embedded Google Map centered on geolocation (or Indonesia default).
@@ -40,7 +40,7 @@ export default function Footer() {
         setUserCoords({
           lat: Number(pos.coords.latitude.toFixed(6)),
           lng: Number(pos.coords.longitude.toFixed(6)),
-          label: 'Lokasi Anda'
+          label: 'Lokasi Anda',
         });
         setIsDetected(true);
         setLocating(false);
@@ -94,7 +94,8 @@ export default function Footer() {
           </div>
 
           <p className="text-[12px] leading-relaxed text-slate-300 max-w-sm">
-            Platform pembelajaran dan pelatihan digital mandiri karyawan untuk mendukung keunggulan operasional, keselamatan kerja (K3), dan inovasi berkelanjutan.
+            Platform pembelajaran dan pelatihan digital mandiri karyawan untuk mendukung keunggulan operasional,
+            keselamatan kerja (K3), dan inovasi berkelanjutan.
           </p>
 
           <div className="pt-1 space-y-2">
@@ -117,9 +118,7 @@ export default function Footer() {
 
         {/* Kolom 2: Navigasi Pembelajaran */}
         <div>
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-white mb-3">
-            Navigasi
-          </h2>
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-white mb-3">Navigasi</h2>
           <ul className="flex flex-col gap-2 p-0 m-0 list-none">
             <li>
               <Link
@@ -153,9 +152,7 @@ export default function Footer() {
 
         {/* Kolom 3: Dukungan & Akun */}
         <div>
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-white mb-3">
-            Bantuan
-          </h2>
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-white mb-3">Bantuan</h2>
           <ul className="flex flex-col gap-2 p-0 m-0 list-none">
             <li>
               <Link
@@ -274,20 +271,15 @@ export default function Footer() {
       {/* Bar Bagian Bawah: Hak Cipta */}
       <div className="mt-6 pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[11.5px] text-slate-400">
         <p>
-          &copy; {currentYear} <strong className="font-semibold text-white">PT DENSO Manufacturing Indonesia</strong>. Hak Cipta Dilindungi.
+          &copy; {currentYear} <strong className="font-semibold text-white">PT DENSO Manufacturing Indonesia</strong>.
+          Hak Cipta Dilindungi.
         </p>
         <div className="flex items-center gap-3">
-          <Link
-            to="/help"
-            className="text-slate-300 hover:text-white transition"
-          >
+          <Link to="/help" className="text-slate-300 hover:text-white transition">
             Panduan Penggunaan
           </Link>
           <span>&middot;</span>
-          <Link
-            to="/support-chat"
-            className="text-slate-300 hover:text-white transition"
-          >
+          <Link to="/support-chat" className="text-slate-300 hover:text-white transition">
             Layanan Bantuan
           </Link>
         </div>

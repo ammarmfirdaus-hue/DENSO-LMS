@@ -5,15 +5,15 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 jest.mock('../../src/api/client', () => ({
   api: jest.fn(),
   fetchApi: jest.fn(),
-  MEDIA_URL: 'http://127.0.0.1:3001'
+  MEDIA_URL: 'http://127.0.0.1:3001',
 }));
 
 jest.mock('../../src/utils/org-units', () => ({
   useOrgUnits: () => ({
     departments: [{ department_id: 1, name: 'IT' }],
     positions: [{ position_id: 2, name: 'Engineer' }],
-    plants: [{ plant_id: 3, name: 'Bekasi' }]
-  })
+    plants: [{ plant_id: 3, name: 'Bekasi' }],
+  }),
 }));
 
 jest.mock('../../src/utils/alert', () => ({
@@ -22,8 +22,8 @@ jest.mock('../../src/utils/alert', () => ({
     success: jest.fn(async () => ({})),
     error: jest.fn(async () => ({})),
     warning: jest.fn(async () => ({})),
-    confirm: jest.fn(async () => true)
-  }
+    confirm: jest.fn(async () => true),
+  },
 }));
 
 const { api } = require('../../src/api/client');
@@ -70,7 +70,7 @@ describe('CreateUserPage bulk import and single creation', () => {
       'STU01,Andi Wijaya,andi@denso.test,Password12345!,student,IT,Engineer,08111,Jakarta,2000-01-01,Bekasi,Tidak',
       'REV01,Rina Reviewer,rina@denso.test,Password12345!,reviewer,IT,Engineer,08222,Bekasi,2000-02-02,Bekasi,Tidak',
       'ADM01,Bima Admin,bima@denso.test,Password12345!,admin,IT,Engineer,08333,Bekasi,2000-03-03,Bekasi,Ya',
-      ',Baris Salah,bad-email,123,student,IT,Engineer,08000,Bekasi,2000-01-01,Bekasi,Tidak'
+      ',Baris Salah,bad-email,123,student,IT,Engineer,08000,Bekasi,2000-01-01,Bekasi,Tidak',
     ].join('\n');
 
     const input = document.querySelector('input[type="file"][accept*=".csv"]');
@@ -80,7 +80,9 @@ describe('CreateUserPage bulk import and single creation', () => {
     const importBtn = screen.getByRole('button', { name: /Impor 3 Pengguna/i });
     fireEvent.click(importBtn);
 
-    await waitFor(() => expect(showAlert.success).toHaveBeenCalledWith('Impor Masuk Antrean', expect.stringContaining('1 baris dilewati')));
+    await waitFor(() =>
+      expect(showAlert.success).toHaveBeenCalledWith('Impor Masuk Antrean', expect.stringContaining('1 baris dilewati'))
+    );
     expect(api).toHaveBeenCalledWith('/jobs/users', expect.objectContaining({ method: 'POST' }));
     const [, jobsCall] = api.mock.calls.find(([url]) => url === '/jobs/users');
     const parsedBody = JSON.parse(jobsCall.body);
@@ -105,7 +107,9 @@ describe('CreateUserPage bulk import and single creation', () => {
       api.mockRejectedValueOnce(new Error('NPK sudah terdaftar'));
       fireEvent.change(screen.getByPlaceholderText(/DLS-EMP-001/i), { target: { value: '888001' } });
       fireEvent.change(screen.getByPlaceholderText(/Nama pengguna/i), { target: { value: 'Tester Satu' } });
-      fireEvent.change(screen.getByPlaceholderText(/nama@perusahaan\.com/i), { target: { value: 'tester@denso.co.id' } });
+      fireEvent.change(screen.getByPlaceholderText(/nama@perusahaan\.com/i), {
+        target: { value: 'tester@denso.co.id' },
+      });
       const passwordInput = document.querySelector('input[name="password"]');
       if (passwordInput) fireEvent.change(passwordInput, { target: { value: 'StrongPass123!' } });
 

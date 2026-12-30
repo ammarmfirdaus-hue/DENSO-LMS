@@ -118,10 +118,10 @@ test('Student page scripts execute cleanly', async () => {
   };
   globalThis.fetch = win.fetch;
 
-  require('../../public/assets/js/DX_LMS_M_Student_Nav.js');
+  require('../../public/assets/js/components/DX_LMS_M_Student_Nav.js');
   require('../../public/assets/js/pages/DX_LMS_M_Auth_Login.js');
   require('../../public/assets/js/pages/DX_LMS_M_Student_Settings.js');
-  require('../../public/assets/js/DX_LMS_M_Session_List.js');
+  require('../../public/assets/js/components/DX_LMS_M_Session_List.js');
   require('../../public/assets/js/pages/DX_LMS_T_Student_Riwayat_Detail.js');
   require('../../public/assets/js/pages/DX_LMS_T_Student_Dashboard.js');
   require('../../public/assets/js/pages/DX_LMS_T_Dashboard_Charts.js');

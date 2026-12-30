@@ -11,13 +11,15 @@ async function invokeHttp(app, method, urlPath, body, headers = {}) {
       method,
       headers: {
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
-        ...headers
+        ...headers,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const text = await res.text();
     let parsed = text;
-    try { parsed = JSON.parse(text); } catch {}
+    try {
+      parsed = JSON.parse(text);
+    } catch {}
     return { status: res.status, body: parsed };
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -34,24 +36,26 @@ describe('courses/sessions-materials mutations & support-chat messages/SSE', () 
   test('sessions-materials covers POST material success and edge cases', async () => {
     jest.resetModules();
     let courseReviewStatus = 'draft';
-    const foundRows = [{ material_id: 7, file_path: '', original_file_name: null, course_id: 1, review_status: courseReviewStatus }];
+    const foundRows = [
+      { material_id: 7, file_path: '', original_file_name: null, course_id: 1, review_status: courseReviewStatus },
+    ];
 
     jest.doMock('../../src/middleware/auth', () => ({
-      requirePermission: () => (_req, _res, next) => next()
+      requirePermission: () => (_req, _res, next) => next(),
     }));
     jest.doMock('../../src/middleware/rate-limit', () => ({
-      uploadLimiter: (_req, _res, next) => next()
+      uploadLimiter: (_req, _res, next) => next(),
     }));
     jest.doMock('../../src/middleware/material-upload', () => ({
       materialUpload: { single: () => (_req, _res, next) => next() },
-      hasExpectedFileSignature: jest.fn(async () => true)
+      hasExpectedFileSignature: jest.fn(async () => true),
     }));
-    jest.doMock('../../src/services/image-converter', () => ({
-      convertDiskImageToWebP: jest.fn(async () => {})
+    jest.doMock('../../src/services/media/image-converter', () => ({
+      convertDiskImageToWebP: jest.fn(async () => {}),
     }));
     jest.doMock('../../src/services/student-sync', () => ({
       syncStudentNow: jest.fn(async () => true),
-      deleteStudentMaterial: jest.fn(async () => {})
+      deleteStudentMaterial: jest.fn(async () => {}),
     }));
     jest.doMock('../../src/routes/courses/helpers', () => ({
       materialTypes: ['text', 'link', 'video', 'pdf'],
@@ -70,10 +74,10 @@ describe('courses/sessions-materials mutations & support-chat messages/SSE', () 
           type: req.body.type || 'text',
           content: req.body.content || 'Konten materi yang cukup panjang.',
           minReadMinutes: 2,
-          sortOrder: 1
+          sortOrder: 1,
         },
-        extension: ''
-      }))
+        extension: '',
+      })),
     }));
 
     class MockTx {
@@ -82,44 +86,72 @@ describe('courses/sessions-materials mutations & support-chat messages/SSE', () 
       async rollback() {}
     }
     class MockReq {
-      input() { return this; }
+      input() {
+        return this;
+      }
       async query(q) {
         if (q.includes('MAX(sort_order)')) return { recordset: [{ next_order: 3 }] };
-        if (q.includes('INSERT INTO dbo.course_materials')) return { recordset: [{ material_id: 99, title: 'Materi Valid' }] };
-        if (q.includes('FROM dbo.course_sessions s JOIN dbo.courses c')) return { recordset: [{ course_id: 1, review_status: courseReviewStatus }] };
-        if (q.includes('FROM dbo.course_materials m JOIN dbo.course_sessions s')) return { recordset: foundRows.map(r => ({ ...r, review_status: courseReviewStatus })) };
+        if (q.includes('INSERT INTO dbo.course_materials'))
+          return { recordset: [{ material_id: 99, title: 'Materi Valid' }] };
+        if (q.includes('FROM dbo.course_sessions s JOIN dbo.courses c'))
+          return { recordset: [{ course_id: 1, review_status: courseReviewStatus }] };
+        if (q.includes('FROM dbo.course_materials m JOIN dbo.course_sessions s'))
+          return { recordset: foundRows.map((r) => ({ ...r, review_status: courseReviewStatus })) };
         return { recordset: [] };
       }
     }
 
     jest.doMock('../../src/config/database', () => ({
-      sql: { BigInt: 'BigInt', Int: 'Int', MAX: 'MAX', VarChar: () => 'V', NVarChar: () => 'NV', Transaction: MockTx, Request: MockReq },
-      pool: { request: () => new MockReq() }
+      sql: {
+        BigInt: 'BigInt',
+        Int: 'Int',
+        MAX: 'MAX',
+        VarChar: () => 'V',
+        NVarChar: () => 'NV',
+        Transaction: MockTx,
+        Request: MockReq,
+      },
+      pool: { request: () => new MockReq() },
     }));
 
     const { registerSessionMaterialRoutes } = require('../../src/routes/courses/sessions-materials');
     const app = express();
     app.use(express.json());
-    app.use((req, _res, next) => { req.user = { sub: 'TCH01', role: 'teacher' }; next(); });
+    app.use((req, _res, next) => {
+      req.user = { sub: 'TCH01', role: 'teacher' };
+      next();
+    });
     const router = express.Router();
     registerSessionMaterialRoutes(router);
     app.use('/', router);
 
-    const createdText = await invokeHttp(app, 'POST', '/sessions/5/materials', { title: 'SOP 1', type: 'text', content: 'Konten minimal lima huruf' });
+    const createdText = await invokeHttp(app, 'POST', '/sessions/5/materials', {
+      title: 'SOP 1',
+      type: 'text',
+      content: 'Konten minimal lima huruf',
+    });
     expect(createdText.status).toBe(201);
 
     const reordered = await invokeHttp(app, 'PUT', '/sessions/5/materials/reorder', { materialIds: [9, 8] });
     expect(reordered.status).toBe(200);
     expect(reordered.body.reordered).toBe(true);
 
-    const updatedMat = await invokeHttp(app, 'PUT', '/materials/7', { title: 'SOP Edit', type: 'link', content: 'https://denso.co.id/doc' });
+    const updatedMat = await invokeHttp(app, 'PUT', '/materials/7', {
+      title: 'SOP Edit',
+      type: 'link',
+      content: 'https://denso.co.id/doc',
+    });
     expect(updatedMat.status).toBe(200);
 
     courseReviewStatus = 'published';
     const lockedReorder = await invokeHttp(app, 'PUT', '/sessions/5/materials/reorder', { materialIds: [9] });
     expect(lockedReorder.status).toBe(409);
 
-    const lockedUpdate = await invokeHttp(app, 'PUT', '/materials/7', { title: 'Edit', type: 'text', content: 'Konten valid' });
+    const lockedUpdate = await invokeHttp(app, 'PUT', '/materials/7', {
+      title: 'Edit',
+      type: 'text',
+      content: 'Konten valid',
+    });
     expect(lockedUpdate.status).toBe(409);
   });
 
@@ -134,41 +166,49 @@ describe('courses/sessions-materials mutations & support-chat messages/SSE', () 
           sub: req.headers['x-sub'] || 'ADM01',
           role: req.headers['x-role'] || 'admin',
           student_id: Number(req.headers['x-sid'] || 0),
-          name: 'User Chat'
+          name: 'User Chat',
         };
         next();
-      }
+      },
     }));
     jest.doMock('../../src/middleware/trusted-origin', () => ({
-      createTrustedOriginGuard: () => (_req, _res, next) => next()
+      createTrustedOriginGuard: () => (_req, _res, next) => next(),
     }));
     jest.doMock('../../src/services/student-auth', () => ({
-      getStudentIdentity: jest.fn(async (sid) => ({ npk: `STU${sid}`, fullname: 'Student Chat' }))
+      getStudentIdentity: jest.fn(async (sid) => ({ npk: `STU${sid}`, fullname: 'Student Chat' })),
     }));
-    jest.doMock('../../src/services/support-chat-events', () => ({
+    jest.doMock('../../src/services/events/support-chat-events', () => ({
       supportChatEvents: chatEvents,
-      publishSupportChatEvent: jest.fn((ev) => chatEvents.emit('change', ev))
+      publishSupportChatEvent: jest.fn((ev) => chatEvents.emit('change', ev)),
     }));
     jest.doMock('../../src/config/database', () => ({
       sql: { Int: 'Int', BigInt: 'BigInt', VarChar: () => 'V', NVarChar: () => 'NV' },
       pool: {
         request() {
           return {
-            input() { return this; },
+            input() {
+              return this;
+            },
             async query(q) {
-              if (q.includes('FROM dbo.support_admin_presence')) return { recordset: [{ admin_npk: 'ADM01', admin_name: 'Admin', last_seen_at: new Date().toISOString() }] };
-              if (q.includes('WITH latest AS')) return { recordset: [{ student_id: 5, student_npk: 'STU5', unread_count: 1 }] };
+              if (q.includes('FROM dbo.support_admin_presence'))
+                return {
+                  recordset: [{ admin_npk: 'ADM01', admin_name: 'Admin', last_seen_at: new Date().toISOString() }],
+                };
+              if (q.includes('WITH latest AS'))
+                return { recordset: [{ student_id: 5, student_npk: 'STU5', unread_count: 1 }] };
               if (q.includes('FROM dbo.support_chat_messages') && q.includes('SELECT TOP')) {
                 return { recordset: [{ message_id: 1, student_id: 5, message_text: 'Halo Admin' }] };
               }
               if (q.includes('INSERT INTO dbo.support_chat_messages')) {
-                return { recordset: [{ message_id: 2, student_id: 5, sender_role: 'admin', message_text: 'Siap dibantu' }] };
+                return {
+                  recordset: [{ message_id: 2, student_id: 5, sender_role: 'admin', message_text: 'Siap dibantu' }],
+                };
               }
               return { recordset: [], rowsAffected: [1] };
-            }
+            },
           };
-        }
-      }
+        },
+      },
     }));
 
     const chatRouter = require('../../src/routes/support-chat');
@@ -180,10 +220,19 @@ describe('courses/sessions-materials mutations & support-chat messages/SSE', () 
     expect(convs.status).toBe(200);
     expect(convs.body.data).toHaveLength(1);
 
-    const stuMsgs = await invokeHttp(app, 'GET', '/messages?mark_read=1', undefined, { 'x-role': 'student', 'x-sid': '5' });
+    const stuMsgs = await invokeHttp(app, 'GET', '/messages?mark_read=1', undefined, {
+      'x-role': 'student',
+      'x-sid': '5',
+    });
     expect(stuMsgs.status).toBe(200);
 
-    const stuPost = await invokeHttp(app, 'POST', '/messages', { message_text: 'Tolong bantu' }, { 'x-role': 'student', 'x-sid': '5', 'x-sub': 'STU5' });
+    const stuPost = await invokeHttp(
+      app,
+      'POST',
+      '/messages',
+      { message_text: 'Tolong bantu' },
+      { 'x-role': 'student', 'x-sid': '5', 'x-sub': 'STU5' }
+    );
     expect(stuPost.status).toBe(201);
 
     const admPost = await invokeHttp(app, 'POST', '/messages', { student_id: 5, message_text: 'Baik kak' });
@@ -197,7 +246,7 @@ describe('courses/sessions-materials mutations & support-chat messages/SSE', () 
       const ac = new AbortController();
       const res = await fetch(`http://127.0.0.1:${port}/stream`, {
         headers: { 'x-role': 'student', 'x-sid': '5', 'x-sub': 'STU5' },
-        signal: ac.signal
+        signal: ac.signal,
       });
       expect(res.status).toBe(200);
       chatEvents.emit('change', { type: 'presence', presence: { online: true } });
@@ -212,4 +261,3 @@ describe('courses/sessions-materials mutations & support-chat messages/SSE', () 
     }
   });
 });
-

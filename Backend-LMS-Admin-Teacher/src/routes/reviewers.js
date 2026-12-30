@@ -4,10 +4,10 @@ const { z } = require('zod');
 const { sql, pool } = require('../config/database');
 const { authenticate, requirePermission } = require('../middleware/auth');
 const { paginateCollection } = require('../middleware/pagination');
-const { reviewerSchema, reviewerUpdateSchema } = require('../services/reviewer-rules');
+const { reviewerSchema, reviewerUpdateSchema } = require('../utils/reviewer-rules');
 const { transferReviewerTasks } = require('../services/review-transfer');
 const { snapshotEmployeeBeforeDelete } = require('../services/account-delete');
-const { deleteAccountAvatar } = require('../services/avatar');
+const { deleteAccountAvatar } = require('../services/media/avatar');
 
 const router = express.Router();
 const REVIEWERS_MANAGE_PERM = 'reviewers.manage';
@@ -40,7 +40,7 @@ router.get('/', requirePermission('reviewers.view', REVIEWERS_MANAGE_PERM), asyn
     const page = paginateCollection(req, recordset);
     res.json({
       reviewers: page.data || [],
-      ...(page.pagination ? { pagination: page.pagination } : {})
+      ...(page.pagination ? { pagination: page.pagination } : {}),
     });
   } catch (error) {
     next(error);
@@ -59,15 +59,15 @@ router.post('/', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res, next
 
   try {
     const hash = await bcrypt.hash(password, 10);
-    await pool.request()
+    await pool
+      .request()
       .input('npk', sql.VarChar(50), npk)
       .input('name', sql.NVarChar(150), fullname)
       .input('email', sql.NVarChar(254), email)
       .input('hash', sql.VarChar(255), hash)
       .input('dept', sql.NVarChar(100), department || null)
       .input('pos', sql.NVarChar(100), position || null)
-      .input('phone', sql.VarChar(30), phoneNumber || null)
-      .query(`
+      .input('phone', sql.VarChar(30), phoneNumber || null).query(`
         INSERT INTO dbo.employee_accounts (
           employee_npk, fullname, email, password_hash, role, department, position, phone_number, status
         ) VALUES (
@@ -83,14 +83,14 @@ router.post('/', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res, next
         department,
         position,
         phone_number: phoneNumber,
-        status: 'active'
+        status: 'active',
       },
-      message: `Akun reviewer ${fullname} berhasil didaftarkan.`
+      message: `Akun reviewer ${fullname} berhasil didaftarkan.`,
     });
   } catch (error) {
     if (error.number === 2627 || error.number === 2601) {
       return res.status(409).json({
-        error: { code: 'DUPLICATE_ACCOUNT', message: 'NPK atau alamat email reviewer sudah terdaftar.' }
+        error: { code: 'DUPLICATE_ACCOUNT', message: 'NPK atau alamat email reviewer sudah terdaftar.' },
       });
     }
     next(error);
@@ -114,21 +114,26 @@ router.put('/:npk', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res, n
 
   try {
     if (status === 'inactive') {
-      const pending = await pool.request().input('npk', sql.VarChar(50), npk.data)
-        .query(`SELECT TOP 1 1 AS exists_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`);
+      const pending = await pool
+        .request()
+        .input('npk', sql.VarChar(50), npk.data)
+        .query(
+          `SELECT TOP 1 1 AS exists_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`
+        );
       if (pending.recordset.length) {
         if (!targetReviewerNpk) {
           return res.status(409).json({
             error: {
               code: 'REVIEWER_HAS_PENDING_WORK',
-              message: 'Reviewer masih memiliki materi yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.'
-            }
+              message:
+                'Reviewer masih memiliki materi yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.',
+            },
           });
         }
         await transferReviewerTasks({
           sourceNpk: npk.data,
           targetReviewerNpk,
-          pool
+          pool,
         });
       }
     }
@@ -138,7 +143,8 @@ router.put('/:npk', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res, n
       passwordHash = await bcrypt.hash(password.trim(), 10);
     }
 
-    const request = pool.request()
+    const request = pool
+      .request()
       .input('npk', sql.VarChar(50), npk.data)
       .input('name', sql.NVarChar(150), fullname)
       .input('email', sql.NVarChar(254), email)
@@ -168,18 +174,18 @@ router.put('/:npk', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res, n
     const updated = result.recordset[0];
     if (!updated) {
       return res.status(404).json({
-        error: { code: 'REVIEWER_NOT_FOUND', message: 'Akun reviewer tidak ditemukan.' }
+        error: { code: 'REVIEWER_NOT_FOUND', message: 'Akun reviewer tidak ditemukan.' },
       });
     }
 
     res.json({
       reviewer: updated,
-      message: `Data reviewer ${fullname} berhasil diperbarui.`
+      message: `Data reviewer ${fullname} berhasil diperbarui.`,
     });
   } catch (error) {
     if (error.number === 2627 || error.number === 2601) {
       return res.status(409).json({
-        error: { code: 'DUPLICATE_EMAIL', message: 'Alamat email sudah digunakan oleh akun lain.' }
+        error: { code: 'DUPLICATE_EMAIL', message: 'Alamat email sudah digunakan oleh akun lain.' },
       });
     }
     next(error);
@@ -198,7 +204,7 @@ router.post('/:npk/transfer-review-tasks', requirePermission(REVIEWERS_MANAGE_PE
     const result = await transferReviewerTasks({
       sourceNpk: sourceNpk.data,
       targetReviewerNpk: body.data.targetReviewerNpk,
-      pool
+      pool,
     });
     res.json(result);
   } catch (error) {
@@ -216,12 +222,20 @@ router.delete('/:npk', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res
   const targetReviewerNpk = (req.body?.targetReviewerNpk || req.query?.targetReviewerNpk || '').toString().trim();
 
   try {
-    const pendingSub = await pool.request().input('npk', sql.VarChar(50), npk.data)
-      .query(`SELECT TOP 1 1 AS exists_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`);
+    const pendingSub = await pool
+      .request()
+      .input('npk', sql.VarChar(50), npk.data)
+      .query(
+        `SELECT TOP 1 1 AS exists_pending FROM dbo.material_submissions WHERE reviewer_npk=@npk AND status='pending_review'`
+      );
     const pendingCourse = !pendingSub.recordset.length
-      ? await pool.request().input('npk', sql.VarChar(50), npk.data)
-        .query(`SELECT TOP 1 1 AS exists_pending FROM dbo.courses WHERE reviewer_npk=@npk AND review_status IN ('pending_review','pending_admin')`)
-        .catch(() => ({ recordset: [] }))
+      ? await pool
+          .request()
+          .input('npk', sql.VarChar(50), npk.data)
+          .query(
+            `SELECT TOP 1 1 AS exists_pending FROM dbo.courses WHERE reviewer_npk=@npk AND review_status IN ('pending_review','pending_admin')`
+          )
+          .catch(() => ({ recordset: [] }))
       : { recordset: [] };
 
     if (pendingSub.recordset.length || pendingCourse.recordset.length) {
@@ -229,20 +243,20 @@ router.delete('/:npk', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res
         return res.status(409).json({
           error: {
             code: 'REVIEWER_HAS_PENDING_WORK',
-            message: 'Reviewer masih memiliki materi atau course yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.'
-          }
+            message:
+              'Reviewer masih memiliki materi atau course yang menunggu review. Selesaikan atau alihkan tugas tersebut terlebih dahulu.',
+          },
         });
       }
       await transferReviewerTasks({
         sourceNpk: npk.data,
         targetReviewerNpk,
-        pool
+        pool,
       });
     }
 
     await snapshotEmployeeBeforeDelete(pool, npk.data, npk.data).catch(() => {});
-    const result = await pool.request().input('npk', sql.VarChar(50), npk.data)
-      .query(`DELETE FROM dbo.employee_accounts
+    const result = await pool.request().input('npk', sql.VarChar(50), npk.data).query(`DELETE FROM dbo.employee_accounts
         OUTPUT DELETED.employee_npk WHERE employee_npk=@npk AND role='reviewer'`);
 
     if (!result.recordset.length) {
@@ -254,7 +268,7 @@ router.delete('/:npk', requirePermission(REVIEWERS_MANAGE_PERM), async (req, res
       deleted: true,
       deactivated: false,
       transferred: Boolean(targetReviewerNpk),
-      message: 'Akun reviewer dihapus permanen; riwayat review tetap tersimpan.'
+      message: 'Akun reviewer dihapus permanen; riwayat review tetap tersimpan.',
     });
   } catch (error) {
     if (error.code && error.status) {

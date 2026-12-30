@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { jobTypeLabels, statusLabels } from './utils';
+import { jobTypeLabels, statusLabels } from './utils/jobsCenterUtils';
 
 // Dropdown panel listing active and completed background jobs with delete/clear actions.
 export default function JobSelectorDropdown({
@@ -15,7 +15,9 @@ export default function JobSelectorDropdown({
   return (
     <div className="max-h-56 overflow-y-auto border-b border-outline bg-slate-50 p-2 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
       <div className="flex items-center justify-between pb-1.5 pt-0.5 border-b border-slate-200 dark:border-[#2e2e2e] mb-1.5">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Daftar Antrean ({jobs.length})</span>
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          Daftar Antrean ({jobs.length})
+        </span>
         {completedJobList.length > 0 && (
           <button
             type="button"
@@ -46,11 +48,17 @@ export default function JobSelectorDropdown({
                   data-dls-action-ignore="true"
                   onClick={() => onSelectJob(item)}
                   className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
-                    isSelected ? 'bg-primary text-white font-semibold' : 'text-slate-700 hover:bg-slate-200 dark:text-[#dedede] dark:hover:bg-[#242424]'
+                    isSelected
+                      ? 'bg-primary text-white font-semibold'
+                      : 'text-slate-700 hover:bg-slate-200 dark:text-[#dedede] dark:hover:bg-[#242424]'
                   }`}
                 >
-                  <span className="truncate">#{item.job_id} · {jobTypeLabels[item.job_type] || item.job_type}</span>
-                  <span className="text-[10px] opacity-80 shrink-0 ml-1.5 font-medium">{statusLabels[item.status] || item.status}</span>
+                  <span className="truncate">
+                    #{item.job_id} · {jobTypeLabels[item.job_type] || item.job_type}
+                  </span>
+                  <span className="text-[10px] opacity-80 shrink-0 ml-1.5 font-medium">
+                    {statusLabels[item.status] || item.status}
+                  </span>
                 </button>
               );
             })}
@@ -60,7 +68,9 @@ export default function JobSelectorDropdown({
 
       {completedJobList.length > 0 && (
         <div>
-          <p className="px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-400">Riwayat Selesai ({completedJobList.length})</p>
+          <p className="px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-400">
+            Riwayat Selesai ({completedJobList.length})
+          </p>
           <div className="space-y-1">
             {completedJobList.map((item) => {
               const isSelected = Number(item.job_id) === Number(currentJob.job_id);
@@ -79,8 +89,12 @@ export default function JobSelectorDropdown({
                     onClick={() => onSelectJob(item)}
                     className="flex min-w-0 flex-1 cursor-pointer items-center justify-between text-left"
                   >
-                    <span className="truncate">#{item.job_id} · {jobTypeLabels[item.job_type] || item.job_type}</span>
-                    <span className="ml-1.5 shrink-0 text-[10px] opacity-75">{statusLabels[item.status] || item.status}</span>
+                    <span className="truncate">
+                      #{item.job_id} · {jobTypeLabels[item.job_type] || item.job_type}
+                    </span>
+                    <span className="ml-1.5 shrink-0 text-[10px] opacity-75">
+                      {statusLabels[item.status] || item.status}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -113,4 +127,3 @@ JobSelectorDropdown.propTypes = {
   onClearCompleted: PropTypes.func,
   onDeleteJob: PropTypes.func,
 };
-

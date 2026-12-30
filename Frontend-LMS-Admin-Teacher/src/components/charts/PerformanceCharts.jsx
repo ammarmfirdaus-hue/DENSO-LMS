@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { Bar, Doughnut } from 'react-chartjs-2';
-import { useLang } from '../../utils/i18n';
+import { useLang } from '../../context/i18n';
 import { EmptyChartState, MATERIAL_TYPE_LABELS, useChartTheme } from './chartTheme';
 
 /**
@@ -16,9 +16,30 @@ export function CoursePerformanceChart({ courses = [] }) {
   const data = {
     labels: trimmed.map((c) => (c.title.length > 22 ? `${c.title.slice(0, 20)}...` : c.title)),
     datasets: [
-      { label: t('Total Peserta'), data: trimmed.map((c) => c.student_count), backgroundColor: palette.primaryBar, borderRadius: 4, barPercentage: 0.72, categoryPercentage: 0.75 },
-      { label: t('Peserta Lulus'), data: trimmed.map((c) => c.completed_count), backgroundColor: palette.emeraldBar, borderRadius: 4, barPercentage: 0.72, categoryPercentage: 0.75 },
-      { label: t('Materi Terbit'), data: trimmed.map((c) => c.material_count), backgroundColor: palette.secondaryBar, borderRadius: 4, barPercentage: 0.72, categoryPercentage: 0.75 },
+      {
+        label: t('Total Peserta'),
+        data: trimmed.map((c) => c.student_count),
+        backgroundColor: palette.primaryBar,
+        borderRadius: 4,
+        barPercentage: 0.72,
+        categoryPercentage: 0.75,
+      },
+      {
+        label: t('Peserta Lulus'),
+        data: trimmed.map((c) => c.completed_count),
+        backgroundColor: palette.emeraldBar,
+        borderRadius: 4,
+        barPercentage: 0.72,
+        categoryPercentage: 0.75,
+      },
+      {
+        label: t('Materi Terbit'),
+        data: trimmed.map((c) => c.material_count),
+        backgroundColor: palette.secondaryBar,
+        borderRadius: 4,
+        barPercentage: 0.72,
+        categoryPercentage: 0.75,
+      },
     ],
   };
 
@@ -27,7 +48,17 @@ export function CoursePerformanceChart({ courses = [] }) {
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     plugins: {
-      legend: { position: 'top', align: 'end', labels: { color: palette.textColor, boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11, weight: '600' } } },
+      legend: {
+        position: 'top',
+        align: 'end',
+        labels: {
+          color: palette.textColor,
+          boxWidth: 10,
+          boxHeight: 10,
+          usePointStyle: true,
+          font: { size: 11, weight: '600' },
+        },
+      },
       tooltip: {
         backgroundColor: palette.tooltipBg,
         titleColor: palette.tooltipTitle,
@@ -45,7 +76,13 @@ export function CoursePerformanceChart({ courses = [] }) {
     },
     scales: {
       x: { grid: { display: false }, ticks: { color: palette.textColor, font: { size: 11 } } },
-      y: { beginAtZero: true, grace: '12%', border: { display: false }, grid: { color: palette.gridColor }, ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 } },
+      y: {
+        beginAtZero: true,
+        grace: '12%',
+        border: { display: false },
+        grid: { color: palette.gridColor },
+        ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 },
+      },
     },
   };
 
@@ -60,10 +97,25 @@ export function MaterialPipelineChart({ pipeline = {} }) {
   const { t } = useLang();
   const entries = [
     { key: 'published', label: t('Dipublikasi'), value: Number(pipeline.published || 0), color: palette.emerald },
-    { key: 'approved', label: t('Disetujui Reviewer'), value: Number(pipeline.approved || 0), color: palette.secondary },
-    { key: 'pending_review', label: t('Menunggu Reviewer'), value: Number(pipeline.pending_review || 0), color: palette.amber },
+    {
+      key: 'approved',
+      label: t('Disetujui Reviewer'),
+      value: Number(pipeline.approved || 0),
+      color: palette.secondary,
+    },
+    {
+      key: 'pending_review',
+      label: t('Menunggu Reviewer'),
+      value: Number(pipeline.pending_review || 0),
+      color: palette.amber,
+    },
     { key: 'draft', label: t('Draft'), value: Number(pipeline.draft || 0), color: palette.slate },
-    { key: 'revision_requested', label: t('Perlu Revisi'), value: Number(pipeline.revision_requested ?? pipeline.rejected ?? 0), color: palette.primary },
+    {
+      key: 'revision_requested',
+      label: t('Perlu Revisi'),
+      value: Number(pipeline.revision_requested ?? pipeline.rejected ?? 0),
+      color: palette.primary,
+    },
   ];
   const total = entries.reduce((sum, e) => sum + e.value, 0);
 
@@ -71,7 +123,15 @@ export function MaterialPipelineChart({ pipeline = {} }) {
 
   const data = {
     labels: entries.map((e) => e.label),
-    datasets: [{ data: entries.map((e) => e.value), backgroundColor: entries.map((e) => e.color), borderColor: palette.cardBorder, borderWidth: 2, hoverOffset: 4 }],
+    datasets: [
+      {
+        data: entries.map((e) => e.value),
+        backgroundColor: entries.map((e) => e.color),
+        borderColor: palette.cardBorder,
+        borderWidth: 2,
+        hoverOffset: 4,
+      },
+    ],
   };
 
   const options = {
@@ -79,7 +139,17 @@ export function MaterialPipelineChart({ pipeline = {} }) {
     maintainAspectRatio: false,
     cutout: '66%',
     plugins: {
-      legend: { position: 'bottom', labels: { color: palette.textColor, boxWidth: 10, boxHeight: 10, usePointStyle: true, padding: 12, font: { size: 11, weight: '600' } } },
+      legend: {
+        position: 'bottom',
+        labels: {
+          color: palette.textColor,
+          boxWidth: 10,
+          boxHeight: 10,
+          usePointStyle: true,
+          padding: 12,
+          font: { size: 11, weight: '600' },
+        },
+      },
       tooltip: {
         backgroundColor: palette.tooltipBg,
         titleColor: palette.tooltipTitle,
@@ -87,7 +157,9 @@ export function MaterialPipelineChart({ pipeline = {} }) {
         borderColor: palette.tooltipBorder,
         borderWidth: 1,
         padding: 10,
-        callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.parsed} ${t('materi')} (${Math.round((ctx.parsed / total) * 100)}%)` },
+        callbacks: {
+          label: (ctx) => ` ${ctx.label}: ${ctx.parsed} ${t('materi')} (${Math.round((ctx.parsed / total) * 100)}%)`,
+        },
       },
     },
   };
@@ -107,7 +179,15 @@ export function ProgressBucketChart({ buckets = [] }) {
 
   const data = {
     labels: buckets.map((b) => t(b.label)),
-    datasets: [{ label: t('Jumlah Enrollment'), data: buckets.map((b) => Number(b.count || 0)), backgroundColor: [palette.primaryBar, palette.amber, palette.secondaryBar, palette.emeraldBar], borderRadius: 6, barThickness: 22 }],
+    datasets: [
+      {
+        label: t('Jumlah Enrollment'),
+        data: buckets.map((b) => Number(b.count || 0)),
+        backgroundColor: [palette.primaryBar, palette.amber, palette.secondaryBar, palette.emeraldBar],
+        borderRadius: 6,
+        barThickness: 22,
+      },
+    ],
   };
 
   const options = {
@@ -123,11 +203,18 @@ export function ProgressBucketChart({ buckets = [] }) {
         borderColor: palette.tooltipBorder,
         borderWidth: 1,
         padding: 10,
-        callbacks: { label: (ctx) => ` ${ctx.parsed.x} ${t('peserta')} (${Math.round((ctx.parsed.x / total) * 100)}%)` },
+        callbacks: {
+          label: (ctx) => ` ${ctx.parsed.x} ${t('peserta')} (${Math.round((ctx.parsed.x / total) * 100)}%)`,
+        },
       },
     },
     scales: {
-      x: { beginAtZero: true, border: { display: false }, grid: { color: palette.gridColor }, ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 } },
+      x: {
+        beginAtZero: true,
+        border: { display: false },
+        grid: { color: palette.gridColor },
+        ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 },
+      },
       y: { grid: { display: false }, ticks: { color: palette.strongText, font: { size: 12, weight: '600' } } },
     },
   };
@@ -147,7 +234,15 @@ export function MaterialTypeChart({ materialTypes = [] }) {
 
   const data = {
     labels: materialTypes.map((item) => t(MATERIAL_TYPE_LABELS[item.type] || item.type.toUpperCase())),
-    datasets: [{ label: t('Jumlah Materi'), data: materialTypes.map((item) => item.count), backgroundColor: palette.primaryBar, borderRadius: 4, barPercentage: 0.6 }],
+    datasets: [
+      {
+        label: t('Jumlah Materi'),
+        data: materialTypes.map((item) => item.count),
+        backgroundColor: palette.primaryBar,
+        borderRadius: 4,
+        barPercentage: 0.6,
+      },
+    ],
   };
 
   const options = {
@@ -155,11 +250,24 @@ export function MaterialTypeChart({ materialTypes = [] }) {
     maintainAspectRatio: false,
     plugins: {
       legend: { display: false },
-      tooltip: { backgroundColor: palette.tooltipBg, titleColor: palette.tooltipTitle, bodyColor: palette.tooltipBody, borderColor: palette.tooltipBorder, borderWidth: 1, padding: 10 },
+      tooltip: {
+        backgroundColor: palette.tooltipBg,
+        titleColor: palette.tooltipTitle,
+        bodyColor: palette.tooltipBody,
+        borderColor: palette.tooltipBorder,
+        borderWidth: 1,
+        padding: 10,
+      },
     },
     scales: {
       x: { grid: { display: false }, ticks: { color: palette.textColor, font: { size: 11 } } },
-      y: { beginAtZero: true, grace: '12%', border: { display: false }, grid: { color: palette.gridColor }, ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 } },
+      y: {
+        beginAtZero: true,
+        grace: '12%',
+        border: { display: false },
+        grid: { color: palette.gridColor },
+        ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 },
+      },
     },
   };
 
@@ -181,4 +289,3 @@ ProgressBucketChart.propTypes = {
 MaterialTypeChart.propTypes = {
   materialTypes: PropTypes.array,
 };
-

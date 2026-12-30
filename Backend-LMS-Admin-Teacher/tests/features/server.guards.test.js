@@ -16,10 +16,13 @@ jest.mock('../../src/config/env', () => ({
 jest.mock('../../src/services/quiz-store', () => ({ getQuizStore: jest.fn(), closeQuizStore: jest.fn() }));
 jest.mock('../../src/services/student-sync', () => ({ startStudentSync: jest.fn(), syncStudentNow: jest.fn() }));
 jest.mock('../../src/services/student-auth', () => ({ closeStudentAuthPool: jest.fn() }));
-jest.mock('../../src/services/admin-jobs', () => ({ registerJobHandler: jest.fn(), startAdminJobWorker: jest.fn() }));
-jest.mock('../../src/services/notification-mail', () => ({ startNotificationMailWorker: jest.fn() }));
+jest.mock('../../src/services/jobs/admin-jobs', () => ({
+  registerJobHandler: jest.fn(),
+  startAdminJobWorker: jest.fn(),
+}));
+jest.mock('../../src/services/mail/notification-mail', () => ({ startNotificationMailWorker: jest.fn() }));
 jest.mock('../../src/services/support-chat-cleanup', () => ({ startSupportChatCleanup: jest.fn() }));
-jest.mock('../../src/services/static-media', () => ({
+jest.mock('../../src/services/media/static-media', () => ({
   createStaticUploadsMiddleware: () => (_req, _res, next) => next(),
   buildUploadsStaticOptions: () => ({}),
 }));
@@ -108,4 +111,3 @@ describe('server CORS, request shape, and gzip skip guards', () => {
     expect(sseRes.headers.get('content-encoding')).toBeNull();
   });
 });
-

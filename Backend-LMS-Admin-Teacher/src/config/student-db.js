@@ -17,11 +17,11 @@ function buildStudentDbConfig(envConfig, extra = {}) {
     charset: 'utf8mb4',
     decimalNumbers: true,
     timezone: 'Z',
-    ...extra
+    ...extra,
   };
   if (envConfig.STUDENT_DB_SSL === 'true') {
     const ssl = {
-      rejectUnauthorized: envConfig.STUDENT_DB_SSL_REJECT_UNAUTHORIZED !== 'false'
+      rejectUnauthorized: envConfig.STUDENT_DB_SSL_REJECT_UNAUTHORIZED !== 'false',
     };
     const caPath = String(envConfig.STUDENT_DB_SSL_CA || '').trim();
     if (caPath) {

@@ -11,9 +11,7 @@ import showAlert from '../../utils/alert';
 
 // Falls back to the current hostname on port 3001 when API_BASE is a relative proxy path.
 function editableApiBase() {
-  return API_BASE.startsWith('/')
-    ? `${window.location.protocol}//${window.location.hostname}:3001/api/v1`
-    : API_BASE;
+  return API_BASE.startsWith('/') ? `${window.location.protocol}//${window.location.hostname}:3001/api/v1` : API_BASE;
 }
 
 function resolveWorkerStatusText(sync) {
@@ -96,7 +94,9 @@ export default function ApiSettingsPage() {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Probes the backend /health endpoint directly with a 7s timeout before saving.
@@ -114,8 +114,7 @@ export default function ApiSettingsPage() {
       setMessage(msg);
       void showAlert.success('Koneksi Berhasil', msg);
     } catch (testError) {
-      const errMsg =
-        testError.message || 'Tidak dapat menghubungi backend. Periksa URL dan izin CORS.';
+      const errMsg = testError.message || 'Tidak dapat menghubungi backend. Periksa URL dan izin CORS.';
       setError(errMsg);
       void showAlert.error('Koneksi Backend Gagal', errMsg);
     }
@@ -174,7 +173,10 @@ export default function ApiSettingsPage() {
       />
 
       {error && (
-        <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+        >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
@@ -205,7 +207,7 @@ export default function ApiSettingsPage() {
                 type="url"
                 maxLength="500"
                 value={apiBaseUrl}
-                onChange={event => setApiBaseUrl(event.target.value)}
+                onChange={(event) => setApiBaseUrl(event.target.value)}
                 placeholder="https://lms.example.com/api/v1"
                 disabled={loading || saving}
                 className="mt-1.5 h-10 w-full rounded-md border border-outline bg-white px-3 font-mono text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"

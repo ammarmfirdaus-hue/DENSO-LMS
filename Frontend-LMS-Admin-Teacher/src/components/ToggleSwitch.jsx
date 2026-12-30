@@ -16,9 +16,7 @@ export default function ToggleSwitch({
     <span className="inline-flex items-center gap-2">
       {!compact && (
         <span
-          className={`text-[11px] font-semibold ${
-            checked ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted'
-          }`}
+          className={`text-[11px] font-semibold ${checked ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted'}`}
         >
           {statusLabel}
         </span>

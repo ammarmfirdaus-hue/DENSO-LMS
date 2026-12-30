@@ -11,7 +11,10 @@ test('records_delete job handler safely syncs student grade without', async () =
     request() {
       const inputs = {};
       return {
-        input(name, _type, value) { inputs[name] = value; return this; },
+        input(name, _type, value) {
+          inputs[name] = value;
+          return this;
+        },
         async query(statement) {
           mockSqlQueried = true;
           if (statement.includes('UPDATE dbo.student_progress_snapshots')) {
@@ -21,13 +24,13 @@ test('records_delete job handler safely syncs student grade without', async () =
             // node-mssql returns an object with recordset array (NOT an iterable array itself!)
             return {
               recordset: [{ score: null, grade_feedback: null, graded_at: null }],
-              rowsAffected: [1]
+              rowsAffected: [1],
             };
           }
           return { recordset: [] };
-        }
+        },
       };
-    }
+    },
   };
 
   const fakeMysql = {
@@ -39,15 +42,15 @@ test('records_delete job handler safely syncs student grade without', async () =
         assert.equal(params[4], 'MOD-039');
         return [{ affectedRows: 1 }, []];
       },
-      end: async () => {}
-    })
+      end: async () => {},
+    }),
   };
 
   let recordDeleteModule;
   jest.isolateModules(() => {
     jest.doMock('../../src/config/database', () => ({ sql: { VarChar: () => {}, BigInt: 'BigInt' }, pool: fakePool }));
     jest.doMock('mysql2/promise', () => fakeMysql);
-    recordDeleteModule = require('../../src/services/record-delete-job-handler');
+    recordDeleteModule = require('../../src/services/jobs/record-delete-job-handler');
   });
 
   let registeredHandler = null;

@@ -1,7 +1,7 @@
 <?php
 
-require_once __DIR__ . '/../../includes/Database.php';
-require_once __DIR__ . '/../../includes/Security.php';
+require_once __DIR__ . '/../../includes/config/Database.php';
+require_once __DIR__ . '/../../includes/security/Security.php';
 
 // Handles student login, SSO cookie hydration, teacher-mode return, and CSRF-protected logout.
 class DxLmsMAuth extends DxLmsMController
@@ -108,7 +108,7 @@ class DxLmsMAuth extends DxLmsMController
 
     private function dispatchInitialLoginOtp(PDO $pdo, array $tfRow): string
     {
-        require_once __DIR__ . '/../../includes/EmailOtp2FA.php';
+        require_once __DIR__ . '/../../includes/services/EmailOtp2FA.php';
         $lock = DlsEmailOtp2FA::getLockoutState($tfRow);
         if ($lock['locked'] || DlsEmailOtp2FA::resendRemainingSeconds($pdo, (int) $tfRow['student_id'], 'login') !== 0) {
             return '';

@@ -8,7 +8,7 @@ const response = (status = 200) => new Response('{}', { status, headers: { 'Cont
 test('GET retries transient network failures and then returns', async () => {
   const originalFetch = globalThis.fetch;
   let attempts = 0;
-  globalThis.fetch = async url => {
+  globalThis.fetch = async (url) => {
     attempts += 1;
     assert.equal(url, `${API_BASE}/health`);
     if (attempts === 1) throw new TypeError('Failed to fetch');
@@ -63,10 +63,11 @@ test('GET retries temporary gateway responses up to the configured limit', async
 test('request timeout returns a readable connection message', async () => {
   const originalFetch = globalThis.fetch;
   let attempts = 0;
-  globalThis.fetch = async (_url, options) => new Promise((_, reject) => {
-    attempts += 1;
-    options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
-  });
+  globalThis.fetch = async (_url, options) =>
+    new Promise((_, reject) => {
+      attempts += 1;
+      options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    });
 
   try {
     await assert.rejects(fetchApi('/health', { timeoutMs: 10 }), /Server LMS tidak merespons/);

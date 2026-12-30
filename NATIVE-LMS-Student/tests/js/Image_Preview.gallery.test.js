@@ -2,7 +2,7 @@
 // Tests for image preview lightbox gallery navigation, zoom/rotation shortcuts, and modal dismissal.
 const path = require('node:path');
 
-const previewScript = path.resolve(__dirname, '../../public/assets/js/DX_LMS_M_Image_Preview.js');
+const previewScript = path.resolve(__dirname, '../../public/assets/js/components/DX_LMS_M_Image_Preview.js');
 
 describe('DX_LMS_M_Image_Preview gallery navigation and edge cases', () => {
   beforeEach(() => {

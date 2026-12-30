@@ -1,7 +1,7 @@
 const { sql, pool } = require('../../config/database');
 const { requirePermission } = require('../../middleware/auth');
 const { paginateCollection } = require('../../middleware/pagination');
-const { encodePublicId } = require('../../services/public-route-id');
+const { encodePublicId } = require('../../utils/public-route-id');
 const { getStudentManagementPool } = require('../../services/student-auth');
 const { DEFAULT_LEARNER_STATS, loadCourseLearnerStatsMap } = require('../../services/learner-stats');
 const { parseCourseRouteId, courseAccess } = require('./helpers');
@@ -15,7 +15,9 @@ function registerQueryRoutes(router) {
       const existing = new Set();
       let maxSeq = 0;
       for (const row of result.recordset) {
-        const code = String(row.course_code || '').trim().toUpperCase();
+        const code = String(row.course_code || '')
+          .trim()
+          .toUpperCase();
         if (!code) continue;
         existing.add(code);
         const match = /-(\d+)$/.exec(code);
@@ -31,13 +33,16 @@ function registerQueryRoutes(router) {
         candidate = `DX-CRS-${String(nextSeq).padStart(3, '0')}`;
       }
       res.json({ code: candidate, sequence: nextSeq });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/reviewer/queue', requirePermission('materials.review'), async (req, res, next) => {
     try {
       const canWideReview = req.user.role === 'admin';
-      const result = await pool.request()
+      const result = await pool
+        .request()
         .input('npk', sql.VarChar(50), req.user.sub)
         .input('wide', sql.Bit, canWideReview ? 1 : 0)
         .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,
@@ -59,14 +64,21 @@ function registerQueryRoutes(router) {
               OR EXISTS (SELECT 1 FROM dbo.course_review_links l WHERE l.course_id = c.course_id AND l.reviewer_npk = @npk)
             )
           ORDER BY CASE c.review_status WHEN 'pending_review' THEN 0 ELSE 1 END, COALESCE(c.reviewed_at, c.published_at, c.updated_at) DESC, c.course_id DESC`);
-      const courses = result.recordset.map(c => ({ ...c, id: c.course_id, public_id: encodePublicId('course', c.course_id) }));
+      const courses = result.recordset.map((c) => ({
+        ...c,
+        id: c.course_id,
+        public_id: encodePublicId('course', c.course_id),
+      }));
       res.json({ courses });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/', requirePermission('courses.view'), async (req, res, next) => {
     try {
-      const result = await pool.request()
+      const result = await pool
+        .request()
         .input('npk', sql.VarChar(50), req.user.sub)
         .input('isAdmin', sql.Bit, req.user.role !== 'teacher')
         .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.target_department_id,c.enrollment_scope,
@@ -86,55 +98,71 @@ function registerQueryRoutes(router) {
           WHERE c.status='active' AND (@isAdmin=1 OR c.created_by=@npk OR c.assigned_trainer_npk=@npk)
           ORDER BY c.created_at DESC, c.course_id DESC`);
       const learnerStatsByCode = await loadCourseLearnerStatsMap(
-        result.recordset.map(c => c.course_code),
+        result.recordset.map((c) => c.course_code),
         'courses list'
       );
 
-      const page = paginateCollection(req, result.recordset.map(course => {
-        const st = learnerStatsByCode.get(String(course.course_code)) || DEFAULT_LEARNER_STATS;
-        let prereqIds = [];
-        if (course.prerequisite_course_rows) {
-          try {
-            const parsed = JSON.parse(course.prerequisite_course_rows);
-            if (Array.isArray(parsed)) prereqIds = parsed.map((p) => Number(p.prerequisite_course_id)).filter((n) => n > 0);
-          } catch { prereqIds = []; }
-        }
-        const cleanCourse = { ...course };
-        delete cleanCourse.prerequisite_course_rows;
-        return {
-          ...cleanCourse,
-          prerequisite_course_ids: prereqIds,
-          ...st,
-          public_id: encodePublicId('course', course.course_id)
-        };
-      }));
+      const page = paginateCollection(
+        req,
+        result.recordset.map((course) => {
+          const st = learnerStatsByCode.get(String(course.course_code)) || DEFAULT_LEARNER_STATS;
+          let prereqIds = [];
+          if (course.prerequisite_course_rows) {
+            try {
+              const parsed = JSON.parse(course.prerequisite_course_rows);
+              if (Array.isArray(parsed))
+                prereqIds = parsed.map((p) => Number(p.prerequisite_course_id)).filter((n) => n > 0);
+            } catch {
+              prereqIds = [];
+            }
+          }
+          const cleanCourse = { ...course };
+          delete cleanCourse.prerequisite_course_rows;
+          return {
+            ...cleanCourse,
+            prerequisite_course_ids: prereqIds,
+            ...st,
+            public_id: encodePublicId('course', course.course_id),
+          };
+        })
+      );
       res.json({ courses: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/:id/sessions', requirePermission('courses.view'), async (req, res, next) => {
     const id = parseCourseRouteId(req.params.id);
     if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID course tidak valid.' } });
     try {
-      if (!(await courseAccess(id.data, req.user))) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!(await courseAccess(id.data, req.user)))
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
       const result = await pool.request().input('id', sql.BigInt, id.data)
         .query(`SELECT s.session_id, s.title, s.sort_order, s.status, COUNT(m.material_id) AS material_count
           FROM dbo.course_sessions s LEFT JOIN dbo.course_materials m ON m.session_id=s.session_id
           WHERE s.course_id=@id GROUP BY s.session_id,s.title,s.sort_order,s.status ORDER BY s.sort_order,s.session_id`);
       const page = paginateCollection(req, result.recordset);
       res.json({ sessions: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/:id/detail', requirePermission('courses.view'), async (req, res, next) => {
     const id = parseCourseRouteId(req.params.id);
     if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID course tidak valid.' } });
     try {
-      if (!(await courseAccess(id.data, req.user))) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau tidak ditugaskan kepada Anda.' } });
+      if (!(await courseAccess(id.data, req.user)))
+        return res
+          .status(404)
+          .json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau tidak ditugaskan kepada Anda.' } });
       const overview = await loadCourseOverview(id.data, { includeSubmissions: true, user: req.user });
       if (!overview) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
       res.json(overview);
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/:id/participants', requirePermission('courses.view'), async (req, res, next) => {
@@ -142,9 +170,12 @@ function registerQueryRoutes(router) {
     if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID course tidak valid.' } });
     try {
       if (!(await courseAccess(id.data, req.user))) {
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau tidak ditugaskan kepada Anda.' } });
+        return res
+          .status(404)
+          .json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau tidak ditugaskan kepada Anda.' } });
       }
-      const courseRes = await pool.request()
+      const courseRes = await pool
+        .request()
         .input('id', sql.BigInt, id.data)
         .query(`SELECT course_id, course_code, title FROM dbo.courses WHERE course_id=@id`);
       const courseRow = courseRes.recordset[0];
@@ -213,7 +244,7 @@ function registerQueryRoutes(router) {
         [courseRow.course_code]
       );
 
-      const participants = rows.map(r => {
+      const participants = rows.map((r) => {
         const progress = Number(r.progress || 0);
         const totalMaterials = Number(r.total_materials || 0);
         const completedMaterials = Number(r.completed_materials || 0);
@@ -225,7 +256,13 @@ function registerQueryRoutes(router) {
         let learningStatus = 'not_started';
         if (r.enrollment_status === 'completed') {
           learningStatus = 'completed';
-        } else if (progress > 0 || completedMaterials > 0 || readingMaterials > 0 || attemptedQuizzes > 0 || r.opened_at) {
+        } else if (
+          progress > 0 ||
+          completedMaterials > 0 ||
+          readingMaterials > 0 ||
+          attemptedQuizzes > 0 ||
+          r.opened_at
+        ) {
           learningStatus = 'in_progress';
         }
 
@@ -234,8 +271,11 @@ function registerQueryRoutes(router) {
           r.latest_material_activity_at,
           r.completed_at,
           r.opened_at,
-          r.enrolled_at
-        ].filter(Boolean).map(d => new Date(d).getTime()).filter(t => Number.isFinite(t));
+          r.enrolled_at,
+        ]
+          .filter(Boolean)
+          .map((d) => new Date(d).getTime())
+          .filter((t) => Number.isFinite(t));
         const latestActivityAt = candidateDates.length ? new Date(Math.max(...candidateDates)).toISOString() : null;
 
         return {
@@ -254,12 +294,13 @@ function registerQueryRoutes(router) {
           total_quizzes: totalQuizzes,
           attempted_quizzes: attemptedQuizzes,
           released_quizzes: releasedQuizzes,
-          avg_released_score: r.avg_released_score !== null && r.avg_released_score !== undefined ? Number(r.avg_released_score) : null,
+          avg_released_score:
+            r.avg_released_score !== null && r.avg_released_score !== undefined ? Number(r.avg_released_score) : null,
           quiz_score: r.quiz_score !== null && r.quiz_score !== undefined ? Number(r.quiz_score) : null,
           opened_at: r.opened_at || null,
           enrolled_at: r.enrolled_at || null,
           completed_at: r.completed_at || null,
-          latest_activity_at: latestActivityAt
+          latest_activity_at: latestActivityAt,
         };
       });
 
@@ -274,18 +315,20 @@ function registerQueryRoutes(router) {
 
       const summary = {
         total: participants.length,
-        in_progress: participants.filter(p => p.learning_status === 'in_progress').length,
-        completed: participants.filter(p => p.learning_status === 'completed').length,
-        not_started: participants.filter(p => p.learning_status === 'not_started').length
+        in_progress: participants.filter((p) => p.learning_status === 'in_progress').length,
+        completed: participants.filter((p) => p.learning_status === 'completed').length,
+        not_started: participants.filter((p) => p.learning_status === 'not_started').length,
       };
 
       res.json({
         course_code: courseRow.course_code,
         course_title: courseRow.title,
         summary,
-        participants
+        participants,
       });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 }
 

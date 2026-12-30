@@ -29,7 +29,7 @@ function dlsRenderViewDxLmsTStudentForumCategory(array $dlsVars = []): void
     <script src="assets/js/forum/DX_LMS_M_Forum_Utils.js?v=20261229" defer></script>
     <script src="assets/js/forum/DX_LMS_M_Forum_Category_View.js?v=20261227" defer></script>
     <script src="assets/js/forum/DX_LMS_M_Forum_Thread_View.js?v=20261227" defer></script>
-    <script src="assets/js/DX_LMS_M_Forum_Client.js?v=20261227" defer></script>
+    <script src="assets/js/forum/DX_LMS_M_Forum_Client.js?v=20261227" defer></script>
 </head>
 <body class="dls-app-shell min-h-screen bg-surface text-on-surface antialiased flex flex-col pt-safe">
     <?php dlsRenderComponent('DX_LMS_M_Header', ['header_title' => 'Forum Diskusi', 'show_back' => true, 'back_url' => $backUrl]); ?>

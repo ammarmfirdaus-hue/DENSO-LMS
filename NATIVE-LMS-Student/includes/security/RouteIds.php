@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/DlsExceptions.php';
+require_once dirname(__DIR__) . '/exceptions/DlsExceptions.php';
 
 /**
  * Encrypts an internal route identifier (e.g. course_code) into an opaque

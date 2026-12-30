@@ -50,7 +50,7 @@ test('DX_LMS_M_Student_User_Guide opens tour menu and edge cases', () => {
   };
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
+  require('../../public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
 
   win.document.getElementById('tour-student-guide-btn').click();
   const startAll = win.document.querySelector('[data-start-full-tour], button.bg-\\[\\#d71920\\]');
@@ -155,7 +155,7 @@ test('DX_LMS_M_Support_Chat_Helpers caches and edge cases', () => {
   win.HTMLElement.prototype.getBoundingClientRect = () => ({ left: 500, right: 544, top: 600, width: 44, height: 44 });
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Support_Chat_Helpers.js');
+  require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Helpers.js');
 
   win.DlsSupportChatHelpers.writeCache({ lastActivityAt: Date.now(), cutoffAt: 0, messages: [{ message_id: 1, sender_role: 'admin', message_text: 'Halo' }] });
   assert.equal(win.DlsSupportChatHelpers.readCache().messages.length, 1);

@@ -25,19 +25,34 @@ async function fetchStudentDetailPayload(mPool, npkValue) {
       `SELECT activity_id, activity_type, description, created_at FROM activity_logs WHERE student_id = ? ORDER BY created_at DESC LIMIT 8`,
       [stu.student_id]
     ),
-    pool.request().input('npk', sql.VarChar(50), npkValue)
-      .query(`SELECT COUNT(*) AS total FROM dbo.student_certificates WHERE student_npk = @npk`)
+    pool
+      .request()
+      .input('npk', sql.VarChar(50), npkValue)
+      .query(`SELECT COUNT(*) AS total FROM dbo.student_certificates WHERE student_npk = @npk`),
   ]);
   const totalCourses = enrollRows.length;
   const completedCourses = enrollRows.filter((r) => r.enrollment_status === 'completed').length;
-  const avgProgress = totalCourses ? Math.round(enrollRows.reduce((sum, r) => sum + Number(r.progress || 0), 0) / totalCourses) : 0;
+  const avgProgress = totalCourses
+    ? Math.round(enrollRows.reduce((sum, r) => sum + Number(r.progress || 0), 0) / totalCourses)
+    : 0;
   const scored = enrollRows.filter((r) => r.score !== null && r.score !== undefined);
-  const avgScore = scored.length ? Number((scored.reduce((sum, r) => sum + Number(r.score), 0) / scored.length).toFixed(1)) : null;
+  const avgScore = scored.length
+    ? Number((scored.reduce((sum, r) => sum + Number(r.score), 0) / scored.length).toFixed(1))
+    : null;
   return {
-    user: { ...stu, profileComplete: Boolean(stu.fullname && stu.email && stu.department && stu.position && stu.phone_number) },
-    stats: { totalCourses, completedCourses, avgProgress, avgScore, certificatesCount: Number(certRes.recordset[0]?.total || 0) },
+    user: {
+      ...stu,
+      profileComplete: Boolean(stu.fullname && stu.email && stu.department && stu.position && stu.phone_number),
+    },
+    stats: {
+      totalCourses,
+      completedCourses,
+      avgProgress,
+      avgScore,
+      certificatesCount: Number(certRes.recordset[0]?.total || 0),
+    },
     courses: enrollRows,
-    activities: actRows
+    activities: actRows,
   };
 }
 
@@ -61,13 +76,13 @@ function registerUserQueryRoutes(router) {
             WHERE reviewer_npk IS NOT NULL
             GROUP BY reviewer_npk
           ) rv ON rv.reviewer_npk = ea.employee_npk
-        `)
+        `),
       ]);
       const employees = empResult.recordset || [];
       const decorated = [...employees, ...students].map((item) => ({
         item,
         ts: item.created_at ? new Date(item.created_at).getTime() : 0,
-        npk: String(item.employee_npk || '')
+        npk: String(item.employee_npk || ''),
       }));
       decorated.sort((a, b) => {
         if (b.ts !== a.ts) return b.ts - a.ts;
@@ -76,7 +91,9 @@ function registerUserQueryRoutes(router) {
       const combined = decorated.map((entry) => entry.item);
       const page = paginateCollection(req, combined);
       res.json({ users: page.data, ...(page.pagination ? { pagination: page.pagination } : {}) });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/:npk/detail', requirePermission('users.view'), async (req, res, next) => {
@@ -87,7 +104,9 @@ function registerUserQueryRoutes(router) {
       if (studentDetail) return res.json(studentDetail);
 
       if (req.user.role === 'teacher') {
-        return res.status(403).json({ error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat melihat detail akun Student.' } });
+        return res
+          .status(403)
+          .json({ error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat melihat detail akun Student.' } });
       }
       const empRes = await pool.request().input('npk', sql.VarChar(50), npk.data).query(`
         SELECT ea.employee_npk, ea.fullname, ea.email, ea.role, ea.status, ea.department,
@@ -95,31 +114,49 @@ function registerUserQueryRoutes(router) {
         FROM dbo.employee_accounts ea WHERE ea.employee_npk = @npk
       `);
       const emp = empRes.recordset[0];
-      if (!emp) return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
+      if (!emp)
+        return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Pengguna tidak ditemukan.' } });
 
-      const coursesRes = emp.role === 'reviewer'
-        ? await pool.request().input('npk', sql.VarChar(50), npk.data)
-            .query(`SELECT TOP 12 course_code, title, category, review_status, reviewed_at, updated_at FROM dbo.courses WHERE reviewer_npk = @npk ORDER BY updated_at DESC`)
-        : await pool.request().input('npk', sql.VarChar(50), npk.data)
-            .query(`SELECT TOP 12 course_code, title, category, review_status, status, updated_at FROM dbo.courses WHERE assigned_trainer_npk = @npk OR created_by = @npk ORDER BY updated_at DESC`);
+      const coursesRes =
+        emp.role === 'reviewer'
+          ? await pool
+              .request()
+              .input('npk', sql.VarChar(50), npk.data)
+              .query(
+                `SELECT TOP 12 course_code, title, category, review_status, reviewed_at, updated_at FROM dbo.courses WHERE reviewer_npk = @npk ORDER BY updated_at DESC`
+              )
+          : await pool
+              .request()
+              .input('npk', sql.VarChar(50), npk.data)
+              .query(
+                `SELECT TOP 12 course_code, title, category, review_status, status, updated_at FROM dbo.courses WHERE assigned_trainer_npk = @npk OR created_by = @npk ORDER BY updated_at DESC`
+              );
       const courses = coursesRes.recordset;
-      const actRes = await pool.request().input('npk', sql.VarChar(50), npk.data)
-        .query(`SELECT TOP 8 activity_id, activity_type, description, created_at FROM dbo.activity_logs WHERE employee_npk = @npk ORDER BY created_at DESC`);
+      const actRes = await pool
+        .request()
+        .input('npk', sql.VarChar(50), npk.data)
+        .query(
+          `SELECT TOP 8 activity_id, activity_type, description, created_at FROM dbo.activity_logs WHERE employee_npk = @npk ORDER BY created_at DESC`
+        );
 
       return res.json({
-        user: { ...emp, profileComplete: Boolean(emp.fullname && emp.email && emp.department && emp.position && emp.phone_number) },
+        user: {
+          ...emp,
+          profileComplete: Boolean(emp.fullname && emp.email && emp.department && emp.position && emp.phone_number),
+        },
         stats: {
           totalCourses: courses.length,
           publishedCourses: courses.filter((c) => (c.review_status || 'draft') === 'published').length,
           pendingCourses: courses.filter((c) => c.review_status === 'pending_review').length,
-          activitiesCount: actRes.recordset.length
+          activitiesCount: actRes.recordset.length,
         },
         courses,
-        activities: actRes.recordset
+        activities: actRes.recordset,
       });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 }
 
 module.exports = { registerUserQueryRoutes };
-

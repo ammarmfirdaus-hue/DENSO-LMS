@@ -1,5 +1,5 @@
 const { sql, pool } = require('../config/database');
-const { publishSupportChatEvent } = require('./support-chat-events');
+const { publishSupportChatEvent } = require('./events/support-chat-events');
 
 const INACTIVE_HOURS = 6;
 const CLEANUP_INTERVAL_MS = 60_000;
@@ -10,9 +10,7 @@ async function cleanupInactiveSupportChats() {
   if (cleanupRunning) return [];
   cleanupRunning = true;
   try {
-    const result = await pool.request()
-      .input('inactiveHours', sql.Int, INACTIVE_HOURS)
-      .query(`
+    const result = await pool.request().input('inactiveHours', sql.Int, INACTIVE_HOURS).query(`
         ;WITH stale_conversations AS (
           SELECT student_id
           FROM dbo.support_chat_messages
@@ -24,7 +22,9 @@ async function cleanupInactiveSupportChats() {
         FROM dbo.support_chat_messages AS message
         INNER JOIN stale_conversations AS stale ON stale.student_id = message.student_id;
       `);
-    const studentIds = [...new Set((result.recordset || []).map((row) => Number(row.student_id)).filter((id) => id > 0))];
+    const studentIds = [
+      ...new Set((result.recordset || []).map((row) => Number(row.student_id)).filter((id) => id > 0)),
+    ];
     for (const studentId of studentIds) publishSupportChatEvent({ type: 'cleared', student_id: studentId });
     return studentIds;
   } finally {
@@ -34,9 +34,10 @@ async function cleanupInactiveSupportChats() {
 
 // Runs once on startup and then every minute; unref allows graceful process shutdown.
 function startSupportChatCleanup() {
-  const run = () => cleanupInactiveSupportChats().catch((error) => {
-    console.error('[support-chat-cleanup] Cleanup failed:', error.message);
-  });
+  const run = () =>
+    cleanupInactiveSupportChats().catch((error) => {
+      console.error('[support-chat-cleanup] Cleanup failed:', error.message);
+    });
   void run();
   const timer = setInterval(run, CLEANUP_INTERVAL_MS);
   timer.unref?.();

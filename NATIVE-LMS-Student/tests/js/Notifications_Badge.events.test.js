@@ -2,7 +2,7 @@
 // Tests for notification badge toast accumulation, 99+ cap formatting, category modals, and SSE error handling.
 const path = require('node:path');
 
-const badgeScript = path.resolve(__dirname, '../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
+const badgeScript = path.resolve(__dirname, '../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
 
 describe('DX_LMS_M_Notifications_Badge toast accumulation and edge cases', () => {
   beforeEach(() => {

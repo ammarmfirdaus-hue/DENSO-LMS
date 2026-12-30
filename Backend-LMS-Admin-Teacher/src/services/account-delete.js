@@ -1,5 +1,5 @@
 const { sql } = require('../config/database');
-const { deleteAccountAvatar } = require('./avatar');
+const { deleteAccountAvatar } = require('./media/avatar');
 const { resetLearnerStatsCache } = require('./learner-stats');
 
 async function fetchDeletedStudentSnapshotRow(conn, cleanNpk, accountTypes) {
@@ -19,7 +19,7 @@ async function openStudentDeleteConnection(studentPool) {
   if (!studentPool || typeof studentPool.getConnection !== 'function') return null;
   try {
     const conn = await studentPool.getConnection();
-    return (conn && typeof conn.beginTransaction === 'function') ? conn : null;
+    return conn && typeof conn.beginTransaction === 'function' ? conn : null;
   } catch {
     return null;
   }
@@ -27,7 +27,10 @@ async function openStudentDeleteConnection(studentPool) {
 
 // Cleans empty auto-enrollment scaffolding, snapshots student identity onto historical records,
 // and hard-deletes the student_accounts row inside a MySQL transaction while preserving MSSQL certificates & snapshots.
-async function preserveAndDeleteStudentAccount(npk, { studentPool, mssqlPool = null, accountTypes = ['student'] } = {}) {
+async function preserveAndDeleteStudentAccount(
+  npk,
+  { studentPool, mssqlPool = null, accountTypes = ['student'] } = {}
+) {
   const cleanNpk = String(npk || '').trim();
   if (!cleanNpk) return null;
   const conn = await openStudentDeleteConnection(studentPool);
@@ -61,10 +64,7 @@ async function preserveAndDeleteStudentAccount(npk, { studentPool, mssqlPool = n
        WHERE student_id=? AND progress_status='not_started' AND opened_at IS NULL AND completed_at IS NULL`,
       [studentId]
     );
-    await conn.execute(
-      `DELETE FROM course_enrollment_requests WHERE student_id=? AND status='pending'`,
-      [studentId]
-    );
+    await conn.execute(`DELETE FROM course_enrollment_requests WHERE student_id=? AND status='pending'`, [studentId]);
     await conn.execute('DELETE FROM student_notification_preferences WHERE student_id=?', [studentId]).catch(() => {});
 
     // 2. Preserve remaining meaningful academic, quiz, enrollment decision, and activity history with snapshot identity.
@@ -99,10 +99,11 @@ async function preserveAndDeleteStudentAccount(npk, { studentPool, mssqlPool = n
       [cleanNpk, studentName, studentId]
     );
 
-    preservedCount = Number(enrUpd?.affectedRows || 0)
-      + Number(mpUpd?.affectedRows || 0)
-      + Number(qaUpd?.affectedRows || 0)
-      + Number(actUpd?.affectedRows || 0);
+    preservedCount =
+      Number(enrUpd?.affectedRows || 0) +
+      Number(mpUpd?.affectedRows || 0) +
+      Number(qaUpd?.affectedRows || 0) +
+      Number(actUpd?.affectedRows || 0);
 
     // 3. Physically delete the student account row (cascades 2FA OTPs and in-flight quiz sessions).
     const [delRes] = await conn.execute('DELETE FROM student_accounts WHERE student_id=?', [studentId]);
@@ -115,18 +116,18 @@ async function preserveAndDeleteStudentAccount(npk, { studentPool, mssqlPool = n
     if (typeof conn.release === 'function') conn.release();
   }
 
-async function snapshotStudentIntoMssql(mssqlPool, cleanNpk, student) {
-  if (!mssqlPool || !student) return;
-  const studentName = String(student.fullname || cleanNpk).slice(0, 150);
-  const studentDept = student.department ? String(student.department).slice(0, 100) : null;
-  const studentPos = student.position_name ? String(student.position_name).slice(0, 100) : null;
-  try {
-    await mssqlPool.request()
-      .input('npk', sql.VarChar(50), cleanNpk)
-      .input('name', sql.NVarChar(150), studentName)
-      .input('dept', sql.NVarChar(100), studentDept)
-      .input('pos', sql.NVarChar(100), studentPos)
-      .query(`
+  async function snapshotStudentIntoMssql(mssqlPool, cleanNpk, student) {
+    if (!mssqlPool || !student) return;
+    const studentName = String(student.fullname || cleanNpk).slice(0, 150);
+    const studentDept = student.department ? String(student.department).slice(0, 100) : null;
+    const studentPos = student.position_name ? String(student.position_name).slice(0, 100) : null;
+    try {
+      await mssqlPool
+        .request()
+        .input('npk', sql.VarChar(50), cleanNpk)
+        .input('name', sql.NVarChar(150), studentName)
+        .input('dept', sql.NVarChar(100), studentDept)
+        .input('pos', sql.NVarChar(100), studentPos).query(`
         IF COL_LENGTH(N'dbo.student_progress_snapshots', N'student_name') IS NOT NULL
         BEGIN
           UPDATE dbo.student_progress_snapshots
@@ -144,10 +145,10 @@ async function snapshotStudentIntoMssql(mssqlPool, cleanNpk, student) {
         IF OBJECT_ID(N'dbo.push_subscriptions', N'U') IS NOT NULL
           DELETE FROM dbo.push_subscriptions WHERE user_npk = @npk AND user_role = 'student';
       `);
-  } catch (syncErr) {
-    console.warn('[account-delete] MSSQL snapshot cleanup warning:', syncErr.message);
+    } catch (syncErr) {
+      console.warn('[account-delete] MSSQL snapshot cleanup warning:', syncErr.message);
+    }
   }
-}
 
   await snapshotStudentIntoMssql(mssqlPool, cleanNpk, student);
 
@@ -187,24 +188,19 @@ async function reattachOrphanedStudentHistory(conn, studentId, npk) {
   resetLearnerStatsCache();
   return {
     reattached:
-      Number(enr?.affectedRows || 0)
-      + Number(mp?.affectedRows || 0)
-      + Number(qa?.affectedRows || 0)
-      + Number(req?.affectedRows || 0)
-      + Number(act?.affectedRows || 0)
+      Number(enr?.affectedRows || 0) +
+      Number(mp?.affectedRows || 0) +
+      Number(qa?.affectedRows || 0) +
+      Number(req?.affectedRows || 0) +
+      Number(act?.affectedRows || 0),
   };
 }
 
 // Preserves employee fullname snapshots in SQL Server before deleting dbo.employee_accounts row.
 async function snapshotEmployeeBeforeDelete(txOrPool, npk, fallbackName = null) {
-  const req = typeof txOrPool?.request === 'function'
-    ? txOrPool.request()
-    : new sql.Request(txOrPool);
+  const req = typeof txOrPool?.request === 'function' ? txOrPool.request() : new sql.Request(txOrPool);
   const cleanFallback = fallbackName ? String(fallbackName).trim().slice(0, 150) : cleanSafeNpk(npk);
-  await req
-    .input('npk', sql.VarChar(50), npk)
-    .input('fallbackName', sql.NVarChar(150), cleanFallback)
-    .query(`
+  await req.input('npk', sql.VarChar(50), npk).input('fallbackName', sql.NVarChar(150), cleanFallback).query(`
       DECLARE @name NVARCHAR(150) = @fallbackName;
       SELECT TOP 1 @name = COALESCE(NULLIF(LTRIM(RTRIM(fullname)), N''), @fallbackName)
       FROM dbo.employee_accounts WHERE employee_npk = @npk;
@@ -239,11 +235,15 @@ async function snapshotEmployeeBeforeDelete(txOrPool, npk, fallbackName = null) 
 }
 
 function cleanSafeNpk(npk) {
-  return String(npk || '').trim().slice(0, 50) || 'UNKNOWN';
+  return (
+    String(npk || '')
+      .trim()
+      .slice(0, 50) || 'UNKNOWN'
+  );
 }
 
 module.exports = {
   preserveAndDeleteStudentAccount,
   snapshotEmployeeBeforeDelete,
-  reattachOrphanedStudentHistory
+  reattachOrphanedStudentHistory,
 };

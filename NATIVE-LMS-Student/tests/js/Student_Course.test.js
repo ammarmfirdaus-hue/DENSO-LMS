@@ -92,7 +92,7 @@ test('Extra Native JS branches: Course pagination/sorting/toasts, Nav', async ()
   vid.play = async () => {};
   vid.pause = () => {};
 
-  require('../../public/assets/js/DX_LMS_M_Student_Nav.js');
+  require('../../public/assets/js/components/DX_LMS_M_Student_Nav.js');
   require('../../public/assets/js/pages/DX_LMS_M_Student_Course.js');
   require('../../public/assets/js/pages/DX_LMS_T_Learning_Video.js');
 

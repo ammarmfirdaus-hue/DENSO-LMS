@@ -50,9 +50,7 @@ export default function TopProgressBar() {
           willChange: 'transform',
           background: 'linear-gradient(90deg, #991b1b 0%, #d71920 65%, #f87171 100%)',
           boxShadow: '0 0 10px rgba(215, 25, 32, 0.55), 0 0 4px rgba(239, 68, 68, 0.45)',
-          transition: state.completing
-            ? 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)'
-            : 'none',
+          transition: state.completing ? 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
         }}
       />
     </div>

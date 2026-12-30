@@ -38,7 +38,7 @@ describe('DX_LMS_M_Form_Persist.js lifecycle, exclusions, and edge cases', () =>
 
     try {
       jest.resetModules();
-      require('../../public/assets/js/DX_LMS_M_Form_Persist.js');
+      require('../../public/assets/js/utils/DX_LMS_M_Form_Persist.js');
 
       expect(win.localStorage.getItem('dls_sp_form_v1:modal:edit::x')).toBeNull();
       expect(win.localStorage.getItem('dls_sp_form_v1:/profil/detail::bio')).toBeNull();
@@ -75,7 +75,7 @@ describe('DX_LMS_M_Form_Persist.js lifecycle, exclusions, and edge cases', () =>
 
     try {
       jest.resetModules();
-      require('../../public/assets/js/DX_LMS_M_Form_Persist.js');
+      require('../../public/assets/js/utils/DX_LMS_M_Form_Persist.js');
 
       // Expired note draft gets evicted cleanly; checkbox restored; invalid select option skipped; edit modal skipped
       expect(win.localStorage.getItem(`${scopePrefix}#noteBox`)).toBeNull();

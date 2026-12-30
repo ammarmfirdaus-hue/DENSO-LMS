@@ -11,7 +11,8 @@ const MODE_META = {
   submenu: {
     base: 'ml-auto max-w-16',
     dismissed: 'scale-75 opacity-0 max-w-0 overflow-hidden pointer-events-none',
-    newPill: 'h-4.5 min-w-[22px] px-1.5 text-[8.5px] font-black uppercase tracking-wider bg-blue-600 ring-1 ring-white/20',
+    newPill:
+      'h-4.5 min-w-[22px] px-1.5 text-[8.5px] font-black uppercase tracking-wider bg-blue-600 ring-1 ring-white/20',
     single: 'size-4.5 text-[9.5px] bg-[#DC2626] ring-1 ring-white/20',
     multi: 'h-4.5 min-w-[19px] px-1.5 text-[9.5px] bg-[#DC2626] ring-1 ring-white/20',
   },
@@ -54,4 +55,3 @@ SidebarBadge.propTypes = {
   isDismissed: PropTypes.bool,
   mode: PropTypes.oneOf(['inline', 'collapsed', 'submenu']),
 };
-

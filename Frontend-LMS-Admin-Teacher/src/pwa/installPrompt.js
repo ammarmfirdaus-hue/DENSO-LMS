@@ -2,18 +2,26 @@
 const DISMISS_KEY = 'dls_admin_pwa_prompt_dismissed_until_v1';
 const INSTALLED_KEY = 'dls_admin_pwa_installed_v1';
 const subscribers = new Set();
-const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
-  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isIOS =
+  /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 let deferredInstallPrompt = null;
 let iosInstructionsReady = false;
 
 function readStorage(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 
 function writeStorage(key, value) {
-  try { localStorage.setItem(key, value); } catch { /* Storage can be unavailable in private browsing. */ }
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* Storage can be unavailable in private browsing. */
+  }
 }
 
 function isStandalone() {

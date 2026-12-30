@@ -31,7 +31,11 @@ async function withServer(router, user, fn) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const { port } = server.address();
   const token = issueToken({ sub: user.sub, role: user.role, name: 'Test User', sessionVersion: 1 });
-  const headers = { Authorization: `Bearer ${token}`, Origin: env.FRONTEND_ORIGIN || 'http://127.0.0.1:5173', 'Content-Type': 'application/json' };
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Origin: env.FRONTEND_ORIGIN || 'http://127.0.0.1:5173',
+    'Content-Type': 'application/json',
+  };
   try {
     return await fn(`http://127.0.0.1:${port}/api/v1/materials`, headers);
   } finally {
@@ -61,22 +65,81 @@ test('material-workflow submissions covers 404 and edge cases', async () => {
   let mode = 'not_found';
   let roleMode = 'teacher';
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
-      if (String(q).includes('session_version')) return { recordset: [{ employee_npk: roleMode === 'admin' ? '100001' : '300001', role: roleMode, status: 'active', session_version: 1 }] };
+      if (String(q).includes('session_version'))
+        return {
+          recordset: [
+            {
+              employee_npk: roleMode === 'admin' ? '100001' : '300001',
+              role: roleMode,
+              status: 'active',
+              session_version: 1,
+            },
+          ],
+        };
       if (mode === 'not_found') return { recordset: [] };
       if (mode === 'file_ok') return { recordset: [{ file_path: dummyFile, original_file_name: 'note.txt' }] };
-      if (mode === 'del_forbidden') return { recordset: [{ submission_id: 1, title: 'M', status: 'pending_admin', submitted_by: '300999', file_path: null, published_material_id: null }] };
-      if (mode === 'del_published') return { recordset: [{ submission_id: 2, title: 'M2', status: 'published', submitted_by: '300001', file_path: dummyFile, published_material_id: 88 }] };
-      if (mode === 'del_tx_err') return { recordset: [{ submission_id: 3, title: 'M3', status: 'draft', submitted_by: '300001', file_path: null, published_material_id: null }] };
+      if (mode === 'del_forbidden')
+        return {
+          recordset: [
+            {
+              submission_id: 1,
+              title: 'M',
+              status: 'pending_admin',
+              submitted_by: '300999',
+              file_path: null,
+              published_material_id: null,
+            },
+          ],
+        };
+      if (mode === 'del_published')
+        return {
+          recordset: [
+            {
+              submission_id: 2,
+              title: 'M2',
+              status: 'published',
+              submitted_by: '300001',
+              file_path: dummyFile,
+              published_material_id: 88,
+            },
+          ],
+        };
+      if (mode === 'del_tx_err')
+        return {
+          recordset: [
+            {
+              submission_id: 3,
+              title: 'M3',
+              status: 'draft',
+              submitted_by: '300001',
+              file_path: null,
+              published_material_id: null,
+            },
+          ],
+        };
       return { recordset: [] };
     },
   });
 
   studentSync.deleteStudentMaterial = async () => {};
-  sql.Transaction = class { constructor() { this._aborted = false; } async begin() {} async commit() {} async rollback() { this._aborted = true; } };
+  sql.Transaction = class {
+    constructor() {
+      this._aborted = false;
+    }
+    async begin() {}
+    async commit() {}
+    async rollback() {
+      this._aborted = true;
+    }
+  };
   sql.Request = class {
-    input() { return this; }
+    input() {
+      return this;
+    }
     async query(q) {
       if (mode === 'del_tx_err' && String(q).includes('material_submissions')) throw new Error('TX boom');
       return { recordset: [] };
@@ -88,7 +151,16 @@ test('material-workflow submissions covers 404 and edge cases', async () => {
     await withServer(router, { sub: '300001', role: 'teacher' }, async (base, h) => {
       assert.equal((await fetch(`${base}/submissions/abc/file`, { headers: h })).status, 400);
       assert.equal((await fetch(`${base}/submissions/99`, { headers: h })).status, 404);
-      assert.equal((await fetch(`${base}/submissions/99`, { method: 'PUT', headers: h, body: JSON.stringify({ title: '', type: 'bad' }) })).status, 400);
+      assert.equal(
+        (
+          await fetch(`${base}/submissions/99`, {
+            method: 'PUT',
+            headers: h,
+            body: JSON.stringify({ title: '', type: 'bad' }),
+          })
+        ).status,
+        400
+      );
       assert.equal((await fetch(`${base}/submissions/abc`, { method: 'DELETE', headers: h })).status, 400);
       assert.equal((await fetch(`${base}/submissions/99`, { method: 'DELETE', headers: h })).status, 404);
 
@@ -107,7 +179,16 @@ test('material-workflow submissions covers 404 and edge cases', async () => {
 
     roleMode = 'admin';
     await withServer(router, { sub: '100001', role: 'admin' }, async (base, h) => {
-      assert.equal((await fetch(`${base}/submissions/99/admin-reject`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'x' }) })).status, 400);
+      assert.equal(
+        (
+          await fetch(`${base}/submissions/99/admin-reject`, {
+            method: 'POST',
+            headers: h,
+            body: JSON.stringify({ reason: 'x' }),
+          })
+        ).status,
+        400
+      );
     });
   } finally {
     if (fs.existsSync(dummyFull)) fs.unlinkSync(dummyFull);

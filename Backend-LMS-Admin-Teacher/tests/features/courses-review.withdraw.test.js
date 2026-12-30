@@ -10,7 +10,7 @@ process.env.FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://127.0.0.1:5
 
 const env = require('../../src/config/env');
 const { pool } = require('../../src/config/database');
-const reviewMail = require('../../src/services/review-mail');
+const reviewMail = require('../../src/services/mail/review-mail');
 const studentAuth = require('../../src/services/student-auth');
 const studentSync = require('../../src/services/student-sync');
 const helpers = require('../../src/routes/courses/helpers');
@@ -21,32 +21,32 @@ jest.mock('../../src/routes/courses/helpers', () => {
   return {
     ...actual,
     courseAccess: jest.fn(async (id, user) => !(user.role === 'teacher' && Number(id) === 99)),
-    getActiveLearnersForCourse: jest.fn(async (code) => (
+    getActiveLearnersForCourse: jest.fn(async (code) =>
       code === 'DX-EMPTY' ? { count: 0, npks: [] } : { count: 2, npks: ['400001', '400002'] }
-    )),
-    validateCourseContentCompleteness: jest.fn(async (courseId) => (
+    ),
+    validateCourseContentCompleteness: jest.fn(async (courseId) =>
       Number(courseId) === 20
         ? { ok: false, message: 'Pretest belum lengkap.', missing: ['pretest'] }
         : { ok: true, missing: [] }
-    ))
+    ),
   };
 });
 
 jest.mock('../../src/services/course-enrollments', () => ({
-  enrollCourseAudience: jest.fn(async () => ({ enrolled: 2 }))
+  enrollCourseAudience: jest.fn(async () => ({ enrolled: 2 })),
 }));
 
 jest.mock('../../src/services/student-sync', () => ({
-  syncStudentNow: jest.fn(async () => true)
+  syncStudentNow: jest.fn(async () => true),
 }));
 
-jest.mock('../../src/services/review-mail', () => ({
+jest.mock('../../src/services/mail/review-mail', () => ({
   validateEmailDeliverability: jest.fn(async (email) => ({ deliverable: true, email })),
-  sendReviewInvitation: jest.fn(async () => ({ delivered: true, status: 'accepted' }))
+  sendReviewInvitation: jest.fn(async () => ({ delivered: true, status: 'accepted' })),
 }));
 
 jest.mock('../../src/services/student-auth', () => ({
-  getStudentManagementPool: jest.fn()
+  getStudentManagementPool: jest.fn(),
 }));
 
 const coursesRouter = require('../../src/routes/courses');
@@ -56,7 +56,7 @@ function makeToken(payload = { sub: '100001', role: 'admin', name: 'Admin Test' 
     algorithm: 'HS256',
     expiresIn: '5m',
     issuer: env.JWT_ISSUER,
-    audience: env.JWT_AUDIENCE
+    audience: env.JWT_AUDIENCE,
   });
 }
 
@@ -89,13 +89,15 @@ describe('courses/review routes', () => {
       course_code: 'DX-CRS-010',
       title: 'Safety LOTO',
       review_status: 'pending_review',
-      status: 'active'
+      status: 'active',
     };
     const queries = [];
     const studentUpdates = [];
 
     pool.request = () => ({
-      input() { return this; },
+      input() {
+        return this;
+      },
       async query(sqlText) {
         const q = String(sqlText);
         queries.push(q);
@@ -106,13 +108,13 @@ describe('courses/review routes', () => {
           return { recordset: courseRow ? [courseRow] : [] };
         }
         return { recordset: [] };
-      }
+      },
     });
     studentAuth.getStudentManagementPool.mockReturnValue({
       async execute(sqlText, params) {
         studentUpdates.push({ sqlText, params });
         return [{ affectedRows: 1 }];
-      }
+      },
     });
     studentSync.syncStudentNow = async () => true;
 
@@ -121,13 +123,13 @@ describe('courses/review routes', () => {
         const headers = {
           Authorization: `Bearer ${makeToken()}`,
           Origin: env.FRONTEND_ORIGIN,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         };
 
         const pendingRes = await fetch(`${base}/10/unpublish`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ reason: 'Perlu revisi soal' })
+          body: JSON.stringify({ reason: 'Perlu revisi soal' }),
         });
         expect(pendingRes.status).toBe(200);
         expect(await pendingRes.json()).toMatchObject({
@@ -135,7 +137,7 @@ describe('courses/review routes', () => {
           review_status: 'draft',
           course_code: 'DX-CRS-010',
           active_students_affected: 2,
-          synced: true
+          synced: true,
         });
         expect(queries.some((q) => q.includes("review_status='draft'"))).toBe(true);
         expect(studentUpdates).toHaveLength(1);
@@ -144,20 +146,20 @@ describe('courses/review routes', () => {
         const adminWaitRes = await fetch(`${base}/11/unpublish`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({})
+          body: JSON.stringify({}),
         });
         expect(adminWaitRes.status).toBe(200);
         expect(await adminWaitRes.json()).toMatchObject({
           unpublished: true,
           review_status: 'draft',
-          active_students_affected: 0
+          active_students_affected: 0,
         });
 
         courseRow = { course_id: 12, course_code: 'DX-CRS-012', title: 'Hydraulics', review_status: 'published' };
         const pubRes = await fetch(`${base}/12/unpublish`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ reason: 'Update video' })
+          body: JSON.stringify({ reason: 'Update video' }),
         });
         expect(pubRes.status).toBe(200);
         expect((await pubRes.json()).active_students_affected).toBe(2);
@@ -194,12 +196,14 @@ describe('courses/review routes', () => {
       course_code: 'DX-015',
       title: 'TPM',
       enrollment_scope: 'all',
-      review_status: 'draft'
+      review_status: 'draft',
     };
     let affected = 0;
 
     pool.request = () => ({
-      input() { return this; },
+      input() {
+        return this;
+      },
       async query(sqlText) {
         const q = String(sqlText);
         if (q.includes('session_version')) {
@@ -218,15 +222,28 @@ describe('courses/review routes', () => {
           return { recordset: [{ link_id: 5, email_delivery_status: 'accepted' }] };
         }
         if (q.includes('FROM dbo.course_sessions')) {
-          return { recordset: [{ session_id: 1, course_id: 15, title: 'Modul', session_category: 'modul', status: 'active', sort_order: 1 }] };
+          return {
+            recordset: [
+              {
+                session_id: 1,
+                course_id: 15,
+                title: 'Modul',
+                session_category: 'modul',
+                status: 'active',
+                sort_order: 1,
+              },
+            ],
+          };
         }
         return { recordset: [] };
-      }
+      },
     });
     reviewMail.validateEmailDeliverability = async (email) => ({ deliverable: true, email });
     studentSync.syncStudentNow = async () => true;
     studentAuth.getStudentManagementPool.mockReturnValue({
-      async execute() { return [[{ cnt: 4 }]]; }
+      async execute() {
+        return [[{ cnt: 4 }]];
+      },
     });
 
     try {
@@ -234,40 +251,76 @@ describe('courses/review routes', () => {
         const teacherHeaders = {
           Authorization: `Bearer ${makeToken({ sub: '300001', role: 'teacher', name: 'Teacher 1' })}`,
           Origin: env.FRONTEND_ORIGIN,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         };
         const adminHeaders = {
           Authorization: `Bearer ${makeToken({ sub: '100001', role: 'admin', name: 'Admin 1' })}`,
           Origin: env.FRONTEND_ORIGIN,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         };
 
-        expect((await fetch(`${base}/verify-reviewer-email`, {
-          method: 'POST', headers: teacherHeaders, body: JSON.stringify({ email: '' })
-        })).status).toBe(400);
+        expect(
+          (
+            await fetch(`${base}/verify-reviewer-email`, {
+              method: 'POST',
+              headers: teacherHeaders,
+              body: JSON.stringify({ email: '' }),
+            })
+          ).status
+        ).toBe(400);
 
-        expect((await fetch(`${base}/verify-reviewer-email`, {
-          method: 'POST', headers: teacherHeaders, body: JSON.stringify({ email: 'rev@denso.co.id' })
-        })).status).toBe(200);
+        expect(
+          (
+            await fetch(`${base}/verify-reviewer-email`, {
+              method: 'POST',
+              headers: teacherHeaders,
+              body: JSON.stringify({ email: 'rev@denso.co.id' }),
+            })
+          ).status
+        ).toBe(200);
 
         // Teacher lacks materials.publish/send_to_reviewer -> 403; admin gets validation/success
-        expect((await fetch(`${base}/15/request-revision`, {
-          method: 'POST', headers: teacherHeaders, body: JSON.stringify({ comment: 'Revisi modul' })
-        })).status).toBe(403);
+        expect(
+          (
+            await fetch(`${base}/15/request-revision`, {
+              method: 'POST',
+              headers: teacherHeaders,
+              body: JSON.stringify({ comment: 'Revisi modul' }),
+            })
+          ).status
+        ).toBe(403);
 
         currentRole = 'admin';
         currentSub = '100001';
-        expect((await fetch(`${base}/99/request-revision`, {
-          method: 'POST', headers: adminHeaders, body: JSON.stringify({ comment: 'Tolong perbaiki isi modul.' })
-        })).status).toBe(200);
+        expect(
+          (
+            await fetch(`${base}/99/request-revision`, {
+              method: 'POST',
+              headers: adminHeaders,
+              body: JSON.stringify({ comment: 'Tolong perbaiki isi modul.' }),
+            })
+          ).status
+        ).toBe(200);
 
-        expect((await fetch(`${base}/15/request-revision`, {
-          method: 'POST', headers: adminHeaders, body: JSON.stringify({ comment: 'no' })
-        })).status).toBe(400);
+        expect(
+          (
+            await fetch(`${base}/15/request-revision`, {
+              method: 'POST',
+              headers: adminHeaders,
+              body: JSON.stringify({ comment: 'no' }),
+            })
+          ).status
+        ).toBe(400);
 
-        expect((await fetch(`${base}/15/request-revision`, {
-          method: 'POST', headers: adminHeaders, body: JSON.stringify({ comment: 'Revisi bagian pretest' })
-        })).status).toBe(200);
+        expect(
+          (
+            await fetch(`${base}/15/request-revision`, {
+              method: 'POST',
+              headers: adminHeaders,
+              body: JSON.stringify({ comment: 'Revisi bagian pretest' }),
+            })
+          ).status
+        ).toBe(200);
 
         currentRole = 'teacher';
         currentSub = '300001';
@@ -284,22 +337,42 @@ describe('courses/review routes', () => {
         expect(pubAdmin.status).toBe(200);
         expect((await pubAdmin.json()).totalEnrolled).toBe(4);
 
-        expect((await fetch(`${base}/bad/review-decision`, {
-          method: 'POST', headers: adminHeaders, body: JSON.stringify({ decision: 'approved' })
-        })).status).toBe(400);
+        expect(
+          (
+            await fetch(`${base}/bad/review-decision`, {
+              method: 'POST',
+              headers: adminHeaders,
+              body: JSON.stringify({ decision: 'approved' }),
+            })
+          ).status
+        ).toBe(400);
 
-        expect((await fetch(`${base}/15/review-decision`, {
-          method: 'POST', headers: adminHeaders, body: JSON.stringify({ decision: 'rejected', comment: 'no' })
-        })).status).toBe(400);
+        expect(
+          (
+            await fetch(`${base}/15/review-decision`, {
+              method: 'POST',
+              headers: adminHeaders,
+              body: JSON.stringify({ decision: 'rejected', comment: 'no' }),
+            })
+          ).status
+        ).toBe(400);
 
         affected = 0;
-        expect((await fetch(`${base}/15/review-decision`, {
-          method: 'POST', headers: adminHeaders, body: JSON.stringify({ decision: 'approved' })
-        })).status).toBe(409);
+        expect(
+          (
+            await fetch(`${base}/15/review-decision`, {
+              method: 'POST',
+              headers: adminHeaders,
+              body: JSON.stringify({ decision: 'approved' }),
+            })
+          ).status
+        ).toBe(409);
 
         affected = 1;
         const decOk = await fetch(`${base}/15/review-decision`, {
-          method: 'POST', headers: adminHeaders, body: JSON.stringify({ decision: 'rejected', comment: 'Lengkapi kuis modul.' })
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({ decision: 'rejected', comment: 'Lengkapi kuis modul.' }),
         });
         expect(decOk.status).toBe(200);
         expect((await decOk.json()).review_status).toBe('revision_requested');

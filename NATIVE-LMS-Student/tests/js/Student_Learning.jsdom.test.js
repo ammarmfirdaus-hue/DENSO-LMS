@@ -151,7 +151,7 @@ test('DX_LMS_M_Notifications_Client covers toggleAllBtn expand/collapse', async 
       return card;
     }
   };
-  runScript('public/assets/js/DX_LMS_M_Notifications_Client.js');
+  runScript('public/assets/js/notifications/DX_LMS_M_Notifications_Client.js');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
 
   expect(document.getElementById('notificationResultCount').textContent).toContain('17');
@@ -235,7 +235,7 @@ describe('support-chat expiry/SSE and edge cases', () => {
       buildSseUrl: (base) => `${base}/support-chat/stream`
     };
 
-    require('../../public/assets/js/DX_LMS_M_Support_Chat_Widget.js');
+    require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Widget.js');
     window.openStudentSupportChat();
     await new Promise((r) => setTimeout(r, 30));
     expect(document.getElementById('dlsSupportMessageList').textContent).toContain('Fresh');
@@ -277,7 +277,7 @@ describe('support-chat expiry/SSE and edge cases', () => {
     }));
     window.DLS = { toast: jest.fn(), success: jest.fn(), error: jest.fn(), confirm: jest.fn(async () => true) };
 
-    require('../../public/assets/js/DX_LMS_M_Notifications_Client.js');
+    require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Client.js');
     await new Promise((r) => setTimeout(r, 30));
     expect(document.getElementById('notificationMessage').textContent).toBe('Backend down');
     expect(window.DLS.error).toHaveBeenCalled();

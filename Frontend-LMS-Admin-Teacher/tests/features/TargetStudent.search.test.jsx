@@ -1,6 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import TargetStudentSelector from '../../src/features/courses/TargetStudentSelector';
-import { parseTargetStudentEntries, resolveTargetStudentMatches } from '../../src/features/courses/targetStudentHelpers';
+import TargetStudentSelector from '../../src/features/courses/components/TargetStudentSelector';
+import {
+  parseTargetStudentEntries,
+  resolveTargetStudentMatches,
+} from '../../src/features/courses/utils/targetStudentHelpers';
 
 const mockApi = jest.fn();
 jest.mock('../../src/api/client', () => ({
@@ -66,9 +69,7 @@ describe('TargetStudentSelector and targetStudentHelpers', () => {
     });
     jest.useRealTimers();
 
-    await waitFor(() =>
-      expect(mockApi).toHaveBeenCalledWith(expect.stringContaining('studentSearch=400009'))
-    );
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith(expect.stringContaining('studentSearch=400009')));
     expect(await screen.findByText('Lina Marlina')).toBeTruthy();
 
     const removeBtn = screen.getByLabelText('Hapus Lina Marlina');
@@ -76,4 +77,3 @@ describe('TargetStudentSelector and targetStudentHelpers', () => {
     expect(onSelectedNpksChange).toHaveBeenCalled();
   });
 });
-

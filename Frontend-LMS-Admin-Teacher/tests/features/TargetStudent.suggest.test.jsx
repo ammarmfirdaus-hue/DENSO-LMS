@@ -4,10 +4,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const mockApi = jest.fn();
 jest.mock('../../src/api/client', () => ({
-  api: (...args) => mockApi(...args)
+  api: (...args) => mockApi(...args),
 }));
 
-const TargetStudentSelector = require('../../src/features/courses/TargetStudentSelector').default;
+const TargetStudentSelector = require('../../src/features/courses/components/TargetStudentSelector').default;
 
 function Harness({ initialScope = 'specific', initialNpks = [], initialBulkText = '' }) {
   const [scope, setScope] = React.useState(initialScope);
@@ -41,8 +41,8 @@ describe('TargetStudentSelector suggestions, cleanup, and edge cases', () => {
       students: [
         { npk: '400001', fullname: 'Dina Rahmawati', department: 'IT' },
         { npk: '400002', fullname: 'Budi Santoso', department: 'HRD' },
-        { npk: '400003', fullname: 'Citra Dewi', department: 'QA' }
-      ]
+        { npk: '400003', fullname: 'Citra Dewi', department: 'QA' },
+      ],
     });
   });
 
@@ -62,7 +62,7 @@ describe('TargetStudentSelector suggestions, cleanup, and edge cases', () => {
 
     // Enter valid + invalid + duplicate entries -> "Rapikan Baris Valid" strips invalid/dupes
     fireEvent.change(textarea, {
-      target: { value: '400001; 400002\n400001\nUNKNOWN_NPK', selectionStart: 0 }
+      target: { value: '400001; 400002\n400001\nUNKNOWN_NPK', selectionStart: 0 },
     });
     const cleanBtn = await screen.findByRole('button', { name: /Rapikan Baris Valid/i }, { timeout: 1500 });
     fireEvent.click(cleanBtn);

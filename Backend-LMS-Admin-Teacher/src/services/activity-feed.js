@@ -7,9 +7,7 @@ const MAX_ACTIVITY_ITEMS = 200;
 // Admins see all records; teachers see only teacher-scoped employee and job events.
 async function getActivityFeed(role, limit = 100) {
   const safeLimit = Math.max(1, Math.min(MAX_ACTIVITY_ITEMS, Number(limit) || 100));
-  const employeePromise = pool.request()
-    .input('role', sql.VarChar(20), role)
-    .input('limit', sql.Int, safeLimit)
+  const employeePromise = pool.request().input('role', sql.VarChar(20), role).input('limit', sql.Int, safeLimit)
     .query(`SELECT TOP (@limit)
       a.activity_id, a.activity_type, a.description, a.created_at,
       a.employee_npk, COALESCE(e.fullname, a.employee_name, a.employee_npk) AS actor_name, COALESCE(e.role, 'system') AS actor_role,
@@ -25,10 +23,12 @@ async function getActivityFeed(role, limit = 100) {
     return [];
   });
 
-  const jobPromise = pool.request()
+  const jobPromise = pool
+    .request()
     .input('role', sql.VarChar(20), role)
     .input('limit', sql.Int, safeLimit)
-    .query(`SELECT TOP (@limit)
+    .query(
+      `SELECT TOP (@limit)
         e.event_id, e.job_id, e.item_no, e.item_label, e.item_status, e.message, e.created_at,
         j.job_type, j.created_by AS employee_npk, j.created_by_role,
         COALESCE(emp.fullname, j.created_by) AS actor_name
@@ -37,17 +37,14 @@ async function getActivityFeed(role, limit = 100) {
       LEFT JOIN dbo.employee_accounts emp ON emp.employee_npk = j.created_by
       WHERE (@role = 'admin' OR j.created_by_role = 'teacher')
         AND e.item_status IN ('completed', 'failed', 'stopped')
-      ORDER BY e.created_at DESC, e.event_id DESC`)
+      ORDER BY e.created_at DESC, e.event_id DESC`
+    )
     .catch((error) => {
       console.warn('[activity-feed] Job activity source unavailable:', error.message);
       return { recordset: [] };
     });
 
-  const [employeeResult, studentRows, jobResult] = await Promise.all([
-    employeePromise,
-    studentPromise,
-    jobPromise
-  ]);
+  const [employeeResult, studentRows, jobResult] = await Promise.all([employeePromise, studentPromise, jobPromise]);
 
   const jobTypeMap = {
     demo_account_email: 'Email Akun Demo',
@@ -55,13 +52,13 @@ async function getActivityFeed(role, limit = 100) {
     records_delete: 'Hapus Data Massal',
     enrollments_decision: 'Persetujuan Course',
     notifications_broadcast: 'Notifikasi Broadcast',
-    backup_restore: 'Pemulihan Data Backup'
+    backup_restore: 'Pemulihan Data Backup',
   };
   const jobStatusMeta = {
     failed: { label: 'Gagal', activityType: 'Job Gagal' },
-    stopped: { label: 'Dihentikan', activityType: 'Job Dihentikan' }
+    stopped: { label: 'Dihentikan', activityType: 'Job Dihentikan' },
   };
-  const jobRows = (jobResult?.recordset || []).map(row => {
+  const jobRows = (jobResult?.recordset || []).map((row) => {
     const meta = jobStatusMeta[row.item_status] || { label: 'Berhasil', activityType: 'Job Berhasil' };
     const jobTypeLabel = jobTypeMap[row.job_type] || row.job_type || 'Antrean';
     const detailMsg = row.message ? `: ${row.message}` : '';
@@ -79,22 +76,22 @@ async function getActivityFeed(role, limit = 100) {
       item_no: row.item_no,
       item_label: row.item_label,
       item_status: row.item_status,
-      message: row.message
+      message: row.message,
     };
   });
 
   const items = [
-    ...employeeResult.recordset.map(row => ({
+    ...employeeResult.recordset.map((row) => ({
       ...row,
       activity_id: `employee-${row.activity_id}`,
-      activity_source: 'employee'
+      activity_source: 'employee',
     })),
-    ...studentRows.map(row => ({
+    ...studentRows.map((row) => ({
       ...row,
       activity_id: `student-${row.activity_id}`,
-      activity_source: 'student'
+      activity_source: 'student',
     })),
-    ...jobRows
+    ...jobRows,
   ];
   items.sort((left, right) => {
     const timeDelta = new Date(right.created_at).getTime() - new Date(left.created_at).getTime();
@@ -127,7 +124,8 @@ async function deleteActivityLogEntry(rawId, deps = {}) {
   const studentPoolFn = deps.getStudentManagementPool || getStudentManagementPool;
 
   if (source === 'employee') {
-    const res = await mssqlPool.request()
+    const res = await mssqlPool
+      .request()
       .input('id', sql.BigInt, numericId)
       .query('DELETE FROM dbo.activity_logs WHERE activity_id = @id');
     if (!res.rowsAffected?.[0]) throw createHttpError(404, 'Catatan aktivitas tidak ditemukan.');
@@ -135,9 +133,12 @@ async function deleteActivityLogEntry(rawId, deps = {}) {
   }
 
   if (source === 'job-event') {
-    const res = await mssqlPool.request()
+    const res = await mssqlPool
+      .request()
       .input('id', sql.BigInt, numericId)
-      .query("DELETE FROM dbo.lms_admin_job_events WHERE event_id = @id AND item_status IN ('completed', 'failed', 'stopped')");
+      .query(
+        "DELETE FROM dbo.lms_admin_job_events WHERE event_id = @id AND item_status IN ('completed', 'failed', 'stopped')"
+      );
     if (!res.rowsAffected?.[0]) throw createHttpError(404, 'Catatan antrean tidak ditemukan atau masih berjalan.');
     return { deleted: true, activity_id: idText, source };
   }
@@ -154,7 +155,8 @@ async function clearActivityFeed(deps = {}) {
   const studentPoolFn = deps.getStudentManagementPool || getStudentManagementPool;
 
   const employeeRes = await mssqlPool.request().query('DELETE FROM dbo.activity_logs');
-  const jobRes = await mssqlPool.request()
+  const jobRes = await mssqlPool
+    .request()
     .query("DELETE FROM dbo.lms_admin_job_events WHERE item_status IN ('completed', 'failed', 'stopped')");
 
   let studentDeleted = 0;
@@ -171,8 +173,8 @@ async function clearActivityFeed(deps = {}) {
     counts: {
       employee: Number(employeeRes.rowsAffected?.[0] || 0),
       jobEvents: Number(jobRes.rowsAffected?.[0] || 0),
-      student: studentDeleted
-    }
+      student: studentDeleted,
+    },
   };
 }
 

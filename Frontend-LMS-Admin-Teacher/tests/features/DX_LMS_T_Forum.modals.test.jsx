@@ -6,15 +6,23 @@ jest.mock('../../src/api/client', () => ({
   api: jest.fn(),
   apiUrl: jest.fn((p) => p),
   resolveCourseThumbnailUrl: jest.fn((p) => p || null),
-  API_BASE: 'http://127.0.0.1:3001/api'
+  API_BASE: 'http://127.0.0.1:3001/api',
 }));
 jest.mock('../../src/utils/alert', () => ({
   __esModule: true,
-  default: { confirm: jest.fn(async () => true), success: jest.fn(), error: jest.fn(), warning: jest.fn() }
+  default: { confirm: jest.fn(async () => true), success: jest.fn(), error: jest.fn(), warning: jest.fn() },
 }));
 jest.mock('react-router-dom', () => {
   const actual = jest.requireActual('react-router-dom');
-  return { ...actual, useOutletContext: () => ({ role: 'admin', sub: '1001', fullname: 'Admin', permissions: ['forum.participate', 'forum.moderate'] }) };
+  return {
+    ...actual,
+    useOutletContext: () => ({
+      role: 'admin',
+      sub: '1001',
+      fullname: 'Admin',
+      permissions: ['forum.participate', 'forum.moderate'],
+    }),
+  };
 });
 
 const { api } = require('../../src/api/client');
@@ -31,31 +39,59 @@ beforeEach(() => {
 test('DX_LMS_T_Forum renders hub, enters course session, and edge cases', async () => {
   const sseHandlers = {};
   globalThis.EventSource = jest.fn(() => ({
-    addEventListener: jest.fn((evt, cb) => { sseHandlers[evt] = cb; }),
+    addEventListener: jest.fn((evt, cb) => {
+      sseHandlers[evt] = cb;
+    }),
     close: jest.fn(),
-    onerror: null
+    onerror: null,
   }));
 
   api.mockImplementation(async (url, opts) => {
     if (url === '/forum/management/courses') {
       return {
         sessions: [
-          { course_code: 'CRS-1', course_title: 'Basic 5S', session_code: 'S1', session_title: 'Modul 1', is_open: 1, thread_count: 1, unreplied_count: 1 },
-          { course_code: 'CRS-1', course_title: 'Basic 5S', session_code: 'S2', session_title: 'Modul 2', is_open: 0, thread_count: 0, unreplied_count: 0 }
-        ]
+          {
+            course_code: 'CRS-1',
+            course_title: 'Basic 5S',
+            session_code: 'S1',
+            session_title: 'Modul 1',
+            is_open: 1,
+            thread_count: 1,
+            unreplied_count: 1,
+          },
+          {
+            course_code: 'CRS-1',
+            course_title: 'Basic 5S',
+            session_code: 'S2',
+            session_title: 'Modul 2',
+            is_open: 0,
+            thread_count: 0,
+            unreplied_count: 0,
+          },
+        ],
       };
     }
     if (String(url).startsWith('/forum/management/threads')) {
       return {
         threads: [
-          { thread_id: 71, title: 'Tanya LOTO', body: 'Bagaimana langkah 1?', author_name: 'Sari', author_npk: '30001', author_role: 'student', status: 'open', reply_count: 0, created_at: new Date().toISOString() }
-        ]
+          {
+            thread_id: 71,
+            title: 'Tanya LOTO',
+            body: 'Bagaimana langkah 1?',
+            author_name: 'Sari',
+            author_npk: '30001',
+            author_role: 'student',
+            status: 'open',
+            reply_count: 0,
+            created_at: new Date().toISOString(),
+          },
+        ],
       };
     }
     if (String(url).startsWith('/forum/threads/')) {
       return {
         thread: { thread_id: 71, title: 'Tanya LOTO', body: 'Bagaimana langkah 1?', status: 'open' },
-        replies: []
+        replies: [],
       };
     }
     if (opts?.method === 'PATCH') return { is_open: false };
@@ -80,7 +116,12 @@ test('DX_LMS_T_Forum renders hub, enters course session, and edge cases', async 
   const toggleBtn = screen.queryByRole('button', { name: /Tutup Forum|Buka Forum/i });
   if (toggleBtn) {
     fireEvent.click(toggleBtn);
-    await waitFor(() => expect(api).toHaveBeenCalledWith(expect.stringContaining('/forum/management/sessions/CRS-1/'), expect.objectContaining({ method: 'PATCH' })));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.stringContaining('/forum/management/sessions/CRS-1/'),
+        expect.objectContaining({ method: 'PATCH' })
+      )
+    );
   }
 
   // Filter tabs inside ForumCourseDetail

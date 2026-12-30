@@ -12,7 +12,7 @@ import {
   Image as ImageIcon,
   Link2,
   Maximize2,
-  PlayCircle
+  PlayCircle,
 } from 'lucide-react';
 import { API_BASE } from '../../api/client';
 import { sanitizeHtml } from '../../utils/sanitizeHtml';
@@ -39,7 +39,9 @@ function extractYoutubeVideoId(parsed, host) {
 
 // Extracts privacy-friendly YouTube/Vimeo embed URLs from watch, share, shorts, live, or embed links.
 export function resolveVideoEmbed(rawContent) {
-  const text = String(rawContent || '').replace(/<[^<>]{0,200}>/g, ' ').trim();
+  const text = String(rawContent || '')
+    .replace(/<[^<>]{0,200}>/g, ' ')
+    .trim();
   if (!text) return null;
   const urlMatch = /https?:\/\/[^\s"'<>]+/i.exec(text);
   const candidate = urlMatch ? urlMatch[0] : text;
@@ -49,11 +51,20 @@ export function resolveVideoEmbed(rawContent) {
     const host = parsed.hostname.toLowerCase();
     const ytId = extractYoutubeVideoId(parsed, host);
     if (ytId) {
-      return { provider: 'YouTube', embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?rel=0`, externalUrl: candidate };
+      return {
+        provider: 'YouTube',
+        embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?rel=0`,
+        externalUrl: candidate,
+      };
     }
     if (host === 'vimeo.com' || host === 'www.vimeo.com') {
-      const id = parsed.pathname.split('/').filter(Boolean).find((part) => /^\d+$/.test(part));
-      return id ? { provider: 'Vimeo', embedUrl: `https://player.vimeo.com/video/${id}`, externalUrl: candidate } : null;
+      const id = parsed.pathname
+        .split('/')
+        .filter(Boolean)
+        .find((part) => /^\d+$/.test(part));
+      return id
+        ? { provider: 'Vimeo', embedUrl: `https://player.vimeo.com/video/${id}`, externalUrl: candidate }
+        : null;
     }
   } catch {
     return null;
@@ -63,7 +74,9 @@ export function resolveVideoEmbed(rawContent) {
 
 // Detects direct HTTPS video file URLs when no YouTube/Vimeo embed matches.
 export function resolveDirectVideoUrl(rawContent) {
-  const text = String(rawContent || '').replace(/<[^<>]{0,200}>/g, ' ').trim();
+  const text = String(rawContent || '')
+    .replace(/<[^<>]{0,200}>/g, ' ')
+    .trim();
   if (!text) return null;
   const urlMatch = /https?:\/\/[^\s"'<>]+/i.exec(text);
   const candidate = urlMatch ? urlMatch[0] : '';
@@ -75,9 +88,12 @@ export function resolveDirectVideoUrl(rawContent) {
 // Resolves the API download/stream URL for either published materials or workflow submissions.
 export function resolveMaterialFileUrl(material) {
   if (!material) return null;
-  const raw = material.fileUrl
-    || (material.file_path && material.material_id ? `/material-workflow/published/${material.material_id}/file` : null)
-    || (material.file_path && material.submission_id ? `/material-workflow/submissions/${material.submission_id}/file` : null);
+  const raw =
+    material.fileUrl ||
+    (material.file_path && material.material_id ? `/material-workflow/published/${material.material_id}/file` : null) ||
+    (material.file_path && material.submission_id
+      ? `/material-workflow/submissions/${material.submission_id}/file`
+      : null);
   if (!raw) return null;
   if (/^https?:\/\//i.test(raw)) return raw;
   const normalized = raw.startsWith('/') ? raw : `/${raw}`;
@@ -132,9 +148,11 @@ TextMaterialPreview.propTypes = {
 
 function VideoMaterialPreview({ material, fileUrl, videoErrorSrc, onVideoError }) {
   const embed = resolveVideoEmbed(material.content);
-  const directVideoUrl = !embed ? (fileUrl || resolveDirectVideoUrl(material.content)) : null;
+  const directVideoUrl = !embed ? fileUrl || resolveDirectVideoUrl(material.content) : null;
   const rawText = String(material.content || '').trim();
-  const isContentOnlyUrl = Boolean(embed?.externalUrl && rawText === embed.externalUrl) || Boolean(directVideoUrl && rawText === directVideoUrl);
+  const isContentOnlyUrl =
+    Boolean(embed?.externalUrl && rawText === embed.externalUrl) ||
+    Boolean(directVideoUrl && rawText === directVideoUrl);
   const videoError = Boolean(directVideoUrl && videoErrorSrc === directVideoUrl);
 
   let playerNode;
@@ -179,9 +197,7 @@ function VideoMaterialPreview({ material, fileUrl, videoErrorSrc, onVideoError }
               <Film className="size-3.5" />
               Video Player
             </span>
-            <span className="truncate text-slate-300">
-              {material.original_file_name || 'File Video Pembelajaran'}
-            </span>
+            <span className="truncate text-slate-300">{material.original_file_name || 'File Video Pembelajaran'}</span>
           </div>
           <div className="flex items-center gap-2">
             <a
@@ -209,7 +225,8 @@ function VideoMaterialPreview({ material, fileUrl, videoErrorSrc, onVideoError }
             <div>
               <p className="text-sm font-semibold text-white">Video tidak dapat diputar langsung di browser ini</p>
               <p className="mt-1 text-xs text-slate-400">
-                Format atau codec video mungkin tidak didukung browser. Anda tetap dapat mengunduh atau membukanya di tab baru.
+                Format atau codec video mungkin tidak didukung browser. Anda tetap dapat mengunduh atau membukanya di
+                tab baru.
               </p>
             </div>
             <a
@@ -393,9 +410,7 @@ function DocumentMaterialPreview({ material, fileUrl }) {
               <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                 {ext}
               </span>
-              <p className="truncate font-bold text-on-surface">
-                {material.original_file_name || material.title}
-              </p>
+              <p className="truncate font-bold text-on-surface">{material.original_file_name || material.title}</p>
             </div>
             <p className="mt-1 text-xs text-muted">
               Dokumen Office / ODF tidak dapat dirender langsung di browser — silakan unduh untuk membuka.
@@ -493,7 +508,13 @@ export default function MaterialContentPreview({ material }) {
   }
   if (type === 'pdf' || (type === 'document' && /\.pdf$/i.test(material.original_file_name || ''))) {
     return fileUrl ? (
-      <Suspense fallback={<div className="h-[420px] rounded-xl border border-outline/60 bg-surface-low/60 p-6 text-center text-xs text-muted">Memuat pratinjau dokumen PDF...</div>}>
+      <Suspense
+        fallback={
+          <div className="h-[420px] rounded-xl border border-outline/60 bg-surface-low/60 p-6 text-center text-xs text-muted">
+            Memuat pratinjau dokumen PDF...
+          </div>
+        }
+      >
         <PdfCanvasViewer
           fileUrl={fileUrl}
           fileName={material.original_file_name || `${material.title || 'Dokumen'}.pdf`}
@@ -529,4 +550,3 @@ MaterialContentPreview.propTypes = {
     original_file_name: PropTypes.string,
   }),
 };
-

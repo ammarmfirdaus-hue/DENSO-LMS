@@ -11,7 +11,7 @@ final class EmailOtp2FATest extends TestCase
     // Verifies email masking, invalid email/cooldown errors, expired/wrong OTP rejections, and single-use consumption.
     public function testEmailOtpCooldownAndExpiryBranches(): void
     {
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
 
         $pdo = new PDO('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -71,7 +71,7 @@ final class EmailOtp2FATest extends TestCase
     // Verifies DevLogger functions exist and dlsPhpLog executes with secret-bearing multi-line input.
     public function testDevLoggerRedactsSensitiveTokensAndFormatsLines(): void
     {
-        require_once APP_ROOT . '/includes/DevLogger.php';
+        require_once APP_ROOT . '/includes/utils/DevLogger.php';
         $this->assertTrue(function_exists('dlsPhpLog'));
         $this->assertTrue(function_exists('dlsInstallDevErrorHandlers'));
 

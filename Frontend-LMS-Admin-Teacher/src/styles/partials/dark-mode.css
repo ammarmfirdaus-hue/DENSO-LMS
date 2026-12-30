@@ -1,6 +1,7 @@
 /* Dark mode palette, form, and login surface overrides. */
 /* Dark mode: neutral charcoal surface and border overrides (matched with Student portal) */
-:root.dark, html.dark {
+:root.dark,
+html.dark {
   --color-surface: #121212;
   --color-surface-low: #1a1a1a;
   --color-surface-container: #242424;
@@ -100,7 +101,7 @@ html.dark textarea::placeholder {
 }
 
 html.dark .dls-shell-input::placeholder {
-  color: rgba(255, 255, 255, 0.50) !important;
+  color: rgba(255, 255, 255, 0.5) !important;
 }
 
 /* Keep Admin/Teacher login dark-mode surface & inputs identical to Student login */
@@ -109,7 +110,7 @@ html.dark .dls-shell-input::placeholder {
     background-color: #0b0e14 !important;
   }
   .dls-login-card {
-    background-color: rgba(255, 255, 255, 0.80) !important;
+    background-color: rgba(255, 255, 255, 0.8) !important;
   }
   html.dark .dls-login-card {
     background-color: rgba(18, 18, 18, 0.85) !important;
@@ -128,10 +129,9 @@ html.dark .dls-shell-input::placeholder {
   }
 }
 
-html.dark .dls-login-right-panel form input[type="text"],
-html.dark .dls-login-right-panel form input[type="password"] {
+html.dark .dls-login-right-panel form input[type='text'],
+html.dark .dls-login-right-panel form input[type='password'] {
   background-color: #1a1a1a !important;
   border-color: #3f3f3f !important;
   color: #ededed !important;
 }
-

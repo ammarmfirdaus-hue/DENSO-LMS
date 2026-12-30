@@ -53,7 +53,7 @@ describe('notifications-client, support-chat-widget, and edge cases', () => {
       confirm: jest.fn(async () => true),
     };
 
-    require('../../public/assets/js/DX_LMS_M_Notifications_Client.js');
+    require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Client.js');
     await Promise.resolve();
     await new Promise((r) => setTimeout(r, 30));
 
@@ -215,7 +215,7 @@ describe('notifications-client, support-chat-widget, and edge cases', () => {
       close() {}
     };
 
-    require('../../public/assets/js/DX_LMS_M_Support_Chat_Widget.js');
+    require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Widget.js');
     window.openStudentSupportChat();
     await new Promise((r) => setTimeout(r, 30));
 

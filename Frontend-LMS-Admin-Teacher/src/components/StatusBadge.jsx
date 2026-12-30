@@ -6,19 +6,29 @@ const ROLE_ICON_MAP = {
   admin: { Icon: ShieldCheck, title: 'Admin' },
   teacher: { Icon: UserCog, title: 'Teacher' },
   reviewer: { Icon: Eye, title: 'Reviewer' },
-  student: { Icon: GraduationCap, title: 'Student' }
+  student: { Icon: GraduationCap, title: 'Student' },
 };
 
-const GHOST_SLATE_CLS = 'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600';
-const DRAFT_SKY_CLS = 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800/60';
-const AMBER_CLS = 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60';
-const BLUE_CLS = 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60';
-const PURPLE_CLS = 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-200 dark:border-purple-800/60';
-const EMERALD_CLS = 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60';
-const RED_SOFT_CLS = 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60';
-const RED_PRIMARY_CLS = 'bg-red-50 text-primary border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60';
-const SLATE_SOLID_CLS = 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600';
-const SLATE_MUTED_CLS = 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#b8b8b8] dark:border-[#3f3f3f]';
+const GHOST_SLATE_CLS =
+  'bg-white/70 text-slate-500 border-dashed border-slate-300 dark:bg-[#1a1a1a]/30 dark:text-[#8f8f8f] dark:border-slate-600';
+const DRAFT_SKY_CLS =
+  'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800/60';
+const AMBER_CLS =
+  'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/60';
+const BLUE_CLS =
+  'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800/60';
+const PURPLE_CLS =
+  'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-200 dark:border-purple-800/60';
+const EMERALD_CLS =
+  'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/60';
+const RED_SOFT_CLS =
+  'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60';
+const RED_PRIMARY_CLS =
+  'bg-red-50 text-primary border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800/60';
+const SLATE_SOLID_CLS =
+  'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-[#ededed] dark:border-slate-600';
+const SLATE_MUTED_CLS =
+  'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#b8b8b8] dark:border-[#3f3f3f]';
 
 export const STATUS_STYLE_MAP = {
   // Ghost Dashed Slate (not created, not started, empty, unassigned)
@@ -118,7 +128,7 @@ export const STATUS_STYLE_MAP = {
   diarsipkan: SLATE_SOLID_CLS,
   student: SLATE_MUTED_CLS,
   neutral: SLATE_MUTED_CLS,
-  default: SLATE_MUTED_CLS
+  default: SLATE_MUTED_CLS,
 };
 
 export const LABEL_MAP = {
@@ -165,17 +175,15 @@ export const LABEL_MAP = {
   passed: 'Lulus',
   certificate: 'Sertifikat',
   award: 'Penghargaan',
-  document: 'Dokumen'
+  document: 'Dokumen',
 };
 
 // Maps normalized status/role keys to soft semantic pill styles; roles render as icon badges by default.
-export default function StatusBadge({
-  status = 'neutral',
-  label,
-  showRoleLabel = false,
-  className = ''
-}) {
-  const key = String(status || 'neutral').trim().toLowerCase().replace(/[\s-]+/g, '_');
+export default function StatusBadge({ status = 'neutral', label, showRoleLabel = false, className = '' }) {
+  const key = String(status || 'neutral')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
   const styleClass = STATUS_STYLE_MAP[key] || STATUS_STYLE_MAP.default;
   const roleMeta = ROLE_ICON_MAP[key];
   const displayLabel = label ?? LABEL_MAP[key] ?? status;

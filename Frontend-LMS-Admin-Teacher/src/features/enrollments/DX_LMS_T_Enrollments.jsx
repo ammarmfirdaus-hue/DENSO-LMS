@@ -11,11 +11,11 @@ import SearchableSelect from '../../components/SearchableSelect';
 import StatusBadge from '../../components/StatusBadge';
 import { hasPermission } from '../../utils/access-control';
 import showAlert from '../../utils/alert';
-import { useQueryParamState } from '../../utils/useQueryParamState';
-import { useQueueRefresh } from '../../utils/useQueueRefresh';
-import TargetStudentSelector from '../courses/TargetStudentSelector';
-import EnrollmentDetailModal, { formatEnrollmentDate } from './enrollments-page/EnrollmentDetailModal';
-import RecommendationCard from './enrollments-page/RecommendationCard';
+import { useQueryParamState } from '../../hooks/useQueryParamState';
+import { useQueueRefresh } from '../../hooks/useQueueRefresh';
+import TargetStudentSelector from '../courses/components/TargetStudentSelector';
+import EnrollmentDetailModal, { formatEnrollmentDate } from './components/EnrollmentDetailModal';
+import RecommendationCard from './components/RecommendationCard';
 
 const INPUT_CLASS =
   'min-h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 py-2 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]';
@@ -46,24 +46,27 @@ export default function EnrollmentsPage() {
 
   const requestsSeqRef = useRef(0);
 
-  const loadRequests = useCallback(async (silent = false) => {
-    const seq = ++requestsSeqRef.current;
-    if (!silent) setLoading(true);
-    try {
-      const result = await api(`/enrollments/requests?status=${filter}`);
-      if (seq !== requestsSeqRef.current) return;
-      setRequests(result.requests || []);
-      setError('');
-    } catch (loadError) {
-      if (seq !== requestsSeqRef.current) return;
-      if (!silent) {
-        setError(loadError.message);
-        void showAlert.error('Gagal Memuat Permintaan Course', loadError.message);
+  const loadRequests = useCallback(
+    async (silent = false) => {
+      const seq = ++requestsSeqRef.current;
+      if (!silent) setLoading(true);
+      try {
+        const result = await api(`/enrollments/requests?status=${filter}`);
+        if (seq !== requestsSeqRef.current) return;
+        setRequests(result.requests || []);
+        setError('');
+      } catch (loadError) {
+        if (seq !== requestsSeqRef.current) return;
+        if (!silent) {
+          setError(loadError.message);
+          void showAlert.error('Gagal Memuat Permintaan Course', loadError.message);
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [filter]);
+    },
+    [filter]
+  );
 
   useEffect(() => {
     let active = true;
@@ -82,10 +85,17 @@ export default function EnrollmentsPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [filter]);
 
-  useQueueRefresh(() => { void loadRequests(true); }, { includeItemSettled: true });
+  useQueueRefresh(
+    () => {
+      void loadRequests(true);
+    },
+    { includeItemSettled: true }
+  );
 
   useEffect(() => {
     if (!canRecommend) return undefined;
@@ -103,7 +113,9 @@ export default function EnrollmentsPage() {
           void showAlert.error('Gagal Memuat Opsi Pendaftaran', loadError.message);
         }
       });
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [canRecommend]);
 
   useEffect(() => {
@@ -121,10 +133,17 @@ export default function EnrollmentsPage() {
   }, [canRecommend, studentSearch, selectedStudent]);
 
   useEffect(() => {
-    const timer = setInterval(() => { if (!document.hidden) void loadRequests(true); }, 15000);
-    const refresh = () => { if (!document.hidden) void loadRequests(true); };
+    const timer = setInterval(() => {
+      if (!document.hidden) void loadRequests(true);
+    }, 15000);
+    const refresh = () => {
+      if (!document.hidden) void loadRequests(true);
+    };
     window.addEventListener('focus', refresh);
-    return () => { clearInterval(timer); window.removeEventListener('focus', refresh); };
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
   }, [loadRequests]);
 
   async function recommend(event) {
@@ -135,16 +154,28 @@ export default function EnrollmentsPage() {
       void showAlert.warning('Data Belum Lengkap', msg);
       return;
     }
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
-      await api('/enrollments/recommendations', { method: 'POST', body: JSON.stringify({ studentNpk: selectedStudent.npk, courseCode, note }) });
-      setSelectedStudent(null); setStudentSearch(''); setCourseCode(''); setNote('');
+      await api('/enrollments/recommendations', {
+        method: 'POST',
+        body: JSON.stringify({ studentNpk: selectedStudent.npk, courseCode, note }),
+      });
+      setSelectedStudent(null);
+      setStudentSearch('');
+      setCourseCode('');
+      setNote('');
       await loadRequests(true);
-      void showAlert.success('Rekomendasi Dikirim', 'Admin dapat meninjau rekomendasi ini pada halaman Persetujuan Course.');
+      void showAlert.success(
+        'Rekomendasi Dikirim',
+        'Admin dapat meninjau rekomendasi ini pada halaman Persetujuan Course.'
+      );
     } catch (requestError) {
       setError(requestError.message);
       void showAlert.error('Rekomendasi Gagal', requestError.message);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function decide(request, action) {
@@ -173,18 +204,26 @@ export default function EnrollmentsPage() {
       if (!confirmed) return;
     }
 
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
-      await api(`/enrollments/${request.request_id}/decision`, { method: 'POST', body: JSON.stringify({ action, note: decisionNote }) });
+      await api(`/enrollments/${request.request_id}/decision`, {
+        method: 'POST',
+        body: JSON.stringify({ action, note: decisionNote }),
+      });
       await loadRequests(true);
       void showAlert.success(
         action === 'approved' ? 'Akses Course Disetujui' : 'Permintaan Ditolak',
-        action === 'approved' ? 'Course sekarang tampil dan dapat dipelajari oleh Student.' : 'Alasan penolakan tersimpan dan terlihat oleh Student.'
+        action === 'approved'
+          ? 'Course sekarang tampil dan dapat dipelajari oleh Student.'
+          : 'Alasan penolakan tersimpan dan terlihat oleh Student.'
       );
     } catch (decisionError) {
       setError(decisionError.message);
       void showAlert.error('Keputusan Gagal Disimpan', decisionError.message);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function queueBatchApprove() {
@@ -218,23 +257,38 @@ export default function EnrollmentsPage() {
         localStorage.setItem('dls_active_job_id', String(result.jobId));
         localStorage.setItem('dls_jobs_center_hidden', 'false');
       } catch {}
-      void showAlert.success('Antrean Dimulai', `Antrean #${result.jobId} untuk ${result.total} pendaftaran course sedang diproses secara realtime.`);
+      void showAlert.success(
+        'Antrean Dimulai',
+        `Antrean #${result.jobId} untuk ${result.total} pendaftaran course sedang diproses secara realtime.`
+      );
       await loadRequests(true);
     } catch (jobErr) {
       setError(jobErr.message);
       void showAlert.error('Gagal Memulai Antrean', jobErr.message);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleBulkEnroll(event) {
     event.preventDefault();
-    if (!bulkCourseCode) { void showAlert.warning('Pilih Course', 'Pilih course yang ingin diatur target pesertanya.'); return; }
-    if (bulkScope === 'specific' && !bulkTargetNpks.length) { void showAlert.warning('Pilih Student', 'Pilih minimal 1 student untuk target Specific.'); return; }
+    if (!bulkCourseCode) {
+      void showAlert.warning('Pilih Course', 'Pilih course yang ingin diatur target pesertanya.');
+      return;
+    }
+    if (bulkScope === 'specific' && !bulkTargetNpks.length) {
+      void showAlert.warning('Pilih Student', 'Pilih minimal 1 student untuk target Specific.');
+      return;
+    }
     setBulkBusy(true);
     try {
       const result = await api('/enrollments/bulk', {
         method: 'POST',
-        body: JSON.stringify({ courseCode: bulkCourseCode, scope: bulkScope, studentNpks: bulkScope === 'specific' ? bulkTargetNpks : [] }),
+        body: JSON.stringify({
+          courseCode: bulkCourseCode,
+          scope: bulkScope,
+          studentNpks: bulkScope === 'specific' ? bulkTargetNpks : [],
+        }),
       });
       await loadRequests(true);
       const scopeSummary = bulkScope === 'all' ? 'Semua Student' : `${bulkTargetNpks.length} student`;
@@ -244,7 +298,9 @@ export default function EnrollmentsPage() {
       );
     } catch (bulkErr) {
       void showAlert.error('Gagal Menyimpan Target Enrollment', bulkErr.message);
-    } finally { setBulkBusy(false); }
+    } finally {
+      setBulkBusy(false);
+    }
   }
 
   const pendingCount = requests.filter((request) => request.status === 'pending').length;
@@ -265,7 +321,13 @@ export default function EnrollmentsPage() {
               {pendingCount} permintaan menunggu keputusan
             </span>
             {canDecide && pendingCount > 0 && (
-              <Button variant="primary" onClick={queueBatchApprove} disabled={busy} className="gap-1.5 row-auto" title="Proses seluruh permintaan pending lewat antrean background realtime">
+              <Button
+                variant="primary"
+                onClick={queueBatchApprove}
+                disabled={busy}
+                className="gap-1.5 row-auto"
+                title="Proses seluruh permintaan pending lewat antrean background realtime"
+              >
                 <Check className="size-4" />
                 <span>Setujui Semua ({pendingCount})</span>
               </Button>
@@ -274,13 +336,28 @@ export default function EnrollmentsPage() {
         }
       />
 
-      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {error}
+        </div>
+      )}
 
       {(canDecide || canRecommend) && (
-        <Card title="Target Enrollment Course (All vs Specific Student)" subtitle="Atur peserta course secara langsung: seluruh student aktif atau hanya student tertentu yang dipilih.">
+        <Card
+          title="Target Enrollment Course (All vs Specific Student)"
+          subtitle="Atur peserta course secara langsung: seluruh student aktif atau hanya student tertentu yang dipilih."
+        >
           <form onSubmit={handleBulkEnroll} data-persist-form="true" className="space-y-4">
             <div>
-              <label htmlFor="bulk-course-select" className="mb-1.5 block text-xs font-semibold text-on-surface-variant">Pilih Course <span className="text-red-600">*</span></label>
+              <label
+                htmlFor="bulk-course-select"
+                className="mb-1.5 block text-xs font-semibold text-on-surface-variant"
+              >
+                Pilih Course <span className="text-red-600">*</span>
+              </label>
               <select
                 id="bulk-course-select"
                 value={bulkCourseCode}
@@ -300,9 +377,18 @@ export default function EnrollmentsPage() {
                 ))}
               </select>
             </div>
-            <TargetStudentSelector scope={bulkScope} onScopeChange={setBulkScope} selectedNpks={bulkTargetNpks} onSelectedNpksChange={setBulkTargetNpks} storageKey="dls_draft_enrollments_bulk_students" disabled={bulkBusy} />
+            <TargetStudentSelector
+              scope={bulkScope}
+              onScopeChange={setBulkScope}
+              selectedNpks={bulkTargetNpks}
+              onSelectedNpksChange={setBulkTargetNpks}
+              storageKey="dls_draft_enrollments_bulk_students"
+              disabled={bulkBusy}
+            />
             <div className="flex justify-end">
-              <Button type="submit" variant="primary" disabled={bulkBusy || !bulkCourseCode}>{bulkBusy ? 'Menyimpan…' : 'Simpan & Terapkan Enrollment'}</Button>
+              <Button type="submit" variant="primary" disabled={bulkBusy || !bulkCourseCode}>
+                {bulkBusy ? 'Menyimpan…' : 'Simpan & Terapkan Enrollment'}
+              </Button>
             </div>
           </form>
         </Card>
@@ -330,7 +416,11 @@ export default function EnrollmentsPage() {
         className="scroll-mt-20"
         noPadding
         title={isAdmin ? 'Daftar Permintaan Akses Course' : 'Rekomendasi Saya'}
-        subtitle={isAdmin ? `${pendingCount} permintaan sedang menunggu tinjauan Admin.` : 'Status rekomendasi diperbarui otomatis setiap 15 detik.'}
+        subtitle={
+          isAdmin
+            ? `${pendingCount} permintaan sedang menunggu tinjauan Admin.`
+            : 'Status rekomendasi diperbarui otomatis setiap 15 detik.'
+        }
         action={
           <label className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant">
             <span>Status</span>
@@ -352,7 +442,15 @@ export default function EnrollmentsPage() {
           </label>
         }
       >
-        {Boolean(requests.length) && <Pagination position="top" {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} pageSizes={[25, 50, 100, 200]} />}
+        {Boolean(requests.length) && (
+          <Pagination
+            position="top"
+            {...page}
+            onPageChange={page.setPage}
+            onPageSizeChange={page.setPageSize}
+            pageSizes={[25, 50, 100, 200]}
+          />
+        )}
 
         <DataTable
           columns={[
@@ -372,14 +470,20 @@ export default function EnrollmentsPage() {
           {page.pagedItems.map((request) => (
             <tr
               key={request.request_id}
-              onClick={(e) => { if (!e.target.closest('input, button, a, select')) setViewingRequest(request); }}
+              onClick={(e) => {
+                if (!e.target.closest('input, button, a, select')) setViewingRequest(request);
+              }}
               className="align-middle cursor-pointer transition hover:bg-surface-low/70 dark:hover:bg-[#242424]/40"
               title="Klik untuk melihat detail permintaan"
             >
               <td className="w-[240px] min-w-[240px] text-left">
                 <p className="font-semibold text-on-surface">{request.student_name}</p>
                 <p className="mt-0.5 font-mono text-xs text-muted">NPK: {request.student_npk}</p>
-                {request.request_note && <p className="mt-2 max-w-xs whitespace-pre-wrap text-xs leading-5 text-on-surface-variant">{request.request_note}</p>}
+                {request.request_note && (
+                  <p className="mt-2 max-w-xs whitespace-pre-wrap text-xs leading-5 text-on-surface-variant">
+                    {request.request_note}
+                  </p>
+                )}
                 {request.status === 'rejected' && request.decision_note && (
                   <p className="mt-2 max-w-xs rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
                     Alasan: {request.decision_note}
@@ -397,26 +501,63 @@ export default function EnrollmentsPage() {
                 </span>
                 <p className="mt-0.5 font-mono text-xs text-muted">{request.requested_by_npk}</p>
               </td>
-              <td className="text-center"><StatusBadge status={request.status} /></td>
-              <td className="text-center whitespace-nowrap text-xs text-muted">{formatEnrollmentDate(request.requested_at)}</td>
+              <td className="text-center">
+                <StatusBadge status={request.status} />
+              </td>
+              <td className="text-center whitespace-nowrap text-xs text-muted">
+                {formatEnrollmentDate(request.requested_at)}
+              </td>
               <td className="text-center">
                 {canDecide && request.status === 'pending' ? (
                   <div className="inline-flex items-center justify-center gap-2" data-dls-action-layout-ignore="true">
-                    <Button size="sm" variant="success" disabled={busy} title="Setujui permintaan" aria-label={`Setujui ${request.student_name}`} icon={<Check className="size-4" />} onClick={() => decide(request, 'approved')} className="h-[34px] w-[34px] !p-0" />
-                    <Button size="sm" variant="danger" disabled={busy} title="Tolak permintaan" aria-label={`Tolak ${request.student_name}`} icon={<X className="size-4" />} onClick={() => decide(request, 'rejected')} className="h-[34px] w-[34px] !p-0" />
+                    <Button
+                      size="sm"
+                      variant="success"
+                      disabled={busy}
+                      title="Setujui permintaan"
+                      aria-label={`Setujui ${request.student_name}`}
+                      icon={<Check className="size-4" />}
+                      onClick={() => decide(request, 'approved')}
+                      className="h-[34px] w-[34px] !p-0"
+                    />
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={busy}
+                      title="Tolak permintaan"
+                      aria-label={`Tolak ${request.student_name}`}
+                      icon={<X className="size-4" />}
+                      onClick={() => decide(request, 'rejected')}
+                      className="h-[34px] w-[34px] !p-0"
+                    />
                   </div>
                 ) : (
-                  <span className="text-xs text-muted">{request.decision_by_npk ? `Diputus ${request.decision_by_npk}` : '—'}</span>
+                  <span className="text-xs text-muted">
+                    {request.decision_by_npk ? `Diputus ${request.decision_by_npk}` : '—'}
+                  </span>
                 )}
               </td>
             </tr>
           ))}
         </DataTable>
 
-        {Boolean(requests.length) && <Pagination {...page} onPageChange={page.setPage} onPageSizeChange={page.setPageSize} pageSizes={[25, 50, 100, 200]} />}
+        {Boolean(requests.length) && (
+          <Pagination
+            {...page}
+            onPageChange={page.setPage}
+            onPageSizeChange={page.setPageSize}
+            pageSizes={[25, 50, 100, 200]}
+          />
+        )}
       </Card>
 
-      <EnrollmentDetailModal viewingRequest={viewingRequest} canDecide={canDecide} busy={busy} onClose={() => setViewingRequest(null)} onDecide={decide} />
+      <EnrollmentDetailModal
+        viewingRequest={viewingRequest}
+        canDecide={canDecide}
+        busy={busy}
+        onClose={() => setViewingRequest(null)}
+        onDecide={decide}
+      />
     </div>
   );
 }

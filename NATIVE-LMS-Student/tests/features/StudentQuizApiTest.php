@@ -28,8 +28,8 @@ final class StudentQuizApiTest extends TestCase
     // Verifies module quiz auto-grading, duplicate attempt blocking, and post-test submission with essay questions.
     public function testApiSubmitModuleAndPostTestQuiz(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/StudentApi.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/StudentApi.php';
         $pdo = db();
 
         $pdo->exec('DELETE FROM course_quiz_attempts WHERE student_id = 1');
@@ -75,8 +75,8 @@ final class StudentQuizApiTest extends TestCase
     // Verifies missing course ID redirects, quiz view rendering, and POST record_violation JSON responses.
     public function testStudentQuizControllerRendersAndRecordsViolation(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/StudentApi.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/StudentApi.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Quiz.php';
 
@@ -128,7 +128,7 @@ final class StudentQuizApiTest extends TestCase
     // Verifies profile hub/AJAX updates, learning view rendering, and learning heartbeat POST responses.
     public function testStudentProfilAndLearningControllers(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Profile/DX_LMS_M_Student_Profil.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Learning.php';

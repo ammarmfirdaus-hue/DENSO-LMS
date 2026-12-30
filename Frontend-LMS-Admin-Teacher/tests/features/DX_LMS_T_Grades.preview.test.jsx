@@ -9,14 +9,19 @@ jest.mock('../../src/utils/alert', () => ({
     confirm: jest.fn(async () => true),
     success: jest.fn(),
     error: jest.fn(),
-    warning: jest.fn()
-  }
+    warning: jest.fn(),
+  },
 }));
 jest.mock('react-router-dom', () => {
   const actual = jest.requireActual('react-router-dom');
   return {
     ...actual,
-    useOutletContext: () => ({ role: 'admin', sub: '1001', fullname: 'Admin QA', permissions: ['grades.view', 'grades.edit', 'notifications.send'] })
+    useOutletContext: () => ({
+      role: 'admin',
+      sub: '1001',
+      fullname: 'Admin QA',
+      permissions: ['grades.view', 'grades.edit', 'notifications.send'],
+    }),
   };
 });
 
@@ -52,9 +57,9 @@ test('DX_LMS_T_Grades filters, detail modals, and edge cases', async () => {
             progress: 70,
             quiz_score: 80,
             post_test_passed: 1,
-            updated_at: new Date().toISOString()
-          }
-        ]
+            updated_at: new Date().toISOString(),
+          },
+        ],
       };
     }
     if (url === '/grades/30001/CRS-101/materials') {
@@ -108,7 +113,7 @@ test('GlobalImagePreview opens from main img click and edge cases', async () => 
   globalThis.URL.revokeObjectURL = jest.fn();
   globalThis.fetch = jest.fn(async () => ({
     ok: true,
-    blob: async () => new Blob(['img'], { type: 'image/png' })
+    blob: async () => new Blob(['img'], { type: 'image/png' }),
   }));
 
   render(
@@ -146,10 +151,13 @@ test('GlobalImagePreview opens from main img click and edge cases', async () => 
 // Verifies globalFormPersistence restores inputs/radios/selects, prunes.
 test('GlobalFormPersistence restores inputs/radios/selects, prunes', () => {
   const expiredKey = 'dls:form-draft:admin:test-scope';
-  localStorage.setItem(expiredKey, JSON.stringify({
-    updatedAt: Date.now() - 25 * 60 * 60 * 1000,
-    values: { title: 'Expired' }
-  }));
+  localStorage.setItem(
+    expiredKey,
+    JSON.stringify({
+      updatedAt: Date.now() - 25 * 60 * 60 * 1000,
+      values: { title: 'Expired' },
+    })
+  );
 
   render(
     <MemoryRouter initialEntries={['/courses']}>

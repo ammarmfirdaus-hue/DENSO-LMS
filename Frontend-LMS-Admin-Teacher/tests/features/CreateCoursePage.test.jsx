@@ -12,14 +12,38 @@ const adminUser = {
   email: 'hendra@denso-lms.co.id',
   role: 'admin',
   permissions: [
-    'dashboard.view', 'activity.view', 'courses.view', 'courses.create', 'courses.manage_cover',
-    'courses.assign_trainer', 'courses.manage_sessions', 'materials.view', 'materials.submit',
-    'materials.send_to_reviewer', 'materials.review', 'materials.publish', 'materials.delete',
-    'quizzes.view', 'quizzes.manage', 'grades.view', 'grades.edit', 'users.view', 'users.manage',
-    'enrollments.view', 'enrollments.recommend', 'enrollments.decide', 'reviewers.view',
-    'reviewers.manage', 'forum.view', 'forum.participate', 'forum.moderate', 'notifications.view',
-    'notifications.send', 'settings.api', 'roles.manage'
-  ]
+    'dashboard.view',
+    'activity.view',
+    'courses.view',
+    'courses.create',
+    'courses.manage_cover',
+    'courses.assign_trainer',
+    'courses.manage_sessions',
+    'materials.view',
+    'materials.submit',
+    'materials.send_to_reviewer',
+    'materials.review',
+    'materials.publish',
+    'materials.delete',
+    'quizzes.view',
+    'quizzes.manage',
+    'grades.view',
+    'grades.edit',
+    'users.view',
+    'users.manage',
+    'enrollments.view',
+    'enrollments.recommend',
+    'enrollments.decide',
+    'reviewers.view',
+    'reviewers.manage',
+    'forum.view',
+    'forum.participate',
+    'forum.moderate',
+    'notifications.view',
+    'notifications.send',
+    'settings.api',
+    'roles.manage',
+  ],
 };
 
 let failUrls = new Set();
@@ -33,7 +57,16 @@ function matchCreateCourseSecondaryRoute(url, method) {
   if (url.startsWith('/notifications/unread-count')) return { unreadCount: 1 };
   if (url.startsWith('/notifications')) {
     return {
-      notifications: [{ notification_id: 99, title: 'Popup Info', message: 'Cek update', show_popup: true, is_read: false, priority: 'important' }]
+      notifications: [
+        {
+          notification_id: 99,
+          title: 'Popup Info',
+          message: 'Cek update',
+          show_popup: true,
+          is_read: false,
+          priority: 'important',
+        },
+      ],
     };
   }
   if (url.includes('/detail')) return { sessions: mockSessionsList };
@@ -45,9 +78,18 @@ function matchCreateCourseSecondaryRoute(url, method) {
     return {
       courses: mockCoursesEmpty
         ? []
-        : [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', category: 'Wajib', review_status: 'published' }],
+        : [
+            {
+              course_id: 1,
+              public_id: 'pub-1',
+              course_code: 'DX-01',
+              title: 'Safety LOTO',
+              category: 'Wajib',
+              review_status: 'published',
+            },
+          ],
       trainers: [{ employee_npk: '300001', fullname: 'Raka Pratama' }],
-      students: [{ npk: '400001', fullname: 'Dina Rahmawati', department: 'Produksi' }]
+      students: [{ npk: '400001', fullname: 'Dina Rahmawati', department: 'Produksi' }],
     };
   }
   return { ok: true };
@@ -62,7 +104,7 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     return {
       departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
       positions: [{ position_id: 1, department_id: 1, name: 'Operator', is_active: true }],
-      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
+      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }],
     };
   }
   if (url.startsWith('/users/400001/avatar')) {
@@ -71,32 +113,60 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
   if (url.startsWith('/users')) {
     return {
       users: [
-        { employee_npk: '400001', fullname: 'Dina Rahmawati', email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', position: 'Operator', plant: 'Plant 1 Sunter', avatar_path: '/uploads/d.webp' },
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 2, department: 'HRD', position: 'Reviewer' },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0, department: 'QA', position: 'Lead' }
-      ]
+        {
+          employee_npk: '400001',
+          fullname: 'Dina Rahmawati',
+          email: 'dina@denso-lms.co.id',
+          role: 'student',
+          status: 'active',
+          department: 'Produksi',
+          position: 'Operator',
+          plant: 'Plant 1 Sunter',
+          avatar_path: '/uploads/d.webp',
+        },
+        {
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          email: 'rini@denso-lms.co.id',
+          role: 'reviewer',
+          status: 'active',
+          active_reviews: 2,
+          department: 'HRD',
+          position: 'Reviewer',
+        },
+        {
+          employee_npk: '200002',
+          fullname: 'Andi Reviewer',
+          email: 'andi@denso-lms.co.id',
+          role: 'reviewer',
+          status: 'active',
+          active_reviews: 0,
+          department: 'QA',
+          position: 'Lead',
+        },
+      ],
     };
   }
   if (url.startsWith('/reviewers')) {
     return {
       reviewers: [
         { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', status: 'active' },
-        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', status: 'active' }
-      ]
+        { employee_npk: '200002', fullname: 'Andi Reviewer', email: 'andi@denso-lms.co.id', status: 'active' },
+      ],
     };
   }
   return matchCreateCourseSecondaryRoute(url, method);
 });
 
-const { mockAlert } = ({
+const { mockAlert } = {
   mockAlert: {
     success: jest.fn(async () => {}),
     error: jest.fn(async () => {}),
     warning: jest.fn(async () => {}),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Alasan lengkap')
-  }
-});
+    prompt: jest.fn(async () => 'Alasan lengkap'),
+  },
+};
 
 jest.mock('../../src/api/client', () => {
   const actual = jest.requireActual('../../src/api/client');
@@ -105,36 +175,34 @@ jest.mock('../../src/api/client', () => {
     api: (...args) => mock_apiMock(...args),
     resolveCourseThumbnailUrl: (v) => v || '',
     resolveAvatarUrl: (v) => v || '',
-    getApiBase: () => 'http://127.0.0.1:3001/api/v1'
+    getApiBase: () => 'http://127.0.0.1:3001/api/v1',
   };
 });
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: mockAlert,
-  showAlert: mockAlert
-}));
+jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: mockAlert, showAlert: mockAlert }));
 
 jest.mock('../../src/utils/xlsx-export', () => ({
   downloadStyledXlsx: jest.fn(() => {}),
-  formatNpkAndName: (n, f) => `${n} / ${f}`
+  formatNpkAndName: (n, f) => `${n} / ${f}`,
 }));
 
 jest.mock('../../src/utils/userGuide', () => ({
-  startUserGuide: jest.fn()
+  startUserGuide: jest.fn(),
 }));
 
-jest.mock('../../src/utils/browserNotifications', () => ({
+jest.mock('../../src/services/browserNotifications', () => ({
   getBrowserNotificationPermission: () => 'granted',
   hasAskedBrowserNotificationPermission: () => true,
   requestBrowserNotificationPermission: async () => 'granted',
   showBrowserNotification: jest.fn(() => {}),
-  ensureWebPushSubscription: jest.fn(() => {})
+  ensureWebPushSubscription: jest.fn(() => {}),
 }));
 
 const CreateCoursePage = require('../../src/features/courses/CreateCoursePage.jsx').default;
 const SubmitMaterialModal = require('../../src/features/materials/SubmitMaterialModal.jsx').default;
 const UsersPage = require('../../src/features/users/DX_LMS_M_Users.jsx').default;
 const CoursesPage = require('../../src/features/courses/DX_LMS_T_Courses.jsx').default;
-const CertificateSendModal = require('../../src/features/certificates/CertificateSendModal.jsx').default;
+const CertificateSendModal = require('../../src/features/certificates/components/CertificateSendModal.jsx').default;
 
 function renderWithUser(ui, path = '/') {
   return render(
@@ -168,27 +236,36 @@ describe('CreateCoursePage', () => {
 
   // covers CreateCoursePage validation gates and edge cases.
   it('covers CreateCoursePage validation gates and edge cases', async () => {
-    localStorage.setItem('dls_draft_create_course_new', JSON.stringify({
-      code: 'DX-NEW-101',
-      title: 'Course Lengkap LOTO',
-      category: 'Wajib',
-      targetDivision: 'Produksi',
-      trainerNpk: '300001',
-      description: 'Deskripsi',
-      enrollmentScope: 'specific',
-      targetStudentNpks: [],
-      sessions: [{
-        key: 's1',
-        sessionCategory: 'pretest',
-        title: 'Pretest Awal',
-        status: 'active',
-        hasQuiz: true,
-        materials: [],
-        quiz: { passingScore: 75, maxTabViolations: 3, questions: [{ text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 50 }] }
-      }],
-      publishMode: 'publish_now',
-      reviewerEmail: ''
-    }));
+    localStorage.setItem(
+      'dls_draft_create_course_new',
+      JSON.stringify({
+        code: 'DX-NEW-101',
+        title: 'Course Lengkap LOTO',
+        category: 'Wajib',
+        targetDivision: 'Produksi',
+        trainerNpk: '300001',
+        description: 'Deskripsi',
+        enrollmentScope: 'specific',
+        targetStudentNpks: [],
+        sessions: [
+          {
+            key: 's1',
+            sessionCategory: 'pretest',
+            title: 'Pretest Awal',
+            status: 'active',
+            hasQuiz: true,
+            materials: [],
+            quiz: {
+              passingScore: 75,
+              maxTabViolations: 3,
+              questions: [{ text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 50 }],
+            },
+          },
+        ],
+        publishMode: 'publish_now',
+        reviewerEmail: '',
+      })
+    );
 
     renderWithUser(<CreateCoursePage />, '/courses/new');
     const titleField = await waitFor(() => {
@@ -253,7 +330,13 @@ describe('CreateCoursePage', () => {
   it('covers SubmitMaterialModal course/session creation and validation', async () => {
     render(
       <MemoryRouter>
-        <SubmitMaterialModal initialCourseId="1" initialSessionId="1" onClose={jest.fn()} onSuccess={jest.fn()} user={adminUser} />
+        <SubmitMaterialModal
+          initialCourseId="1"
+          initialSessionId="1"
+          onClose={jest.fn()}
+          onSuccess={jest.fn()}
+          user={adminUser}
+        />
       </MemoryRouter>
     );
     await tick();
@@ -272,7 +355,9 @@ describe('CreateCoursePage', () => {
     await tick();
     fireEvent.click(saveBtn);
     await tick();
-    const urlInput = document.querySelector('input[type="url"], input[placeholder*="youtube"], input[placeholder*="https"]');
+    const urlInput = document.querySelector(
+      'input[type="url"], input[placeholder*="youtube"], input[placeholder*="https"]'
+    );
     if (urlInput) {
       fireEvent.change(urlInput, { target: { value: 'youtu.be/abc123' } });
       fireEvent.click(saveBtn);
@@ -345,8 +430,22 @@ describe('CreateCoursePage', () => {
       <CertificateSendModal
         isOpen
         onClose={jest.fn()}
-        eligibleStudents={[{ student_id: 1, fullname: 'Dina Rahmawati', employee_npk: '400001', completed_courses_count: 1, completed_courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }] }]}
-        certDraft={{ studentId: '1', courseId: '1', awardType: 'certificate', title: 'Sertifikat LOTO', validityDays: '365' }}
+        eligibleStudents={[
+          {
+            student_id: 1,
+            fullname: 'Dina Rahmawati',
+            employee_npk: '400001',
+            completed_courses_count: 1,
+            completed_courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO' }],
+          },
+        ]}
+        certDraft={{
+          studentId: '1',
+          courseId: '1',
+          awardType: 'certificate',
+          title: 'Sertifikat LOTO',
+          validityDays: '365',
+        }}
         setCertDraft={setCertDraftMock}
         file={imgCert}
         setFile={jest.fn()}

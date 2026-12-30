@@ -72,7 +72,7 @@ test('dls-i18n translates DOM subtrees, attributes, and edge cases', () => {
     }
   };
   jest.resetModules();
-  require('../../public/assets/js/dls-i18n.js');
+  require('../../public/assets/js/utils/dls-i18n.js');
 
   assert.equal(win.document.documentElement.getAttribute('lang'), 'en');
   assert.match(win.document.title, /Course Detail/);
@@ -102,7 +102,7 @@ test('DX_LMS_M_Quiz_Protection emits violation events for shortcuts', () => {
   win.document.addEventListener('dls:quiz-violation', (e) => violations.push(e.detail.type));
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Quiz_Protection.js');
+  require('../../public/assets/js/services/DX_LMS_M_Quiz_Protection.js');
 
   const p = win.document.getElementById('qText');
   p.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -183,7 +183,7 @@ test('DX_LMS_T_Learning_Video and DX_LMS_M_Forum_Client handle video', async () 
 
   jest.resetModules();
   require('../../public/assets/js/pages/DX_LMS_T_Learning_Video.js');
-  require('../../public/assets/js/DX_LMS_M_Forum_Client.js');
+  require('../../public/assets/js/forum/DX_LMS_M_Forum_Client.js');
 
   await new Promise((r) => setTimeout(r, 20));
   win.document.querySelector('[data-dls-video-center-play]').click();

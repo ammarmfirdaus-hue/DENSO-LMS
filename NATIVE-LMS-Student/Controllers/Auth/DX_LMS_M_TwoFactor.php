@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../includes/Database.php';
-require_once __DIR__ . '/../../includes/Security.php';
-require_once __DIR__ . '/../../includes/EmailOtp2FA.php';
+require_once __DIR__ . '/../../includes/config/Database.php';
+require_once __DIR__ . '/../../includes/security/Security.php';
+require_once __DIR__ . '/../../includes/services/EmailOtp2FA.php';
 require_once __DIR__ . '/two-factor/LoginChallengeTrait.php';
 require_once __DIR__ . '/two-factor/SettingsAndRegistrationTrait.php';
 

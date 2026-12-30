@@ -14,20 +14,20 @@ function createImageUpload({ errorMessage, fields = 4, parts = 6, fieldSize = 40
         return callback(error);
       }
       callback(null, true);
-    }
+    },
   });
 }
 
 const forumImageUpload = createImageUpload({
   errorMessage: 'Lampiran forum hanya menerima gambar JPG, PNG, GIF, atau WebP.',
   fields: 4,
-  parts: 6
+  parts: 6,
 });
 
 const courseCoverUpload = createImageUpload({
   errorMessage: 'Sampul course hanya menerima gambar JPG, PNG, GIF, atau WebP.',
   fields: 2,
-  parts: 4
+  parts: 4,
 });
 
 module.exports = { createImageUpload, forumImageUpload, courseCoverUpload };

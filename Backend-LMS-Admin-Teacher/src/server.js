@@ -38,15 +38,15 @@ const { pingRedis, isRedisEnabled, closeRedis } = require('./services/redis-stor
 const { renderPrometheusMetrics } = require('./services/metrics');
 const { buildOpenApiSpec } = require('./openapi/spec');
 const { authenticate, allowRoles } = require('./middleware/auth');
-const { startNotificationMailWorker } = require('./services/notification-mail');
-const { registerJobHandler, startAdminJobWorker } = require('./services/admin-jobs');
-const { registerUserJobHandler } = require('./services/user-job-handler');
-const { registerRecordDeleteJobHandler } = require('./services/record-delete-job-handler');
-const { registerEnrollmentJobHandler } = require('./services/enrollment-job-handler');
-const { registerNotificationJobHandler } = require('./services/notification-job-handler');
-const { registerBackupJobHandler } = require('./services/backup-job-handler');
-const { registerHlsJobHandler, safeHlsDir } = require('./services/hls-transcoder');
-const { startRecertificationWorker } = require('./services/recertification-job');
+const { startNotificationMailWorker } = require('./services/mail/notification-mail');
+const { registerJobHandler, startAdminJobWorker } = require('./services/jobs/admin-jobs');
+const { registerUserJobHandler } = require('./services/jobs/user-job-handler');
+const { registerRecordDeleteJobHandler } = require('./services/jobs/record-delete-job-handler');
+const { registerEnrollmentJobHandler } = require('./services/jobs/enrollment-job-handler');
+const { registerNotificationJobHandler } = require('./services/jobs/notification-job-handler');
+const { registerBackupJobHandler } = require('./services/jobs/backup-job-handler');
+const { registerHlsJobHandler, safeHlsDir } = require('./services/media/hls-transcoder');
+const { startRecertificationWorker } = require('./services/jobs/recertification-job');
 const { loadSystemSettings } = require('./services/system-settings');
 const { closeQuizStore } = require('./services/quiz-store');
 const { startSupportChatCleanup } = require('./services/support-chat-cleanup');
@@ -75,39 +75,47 @@ app.use((req, res, next) => {
 });
 app.use(requestLoggerMiddleware());
 
-app.use(helmet({
-  crossOriginEmbedderPolicy: false,
-  crossOriginResourcePolicy: { policy: 'cross-origin' },
-  referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
-}));
+app.use(
+  helmet({
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+);
 const extraOrigins = String(process.env.CORS_EXTRA_ORIGINS || '')
   .split(',')
-  .map(v => v.trim())
+  .map((v) => v.trim())
   .filter(Boolean);
-const trustedOrigins = new Set([env.FRONTEND_ORIGIN, env.STUDENT_APP_URL, ...extraOrigins].flatMap(value => {
-  try {
-    const u = new URL(value);
-    const origins = [u.origin];
-    if (u.hostname === '127.0.0.1') origins.push(`${u.protocol}//localhost:${u.port}`);
-    if (u.hostname === 'localhost') origins.push(`${u.protocol}//127.0.0.1:${u.port}`);
-    return origins;
-  } catch { return []; }
-}));
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || trustedOrigins.has(origin)) return callback(null, true);
-    return callback(null, false);
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Last-Event-ID', 'X-CSRF-Token'],
-  maxAge: 600,
-  optionsSuccessStatus: 204
-}));
+const trustedOrigins = new Set(
+  [env.FRONTEND_ORIGIN, env.STUDENT_APP_URL, ...extraOrigins].flatMap((value) => {
+    try {
+      const u = new URL(value);
+      const origins = [u.origin];
+      if (u.hostname === '127.0.0.1') origins.push(`${u.protocol}//localhost:${u.port}`);
+      if (u.hostname === 'localhost') origins.push(`${u.protocol}//127.0.0.1:${u.port}`);
+      return origins;
+    } catch {
+      return [];
+    }
+  })
+);
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || trustedOrigins.has(origin)) return callback(null, true);
+      return callback(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Last-Event-ID', 'X-CSRF-Token'],
+    maxAge: 600,
+    optionsSuccessStatus: 204,
+  })
+);
 function hasDisallowedControlChars(str) {
   for (const ch of String(str || '')) {
     const code = ch.codePointAt(0);
-    if (code <= 0x1F && code !== 0x09 && code !== 0x0A && code !== 0x0D) return true;
+    if (code <= 0x1f && code !== 0x09 && code !== 0x0a && code !== 0x0d) return true;
   }
   return false;
 }
@@ -130,7 +138,10 @@ app.use((req, res, next) => {
   res.send = function compressedSend(body) {
     if (res.headersSent || body === undefined || body === null) return originalSend(body);
     const ct = String(res.getHeader('Content-Type') || '');
-    if (/text\/event-stream|image\/|video\/|audio\/|application\/pdf|application\/octet-stream/i.test(ct) || res.getHeader('Content-Encoding')) {
+    if (
+      /text\/event-stream|image\/|video\/|audio\/|application\/pdf|application\/octet-stream/i.test(ct) ||
+      res.getHeader('Content-Encoding')
+    ) {
       return originalSend(body);
     }
     let buf = null;
@@ -158,7 +169,9 @@ app.use((req, res, next) => {
   return next();
 });
 app.use('/api/v1', apiLimiter, paginationMiddleware);
-app.use('/api/v1', (req, res, next) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? next() : writeLimiter(req, res, next));
+app.use('/api/v1', (req, res, next) =>
+  ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? next() : writeLimiter(req, res, next)
+);
 app.use(express.json({ limit: '8mb', strict: true }));
 app.use(express.urlencoded({ extended: false, limit: '64kb', parameterLimit: 100 }));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
@@ -183,19 +196,27 @@ app.get('/ready', async (_req, res) => {
     checks.redis = await pingRedis();
   }
   const allReady = checks.sqlserver.ok && checks.mysql.ok && checks.redis.ok;
-  return res.status(allReady ? 200 : 503).json({ status: allReady ? 'ready' : 'degraded', uptimeSeconds: Math.round(process.uptime()), checks });
+  return res
+    .status(allReady ? 200 : 503)
+    .json({ status: allReady ? 'ready' : 'degraded', uptimeSeconds: Math.round(process.uptime()), checks });
 });
 
 async function collectJobQueueStats() {
   const stats = {};
   if (!pool?.connected) return stats;
   try {
-    const q = await pool.request().query(`SELECT status, COUNT(*) AS cnt FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE status IN ('queued','running') GROUP BY status`);
+    const q = await pool
+      .request()
+      .query(
+        `SELECT status, COUNT(*) AS cnt FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE status IN ('queued','running') GROUP BY status`
+      );
     for (const row of q.recordset || []) {
       if (row.status === 'queued') stats.queuedJobs = Number(row.cnt);
       if (row.status === 'running') stats.runningJobs = Number(row.cnt);
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return stats;
 }
 
@@ -207,7 +228,7 @@ app.get('/metrics', async (req, res) => {
   const extra = {
     sqlserverUp: pool?.connected ? 1 : 0,
     redisUp: isRedisEnabled() ? Number((await pingRedis()).ok) : 1,
-    ...jobStats
+    ...jobStats,
   };
   res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
   return res.send(renderPrometheusMetrics(extra));
@@ -268,7 +289,7 @@ async function start() {
       action: 'CONNECT',
       resource: 'DATABASE',
       message: `Database connection failed: ${env.NODE_ENV !== 'production' ? error.message : 'Check server configuration.'}`,
-      error: env.NODE_ENV !== 'production' ? error : undefined
+      error: env.NODE_ENV !== 'production' ? error : undefined,
     });
     process.exit(1);
     return;
@@ -294,7 +315,7 @@ async function start() {
       level: 'WARNING',
       action: 'SYNC',
       resource: 'STUDENT_DB',
-      message: `Student database sync unavailable (${env.NODE_ENV !== 'production' ? error.message : 'disabled'})`
+      message: `Student database sync unavailable (${env.NODE_ENV !== 'production' ? error.message : 'disabled'})`,
     });
   }
 
@@ -304,7 +325,7 @@ async function start() {
       level: 'INFO',
       action: 'START',
       resource: 'SERVER',
-      message: `DLS API listening at http://${listenHost}:${env.PORT}`
+      message: `DLS API listening at http://${listenHost}:${env.PORT}`,
     });
   });
   // Align Node HTTP keep-alive timeouts with Nginx (65s) to avoid 502 resets under concurrent load.
@@ -354,7 +375,12 @@ if (require.main === module) {
     process.on('SIGTERM', shutdownWorkers);
     cluster.on('exit', (worker, code) => {
       if (code !== 0 && !worker.exitedAfterDisconnect) {
-        logAppEvent({ level: 'WARNING', action: 'START', resource: 'CLUSTER', message: `API worker ${worker.id} exited unexpectedly (code ${code}); respawning` });
+        logAppEvent({
+          level: 'WARNING',
+          action: 'START',
+          resource: 'CLUSTER',
+          message: `API worker ${worker.id} exited unexpectedly (code ${code}); respawning`,
+        });
         cluster.fork();
       }
     });

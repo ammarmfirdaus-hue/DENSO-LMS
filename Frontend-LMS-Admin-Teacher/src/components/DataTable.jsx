@@ -28,9 +28,7 @@ function renderDataTableBody(loading, empty, columns, emptyMessage, emptyAction,
         <td colSpan={columns.length || 1} className="dls-empty-cell px-4 py-10 text-center sm:px-6 sm:py-12">
           <div className="dls-empty-state flex w-full flex-col items-center justify-center text-center">
             <FolderOpen className="size-10 stroke-[1.5] text-muted/60" aria-hidden="true" />
-            <p className="mt-3 text-sm font-medium text-muted">
-              {emptyMessage}
-            </p>
+            <p className="mt-3 text-sm font-medium text-muted">{emptyMessage}</p>
             {emptyAction && <div className="mt-4">{emptyAction}</div>}
           </div>
         </td>
@@ -49,14 +47,13 @@ export default function DataTable({
   emptyMessage = 'Belum ada data untuk ditampilkan.',
   emptyAction,
   ariaLabel = 'Tabel data',
-  className = ''
+  className = '',
 }) {
   return (
-    <div className={`dls-table-wrap overflow-hidden rounded-xl border border-outline bg-surface-elevated shadow-xs dark:border-[#2e2e2e] ${className}`}>
-      <section
-        className="relative max-w-full overflow-x-auto overscroll-x-contain"
-        aria-label={ariaLabel}
-      >
+    <div
+      className={`dls-table-wrap overflow-hidden rounded-xl border border-outline bg-surface-elevated shadow-xs dark:border-[#2e2e2e] ${className}`}
+    >
+      <section className="relative max-w-full overflow-x-auto overscroll-x-contain" aria-label={ariaLabel}>
         <table className="w-full min-w-[700px] lg:min-w-0 border-collapse text-left text-sm">
           {columns.length > 0 && (
             <thead>
@@ -64,11 +61,7 @@ export default function DataTable({
                 {columns.map((col, index) => {
                   const alignClass = ALIGN_CLASSES[col.align] || 'text-center';
                   return (
-                    <th
-                      key={col.key || index}
-                      scope="col"
-                      className={`${alignClass} ${col.className || ''}`}
-                    >
+                    <th key={col.key || index} scope="col" className={`${alignClass} ${col.className || ''}`}>
                       {col.label}
                     </th>
                   );
@@ -77,9 +70,7 @@ export default function DataTable({
             </thead>
           )}
 
-          <tbody>
-            {renderDataTableBody(loading, empty, columns, emptyMessage, emptyAction, children)}
-          </tbody>
+          <tbody>{renderDataTableBody(loading, empty, columns, emptyMessage, emptyAction, children)}</tbody>
         </table>
       </section>
     </div>

@@ -40,7 +40,8 @@ function renderVideoPreviewPlayer({
         <AlertCircle className="size-7 text-amber-400" />
         <p className="text-xs font-semibold text-white">Pratinjau video tidak dapat diputar di browser ini</p>
         <p className="max-w-md text-[11px] text-slate-400">
-          Codec atau format video mungkin tidak didukung langsung oleh pemutar HTML5 (disarankan MP4 H.264 / WebM). File tetap dapat diunggah jika diinginkan.
+          Codec atau format video mungkin tidak didukung langsung oleh pemutar HTML5 (disarankan MP4 H.264 / WebM). File
+          tetap dapat diunggah jika diinginkan.
         </p>
       </div>
     );
@@ -58,7 +59,7 @@ function renderVideoPreviewPlayer({
           sourceKey,
           duration: v.duration,
           width: v.videoWidth,
-          height: v.videoHeight
+          height: v.videoHeight,
         });
       }}
       onError={() => onPlaybackError(sourceKey)}
@@ -89,7 +90,7 @@ export default function VideoPreviewBox({
   url = '',
   existingFileUrl = '',
   existingFileName = '',
-  onClearFile = null
+  onClearFile = null,
 }) {
   const videoRef = useRef(null);
   const [metaState, setMetaState] = useState(null);
@@ -98,9 +99,7 @@ export default function VideoPreviewBox({
   const embed = !file && url ? resolveVideoEmbed(url) : null;
   const directUrl = !file && !embed && url ? resolveDirectVideoUrl(url) : null;
   const externalSrc = directUrl || (!file && !url ? existingFileUrl : '');
-  const sourceKey = file
-    ? `file:${file.name || ''}:${file.size || 0}:${file.lastModified || 0}`
-    : externalSrc;
+  const sourceKey = file ? `file:${file.name || ''}:${file.size || 0}:${file.lastModified || 0}` : externalSrc;
   const playbackError = Boolean(sourceKey) && errorSourceKey === sourceKey;
 
   // Bind blob object URL or adaptive HLS stream directly to the <video> element and clean up on unmount.
@@ -118,12 +117,14 @@ export default function VideoPreviewBox({
     if (/\.m3u8(\?|$)/i.test(externalSrc || '') && !el.canPlayType('application/vnd.apple.mpegurl')) {
       let cancelled = false;
       let hls = null;
-      void import('hls.js').then(({ default: Hls }) => {
-        if (cancelled || !Hls?.isSupported?.()) return;
-        hls = new Hls({ enableWorker: false });
-        hls.loadSource(externalSrc);
-        hls.attachMedia(el);
-      }).catch(() => {});
+      void import('hls.js')
+        .then(({ default: Hls }) => {
+          if (cancelled || !Hls?.isSupported?.()) return;
+          hls = new Hls({ enableWorker: false });
+          hls.loadSource(externalSrc);
+          hls.attachMedia(el);
+        })
+        .catch(() => {});
       return () => {
         cancelled = true;
         hls?.destroy();
@@ -152,9 +153,7 @@ export default function VideoPreviewBox({
           </span>
           <span className="truncate font-semibold text-white">{displayName}</span>
           {subParts.length > 0 && (
-            <span className="shrink-0 font-mono text-[11px] text-slate-400">
-              ({subParts.join(' · ')})
-            </span>
+            <span className="shrink-0 font-mono text-[11px] text-slate-400">({subParts.join(' · ')})</span>
           )}
         </div>
         {file && onClearFile && (
@@ -195,4 +194,3 @@ VideoPreviewBox.propTypes = {
   existingFileName: PropTypes.string,
   onClearFile: PropTypes.func,
 };
-

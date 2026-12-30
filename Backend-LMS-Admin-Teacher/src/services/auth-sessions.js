@@ -33,7 +33,10 @@ function generateOpaqueRefreshToken() {
 }
 
 function hashRefreshToken(rawToken) {
-  return crypto.createHash('sha256').update(String(rawToken || '')).digest('hex');
+  return crypto
+    .createHash('sha256')
+    .update(String(rawToken || ''))
+    .digest('hex');
 }
 
 function markSessionRevokedLocal(sessionId, ttlMs = DEFAULT_SESSION_TTL_MS) {
@@ -66,7 +69,8 @@ function extractUserAgent(req) {
 async function ensureStaffTokenVersion(npk) {
   if (!isDatabaseConnected()) return 1;
   try {
-    const res = await pool.request()
+    const res = await pool
+      .request()
       .input('npk', sql.VarChar(50), npk)
       .query('SELECT TOP 1 token_version FROM dbo.employee_accounts WHERE employee_npk=@npk');
     return Math.max(1, Number(res.recordset[0]?.token_version || 1));
@@ -80,9 +84,7 @@ async function bumpStaffTokenVersion(npk) {
   let nextVer = (minTokenVersions.get(npk) || 1) + 1;
   if (isDatabaseConnected()) {
     try {
-      const res = await pool.request()
-        .input('npk', sql.VarChar(50), npk)
-        .query(`
+      const res = await pool.request().input('npk', sql.VarChar(50), npk).query(`
           UPDATE dbo.employee_accounts
           SET token_version = ISNULL(token_version, 1) + 1, updated_at = SYSUTCDATETIME()
           OUTPUT INSERTED.token_version
@@ -99,18 +101,27 @@ async function bumpStaffTokenVersion(npk) {
   return nextVer;
 }
 
-async function createRefreshSession({ npk, role, rememberMe = false, userAgent = null, ipAddress = null, familyId = null, tokenVersion = null }) {
+async function createRefreshSession({
+  npk,
+  role,
+  rememberMe = false,
+  userAgent = null,
+  ipAddress = null,
+  familyId = null,
+  tokenVersion = null,
+}) {
   const sessionId = crypto.randomUUID();
   const famId = familyId || crypto.randomUUID();
   const refreshToken = generateOpaqueRefreshToken();
   const tokenHash = hashRefreshToken(refreshToken);
   const ttlMs = rememberMe ? REMEMBER_SESSION_TTL_MS : DEFAULT_SESSION_TTL_MS;
   const expiresAt = new Date(Date.now() + ttlMs);
-  const resolvedVer = tokenVersion || await ensureStaffTokenVersion(npk);
+  const resolvedVer = tokenVersion || (await ensureStaffTokenVersion(npk));
 
   if (isDatabaseConnected()) {
     try {
-      await pool.request()
+      await pool
+        .request()
         .input('sid', sql.VarChar(36), sessionId)
         .input('fam', sql.VarChar(36), famId)
         .input('npk', sql.VarChar(50), String(npk))
@@ -119,28 +130,41 @@ async function createRefreshSession({ npk, role, rememberMe = false, userAgent =
         .input('rem', sql.Bit, Boolean(rememberMe))
         .input('ua', sql.NVarChar(300), userAgent ? String(userAgent).slice(0, 300) : null)
         .input('ip', sql.VarChar(64), ipAddress ? String(ipAddress).slice(0, 64) : null)
-        .input('exp', sql.DateTime2, expiresAt)
-        .query(`
+        .input('exp', sql.DateTime2, expiresAt).query(`
           INSERT INTO dbo.auth_refresh_sessions
             (session_id, family_id, employee_npk, user_role, token_hash, remember_me, user_agent, ip_address, expires_at)
           VALUES
             (@sid, @fam, @npk, @role, @hash, @rem, @ua, @ip, @exp)
         `);
     } catch (err) {
-      logAppEvent({ level: 'WARNING', action: 'AUTH', resource: 'SESSION', message: 'Persist refresh session skipped', user: npk, error: err });
+      logAppEvent({
+        level: 'WARNING',
+        action: 'AUTH',
+        resource: 'SESSION',
+        message: 'Persist refresh session skipped',
+        user: npk,
+        error: err,
+      });
     }
   }
 
-  return { sessionId, familyId: famId, refreshToken, tokenVersion: resolvedVer, rememberMe: Boolean(rememberMe), expiresAt };
+  return {
+    sessionId,
+    familyId: famId,
+    refreshToken,
+    tokenVersion: resolvedVer,
+    rememberMe: Boolean(rememberMe),
+    expiresAt,
+  };
 }
 
 async function revokeSessionFamily(familyId, npk, reason = 'refresh_token_reuse') {
   if (isDatabaseConnected() && familyId) {
     try {
-      const revokedRows = await pool.request()
+      const revokedRows = await pool
+        .request()
         .input('fam', sql.VarChar(36), familyId)
-        .input('reason', sql.VarChar(120), reason)
-        .query(`
+        .input('reason', sql.VarChar(120), reason).query(`
           UPDATE dbo.auth_refresh_sessions
           SET revoked_at = SYSUTCDATETIME(), revoked_reason = @reason
           OUTPUT INSERTED.session_id
@@ -149,10 +173,18 @@ async function revokeSessionFamily(familyId, npk, reason = 'refresh_token_reuse'
       for (const r of revokedRows.recordset || []) {
         markSessionRevokedLocal(r.session_id);
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
   await bumpStaffTokenVersion(npk);
-  logAppEvent({ level: 'WARNING', action: 'SECURITY', resource: 'AUTH', message: `Refresh session family revoked (${reason})`, user: npk });
+  logAppEvent({
+    level: 'WARNING',
+    action: 'SECURITY',
+    resource: 'AUTH',
+    message: `Refresh session family revoked (${reason})`,
+    user: npk,
+  });
 }
 
 async function rotateRefreshSession(rawRefreshToken, { userAgent = null, ipAddress = null } = {}) {
@@ -160,9 +192,7 @@ async function rotateRefreshSession(rawRefreshToken, { userAgent = null, ipAddre
   if (!isDatabaseConnected()) return { ok: false, reason: 'SESSION_STORE_UNAVAILABLE' };
 
   const incomingHash = hashRefreshToken(rawRefreshToken);
-  const found = await pool.request()
-    .input('hash', sql.Char(64), incomingHash)
-    .query(`
+  const found = await pool.request().input('hash', sql.Char(64), incomingHash).query(`
       SELECT TOP 1 session_id, family_id, employee_npk, user_role, token_hash, previous_token_hash,
              remember_me, revoked_at, expires_at
       FROM dbo.auth_refresh_sessions
@@ -184,9 +214,7 @@ async function rotateRefreshSession(rawRefreshToken, { userAgent = null, ipAddre
     return { ok: false, expired: true, reason: 'REFRESH_TOKEN_EXPIRED' };
   }
 
-  const accRes = await pool.request()
-    .input('npk', sql.VarChar(50), row.employee_npk)
-    .query(`
+  const accRes = await pool.request().input('npk', sql.VarChar(50), row.employee_npk).query(`
       SELECT TOP 1 employee_npk, fullname, email, role, status, ISNULL(token_version, 1) AS token_version
       FROM dbo.employee_accounts
       WHERE employee_npk = @npk
@@ -202,14 +230,14 @@ async function rotateRefreshSession(rawRefreshToken, { userAgent = null, ipAddre
   const ttlMs = row.remember_me ? REMEMBER_SESSION_TTL_MS : DEFAULT_SESSION_TTL_MS;
   const nextExp = new Date(Date.now() + ttlMs);
 
-  const rotated = await pool.request()
+  const rotated = await pool
+    .request()
     .input('sid', sql.VarChar(36), row.session_id)
     .input('curHash', sql.Char(64), row.token_hash)
     .input('nextHash', sql.Char(64), nextHash)
     .input('ua', sql.NVarChar(300), userAgent ? String(userAgent).slice(0, 300) : null)
     .input('ip', sql.VarChar(64), ipAddress ? String(ipAddress).slice(0, 64) : null)
-    .input('exp', sql.DateTime2, nextExp)
-    .query(`
+    .input('exp', sql.DateTime2, nextExp).query(`
       UPDATE dbo.auth_refresh_sessions
       SET previous_token_hash = token_hash,
           token_hash = @nextHash,
@@ -236,8 +264,8 @@ async function rotateRefreshSession(rawRefreshToken, { userAgent = null, ipAddre
       npk: account.employee_npk,
       name: account.fullname,
       email: account.email,
-      role: account.role
-    }
+      role: account.role,
+    },
   };
 }
 
@@ -246,25 +274,25 @@ async function revokeSessionById(sessionId, reason = 'logout') {
   markSessionRevokedLocal(sessionId);
   if (!isDatabaseConnected()) return;
   try {
-    await pool.request()
-      .input('sid', sql.VarChar(36), String(sessionId))
-      .input('reason', sql.VarChar(120), reason)
+    await pool.request().input('sid', sql.VarChar(36), String(sessionId)).input('reason', sql.VarChar(120), reason)
       .query(`
         UPDATE dbo.auth_refresh_sessions
         SET revoked_at = SYSUTCDATETIME(), revoked_reason = @reason
         WHERE session_id = @sid AND revoked_at IS NULL
       `);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 async function revokeSessionByRefreshToken(rawRefreshToken, reason = 'logout') {
   if (!rawRefreshToken) return;
   if (!isDatabaseConnected()) return;
   try {
-    const res = await pool.request()
+    const res = await pool
+      .request()
       .input('hash', sql.Char(64), hashRefreshToken(rawRefreshToken))
-      .input('reason', sql.VarChar(120), reason)
-      .query(`
+      .input('reason', sql.VarChar(120), reason).query(`
         UPDATE dbo.auth_refresh_sessions
         SET revoked_at = SYSUTCDATETIME(), revoked_reason = @reason
         OUTPUT INSERTED.session_id
@@ -273,17 +301,19 @@ async function revokeSessionByRefreshToken(rawRefreshToken, reason = 'logout') {
     for (const r of res.recordset || []) {
       markSessionRevokedLocal(r.session_id);
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 async function revokeAllStaffSessions(npk, reason = 'logout_all') {
   if (!npk) return 1;
   if (isDatabaseConnected()) {
     try {
-      const res = await pool.request()
+      const res = await pool
+        .request()
         .input('npk', sql.VarChar(50), String(npk))
-        .input('reason', sql.VarChar(120), reason)
-        .query(`
+        .input('reason', sql.VarChar(120), reason).query(`
           UPDATE dbo.auth_refresh_sessions
           SET revoked_at = SYSUTCDATETIME(), revoked_reason = @reason
           OUTPUT INSERTED.session_id
@@ -292,10 +322,18 @@ async function revokeAllStaffSessions(npk, reason = 'logout_all') {
       for (const r of res.recordset || []) {
         markSessionRevokedLocal(r.session_id);
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
   const nextVersion = await bumpStaffTokenVersion(npk);
-  logAppEvent({ level: 'INFO', action: 'LOGOUT', resource: 'AUTH', message: `All sessions revoked (${reason})`, user: npk });
+  logAppEvent({
+    level: 'INFO',
+    action: 'LOGOUT',
+    resource: 'AUTH',
+    message: `All sessions revoked (${reason})`,
+    user: npk,
+  });
   return nextVersion;
 }
 
@@ -380,5 +418,5 @@ module.exports = {
   bumpMinVersionLocal,
   setSharedSessionStore,
   DEFAULT_SESSION_TTL_MS,
-  REMEMBER_SESSION_TTL_MS
+  REMEMBER_SESSION_TTL_MS,
 };

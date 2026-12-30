@@ -8,7 +8,7 @@ const {
   ANSWER_FILE_REGEX,
   ANSWER_MIME_MAP,
   parseJsonMap,
-  resolveAuthorizedGradeContext
+  resolveAuthorizedGradeContext,
 } = require('./helpers');
 
 function decodePgAnswer(q, rawAns, opts) {
@@ -19,7 +19,7 @@ function decodePgAnswer(q, rawAns, opts) {
   const selectedText = selIdx !== null && Array.isArray(opts) ? (opts[selIdx] ?? null) : null;
   return {
     studentAnswer: { type: 'pg', selectedIndex: selIdx, selectedText },
-    isCorrect: selIdx !== null && selIdx === Number(q.correct_option)
+    isCorrect: selIdx !== null && selIdx === Number(q.correct_option),
   };
 }
 
@@ -40,9 +40,9 @@ function decodeStudentAnswerByType(q, rawAns, opts) {
         originalName: fileObj.original_name || fp || null,
         mimeType: fileObj.mime_type || null,
         size: Number(fileObj.size || 0),
-        fileUrl: fp && ANSWER_FILE_REGEX.test(fp) ? `/grades/answer-file/${encodeURIComponent(fp)}` : null
+        fileUrl: fp && ANSWER_FILE_REGEX.test(fp) ? `/grades/answer-file/${encodeURIComponent(fp)}` : null,
       },
-      isCorrect: null
+      isCorrect: null,
     };
   }
   return { studentAnswer: null, isCorrect: null };
@@ -63,9 +63,10 @@ function decodeQuestionAnswer({ q, rawAns, parsedQuestionScores }) {
   let isCorrect = decoded.isCorrect;
 
   const qKey = String(q.question_id);
-  const hasExplicitSaved = Object.hasOwn(parsedQuestionScores || {}, qKey)
-    && parsedQuestionScores[qKey] !== null
-    && parsedQuestionScores[qKey] !== '';
+  const hasExplicitSaved =
+    Object.hasOwn(parsedQuestionScores || {}, qKey) &&
+    parsedQuestionScores[qKey] !== null &&
+    parsedQuestionScores[qKey] !== '';
   const savedQScore = hasExplicitSaved ? Number(parsedQuestionScores[qKey]) : null;
   const awardedScore = resolveAwardedScore(qType, hasExplicitSaved, savedQScore, isCorrect, maxPts);
   if (qType !== 'pg' && hasExplicitSaved) isCorrect = savedQScore > 0;
@@ -81,7 +82,7 @@ function decodeQuestionAnswer({ q, rawAns, parsedQuestionScores }) {
     points: maxPts,
     awarded_score: awardedScore,
     student_answer: decoded.studentAnswer,
-    is_correct: isCorrect
+    is_correct: isCorrect,
   };
 }
 
@@ -96,10 +97,13 @@ async function authorizeTeacherAnswerFile(filename, teacherNpk) {
   );
   const courseCode = qRows[0]?.course_code;
   if (!courseCode) return 404;
-  const owns = await db.pool.request()
+  const owns = await db.pool
+    .request()
     .input('code', db.sql.VarChar(30), String(courseCode))
     .input('teacher', db.sql.VarChar(50), String(teacherNpk || ''))
-    .query('SELECT TOP 1 1 AS ok FROM dbo.courses WHERE course_code=@code AND (created_by=@teacher OR assigned_trainer_npk=@teacher)');
+    .query(
+      'SELECT TOP 1 1 AS ok FROM dbo.courses WHERE course_code=@code AND (created_by=@teacher OR assigned_trainer_npk=@teacher)'
+    );
   return owns.recordset[0] ? 200 : 403;
 }
 
@@ -119,8 +123,8 @@ function computeAttemptQuestionStats(qList, parsedAnswers, parsedScores) {
       continue;
     }
     manualCount += 1;
-    const hasSaved = parsedScores && Object.hasOwn(parsedScores, qKey)
-      && parsedScores[qKey] !== null && parsedScores[qKey] !== '';
+    const hasSaved =
+      parsedScores && Object.hasOwn(parsedScores, qKey) && parsedScores[qKey] !== null && parsedScores[qKey] !== '';
     if (!hasSaved) ungradedManualCount += 1;
     else if (Number(parsedScores[qKey]) > 0) accurateCorrectCount += 1;
   }
@@ -136,12 +140,11 @@ function resolveExamLabel(att) {
 function formatAttemptSummaryRow(att, qList, accessibleMap) {
   const parsedAnswers = parseJsonMap(att.answers);
   const parsedScores = parseJsonMap(att.question_scores);
-  const {
-    totalMaxPoints,
-    manualCount,
-    ungradedManualCount,
-    accurateCorrectCount
-  } = computeAttemptQuestionStats(qList, parsedAnswers, parsedScores);
+  const { totalMaxPoints, manualCount, ungradedManualCount, accurateCorrectCount } = computeAttemptQuestionStats(
+    qList,
+    parsedAnswers,
+    parsedScores
+  );
 
   const effViolCount = Math.max(Number(att.violation_count || 0), Number(att.session_violation_count || 0));
   const maxViol = Number(att.max_tab_violations ?? 3);
@@ -175,7 +178,7 @@ function formatAttemptSummaryRow(att, qList, accessibleMap) {
     is_auto_submit: Boolean(Number(att.is_auto_submit || 0)) || effViolCount > maxViol,
     violation_count: effViolCount,
     max_tab_violations: maxViol,
-    submitted_at: att.submitted_at
+    submitted_at: att.submitted_at,
   };
 }
 
@@ -189,7 +192,10 @@ function registerGradeQuizAnswerRoutes(router) {
       if (status !== 200) return res.sendStatus(status);
     }
 
-    const proxySig = crypto.createHmac('sha256', String(env.JWT_SECRET || '')).update(`answer-file:${filename}`).digest('hex');
+    const proxySig = crypto
+      .createHmac('sha256', String(env.JWT_SECRET || ''))
+      .update(`answer-file:${filename}`)
+      .digest('hex');
     let normalizedBase = String(env.STUDENT_APP_URL || '');
     while (normalizedBase.endsWith('/')) normalizedBase = normalizedBase.slice(0, -1);
     const candidates = [
@@ -197,14 +203,14 @@ function registerGradeQuizAnswerRoutes(router) {
       `http://student:8082/uploads/quiz-answers/${encodeURIComponent(filename)}`,
       normalizedBase ? `${normalizedBase}/uploads/quiz-answers/${encodeURIComponent(filename)}` : '',
       `http://denso-lms-student:80/uploads/quiz-answers/${encodeURIComponent(filename)}`,
-      `http://student:80/uploads/quiz-answers/${encodeURIComponent(filename)}`
+      `http://student:80/uploads/quiz-answers/${encodeURIComponent(filename)}`,
     ].filter(Boolean);
 
     for (const url of candidates) {
       try {
         const upstream = await fetch(url, {
           headers: { 'X-Internal-Proxy-Key': proxySig },
-          signal: AbortSignal.timeout(8000)
+          signal: AbortSignal.timeout(8000),
         });
         if (!upstream.ok) continue;
         const buf = Buffer.from(await upstream.arrayBuffer());
@@ -213,14 +219,16 @@ function registerGradeQuizAnswerRoutes(router) {
           'Content-Type': ANSWER_MIME_MAP[ext] || upstream.headers.get('content-type') || 'application/octet-stream',
           'Cross-Origin-Resource-Policy': 'cross-origin',
           'Cache-Control': 'private, max-age=31536000, immutable',
-          'X-Content-Type-Options': 'nosniff'
+          'X-Content-Type-Options': 'nosniff',
         });
         return res.send(buf);
       } catch {
         // try next upstream candidate
       }
     }
-    return res.status(404).json({ error: { code: 'FILE_NOT_FOUND', message: 'File jawaban student tidak ditemukan.' } });
+    return res
+      .status(404)
+      .json({ error: { code: 'FILE_NOT_FOUND', message: 'File jawaban student tidak ditemukan.' } });
   });
 
   router.get('/:npk/:courseCode/quiz-answers', requirePermission('grades.view'), async (req, res, next) => {
@@ -242,7 +250,8 @@ function registerGradeQuizAnswerRoutes(router) {
 
       const activeStudent = stuRows[0] || null;
       const mysqlCourse = courseRows[0];
-      const [attemptRows] = await studentPool.execute(`
+      const [attemptRows] = await studentPool.execute(
+        `
         SELECT a.attempt_id, a.quiz_id, a.score, COALESCE(a.score_released, 0) AS score_released,
           a.released_at, a.released_by, a.correct_count, a.total_questions,
           a.student_npk, a.student_name, a.student_department, a.student_position,
@@ -262,24 +271,32 @@ function registerGradeQuizAnswerRoutes(router) {
         LEFT JOIN course_sessions cs ON cs.course_id = q.course_id AND (cs.source_session_id = q.session_id OR cs.session_id = q.session_id)
         WHERE COALESCE(s.npk, a.student_npk) = ? AND q.course_id = ?
         ORDER BY a.submitted_at DESC, a.attempt_id DESC
-      `, [validatedIdentity.npk, mysqlCourse.course_id]);
-      const student = activeStudent || (attemptRows.length ? {
-        student_id: null,
-        npk: validatedIdentity.npk,
-        fullname: attemptRows[0].student_name || validatedIdentity.npk,
-        department: attemptRows[0].student_department || '',
-        position_name: attemptRows[0].student_position || ''
-      } : null);
+      `,
+        [validatedIdentity.npk, mysqlCourse.course_id]
+      );
+      const student =
+        activeStudent ||
+        (attemptRows.length
+          ? {
+              student_id: null,
+              npk: validatedIdentity.npk,
+              fullname: attemptRows[0].student_name || validatedIdentity.npk,
+              department: attemptRows[0].student_department || '',
+              position_name: attemptRows[0].student_position || '',
+            }
+          : null);
 
       const attemptQuizIds = [...new Set(attemptRows.map((a) => a.quiz_id).filter(Boolean))];
       const questionsByQuiz = new Map();
-      await Promise.all(attemptQuizIds.map(async (quizId) => {
-        const [qRows] = await studentPool.execute(
-          'SELECT question_id, question_type, question_text, image_path, options, correct_option, answer_key, points, sort_order FROM course_quiz_questions WHERE quiz_id=? ORDER BY sort_order ASC, question_id ASC',
-          [quizId]
-        );
-        questionsByQuiz.set(quizId, qRows);
-      }));
+      await Promise.all(
+        attemptQuizIds.map(async (quizId) => {
+          const [qRows] = await studentPool.execute(
+            'SELECT question_id, question_type, question_text, image_path, options, correct_option, answer_key, points, sort_order FROM course_quiz_questions WHERE quiz_id=? ORDER BY sort_order ASC, question_id ASC',
+            [quizId]
+          );
+          questionsByQuiz.set(quizId, qRows);
+        })
+      );
 
       const attempts = [];
       for (const att of attemptRows) {
@@ -296,7 +313,8 @@ function registerGradeQuizAnswerRoutes(router) {
         const parsedLogsRaw = parseJsonMap(att.session_violation_logs);
         const parsedViolationLogs = Array.isArray(parsedLogsRaw) ? parsedLogsRaw : [];
         const effViolCount = Math.max(Number(att.violation_count || 0), Number(att.session_violation_count || 0));
-        const isAutoSub = Boolean(Number(att.is_auto_submit || 0)) || effViolCount > Number(att.max_tab_violations ?? 3);
+        const isAutoSub =
+          Boolean(Number(att.is_auto_submit || 0)) || effViolCount > Number(att.max_tab_violations ?? 3);
 
         attempts.push({
           attempt_id: att.attempt_id,
@@ -321,12 +339,14 @@ function registerGradeQuizAnswerRoutes(router) {
           violation_logs: parsedViolationLogs,
           submitted_at: att.submitted_at,
           has_manual_questions: questions.some((q) => q.question_type !== 'pg'),
-          questions
+          questions,
         });
       }
 
       res.json({ student, course: mysqlCourse, attempts });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/:npk/all-quiz-attempts', requirePermission('grades.view'), async (req, res, next) => {
@@ -335,7 +355,8 @@ function registerGradeQuizAnswerRoutes(router) {
       return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'NPK student tidak valid.' } });
     }
     try {
-      const accessRes = await db.pool.request()
+      const accessRes = await db.pool
+        .request()
         .input('isAdmin', db.sql.Bit, req.user.role !== 'teacher')
         .input('teacher', db.sql.VarChar(50), req.user.sub)
         .query(`SELECT c.course_id, c.course_code, c.title, c.category
@@ -346,7 +367,9 @@ function registerGradeQuizAnswerRoutes(router) {
 
       const studentPool = studentAuth.getStudentManagementPool();
       if (!studentPool) {
-        return res.status(503).json({ error: { code: 'STUDENT_DB_UNAVAILABLE', message: 'Database student belum tersedia.' } });
+        return res
+          .status(503)
+          .json({ error: { code: 'STUDENT_DB_UNAVAILABLE', message: 'Database student belum tersedia.' } });
       }
       const [stuRows] = await studentPool.execute(
         'SELECT student_id, npk, fullname, department, position_name FROM student_accounts WHERE npk=? LIMIT 1',
@@ -354,13 +377,15 @@ function registerGradeQuizAnswerRoutes(router) {
       );
       let student = stuRows[0] || null;
       if (!accessibleCourses.length) {
-        if (!student) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Akun student tidak ditemukan.' } });
+        if (!student)
+          return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Akun student tidak ditemukan.' } });
         return res.json({ student, attempts: [] });
       }
 
       const courseCodes = accessibleCourses.map((c) => c.course_code);
       const coursePh = courseCodes.map(() => '?').join(',');
-      const [attRows] = await studentPool.execute(`
+      const [attRows] = await studentPool.execute(
+        `
         SELECT a.attempt_id, a.quiz_id, a.score, a.correct_count, a.total_questions, a.answers, a.question_scores,
           a.student_npk, a.student_name, a.student_department, a.student_position,
           a.grader_feedback, COALESCE(a.score_released, 0) AS score_released, a.released_at, a.released_by,
@@ -379,25 +404,31 @@ function registerGradeQuizAnswerRoutes(router) {
         LEFT JOIN course_sessions cs ON cs.course_id = q.course_id AND (cs.source_session_id = q.session_id OR cs.session_id = q.session_id)
         WHERE COALESCE(s.npk, a.student_npk) = ? AND c.course_code IN (${coursePh}) AND q.status <> 'inactive'
         ORDER BY a.submitted_at DESC, a.attempt_id DESC
-      `, [idParsed.data.npk, ...courseCodes]);
+      `,
+        [idParsed.data.npk, ...courseCodes]
+      );
       if (!student) {
-        if (!attRows.length) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Akun student tidak ditemukan.' } });
+        if (!attRows.length)
+          return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Akun student tidak ditemukan.' } });
         student = {
           student_id: null,
           npk: idParsed.data.npk,
           fullname: attRows[0].student_name || idParsed.data.npk,
           department: attRows[0].student_department || '',
-          position_name: attRows[0].student_position || ''
+          position_name: attRows[0].student_position || '',
         };
       }
       if (!attRows.length) return res.json({ student, attempts: [] });
 
       const quizIds = Array.from(new Set(attRows.map((a) => a.quiz_id)));
       const qPh = quizIds.map(() => '?').join(',');
-      const [qRows] = await studentPool.execute(`
+      const [qRows] = await studentPool.execute(
+        `
         SELECT quiz_id, question_id, question_type, points, correct_option
         FROM course_quiz_questions WHERE quiz_id IN (${qPh}) ORDER BY sort_order ASC, question_id ASC
-      `, quizIds);
+      `,
+        quizIds
+      );
 
       const questionsByQuiz = new Map();
       for (const q of qRows) {
@@ -405,12 +436,15 @@ function registerGradeQuizAnswerRoutes(router) {
         questionsByQuiz.get(q.quiz_id).push(q);
       }
 
-      const attempts = attRows.map((att) => formatAttemptSummaryRow(att, questionsByQuiz.get(att.quiz_id) || [], accessibleMap));
+      const attempts = attRows.map((att) =>
+        formatAttemptSummaryRow(att, questionsByQuiz.get(att.quiz_id) || [], accessibleMap)
+      );
 
       res.json({ student, attempts });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 }
 
 module.exports = { registerGradeQuizAnswerRoutes };
-

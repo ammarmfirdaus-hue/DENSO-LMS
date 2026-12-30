@@ -13,7 +13,17 @@ import {
   Tooltip,
 } from 'chart.js';
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Filler, Tooltip, Legend);
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  ArcElement,
+  Filler,
+  Tooltip,
+  Legend
+);
 
 export const MATERIAL_TYPE_LABELS = {
   text: 'Teks / Artikel',
@@ -75,7 +85,9 @@ const CHART_PALETTE_DARK = {
 
 // Tracks light/dark mode via both custom events and <html> class mutations for live Chart.js theming.
 export function useChartTheme() {
-  const [isDark, setIsDark] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+  const [isDark, setIsDark] = useState(
+    () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
@@ -103,4 +115,3 @@ export function EmptyChartState({ message = 'Belum ada data untuk ditampilkan pa
 EmptyChartState.propTypes = {
   message: PropTypes.node,
 };
-

@@ -39,16 +39,30 @@ export function lookupDict(trimmed) {
 }
 
 const STATIC_UNIT_MAP = {
-  data: 'entries', sesi: 'sessions', course: 'courses', kursus: 'courses',
-  pengguna: 'users', notifikasi: 'notifications', utas: 'threads',
-  topik: 'topics', siswa: 'students', peserta: 'learners',
-  materi: 'materials', soal: 'questions',
+  data: 'entries',
+  sesi: 'sessions',
+  course: 'courses',
+  kursus: 'courses',
+  pengguna: 'users',
+  notifikasi: 'notifications',
+  utas: 'threads',
+  topik: 'topics',
+  siswa: 'students',
+  peserta: 'learners',
+  materi: 'materials',
+  soal: 'questions',
 };
 
 const PATTERN_RULES = [
   [/^Halo,\s{0,4}([^\n]{1,120})$/, (m) => `Hello, ${m[1]}`],
-  [/^Menampilkan\s+(\S{1,40})\s+dari\s+(\d{1,12})\s+(data|sesi|course|pengguna|notifikasi|utas|kursus|topik|siswa|peserta)$/i, (m) => `Showing ${m[1]} of ${m[2]} ${STATIC_UNIT_MAP[m[3].toLowerCase()] || m[3]}`],
-  [/^Total\s+(\d+)\s+(course|kursus|pengguna|peserta|materi|sesi|data|utas|topik|soal)\s*(terdaftar)?$/i, (m) => `${m[1]} total ${STATIC_UNIT_MAP[m[2].toLowerCase()] || m[2]}${m[3] ? ' registered' : ''}`],
+  [
+    /^Menampilkan\s+(\S{1,40})\s+dari\s+(\d{1,12})\s+(data|sesi|course|pengguna|notifikasi|utas|kursus|topik|siswa|peserta)$/i,
+    (m) => `Showing ${m[1]} of ${m[2]} ${STATIC_UNIT_MAP[m[3].toLowerCase()] || m[3]}`,
+  ],
+  [
+    /^Total\s+(\d+)\s+(course|kursus|pengguna|peserta|materi|sesi|data|utas|topik|soal)\s*(terdaftar)?$/i,
+    (m) => `${m[1]} total ${STATIC_UNIT_MAP[m[2].toLowerCase()] || m[2]}${m[3] ? ' registered' : ''}`,
+  ],
   [/^(\d+)\s+pesan\s+belum\s+dibaca$/i, (m) => `${m[1]} unread messages`],
   [/^Menampilkan\s+sampai\s+(\d+)\s+notifikasi\s+terakhir\.?$/i, (m) => `Showing up to ${m[1]} latest notifications.`],
   [/^Departemen\s*\((\d+)\)$/i, (m) => `Departments (${m[1]})`],
@@ -94,11 +108,35 @@ const PATTERN_RULES = [
   [/^(\d+)\s+course\s+menunggu\s+persetujuan\s+reviewer$/i, (m) => `${m[1]} courses awaiting reviewer approval`],
   [/^(\d+)\s+permintaan\s+akses\s+course\s*→$/i, (m) => `${m[1]} course access requests →`],
   [/^(\d+)\s+permintaan$/i, (m) => `${m[1]} requests`],
-  [/^(\d+)\s+hari\s+lalu$/i, (m) => { const n = Number(m[1]); return `${n} ${n === 1 ? 'day' : 'days'} ago`; }],
-  [/^(\d+)\s+jam\s+lalu$/i, (m) => { const n = Number(m[1]); return `${n} ${n === 1 ? 'hour' : 'hours'} ago`; }],
-  [/^(\d+)\s+menit\s+lalu$/i, (m) => { const n = Number(m[1]); return `${n} ${n === 1 ? 'minute' : 'minutes'} ago`; }],
+  [
+    /^(\d+)\s+hari\s+lalu$/i,
+    (m) => {
+      const n = Number(m[1]);
+      return `${n} ${n === 1 ? 'day' : 'days'} ago`;
+    },
+  ],
+  [
+    /^(\d+)\s+jam\s+lalu$/i,
+    (m) => {
+      const n = Number(m[1]);
+      return `${n} ${n === 1 ? 'hour' : 'hours'} ago`;
+    },
+  ],
+  [
+    /^(\d+)\s+menit\s+lalu$/i,
+    (m) => {
+      const n = Number(m[1]);
+      return `${n} ${n === 1 ? 'minute' : 'minutes'} ago`;
+    },
+  ],
   [/^(\d+)\s+selesai\s+dari\s+(\d+)$/i, (m) => `${m[1]} completed of ${m[2]}`],
-  [/^(\d{1,2})\s+(Mei|Agu|Okt|Des)\s+(\d{4})(.*)$/i, (m) => { const mon = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' }; return `${m[1]} ${mon[m[2].toLowerCase()] || m[2]} ${m[3]}${m[4]}`; }],
+  [
+    /^(\d{1,2})\s+(Mei|Agu|Okt|Des)\s+(\d{4})(.*)$/i,
+    (m) => {
+      const mon = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' };
+      return `${m[1]} ${mon[m[2].toLowerCase()] || m[2]} ${m[3]}${m[4]}`;
+    },
+  ],
   [/^(\d+)\s+Terbit$/i, (m) => `${m[1]} Issued`],
   [/^(\d+)\s+dinilai$/i, (m) => `${m[1]} graded`],
   [/^(\d+)\/(\d+)\s+benar$/i, (m) => `${m[1]}/${m[2]} correct`],
@@ -137,18 +175,30 @@ const PATTERN_RULES = [
   [/^Admin\s+Online\s*\((\d+)\)$/i, (m) => `Admins Online (${m[1]})`],
   [/^Pilih\s+Semua\s*\((\d+)\)$/i, (m) => `Select All (${m[1]})`],
   [/^Hapus\s+Terpilih\s*\((\d+)\)$/i, (m) => `Delete Selected (${m[1]})`],
-  [/^(\d+)\s+course\s+dipilih\s+untuk\s+dihapus\s+lewat\s+antrean\.?$/i, (m) => `${m[1]} course(s) selected for queue deletion.`],
-  [/^(\d+)\s+akun\s+dipilih\s+untuk\s+diproses\s+dalam\s+antrean\s+hapus\.?$/i, (m) => `${m[1]} account(s) selected for queue deletion.`],
-  [/^(\d+)\s+reviewer\s+dipilih\s+untuk\s+diproses\s+dalam\s+antrean\s+hapus\.?$/i, (m) => `${m[1]} reviewer(s) selected for queue deletion.`],
-  [/^Hapus\s+(\d+)\s+(Course|Akun|reviewer|quiz)\s*(Permanen|Terpilih)?\??$/i, (m) => {
-    const targetLabel = m[2].toLowerCase() === 'akun' ? 'Account(s)' : m[2];
-    let modeLabel = '';
-    if (m[3]) {
-      modeLabel = m[3].toLowerCase() === 'permanen' ? ' Permanently' : ' Selected';
-    }
-    const suffix = m[0].endsWith('?') ? '?' : '';
-    return `Delete ${m[1]} ${targetLabel}${modeLabel}${suffix}`;
-  }],
+  [
+    /^(\d+)\s+course\s+dipilih\s+untuk\s+dihapus\s+lewat\s+antrean\.?$/i,
+    (m) => `${m[1]} course(s) selected for queue deletion.`,
+  ],
+  [
+    /^(\d+)\s+akun\s+dipilih\s+untuk\s+diproses\s+dalam\s+antrean\s+hapus\.?$/i,
+    (m) => `${m[1]} account(s) selected for queue deletion.`,
+  ],
+  [
+    /^(\d+)\s+reviewer\s+dipilih\s+untuk\s+diproses\s+dalam\s+antrean\s+hapus\.?$/i,
+    (m) => `${m[1]} reviewer(s) selected for queue deletion.`,
+  ],
+  [
+    /^Hapus\s+(\d+)\s+(Course|Akun|reviewer|quiz)\s*(Permanen|Terpilih)?\??$/i,
+    (m) => {
+      const targetLabel = m[2].toLowerCase() === 'akun' ? 'Account(s)' : m[2];
+      let modeLabel = '';
+      if (m[3]) {
+        modeLabel = m[3].toLowerCase() === 'permanen' ? ' Permanently' : ' Selected';
+      }
+      const suffix = m[0].endsWith('?') ? '?' : '';
+      return `Delete ${m[1]} ${targetLabel}${modeLabel}${suffix}`;
+    },
+  ],
   // Reviewer & User workflow & Bulk jobs
   [/^([^()\n]{1,120})\((\d+)\s+tugas\s+aktif\)$/i, (m) => `${m[1].trim()} (${m[2]} active tasks)`],
   [/^(\d+)\s+aktif$/i, (m) => `${m[1]} active`],
@@ -166,7 +216,10 @@ const PATTERN_RULES = [
   [/^(\d+)\s+menunggu\s+publikasi$/i, (m) => `${m[1]} pending release`],
   [/^Sudah\s+dipublikasi\s*\((\d+)\)$/i, (m) => `Already released (${m[1]})`],
   [/^Pilih\s+Student\s*\((\d+)\s+dipilih\)$/i, (m) => `Select Students (${m[1]} selected)`],
-  [/^(\d+)\s+ujian\s+belum\s+dikoreksi\s*\/\s*menunggu\s+publikasi$/i, (m) => `${m[1]} exam(s) ungraded / pending release`],
+  [
+    /^(\d+)\s+ujian\s+belum\s+dikoreksi\s*\/\s*menunggu\s+publikasi$/i,
+    (m) => `${m[1]} exam(s) ungraded / pending release`,
+  ],
   [/^(\d+)\s+ujian\s+belum\s+dinilai$/i, (m) => `${m[1]} exam(s) not graded`],
   [/^Auto-Submit\s*\((\d+)\s+Pelanggaran\)$/i, (m) => `Auto-Submit (${m[1]} Violations)`],
   [/^Tercatat\s+(\d+)\s+Peringatan\s+Pelanggaran\s+Fokus$/i, (m) => `${m[1]} Focus Violation Warnings Recorded`],
@@ -180,12 +233,18 @@ const PATTERN_RULES = [
   [/^Kelola\s+Soal\s([^\n]{1,120})$/i, (m) => `Manage ${m[1]} Questions`],
   [/^Unduh\s+Semua\s+Data\s*\((\d+)\)$/i, (m) => `Download All Data (${m[1]})`],
   [/^(\d+)\s+role\s+belum\s+disimpan$/i, (m) => `${m[1]} role(s) with unsaved changes`],
-  [/^(\d+)\s+permintaan\s+sedang\s+menunggu\s+tinjauan\s+Admin\.?$/i, (m) => `${m[1]} request(s) awaiting Admin review.`],
+  [
+    /^(\d+)\s+permintaan\s+sedang\s+menunggu\s+tinjauan\s+Admin\.?$/i,
+    (m) => `${m[1]} request(s) awaiting Admin review.`,
+  ],
   [/^Setujui\s+Semua\s*\((\d+)\)$/i, (m) => `Approve All (${m[1]})`],
   [/^Disetujui\s+Reviewer(.*)$/i, (m) => `Reviewer Approved${m[1]}`],
   [/^Menunggu\s+Reviewer(.*)$/i, (m) => `Awaiting Reviewer${m[1]}`],
   [/^Status:\s*Aktif\s*\(Siap\s+Review\)$/i, () => 'Status: Active (Ready for Review)'],
-  [/^Status:\s*Draft\s*\(disembunyikan\s+dari\s+Reviewer\s*&\s*Student\)$/i, () => 'Status: Draft (hidden from Reviewer & Student)'],
+  [
+    /^Status:\s*Draft\s*\(disembunyikan\s+dari\s+Reviewer\s*&\s*Student\)$/i,
+    () => 'Status: Draft (hidden from Reviewer & Student)',
+  ],
   [/^Target:\s*All\s+Student\s+Aktif$/i, () => 'Target: All Active Students'],
   [/^Modul\s+(\d+)$/i, (m) => `Module ${m[1]}`],
   [/^Langkah\s+(\d+)$/i, (m) => `Step ${m[1]}`],
@@ -193,75 +252,200 @@ const PATTERN_RULES = [
   [/^Backend\s+terhubung\s+dengan\s+baik\s+di\s([^\n]{1,160})$/i, (m) => `Backend connected successfully at ${m[1]}`],
   [/^(\d+)\s+student\s+aktif$/i, (m) => `${m[1]} active students`],
   // Dynamic alerts, confirms, and queue notifications
-  [/^Antrean\s+#([a-z0-9-]+)\s+memproses\s+penghapusan\s+(\d+)\s+course\s+secara\s+bertahap\s+dan\s+real-time\.?$/i, (m) => `Queue #${m[1]} is deleting ${m[2]} course(s) incrementally in real time.`],
-  [/^Antrean\s+#([a-z0-9-]+)\s+memproses\s+(\d+)\s+akun\s+secara\s+bertahap\s+dan\s+real-time\.?$/i, (m) => `Queue #${m[1]} is processing ${m[2]} account(s) incrementally in real time.`],
-  [/^Antrean\s+#([a-z0-9-]+)\s+berjalan\s+untuk\s+(\d+)\s+akun\s+secara\s+real-time(.*)$/i, (m) => `Queue #${m[1]} running for ${m[2]} account(s) in real time${m[3].replace(/baris dilewati karena tidak valid/i, 'rows skipped as invalid')}`],
-  [/^Antrean\s+#([a-z0-9-]+)\s+untuk\s+(\d+)\s+pendaftaran\s+course\s+sedang\s+diproses\s+secara\s+realtime\.?$/i, (m) => `Queue #${m[1]} for ${m[2]} course enrollment(s) is processing in real time.`],
-  [/^(\d+)\s+permintaan\s+pending\s+akan\s+diproses\s+di\s+latar\s+belakang\s+secara\s+realtime\.?$/i, (m) => `${m[1]} pending request(s) will be processed in the background in real time.`],
-  [/^Penugasan\s+teacher\s+untuk\s+course\s+"(.+)"\s+telah\s+diperbarui\.?$/i, (m) => `Instructor assignment for course "${m[1]}" has been updated.`],
-  [/^Course\s+"(.+)"\s+\(([^)]+)\)\s+berhasil\s+dihapus\.?$/i, (m) => `Course "${m[1]}" (${m[2]}) deleted successfully.`],
-  [/^Course\s+"(.+)"\s+\(([^)]+)\)\s+telah\s+dihapus\s+permanen\s+dari\s+sistem\.?$/i, (m) => `Course "${m[1]}" (${m[2]}) was permanently deleted from the system.`],
-  [/^([^\n]{1,120}) akan mendapatkan akses ke ([^\n]{1,120})\.?$/i, (m) => `${m[1].trim()} will be granted access to ${m[2].replace(/\.$/, '').trim()}.`],
-  [/^Akun ([^\n]{1,120}) akan dibuat dan kredensial dikirim ke ([^\n]{1,120})\.?$/i, (m) => `Account ${m[1].trim()} will be created and credentials sent to ${m[2].replace(/\.$/, '').trim()}.`],
+  [
+    /^Antrean\s+#([a-z0-9-]+)\s+memproses\s+penghapusan\s+(\d+)\s+course\s+secara\s+bertahap\s+dan\s+real-time\.?$/i,
+    (m) => `Queue #${m[1]} is deleting ${m[2]} course(s) incrementally in real time.`,
+  ],
+  [
+    /^Antrean\s+#([a-z0-9-]+)\s+memproses\s+(\d+)\s+akun\s+secara\s+bertahap\s+dan\s+real-time\.?$/i,
+    (m) => `Queue #${m[1]} is processing ${m[2]} account(s) incrementally in real time.`,
+  ],
+  [
+    /^Antrean\s+#([a-z0-9-]+)\s+berjalan\s+untuk\s+(\d+)\s+akun\s+secara\s+real-time(.*)$/i,
+    (m) =>
+      `Queue #${m[1]} running for ${m[2]} account(s) in real time${m[3].replace(/baris dilewati karena tidak valid/i, 'rows skipped as invalid')}`,
+  ],
+  [
+    /^Antrean\s+#([a-z0-9-]+)\s+untuk\s+(\d+)\s+pendaftaran\s+course\s+sedang\s+diproses\s+secara\s+realtime\.?$/i,
+    (m) => `Queue #${m[1]} for ${m[2]} course enrollment(s) is processing in real time.`,
+  ],
+  [
+    /^(\d+)\s+permintaan\s+pending\s+akan\s+diproses\s+di\s+latar\s+belakang\s+secara\s+realtime\.?$/i,
+    (m) => `${m[1]} pending request(s) will be processed in the background in real time.`,
+  ],
+  [
+    /^Penugasan\s+teacher\s+untuk\s+course\s+"(.+)"\s+telah\s+diperbarui\.?$/i,
+    (m) => `Instructor assignment for course "${m[1]}" has been updated.`,
+  ],
+  [
+    /^Course\s+"(.+)"\s+\(([^)]+)\)\s+berhasil\s+dihapus\.?$/i,
+    (m) => `Course "${m[1]}" (${m[2]}) deleted successfully.`,
+  ],
+  [
+    /^Course\s+"(.+)"\s+\(([^)]+)\)\s+telah\s+dihapus\s+permanen\s+dari\s+sistem\.?$/i,
+    (m) => `Course "${m[1]}" (${m[2]}) was permanently deleted from the system.`,
+  ],
+  [
+    /^([^\n]{1,120}) akan mendapatkan akses ke ([^\n]{1,120})\.?$/i,
+    (m) => `${m[1].trim()} will be granted access to ${m[2].replace(/\.$/, '').trim()}.`,
+  ],
+  [
+    /^Akun ([^\n]{1,120}) akan dibuat dan kredensial dikirim ke ([^\n]{1,120})\.?$/i,
+    (m) => `Account ${m[1].trim()} will be created and credentials sent to ${m[2].replace(/\.$/, '').trim()}.`,
+  ],
   [/^Akun untuk ([^\n]{1,120}) berhasil dibuat\.?$/i, (m) => `Account for ${m[1].trim()} created successfully.`],
   [/^Akun ([^\n]{1,120}) berhasil ditambahkan\.?$/i, (m) => `Account ${m[1].trim()} added successfully.`],
   [/^Foto profil ([^\n]{1,120}) berhasil diperbarui\.?$/i, (m) => `Profile photo for ${m[1].trim()} updated.`],
   [/^Foto profil ([^\n]{1,120}) telah dihapus\.?$/i, (m) => `Profile photo for ${m[1].trim()} removed.`],
-  [/^Data akun ([^\n]{1,120}) berhasil diperbarui([^\n]{0,120})$/i, (m) => {
-    let suffix = m[2];
-    while (suffix.endsWith('.')) suffix = suffix.slice(0, -1);
-    return `Account data for ${m[1].trim()} updated${suffix}.`;
-  }],
-  [/^Anda\s+tidak\s+dapat\s+(menonaktifkan|menghapus)\s+akun\s+sendiri\.?$/i, (m) => `You cannot ${m[1].toLowerCase() === 'menghapus' ? 'delete' : 'deactivate'} your own account.`],
-  [/^Akun ([^\n]{1,120}) sedang diproses untuk dinonaktifkan\.?$/i, (m) => `Account ${m[1].trim()} is being deactivated.`],
-  [/^Penghapusan akun ([^\n]{1,120}) sedang diproses\.?$/i, (m) => `Deletion of account ${m[1].trim()} is being processed.`],
-  [/^Akses masuk untuk ([^\n]{1,120}) berhasil dipulihkan\.?$/i, (m) => `Sign-in access for ${m[1].trim()} restored successfully.`],
-  [/^Seluruh antrean review aktif dari ([^\n]{1,120}) dialihkan ke reviewer pengganti\.?$/i, (m) => `All active review queues from ${m[1].trim()} were transferred to the replacement reviewer.`],
-  [/^Kredensial akun untuk ([^\n]{1,120}) akan dikirim ke ([^\n]{1,120})\.?$/i, (m) => `Account credentials for ${m[1].trim()} will be sent to ${m[2].replace(/\.$/, '').trim()}.`],
-  [/^(\d+)\s+akun\s+dijadwalkan\s+untuk\s+dihapus\s+secara\s+berurutan\.?$/i, (m) => `${m[1]} account(s) queued for sequential deletion.`],
-  [/^Penghapusan reviewer ([^\n]{1,120}) diproses melalui antrean\.?$/i, (m) => `Deletion of reviewer ${m[1].trim()} is queued.`],
-  [/^(\d+)\s+reviewer\s+akan\s+diproses\s+satu\s+per\s+satu\.(.*)$/i, (m) => `${m[1]} reviewer(s) will be processed sequentially. Progress is saved if you reload.`],
-  [/^(\d+)\s+quiz\s+akan\s+diproses\s+satu\s+per\s+satu\.(.*)$/i, (m) => `${m[1]} quiz(zes) will be processed sequentially. Progress is saved if you reload.`],
+  [
+    /^Data akun ([^\n]{1,120}) berhasil diperbarui([^\n]{0,120})$/i,
+    (m) => {
+      let suffix = m[2];
+      while (suffix.endsWith('.')) suffix = suffix.slice(0, -1);
+      return `Account data for ${m[1].trim()} updated${suffix}.`;
+    },
+  ],
+  [
+    /^Anda\s+tidak\s+dapat\s+(menonaktifkan|menghapus)\s+akun\s+sendiri\.?$/i,
+    (m) => `You cannot ${m[1].toLowerCase() === 'menghapus' ? 'delete' : 'deactivate'} your own account.`,
+  ],
+  [
+    /^Akun ([^\n]{1,120}) sedang diproses untuk dinonaktifkan\.?$/i,
+    (m) => `Account ${m[1].trim()} is being deactivated.`,
+  ],
+  [
+    /^Penghapusan akun ([^\n]{1,120}) sedang diproses\.?$/i,
+    (m) => `Deletion of account ${m[1].trim()} is being processed.`,
+  ],
+  [
+    /^Akses masuk untuk ([^\n]{1,120}) berhasil dipulihkan\.?$/i,
+    (m) => `Sign-in access for ${m[1].trim()} restored successfully.`,
+  ],
+  [
+    /^Seluruh antrean review aktif dari ([^\n]{1,120}) dialihkan ke reviewer pengganti\.?$/i,
+    (m) => `All active review queues from ${m[1].trim()} were transferred to the replacement reviewer.`,
+  ],
+  [
+    /^Kredensial akun untuk ([^\n]{1,120}) akan dikirim ke ([^\n]{1,120})\.?$/i,
+    (m) => `Account credentials for ${m[1].trim()} will be sent to ${m[2].replace(/\.$/, '').trim()}.`,
+  ],
+  [
+    /^(\d+)\s+akun\s+dijadwalkan\s+untuk\s+dihapus\s+secara\s+berurutan\.?$/i,
+    (m) => `${m[1]} account(s) queued for sequential deletion.`,
+  ],
+  [
+    /^Penghapusan reviewer ([^\n]{1,120}) diproses melalui antrean\.?$/i,
+    (m) => `Deletion of reviewer ${m[1].trim()} is queued.`,
+  ],
+  [
+    /^(\d+)\s+reviewer\s+akan\s+diproses\s+satu\s+per\s+satu\.(.*)$/i,
+    (m) => `${m[1]} reviewer(s) will be processed sequentially. Progress is saved if you reload.`,
+  ],
+  [
+    /^(\d+)\s+quiz\s+akan\s+diproses\s+satu\s+per\s+satu\.(.*)$/i,
+    (m) => `${m[1]} quiz(zes) will be processed sequentially. Progress is saved if you reload.`,
+  ],
   [/^Quiz\s+untuk\s+"(.+)"\s+berhasil\s+disimpan\.?$/i, (m) => `Quiz for "${m[1]}" saved successfully.`],
   [/^Quiz untuk ([^\n]{1,120}) akan dihapus\.?$/i, (m) => `Quiz for ${m[1].trim()} will be deleted.`],
-  [/^Departemen\s+"(.+)"\s+akan\s+dihapus\s+dari\s+daftar\s+pilihan\.?$/i, (m) => `Department "${m[1]}" will be removed from options.`],
-  [/^Jabatan\s+"(.+)"\s+akan\s+dihapus\s+dari\s+daftar\s+pilihan\.?$/i, (m) => `Position "${m[1]}" will be removed from options.`],
-  [/^Penempatan\s+plant\s+"(.+)"\s+akan\s+dihapus\s+dari\s+daftar\s+pilihan\.?$/i, (m) => `Plant "${m[1]}" will be removed from options.`],
-  [/^Riwayat chat ([^\n]{1,120}) berhasil dihapus\.?$/i, (m) => `Chat history for ${m[1].trim()} deleted successfully.`],
-  [/^Seluruh riwayat chat dengan ([^\n]{1,120}) \(NPK ([^)\n]{1,40})\) akan dihapus permanen\.?$/i, (m) => `All chat history with ${m[1].trim()} (NPK ${m[2].trim()}) will be permanently deleted.`],
-  [/^Diskusi\s+berhasil\s+diubah\s+ke\s+status\s+"(.+)"\.?$/i, (m) => `Discussion status updated to "${lookupDict(m[1]) || m[1]}".`],
-  [/^Notifikasi terkirim ke ([^\n]{1,160})$/i, (m) => `Notification sent to ${m[1].replace(/penerima/i, 'recipient(s)').replace(/Email masuk antrean\./i, 'Email queued.')}`],
-  [/^Hak akses untuk ([^\n]{1,120}) berhasil disimpan\.?$/i, (m) => `Permissions for ${m[1].trim()} saved successfully.`],
-  [/^Layanan\s+LMS\s+bermasalah\s+\(HTTP\s+(\d+)\)\.\s*Coba\s+kembali\.?$/i, (m) => `LMS service error (HTTP ${m[1]}). Please try again.`],
-  [/^Apakah\s+Anda\s+yakin\s+ingin\s+menghapus\s+konten\s+"(.+)"\??$/i, (m) => `Are you sure you want to delete "${m[1]}"?`],
+  [
+    /^Departemen\s+"(.+)"\s+akan\s+dihapus\s+dari\s+daftar\s+pilihan\.?$/i,
+    (m) => `Department "${m[1]}" will be removed from options.`,
+  ],
+  [
+    /^Jabatan\s+"(.+)"\s+akan\s+dihapus\s+dari\s+daftar\s+pilihan\.?$/i,
+    (m) => `Position "${m[1]}" will be removed from options.`,
+  ],
+  [
+    /^Penempatan\s+plant\s+"(.+)"\s+akan\s+dihapus\s+dari\s+daftar\s+pilihan\.?$/i,
+    (m) => `Plant "${m[1]}" will be removed from options.`,
+  ],
+  [
+    /^Riwayat chat ([^\n]{1,120}) berhasil dihapus\.?$/i,
+    (m) => `Chat history for ${m[1].trim()} deleted successfully.`,
+  ],
+  [
+    /^Seluruh riwayat chat dengan ([^\n]{1,120}) \(NPK ([^)\n]{1,40})\) akan dihapus permanen\.?$/i,
+    (m) => `All chat history with ${m[1].trim()} (NPK ${m[2].trim()}) will be permanently deleted.`,
+  ],
+  [
+    /^Diskusi\s+berhasil\s+diubah\s+ke\s+status\s+"(.+)"\.?$/i,
+    (m) => `Discussion status updated to "${lookupDict(m[1]) || m[1]}".`,
+  ],
+  [
+    /^Notifikasi terkirim ke ([^\n]{1,160})$/i,
+    (m) =>
+      `Notification sent to ${m[1].replace(/penerima/i, 'recipient(s)').replace(/Email masuk antrean\./i, 'Email queued.')}`,
+  ],
+  [
+    /^Hak akses untuk ([^\n]{1,120}) berhasil disimpan\.?$/i,
+    (m) => `Permissions for ${m[1].trim()} saved successfully.`,
+  ],
+  [
+    /^Layanan\s+LMS\s+bermasalah\s+\(HTTP\s+(\d+)\)\.\s*Coba\s+kembali\.?$/i,
+    (m) => `LMS service error (HTTP ${m[1]}). Please try again.`,
+  ],
+  [
+    /^Apakah\s+Anda\s+yakin\s+ingin\s+menghapus\s+konten\s+"(.+)"\??$/i,
+    (m) => `Are you sure you want to delete "${m[1]}"?`,
+  ],
   [/^"(.+)"\s+telah\s+dihapus\s+dari\s+sesi\.?$/i, (m) => `"${m[1]}" has been removed from the session.`],
-  [/^Pengaturan\s+disimpan\s+dan\s+(\d+)\s+student\s+langsung\s+terdaftar\.?$/i, (m) => `Settings saved and ${m[1]} student(s) enrolled immediately.`],
-  [/^(\d+)\s+soal\s+berhasil\s+(dimuat|diimpor|ditambahkan\s+ke\s+daftar)\s*\((.+)\)\.?$/i, (m) => {
-    let verb = 'loaded';
-    if (m[2].includes('diimpor')) verb = 'imported';
-    else if (m[2].includes('ditambahkan')) verb = 'added';
-    return `${m[1]} question(s) successfully ${verb} (${m[3].replace(/Total\s+Skor/i, 'Total Score')}).`;
-  }],
-  [/^Total\s+skor\s+soal\s+wajib\s+tepat\s+100\s+pada:\s?([^\n]{1,160})$/i, (m) => `Question score weights must total 100 for: ${m[1].trim()}`],
+  [
+    /^Pengaturan\s+disimpan\s+dan\s+(\d+)\s+student\s+langsung\s+terdaftar\.?$/i,
+    (m) => `Settings saved and ${m[1]} student(s) enrolled immediately.`,
+  ],
+  [
+    /^(\d+)\s+soal\s+berhasil\s+(dimuat|diimpor|ditambahkan\s+ke\s+daftar)\s*\((.+)\)\.?$/i,
+    (m) => {
+      let verb = 'loaded';
+      if (m[2].includes('diimpor')) verb = 'imported';
+      else if (m[2].includes('ditambahkan')) verb = 'added';
+      return `${m[1]} question(s) successfully ${verb} (${m[3].replace(/Total\s+Skor/i, 'Total Score')}).`;
+    },
+  ],
+  [
+    /^Total\s+skor\s+soal\s+wajib\s+tepat\s+100\s+pada:\s?([^\n]{1,160})$/i,
+    (m) => `Question score weights must total 100 for: ${m[1].trim()}`,
+  ],
   [/^Validasi\s+Import\s+Gagal\s*\((\d+)\s+Kesalahan\)$/i, (m) => `Import Validation Failed (${m[1]} Errors)`],
   [/^Impor\s+(\d+)\s+Soal\s*\((\d+)\s+Poin\)$/i, (m) => `Import ${m[1]} Questions (${m[2]} Points)`],
-  [/^Ganti\s+Daftar\s+Soal\s+dengan\s+(\d+)\s+Soal\s+Baru\?$/i, (m) => `Replace Question List with ${m[1]} New Questions?`],
-  [/^(\d+)\s+jenis\s+data\s+pilihan\s+Anda\s+akan\s+diunduh\s+ke\s+file\s+JSON\.?$/i, (m) => `${m[1]} selected dataset(s) will be downloaded as a JSON file.`],
+  [
+    /^Ganti\s+Daftar\s+Soal\s+dengan\s+(\d+)\s+Soal\s+Baru\?$/i,
+    (m) => `Replace Question List with ${m[1]} New Questions?`,
+  ],
+  [
+    /^(\d+)\s+jenis\s+data\s+pilihan\s+Anda\s+akan\s+diunduh\s+ke\s+file\s+JSON\.?$/i,
+    (m) => `${m[1]} selected dataset(s) will be downloaded as a JSON file.`,
+  ],
   [/^(Backup|Restore)\s+gagal\s*\(HTTP\s+(\d+)\)\.?$/i, (m) => `${m[1]} failed (HTTP ${m[2]}).`],
   [/^Backend\s+memberi\s+HTTP\s+(\d+)\.?$/i, (m) => `Backend returned HTTP ${m[1]}.`],
   [/^(\d+)\s+menit\s+baca$/i, (m) => `${m[1]} min read`],
   [/^(\d+)\s+soal\s+Pretest$/i, (m) => `${m[1]} Pre-Test questions`],
   [/^Kelola\s+Soal\s+Pretest\s*\((\d+)\)$/i, (m) => `Manage Pre-Test (${m[1]})`],
-  [/^Pretest\s+aktif\s+dengan\s+(\d+)\s+soal\s*\(KKM\s*(\d+)\)\.?$/i, (m) => `Pre-Test active with ${m[1]} questions (Pass ${m[2]}).`],
-  [/^(\d+)\s+konten\s+materi\s*·\s*(\d+)\s+soal\s+Quiz\s+Modul$/i, (m) => `${m[1]} materials · ${m[2]} Module Quiz questions`],
+  [
+    /^Pretest\s+aktif\s+dengan\s+(\d+)\s+soal\s*\(KKM\s*(\d+)\)\.?$/i,
+    (m) => `Pre-Test active with ${m[1]} questions (Pass ${m[2]}).`,
+  ],
+  [
+    /^(\d+)\s+konten\s+materi\s*·\s*(\d+)\s+soal\s+Quiz\s+Modul$/i,
+    (m) => `${m[1]} materials · ${m[2]} Module Quiz questions`,
+  ],
   [/^Quiz\s+Modul\s*\((\d+)\s+soal\)$/i, (m) => `Module Quiz (${m[1]} questions)`],
   [/^Sesi\s*&\s*Materi\s*\((\d+)\s+sesi\)$/i, (m) => `Sessions & Materials (${m[1]} sessions)`],
-  [/^Student\s+Mengerjakan\s*\((\d+)\s+aktif\s*·\s*(\d+)\s+peserta\)$/i, (m) => `Active Learners (${m[1]} active · ${m[2]} enrolled)`],
+  [
+    /^Student\s+Mengerjakan\s*\((\d+)\s+aktif\s*·\s*(\d+)\s+peserta\)$/i,
+    (m) => `Active Learners (${m[1]} active · ${m[2]} enrolled)`,
+  ],
   [/^Post\s+Test\s*\((\d+)\s+soal\)$/i, (m) => `Post Test (${m[1]} questions)`],
   [/^Target\s+Peserta\s*\((.+)\)$/i, (m) => `Target Learners (${m[1]})`],
   [/^Review\s*&\s*Publikasi\s*\((.+)\)$/i, (m) => `Review & Publish (${m[1].replace(/Dipublikasikan/i, 'Published')})`],
-  [/^(\d+)\s+selesai\s*·\s*(\d+)\s+belum\s+mulai\s*·\s*(\d+)\s+terdaftar$/i, (m) => `${m[1]} completed · ${m[2]} not started · ${m[3]} enrolled`],
-  [/^Aktif\s+di\s+portal\s+Student\s{0,4}·\s{0,4}([^·\n]{1,120})\s{0,4}·\s{0,4}(\d{1,8})\s+student\s+aktif$/i, (m) => `Active on Student portal · ${m[1]} · ${m[2]} active students`],
+  [
+    /^(\d+)\s+selesai\s*·\s*(\d+)\s+belum\s+mulai\s*·\s*(\d+)\s+terdaftar$/i,
+    (m) => `${m[1]} completed · ${m[2]} not started · ${m[3]} enrolled`,
+  ],
+  [
+    /^Aktif\s+di\s+portal\s+Student\s{0,4}·\s{0,4}([^·\n]{1,120})\s{0,4}·\s{0,4}(\d{1,8})\s+student\s+aktif$/i,
+    (m) => `Active on Student portal · ${m[1]} · ${m[2]} active students`,
+  ],
   [/^Target:\s*Specific\s*\((\d+)\s+student\)$/i, (m) => `Target: Specific (${m[1]} students)`],
   [/^(\d+)\s+ujian\s+siap\s+dipublikasikan$/i, (m) => `${m[1]} exam(s) ready to release`],
   [/^([A-Z0-9-]+)\s*·\s*UJIAN\s*\((\d+)\)$/i, (m) => `${m[1]} · EXAMS (${m[2]})`],
@@ -272,28 +456,46 @@ const PATTERN_RULES = [
   [/^Menampilkan\s+(\d+)\s+dari\s+(\d+)\s+izin\s+sistem\.?$/i, (m) => `Showing ${m[1]} of ${m[2]} system permissions.`],
   [/^PERCAKAPAN\s+SISWA\s*\((\d+)\)$/i, (m) => `STUDENT CONVERSATIONS (${m[1]})`],
   [/^Semua\s+Catatan\s*\((\d+)\)$/i, (m) => `All Records (${m[1]})`],
-  [/^Menampilkan\s+(\d+)\s+dari\s+(\d+)\s+catatan\s+aktivitas\s+terbaru\.?$/i, (m) => `Showing ${m[1]} of ${m[2]} latest activity logs.`],
+  [
+    /^Menampilkan\s+(\d+)\s+dari\s+(\d+)\s+catatan\s+aktivitas\s+terbaru\.?$/i,
+    (m) => `Showing ${m[1]} of ${m[2]} latest activity logs.`,
+  ],
   [/^Unduh\s+Data\s+Pilihan\s*\((\d+)\)$/i, (m) => `Download Selected Data (${m[1]})`],
-  [/^(\d+)\s+dari\s+(\d+)\s+jenis\s+data\s+dipilih\s+secara\s+manual\.?$/i, (m) => `${m[1]} of ${m[2]} datasets selected manually.`],
+  [
+    /^(\d+)\s+dari\s+(\d+)\s+jenis\s+data\s+dipilih\s+secara\s+manual\.?$/i,
+    (m) => `${m[1]} of ${m[2]} datasets selected manually.`,
+  ],
   [/^Daftar\s+Sesi\s*\((\d+)\)$/i, (m) => `Session List (${m[1]})`],
-  [/^Perbarui\s+foto\s+profil,\s+identitas,\s+peran,\s+organisasi,\s+dan\s+kredensial\s+([^\n]{1,160})$/i, (m) => `Update profile photo, identity, role, organization, and credentials for ${m[1]}`],
+  [
+    /^Perbarui\s+foto\s+profil,\s+identitas,\s+peran,\s+organisasi,\s+dan\s+kredensial\s+([^\n]{1,160})$/i,
+    (m) => `Update profile photo, identity, role, organization, and credentials for ${m[1]}`,
+  ],
   [/^Kelola\s+diskusi\s+peserta\s+untuk\s+([^\n]{1,160})$/i, (m) => `Manage learner discussions for ${m[1]}`],
   [/^Halaman\s+(\d+)$/i, (m) => `Page ${m[1]}`],
   [/^Ketik\s+nomor\s+halaman\s*\((.+)\)\s+lalu\s+tekan\s+Enter$/i, (m) => `Type page number (${m[1]}) and press Enter`],
   [/^Sampul\s+([^\n]{1,160})$/i, (m) => `Cover for ${m[1]}`],
-  [/^Hapus\s+(course|akun)\s+([^\n]{1,160})$/i, (m) => `Delete ${m[1].toLowerCase() === 'course' ? 'course' : 'account'} ${m[2]}`],
+  [
+    /^Hapus\s+(course|akun)\s+([^\n]{1,160})$/i,
+    (m) => `Delete ${m[1].toLowerCase() === 'course' ? 'course' : 'account'} ${m[2]}`,
+  ],
   [/^Pilih\s+akun\s+([^\n]{1,160})$/i, (m) => `Select account ${m[1]}`],
   [/^Kirim\s+sertifikat\s+untuk\s+([^\n]{1,160})$/i, (m) => `Send certificate for ${m[1]}`],
   [/^Ekspor\s+nilai\s+([^\n]{1,160})$/i, (m) => `Export grades for ${m[1]}`],
   [/^Masuk\s+forum\s+([^\n]{1,160})$/i, (m) => `Enter forum ${m[1]}`],
-  [/^Showing\s+(\d+)\s+of\s+(\d+)\s+course\s+yang\s+tersedia\.?$/i, (m) => `Showing ${m[1]} of ${m[2]} available courses.`],
+  [
+    /^Showing\s+(\d+)\s+of\s+(\d+)\s+course\s+yang\s+tersedia\.?$/i,
+    (m) => `Showing ${m[1]} of ${m[2]} available courses.`,
+  ],
   [/^(\d+)\s+of\s+(\d+)\s+akun$/i, (m) => `${m[1]} of ${m[2]} accounts`],
   [/^course\s+yang\s+tersedia\.?$/i, () => 'available courses.'],
   [/^akun$/i, () => 'accounts'],
   [/^Status:\s*Dipublikasikan$/i, () => 'Status: Published'],
   [/^(\d+)\s+Sesi\s*·\s*(\d+)\s+(Materi|Materials)$/i, (m) => `${m[1]} Sessions · ${m[2]} Materials`],
   [/^(\d+)\s*\/\s*(\d+)\s+syarat$/i, (m) => `${m[1]} / ${m[2]} requirements`],
-  [/^(Mandatory|Optional|Wajib|Pilihan|Opsional)\s*·\s*(\d+)\s+Sesi\s+Diskusi$/i, (m) => `${/^wajib|mandatory$/i.test(m[1]) ? 'Mandatory' : 'Optional'} · ${m[2]} Discussion Sessions`],
+  [
+    /^(Mandatory|Optional|Wajib|Pilihan|Opsional)\s*·\s*(\d+)\s+Sesi\s+Diskusi$/i,
+    (m) => `${/^wajib|mandatory$/i.test(m[1]) ? 'Mandatory' : 'Optional'} · ${m[2]} Discussion Sessions`,
+  ],
   [/^(\d+)\s+Wajib\s*·\s*(\d+)\s+(Pilihan|Opsional|Optional)$/i, (m) => `${m[1]} Mandatory · ${m[2]} Optional`],
   [/^PERCAKAPAN\s*\((\d+)\)$/i, (m) => `CONVERSATIONS (${m[1]})`],
   [/^(\d+)\s+Sesi\s+Diskusi$/i, (m) => `${m[1]} Discussion Sessions`],
@@ -305,20 +507,41 @@ const PATTERN_RULES = [
   [/^Aktivitas\s+baru$/i, () => 'New activity'],
   [/^Antrean\s*#([a-z0-9-]+)$/i, (m) => `Queue #${m[1]}`],
   [/^Sinkronisasi terakhir gagal: ([^\n]{1,200})$/i, (m) => `Last sync failed: ${m[1]}`],
-  [/^DENSO\s+Learning\s+Management\s+System\s*·\s*Kode\s+Status\s+HTTP\s+(\d+)$/i, (m) => `DENSO Learning Management System · HTTP Status Code ${m[1]}`],
-  [/^(\d{1,2})\s+(Mei|Agu|Okt|Des)\s+(\d{4})(.*)$/i, (m) => { const mon = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' }; return `${m[1]} ${mon[m[2].toLowerCase()] || m[2]} ${m[3]}${m[4]}`; }],
-  [/^(Mei|Agu|Okt|Des)\s+(\d{4})$/i, (m) => { const mon = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' }; return `${mon[m[1].toLowerCase()] || m[1]} ${m[2]}`; }],
-  [/^(Aktifkan|Nonaktifkan|Enable|Disable) ([^\n]{1,120}) (untuk|for) (Admin|Administrator|Teacher|Reviewer|Student|Teacher \/ Pengajar|Admin \/ Pengelola|Student \/ Peserta)$/i, (m) => {
-    const prefix = /^(?:nonaktif|disable)/i.test(m[1]) ? 'Disable' : 'Enable';
-    const perm = lookupDict(m[2].trim()) || m[2].trim();
-    const role = lookupDict(m[4].trim()) || m[4].trim();
-    return `${prefix} ${perm} for ${role}`;
-  }],
-  [/^([^\n]{1,120})\s+(untuk|for)\s+(Admin|Administrator|Teacher|Reviewer|Student|Teacher \/ Pengajar|Admin \/ Pengelola|Student \/ Peserta)$/i, (m) => {
-    const left = lookupDict(m[1].trim()) || m[1].trim();
-    const right = lookupDict(m[3].trim()) || m[3].trim();
-    return `${left} for ${right}`;
-  }],
+  [
+    /^DENSO\s+Learning\s+Management\s+System\s*·\s*Kode\s+Status\s+HTTP\s+(\d+)$/i,
+    (m) => `DENSO Learning Management System · HTTP Status Code ${m[1]}`,
+  ],
+  [
+    /^(\d{1,2})\s+(Mei|Agu|Okt|Des)\s+(\d{4})(.*)$/i,
+    (m) => {
+      const mon = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' };
+      return `${m[1]} ${mon[m[2].toLowerCase()] || m[2]} ${m[3]}${m[4]}`;
+    },
+  ],
+  [
+    /^(Mei|Agu|Okt|Des)\s+(\d{4})$/i,
+    (m) => {
+      const mon = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' };
+      return `${mon[m[1].toLowerCase()] || m[1]} ${m[2]}`;
+    },
+  ],
+  [
+    /^(Aktifkan|Nonaktifkan|Enable|Disable) ([^\n]{1,120}) (untuk|for) (Admin|Administrator|Teacher|Reviewer|Student|Teacher \/ Pengajar|Admin \/ Pengelola|Student \/ Peserta)$/i,
+    (m) => {
+      const prefix = /^(?:nonaktif|disable)/i.test(m[1]) ? 'Disable' : 'Enable';
+      const perm = lookupDict(m[2].trim()) || m[2].trim();
+      const role = lookupDict(m[4].trim()) || m[4].trim();
+      return `${prefix} ${perm} for ${role}`;
+    },
+  ],
+  [
+    /^([^\n]{1,120})\s+(untuk|for)\s+(Admin|Administrator|Teacher|Reviewer|Student|Teacher \/ Pengajar|Admin \/ Pengelola|Student \/ Peserta)$/i,
+    (m) => {
+      const left = lookupDict(m[1].trim()) || m[1].trim();
+      const right = lookupDict(m[3].trim()) || m[3].trim();
+      return `${left} for ${right}`;
+    },
+  ],
   [/^Edit\s+sesi\s+([^\n]{1,160})$/i, (m) => `Edit session ${m[1]}`],
   [/^Tampilkan\s+konten\s+([^\n]{1,160})$/i, (m) => `Show content for ${m[1]}`],
   [/^Sembunyikan\s+konten\s+([^\n]{1,160})$/i, (m) => `Hide content for ${m[1]}`],
@@ -368,11 +591,13 @@ export function translateRaw(raw) {
   }
 
   const actionMatch = trimmed.match(/^(Buka|Unduh|Hapus)\s+([^\n]{1,160})$/i);
-  if (actionMatch && !/^Hapus\s+(Akun|Course|Nilai|Quiz|Riwayat|Departemen|Jabatan|Penempatan|Sertifikat|Reviewer)/i.test(trimmed)) {
+  if (
+    actionMatch &&
+    !/^Hapus\s+(Akun|Course|Nilai|Quiz|Riwayat|Departemen|Jabatan|Penempatan|Sertifikat|Reviewer)/i.test(trimmed)
+  ) {
     const verb = { buka: 'Open', unduh: 'Download', hapus: 'Delete' };
     return raw.replace(trimmed, `${verb[actionMatch[1].toLowerCase()]} ${actionMatch[2]}`);
   }
 
   return translateForTargetPhrase(trimmed, raw);
 }
-

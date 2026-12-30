@@ -1,10 +1,12 @@
 const mockReq = {
-  input: jest.fn(function () { return this; }),
-  query: jest.fn()
+  input: jest.fn(function () {
+    return this;
+  }),
+  query: jest.fn(),
 };
 const mockPool = {
   connected: true,
-  request: jest.fn(() => mockReq)
+  request: jest.fn(() => mockReq),
 };
 
 jest.mock('../../src/config/database', () => ({
@@ -15,18 +17,18 @@ jest.mock('../../src/config/database', () => ({
     DateTime2: 'DateTime2',
     Char: jest.fn(() => 'Char'),
     VarChar: jest.fn(() => 'VarChar'),
-    NVarChar: jest.fn(() => 'NVarChar')
+    NVarChar: jest.fn(() => 'NVarChar'),
   },
-  pool: mockPool
+  pool: mockPool,
 }));
 
 const mockSendTwoFactorOtpEmail = jest.fn(async () => ({ sent: true }));
-jest.mock('../../src/services/account-mail', () => ({
-  sendTwoFactorOtpEmail: (...args) => mockSendTwoFactorOtpEmail(...args)
+jest.mock('../../src/services/mail/account-mail', () => ({
+  sendTwoFactorOtpEmail: (...args) => mockSendTwoFactorOtpEmail(...args),
 }));
 
 const authSessions = require('../../src/services/auth-sessions');
-const staffMfa = require('../../src/services/staff-mfa');
+const staffMfa = require('../../src/services/security/staff-mfa');
 
 beforeEach(() => {
   mockPool.connected = true;
@@ -47,7 +49,7 @@ describe('auth-sessions service', () => {
       role: 'admin',
       rememberMe: true,
       userAgent: 'JestAgent/1.0',
-      ipAddress: '127.0.0.1'
+      ipAddress: '127.0.0.1',
     });
 
     expect(created.sessionId).toBeTruthy();
@@ -66,23 +68,28 @@ describe('auth-sessions service', () => {
     mockPool.connected = true;
 
     mockReq.query.mockResolvedValueOnce({ recordset: [] });
-    expect(await authSessions.rotateRefreshSession('missing-tok')).toEqual({ ok: false, reason: 'INVALID_REFRESH_TOKEN' });
+    expect(await authSessions.rotateRefreshSession('missing-tok')).toEqual({
+      ok: false,
+      reason: 'INVALID_REFRESH_TOKEN',
+    });
 
     // Reuse detection branch
     const replayedHash = authSessions.hashRefreshToken('old-raw-token');
     mockReq.query
       .mockResolvedValueOnce({
-        recordset: [{
-          session_id: 'sid-1',
-          family_id: 'fam-1',
-          employee_npk: 'ADM02',
-          user_role: 'admin',
-          token_hash: 'newer-hash',
-          previous_token_hash: replayedHash,
-          remember_me: false,
-          revoked_at: null,
-          expires_at: new Date(Date.now() + 60_000)
-        }]
+        recordset: [
+          {
+            session_id: 'sid-1',
+            family_id: 'fam-1',
+            employee_npk: 'ADM02',
+            user_role: 'admin',
+            token_hash: 'newer-hash',
+            previous_token_hash: replayedHash,
+            remember_me: false,
+            revoked_at: null,
+            expires_at: new Date(Date.now() + 60_000),
+          },
+        ],
       })
       .mockResolvedValueOnce({ recordset: [{ session_id: 'sid-1' }] })
       .mockResolvedValueOnce({ recordset: [{ token_version: 4 }] });
@@ -93,46 +100,52 @@ describe('auth-sessions service', () => {
     // Expired branch
     mockReq.query
       .mockResolvedValueOnce({
-        recordset: [{
-          session_id: 'sid-exp',
-          family_id: 'fam-2',
-          employee_npk: 'ADM03',
-          token_hash: authSessions.hashRefreshToken('exp-tok'),
-          previous_token_hash: null,
-          revoked_at: null,
-          expires_at: new Date(Date.now() - 10_000)
-        }]
+        recordset: [
+          {
+            session_id: 'sid-exp',
+            family_id: 'fam-2',
+            employee_npk: 'ADM03',
+            token_hash: authSessions.hashRefreshToken('exp-tok'),
+            previous_token_hash: null,
+            revoked_at: null,
+            expires_at: new Date(Date.now() - 10_000),
+          },
+        ],
       })
       .mockResolvedValueOnce({ rowsAffected: [1] });
     expect(await authSessions.rotateRefreshSession('exp-tok')).toEqual({
       ok: false,
       expired: true,
-      reason: 'REFRESH_TOKEN_EXPIRED'
+      reason: 'REFRESH_TOKEN_EXPIRED',
     });
 
     // Happy rotation
     mockReq.query
       .mockResolvedValueOnce({
-        recordset: [{
-          session_id: 'sid-ok',
-          family_id: 'fam-ok',
-          employee_npk: 'ADM04',
-          token_hash: authSessions.hashRefreshToken('ok-tok'),
-          previous_token_hash: null,
-          remember_me: true,
-          revoked_at: null,
-          expires_at: new Date(Date.now() + 60_000)
-        }]
+        recordset: [
+          {
+            session_id: 'sid-ok',
+            family_id: 'fam-ok',
+            employee_npk: 'ADM04',
+            token_hash: authSessions.hashRefreshToken('ok-tok'),
+            previous_token_hash: null,
+            remember_me: true,
+            revoked_at: null,
+            expires_at: new Date(Date.now() + 60_000),
+          },
+        ],
       })
       .mockResolvedValueOnce({
-        recordset: [{
-          employee_npk: 'ADM04',
-          fullname: 'Admin Empat',
-          email: 'adm04@denso.co.id',
-          role: 'admin',
-          status: 'active',
-          token_version: 3
-        }]
+        recordset: [
+          {
+            employee_npk: 'ADM04',
+            fullname: 'Admin Empat',
+            email: 'adm04@denso.co.id',
+            role: 'admin',
+            status: 'active',
+            token_version: 3,
+          },
+        ],
       })
       .mockResolvedValueOnce({ rowsAffected: [1] });
 
@@ -176,7 +189,7 @@ describe('staff-mfa service', () => {
     const state = staffMfa.getStaffLockoutState({
       two_factor_locked_until: new Date(Date.now() + 90_000),
       two_factor_lockout_level: 2,
-      two_factor_failed_attempts: 1
+      two_factor_failed_attempts: 1,
     });
     expect(state.locked).toBe(true);
     expect(state.lockoutLevel).toBe(2);
@@ -192,13 +205,18 @@ describe('staff-mfa service', () => {
     await expect(staffMfa.issueAndSendStaffOtp({ employee_npk: 'ADM1', email: 'not-email' })).rejects.toThrow();
 
     mockReq.query.mockResolvedValueOnce({ recordset: [{ sent_at: new Date() }] });
-    await expect(staffMfa.issueAndSendStaffOtp({ employee_npk: 'ADM1', email: 'adm@denso.co.id' })).rejects.toThrow(/detik/i);
+    await expect(staffMfa.issueAndSendStaffOtp({ employee_npk: 'ADM1', email: 'adm@denso.co.id' })).rejects.toThrow(
+      /detik/i
+    );
 
     mockReq.query
       .mockResolvedValueOnce({ recordset: [] })
       .mockResolvedValueOnce({ rowsAffected: [1] })
       .mockResolvedValueOnce({ rowsAffected: [1] });
-    const issued = await staffMfa.issueAndSendStaffOtp({ employee_npk: 'ADM1', email: 'adm@denso.co.id', fullname: 'Admin' }, 'login');
+    const issued = await staffMfa.issueAndSendStaffOtp(
+      { employee_npk: 'ADM1', email: 'adm@denso.co.id', fullname: 'Admin' },
+      'login'
+    );
     expect(issued.expiresMinutes).toBe(5);
     expect(mockSendTwoFactorOtpEmail).toHaveBeenCalledTimes(1);
   });
@@ -208,11 +226,13 @@ describe('staff-mfa service', () => {
 
     mockReq.query
       .mockResolvedValueOnce({
-        recordset: [{
-          otp_id: 11,
-          code_hash: staffMfa.hashStaffOtpCode('ADM1', '123456', 'login'),
-          expires_at: new Date(Date.now() - 5000)
-        }]
+        recordset: [
+          {
+            otp_id: 11,
+            code_hash: staffMfa.hashStaffOtpCode('ADM1', '123456', 'login'),
+            expires_at: new Date(Date.now() - 5000),
+          },
+        ],
       })
       .mockResolvedValueOnce({ rowsAffected: [1] });
     expect(await staffMfa.verifyAndConsumeStaffOtp('ADM1', '123456', 'login')).toBe(false);
@@ -220,7 +240,7 @@ describe('staff-mfa service', () => {
     const validHash = staffMfa.hashStaffOtpCode('ADM1', '654321', 'login');
     mockReq.query
       .mockResolvedValueOnce({
-        recordset: [{ otp_id: 12, code_hash: validHash, expires_at: new Date(Date.now() + 60_000) }]
+        recordset: [{ otp_id: 12, code_hash: validHash, expires_at: new Date(Date.now() + 60_000) }],
       })
       .mockResolvedValueOnce({ rowsAffected: [1] });
     expect(await staffMfa.verifyAndConsumeStaffOtp('ADM1', '654321', 'login')).toBe(true);

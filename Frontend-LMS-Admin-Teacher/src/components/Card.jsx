@@ -24,15 +24,9 @@ export default function Card({
         <div className="flex flex-col gap-2.5 border-b border-outline px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-4">
           <div className="min-w-0 flex-1">
             {title && (
-              <h2 className="text-[15px] font-bold leading-snug text-on-surface sm:text-[1.0625rem]">
-                {title}
-              </h2>
+              <h2 className="text-[15px] font-bold leading-snug text-on-surface sm:text-[1.0625rem]">{title}</h2>
             )}
-            {subtitle && (
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                {subtitle}
-              </p>
-            )}
+            {subtitle && <p className="mt-0.5 text-xs leading-relaxed text-muted">{subtitle}</p>}
           </div>
           {action && <div className="flex flex-wrap shrink-0 items-center gap-2">{action}</div>}
         </div>

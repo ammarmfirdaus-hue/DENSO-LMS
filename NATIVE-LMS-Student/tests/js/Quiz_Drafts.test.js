@@ -70,7 +70,7 @@ test('DX_LMS_M_Form_Persist covers scopes and edge cases', async () => {
     return origAdd(type, fn, opts);
   });
 
-  runScript('public/assets/js/DX_LMS_M_Form_Persist.js');
+  runScript('public/assets/js/utils/DX_LMS_M_Form_Persist.js');
   expect(document.querySelector('select[name="level"]').value).toBe('B');
   expect(localStorage.getItem('dls_sp_form_v1:custom:scoped::#staleKey')).toBeNull();
 
@@ -155,7 +155,7 @@ test('DX_LMS_M_Table_Scroll_Hint triggers mobile scroll nudge via', () => {
   Object.defineProperty(wrap, 'clientWidth', { configurable: true, value: 320 });
   wrap.getBoundingClientRect = () => ({ width: 320, height: 180, left: 0, right: 320, top: 20, bottom: 200 });
 
-  runScript('public/assets/js/DX_LMS_M_Table_Scroll_Hint.js');
+  runScript('public/assets/js/utils/DX_LMS_M_Table_Scroll_Hint.js');
   expect(wrap.getAttribute('data-dls-can-scroll-right')).toBe('true');
   expect(typeof ioCallback).toBe('function');
 

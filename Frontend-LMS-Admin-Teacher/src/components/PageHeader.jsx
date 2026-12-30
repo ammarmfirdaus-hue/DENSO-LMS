@@ -15,7 +15,7 @@ export default function PageHeader({
   refreshDisabled = false,
   refreshLabel = 'Muat Ulang',
   showRefresh = true,
-  className = ''
+  className = '',
 }) {
   const alignClass = actionsAlign === 'center' ? 'sm:items-center' : 'sm:items-end';
   const actionsAlignClass = actionsAlign === 'center' ? 'sm:self-center' : 'sm:self-end';
@@ -42,9 +42,7 @@ export default function PageHeader({
             </p>
           )}
           <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-on-surface sm:text-2xl">
-              {title}
-            </h1>
+            <h1 className="text-xl font-bold tracking-tight text-on-surface sm:text-2xl">{title}</h1>
             {badge && <div className="shrink-0">{badge}</div>}
           </div>
         </div>
@@ -58,9 +56,7 @@ export default function PageHeader({
       {(actions || showRefresh) && (
         <div className={`contents sm:flex sm:shrink-0 sm:flex-wrap sm:items-center sm:gap-2 ${actionsAlignClass}`}>
           {actions && (
-            <div className="col-span-2 row-start-3 mt-1 flex flex-wrap items-center gap-2 sm:contents">
-              {actions}
-            </div>
+            <div className="col-span-2 row-start-3 mt-1 flex flex-wrap items-center gap-2 sm:contents">{actions}</div>
           )}
           {showRefresh && (
             <div className="col-start-2 row-start-1 self-center sm:self-auto">

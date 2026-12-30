@@ -70,7 +70,7 @@ final class StudentForumCategoryTest extends TestCase
     // Verifies forum category redirects invalid parameters, non-materi categories, and unknown session IDs.
     public function testForumCategoryAndMaterialRoutes(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Forum/DX_LMS_T_Student_Forum_Category.php';
 
@@ -128,7 +128,7 @@ final class StudentForumCategoryTest extends TestCase
     // Verifies StudentQuizController redirects invalid quiz queries and handles final assessment access for a seeded course.
     public function testQuizControllerGuardsAndFinalUnlock(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Quiz.php';
 

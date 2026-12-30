@@ -102,5 +102,3 @@ function dlsRenderComponentDxLmsMCourseLiveGuard(array $dlsVars = []): void
 </script>
     <?php
 }
-
-

@@ -25,8 +25,8 @@ final class StudentQuizTest extends TestCase
     // Verifies progressive 3-failure Email OTP lockout and reset state transitions.
     public function testTwoFactorLockoutState(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
 
         $pdo = db();
         DlsEmailOtp2FA::resetLockout($pdo, 1);
@@ -49,9 +49,9 @@ final class StudentQuizTest extends TestCase
     // Verifies EmailOtp2FA masking and expired OTP rejection, DevLogger redaction, request middleware execution, and quiz violation recording.
     public function testEmailOtp2FaDevLoggerAndRequestMiddlewareHelpers(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
-        require_once APP_ROOT . '/includes/DevLogger.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/utils/DevLogger.php';
         require_once APP_ROOT . '/Core/DX_LMS_M_Request_Middleware.php';
 
         $this->assertSame('di**@denso.co.id', DlsEmailOtp2FA::maskEmail('dina@denso.co.id'));

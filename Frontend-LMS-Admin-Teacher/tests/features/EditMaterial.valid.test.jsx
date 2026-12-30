@@ -81,4 +81,3 @@ describe('EditMaterialModal validation and file handling', () => {
     }
   });
 });
-

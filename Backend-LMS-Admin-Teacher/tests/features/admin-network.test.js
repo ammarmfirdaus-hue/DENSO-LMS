@@ -5,7 +5,7 @@ const {
   isIpInList,
   resolveEffectiveClientIp,
   isStudentOrPublicEndpoint,
-  createAdminNetworkGuard
+  createAdminNetworkGuard,
 } = require('../../src/middleware/admin-network');
 
 function sendReq(port, path, { method = 'GET', headers = {} } = {}) {
@@ -13,7 +13,9 @@ function sendReq(port, path, { method = 'GET', headers = {} } = {}) {
     const req = http.request({ host: '127.0.0.1', port, path, method, headers }, (res) => {
       let body = '';
       res.setEncoding('utf8');
-      res.on('data', (chunk) => { body += chunk; });
+      res.on('data', (chunk) => {
+        body += chunk;
+      });
       res.on('end', () => resolve({ status: res.statusCode, text: body, headers: res.headers }));
     });
     req.on('error', reject);
@@ -39,26 +41,36 @@ describe('admin-network IP allowlist middleware', () => {
       socket: { remoteAddress: '192.168.1.50' },
       headers: {
         'cf-connecting-ip': '114.10.113.146',
-        'x-forwarded-for': '114.10.113.146'
-      }
+        'x-forwarded-for': '114.10.113.146',
+      },
     };
     expect(resolveEffectiveClientIp(req, trusted)).toEqual({
       ip: '192.168.1.50',
-      isInternalServerCall: false
+      isInternalServerCall: false,
     });
   });
 
   test('honors CF-Connecting-IP and treats headerless Docker peers as internal server calls', () => {
     const trusted = compileIpList('127.0.0.1,::1,172.16.0.0/12');
-    expect(resolveEffectiveClientIp({
-      socket: { remoteAddress: '172.18.0.8' },
-      headers: { 'cf-connecting-ip': '180.250.10.5' }
-    }, trusted)).toEqual({ ip: '180.250.10.5', isInternalServerCall: false });
+    expect(
+      resolveEffectiveClientIp(
+        {
+          socket: { remoteAddress: '172.18.0.8' },
+          headers: { 'cf-connecting-ip': '180.250.10.5' },
+        },
+        trusted
+      )
+    ).toEqual({ ip: '180.250.10.5', isInternalServerCall: false });
 
-    expect(resolveEffectiveClientIp({
-      socket: { remoteAddress: '172.18.0.7' },
-      headers: {}
-    }, trusted)).toEqual({ ip: '172.18.0.7', isInternalServerCall: true });
+    expect(
+      resolveEffectiveClientIp(
+        {
+          socket: { remoteAddress: '172.18.0.7' },
+          headers: {},
+        },
+        trusted
+      )
+    ).toEqual({ ip: '172.18.0.7', isInternalServerCall: true });
   });
 
   test('allows Student/public routes and blocks Admin/Staff routes outside allowlist', () => {
@@ -84,10 +96,12 @@ describe('admin-network IP allowlist middleware', () => {
 
   test('HTTP middleware blocks outsiders via proxied student nginx and allows Wi-Fi/internal callers', async () => {
     const app = express();
-    app.use(createAdminNetworkGuard({
-      allowedIps: '127.0.0.1,::1,10.115.86.0/24,114.10.113.146',
-      trustedProxies: '127.0.0.1,::1,172.16.0.0/12'
-    }));
+    app.use(
+      createAdminNetworkGuard({
+        allowedIps: '127.0.0.1,::1,10.115.86.0/24,114.10.113.146',
+        trustedProxies: '127.0.0.1,::1,172.16.0.0/12',
+      })
+    );
     app.get('/api/v1/users', (_req, res) => res.json({ ok: true }));
     app.get('/api/v1/forum/threads/1', (_req, res) => res.json({ ok: true }));
     app.post('/api/v1/auth/login', (_req, res) => res.json({ ok: true }));
@@ -105,26 +119,26 @@ describe('admin-network IP allowlist middleware', () => {
 
       // Outsider requesting HTML -> 403 HTML page
       const blockedHtml = await sendReq(port, '/api/v1/users', {
-        headers: { Accept: 'text/html', 'CF-Connecting-IP': '180.250.10.5' }
+        headers: { Accept: 'text/html', 'CF-Connecting-IP': '180.250.10.5' },
       });
       expect(blockedHtml.status).toBe(403);
       expect(blockedHtml.text).toContain('Akses Ditolak');
 
       // Outsider calling Student route -> 200 OK
       const studentOk = await sendReq(port, '/api/v1/forum/threads/1', {
-        headers: { 'CF-Connecting-IP': '180.250.10.5' }
+        headers: { 'CF-Connecting-IP': '180.250.10.5' },
       });
       expect(studentOk.status).toBe(200);
 
       // Allowed public Wi-Fi IP via Cloudflare Tunnel -> 200 OK
       const wifiPubOk = await sendReq(port, '/api/v1/users', {
-        headers: { 'CF-Connecting-IP': '114.10.113.146' }
+        headers: { 'CF-Connecting-IP': '114.10.113.146' },
       });
       expect(wifiPubOk.status).toBe(200);
 
       // Allowed LAN Wi-Fi IP via nginx X-Forwarded-For -> 200 OK
       const wifiLanOk = await sendReq(port, '/api/v1/users', {
-        headers: { 'X-Forwarded-For': '10.115.86.149' }
+        headers: { 'X-Forwarded-For': '10.115.86.149' },
       });
       expect(wifiLanOk.status).toBe(200);
 

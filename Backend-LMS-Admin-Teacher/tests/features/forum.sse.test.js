@@ -9,10 +9,12 @@ function mockMakeReq() {
   const req = {
     input: () => req,
     query: jest.fn(async (q) => {
-      if (q.includes('SELECT c.course_code')) return { recordset: [{ course_code: 'CRS-1', session_code: 10, is_open: 1 }] };
+      if (q.includes('SELECT c.course_code'))
+        return { recordset: [{ course_code: 'CRS-1', session_code: 10, is_open: 1 }] };
       if (q.includes('OUTPUT INSERTED.thread_id')) return { recordset: [{ thread_id: 99 }] };
       if (q.includes('AS is_open')) return { recordset: [{ is_open: 1 }] };
-      if (q.includes('FROM dbo.employee_accounts') || q.includes('FROM dbo.courses c')) return { recordset: [{ ok: 1 }] };
+      if (q.includes('FROM dbo.employee_accounts') || q.includes('FROM dbo.courses c'))
+        return { recordset: [{ ok: 1 }] };
       return { recordset: [{ thread_id: 1, title: 'Topik', status: 'visible' }] };
     }),
   };
@@ -26,8 +28,12 @@ class MockTransaction {
 }
 
 class MockTxReq {
-  input() { return this; }
-  async query() { return { recordset: [] }; }
+  input() {
+    return this;
+  }
+  async query() {
+    return { recordset: [] };
+  }
 }
 
 jest.mock('../../src/config/database', () => ({
@@ -43,7 +49,10 @@ jest.mock('../../src/config/database', () => ({
 }));
 
 jest.mock('../../src/middleware/auth', () => ({
-  authenticate: (req, _res, next) => { req.user = mockUser; next(); },
+  authenticate: (req, _res, next) => {
+    req.user = mockUser;
+    next();
+  },
   requirePermission: () => (_req, _res, next) => next(),
 }));
 
@@ -60,12 +69,12 @@ jest.mock('../../src/middleware/forum-upload', () => ({
   forumImageUpload: { single: () => (_req, _res, next) => next() },
 }));
 
-jest.mock('../../src/services/forum-image', () => ({
+jest.mock('../../src/services/media/forum-image', () => ({
   validateForumImageBuffer: () => true,
   convertForumImageToWebP: async () => Buffer.from('WEBP'),
 }));
 
-jest.mock('../../src/services/forum-events', () => ({
+jest.mock('../../src/services/events/forum-events', () => ({
   forumEvents: mockForumEvents,
   publishForumEvent: jest.fn(),
 }));
@@ -104,16 +113,17 @@ describe('forum management, threads, and SSE events', () => {
   test('streams SSE ready and forum events with concurrent connection', async () => {
     mockUser = { sub: 'ADM99', role: 'admin', exp: Math.floor(Date.now() / 1000) + 3600 };
 
-    const openStream = () => new Promise((resolve, reject) => {
-      const req = http.get(`${baseUrl}/events?courseCode=CRS-1&sessionCode=10`, (res) => {
-        let received = '';
-        res.on('data', (chunk) => {
-          received += chunk.toString('utf8');
-          if (received.includes('event: ready')) resolve({ req, res, received });
+    const openStream = () =>
+      new Promise((resolve, reject) => {
+        const req = http.get(`${baseUrl}/events?courseCode=CRS-1&sessionCode=10`, (res) => {
+          let received = '';
+          res.on('data', (chunk) => {
+            received += chunk.toString('utf8');
+            if (received.includes('event: ready')) resolve({ req, res, received });
+          });
         });
+        req.on('error', reject);
       });
-      req.on('error', reject);
-    });
 
     const s1 = await openStream();
     const s2 = await openStream();
@@ -150,11 +160,14 @@ describe('forum management, threads, and SSE events', () => {
 
     mockUser = { sub: 'STU07', role: 'student', exp: Math.floor(Date.now() / 1000) + 3600 };
     expect((await fetch(`${baseUrl}/management/courses`)).status).toBe(403);
-    expect((await fetch(`${baseUrl}/management/sessions/CRS-1/10`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isOpen: true }),
-    })).status).toBe(403);
+    expect(
+      (
+        await fetch(`${baseUrl}/management/sessions/CRS-1/10`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isOpen: true }),
+        })
+      ).status
+    ).toBe(403);
   });
 });
-

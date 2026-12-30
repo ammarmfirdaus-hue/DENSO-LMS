@@ -2,7 +2,7 @@
 // Unit tests for edit profile modal interactions, client-side validation, and API error handling.
 const path = require('node:path');
 
-const modalScript = path.resolve(__dirname, '../../public/assets/js/DX_LMS_M_Edit_Profile_Modal.js');
+const modalScript = path.resolve(__dirname, '../../public/assets/js/components/DX_LMS_M_Edit_Profile_Modal.js');
 
 function mountModalDom() {
   document.documentElement.className = '';

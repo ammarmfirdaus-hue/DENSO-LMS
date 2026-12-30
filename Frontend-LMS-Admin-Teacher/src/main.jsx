@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api, authToken, getStudentAppUrl, initializeApiBase } from './api/client';
-import { I18nProvider } from './utils/i18n';
+import { I18nProvider } from './context/i18n';
 import LoginPage from './features/auth/DX_LMS_M_Auth_Login';
 import TopProgressBar from './components/TopProgressBar';
 import { topProgress } from './utils/topProgress';
@@ -31,7 +31,7 @@ const GlobalImagePreview = React.lazy(() => import('./components/GlobalImagePrev
 const GlobalFormPersistence = React.lazy(() => import('./components/GlobalFormPersistence'));
 const MobileTableScrollHint = React.lazy(() => import('./components/MobileTableScrollHint'));
 import { registerPwaServiceWorker } from './pwa/registerServiceWorker';
-import { installFrontendSentryHandlers } from './utils/sentry';
+import { installFrontendSentryHandlers } from './services/sentry';
 import './utils/action-controls.js';
 import './styles/index.css';
 
@@ -49,28 +49,37 @@ export function Application() {
     if (!isReviewerRoute) return false;
     if (location.search.includes('token=')) return true;
     if (location.pathname.startsWith('/review/') && location.pathname !== '/review/course') return true;
-    try { return Boolean(sessionStorage.getItem('dls_reviewer_portal_token')); } catch { return false; }
+    try {
+      return Boolean(sessionStorage.getItem('dls_reviewer_portal_token'));
+    } catch {
+      return false;
+    }
   })();
   const isVerifyRoute = location.pathname === '/verify' || location.pathname.startsWith('/verify/');
   const isPublicRoute = (isReviewerRoute && (!session || hasEmailReviewSession)) || isVerifyRoute;
   const sessionExpiryHandledRef = useRef(false);
 
-  const forceLogout = useCallback((message = '') => {
-    if (sessionExpiryHandledRef.current) return;
-    sessionExpiryHandledRef.current = true;
-    authToken.clear();
-    setSession(null);
-    try {
-      localStorage.removeItem('dls_staff_has_session');
-      localStorage.setItem('dls_auth_sync_logout', String(Date.now()));
-    } catch { /* ignore */ }
-    if (location.pathname !== '/login') {
-      void navigate('/login', { replace: true });
-    }
-    if (message) {
-      void import('./utils/alert').then((m) => m.default.warning('Sesi Berakhir', message));
-    }
-  }, [location.pathname, navigate]);
+  const forceLogout = useCallback(
+    (message = '') => {
+      if (sessionExpiryHandledRef.current) return;
+      sessionExpiryHandledRef.current = true;
+      authToken.clear();
+      setSession(null);
+      try {
+        localStorage.removeItem('dls_staff_has_session');
+        localStorage.setItem('dls_auth_sync_logout', String(Date.now()));
+      } catch {
+        /* ignore */
+      }
+      if (location.pathname !== '/login') {
+        void navigate('/login', { replace: true });
+      }
+      if (message) {
+        void import('./utils/alert').then((m) => m.default.warning('Sesi Berakhir', message));
+      }
+    },
+    [location.pathname, navigate]
+  );
 
   // On startup, resolve API base and restore cookie session (redirects students to the student app).
   useEffect(() => {
@@ -79,7 +88,11 @@ export function Application() {
 
     async function restoreSession() {
       const hasSessionHint = (() => {
-        try { return localStorage.getItem('dls_staff_has_session') === '1'; } catch { return false; }
+        try {
+          return localStorage.getItem('dls_staff_has_session') === '1';
+        } catch {
+          return false;
+        }
       })();
       if (window.location.pathname === '/login' && !hasSessionHint) {
         await initializeApiBase();
@@ -96,21 +109,35 @@ export function Application() {
         }
         if (!canAccessStaffPortal(result.user)) {
           authToken.clear();
-          try { localStorage.removeItem('dls_staff_has_session'); } catch { /* ignore */ }
+          try {
+            localStorage.removeItem('dls_staff_has_session');
+          } catch {
+            /* ignore */
+          }
           return;
         }
-        try { localStorage.setItem('dls_staff_has_session', '1'); } catch { /* ignore */ }
+        try {
+          localStorage.setItem('dls_staff_has_session', '1');
+        } catch {
+          /* ignore */
+        }
         if (mounted) setSession(result.user);
       } catch {
         authToken.clear();
-        try { localStorage.removeItem('dls_staff_has_session'); } catch { /* ignore */ }
+        try {
+          localStorage.removeItem('dls_staff_has_session');
+        } catch {
+          /* ignore */
+        }
       } finally {
         if (mounted) setAuthReady(true);
       }
     }
 
     void restoreSession();
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [isPublicRoute]);
 
   const refreshSession = useCallback(async () => {
@@ -125,7 +152,13 @@ export function Application() {
       }
     } catch (error) {
       const msg = String(error?.message || '').toLowerCase();
-      if (msg.includes('sesi') || msg.includes('login') || msg.includes('unauthorized') || msg.includes('401') || msg.includes('autentikasi')) {
+      if (
+        msg.includes('sesi') ||
+        msg.includes('login') ||
+        msg.includes('unauthorized') ||
+        msg.includes('401') ||
+        msg.includes('autentikasi')
+      ) {
         forceLogout('Sesi Anda telah berakhir. Demi keamanan, silakan masuk kembali.');
       }
     }
@@ -182,12 +215,20 @@ export function Application() {
       return;
     }
     if (!canAccessStaffPortal(resultUser)) {
-      try { await api('/auth/logout', { method: 'POST', body: '{}' }); } catch { /* ignore */ }
+      try {
+        await api('/auth/logout', { method: 'POST', body: '{}' });
+      } catch {
+        /* ignore */
+      }
       authToken.clear();
       throw new Error('Akun tidak memiliki akses ke portal ini.');
     }
     sessionExpiryHandledRef.current = false;
-    try { localStorage.setItem('dls_staff_has_session', '1'); } catch { /* ignore */ }
+    try {
+      localStorage.setItem('dls_staff_has_session', '1');
+    } catch {
+      /* ignore */
+    }
     setSession(resultUser);
     void navigate('/');
   }
@@ -196,7 +237,7 @@ export function Application() {
     await initializeApiBase();
     const result = await api('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ npk, password, rememberMe: Boolean(rememberMe), portal: 'staff' })
+      body: JSON.stringify({ npk, password, rememberMe: Boolean(rememberMe), portal: 'staff' }),
     });
     if (!result.requiresTwoFactor) {
       await finalizeStaffSession(result.user);
@@ -209,14 +250,26 @@ export function Application() {
     try {
       localStorage.removeItem('dls_staff_has_session');
       localStorage.setItem('dls_auth_sync_logout', String(Date.now()));
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     setSession(null);
     void navigate('/login', { replace: true });
-    try { await api('/auth/logout', { method: 'POST', body: '{}' }); } catch { /* local logout still proceeds */ }
+    try {
+      await api('/auth/logout', { method: 'POST', body: '{}' });
+    } catch {
+      /* local logout still proceeds */
+    }
   }
   if (isVerifyRoute) {
     return (
-      <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">Memuat halaman verifikasi...</div>}>
+      <React.Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">
+            Memuat halaman verifikasi...
+          </div>
+        }
+      >
         <Routes>
           <Route path="/verify" element={<CertificateVerifyPage />} />
           <Route path="/verify/:code" element={<CertificateVerifyPage />} />
@@ -227,7 +280,13 @@ export function Application() {
   }
   if (isReviewerRoute && (!session || hasEmailReviewSession)) {
     return (
-      <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">Memuat portal reviewer...</div>}>
+      <React.Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">
+            Memuat portal reviewer...
+          </div>
+        }
+      >
         <Routes>
           <Route path="/review" element={<ReviewerPortalPage />} />
           <Route path="/review/course" element={<ReviewerPortalPage />} />
@@ -263,15 +322,19 @@ export function Application() {
       ['/users', ['users.view', 'users.manage']],
       ['/reviewers', ['reviewers.view', 'reviewers.manage']],
       ['/roles', 'roles.manage'],
-      ['/settings/api', 'settings.api']
+      ['/settings/api', 'settings.api'],
     ];
     return candidates.find(([, perm]) => hasPermission(session, perm))?.[0] || null;
   })();
 
-  const protect = (perm, element) => (hasPermission(session, perm) ? element : <Navigate to={fallbackRoute || '/'} replace />);
-  const defaultHome = !fallbackRoute || hasPermission(session, 'dashboard.view')
-    ? <DashboardPage />
-    : <Navigate to={fallbackRoute} replace />;
+  const protect = (perm, element) =>
+    hasPermission(session, perm) ? element : <Navigate to={fallbackRoute || '/'} replace />;
+  const defaultHome =
+    !fallbackRoute || hasPermission(session, 'dashboard.view') ? (
+      <DashboardPage />
+    ) : (
+      <Navigate to={fallbackRoute} replace />
+    );
 
   return (
     <React.Suspense fallback={<RouteSuspenseFallback />}>
@@ -291,8 +354,26 @@ export function Application() {
           <Route path="grades" element={protect('grades.view', <GradesPage />)} />
           <Route path="forum" element={protect('forum.view', <ForumPage />)} />
           <Route path="notifications" element={protect('notifications.view', <NotificationsPage />)} />
-          <Route path="certificates" element={['admin', 'teacher'].includes(String(session?.role || '').toLowerCase()) ? <CertificatesPage session={session} /> : <Navigate to={fallbackRoute || '/'} replace />} />
-          <Route path="support-chat" element={String(session?.role || '').toLowerCase() === 'admin' ? <SupportChatPage /> : <Navigate to={fallbackRoute || '/'} replace />} />
+          <Route
+            path="certificates"
+            element={
+              ['admin', 'teacher'].includes(String(session?.role || '').toLowerCase()) ? (
+                <CertificatesPage session={session} />
+              ) : (
+                <Navigate to={fallbackRoute || '/'} replace />
+              )
+            }
+          />
+          <Route
+            path="support-chat"
+            element={
+              String(session?.role || '').toLowerCase() === 'admin' ? (
+                <SupportChatPage />
+              ) : (
+                <Navigate to={fallbackRoute || '/'} replace />
+              )
+            }
+          />
           <Route path="enrollments" element={<Navigate to="/courses" replace />} />
           <Route path="reviewers" element={<Navigate to="/users?role=reviewer" replace />} />
           <Route path="users" element={protect(['users.view', 'users.manage'], <UsersPage />)} />

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import NotificationComposeModal from '../../src/features/notifications/notifications-page/NotificationComposeModal';
-import ForumCourseDetail from '../../src/features/forum/ForumCourseDetail';
+import NotificationComposeModal from '../../src/features/notifications/components/NotificationComposeModal';
+import ForumCourseDetail from '../../src/features/forum/components/ForumCourseDetail';
 import { applyDomTreeLocale, syncDocumentTitle } from '../../src/utils/i18n/domTranslator';
 
 describe('NotificationComposeModal and edge cases', () => {
@@ -16,7 +16,13 @@ describe('NotificationComposeModal and edge cases', () => {
     const setSendEmail = jest.fn();
     const setShowPopup = jest.fn();
 
-    const member = { npk: 'STU01', name: 'Budi Santoso', department: 'Produksi', role: 'student', email: 'budi@denso.co.id' };
+    const member = {
+      npk: 'STU01',
+      name: 'Budi Santoso',
+      department: 'Produksi',
+      role: 'student',
+      email: 'budi@denso.co.id',
+    };
     const { rerender } = render(
       <NotificationComposeModal
         isOpen
@@ -104,8 +110,24 @@ describe('NotificationComposeModal and edge cases', () => {
     const onOpenNewThread = jest.fn();
 
     const sessionList = [
-      { course_code: 'K3-01', session_code: 'S1', session_id: 10, session_title: 'Sesi 1', is_open: true, threads_count: 2, unanswered_count: 1 },
-      { course_code: 'K3-01', session_code: 'S2', session_id: 11, session_title: 'Sesi 2', is_open: false, threads_count: 0, unanswered_count: 0 },
+      {
+        course_code: 'K3-01',
+        session_code: 'S1',
+        session_id: 10,
+        session_title: 'Sesi 1',
+        is_open: true,
+        threads_count: 2,
+        unanswered_count: 1,
+      },
+      {
+        course_code: 'K3-01',
+        session_code: 'S2',
+        session_id: 11,
+        session_title: 'Sesi 2',
+        is_open: false,
+        threads_count: 0,
+        unanswered_count: 0,
+      },
     ];
     const threads = [
       {
@@ -132,7 +154,14 @@ describe('NotificationComposeModal and edge cases', () => {
     render(
       <MemoryRouter>
         <ForumCourseDetail
-          course={{ course_id: 1, title: 'Keselamatan K3', course_code: 'K3-01', category: 'Wajib', division: 'Produksi', sessions: sessionList }}
+          course={{
+            course_id: 1,
+            title: 'Keselamatan K3',
+            course_code: 'K3-01',
+            category: 'Wajib',
+            division: 'Produksi',
+            sessions: sessionList,
+          }}
           selectedSession={sessionList[0]}
           threads={threads}
           details={{}}

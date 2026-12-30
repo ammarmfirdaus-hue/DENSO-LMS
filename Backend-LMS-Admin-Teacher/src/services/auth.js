@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const { sql, pool } = require('../config/database');
 const env = require('../config/env');
 const { authenticateStudent } = require('./student-auth');
-const { comparePassword } = require('./bcrypt-pool');
+const { comparePassword } = require('./security/bcrypt-pool');
 
 // Keep the password verification cost similar for unknown and known accounts.
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync('DLS-invalid-account-password', 12);
@@ -46,14 +46,17 @@ async function login(npk, password, options = {}) {
     tokenVersion,
     twoFactorEnabled: Boolean(user.two_factor_enabled),
     twoFactorMethod: String(user.two_factor_method || 'none'),
-    accountRow: user
+    accountRow: user,
   };
 }
 
 // Signs an HS256 JWT bound to the configured issuer and audience.
 function issueToken(claims, expiresIn = env.JWT_TTL) {
   return jwt.sign(claims, env.JWT_SECRET, {
-    algorithm: 'HS256', expiresIn, issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
+    algorithm: 'HS256',
+    expiresIn,
+    issuer: env.JWT_ISSUER,
+    audience: env.JWT_AUDIENCE,
   });
 }
 
@@ -77,16 +80,24 @@ function shouldApplySsoCookieDomain(req, cookieDomain) {
 // Computes HttpOnly/Secure/SameSite flags; uses SameSite=None only for cross-site HTTPS origins.
 function cookieSecurityOptions(res) {
   const req = res?.req;
-  const forwardedProto = String(req?.get?.('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  const forwardedProto = String(req?.get?.('x-forwarded-proto') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
   const origin = String(req?.get?.('origin') || '');
-  const isHttps = env.NODE_ENV === 'production' || Boolean(req?.secure) || forwardedProto === 'https' || origin.startsWith('https://');
-  const isCrossSiteHttps = isHttps && origin.startsWith('https://') && !/^https:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin);
+  const isHttps =
+    env.NODE_ENV === 'production' ||
+    Boolean(req?.secure) ||
+    forwardedProto === 'https' ||
+    origin.startsWith('https://');
+  const isCrossSiteHttps =
+    isHttps && origin.startsWith('https://') && !/^https:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin);
   return {
     httpOnly: true,
     secure: isHttps,
     sameSite: isCrossSiteHttps ? 'none' : 'lax',
     path: '/',
-    ...(shouldApplySsoCookieDomain(req, env.SSO_COOKIE_DOMAIN) ? { domain: env.SSO_COOKIE_DOMAIN } : {})
+    ...(shouldApplySsoCookieDomain(req, env.SSO_COOKIE_DOMAIN) ? { domain: env.SSO_COOKIE_DOMAIN } : {}),
   };
 }
 
@@ -117,11 +128,14 @@ function setSsoCookie(res, token, options = {}) {
     expiresIn = rememberMe ? '30d' : '8h';
   }
   const sessionToken = jwt.sign(claims, env.JWT_SECRET, {
-    algorithm: 'HS256', expiresIn, issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
+    algorithm: 'HS256',
+    expiresIn,
+    issuer: env.JWT_ISSUER,
+    audience: env.JWT_AUDIENCE,
   });
   res.cookie(env.SSO_COOKIE_NAME, sessionToken, {
     ...cookieSecurityOptions(res),
-    maxAge
+    maxAge,
   });
 }
 
@@ -135,7 +149,7 @@ function setRefreshCookie(res, refreshToken, options = {}) {
   res.cookie(getRefreshCookieName(), refreshToken, {
     ...cookieSecurityOptions(res),
     path: '/api/v1/auth',
-    maxAge
+    maxAge,
   });
 }
 
@@ -150,10 +164,22 @@ function readRefreshCookie(req) {
   for (const part of String(cookieHeader).split(';')) {
     const eq = part.indexOf('=');
     if (eq > 0 && part.slice(0, eq).trim() === target) {
-      try { return decodeURIComponent(part.slice(eq + 1).trim()); } catch { return ''; }
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        return '';
+      }
     }
   }
   return '';
 }
 
-module.exports = { login, issueToken, setSsoCookie, setRefreshCookie, clearSsoCookie, readRefreshCookie, getRefreshCookieName };
+module.exports = {
+  login,
+  issueToken,
+  setSsoCookie,
+  setRefreshCookie,
+  clearSsoCookie,
+  readRefreshCookie,
+  getRefreshCookieName,
+};

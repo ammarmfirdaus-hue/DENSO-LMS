@@ -13,10 +13,10 @@ import Pagination, { usePagination } from '../../components/Pagination';
 import StatCard from '../../components/StatCard';
 import { hasPermission } from '../../utils/access-control';
 import showAlert from '../../utils/alert';
-import { useQueryParamState } from '../../utils/useQueryParamState';
-import { useQueueRefresh } from '../../utils/useQueueRefresh';
-import CourseCatalogCard from './courses-page/CourseCatalogCard';
-import { exportCoursesExcel } from './courses-page/exportCoursesExcel';
+import { useQueryParamState } from '../../hooks/useQueryParamState';
+import { useQueueRefresh } from '../../hooks/useQueueRefresh';
+import CourseCatalogCard from './components/courses-page/CourseCatalogCard';
+import { exportCoursesExcel } from './services/exportCoursesExcel';
 
 function CoursesCatalogContent({ listLoading, coursesLength, pagedItems, cardProps }) {
   if (listLoading) return <ListSkeleton variant="cards" count={6} />;
@@ -85,7 +85,14 @@ export default function CoursesPage() {
   const [reviewStatusFilter, setReviewStatusFilter] = useQueryParamState('reviewStatus', 'all');
 
   const reviewCounts = useMemo(() => {
-    const counts = { all: courses.length, published: 0, pending_review: 0, approved: 0, revision_requested: 0, draft: 0 };
+    const counts = {
+      all: courses.length,
+      published: 0,
+      pending_review: 0,
+      approved: 0,
+      revision_requested: 0,
+      draft: 0,
+    };
     for (const c of courses) {
       const st = c.review_status || 'draft';
       if (st === 'published') counts.published += 1;
@@ -102,9 +109,13 @@ export default function CoursesPage() {
       courses.filter((course) => {
         const isOptionalFilter = category === 'Pilihan' || category === 'Opsional';
         const isOptionalCourse = course.category === 'Pilihan' || course.category === 'Opsional';
-        const categoryMatch = category === 'all' || course.category === category || (isOptionalFilter && isOptionalCourse);
+        const categoryMatch =
+          category === 'all' || course.category === category || (isOptionalFilter && isOptionalCourse);
         const courseRev = course.review_status || 'draft';
-        const reviewMatch = reviewStatusFilter === 'all' || courseRev === reviewStatusFilter || (reviewStatusFilter === 'pending_review' && courseRev === 'pending_admin');
+        const reviewMatch =
+          reviewStatusFilter === 'all' ||
+          courseRev === reviewStatusFilter ||
+          (reviewStatusFilter === 'pending_review' && courseRev === 'pending_admin');
         return (
           categoryMatch &&
           reviewMatch &&
@@ -142,25 +153,28 @@ export default function CoursesPage() {
     setError('');
   }, []);
 
-  const load = useCallback(async ({ silent = false } = {}) => {
-    const seq = ++loadSeqRef.current;
-    if (!silent) setLoading(true);
-    try {
-      const courseResult = await api('/dashboard/courses');
-      if (seq !== loadSeqRef.current) return;
-      const trainerResult = canAssignTrainer ? await api('/material-workflow/trainers') : null;
-      if (seq !== loadSeqRef.current) return;
-      applyCoursesResult(courseResult, trainerResult);
-    } catch (e) {
-      if (seq !== loadSeqRef.current) return;
-      if (!silent) {
-        setError(e.message);
-        void showAlert.error('Gagal Memuat Daftar Course', e.message);
+  const load = useCallback(
+    async ({ silent = false } = {}) => {
+      const seq = ++loadSeqRef.current;
+      if (!silent) setLoading(true);
+      try {
+        const courseResult = await api('/dashboard/courses');
+        if (seq !== loadSeqRef.current) return;
+        const trainerResult = canAssignTrainer ? await api('/material-workflow/trainers') : null;
+        if (seq !== loadSeqRef.current) return;
+        applyCoursesResult(courseResult, trainerResult);
+      } catch (e) {
+        if (seq !== loadSeqRef.current) return;
+        if (!silent) {
+          setError(e.message);
+          void showAlert.error('Gagal Memuat Daftar Course', e.message);
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [canAssignTrainer, applyCoursesResult]);
+    },
+    [canAssignTrainer, applyCoursesResult]
+  );
 
   useEffect(() => {
     const seq = ++loadSeqRef.current;
@@ -180,10 +194,15 @@ export default function CoursesPage() {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [canAssignTrainer, applyCoursesResult]);
 
-  useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
+  useQueueRefresh(
+    useCallback(() => load({ silent: true }), [load]),
+    { includeItemSettled: true }
+  );
 
   const selectedFilteredCourses = useMemo(
     () => filteredCourses.filter((c) => selectedCourses.has(String(c.course_id))),
@@ -221,7 +240,9 @@ export default function CoursesPage() {
     });
     if (!confirmed) return;
 
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       const result = await api('/jobs/records/delete', {
         method: 'POST',
@@ -242,29 +263,40 @@ export default function CoursesPage() {
     } catch (e) {
       setError(e.message);
       void showAlert.error('Gagal Membuat Antrean Hapus', e.message);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function assignTrainer(course) {
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
       await api(`/courses/${course.course_id}/trainer`, {
         method: 'PUT',
         body: JSON.stringify({ trainerNpk: assignments[course.course_id] ?? course.assigned_trainer_npk ?? '' }),
       });
       setNotice('Teacher course berhasil diperbarui.');
-      void showAlert.success('Teacher Berhasil Ditugaskan', `Penugasan teacher untuk course "${course.title}" telah diperbarui.`);
+      void showAlert.success(
+        'Teacher Berhasil Ditugaskan',
+        `Penugasan teacher untuk course "${course.title}" telah diperbarui.`
+      );
       await load();
     } catch (e) {
       setError(e.message);
       void showAlert.error('Gagal Menugaskan Teacher', e.message);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function deleteCourse(course) {
     if (!isAdmin) return;
     const learnerCount = Number(course.active_learners_count || 0) + Number(course.completed_learners_count || 0);
-    const learnerHint = learnerCount > 0 ? ` Saat ini terdapat ${learnerCount} student terdaftar yang memiliki progres/nilai pada course ini.` : '';
+    const learnerHint =
+      learnerCount > 0
+        ? ` Saat ini terdapat ${learnerCount} student terdaftar yang memiliki progres/nilai pada course ini.`
+        : '';
     const confirmed = await showAlert.confirm({
       title: 'Hapus Course Permanen?',
       text: `Course "${course.title}" (${course.course_code}) beserta seluruh sesi, materi, soal Pretest/Quiz/Post Test, forum, dan data enrollment terkait akan dihapus permanen.${learnerHint} Tindakan ini tidak dapat dibatalkan.`,
@@ -274,16 +306,22 @@ export default function CoursesPage() {
     });
     if (!confirmed) return;
 
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
       await api(`/courses/${course.public_id || course.course_id}`, { method: 'DELETE' });
       setNotice(`Course "${course.title}" (${course.course_code}) berhasil dihapus.`);
-      void showAlert.success('Course Dihapus', `Course "${course.title}" (${course.course_code}) telah dihapus permanen dari sistem.`);
+      void showAlert.success(
+        'Course Dihapus',
+        `Course "${course.title}" (${course.course_code}) telah dihapus permanen dari sistem.`
+      );
       await load();
     } catch (e) {
       setError(e.message);
       void showAlert.error('Gagal Menghapus Course', e.message);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -296,11 +334,25 @@ export default function CoursesPage() {
         refreshing={loading}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" icon={<Download className="size-4" />} onClick={() => exportCoursesExcel(selectedFilteredCourses.length ? selectedFilteredCourses : filteredCourses, { selectedOnly: selectedFilteredCourses.length > 0 })} disabled={loading || !filteredCourses.length}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={<Download className="size-4" />}
+              onClick={() =>
+                exportCoursesExcel(selectedFilteredCourses.length ? selectedFilteredCourses : filteredCourses, {
+                  selectedOnly: selectedFilteredCourses.length > 0,
+                })
+              }
+              disabled={loading || !filteredCourses.length}
+            >
               {selectedFilteredCourses.length ? `Export Terpilih (${selectedFilteredCourses.length})` : 'Export Excel'}
             </Button>
             {canCreateCourse && (
-              <Link to="/courses/new" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-container">
+              <Link
+                to="/courses/new"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-container"
+              >
                 <Plus className="size-4" />
                 Buat Course Baru
               </Link>
@@ -313,21 +365,66 @@ export default function CoursesPage() {
         }
       />
 
-      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
-      {notice && <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</output>}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {error}
+        </div>
+      )}
+      {notice && (
+        <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {notice}
+        </output>
+      )}
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Total Course" to="/courses#courses-list" value={summary.total} icon={<BookOpen className="size-5" />} tone="secondary" subtext="Seluruh course aktif di katalog" loading={loading} />
-        <StatCard label="Kategori Wajib" to="/courses?category=Wajib#courses-list" value={summary.mandatoryCount} icon={<ShieldCheck className="size-5" />} tone="primary" subtext="Kurikulum pelatihan wajib" loading={loading} />
-        <StatCard label="Total Sesi" to="/courses#courses-list" value={summary.totalSessions} icon={<Layers className="size-5" />} tone="info" subtext="Pertemuan di semua course" loading={loading} />
-        <StatCard label="Materi Terbit" to="/courses#courses-list" value={summary.totalMaterials} icon={<FileCheck2 className="size-5" />} tone="tertiary" subtext="Siap diakses oleh peserta" loading={loading} />
+        <StatCard
+          label="Total Course"
+          to="/courses#courses-list"
+          value={summary.total}
+          icon={<BookOpen className="size-5" />}
+          tone="secondary"
+          subtext="Seluruh course aktif di katalog"
+          loading={loading}
+        />
+        <StatCard
+          label="Kategori Wajib"
+          to="/courses?category=Wajib#courses-list"
+          value={summary.mandatoryCount}
+          icon={<ShieldCheck className="size-5" />}
+          tone="primary"
+          subtext="Kurikulum pelatihan wajib"
+          loading={loading}
+        />
+        <StatCard
+          label="Total Sesi"
+          to="/courses#courses-list"
+          value={summary.totalSessions}
+          icon={<Layers className="size-5" />}
+          tone="info"
+          subtext="Pertemuan di semua course"
+          loading={loading}
+        />
+        <StatCard
+          label="Materi Terbit"
+          to="/courses#courses-list"
+          value={summary.totalMaterials}
+          icon={<FileCheck2 className="size-5" />}
+          tone="tertiary"
+          subtext="Siap diakses oleh peserta"
+          loading={loading}
+        />
       </section>
 
       <section id="courses-list" className="scroll-mt-20 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-on-surface">Katalog Course</h2>
-            <p className="text-xs text-muted">Menampilkan {filteredCourses.length} dari {courses.length} course yang tersedia.</p>
+            <p className="text-xs text-muted">
+              Menampilkan {filteredCourses.length} dari {courses.length} course yang tersedia.
+            </p>
           </div>
           {isAdmin && filteredCourses.length > 0 && (
             <button
@@ -337,15 +434,27 @@ export default function CoursesPage() {
               onClick={toggleSelectAllFiltered}
               className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary disabled:opacity-50 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
             >
-              {selectedFilteredCourses.length === filteredCourses.length && filteredCourses.length > 0 ? 'Batal Pilih Semua' : `Pilih Semua (${filteredCourses.length})`}
+              {selectedFilteredCourses.length === filteredCourses.length && filteredCourses.length > 0
+                ? 'Batal Pilih Semua'
+                : `Pilih Semua (${filteredCourses.length})`}
             </button>
           )}
         </div>
 
         {isAdmin && selectedFilteredCourses.length > 0 && (
           <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/90 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-red-900/70 dark:bg-red-950/35">
-            <p className="text-sm font-medium text-red-900 dark:text-red-200">{selectedFilteredCourses.length} course dipilih untuk dihapus lewat antrean.</p>
-            <Button type="button" variant="danger" size="sm" icon={<Trash2 className="size-4" />} disabled={busy} onClick={deleteSelectedCourses} className="w-full sm:w-auto">
+            <p className="text-sm font-medium text-red-900 dark:text-red-200">
+              {selectedFilteredCourses.length} course dipilih untuk dihapus lewat antrean.
+            </p>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              icon={<Trash2 className="size-4" />}
+              disabled={busy}
+              onClick={deleteSelectedCourses}
+              className="w-full sm:w-auto"
+            >
               Hapus Terpilih ({selectedFilteredCourses.length})
             </Button>
           </div>
@@ -368,11 +477,15 @@ export default function CoursesPage() {
                 data-dls-action-ignore="true"
                 onClick={() => setReviewStatusFilter(tab.id)}
                 className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:min-h-0 sm:px-2.5 sm:py-1.5 ${
-                  active ? 'bg-primary text-white shadow-sm' : 'border border-outline/50 bg-surface-lowest text-on-surface hover:border-outline dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#b8b8b8]'
+                  active
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'border border-outline/50 bg-surface-lowest text-on-surface hover:border-outline dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#b8b8b8]'
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${active ? 'bg-black/25 text-white' : 'bg-surface-low text-muted dark:bg-[#242424] dark:text-[#8f8f8f]'}`}>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${active ? 'bg-black/25 text-white' : 'bg-surface-low text-muted dark:bg-[#242424] dark:text-[#8f8f8f]'}`}
+                >
                   {tab.count}
                 </span>
               </button>
@@ -390,12 +503,15 @@ export default function CoursesPage() {
           hasActiveFilters={Boolean(courseSearch) || category !== 'all' || reviewStatusFilter !== 'all'}
           onReset={() => {
             setCourseSearch('');
-            setSearchParams((prev) => {
-              const next = new URLSearchParams(prev);
-              next.delete('category');
-              next.delete('reviewStatus');
-              return next;
-            }, { replace: true });
+            setSearchParams(
+              (prev) => {
+                const next = new URLSearchParams(prev);
+                next.delete('category');
+                next.delete('reviewStatus');
+                return next;
+              },
+              { replace: true }
+            );
           }}
           options={[
             { value: 'all', label: 'Semua Kategori' },
@@ -406,7 +522,13 @@ export default function CoursesPage() {
 
         {Boolean(filteredCourses.length) && (
           <Card noPadding className="overflow-hidden">
-            <Pagination position="top" {...coursePage} onPageChange={coursePage.setPage} onPageSizeChange={coursePage.setPageSize} pageSizes={[25, 50, 100, 200]} />
+            <Pagination
+              position="top"
+              {...coursePage}
+              onPageChange={coursePage.setPage}
+              onPageSizeChange={coursePage.setPageSize}
+              pageSizes={[25, 50, 100, 200]}
+            />
           </Card>
         )}
 
@@ -429,7 +551,12 @@ export default function CoursesPage() {
         />
 
         <Card noPadding className="overflow-hidden">
-          <Pagination {...coursePage} onPageChange={coursePage.setPage} onPageSizeChange={coursePage.setPageSize} pageSizes={[25, 50, 100, 200]} />
+          <Pagination
+            {...coursePage}
+            onPageChange={coursePage.setPage}
+            onPageSizeChange={coursePage.setPageSize}
+            pageSizes={[25, 50, 100, 200]}
+          />
         </Card>
       </section>
     </div>

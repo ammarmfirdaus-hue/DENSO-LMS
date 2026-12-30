@@ -7,11 +7,11 @@ import PageHeader from '../../components/PageHeader';
 import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
 import usePersistentDraft from '../../hooks/usePersistentDraft';
-import { CREATE_COURSE_DRAFT_KEY, createInitialCourseDraft } from './create-course/constants';
-import CourseDraftFormCard from './create-course/CourseDraftFormCard';
-import { executeCreateCourseSequence, prepareCourseSessionsForSubmit } from './create-course/submitCreateCourse';
-import { downloadCourseTemplateXlsx, parseCourseWorkbook } from './create-course/course-excel';
-import { readXlsxWorkbookMatrices } from '../quizzes/quiz-excel';
+import { CREATE_COURSE_DRAFT_KEY, createInitialCourseDraft } from './constants/createCourseConstants';
+import CourseDraftFormCard from './components/create-course/CourseDraftFormCard';
+import { executeCreateCourseSequence, prepareCourseSessionsForSubmit } from './services/submitCreateCourse';
+import { downloadCourseTemplateXlsx, parseCourseWorkbook } from './utils/course-excel';
+import { readXlsxWorkbookMatrices } from '../quizzes/utils/quiz-excel';
 
 function createCourseKey() {
   return `course-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -30,20 +30,32 @@ function createInitialBatchDraft() {
     const raw = window.localStorage.getItem(CREATE_COURSE_DRAFT_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && !Array.isArray(parsed.courses) && ('courseCode' in parsed || 'title' in parsed || 'sessions' in parsed)) {
+      if (
+        parsed &&
+        !Array.isArray(parsed.courses) &&
+        ('courseCode' in parsed || 'title' in parsed || 'sessions' in parsed)
+      ) {
         return { courses: [] };
       }
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return { courses: [makeCourseDraftItem()] };
 }
 
 // Normalizes legacy single-course localStorage drafts into the multi-course batch shape.
 function extractCourseDraftList(rawDraft) {
   if (Array.isArray(rawDraft?.courses) && rawDraft.courses.length) {
-    return rawDraft.courses.map((item) => (item?._key ? item : { ...createInitialCourseDraft(), ...item, _key: createCourseKey() }));
+    return rawDraft.courses.map((item) =>
+      item?._key ? item : { ...createInitialCourseDraft(), ...item, _key: createCourseKey() }
+    );
   }
-  if (rawDraft && typeof rawDraft === 'object' && ('courseCode' in rawDraft || 'title' in rawDraft || 'sessions' in rawDraft)) {
+  if (
+    rawDraft &&
+    typeof rawDraft === 'object' &&
+    ('courseCode' in rawDraft || 'title' in rawDraft || 'sessions' in rawDraft)
+  ) {
     return [{ ...createInitialCourseDraft(), ...rawDraft, _key: rawDraft._key || createCourseKey() }];
   }
   return [makeCourseDraftItem()];
@@ -51,7 +63,9 @@ function extractCourseDraftList(rawDraft) {
 
 // Increments a course code suffix (e.g. DX-CRS-021 -> DX-CRS-022) while avoiding existing draft codes.
 function incrementCodeAvoidDuplicates(baseCode, existingCodesSet) {
-  const clean = String(baseCode || '').trim().toUpperCase();
+  const clean = String(baseCode || '')
+    .trim()
+    .toUpperCase();
   let digitStart = clean.length;
   while (digitStart > 0 && clean[digitStart - 1] >= '0' && clean[digitStart - 1] <= '9') {
     digitStart -= 1;
@@ -130,7 +144,10 @@ export default function CreateCoursePage() {
   const [firstCourseComplete, setFirstCourseComplete] = useState(false);
   const courseImportRef = useRef(null);
   const runtimesRef = useRef(new Map());
-  const [rawDraft, setRawDraft, clearDraft, hasSavedDraft] = usePersistentDraft(CREATE_COURSE_DRAFT_KEY, createInitialBatchDraft);
+  const [rawDraft, setRawDraft, clearDraft, hasSavedDraft] = usePersistentDraft(
+    CREATE_COURSE_DRAFT_KEY,
+    createInitialBatchDraft
+  );
 
   const courseList = useMemo(() => extractCourseDraftList(rawDraft), [rawDraft]);
   const firstCourseKeyRef = useRef(courseList[0]?._key);
@@ -147,17 +164,20 @@ export default function CreateCoursePage() {
     }
   }, []);
 
-  const updateCourseDraft = useCallback((courseKey, updater) => {
-    setRawDraft((prev) => {
-      const list = extractCourseDraftList(prev);
-      const nextList = list.map((item) => {
-        if (item._key !== courseKey) return item;
-        const patch = typeof updater === 'function' ? updater(item) : updater;
-        return { ...item, ...patch, _key: item._key };
+  const updateCourseDraft = useCallback(
+    (courseKey, updater) => {
+      setRawDraft((prev) => {
+        const list = extractCourseDraftList(prev);
+        const nextList = list.map((item) => {
+          if (item._key !== courseKey) return item;
+          const patch = typeof updater === 'function' ? updater(item) : updater;
+          return { ...item, ...patch, _key: item._key };
+        });
+        return { courses: nextList };
       });
-      return { courses: nextList };
-    });
-  }, [setRawDraft]);
+    },
+    [setRawDraft]
+  );
 
   const toggleExpandCourse = useCallback((courseKey) => {
     setCollapsedKeys((prev) => {
@@ -169,15 +189,21 @@ export default function CreateCoursePage() {
   }, []);
 
   async function addAnotherCourseForm() {
-    const existingCodes = new Set(courseList.map((c) => String(c.courseCode || '').trim().toUpperCase()).filter(Boolean));
+    const existingCodes = new Set(
+      courseList
+        .map((c) =>
+          String(c.courseCode || '')
+            .trim()
+            .toUpperCase()
+        )
+        .filter(Boolean)
+    );
     let nextCode = '';
     try {
       const res = await api('/courses/next-code');
       if (res?.code) {
         const candidate = String(res.code).trim().toUpperCase();
-        nextCode = existingCodes.has(candidate)
-          ? incrementCodeAvoidDuplicates(candidate, existingCodes)
-          : candidate;
+        nextCode = existingCodes.has(candidate) ? incrementCodeAvoidDuplicates(candidate, existingCodes) : candidate;
       }
     } catch {
       const lastCode = courseList.at(-1)?.courseCode;
@@ -189,14 +215,24 @@ export default function CreateCoursePage() {
     setCollapsedKeys(new Set(courseList.map((c) => c._key)));
     setRawDraft((prev) => ({ courses: [...extractCourseDraftList(prev), newItem] }));
     setTimeout(() => {
-      document.getElementById(`course-draft-card-${newItem._key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document
+        .getElementById(`course-draft-card-${newItem._key}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
   }
 
   function duplicateCourseForm(courseKey) {
     const source = courseList.find((c) => c._key === courseKey);
     if (!source) return;
-    const existingCodes = new Set(courseList.map((c) => String(c.courseCode || '').trim().toUpperCase()).filter(Boolean));
+    const existingCodes = new Set(
+      courseList
+        .map((c) =>
+          String(c.courseCode || '')
+            .trim()
+            .toUpperCase()
+        )
+        .filter(Boolean)
+    );
     const clonedCode = incrementCodeAvoidDuplicates(source.courseCode, existingCodes);
     const clonedSessions = (source.sessions || []).map((s) => ({
       ...s,
@@ -217,7 +253,9 @@ export default function CreateCoursePage() {
     setCollapsedKeys(new Set(courseList.map((c) => c._key)));
     setRawDraft((prev) => ({ courses: [...extractCourseDraftList(prev), cloned] }));
     setTimeout(() => {
-      document.getElementById(`course-draft-card-${cloned._key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document
+        .getElementById(`course-draft-card-${cloned._key}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
   }
 
@@ -247,20 +285,38 @@ export default function CreateCoursePage() {
               return { courses: list };
             });
           }
-        } catch { /* keep current input if offline */ }
+        } catch {
+          /* keep current input if offline */
+        }
       }
-      api('/material-workflow/reviewers').then((result) => { if (active) setReviewers(result.reviewers || []); }).catch(() => {});
-      api('/org-units').then((result) => { if (active) setDepartments((result.departments || []).filter((d) => d.is_active !== false)); }).catch(() => {});
+      api('/material-workflow/reviewers')
+        .then((result) => {
+          if (active) setReviewers(result.reviewers || []);
+        })
+        .catch(() => {});
+      api('/org-units')
+        .then((result) => {
+          if (active) setDepartments((result.departments || []).filter((d) => d.is_active !== false));
+        })
+        .catch(() => {});
       if (!canAssignTrainer) {
         if (active) setLoading(false);
         return;
       }
       api('/material-workflow/trainers')
-        .then((result) => { if (active) setTrainers(result.trainers || []); })
-        .catch((e) => { if (active) setError(e.message); })
-        .finally(() => { if (active) setLoading(false); });
+        .then((result) => {
+          if (active) setTrainers(result.trainers || []);
+        })
+        .catch((e) => {
+          if (active) setError(e.message);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [canCreateCourse, canAssignTrainer, setRawDraft]);
 
   async function handleImportCourse(event) {
@@ -272,7 +328,10 @@ export default function CreateCoursePage() {
     try {
       if (!/\.xlsx$/i.test(file.name)) throw new Error('Gunakan file template Excel .xlsx untuk impor course.');
       const matrices = await readXlsxWorkbookMatrices(file);
-      if (matrices.length < 4) throw new Error('Workbook tidak lengkap. Gunakan template course DENSO LMS dengan sheet Course, Sesi, Materi, dan Soal.');
+      if (matrices.length < 4)
+        throw new Error(
+          'Workbook tidak lengkap. Gunakan template course DENSO LMS dengan sheet Course, Sesi, Materi, dan Soal.'
+        );
       const parsed = parseCourseWorkbook(matrices);
       if (parsed.errors.length) {
         setImportResult({ errors: parsed.errors });
@@ -285,8 +344,14 @@ export default function CreateCoursePage() {
         importedCourses = [parsed.draft];
       }
       const totalSessions = importedCourses.reduce((n, c) => n + (c.sessions || []).length, 0);
-      const totalMaterials = importedCourses.reduce((n, c) => n + (c.sessions || []).reduce((sn, s) => sn + (s.materials || []).length, 0), 0);
-      const totalQuestions = importedCourses.reduce((n, c) => n + (c.sessions || []).reduce((sn, s) => sn + (s.quiz?.questions || []).length, 0), 0);
+      const totalMaterials = importedCourses.reduce(
+        (n, c) => n + (c.sessions || []).reduce((sn, s) => sn + (s.materials || []).length, 0),
+        0
+      );
+      const totalQuestions = importedCourses.reduce(
+        (n, c) => n + (c.sessions || []).reduce((sn, s) => sn + (s.quiz?.questions || []).length, 0),
+        0
+      );
       setImportResult({
         courses: importedCourses,
         summary: `${importedCourses.length} course · ${totalSessions} sesi · ${totalMaterials} materi · ${totalQuestions} soal`,
@@ -319,18 +384,32 @@ export default function CreateCoursePage() {
   function validateCourseEntry(item, idx) {
     const labelPrefix = courseList.length > 1 ? `Kursus #${idx + 1}: ` : '';
     const runtime = runtimesRef.current.get(item._key) || {};
-    const effectivePublishMode = !isAdmin && item.publishMode === 'publish_now' ? 'draft' : (item.publishMode || 'draft');
-    const cleanCourseCode = String(item.courseCode || '').trim().toUpperCase();
+    const effectivePublishMode = !isAdmin && item.publishMode === 'publish_now' ? 'draft' : item.publishMode || 'draft';
+    const cleanCourseCode = String(item.courseCode || '')
+      .trim()
+      .toUpperCase();
     const cleanTitle = String(item.title || '').trim();
 
     if (cleanCourseCode.length < 2) {
-      return { warning: { title: `${labelPrefix}Kode Course Wajib Diisi`, text: 'Masukkan kode course minimal 2 karakter (atau klik tombol Generate).' } };
+      return {
+        warning: {
+          title: `${labelPrefix}Kode Course Wajib Diisi`,
+          text: 'Masukkan kode course minimal 2 karakter (atau klik tombol Generate).',
+        },
+      };
     }
     if (cleanTitle.length < 2) {
-      return { warning: { title: `${labelPrefix}Judul Course Wajib Diisi`, text: 'Masukkan judul course minimal 2 karakter.' } };
+      return {
+        warning: { title: `${labelPrefix}Judul Course Wajib Diisi`, text: 'Masukkan judul course minimal 2 karakter.' },
+      };
     }
     if (item.enrollmentScope === 'specific' && !(item.targetStudentNpks || []).length) {
-      return { warning: { title: `${labelPrefix}Pilih Student`, text: 'Pilih minimal satu student untuk enrollment Specific.' } };
+      return {
+        warning: {
+          title: `${labelPrefix}Pilih Student`,
+          text: 'Pilih minimal satu student untuk enrollment Specific.',
+        },
+      };
     }
 
     const materialFiles = runtime.materialFiles || {};
@@ -349,7 +428,12 @@ export default function CreateCoursePage() {
       };
     }
     if (effectivePublishMode === 'submit_review' && !item.reviewerEmail) {
-      return { warning: { title: `${labelPrefix}Pilih Reviewer`, text: 'Pilih akun Reviewer tujuan sebelum mengajukan review course.' } };
+      return {
+        warning: {
+          title: `${labelPrefix}Pilih Reviewer`,
+          text: 'Pilih akun Reviewer tujuan sebelum mengajukan review course.',
+        },
+      };
     }
 
     return {
@@ -388,7 +472,10 @@ export default function CreateCoursePage() {
         return null;
       }
       if (seenCodes.has(check.payload.courseCode)) {
-        void showAlert.warning('Kode Course Duplikat', `Kode "${check.payload.courseCode}" dipakai lebih dari satu form. Gunakan kode unik untuk setiap kursus.`);
+        void showAlert.warning(
+          'Kode Course Duplikat',
+          `Kode "${check.payload.courseCode}" dipakai lebih dari satu form. Gunakan kode unik untuk setiap kursus.`
+        );
         return null;
       }
       seenCodes.add(check.payload.courseCode);
@@ -413,7 +500,11 @@ export default function CreateCoursePage() {
       runtimesRef.current.clear();
 
       if (validatedEntries.length === 1 && lastCreated) {
-        if (lastCreated.effectivePublishMode === 'submit_review' && lastCreated.reviewSendResult && !lastCreated.reviewSendResult.emailSent) {
+        if (
+          lastCreated.effectivePublishMode === 'submit_review' &&
+          lastCreated.reviewSendResult &&
+          !lastCreated.reviewSendResult.emailSent
+        ) {
           void showAlert.warning(
             'Course Dibuat, Email Reviewer Gagal Terkirim',
             `Course "${lastCreated.title}" sudah masuk antrean portal Reviewer, namun email ke ${lastCreated.reviewerEmail} GAGAL dikirim: ${lastCreated.reviewSendResult.emailDelivery?.error || 'Periksa alamat email reviewer & konfigurasi SMTP.'}`
@@ -429,7 +520,10 @@ export default function CreateCoursePage() {
         }
         void navigate(`/courses/view/${lastCreated.publicId}`);
       } else {
-        void showAlert.success('Semua Kursus Berhasil Dibuat', `${succeededKeys.size} kursus beserta seluruh sesi, materi, dan evaluasinya berhasil disimpan.`);
+        void showAlert.success(
+          'Semua Kursus Berhasil Dibuat',
+          `${succeededKeys.size} kursus beserta seluruh sesi, materi, dan evaluasinya berhasil disimpan.`
+        );
         void navigate('/courses');
       }
     } catch (err) {
@@ -437,7 +531,10 @@ export default function CreateCoursePage() {
         setRawDraft((prev) => ({ courses: extractCourseDraftList(prev).filter((c) => !succeededKeys.has(c._key)) }));
         succeededKeys.forEach((k) => runtimesRef.current.delete(k));
         setError(`${succeededKeys.size} kursus berhasil disimpan, namun gagal pada kursus berikutnya: ${err.message}`);
-        void showAlert.error('Sebagian Kursus Gagal Disimpan', `${succeededKeys.size} kursus sudah tersimpan. Perbaiki kursus yang tersisa lalu coba lagi.\n\nError: ${err.message}`);
+        void showAlert.error(
+          'Sebagian Kursus Gagal Disimpan',
+          `${succeededKeys.size} kursus sudah tersimpan. Perbaiki kursus yang tersisa lalu coba lagi.\n\nError: ${err.message}`
+        );
       } else {
         setError(err.message);
         void showAlert.error('Gagal Membuat Course', err.message);
@@ -458,13 +555,16 @@ export default function CreateCoursePage() {
         setRawDraft({ courses: [makeCourseDraftItem({ courseCode: res.code })] });
         return;
       }
-    } catch { /* keep empty draft if offline */ }
+    } catch {
+      /* keep empty draft if offline */
+    }
     setRawDraft(createInitialBatchDraft());
   }
 
   if (!canCreateCourse) return null;
 
-  const firstEffectiveMode = !isAdmin && courseList[0]?.publishMode === 'publish_now' ? 'draft' : (courseList[0]?.publishMode || 'draft');
+  const firstEffectiveMode =
+    !isAdmin && courseList[0]?.publishMode === 'publish_now' ? 'draft' : courseList[0]?.publishMode || 'draft';
   const { footerHint, buttonLabel } = getPublishFooterInfo({
     courseCount: courseList.length,
     effectivePublishMode: firstEffectiveMode,
@@ -485,18 +585,33 @@ export default function CreateCoursePage() {
               size="sm"
               variant="outline"
               icon={<Download className="size-3.5" />}
-              onClick={() => downloadCourseTemplateXlsx({
-                departments,
-                trainers,
-                nextCourseCode: firstCourseCode,
-              })}
+              onClick={() =>
+                downloadCourseTemplateXlsx({
+                  departments,
+                  trainers,
+                  nextCourseCode: firstCourseCode,
+                })
+              }
             >
               Unduh Template Excel
             </Button>
-            <Button type="button" size="sm" variant="outline" disabled={importBusy} icon={<Upload className="size-3.5" />} onClick={() => courseImportRef.current?.click()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={importBusy}
+              icon={<Upload className="size-3.5" />}
+              onClick={() => courseImportRef.current?.click()}
+            >
               {importBusy ? 'Memproses…' : 'Import Excel'}
             </Button>
-            <input ref={courseImportRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={handleImportCourse} className="sr-only" />
+            <input
+              ref={courseImportRef}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={handleImportCourse}
+              className="sr-only"
+            />
             {hasSavedDraft && (
               <Button
                 type="button"
@@ -514,25 +629,42 @@ export default function CreateCoursePage() {
         }
       />
 
-      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {error}
+        </div>
+      )}
 
       {importResult && (
-        <section className={`rounded-xl border px-4 py-3 ${importResult.errors ? 'border-red-200 bg-red-50 dark:border-red-900/60 dark:bg-red-950/40' : 'border-emerald-200 bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/30'}`}>
+        <section
+          className={`rounded-xl border px-4 py-3 ${importResult.errors ? 'border-red-200 bg-red-50 dark:border-red-900/60 dark:bg-red-950/40' : 'border-emerald-200 bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/30'}`}
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-2.5">
-              <FileSpreadsheet className={`mt-0.5 size-4 shrink-0 ${importResult.errors ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'}`} />
+              <FileSpreadsheet
+                className={`mt-0.5 size-4 shrink-0 ${importResult.errors ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'}`}
+              />
               <div className="min-w-0 text-sm">
                 {importResult.errors ? (
                   <>
                     <p className="font-bold text-red-800 dark:text-red-200">Periksa template Excel</p>
                     <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-red-800 dark:text-red-200">
-                      {importResult.errors.slice(0, 12).map((item, i) => <li key={`${i}-${item}`}>{item}</li>)}
+                      {importResult.errors.slice(0, 12).map((item, i) => (
+                        <li key={`${i}-${item}`}>{item}</li>
+                      ))}
                     </ul>
-                    {importResult.errors.length > 12 && <p className="mt-1 text-xs">dan {importResult.errors.length - 12} kesalahan lainnya.</p>}
+                    {importResult.errors.length > 12 && (
+                      <p className="mt-1 text-xs">dan {importResult.errors.length - 12} kesalahan lainnya.</p>
+                    )}
                   </>
                 ) : (
                   <>
-                    <p className="font-bold text-emerald-800 dark:text-emerald-200">Data siap dimuat: {importResult.summary}</p>
+                    <p className="font-bold text-emerald-800 dark:text-emerald-200">
+                      Data siap dimuat: {importResult.summary}
+                    </p>
                     <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-200">
                       Setiap kursus akan tampil sebagai card minimalis yang bisa langsung dibuka &amp; diedit.
                     </p>
@@ -554,17 +686,30 @@ export default function CreateCoursePage() {
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {(courseList.length > 1 || Boolean(courseList[0]?.title?.trim())) && (
-                        <Button type="button" size="sm" variant="outline" icon={<Plus className="size-3.5" />} onClick={() => applyImportedCourses('append')}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          icon={<Plus className="size-3.5" />}
+                          onClick={() => applyImportedCourses('append')}
+                        >
                           Tambahkan (+{importResult.courses.length} Card)
                         </Button>
                       )}
-                      <Button type="button" size="sm" onClick={() => applyImportedCourses('replace')}>Muat ke Form</Button>
+                      <Button type="button" size="sm" onClick={() => applyImportedCourses('replace')}>
+                        Muat ke Form
+                      </Button>
                     </div>
                   </>
                 )}
               </div>
             </div>
-            <button type="button" onClick={() => setImportResult(null)} aria-label="Tutup ringkasan impor" className="rounded p-1 text-muted hover:bg-black/5">
+            <button
+              type="button"
+              onClick={() => setImportResult(null)}
+              aria-label="Tutup ringkasan impor"
+              className="rounded p-1 text-muted hover:bg-black/5"
+            >
               <X className="size-4" />
             </button>
           </div>
@@ -575,7 +720,8 @@ export default function CreateCoursePage() {
         {courseList.length > 1 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-outline/60 bg-surface-lowest px-4 py-2.5 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
             <p className="text-xs font-semibold text-on-surface-variant">
-              Daftar Kursus (<span className="font-mono font-bold tabular-nums text-primary">{courseList.length}</span> form)
+              Daftar Kursus (<span className="font-mono font-bold tabular-nums text-primary">{courseList.length}</span>{' '}
+              form)
             </p>
             <button
               type="button"
@@ -587,7 +733,9 @@ export default function CreateCoursePage() {
               className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface-lowest px-3 text-xs font-semibold text-on-surface transition hover:border-primary/50 hover:text-primary dark:border-[#3f3f3f] dark:bg-[#242424]"
             >
               <ChevronsUpDown className="size-3.5" />
-              <span>{courseList.every((c) => collapsedKeys.has(c._key)) ? 'Buka Semua Card' : 'Ringkas Semua Card'}</span>
+              <span>
+                {courseList.every((c) => collapsedKeys.has(c._key)) ? 'Buka Semua Card' : 'Ringkas Semua Card'}
+              </span>
             </button>
           </div>
         )}
@@ -635,7 +783,13 @@ export default function CreateCoursePage() {
               <Plus className="size-4" />
               <span>Tambah Kursus Lagi?</span>
             </button>
-            <Button type="submit" disabled={busy} loading={busy} icon={<Plus className="size-4" />} className="w-full sm:w-auto sm:min-w-56">
+            <Button
+              type="submit"
+              disabled={busy}
+              loading={busy}
+              icon={<Plus className="size-4" />}
+              className="w-full sm:w-auto sm:min-w-56"
+            >
               {buttonLabel}
             </Button>
           </div>

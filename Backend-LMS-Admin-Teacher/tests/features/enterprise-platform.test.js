@@ -4,12 +4,14 @@ const AdmZip = require('adm-zip');
 const originalFetch = global.fetch;
 
 const mockReq = {
-  input: jest.fn(function () { return this; }),
-  query: jest.fn(async () => ({ recordset: [] }))
+  input: jest.fn(function () {
+    return this;
+  }),
+  query: jest.fn(async () => ({ recordset: [] })),
 };
 const mockPool = {
   connected: true,
-  request: jest.fn(() => mockReq)
+  request: jest.fn(() => mockReq),
 };
 
 jest.mock('../../src/config/database', () => ({
@@ -20,9 +22,9 @@ jest.mock('../../src/config/database', () => ({
     Numeric: jest.fn(() => 'Numeric'),
     VarChar: jest.fn(() => 'VarChar'),
     NVarChar: jest.fn(() => 'NVarChar'),
-    MAX: 'MAX'
+    MAX: 'MAX',
   },
-  pool: mockPool
+  pool: mockPool,
 }));
 
 jest.mock('../../src/middleware/auth', () => ({
@@ -30,18 +32,18 @@ jest.mock('../../src/middleware/auth', () => ({
     req.user = { sub: 'ADM01', role: 'admin', name: 'Admin Test', permissions: ['materials.submit', 'courses.create'] };
     next();
   },
-  requirePermission: () => (_req, _res, next) => next()
+  requirePermission: () => (_req, _res, next) => next(),
 }));
 
 const redisStore = require('../../src/services/redis-store');
-const objectStorage = require('../../src/services/object-storage');
-const malwareScan = require('../../src/services/malware-scan');
-const hlsTranscoder = require('../../src/services/hls-transcoder');
+const objectStorage = require('../../src/services/media/object-storage');
+const malwareScan = require('../../src/services/security/malware-scan');
+const hlsTranscoder = require('../../src/services/media/hls-transcoder');
 const metrics = require('../../src/services/metrics');
 const sentry = require('../../src/services/sentry');
 const { buildOpenApiSpec } = require('../../src/openapi/spec');
 const certificateQr = require('../../src/services/certificate-qr');
-const recertJob = require('../../src/services/recertification-job');
+const recertJob = require('../../src/services/jobs/recertification-job');
 const scormService = require('../../src/services/scorm-service');
 const publicVerifyRouter = require('../../src/routes/public-verify');
 const scormRouter = require('../../src/routes/scorm');
@@ -123,7 +125,11 @@ describe('Object storage, malware scan & HLS helpers', () => {
     env.S3_ACCESS_KEY = 'minioadmin';
     env.S3_SECRET_KEY = 'miniosecret';
 
-    const signed = objectStorage.signS3PresignedUrl({ method: 'PUT', key: 'materials/doc.pdf', contentType: 'application/pdf' });
+    const signed = objectStorage.signS3PresignedUrl({
+      method: 'PUT',
+      key: 'materials/doc.pdf',
+      contentType: 'application/pdf',
+    });
     expect(signed).toContain('X-Amz-Algorithm=AWS4-HMAC-SHA256');
     expect(signed).toContain('/denso-bucket/materials/doc.pdf');
 
@@ -136,7 +142,9 @@ describe('Object storage, malware scan & HLS helpers', () => {
   test('malware-scan blocks EICAR/MZ/ELF and communicates with TCP clamd socket', async () => {
     expect((await malwareScan.scanBufferForMalware(Buffer.from(malwareScan.EICAR_SIGNATURE))).clean).toBe(false);
     expect(malwareScan.detectDangerousBinarySignature(Buffer.from([0x4d, 0x5a, 0x90]))).toBe('Win.Executable.MZ');
-    expect(malwareScan.detectDangerousBinarySignature(Buffer.from([0x7f, 0x45, 0x4c, 0x46]))).toBe('Unix.Executable.ELF');
+    expect(malwareScan.detectDangerousBinarySignature(Buffer.from([0x7f, 0x45, 0x4c, 0x46]))).toBe(
+      'Unix.Executable.ELF'
+    );
     expect((await malwareScan.scanBufferForMalware(Buffer.from('%PDF-1.4 clean pdf'))).clean).toBe(true);
 
     // Real TCP server simulating clamd OK and FOUND responses
@@ -169,7 +177,9 @@ describe('Object storage, malware scan & HLS helpers', () => {
     const args = hlsTranscoder.buildFfmpegArgs('/in/video.mp4', '/out/mat_1');
     expect(args).toContain('master.m3u8');
     expect(args.join(' ')).toContain('360');
-    await expect(hlsTranscoder.transcodeVideoToHls({ submissionId: 1, sourceFilePath: '/nonexistent/video.mp4' })).rejects.toThrow();
+    await expect(
+      hlsTranscoder.transcodeVideoToHls({ submissionId: 1, sourceFilePath: '/nonexistent/video.mp4' })
+    ).rejects.toThrow();
   });
 });
 
@@ -192,20 +202,22 @@ describe('QR certificates, public verify, recertification & SCORM/xAPI', () => {
     expect(missing.status).toBe(404);
 
     mockReq.query.mockResolvedValueOnce({
-      recordset: [{
-        certificate_id: 7,
-        student_npk: '998877',
-        student_name: 'Budi Santoso',
-        title: 'Safety K3',
-        award_type: 'certificate',
-        certificate_no: 'CERT-01',
-        course_title: 'Basic K3',
-        course_code: 'DX-K3',
-        issued_by_name: 'Admin',
-        issued_at: new Date().toISOString(),
-        expires_at: new Date(Date.now() - 86400_000).toISOString(),
-        verification_code: 'DLS-12345678'
-      }]
+      recordset: [
+        {
+          certificate_id: 7,
+          student_npk: '998877',
+          student_name: 'Budi Santoso',
+          title: 'Safety K3',
+          award_type: 'certificate',
+          certificate_no: 'CERT-01',
+          course_title: 'Basic K3',
+          course_code: 'DX-K3',
+          issued_by_name: 'Admin',
+          issued_at: new Date().toISOString(),
+          expires_at: new Date(Date.now() - 86400_000).toISOString(),
+          verification_code: 'DLS-12345678',
+        },
+      ],
     });
     const expired = await callRoute(publicVerifyRouter, 'GET', '/verify/DLS-12345678');
     expect(expired.status).toBe(200);
@@ -217,15 +229,17 @@ describe('QR certificates, public verify, recertification & SCORM/xAPI', () => {
   test('recertification worker processes expiring certificates and sends notifications', async () => {
     mockReq.query
       .mockResolvedValueOnce({
-        recordset: [{
-          certificate_id: 5,
-          student_npk: 'EMP99',
-          student_name: 'Siti',
-          title: 'ISO 9001',
-          course_id: 2,
-          course_title: 'ISO Awareness',
-          expires_at: new Date(Date.now() + 5 * 86400_000).toISOString()
-        }]
+        recordset: [
+          {
+            certificate_id: 5,
+            student_npk: 'EMP99',
+            student_name: 'Siti',
+            title: 'ISO 9001',
+            course_id: 2,
+            course_title: 'ISO Awareness',
+            expires_at: new Date(Date.now() + 5 * 86400_000).toISOString(),
+          },
+        ],
       })
       .mockResolvedValueOnce({ rowsAffected: [1] })
       .mockResolvedValueOnce({ rowsAffected: [1] });
@@ -244,7 +258,10 @@ describe('QR certificates, public verify, recertification & SCORM/xAPI', () => {
     expect(scormService.resolveScormAssetPath('pkg_demo', '../secret')).toBeNull();
 
     const zip = new AdmZip();
-    zip.addFile('imsmanifest.xml', Buffer.from('<manifest><resources><resource href="index.html"/></resources></manifest>'));
+    zip.addFile(
+      'imsmanifest.xml',
+      Buffer.from('<manifest><resources><resource href="index.html"/></resources></manifest>')
+    );
     zip.addFile('index.html', Buffer.from('<html><title>SCORM</title><body>OK</body></html>'));
     const extracted = await scormService.extractScormZipPackage(zip.toBuffer(), 'Module SCORM');
     expect(extracted.scormVersion).toBe('1.2');
@@ -265,7 +282,7 @@ describe('QR certificates, public verify, recertification & SCORM/xAPI', () => {
     const commitRes = await callRoute(scormRouter, 'POST', '/runtime/1', {
       lessonStatus: 'completed',
       scoreRaw: 90,
-      cmi: { 'cmi.core.lesson_status': 'completed' }
+      cmi: { 'cmi.core.lesson_status': 'completed' },
     });
     expect(commitRes.status).toBe(200);
     expect(commitRes.body.ok).toBe(true);
@@ -274,7 +291,7 @@ describe('QR certificates, public verify, recertification & SCORM/xAPI', () => {
     const xapiRes = await callRoute(scormRouter, 'POST', '/xapi/statements', {
       verbId: 'http://adlnet.gov/expapi/verbs/completed',
       objectId: 'urn:denso:course:1',
-      result: { score: { raw: 95 }, completion: true }
+      result: { score: { raw: 95 }, completion: true },
     });
     expect(xapiRes.status).toBe(201);
   });

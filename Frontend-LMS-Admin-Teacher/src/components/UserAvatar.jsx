@@ -24,16 +24,22 @@ export default function UserAvatar({
   sizeClass = 'size-10',
   roundedClass = 'rounded-xl',
   textClass = 'text-sm font-bold',
-  fallbackClass = 'bg-primary/10 text-primary dark:bg-red-950/50 dark:text-red-200'
+  fallbackClass = 'bg-primary/10 text-primary dark:bg-red-950/50 dark:text-red-200',
 }) {
   const [failedSrc, setFailedSrc] = useState(null);
   const rawUrl = resolveAvatarUrl(avatarPath);
   const src = failedSrc === rawUrl ? '' : rawUrl;
-  const initial = String(name || 'U').trim().charAt(0).toUpperCase() || 'U';
+  const initial =
+    String(name || 'U')
+      .trim()
+      .charAt(0)
+      .toUpperCase() || 'U';
 
   if (src) {
     return (
-      <span className={`${sizeClass} shrink-0 overflow-hidden ${roundedClass} border border-outline/40 dark:border-[#3f3f3f]`}>
+      <span
+        className={`${sizeClass} shrink-0 overflow-hidden ${roundedClass} border border-outline/40 dark:border-[#3f3f3f]`}
+      >
         <ProgressiveImage
           src={src}
           alt={name || 'Foto profil'}
@@ -47,9 +53,7 @@ export default function UserAvatar({
   }
 
   return (
-    <div
-      className={`grid ${sizeClass} shrink-0 place-items-center ${roundedClass} ${textClass} ${fallbackClass}`}
-    >
+    <div className={`grid ${sizeClass} shrink-0 place-items-center ${roundedClass} ${textClass} ${fallbackClass}`}>
       {initial}
     </div>
   );
@@ -63,4 +67,3 @@ UserAvatar.propTypes = {
   textClass: PropTypes.string,
   fallbackClass: PropTypes.string,
 };
-

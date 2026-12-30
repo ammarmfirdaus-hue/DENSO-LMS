@@ -56,8 +56,8 @@ function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $
 <link rel="shortcut icon" type="image/png" href="<?= htmlspecialchars($iconPath, ENT_QUOTES, 'UTF-8') ?>">
 <link rel="apple-touch-icon" sizes="180x180" href="<?= htmlspecialchars($basePath . 'assets/img/icon/dls-student-pwa-180.png', ENT_QUOTES, 'UTF-8') ?>">
 <link rel="manifest" href="<?= htmlspecialchars($basePath . 'manifest.webmanifest', ENT_QUOTES, 'UTF-8') ?>">
-<link rel="stylesheet" href="<?= htmlspecialchars($basePath . 'assets/css/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="<?= htmlspecialchars($basePath . 'assets/css/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>"></noscript>
+<link rel="stylesheet" href="<?= htmlspecialchars($basePath . 'assets/css/components/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="<?= htmlspecialchars($basePath . 'assets/css/components/DX_LMS_M_Pwa_Install.css', ENT_QUOTES, 'UTF-8') ?>"></noscript>
     <?php
     if (!$skipI18n && class_exists('Lang')) :
         $activeLocale = Lang::locale();
@@ -65,7 +65,7 @@ function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $
         ?>
 <script>window.DLS_I18N={locale:<?= json_encode($activeLocale) ?>,dict:<?= $dictJson ?>};</script>
         <?php if ($activeLocale === 'en') : ?>
-<script src="<?= htmlspecialchars($basePath . 'assets/js/dls-i18n.js?v=' . (int) @filemtime(__DIR__ . '/../../public/assets/js/dls-i18n.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/utils/dls-i18n.js?v=' . (int) @filemtime(__DIR__ . '/../../public/assets/js/utils/dls-i18n.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
         <?php endif;
     endif;
     if (!$skipHeadTitle) : ?>
@@ -153,25 +153,25 @@ function dlsRenderTailwindHeadScripts(string $basePath, bool $skipHeavyPlugins, 
     if (!$skipHeavyPlugins) : ?>
 <script src="<?= $basePath ?>assets/vendor/driverjs/driver.js.iife.js" defer></script>
 <script src="<?= $basePath ?>assets/js/guide/DX_LMS_M_Student_Guide_Steps.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/guide/DX_LMS_M_Student_Guide_Steps.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Student_User_Guide.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_User_Guide.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Network.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Network.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Student_Api.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_Api.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_SweetAlert2.min.js" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Helpers.js" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Form_Persist.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Form_Persist.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Image_Preview.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Image_Preview.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Notifications_Badge.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Notifications_Badge.js') ?>" defer></script>
-<script src="<?= $basePath ?>assets/js/DX_LMS_M_Table_Scroll_Hint.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Table_Scroll_Hint.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/components/DX_LMS_M_Student_User_Guide.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Student_User_Guide.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/services/DX_LMS_M_Network.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/services/DX_LMS_M_Network.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/services/DX_LMS_M_Student_Api.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/services/DX_LMS_M_Student_Api.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/vendor/DX_LMS_M_SweetAlert2.min.js" defer></script>
+<script src="<?= $basePath ?>assets/js/utils/DX_LMS_M_Helpers.js" defer></script>
+<script src="<?= $basePath ?>assets/js/utils/DX_LMS_M_Form_Persist.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/utils/DX_LMS_M_Form_Persist.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/components/DX_LMS_M_Image_Preview.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Image_Preview.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/notifications/DX_LMS_M_Notifications_Badge.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js') ?>" defer></script>
+<script src="<?= $basePath ?>assets/js/utils/DX_LMS_M_Table_Scroll_Hint.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/utils/DX_LMS_M_Table_Scroll_Hint.js') ?>" defer></script>
     <?php endif; ?>
-<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Top_Progress.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Top_Progress.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
-<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Modal_Lock.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Modal_Lock.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
-<?php if (!$skipHeavyPlugins) : ?>
-<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Soft_Nav.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Soft_Nav.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
-<?php endif; ?>
-<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Action_Controls.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Action_Controls.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
-<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Pwa_Install.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Pwa_Install.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/utils/DX_LMS_M_Top_Progress.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/utils/DX_LMS_M_Top_Progress.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/utils/DX_LMS_M_Modal_Lock.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/utils/DX_LMS_M_Modal_Lock.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+    <?php if (!$skipHeavyPlugins) : ?>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/utils/DX_LMS_M_Soft_Nav.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/utils/DX_LMS_M_Soft_Nav.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+    <?php endif; ?>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/utils/DX_LMS_M_Action_Controls.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/utils/DX_LMS_M_Action_Controls.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/components/DX_LMS_M_Pwa_Install.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Pwa_Install.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php
-    require_once APP_ROOT . '/includes/DX_LMS_M_Notification_Prefs.php';
+    require_once APP_ROOT . '/includes/services/DX_LMS_M_Notification_Prefs.php';
     $notifPrefs = dlsGetNotificationPrefs((int) ($_SESSION['student_id'] ?? 0));
     ?>
 <script>
@@ -356,7 +356,7 @@ img.dls-lazy-img.is-loaded { opacity: 1; }
     window.addEventListener('pageshow', hideSkeleton);
 })();
 </script>
-<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Lazy_Images.js', ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/utils/DX_LMS_M_Lazy_Images.js', ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php
 }
 

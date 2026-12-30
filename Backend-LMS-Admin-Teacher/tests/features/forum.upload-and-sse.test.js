@@ -12,7 +12,7 @@ const env = require('../../src/config/env');
 const { pool } = require('../../src/config/database');
 const studentAuth = require('../../src/services/student-auth');
 const forumRouter = require('../../src/routes/forum');
-const { publishForumEvent } = require('../../src/services/forum-events');
+const { publishForumEvent } = require('../../src/services/events/forum-events');
 const { errorHandler } = require('../../src/middleware/errors');
 
 function signToken(payload) {
@@ -20,7 +20,7 @@ function signToken(payload) {
     algorithm: 'HS256',
     expiresIn: '5m',
     issuer: env.JWT_ISSUER,
-    audience: env.JWT_AUDIENCE
+    audience: env.JWT_AUDIENCE,
   })}`;
 }
 
@@ -35,7 +35,9 @@ describe('forum SSE stream and limit guards', () => {
     jest.spyOn(studentAuth, 'studentHasCourseAccess').mockImplementation(async () => accessible);
     jest.spyOn(studentAuth, 'studentHasSessionAccess').mockImplementation(async () => accessible);
     jest.spyOn(pool, 'request').mockImplementation(() => ({
-      input() { return this; },
+      input() {
+        return this;
+      },
       async query(sqlText) {
         const q = String(sqlText);
         if (q.includes('session_version')) {
@@ -43,7 +45,7 @@ describe('forum SSE stream and limit guards', () => {
         }
         if (q.includes('AS allowed')) return { recordset: accessible ? [{ allowed: 1 }] : [] };
         return { recordset: [] };
-      }
+      },
     }));
 
     const app = express();
@@ -58,20 +60,28 @@ describe('forum SSE stream and limit guards', () => {
 
     try {
       // 1. Inaccessible session -> 404
-      expect((await fetch(`${base}/events?courseCode=DX-01&sessionCode=MOD-1`, {
-        headers: { Authorization: auth }
-      })).status).toBe(404);
+      expect(
+        (
+          await fetch(`${base}/events?courseCode=DX-01&sessionCode=MOD-1`, {
+            headers: { Authorization: auth },
+          })
+        ).status
+      ).toBe(404);
 
       // 2. Open 3 SSE streams and receive published event, 4th stream returns 429 STREAM_LIMIT
       accessible = true;
       const openReqs = [];
       for (let i = 0; i < 3; i += 1) {
         const r = await new Promise((resolve, reject) => {
-          const req = http.get(`${base}/events?courseCode=DX-01&sessionCode=MOD-1`, {
-            headers: { Authorization: auth }
-          }, (res) => {
-            res.once('data', () => resolve({ req, res }));
-          });
+          const req = http.get(
+            `${base}/events?courseCode=DX-01&sessionCode=MOD-1`,
+            {
+              headers: { Authorization: auth },
+            },
+            (res) => {
+              res.once('data', () => resolve({ req, res }));
+            }
+          );
           req.on('error', reject);
         });
         openReqs.push(r);
@@ -87,7 +97,7 @@ describe('forum SSE stream and limit guards', () => {
       expect(await nextChunkPromise).toContain('thread_created');
 
       const fourthRes = await fetch(`${base}/events?courseCode=DX-01&sessionCode=MOD-1`, {
-        headers: { Authorization: auth }
+        headers: { Authorization: auth },
       });
       expect(fourthRes.status).toBe(429);
 

@@ -7,11 +7,11 @@ import { render, screen } from '@testing-library/react';
 jest.mock('../../src/api/client', () => ({
   __esModule: true,
   API_BASE: 'http://localhost:3001/api/v1',
-  default: { get: jest.fn(), post: jest.fn() }
+  default: { get: jest.fn(), post: jest.fn() },
 }));
 
-import ForumReplyBranch from '../../src/features/forum/ForumReplyBranch.jsx';
-import ForumThreadRow from '../../src/features/forum/ForumThreadRow.jsx';
+import ForumReplyBranch from '../../src/features/forum/components/ForumReplyBranch.jsx';
+import ForumThreadRow from '../../src/features/forum/components/ForumThreadRow.jsx';
 
 const thread = {
   thread_id: 9,
@@ -22,14 +22,28 @@ const thread = {
   status: 'visible',
   likes_count: 0,
   replies_count: 2,
-  created_at: '2026-12-22T10:00:00Z'
+  created_at: '2026-12-22T10:00:00Z',
 };
 
 const detail = {
   replies: [
-    { reply_id: 11, body: 'Pakai gembok merah', author_name: 'Hendra Wijaya', author_role: 'admin', likes_count: 1, created_at: '2026-12-22T11:00:00Z' },
-    { reply_id: 12, body: 'Tambah kartu rambu', author_name: 'Hendra Wijaya', author_role: 'admin', likes_count: 0, created_at: '2026-12-22T11:05:00Z' }
-  ]
+    {
+      reply_id: 11,
+      body: 'Pakai gembok merah',
+      author_name: 'Hendra Wijaya',
+      author_role: 'admin',
+      likes_count: 1,
+      created_at: '2026-12-22T11:00:00Z',
+    },
+    {
+      reply_id: 12,
+      body: 'Tambah kartu rambu',
+      author_name: 'Hendra Wijaya',
+      author_role: 'admin',
+      likes_count: 0,
+      created_at: '2026-12-22T11:05:00Z',
+    },
+  ],
 };
 
 describe('ForumReplyBranch connector', () => {

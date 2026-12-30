@@ -6,45 +6,54 @@ const mockApi = jest.fn();
 jest.mock('../../src/api/client', () => ({
   api: (...args) => mockApi(...args),
   fetchApi: jest.fn(),
-  API_BASE: 'http://127.0.0.1:3001/api/v1'
+  API_BASE: 'http://127.0.0.1:3001/api/v1',
 }));
 
 const mockAlert = {
   warning: jest.fn(async () => ({})),
   error: jest.fn(async () => ({})),
   success: jest.fn(async () => ({})),
-  confirm: jest.fn(async () => true)
+  confirm: jest.fn(async () => true),
 };
 jest.mock('../../src/utils/alert', () => ({
   __esModule: true,
-  default: mockAlert
+  default: mockAlert,
 }));
 
 jest.mock('../../src/utils/compress-forum-image', () => ({
-  compressImageToWebP: jest.fn(async () => new File(['webp-bytes'], 'cover.webp', { type: 'image/webp' }))
+  compressImageToWebP: jest.fn(async () => new File(['webp-bytes'], 'cover.webp', { type: 'image/webp' })),
 }));
 
-jest.mock('../../src/features/courses/create-course/course-excel', () => ({
+jest.mock('../../src/features/courses/utils/course-excel', () => ({
   downloadCourseTemplateXlsx: jest.fn(),
-  parseCourseWorkbook: jest.fn((matrices) => (
+  parseCourseWorkbook: jest.fn((matrices) =>
     matrices[0][0][0] === 'ERR'
       ? { errors: ['Judul course wajib diisi'], draft: null }
       : {
           errors: [],
           draft: {
             title: 'Kursus Dari Excel',
-            sessions: [{ key: 'imported-pretest', title: 'Pretest', category: 'pretest', status: 'published', materials: [], quiz: { questions: [{ text: 'Q1', points: 100 }] } }]
-          }
+            sessions: [
+              {
+                key: 'imported-pretest',
+                title: 'Pretest',
+                category: 'pretest',
+                status: 'published',
+                materials: [],
+                quiz: { questions: [{ text: 'Q1', points: 100 }] },
+              },
+            ],
+          },
         }
-  ))
+  ),
 }));
 
-jest.mock('../../src/features/quizzes/quiz-excel', () => ({
+jest.mock('../../src/features/quizzes/utils/quiz-excel', () => ({
   readXlsxWorkbookMatrices: jest.fn(async (file) => {
     if (file.name === 'incomplete.xlsx') return [[['A']]];
     if (file.name === 'bad-data.xlsx') return [[['ERR']], [], [], []];
     return [[['OK']], [], [], []];
-  })
+  }),
 }));
 
 const CreateCoursePage = require('../../src/features/courses/CreateCoursePage').default;
@@ -53,7 +62,7 @@ function renderCreateCourse() {
   const user = {
     npk: '100001',
     role: 'admin',
-    permissions: ['courses.create', 'courses.manage_cover', 'courses.assign_trainer', 'courses.manage_sessions']
+    permissions: ['courses.create', 'courses.manage_cover', 'courses.assign_trainer', 'courses.manage_sessions'],
   };
   function Layout() {
     return <Outlet context={user} />;
@@ -76,9 +85,11 @@ describe('CreateCoursePage cover selection and Excel workbook import', () => {
     localStorage.clear();
     mockApi.mockImplementation(async (url) => {
       if (url.includes('next-code')) return { code: 'DX-NEW-01' };
-      if (url.includes('reviewers')) return { reviewers: [{ employee_npk: '200001', fullname: 'Rev', email: 'rev@denso.co.id' }] };
+      if (url.includes('reviewers'))
+        return { reviewers: [{ employee_npk: '200001', fullname: 'Rev', email: 'rev@denso.co.id' }] };
       if (url.includes('org-units')) return { departments: [{ department_id: 1, name: 'IT', is_active: true }] };
-      if (url.includes('trainers')) return { trainers: [{ employee_npk: '300001', fullname: 'Teacher', status: 'active' }] };
+      if (url.includes('trainers'))
+        return { trainers: [{ employee_npk: '300001', fullname: 'Teacher', status: 'active' }] };
       return {};
     });
     URL.createObjectURL = jest.fn(() => 'blob:cover-preview');

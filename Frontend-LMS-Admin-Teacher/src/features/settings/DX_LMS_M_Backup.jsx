@@ -7,7 +7,7 @@ import Card from '../../components/Card';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
 import showAlert from '../../utils/alert';
-import AutoBackupStatusCard from './AutoBackupStatusCard';
+import AutoBackupStatusCard from './components/AutoBackupStatusCard';
 
 const BACKUP_HISTORY_KEY = 'dls_lms_backup_history_v1';
 
@@ -37,7 +37,7 @@ export const DATASETS = [
   ['dashboardDailySnapshots', 'Snapshot tren dashboard'],
   ['settings', 'Pengaturan sistem'],
   ['roleDefinitions', 'Definisi role'],
-  ['rolePermissions', 'Hak akses']
+  ['rolePermissions', 'Hak akses'],
 ];
 
 const DATASET_LABEL_MAP = Object.fromEntries(DATASETS);
@@ -80,9 +80,7 @@ export default function BackupPage() {
   }, []);
 
   function toggle(key) {
-    setSelected((current) =>
-      current.includes(key) ? current.filter((item) => item !== key) : [...current, key]
-    );
+    setSelected((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
   }
 
   // Streams the generated JSON blob to disk and keeps up to 20 download records locally.
@@ -93,12 +91,13 @@ export default function BackupPage() {
     }
     const confirmed = await showAlert.confirm({
       title: 'Buat salinan backup sekarang?',
-      text: mode === 'all'
-        ? 'Semua jenis data LMS yang tersedia akan diunduh.'
-        : `${keys.length} jenis data pilihan Anda akan diunduh ke file JSON.`,
+      text:
+        mode === 'all'
+          ? 'Semua jenis data LMS yang tersedia akan diunduh.'
+          : `${keys.length} jenis data pilihan Anda akan diunduh ke file JSON.`,
       confirmText: 'Ya, Unduh Backup',
       cancelText: 'Batal',
-      icon: 'question'
+      icon: 'question',
     });
     if (!confirmed) return;
 
@@ -108,7 +107,7 @@ export default function BackupPage() {
         method: 'POST',
         body: JSON.stringify({ scope: mode, datasets: keys }),
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        credentials: 'include'
+        credentials: 'include',
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
@@ -132,7 +131,7 @@ export default function BackupPage() {
         filename,
         scope: mode,
         datasets: keys,
-        sizeBytes: blob.size
+        sizeBytes: blob.size,
       };
       const nextHistory = [entry, ...history].slice(0, 20);
       setHistory(nextHistory);
@@ -152,7 +151,7 @@ export default function BackupPage() {
       text: 'Catatan riwayat unduhan di browser ini akan dihapus.',
       confirmText: 'Bersihkan',
       cancelText: 'Batal',
-      icon: 'warning'
+      icon: 'warning',
     });
     if (!ok) return;
     setHistory([]);
@@ -187,9 +186,7 @@ export default function BackupPage() {
           <div className="space-y-2.5">
             <div
               className={`flex items-start gap-3 rounded-xl border p-3.5 transition ${
-                mode === 'selected'
-                  ? 'border-primary bg-primary/5'
-                  : 'border-outline hover:border-primary/50'
+                mode === 'selected' ? 'border-primary bg-primary/5' : 'border-outline hover:border-primary/50'
               }`}
             >
               <input
@@ -202,17 +199,13 @@ export default function BackupPage() {
               />
               <label htmlFor="backup-mode-selected" className="cursor-pointer flex-1">
                 <strong className="block text-sm text-on-surface">Data pilihan (Manual)</strong>
-                <span className="text-xs text-muted">
-                  Centang sendiri jenis data yang ingin dicadangkan.
-                </span>
+                <span className="text-xs text-muted">Centang sendiri jenis data yang ingin dicadangkan.</span>
               </label>
             </div>
 
             <div
               className={`flex items-start gap-3 rounded-xl border p-3.5 transition ${
-                mode === 'all'
-                  ? 'border-primary bg-primary/5'
-                  : 'border-outline hover:border-primary/50'
+                mode === 'all' ? 'border-primary bg-primary/5' : 'border-outline hover:border-primary/50'
               }`}
             >
               <input
@@ -239,9 +232,7 @@ export default function BackupPage() {
             onClick={downloadBackup}
             icon={<Download className="size-4" />}
           >
-            {mode === 'all'
-              ? `Unduh Semua Data (${DATASETS.length})`
-              : `Unduh Data Pilihan (${selected.length})`}
+            {mode === 'all' ? `Unduh Semua Data (${DATASETS.length})` : `Unduh Data Pilihan (${selected.length})`}
           </Button>
         </Card>
 
@@ -279,20 +270,14 @@ export default function BackupPage() {
             )
           }
         >
-          <div
-            className={`grid gap-2.5 sm:grid-cols-2 ${
-              mode === 'all' ? 'pointer-events-none opacity-65' : ''
-            }`}
-          >
+          <div className={`grid gap-2.5 sm:grid-cols-2 ${mode === 'all' ? 'pointer-events-none opacity-65' : ''}`}>
             {DATASETS.map(([key, label]) => {
               const isChecked = mode === 'all' || selected.includes(key);
               return (
                 <label
                   key={key}
                   className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm text-on-surface transition ${
-                    isChecked
-                      ? 'border-primary bg-primary/5 font-medium'
-                      : 'border-outline hover:border-primary/60'
+                    isChecked ? 'border-primary bg-primary/5 font-medium' : 'border-outline hover:border-primary/60'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -350,9 +335,7 @@ export default function BackupPage() {
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate font-mono text-xs font-bold text-on-surface">
-                      {item.filename}
-                    </span>
+                    <span className="truncate font-mono text-xs font-bold text-on-surface">{item.filename}</span>
                     <StatusBadge status="completed" label="Berhasil Diunduh" />
                     <StatusBadge
                       status={item.scope === 'all' ? 'info' : 'neutral'}
@@ -365,9 +348,7 @@ export default function BackupPage() {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-3 text-xs text-muted sm:text-right">
-                  <span className="font-mono font-semibold text-on-surface-variant">
-                    {formatBytes(item.sizeBytes)}
-                  </span>
+                  <span className="font-mono font-semibold text-on-surface-variant">{formatBytes(item.sizeBytes)}</span>
                   <span>·</span>
                   <time>{new Date(item.createdAt).toLocaleString('id-ID')}</time>
                 </div>

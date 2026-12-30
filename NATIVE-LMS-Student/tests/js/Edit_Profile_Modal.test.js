@@ -74,7 +74,7 @@ test('DX_LMS_M_Edit_Profile_Modal handles tabs and edge cases', async () => {
   window.Swal = { fire: jest.fn(() => Promise.resolve({ isConfirmed: true })) };
   globalThis.fetch = jest.fn(async () => ({ status: 200, json: async () => ({ ok: true, message: 'OK' }) }));
 
-  runScript('public/assets/js/DX_LMS_M_Edit_Profile_Modal.js');
+  runScript('public/assets/js/components/DX_LMS_M_Edit_Profile_Modal.js');
   window.dlsOpenEditProfileModal('work');
   assert.equal(document.getElementById('dlsEditProfileModal').dataset.open, 'true');
 
@@ -158,7 +158,7 @@ test('DX_LMS_M_Forum_Client handles category/thread/new views, likes', async () 
     </div>
   `;
 
-  runScript('public/assets/js/DX_LMS_M_Forum_Client.js');
+  runScript('public/assets/js/forum/DX_LMS_M_Forum_Client.js');
   for (let i = 0; i < 8; i += 1) await Promise.resolve();
   assert.equal(renderCategory.mock.calls.length, 1);
 
@@ -190,7 +190,7 @@ test('DX_LMS_M_Forum_Client handles category/thread/new views, likes', async () 
       </form>
     </div>
   `;
-  runScript('public/assets/js/DX_LMS_M_Forum_Client.js');
+  runScript('public/assets/js/forum/DX_LMS_M_Forum_Client.js');
   document.getElementById('forum-title').dispatchEvent(new Event('input'));
   document.getElementById('forum-body').dispatchEvent(new Event('input'));
   assert.equal(document.querySelector('[data-title-counter]').textContent, '10 / 200');
@@ -215,7 +215,7 @@ test('DX_LMS_M_Table_Scroll_Hint animates scrollable wrap and cancels', () => {
   Object.defineProperty(wrap, 'clientWidth', { configurable: true, value: 300 });
   Object.defineProperty(wrap, 'scrollLeft', { configurable: true, get: () => sLeft, set: (v) => { sLeft = v; } });
 
-  runScript('public/assets/js/DX_LMS_M_Table_Scroll_Hint.js');
+  runScript('public/assets/js/utils/DX_LMS_M_Table_Scroll_Hint.js');
   jest.advanceTimersByTime(600);
   wrap.dispatchEvent(new Event('touchstart'));
   wrap.dispatchEvent(new Event('scroll'));

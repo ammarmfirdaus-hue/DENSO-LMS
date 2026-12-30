@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { BellRing, BookOpen, ClipboardCheck, MessageSquare, Settings, Megaphone, X } from 'lucide-react';
 import { resolveNotificationImageUrl } from '../api/client';
 import useSheetSwipeDismiss from '../hooks/useSheetSwipeDismiss';
-import { useLang } from '../utils/i18n';
+import { useLang } from '../context/i18n';
 import { registerModalLayer } from '../utils/modalStack';
 
 // Portal modal for broadcast/important realtime notifications with swipe-down dismiss & stacked Escape support.
@@ -59,7 +59,7 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
     assessment: { label: 'Assessment', Icon: ClipboardCheck },
     forum: { label: 'Forum', Icon: MessageSquare },
     system: { label: 'Sistem', Icon: Settings },
-    announcement: { label: 'Pengumuman', Icon: Megaphone }
+    announcement: { label: 'Pengumuman', Icon: Megaphone },
   };
 
   const activeCategory = categoryMeta[notification.category] || categoryMeta.announcement;
@@ -134,7 +134,9 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
               </div>
               <p className="mt-1 truncate text-[12px] text-[#8C939F] dark:text-[#8f8f8f]">
                 {notification.sender_name ? (
-                  <>Dari <span data-no-i18n="true">{notification.sender_name}</span> · </>
+                  <>
+                    Dari <span data-no-i18n="true">{notification.sender_name}</span> ·{' '}
+                  </>
                 ) : null}
                 {dateFormatted}
               </p>

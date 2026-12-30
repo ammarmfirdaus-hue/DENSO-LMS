@@ -60,7 +60,9 @@ async function main() {
   const isLocalHost = ['localhost', '127.0.0.1', 'sqlserver'].includes(server.toLowerCase());
   const saPassword = process.env.MSSQL_SA_PASSWORD || (isLocalHost ? readComposeSaDefault() : '');
   if (!saPassword) {
-    throw new Error('MSSQL_SA_PASSWORD tidak ditemukan. Set environment variable MSSQL_SA_PASSWORD untuk inisialisasi otomatis.');
+    throw new Error(
+      'MSSQL_SA_PASSWORD tidak ditemukan. Set environment variable MSSQL_SA_PASSWORD untuk inisialisasi otomatis.'
+    );
   }
 
   const template = fs.readFileSync(path.join(root, 'init-sqlserver.sql'), 'utf8').replace(/^\uFEFF/, '');
@@ -81,10 +83,10 @@ async function main() {
     options: {
       encrypt: process.env.DB_ENCRYPT === 'true',
       trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE !== 'false',
-      enableArithAbort: true
+      enableArithAbort: true,
     },
     connectionTimeout: 10000,
-    requestTimeout: 15000
+    requestTimeout: 15000,
   });
 
   try {
@@ -98,8 +100,7 @@ async function main() {
   }
 }
 
-main().catch(error => {
+main().catch((error) => {
   console.error(`Gagal auto-init SQL Server: ${error.message}`);
   process.exit(1);
 });
-

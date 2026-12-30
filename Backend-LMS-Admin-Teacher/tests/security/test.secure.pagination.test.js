@@ -14,7 +14,7 @@ test('rejects hostile and oversized pagination query values', async () => {
     ['oversized page size', { page: '1', limit: '1000000' }],
     ['repeated query parameter', { page: ['1', '2'], limit: '10' }],
     ['object-shaped query parameter', { page: { value: '1' }, limit: '10' }],
-    ['integer overflow', { page: '9007199254740992', limit: '10' }]
+    ['integer overflow', { page: '9007199254740992', limit: '10' }],
   ];
 
   for (const [, query] of attacks) {
@@ -32,7 +32,10 @@ test('caps page size and returns only the requested slice', () => {
   const req = { query: { page: '2', limit: String(MAX_PAGE_SIZE) } };
   const { nextCalled } = invokeMiddleware(paginationMiddleware, req);
   assert.equal(nextCalled, true);
-  const result = paginateCollection(req, Array.from({ length: 250 }, (_, index) => index));
+  const result = paginateCollection(
+    req,
+    Array.from({ length: 250 }, (_, index) => index)
+  );
   assert.equal(result.data.length, MAX_PAGE_SIZE);
   assert.deepEqual(result.data.slice(0, 3), [100, 101, 102]);
   assert.equal(result.pagination.total, 250);

@@ -74,7 +74,7 @@ test('DX_LMS_M_Student_User_Guide opens floating menu and edge cases', () => {
     });
   });
 
-  runScript('public/assets/js/DX_LMS_M_Student_User_Guide.js');
+  runScript('public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
 
   btn.click();
   const menu = document.getElementById('dls-student-guide-menu');

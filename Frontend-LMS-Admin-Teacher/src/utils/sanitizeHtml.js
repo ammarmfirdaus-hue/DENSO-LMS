@@ -1,14 +1,55 @@
 const BLOCKED_TAGS = new Set([
-  'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math',
-  'form', 'input', 'textarea', 'select', 'button', 'meta', 'link', 'base'
+  'script',
+  'style',
+  'iframe',
+  'object',
+  'embed',
+  'svg',
+  'math',
+  'form',
+  'input',
+  'textarea',
+  'select',
+  'button',
+  'meta',
+  'link',
+  'base',
 ]);
 
 const ALLOWED_TAGS = new Set([
-  'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's',
-  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  'ul', 'ol', 'li', 'a', 'blockquote',
-  'table', 'thead', 'tbody', 'tr', 'td', 'th',
-  'img', 'hr', 'pre', 'code', 'span', 'div', 'figure', 'figcaption'
+  'p',
+  'br',
+  'strong',
+  'b',
+  'em',
+  'i',
+  'u',
+  's',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'ul',
+  'ol',
+  'li',
+  'a',
+  'blockquote',
+  'table',
+  'thead',
+  'tbody',
+  'tr',
+  'td',
+  'th',
+  'img',
+  'hr',
+  'pre',
+  'code',
+  'span',
+  'div',
+  'figure',
+  'figcaption',
 ]);
 
 const GLOBAL_ATTRS = new Set(['class']);
@@ -16,7 +57,7 @@ const TAG_ATTRS = {
   a: new Set(['href', 'title', 'target', 'rel']),
   img: new Set(['src', 'alt', 'title', 'width', 'height', 'loading']),
   td: new Set(['colspan', 'rowspan']),
-  th: new Set(['colspan', 'rowspan', 'scope'])
+  th: new Set(['colspan', 'rowspan', 'scope']),
 };
 
 // Allowlist-based URL check: permits relative paths, http(s), mailto on <a>, and base64 raster images on <img>.
@@ -81,7 +122,10 @@ export function sanitizeHtml(rawHtml) {
   const input = String(rawHtml || '');
   if (!input.trim()) return '';
   if (typeof DOMParser === 'undefined') {
-    return input.replace(/[<>&"']/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[ch]));
+    return input.replace(
+      /[<>&"']/g,
+      (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[ch]
+    );
   }
   const doc = new DOMParser().parseFromString(`<div>${input}</div>`, 'text/html');
   const root = doc.body.firstElementChild;
@@ -89,4 +133,3 @@ export function sanitizeHtml(rawHtml) {
   cleanNodeTree(root, doc);
   return root.innerHTML;
 }
-

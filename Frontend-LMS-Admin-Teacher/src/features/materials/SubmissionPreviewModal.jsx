@@ -11,7 +11,7 @@ import {
   Pencil,
   PlayCircle,
   Upload,
-  XCircle
+  XCircle,
 } from 'lucide-react';
 import Button from '../../components/Button';
 import Modal from '../../components/Modal';
@@ -25,7 +25,7 @@ const TYPE_CONFIG = {
   image: { label: 'Gambar / Infografis', Icon: Image },
   document: { label: 'Dokumen Office / ODF', Icon: File },
   audio: { label: 'Audio', Icon: Headphones },
-  link: { label: 'Tautan HTTPS', Icon: Link2 }
+  link: { label: 'Tautan HTTPS', Icon: Link2 },
 };
 
 const STATUS_LABEL = {
@@ -33,7 +33,7 @@ const STATUS_LABEL = {
   pending_review: 'Dalam Peninjauan Reviewer',
   approved: 'Disetujui Reviewer',
   rejected: 'Perlu Revisi / Ditolak',
-  published: 'Telah Terbit ke Student'
+  published: 'Telah Terbit ke Student',
 };
 
 // Full preview modal for workflow submissions with role-gated edit, review, and publish actions.
@@ -50,13 +50,13 @@ export default function SubmissionPreviewModal({
   canSendToReviewer,
   canReviewMaterial,
   canPublishMaterial,
-  busy
+  busy,
 }) {
   if (!submission) return null;
 
   const typeMeta = TYPE_CONFIG[submission.material_type] || {
     label: submission.material_type,
-    Icon: FileText
+    Icon: FileText,
   };
   const TypeIcon = typeMeta.Icon;
 
@@ -168,37 +168,30 @@ export default function SubmissionPreviewModal({
       footer={footerActions}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge
-          status={submission.status}
-          label={STATUS_LABEL[submission.status] || submission.status}
-        />
+        <StatusBadge status={submission.status} label={STATUS_LABEL[submission.status] || submission.status} />
       </div>
 
       {/* Metadata Strip */}
       <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#EBECEF] bg-[#FAFBFD] px-4 py-3 text-xs sm:grid-cols-4 dark:border-[#2e2e2e] dark:bg-[#141414]">
-          <div>
-            <p className="text-muted">Course</p>
-            <p className="truncate font-semibold text-on-surface">{submission.course_title || '-'}</p>
-          </div>
-          <div>
-            <p className="text-muted">Sesi</p>
-            <p className="truncate font-semibold text-on-surface">
-              {submission.session_title || '-'}
-            </p>
-          </div>
-          <div>
-            <p className="text-muted">Diajukan Oleh</p>
-            <p className="truncate font-semibold text-on-surface">
-              {submission.submitter_name || submission.submitted_by || '-'}
-            </p>
-          </div>
-          <div>
-            <p className="text-muted">Reviewer</p>
-            <p className="truncate font-semibold text-on-surface">
-              {submission.reviewer_name || 'Belum ditugaskan'}
-            </p>
-          </div>
+        <div>
+          <p className="text-muted">Course</p>
+          <p className="truncate font-semibold text-on-surface">{submission.course_title || '-'}</p>
         </div>
+        <div>
+          <p className="text-muted">Sesi</p>
+          <p className="truncate font-semibold text-on-surface">{submission.session_title || '-'}</p>
+        </div>
+        <div>
+          <p className="text-muted">Diajukan Oleh</p>
+          <p className="truncate font-semibold text-on-surface">
+            {submission.submitter_name || submission.submitted_by || '-'}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted">Reviewer</p>
+          <p className="truncate font-semibold text-on-surface">{submission.reviewer_name || 'Belum ditugaskan'}</p>
+        </div>
+      </div>
 
       {/* Feedback Comments */}
       {(submission.admin_comment || submission.reviewer_comment) && (
@@ -225,7 +218,7 @@ export default function SubmissionPreviewModal({
           fileUrl:
             submission.original_file_name || submission.file_path
               ? `/material-workflow/submissions/${submission.submission_id}/file`
-              : null
+              : null,
         }}
       />
     </Modal>

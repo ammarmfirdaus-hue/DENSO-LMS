@@ -58,7 +58,7 @@ final class StudentCourseDetailTest extends TestCase
         $resolved = resolveConfiguredApiUrl('http://127.0.0.1:3001/api/v1');
         $this->assertStringContainsString('/api/v1', $resolved);
 
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Courses/DX_LMS_M_Student_Course_Detail.php';
 
@@ -102,7 +102,7 @@ final class StudentCourseDetailTest extends TestCase
     // Verifies history, history detail, grades, and profile controllers including AJAX profile validation and updates.
     public function testRiwayatDetailNilaiAndProfileControllers(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Riwayat.php';
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Riwayat_Detail.php';
@@ -176,7 +176,7 @@ final class StudentCourseDetailTest extends TestCase
     // Verifies learning heartbeat method/parameter guards and login page behavior for logged-out vs active sessions.
     public function testLearningHeartbeatAuthLoginAndQuizReviewPaths(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Learning.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';

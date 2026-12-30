@@ -38,8 +38,7 @@ async function savePushSubscription({ npk, role, subscription, userAgent = '' })
     .input('endpoint', sql.NVarChar(1000), endpoint)
     .input('p256dh', sql.VarChar(255), p256dh)
     .input('auth', sql.VarChar(255), auth)
-    .input('ua', sql.NVarChar(300), safeUa)
-    .query(`
+    .input('ua', sql.NVarChar(300), safeUa).query(`
       MERGE dbo.push_subscriptions AS target
       USING (SELECT @endpoint AS endpoint) AS source
       ON target.endpoint = source.endpoint
@@ -141,6 +140,5 @@ module.exports = {
   getVapidPublicKey,
   savePushSubscription,
   removePushSubscription,
-  sendPushToAudience
+  sendPushToAudience,
 };
-

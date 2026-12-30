@@ -14,7 +14,7 @@ export default function ListFilterBar({
   label = 'Semua kategori',
   suggestions,
   hasActiveFilters,
-  onReset
+  onReset,
 }) {
   const uid = useId();
   const searchInputId = `${uid}-search`;
@@ -44,14 +44,16 @@ export default function ListFilterBar({
   };
 
   const filteredSuggestions = useMemo(() => {
-    const q = String(search || '').trim().toLowerCase();
+    const q = String(search || '')
+      .trim()
+      .toLowerCase();
     if (!q) return [];
     const pool = Array.isArray(suggestions) ? suggestions : autoItems;
-    return pool.filter(item => String(item).toLowerCase().includes(q)).slice(0, 6);
+    return pool.filter((item) => String(item).toLowerCase().includes(q)).slice(0, 6);
   }, [suggestions, autoItems, search]);
 
   useEffect(() => {
-    const handleOutside = event => {
+    const handleOutside = (event) => {
       if (wrapRef.current && !wrapRef.current.contains(event.target)) {
         setOpen(false);
       }
@@ -60,7 +62,7 @@ export default function ListFilterBar({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  const handleKeyDown = event => {
+  const handleKeyDown = (event) => {
     if (event.key === 'Escape') {
       if (open) {
         setOpen(false);
@@ -75,10 +77,10 @@ export default function ListFilterBar({
     if (!open || !filteredSuggestions.length) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIdx(i => (i + 1) % filteredSuggestions.length);
+      setActiveIdx((i) => (i + 1) % filteredSuggestions.length);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActiveIdx(i => (i - 1 + filteredSuggestions.length) % filteredSuggestions.length);
+      setActiveIdx((i) => (i - 1 + filteredSuggestions.length) % filteredSuggestions.length);
     } else if (event.key === 'Enter' && activeIdx >= 0 && filteredSuggestions[activeIdx]) {
       event.preventDefault();
       onSearch?.(filteredSuggestions[activeIdx]);
@@ -89,7 +91,9 @@ export default function ListFilterBar({
   const defaultFilterVal = options[0]?.value ?? 'all';
   const showResetBtn =
     Boolean(onReset) &&
-    (Boolean(hasActiveFilters) || Boolean(search) || (options.length > 0 && filter != null && filter !== defaultFilterVal));
+    (Boolean(hasActiveFilters) ||
+      Boolean(search) ||
+      (options.length > 0 && filter != null && filter !== defaultFilterVal));
   let gridColsClass = 'grid-cols-1';
   if (options.length > 0 && showResetBtn) {
     gridColsClass = 'sm:grid-cols-[minmax(0,1fr)_220px_auto]';
@@ -100,11 +104,7 @@ export default function ListFilterBar({
   }
 
   return (
-    <div
-      role="search"
-      aria-label="Pencarian dan filter daftar data"
-      className={`mb-4 grid gap-3 ${gridColsClass}`}
-    >
+    <div role="search" aria-label="Pencarian dan filter daftar data" className={`mb-4 grid gap-3 ${gridColsClass}`}>
       <div className="relative block" ref={wrapRef}>
         <label htmlFor={searchInputId} className="sr-only">
           {placeholder}
@@ -126,7 +126,7 @@ export default function ListFilterBar({
               setActiveIdx(-1);
             }
           }}
-          onChange={event => {
+          onChange={(event) => {
             onSearch?.(event.target.value);
             setOpen(Boolean(event.target.value.trim()));
             setActiveIdx(-1);
@@ -163,7 +163,7 @@ export default function ListFilterBar({
                 type="button"
                 role="option"
                 aria-selected={idx === activeIdx}
-                onMouseDown={event => {
+                onMouseDown={(event) => {
                   event.preventDefault();
                   onSearch?.(String(item));
                   setOpen(false);
@@ -190,7 +190,7 @@ export default function ListFilterBar({
           <SearchableSelect
             id={filterSelectId}
             value={filter}
-            onChange={event => onFilter?.(event.target.value)}
+            onChange={(event) => onFilter?.(event.target.value)}
             options={options}
             title={label}
             placeholder={label}

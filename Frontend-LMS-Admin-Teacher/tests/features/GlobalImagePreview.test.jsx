@@ -5,12 +5,16 @@ import { MemoryRouter } from 'react-router-dom';
 
 const mockState = {
   apiImpl: async (url) => {
-    if (String(url) === '/auth/me') return { user: { npk: '100001', role: 'admin', fullname: 'Admin Test', permissions: ['dashboard.view', 'courses.view'] } };
-    if (String(url) === '/auth/login') return { user: { npk: '100001', role: 'admin', fullname: 'Admin Test', permissions: ['dashboard.view'] } };
+    if (String(url) === '/auth/me')
+      return {
+        user: { npk: '100001', role: 'admin', fullname: 'Admin Test', permissions: ['dashboard.view', 'courses.view'] },
+      };
+    if (String(url) === '/auth/login')
+      return { user: { npk: '100001', role: 'admin', fullname: 'Admin Test', permissions: ['dashboard.view'] } };
     return {};
   },
   driverDestroy: jest.fn(),
-  driverDrive: jest.fn()
+  driverDrive: jest.fn(),
 };
 
 jest.mock('../../src/api/client', () => {
@@ -19,21 +23,26 @@ jest.mock('../../src/api/client', () => {
     __esModule: true,
     ...actual,
     initializeApiBase: jest.fn(async () => 'http://127.0.0.1:3001/api/v1'),
-    api: (...args) => mockState.apiImpl(...args)
+    api: (...args) => mockState.apiImpl(...args),
   };
 });
 
 jest.mock('../../src/utils/alert', () => ({
   __esModule: true,
-  default: { warning: jest.fn(async () => {}), error: jest.fn(async () => {}), success: jest.fn(async () => {}), confirm: jest.fn(async () => true) }
+  default: {
+    warning: jest.fn(async () => {}),
+    error: jest.fn(async () => {}),
+    success: jest.fn(async () => {}),
+    confirm: jest.fn(async () => true),
+  },
 }));
 
 jest.mock('driver.js', () => ({
   driver: jest.fn((opts) => ({
     destroy: mockState.driverDestroy,
     drive: mockState.driverDrive,
-    _opts: opts
-  }))
+    _opts: opts,
+  })),
 }));
 
 jest.mock('../../src/layouts/AppLayout', () => ({
@@ -41,19 +50,24 @@ jest.mock('../../src/layouts/AppLayout', () => ({
   default: ({ user, onLogout }) => (
     <div>
       <div data-testid="app-layout-user">{user?.fullname}</div>
-      <button type="button" onClick={onLogout}>Logout</button>
+      <button type="button" onClick={onLogout}>
+        Logout
+      </button>
     </div>
-  )
+  ),
 }));
 
 jest.mock('../../src/features/reviewer/DX_LMS_M_Reviewer_Portal', () => ({
   __esModule: true,
-  default: () => <div data-testid="reviewer-portal">Portal Reviewer</div>
+  default: () => <div data-testid="reviewer-portal">Portal Reviewer</div>,
 }));
 
 const { Application } = require('../../src/main.jsx');
 const { getPageGuideInfo, startUserGuide } = require('../../src/utils/userGuide.js');
-const { default: GlobalImagePreview, isPreviewableImageElement } = require('../../src/components/GlobalImagePreview.jsx');
+const {
+  default: GlobalImagePreview,
+  isPreviewableImageElement,
+} = require('../../src/components/GlobalImagePreview.jsx');
 
 describe('Application entry shell, userGuide tour launcher, and edge cases', () => {
   beforeEach(() => {
@@ -73,7 +87,9 @@ describe('Application entry shell, userGuide tour launcher, and edge cases', () 
         <Application />
       </MemoryRouter>
     );
-    await waitFor(() => { expect(screen.getByTestId('reviewer-portal')).toBeTruthy(); });
+    await waitFor(() => {
+      expect(screen.getByTestId('reviewer-portal')).toBeTruthy();
+    });
     cleanup();
 
     localStorage.setItem('dls_staff_has_session', '1');
@@ -82,12 +98,16 @@ describe('Application entry shell, userGuide tour launcher, and edge cases', () 
         <Application />
       </MemoryRouter>
     );
-    await waitFor(() => { expect(screen.getByTestId('app-layout-user').textContent).toBe('Admin Test'); });
+    await waitFor(() => {
+      expect(screen.getByTestId('app-layout-user').textContent).toBe('Admin Test');
+    });
 
     await act(async () => {
       window.dispatchEvent(new CustomEvent('dls_session_expired', { detail: { message: 'Sesi habis' } }));
     });
-    await waitFor(() => { expect(screen.queryByTestId('app-layout-user')).toBeNull(); });
+    await waitFor(() => {
+      expect(screen.queryByTestId('app-layout-user')).toBeNull();
+    });
     cleanup();
 
     localStorage.setItem('dls_staff_has_session', '1');
@@ -96,9 +116,13 @@ describe('Application entry shell, userGuide tour launcher, and edge cases', () 
         <Application />
       </MemoryRouter>
     );
-    await waitFor(() => { expect(screen.getByTestId('app-layout-user')).toBeTruthy(); });
+    await waitFor(() => {
+      expect(screen.getByTestId('app-layout-user')).toBeTruthy();
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
-    await waitFor(() => { expect(screen.queryByTestId('app-layout-user')).toBeNull(); });
+    await waitFor(() => {
+      expect(screen.queryByTestId('app-layout-user')).toBeNull();
+    });
   });
 
   // covers userGuide getPageGuideInfo and edge cases.
@@ -111,7 +135,12 @@ describe('Application entry shell, userGuide tour launcher, and edge cases', () 
     `;
     const sec1 = document.getElementById('sec1');
     sec1.getBoundingClientRect = () => ({ width: 320, height: 180, top: 10, left: 10 });
-    document.getElementById('tour-guide-btn').getBoundingClientRect = () => ({ width: 40, height: 40, top: 10, left: 400 });
+    document.getElementById('tour-guide-btn').getBoundingClientRect = () => ({
+      width: 40,
+      height: 40,
+      top: 10,
+      left: 400,
+    });
 
     const info = getPageGuideInfo('/unknown-fallback-path', 'admin');
     expect(info.sections.length).toBeGreaterThan(0);
@@ -168,4 +197,3 @@ describe('Application entry shell, userGuide tour launcher, and edge cases', () 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
-

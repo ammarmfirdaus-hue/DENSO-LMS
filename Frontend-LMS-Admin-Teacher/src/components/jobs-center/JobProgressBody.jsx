@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { labelEvent, normalizeJobProgress } from './utils';
+import { labelEvent, normalizeJobProgress } from './utils/jobsCenterUtils';
 
 function ActiveJobStatusLine({ currentJob, typedCurrent }) {
   if (!currentJob.current_item) {
@@ -40,7 +40,9 @@ export default function JobProgressBody({
   return (
     <div className="bg-white p-3 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <div className="mb-1.5 flex justify-between text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
-        <span>{counts.processed} dari {counts.total} diproses</span>
+        <span>
+          {counts.processed} dari {counts.total} diproses
+        </span>
         <span className="font-bold text-primary">{percent}%</span>
       </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
@@ -54,25 +56,35 @@ export default function JobProgressBody({
           <div className="flex items-center gap-1 min-w-0">
             {currentJob.status === 'completed' && (
               <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold truncate">
-                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">check_circle</span>
+                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">
+                  check_circle
+                </span>
                 <span>Seluruh {counts.total} item berhasil selesai.</span>
               </span>
             )}
             {currentJob.status === 'completed_with_errors' && (
               <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold truncate">
-                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">warning</span>
-                <span>Selesai ({counts.failure} kendala, {counts.success} berhasil).</span>
+                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">
+                  warning
+                </span>
+                <span>
+                  Selesai ({counts.failure} kendala, {counts.success} berhasil).
+                </span>
               </span>
             )}
             {currentJob.status === 'failed' && (
               <span className="flex items-center gap-1 text-red-600 dark:text-red-400 font-semibold truncate">
-                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">error</span>
+                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">
+                  error
+                </span>
                 <span>Antrean terhenti dengan kegagalan.</span>
               </span>
             )}
             {currentJob.status === 'stopped' && (
               <span className="flex items-center gap-1 text-slate-600 dark:text-[#8f8f8f] font-semibold truncate">
-                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">pause_circle</span>
+                <span className="material-symbol text-[15px] shrink-0" aria-hidden="true">
+                  pause_circle
+                </span>
                 <span>Antrean dihentikan oleh pengguna.</span>
               </span>
             )}
@@ -90,44 +102,76 @@ export default function JobProgressBody({
       )}
 
       <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-neutral-500 dark:text-neutral-400">
-        <span>{counts.success} berhasil · {counts.failure} gagal</span>
+        <span>
+          {counts.success} berhasil · {counts.failure} gagal
+        </span>
         <div className="flex items-center gap-2 shrink-0">
           {!isActive && idleSecondsLeft !== null && (
-            <span className="tabular-nums text-[9.5px] text-neutral-400 dark:text-neutral-500" title="Panel antrean akan tertutup otomatis setelah 1 menit tidak ada proses">
+            <span
+              className="tabular-nums text-[9.5px] text-neutral-400 dark:text-neutral-500"
+              title="Panel antrean akan tertutup otomatis setelah 1 menit tidak ada proses"
+            >
               Otomatis hilang {idleSecondsLeft}d
             </span>
           )}
           {counts.failure > 0 && (
-            <button type="button" data-dls-action-ignore="true" onClick={() => setShowOnlyErrors((prev) => !prev)} className="font-semibold text-primary hover:underline cursor-pointer">
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              onClick={() => setShowOnlyErrors((prev) => !prev)}
+              className="font-semibold text-primary hover:underline cursor-pointer"
+            >
               {showOnlyErrors ? 'Tampilkan Semua' : 'Lihat Kendala'}
             </button>
           )}
         </div>
       </div>
 
-      {controlError && <p role="alert" className="mt-1 text-[11px] text-red-700">{controlError}</p>}
+      {controlError && (
+        <p role="alert" className="mt-1 text-[11px] text-red-700">
+          {controlError}
+        </p>
+      )}
 
-      <ol className="hidden sm:block mt-2 max-h-32 space-y-1.5 overflow-y-auto border-t border-neutral-200 pt-2 text-[11px] dark:border-neutral-800" aria-live="polite">
+      <ol
+        className="hidden sm:block mt-2 max-h-32 space-y-1.5 overflow-y-auto border-t border-neutral-200 pt-2 text-[11px] dark:border-neutral-800"
+        aria-live="polite"
+      >
         {displayedEvents.map((event) => {
           const isFailed = event.item_status === 'failed';
           const isDemoMsg = String(event.message || '').includes('Data demo:');
           return (
-            <li key={event.event_id} className={`flex items-start justify-between gap-2 rounded-md p-1 ${isFailed ? 'bg-red-50 dark:bg-red-950/30' : ''}`}>
+            <li
+              key={event.event_id}
+              className={`flex items-start justify-between gap-2 rounded-md p-1 ${isFailed ? 'bg-red-50 dark:bg-red-950/30' : ''}`}
+            >
               <span className="min-w-0">
                 <strong className="mr-1 text-neutral-500 dark:text-neutral-400">{event.item_no}.</strong>
                 <span className="font-semibold break-words">{event.item_label}</span>
                 {event.message && (
-                  <span className={`block pl-2 text-[10px] ${isFailed ? 'text-red-700 dark:text-red-400 font-medium' : 'text-neutral-500 dark:text-neutral-400'}`}>
-                    {isDemoMsg && <span className="mr-1 inline-block rounded bg-amber-100 px-1 py-0.2 text-[8.5px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">SIMULASI DEMO</span>}
+                  <span
+                    className={`block pl-2 text-[10px] ${isFailed ? 'text-red-700 dark:text-red-400 font-medium' : 'text-neutral-500 dark:text-neutral-400'}`}
+                  >
+                    {isDemoMsg && (
+                      <span className="mr-1 inline-block rounded bg-amber-100 px-1 py-0.2 text-[8.5px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                        SIMULASI DEMO
+                      </span>
+                    )}
                     {event.message}
                   </span>
                 )}
               </span>
-              <span className={`shrink-0 font-semibold text-[10px] ${isFailed ? 'text-red-600 dark:text-red-400' : 'text-neutral-600 dark:text-neutral-400'}`}>{labelEvent(event)}</span>
+              <span
+                className={`shrink-0 font-semibold text-[10px] ${isFailed ? 'text-red-600 dark:text-red-400' : 'text-neutral-600 dark:text-neutral-400'}`}
+              >
+                {labelEvent(event)}
+              </span>
             </li>
           );
         })}
-        {!events.some((event) => event.item_no > 0) && <li className="text-[10px] text-neutral-500 dark:text-neutral-400">Menunggu item pertama…</li>}
+        {!events.some((event) => event.item_no > 0) && (
+          <li className="text-[10px] text-neutral-500 dark:text-neutral-400">Menunggu item pertama…</li>
+        )}
       </ol>
     </div>
   );
@@ -146,4 +190,3 @@ JobProgressBody.propTypes = {
   idleSecondsLeft: PropTypes.number,
   onDismissBanner: PropTypes.func,
 };
-

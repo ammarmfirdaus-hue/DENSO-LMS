@@ -13,7 +13,7 @@ describe('SCORM Runtime Adapter & HLS Video Detection', () => {
       return { ok: true };
     });
 
-    const { createScormBridge } = require(path.join(ROOT, 'public/assets/js/scorm-runtime.js'));
+    const { createScormBridge } = require(path.join(ROOT, 'public/assets/js/services/scorm-runtime.js'));
     const bridge = createScormBridge({
       apiBase: 'https://api.example.test',
       packageId: 42,

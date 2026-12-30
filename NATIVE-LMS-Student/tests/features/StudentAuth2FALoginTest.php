@@ -39,7 +39,7 @@ final class StudentAuth2FALoginTest extends TestCase
         if ($this->routerScript && is_file($this->routerScript)) {
             @unlink($this->routerScript);
         }
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         $pdo = db();
         $pdo->exec('UPDATE student_accounts SET two_factor_enabled = 0, two_factor_method = \'none\' WHERE student_id = 1');
         unset($_SERVER['HTTP_X_CSRF_TOKEN'], $_SERVER['HTTP_X_REQUESTED_WITH']);
@@ -49,7 +49,7 @@ final class StudentAuth2FALoginTest extends TestCase
     // Verifies valid student credentials against a mock SSO server redirect to /auth/2fa for email OTP users.
     public function testLoginRedirectsToTwoFactorGates(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Core/DX_LMS_M_Controller.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
 

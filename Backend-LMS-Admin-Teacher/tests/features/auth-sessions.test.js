@@ -82,38 +82,44 @@ describe('auth-sessions service', () => {
       if (text.includes('WHERE token_hash = @hash OR previous_token_hash = @hash')) {
         if (scenario === 'missing') return { recordset: [] };
         return {
-          recordset: [{
-            session_id: 'sid-1',
-            family_id: 'fam-1',
-            employee_npk: '100001',
-            user_role: 'admin',
-            token_hash: inputs.hash,
-            previous_token_hash: scenario === 'reuse' ? inputs.hash : 'old-hash',
-            remember_me: 1,
-            revoked_at: null,
-            expires_at: scenario === 'expired' ? past : future,
-          }],
+          recordset: [
+            {
+              session_id: 'sid-1',
+              family_id: 'fam-1',
+              employee_npk: '100001',
+              user_role: 'admin',
+              token_hash: inputs.hash,
+              previous_token_hash: scenario === 'reuse' ? inputs.hash : 'old-hash',
+              remember_me: 1,
+              revoked_at: null,
+              expires_at: scenario === 'expired' ? past : future,
+            },
+          ],
         };
       }
       if (text.includes('FROM dbo.employee_accounts') && text.includes('WHERE employee_npk = @npk')) {
         if (text.includes('sid_active')) {
           return {
-            recordset: [{
-              status: scenario === 'inactive' ? 'inactive' : 'active',
-              token_version: 3,
-              sid_active: scenario === 'sid_dead' ? 0 : 1,
-            }],
+            recordset: [
+              {
+                status: scenario === 'inactive' ? 'inactive' : 'active',
+                token_version: 3,
+                sid_active: scenario === 'sid_dead' ? 0 : 1,
+              },
+            ],
           };
         }
         return {
-          recordset: [{
-            employee_npk: '100001',
-            fullname: 'Admin',
-            email: 'a@d.id',
-            role: 'admin',
-            status: scenario === 'inactive' ? 'inactive' : 'active',
-            token_version: 3,
-          }],
+          recordset: [
+            {
+              employee_npk: '100001',
+              fullname: 'Admin',
+              email: 'a@d.id',
+              role: 'admin',
+              status: scenario === 'inactive' ? 'inactive' : 'active',
+              token_version: 3,
+            },
+          ],
         };
       }
       if (text.includes('SET previous_token_hash = token_hash')) {
@@ -129,7 +135,11 @@ describe('auth-sessions service', () => {
     const svc = setup(pool, shared);
 
     const created = await svc.createRefreshSession({
-      npk: '100001', role: 'admin', rememberMe: true, userAgent: 'UA', ipAddress: '10.0.0.1',
+      npk: '100001',
+      role: 'admin',
+      rememberMe: true,
+      userAgent: 'UA',
+      ipAddress: '10.0.0.1',
     });
     expect(created.tokenVersion).toBe(3);
 

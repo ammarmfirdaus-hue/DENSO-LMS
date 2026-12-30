@@ -4,19 +4,22 @@ const { sql, pool } = require('../config/database');
 const { buildVerificationUrl, maskEmployeeNpk } = require('../services/certificate-qr');
 
 const router = express.Router();
-const codeSchema = z.string().trim().regex(/^[A-Za-z0-9_-]{8,64}$/);
+const codeSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{8,64}$/);
 
 // Public zero-auth endpoint for HR/auditors scanning a certificate QR code or entering verification code.
 router.get('/verify/:code', async (req, res, next) => {
   const parsed = codeSchema.safeParse(req.params.code);
   if (!parsed.success) {
-    return res.status(400).json({ valid: false, status: 'invalid_code', message: 'Kode verifikasi sertifikat tidak valid.' });
+    return res
+      .status(400)
+      .json({ valid: false, status: 'invalid_code', message: 'Kode verifikasi sertifikat tidak valid.' });
   }
   const code = parsed.data;
   try {
-    const result = await pool.request()
-      .input('code', sql.VarChar(64), code)
-      .query(`
+    const result = await pool.request().input('code', sql.VarChar(64), code).query(`
         SELECT TOP 1 sc.certificate_id, sc.student_npk, sc.student_name, sc.title, sc.award_type,
                sc.certificate_no, sc.course_title, c.course_code, sc.issued_by_name,
                sc.issued_at, sc.expires_at, sc.verification_code
@@ -26,7 +29,9 @@ router.get('/verify/:code', async (req, res, next) => {
       `);
     const cert = result.recordset[0];
     if (!cert) {
-      return res.status(404).json({ valid: false, status: 'not_found', message: 'Sertifikat tidak terdaftar atau telah dicabut.' });
+      return res
+        .status(404)
+        .json({ valid: false, status: 'not_found', message: 'Sertifikat tidak terdaftar atau telah dicabut.' });
     }
     const expiresAtMs = cert.expires_at ? new Date(cert.expires_at).getTime() : null;
     const isExpired = Boolean(expiresAtMs && expiresAtMs < Date.now());
@@ -46,8 +51,8 @@ router.get('/verify/:code', async (req, res, next) => {
         course_code: cert.course_code || null,
         issuer_name: cert.issued_by_name || 'DENSO LMS',
         issued_at: cert.issued_at,
-        expires_at: cert.expires_at || null
-      }
+        expires_at: cert.expires_at || null,
+      },
     });
   } catch (err) {
     return next(err);

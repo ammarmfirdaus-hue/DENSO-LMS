@@ -11,11 +11,11 @@ const pool = new sql.ConnectionPool({
   options: {
     encrypt: env.DB_ENCRYPT === 'true',
     trustServerCertificate: env.DB_TRUST_SERVER_CERTIFICATE === 'true',
-    enableArithAbort: true
+    enableArithAbort: true,
   },
   pool: { max: Math.max(20, Number(process.env.DB_POOL_MAX) || 50), min: 4, idleTimeoutMillis: 30000 },
   connectionTimeout: 10000,
-  requestTimeout: 15000
+  requestTimeout: 15000,
 });
 
 module.exports = { sql, pool };

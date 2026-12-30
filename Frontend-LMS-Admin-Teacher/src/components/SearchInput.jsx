@@ -28,10 +28,7 @@ export default function SearchInput({
 
   return (
     <div className={`relative ${wrapperClassName}`}>
-      <Search
-        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${iconClassName}`}
-        aria-hidden="true"
-      />
+      <Search className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${iconClassName}`} aria-hidden="true" />
       <input
         ref={inputRef}
         type="search"
@@ -81,4 +78,3 @@ SearchInput.propTypes = {
   inputRef: PropTypes.any,
   disabled: PropTypes.bool,
 };
-

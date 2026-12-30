@@ -23,15 +23,17 @@ const IMAGE_PATH_PATTERNS = [
   /\/api\/v1\/forum\/uploads\//i,
   /\/api\/v1\/notifications\/uploads\//i,
   /\/api\/v1\/grades\/answer-file\//i,
-  /\.(?:png|jpe?g|gif|webp|avif|svg|ico)(?:$|\?)/i
+  /\.(?:png|jpe?g|gif|webp|avif|svg|ico)(?:$|\?)/i,
 ];
 
 function isViteDevResource(pathname) {
-  return pathname.startsWith('/src/')
-    || pathname.startsWith('/@vite')
-    || pathname.startsWith('/@react-refresh')
-    || pathname.startsWith('/@fs/')
-    || pathname.startsWith('/node_modules/');
+  return (
+    pathname.startsWith('/src/') ||
+    pathname.startsWith('/@vite') ||
+    pathname.startsWith('/@react-refresh') ||
+    pathname.startsWith('/@fs/') ||
+    pathname.startsWith('/node_modules/')
+  );
 }
 
 function isCacheableImageRequest(request, url) {
@@ -64,25 +66,28 @@ async function handleImageCacheFirst(request) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll([
-        OFFLINE_URL,
-        MANIFEST_URL,
-        ASSETS_PREFIX + 'img/icon/dls-admin-teacher-192.png'
-      ]))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll([OFFLINE_URL, MANIFEST_URL, ASSETS_PREFIX + 'img/icon/dls-admin-teacher-192.png']))
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys
-        .filter((key) => (
-          (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
-          || (key.startsWith(MEDIA_CACHE_PREFIX) && key !== MEDIA_CACHE_NAME)
-        ))
-        .map((key) => caches.delete(key))))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter(
+              (key) =>
+                (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME) ||
+                (key.startsWith(MEDIA_CACHE_PREFIX) && key !== MEDIA_CACHE_NAME)
+            )
+            .map((key) => caches.delete(key))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -116,7 +121,8 @@ self.addEventListener('fetch', (event) => {
 
   const refresh = fetch(request).then((response) => {
     if (response && response.ok && response.type === 'basic') {
-      return caches.open(CACHE_NAME)
+      return caches
+        .open(CACHE_NAME)
         .then((cache) => cache.put(request, response.clone()))
         .then(() => response);
     }
@@ -144,8 +150,8 @@ self.addEventListener('push', (event) => {
     renotify: true,
     requireInteraction: Boolean(payload.priority === 'important' || payload.requireInteraction),
     data: {
-      url: payload.url || SCOPE_PATH + 'notifications'
-    }
+      url: payload.url || SCOPE_PATH + 'notifications',
+    },
   };
 
   event.waitUntil(self.registration.showNotification(title, options));

@@ -11,14 +11,38 @@ const adminUser = {
   email: 'hendra@denso-lms.co.id',
   role: 'admin',
   permissions: [
-    'dashboard.view', 'activity.view', 'courses.view', 'courses.create', 'courses.manage_cover',
-    'courses.assign_trainer', 'courses.manage_sessions', 'materials.view', 'materials.submit',
-    'materials.send_to_reviewer', 'materials.review', 'materials.publish', 'materials.delete',
-    'quizzes.view', 'quizzes.manage', 'grades.view', 'grades.edit', 'users.view', 'users.manage',
-    'enrollments.view', 'enrollments.recommend', 'enrollments.decide', 'reviewers.view',
-    'reviewers.manage', 'forum.view', 'forum.participate', 'forum.moderate', 'notifications.view',
-    'notifications.send', 'settings.api', 'roles.manage'
-  ]
+    'dashboard.view',
+    'activity.view',
+    'courses.view',
+    'courses.create',
+    'courses.manage_cover',
+    'courses.assign_trainer',
+    'courses.manage_sessions',
+    'materials.view',
+    'materials.submit',
+    'materials.send_to_reviewer',
+    'materials.review',
+    'materials.publish',
+    'materials.delete',
+    'quizzes.view',
+    'quizzes.manage',
+    'grades.view',
+    'grades.edit',
+    'users.view',
+    'users.manage',
+    'enrollments.view',
+    'enrollments.recommend',
+    'enrollments.decide',
+    'reviewers.view',
+    'reviewers.manage',
+    'forum.view',
+    'forum.participate',
+    'forum.moderate',
+    'notifications.view',
+    'notifications.send',
+    'settings.api',
+    'roles.manage',
+  ],
 };
 
 const mock_apiMock = jest.fn(async (url) => {
@@ -26,63 +50,130 @@ const mock_apiMock = jest.fn(async (url) => {
     return {
       departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
       positions: [{ position_id: 1, department_id: 1, name: 'Operator', is_active: true }],
-      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
+      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }],
     };
   }
   if (url.startsWith('/users')) {
     return {
       users: [
-        { employee_npk: '400001', fullname: DINA_NAME, email: 'dina@denso-lms.co.id', role: 'student', status: 'active', department: 'Produksi', plant: 'Plant 1 Sunter' },
-        { employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', role: 'reviewer', status: 'active', active_reviews: 0 }
-      ]
+        {
+          employee_npk: '400001',
+          fullname: DINA_NAME,
+          email: 'dina@denso-lms.co.id',
+          role: 'student',
+          status: 'active',
+          department: 'Produksi',
+          plant: 'Plant 1 Sunter',
+        },
+        {
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          email: 'rini@denso-lms.co.id',
+          role: 'reviewer',
+          status: 'active',
+          active_reviews: 0,
+        },
+      ],
     };
   }
   if (url.startsWith('/reviewers')) {
-    return { reviewers: [{ employee_npk: '200001', fullname: 'Rini Reviewer', email: 'rini@denso-lms.co.id', status: 'active', active_reviews: 0 }] };
+    return {
+      reviewers: [
+        {
+          employee_npk: '200001',
+          fullname: 'Rini Reviewer',
+          email: 'rini@denso-lms.co.id',
+          status: 'active',
+          active_reviews: 0,
+        },
+      ],
+    };
   }
   if (url.startsWith('/courses') || url.startsWith('/dashboard/courses')) {
     return {
-      courses: [{
-        course_id: 1,
-        course_code: 'DX-01',
-        title: 'Safety LOTO',
-        category: 'Wajib',
-        review_status: 'published',
-        session_count: 2,
-        material_count: 3,
-        assigned_trainer_npk: '300001',
-        assigned_trainer_name: 'Raka'
-      }]
+      courses: [
+        {
+          course_id: 1,
+          course_code: 'DX-01',
+          title: 'Safety LOTO',
+          category: 'Wajib',
+          review_status: 'published',
+          session_count: 2,
+          material_count: 3,
+          assigned_trainer_npk: '300001',
+          assigned_trainer_name: 'Raka',
+        },
+      ],
     };
   }
   if (url.startsWith('/material-workflow/trainers')) {
     return {
-      trainers: [{ employee_npk: '300001', fullname: 'Raka', role: 'teacher' }]
+      trainers: [{ employee_npk: '300001', fullname: 'Raka', role: 'teacher' }],
     };
   }
   if (url.startsWith('/enrollments')) {
     return {
-      requests: [{ request_id: 1, student_npk: '400001', student_name: 'Dina', course_code: 'DX-01', course_title: 'Safety', status: 'pending', source: 'student' }],
-      courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety' }]
+      requests: [
+        {
+          request_id: 1,
+          student_npk: '400001',
+          student_name: 'Dina',
+          course_code: 'DX-01',
+          course_title: 'Safety',
+          status: 'pending',
+          source: 'student',
+        },
+      ],
+      courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety' }],
     };
   }
   if (url.startsWith('/notifications')) {
     return {
-      notifications: [{ notification_id: 1, title: 'Info', message: 'Pesan', category: 'general', priority: 'normal', created_at: '2026-12-22T10:00:00Z', audience_role: 'student' }],
-      recipients: [{ npk: '400001', fullname: 'Dina', role: 'student', email: 'dina@denso-lms.co.id' }]
+      notifications: [
+        {
+          notification_id: 1,
+          title: 'Info',
+          message: 'Pesan',
+          category: 'general',
+          priority: 'normal',
+          created_at: '2026-12-22T10:00:00Z',
+          audience_role: 'student',
+        },
+      ],
+      recipients: [{ npk: '400001', fullname: 'Dina', role: 'student', email: 'dina@denso-lms.co.id' }],
     };
   }
   if (url.startsWith('/forum')) {
     return {
-      courses: [{ course_code: 'DX-01', course_title: 'Safety', session_code: 'S1', session_title: 'Sesi 1', threads_count: 2, unanswered_count: 1, locked_count: 0, is_open: true }],
+      courses: [
+        {
+          course_code: 'DX-01',
+          course_title: 'Safety',
+          session_code: 'S1',
+          session_title: 'Sesi 1',
+          threads_count: 2,
+          unanswered_count: 1,
+          locked_count: 0,
+          is_open: true,
+        },
+      ],
       sessions: [],
-      threads: []
+      threads: [],
     };
   }
   if (url.startsWith('/quizzes')) {
     return {
       courses: [{ course_code: 'DX-01', title: 'Safety', has_quiz: true, question_count: 5 }],
-      quizzes: [{ quiz_id: 1, course_code: 'DX-01', title: 'Post Test Safety', status: 'published', passing_score: 75, question_count: 5 }]
+      quizzes: [
+        {
+          quiz_id: 1,
+          course_code: 'DX-01',
+          title: 'Post Test Safety',
+          status: 'published',
+          passing_score: 75,
+          question_count: 5,
+        },
+      ],
     };
   }
   if (url.startsWith('/grades')) {
@@ -99,45 +190,63 @@ const mock_apiMock = jest.fn(async (url) => {
       enrollment_status: 'completed',
       ready_for_release: true,
       pending_release_attempts: 1,
-      total_attempts: 1
+      total_attempts: 1,
     };
     return { rows: [item], grades: [item] };
   }
   if (url.startsWith('/certificates/eligible-students')) {
     return {
-      items: [{
-        student_id: 1,
-        student_npk: '400001',
-        student_name: DINA_NAME,
-        department: 'Produksi',
-        completed_courses_count: 1,
-        certificates_count: 0,
-        pending_courses_count: 1,
-        courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety' }]
-      }]
+      items: [
+        {
+          student_id: 1,
+          student_npk: '400001',
+          student_name: DINA_NAME,
+          department: 'Produksi',
+          completed_courses_count: 1,
+          certificates_count: 0,
+          pending_courses_count: 1,
+          courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety' }],
+        },
+      ],
     };
   }
   if (url.startsWith('/certificates')) return { items: [] };
   if (url.startsWith('/activity') || url.startsWith('/dashboard/activity')) {
     return {
-      activities: [{
-        activity_id: 'emp-1',
-        activity_type: 'Login',
-        description: 'Admin login',
-        actor_name: 'Hendra',
-        actor_role: 'admin',
-        created_at: '2026-12-22T10:00:00Z'
-      }]
+      activities: [
+        {
+          activity_id: 'emp-1',
+          activity_type: 'Login',
+          description: 'Admin login',
+          actor_name: 'Hendra',
+          actor_role: 'admin',
+          created_at: '2026-12-22T10:00:00Z',
+        },
+      ],
     };
   }
   if (url.startsWith('/roles')) {
     return {
       roles: [
-        { role_key: 'admin', display_name: 'Administrator', can_access_staff_portal: true, permissions: adminUser.permissions },
-        { role_key: 'teacher', display_name: 'Teacher', can_access_staff_portal: true, permissions: ['courses.view'] }
+        {
+          role_key: 'admin',
+          display_name: 'Administrator',
+          can_access_staff_portal: true,
+          permissions: adminUser.permissions,
+        },
+        { role_key: 'teacher', display_name: 'Teacher', can_access_staff_portal: true, permissions: ['courses.view'] },
       ],
-      catalog: [{ key: 'courses.view', category: 'courses', categoryLabel: 'Course', label: 'Lihat Course', description: 'Desc', riskLevel: 'low' }],
-      presets: []
+      catalog: [
+        {
+          key: 'courses.view',
+          category: 'courses',
+          categoryLabel: 'Course',
+          label: 'Lihat Course',
+          description: 'Desc',
+          riskLevel: 'low',
+        },
+      ],
+      presets: [],
     };
   }
   return { jobs: [], events: [], ok: true };
@@ -151,21 +260,25 @@ jest.mock('../../src/api/client', () => {
     authToken: () => null,
     storeApiBaseUrl: jest.fn(),
     api: (...args) => mock_apiMock(...args),
-    fetchApi: jest.fn(async () => ({ ok: true, json: async () => ({}) }))
+    fetchApi: jest.fn(async () => ({ ok: true, json: async () => ({}) })),
   };
 });
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
-    confirm: jest.fn(async () => true)
-  }
+    confirm: jest.fn(async () => true),
+  },
 }));
 
-jest.mock('../../src/components/TinyEditor', () => ({ __esModule: true, default: ({ value, onChange }) => (
+jest.mock('../../src/components/TinyEditor', () => ({
+  __esModule: true,
+  default: ({ value, onChange }) => (
     <textarea aria-label="Editor" value={value || ''} onChange={(e) => onChange?.(e.target.value)} />
-  )
+  ),
 }));
 
 const UsersPage = require('../../src/features/users/DX_LMS_M_Users.jsx').default;

@@ -1,22 +1,26 @@
 import { useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { Line } from 'react-chartjs-2';
-import { useLang } from '../../utils/i18n';
+import { useLang } from '../../context/i18n';
 import { EmptyChartState, useChartTheme } from './chartTheme';
 
 /**
  * Compact Chart.js sparkline embedded inside KPI cards.
  */
-export function KpiSparklineChart({ values = [], labels = [], color = '#d71920', fill = 'rgba(215, 25, 32, 0.14)', unit = '' }) {
+export function KpiSparklineChart({
+  values = [],
+  labels = [],
+  color = '#d71920',
+  fill = 'rgba(215, 25, 32, 0.14)',
+  unit = '',
+}) {
   const palette = useChartTheme();
-  const safeValues = useMemo(
-    () => (Array.isArray(values) && values.length > 0 ? values : [0]),
-    [values]
-  );
+  const safeValues = useMemo(() => (Array.isArray(values) && values.length > 0 ? values : [0]), [values]);
   const safeLabels = useMemo(
-    () => (Array.isArray(labels) && labels.length === safeValues.length
-      ? labels
-      : safeValues.map((_, i) => `H-${safeValues.length - i - 1}`)),
+    () =>
+      Array.isArray(labels) && labels.length === safeValues.length
+        ? labels
+        : safeValues.map((_, i) => `H-${safeValues.length - i - 1}`),
     [labels, safeValues]
   );
 
@@ -138,7 +142,15 @@ export function ActivityTrendChart({ trends = [] }) {
       legend: {
         position: 'top',
         align: 'end',
-        labels: { color: palette.textColor, boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'circle', font: { size: 11, weight: '600' }, padding: 14 },
+        labels: {
+          color: palette.textColor,
+          boxWidth: 10,
+          boxHeight: 10,
+          usePointStyle: true,
+          pointStyle: 'circle',
+          font: { size: 11, weight: '600' },
+          padding: 14,
+        },
       },
       tooltip: {
         backgroundColor: palette.tooltipBg,
@@ -152,8 +164,17 @@ export function ActivityTrendChart({ trends = [] }) {
       },
     },
     scales: {
-      x: { grid: { display: false }, ticks: { color: palette.textColor, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 12 } },
-      y: { beginAtZero: true, grace: '12%', border: { display: false }, grid: { color: palette.gridColor }, ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 } },
+      x: {
+        grid: { display: false },
+        ticks: { color: palette.textColor, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 12 },
+      },
+      y: {
+        beginAtZero: true,
+        grace: '12%',
+        border: { display: false },
+        grid: { color: palette.gridColor },
+        ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 },
+      },
     },
   };
 
@@ -171,4 +192,3 @@ KpiSparklineChart.propTypes = {
 ActivityTrendChart.propTypes = {
   trends: PropTypes.array,
 };
-

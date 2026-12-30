@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { ChevronUp, Globe, LogOut, Moon, Sun, UserCog } from 'lucide-react';
 import { resolveRoleLabel } from '../../utils/access-control';
-import { LangSwitcher } from '../../utils/i18n';
+import { LangSwitcher } from '../../context/i18n';
 import UserAvatar from '../UserAvatar';
 
 // Bottom profile trigger and dropup menu for theme toggle, profile editing, and logout.
@@ -140,4 +140,3 @@ SidebarProfileDropup.propTypes = {
   onOpenProfile: PropTypes.func,
   onConfirmLogout: PropTypes.func,
 };
-

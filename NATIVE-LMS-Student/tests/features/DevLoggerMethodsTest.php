@@ -11,7 +11,7 @@ final class DevLoggerMethodsTest extends TestCase
     // Verifies secret redaction in dlsPhpLog and confirms handler installation can be cleanly restored.
     public function testLogsMessagesWithRedactionWithoutLeakingHandlers(): void
     {
-        require_once APP_ROOT . '/includes/DevLogger.php';
+        require_once APP_ROOT . '/includes/utils/DevLogger.php';
 
         $beforeErr = set_error_handler(static fn (): bool => false);
         restore_error_handler();

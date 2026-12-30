@@ -16,11 +16,11 @@ jest.mock('../../src/config/env', () => ({
 }));
 jest.mock('../../src/services/quiz-store', () => ({ getQuizStore: jest.fn() }));
 jest.mock('../../src/services/student-sync', () => ({ startStudentSync: jest.fn(), syncStudentNow: jest.fn() }));
-jest.mock('../../src/services/admin-jobs', () => ({ startAdminJobWorker: jest.fn() }));
-jest.mock('../../src/services/notification-mail', () => ({ startNotificationMailWorker: jest.fn() }));
-jest.mock('../../src/services/account-mail', () => ({ startAccountMailWorker: jest.fn() }));
-jest.mock('../../src/services/review-mail', () => ({ startReviewMailWorker: jest.fn() }));
-jest.mock('../../src/services/static-media', () => ({
+jest.mock('../../src/services/jobs/admin-jobs', () => ({ startAdminJobWorker: jest.fn() }));
+jest.mock('../../src/services/mail/notification-mail', () => ({ startNotificationMailWorker: jest.fn() }));
+jest.mock('../../src/services/mail/account-mail', () => ({ startAccountMailWorker: jest.fn() }));
+jest.mock('../../src/services/mail/review-mail', () => ({ startReviewMailWorker: jest.fn() }));
+jest.mock('../../src/services/media/static-media', () => ({
   createStaticUploadsMiddleware: () => (_req, _res, next) => next(),
   buildUploadsStaticOptions: () => ({}),
 }));
@@ -58,15 +58,17 @@ describe('server gzip compression and health endpoint', () => {
       expect(await healthRes.json()).toEqual({ status: 'ok' });
 
       const gzipData = await new Promise((resolve, reject) => {
-        http.get(
-          `http://127.0.0.1:${port}/api/v1/dashboard/_test-large`,
-          { headers: { 'Accept-Encoding': 'gzip' } },
-          (res) => {
-            const chunks = [];
-            res.on('data', (c) => chunks.push(c));
-            res.on('end', () => resolve({ headers: res.headers, raw: Buffer.concat(chunks) }));
-          }
-        ).on('error', reject);
+        http
+          .get(
+            `http://127.0.0.1:${port}/api/v1/dashboard/_test-large`,
+            { headers: { 'Accept-Encoding': 'gzip' } },
+            (res) => {
+              const chunks = [];
+              res.on('data', (c) => chunks.push(c));
+              res.on('end', () => resolve({ headers: res.headers, raw: Buffer.concat(chunks) }));
+            }
+          )
+          .on('error', reject);
       });
 
       expect(gzipData.headers['content-encoding']).toBe('gzip');

@@ -29,7 +29,7 @@ describe('lazy-images, edit-profile-modal, and learning timer', () => {
       </div>
     `;
 
-    require('../../public/assets/js/DX_LMS_M_Lazy_Images.js');
+    require('../../public/assets/js/utils/DX_LMS_M_Lazy_Images.js');
 
     const img1 = document.getElementById('img1');
     const img2 = document.getElementById('img2');
@@ -91,7 +91,7 @@ describe('lazy-images, edit-profile-modal, and learning timer', () => {
       </div>
     `;
 
-    require('../../public/assets/js/DX_LMS_M_Edit_Profile_Modal.js');
+    require('../../public/assets/js/components/DX_LMS_M_Edit_Profile_Modal.js');
     window.dlsOpenEditProfileModal('profile');
     expect(document.getElementById('dlsEditProfileModal').getAttribute('data-open')).toBe('true');
 

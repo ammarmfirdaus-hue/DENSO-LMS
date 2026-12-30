@@ -7,13 +7,15 @@ jest.mock('../../src/config/database', () => ({
   sql: { Int: 'Int' },
   pool: {
     request: () => ({
-      input() { return this; },
+      input() {
+        return this;
+      },
       query: (...args) => mockQuery(...args),
     }),
   },
 }));
 
-jest.mock('../../src/services/support-chat-events', () => ({
+jest.mock('../../src/services/events/support-chat-events', () => ({
   publishSupportChatEvent: (...args) => mockPublish(...args),
 }));
 
@@ -43,7 +45,10 @@ describe('services/support-chat-cleanup', () => {
     jest.useFakeTimers();
     let releaseQuery;
     mockQuery.mockImplementationOnce(
-      () => new Promise((resolve) => { releaseQuery = resolve; })
+      () =>
+        new Promise((resolve) => {
+          releaseQuery = resolve;
+        })
     );
 
     const firstRun = cleanupInactiveSupportChats();
@@ -62,4 +67,3 @@ describe('services/support-chat-cleanup', () => {
     jest.useRealTimers();
   });
 });
-

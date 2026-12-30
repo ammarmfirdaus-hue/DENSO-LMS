@@ -3,6 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types';
 import { Bell, Calendar, GraduationCap, Menu } from 'lucide-react';
 import { API_BASE, api } from '../api/client';
+import { SectionErrorBoundary } from '../errors/ErrorPage';
 import Sidebar from '../components/Sidebar';
 import JobsCenter from '../components/JobsCenter';
 import FloatingGuideBubble from '../components/FloatingGuideBubble';
@@ -12,11 +13,11 @@ import Footer from '../components/Footer';
 import showAlert from '../utils/alert';
 import ModalNotif from '../components/ModalNotif';
 const ProfileModal = lazy(() => import('../components/ProfileModal'));
-import useSubmenuAutoScroll from '../utils/useSubmenuAutoScroll';
+import useSubmenuAutoScroll from '../hooks/useSubmenuAutoScroll';
 import { hasPermission } from '../utils/access-control';
-import { useLang } from '../utils/i18n';
+import { useLang } from '../context/i18n';
 import LiveToastStack from './app-layout/LiveToastStack';
-import { buildHeaderBreadcrumbs } from './app-layout/breadcrumbs';
+import { buildHeaderBreadcrumbs } from './utils/breadcrumbs';
 import {
   DEFAULT_ACTIVITY_TOAST_DURATION_MS,
   DEFAULT_NOTIF_TOAST_DURATION_MS,
@@ -37,7 +38,7 @@ import {
   hasAskedBrowserNotificationPermission,
   requestBrowserNotificationPermission,
   showBrowserNotification,
-} from '../utils/browserNotifications';
+} from '../services/browserNotifications';
 
 async function enterStudentMode() {
   try {
@@ -73,7 +74,11 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
   useSubmenuAutoScroll();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
-    try { return localStorage.getItem('dls_desktop_sidebar_collapsed') === 'true'; } catch { return false; }
+    try {
+      return localStorage.getItem('dls_desktop_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
   });
   const [userRecord, setUserRecord] = useState({ base: initialUser, current: initialUser });
   if (userRecord.base !== initialUser) {
@@ -101,7 +106,9 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
   const [notificationToast, setNotificationToast] = useState(initialNotifState.activeNotifToast);
   const [modalNotification, setModalNotification] = useState(initialNotifState.activeModal?.notification || null);
   const [modalExpiresAt, setModalExpiresAt] = useState(initialNotifState.activeModal?.expiresAt || null);
-  const [modalAutoCloseMs, setModalAutoCloseMs] = useState(() => computeModalAutoCloseMs(initialNotifState.activeModal));
+  const [modalAutoCloseMs, setModalAutoCloseMs] = useState(() =>
+    computeModalAutoCloseMs(initialNotifState.activeModal)
+  );
   const [modalQueueRemaining, setModalQueueRemaining] = useState(initialNotifState.modalQueue.length);
   const [notificationToastWide, setNotificationToastWide] = useState(Boolean(initialNotifState.activeNotifToast?.wide));
   const [activityToast, setActivityToast] = useState(initialNotifState.activeActivityToast);
@@ -197,7 +204,9 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
   function toggleDesktopSidebar() {
     setDesktopCollapsed((prev) => {
       const next = !prev;
-      try { localStorage.setItem('dls_desktop_sidebar_collapsed', String(next)); } catch {}
+      try {
+        localStorage.setItem('dls_desktop_sidebar_collapsed', String(next));
+      } catch {}
       return next;
     });
   }
@@ -240,9 +249,15 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
       } catch {}
     }
     void loadBadges({ force: true });
-    const interval = setInterval(() => { void loadBadges(); }, 30000);
-    const onForcedRefresh = () => { void loadBadges({ force: true }); };
-    const onFocusRefresh = () => { void loadBadges(); };
+    const interval = setInterval(() => {
+      void loadBadges();
+    }, 30000);
+    const onForcedRefresh = () => {
+      void loadBadges({ force: true });
+    };
+    const onFocusRefresh = () => {
+      void loadBadges();
+    };
     window.addEventListener('dls_notifications_changed', onForcedRefresh);
     window.addEventListener('dls_activity_changed', onForcedRefresh);
     window.addEventListener('focus', onFocusRefresh);
@@ -311,7 +326,9 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
     };
     const syncNotifications = (event) => {
       void refreshCount();
-      window.dispatchEvent(new CustomEvent('dls_notifications_changed', { detail: { type: event.type || 'notification_changed' } }));
+      window.dispatchEvent(
+        new CustomEvent('dls_notifications_changed', { detail: { type: event.type || 'notification_changed' } })
+      );
       if (event.type === 'notification_created') void showIncomingNotification();
     };
     void refreshCount();
@@ -319,16 +336,27 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
       ensureWebPushSubscription(api).catch(() => {});
     } else if (getBrowserNotificationPermission() === 'default' && !hasAskedBrowserNotificationPermission()) {
       const promptOnce = () => {
-        requestBrowserNotificationPermission().then((perm) => { if (perm === 'granted') ensureWebPushSubscription(api).catch(() => {}); }).catch(() => {});
+        requestBrowserNotificationPermission()
+          .then((perm) => {
+            if (perm === 'granted') ensureWebPushSubscription(api).catch(() => {});
+          })
+          .catch(() => {});
         window.removeEventListener('click', promptOnce);
       };
       window.addEventListener('click', promptOnce, { once: true });
     }
     const events = new EventSource(`${API_BASE}/notifications/events`, { withCredentials: true });
     let notifSseErrors = 0;
-    events.addEventListener('ready', () => { notifSseErrors = 0; void refreshCount(); void primeLatestNotification(); });
+    events.addEventListener('ready', () => {
+      notifSseErrors = 0;
+      void refreshCount();
+      void primeLatestNotification();
+    });
     events.addEventListener('notification', syncNotifications);
-    events.onerror = () => { notifSseErrors += 1; if (notifSseErrors >= 3) events.close(); };
+    events.onerror = () => {
+      notifSseErrors += 1;
+      if (notifSseErrors >= 3) events.close();
+    };
     const closeEvents = () => events.close();
     window.addEventListener('focus', refreshCount);
     window.addEventListener('pagehide', closeEvents);
@@ -358,7 +386,10 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
     sendHeartbeat();
     const id = window.setInterval(sendHeartbeat, 30000);
     window.addEventListener('focus', sendHeartbeat);
-    return () => { window.clearInterval(id); window.removeEventListener('focus', sendHeartbeat); };
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', sendHeartbeat);
+    };
   }, [user?.role, user?.npk]);
 
   useEffect(() => {
@@ -368,13 +399,20 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
     const handleActivity = (event) => {
       actSseErrors = 0;
       let activity;
-      try { activity = JSON.parse(event.data); } catch { return; }
+      try {
+        activity = JSON.parse(event.data);
+      } catch {
+        return;
+      }
       window.dispatchEvent(new CustomEvent('dls_activity_changed', { detail: activity }));
       const next = upsertPersistedActivityToast(userScope, activity, DEFAULT_ACTIVITY_TOAST_DURATION_MS);
       syncNotifReactState(next);
     };
     events.addEventListener('activity', handleActivity);
-    events.onerror = () => { actSseErrors += 1; if (actSseErrors >= 3) events.close(); };
+    events.onerror = () => {
+      actSseErrors += 1;
+      if (actSseErrors >= 3) events.close();
+    };
     const closeEvents = () => events.close();
     window.addEventListener('pagehide', closeEvents);
     window.addEventListener('beforeunload', closeEvents);
@@ -387,23 +425,46 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
   }, [user?.role, user?.npk, canViewActivity, userScope, syncNotifReactState]);
 
   const displayedNotificationCount = canViewNotifications ? notificationCount : 0;
-  const notifAriaLabel = displayedNotificationCount ? `Notifikasi, ${displayedNotificationCount} belum dibaca` : 'Notifikasi';
+  const notifAriaLabel = displayedNotificationCount
+    ? `Notifikasi, ${displayedNotificationCount} belum dibaca`
+    : 'Notifikasi';
 
   return (
     <div className="min-h-dvh overflow-x-clip bg-surface text-on-surface transition-colors duration-200">
-      <Sidebar user={user} onLogout={onLogout} open={mobileOpen} onClose={() => setMobileOpen(false)} collapsed={desktopCollapsed} onToggleCollapse={toggleDesktopSidebar} onUserUpdated={updateUserPatch} badges={menuBadges} />
+      <Sidebar
+        user={user}
+        onLogout={onLogout}
+        open={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        collapsed={desktopCollapsed}
+        onToggleCollapse={toggleDesktopSidebar}
+        onUserUpdated={updateUserPatch}
+        badges={menuBadges}
+      />
 
-      <div className={`min-h-dvh min-w-0 flex flex-col transition-[padding] duration-200 ease-in-out ${desktopCollapsed ? 'lg:pl-16' : 'lg:pl-64'}`}>
+      <div
+        className={`min-h-dvh min-w-0 flex flex-col transition-[padding] duration-200 ease-in-out ${desktopCollapsed ? 'lg:pl-16' : 'lg:pl-64'}`}
+      >
         <header className="dls-shell-chrome sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#10141a]/92 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-white backdrop-blur-md sm:h-16 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <button type="button" data-dls-action-ignore="true" onClick={handleToggleSidebar} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-white/75 transition hover:bg-white/10 hover:text-white lg:hidden" aria-label="Buka menu sidebar" title="Buka menu sidebar">
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              onClick={handleToggleSidebar}
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-white/75 transition hover:bg-white/10 hover:text-white lg:hidden"
+              aria-label="Buka menu sidebar"
+              title="Buka menu sidebar"
+            >
               <Menu className="size-5" />
             </button>
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
               {breadcrumbs.map((item, idx) => {
                 const isLast = idx === breadcrumbs.length - 1;
                 return (
-                  <span key={`${item.to || item.label}-${idx}`} className={isLast ? 'flex min-w-0 items-center' : 'hidden min-w-0 items-center gap-2 md:flex'}>
+                  <span
+                    key={`${item.to || item.label}-${idx}`}
+                    className={isLast ? 'flex min-w-0 items-center' : 'hidden min-w-0 items-center gap-2 md:flex'}
+                  >
                     {isLast ? (
                       <span aria-current="page" className="truncate font-semibold text-white">
                         {item.label}
@@ -416,7 +477,9 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
                         >
                           {item.label}
                         </Link>
-                        <span className="shrink-0 text-white/30" aria-hidden="true">/</span>
+                        <span className="shrink-0 text-white/30" aria-hidden="true">
+                          /
+                        </span>
                       </>
                     )}
                   </span>
@@ -427,24 +490,45 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
 
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
             {user?.role === 'teacher' && (
-              <button type="button" data-dls-action-ignore="true" onClick={enterStudentMode} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white transition hover:border-primary hover:bg-primary">
+              <button
+                type="button"
+                data-dls-action-ignore="true"
+                onClick={enterStudentMode}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white transition hover:border-primary hover:bg-primary"
+              >
                 <GraduationCap className="size-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Mode Belajar</span>
               </button>
             )}
             <div className="hidden items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.07] px-2.5 py-1 text-[11px] font-medium text-white/85 sm:inline-flex sm:px-3 sm:py-1.5 sm:text-xs">
               <Calendar className="size-3.5 text-white/65" aria-hidden="true" />
-              <span className="whitespace-nowrap">{new Date().toLocaleDateString(locale === 'en' ? 'en-US' : 'id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+              <span className="whitespace-nowrap">
+                {new Date().toLocaleDateString(locale === 'en' ? 'en-US' : 'id-ID', {
+                  weekday: 'short',
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}
+              </span>
             </div>
             <span className="hidden text-xs text-white/70 md:block">
-              {locale === 'en' ? 'Hello, ' : 'Halo, '}<strong className="font-semibold text-white">{user?.name}</strong>
+              {locale === 'en' ? 'Hello, ' : 'Halo, '}
+              <strong className="font-semibold text-white">{user?.name}</strong>
             </span>
             <FloatingGuideBubble role={user?.role} inlineHeader={true} />
             {canViewNotifications && (
-              <Link to="/notifications" aria-label={notifAriaLabel} title="Notifikasi" className="relative grid size-10 place-items-center rounded-xl bg-red-600 text-white shadow-sm transition hover:bg-red-700 active:scale-95">
+              <Link
+                to="/notifications"
+                aria-label={notifAriaLabel}
+                title="Notifikasi"
+                className="relative grid size-10 place-items-center rounded-xl bg-red-600 text-white shadow-sm transition hover:bg-red-700 active:scale-95"
+              >
                 <Bell className="size-5" />
                 {displayedNotificationCount > 0 && (
-                  <span aria-hidden="true" className="absolute -right-1 -top-1 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-slate-900 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-[#10141a]">
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-1 -top-1 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-slate-900 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-[#10141a]"
+                  >
                     {displayedNotificationCount > 99 ? '99+' : displayedNotificationCount}
                   </span>
                 )}
@@ -456,9 +540,11 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
         <main className="flex min-w-0 w-full max-w-none flex-1 flex-col pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-4 sm:px-6 sm:pt-6 lg:px-8 xl:px-10 2xl:px-12">
           <GlobalSearchEnhancer />
           <div className="min-w-0 flex-1 min-h-[calc(100dvh-11rem)] pb-16 sm:pb-24">
-            <Suspense fallback={<PageSkeleton />}>
-              <Outlet context={user} />
-            </Suspense>
+            <SectionErrorBoundary resetKey={location.pathname} title="Halaman ini mengalami kendala saat dimuat.">
+              <Suspense fallback={<PageSkeleton />}>
+                <Outlet context={user} />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         </main>
         <Footer />

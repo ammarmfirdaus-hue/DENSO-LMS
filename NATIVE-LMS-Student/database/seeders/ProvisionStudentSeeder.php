@@ -7,7 +7,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-require_once dirname(__DIR__, 2) . '/includes/Database.php';
+require_once dirname(__DIR__, 2) . '/includes/config/Database.php';
 
 $npk = getenv('STUDENT_NPK') ?: '';
 $name = getenv('STUDENT_NAME') ?: '';

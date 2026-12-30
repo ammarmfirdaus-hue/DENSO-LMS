@@ -7,7 +7,7 @@ class DxLmsTStudentRiwayat extends DxLmsMController
     public function index()
     {
         startAppSession();
-        require_once APP_ROOT . '/includes/DX_LMS_M_Student_Certificates.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Certificates.php';
         // Load all courses first so opportunistic 100% completion sync runs before stats.
         $allCourses = DxLmsMStudentData::getCourses();
         $completedCourses = DxLmsMStudentData::getCompletedCourses();
@@ -18,7 +18,7 @@ class DxLmsTStudentRiwayat extends DxLmsMController
         $progressCourses = array_values(array_filter($allCourses, function ($c) {
 
             return ($c['status'] ?? '') === 'sedang_dipelajari' && (int) ($c['progress'] ?? 0) < 100;
-        }),);
+        }));
         usort($progressCourses, function ($a, $b) {
 
             $timeA = !empty($a['last_accessed']) ? strtotime($a['last_accessed']) : 0;
@@ -31,7 +31,7 @@ class DxLmsTStudentRiwayat extends DxLmsMController
         $notStartedCourses = array_values(array_filter($allCourses, function ($c) {
 
             return ($c['status'] ?? '') === 'belum_dimulai';
-        }),);
+        }));
         $quickResumeCourse = $progressCourses[0] ?? ($notStartedCourses[0] ?? null);
         $quickResumeCoursePublicId = $quickResumeCourse
             ? publicCourseId((string) ($quickResumeCourse['id'] ?? ''))

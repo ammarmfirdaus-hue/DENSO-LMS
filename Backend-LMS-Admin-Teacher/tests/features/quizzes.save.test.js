@@ -2,7 +2,17 @@ const http = require('node:http');
 const express = require('express');
 
 let mockUser = { sub: 'T01', role: 'teacher' };
-let mockCourseRow = { course_id: 10, course_code: 'CRS-1', title: 'Safety', description: '', category: 'Wajib', enrollment_scope: 'all', review_status: 'draft', created_by: 'T01', assigned_trainer_npk: 'T01' };
+let mockCourseRow = {
+  course_id: 10,
+  course_code: 'CRS-1',
+  title: 'Safety',
+  description: '',
+  category: 'Wajib',
+  enrollment_scope: 'all',
+  review_status: 'draft',
+  created_by: 'T01',
+  assigned_trainer_npk: 'T01',
+};
 let mockExistingQuizzes = [];
 let mockMysqlCourseRows = [];
 let mockResetAffected = 1;
@@ -31,7 +41,10 @@ jest.mock('../../src/config/database', () => ({
 jest.mock('../../src/config/env', () => ({}));
 
 jest.mock('../../src/middleware/auth', () => ({
-  authenticate: (req, _res, next) => { req.user = mockUser; next(); },
+  authenticate: (req, _res, next) => {
+    req.user = mockUser;
+    next();
+  },
   requirePermission: () => (_req, _res, next) => next(),
 }));
 
@@ -51,9 +64,11 @@ jest.mock('../../src/middleware/rate-limit', () => ({
   uploadLimiter: (_req, _res, next) => next(),
 }));
 
-jest.mock('../../src/services/forum-image', () => ({ parseImageBuffer: () => true }));
-jest.mock('../../src/services/image-converter', () => ({ convertImageBufferToWebP: async () => ({ buffer: Buffer.from('W'), extension: '.webp' }) }));
-jest.mock('../../src/services/static-media', () => ({
+jest.mock('../../src/services/media/forum-image', () => ({ parseImageBuffer: () => true }));
+jest.mock('../../src/services/media/image-converter', () => ({
+  convertImageBufferToWebP: async () => ({ buffer: Buffer.from('W'), extension: '.webp' }),
+}));
+jest.mock('../../src/services/media/static-media', () => ({
   sendImmutableMediaFile: (_res, _next, p) => _res.status(p ? 200 : 404).json({ path: p }),
 }));
 
@@ -94,7 +109,17 @@ describe('quizzes image resolution, validation, and saveQuiz workflow', () => {
 
   beforeEach(() => {
     mockUser = { sub: 'T01', role: 'teacher' };
-    mockCourseRow = { course_id: 10, course_code: 'CRS-1', title: 'Safety', description: '', category: 'Wajib', enrollment_scope: 'all', review_status: 'draft', created_by: 'T01', assigned_trainer_npk: 'T01' };
+    mockCourseRow = {
+      course_id: 10,
+      course_code: 'CRS-1',
+      title: 'Safety',
+      description: '',
+      category: 'Wajib',
+      enrollment_scope: 'all',
+      review_status: 'draft',
+      created_by: 'T01',
+      assigned_trainer_npk: 'T01',
+    };
     mockExistingQuizzes = [];
     mockMysqlCourseRows = [];
     mockResetAffected = 1;
@@ -141,14 +166,18 @@ describe('quizzes image resolution, validation, and saveQuiz workflow', () => {
 
     // Course not found -> 404
     mockCourseRow = null;
-    expect((await fetch(`${baseUrl}/CRS-NONE`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: 'Post Test',
-        questions: [{ questionType: 'pg', text: 'Apa ini?', options: ['A', 'B'], correctOption: 0, points: 100 }],
-      }),
-    })).status).toBe(404);
+    expect(
+      (
+        await fetch(`${baseUrl}/CRS-NONE`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: 'Post Test',
+            questions: [{ questionType: 'pg', text: 'Apa ini?', options: ['A', 'B'], correctOption: 0, points: 100 }],
+          }),
+        })
+      ).status
+    ).toBe(404);
   });
 
   // Creates on POST and edge cases.

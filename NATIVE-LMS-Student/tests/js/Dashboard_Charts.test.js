@@ -49,7 +49,7 @@ test('DX_LMS_M_Lazy_Images and DX_LMS_T_Dashboard_Charts handle', () => {
   win.Chart = jest.fn(() => ({ destroy: destroyFn }));
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Lazy_Images.js');
+  require('../../public/assets/js/utils/DX_LMS_M_Lazy_Images.js');
   require('../../public/assets/js/pages/DX_LMS_T_Dashboard_Charts.js');
 
   const img = win.document.querySelector('img.dls-lazy-img');
@@ -111,8 +111,8 @@ test('DX_LMS_M_Student_User_Guide and DX_LMS_M_Support_Chat_Widget', async () =>
   }));
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
-  require('../../public/assets/js/DX_LMS_M_Support_Chat_Widget.js');
+  require('../../public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
+  require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Widget.js');
 
   win.document.getElementById('dlsSupportToggleBtn').click();
   await new Promise((r) => setTimeout(r, 60));

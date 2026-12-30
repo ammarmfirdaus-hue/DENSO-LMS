@@ -42,7 +42,7 @@ test('DX_LMS_M_Session_List toggles accordions, searches, and edge cases', () =>
   </body></html>`);
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Session_List.js');
+  require('../../public/assets/js/components/DX_LMS_M_Session_List.js');
 
   win.dlsInitSessionList({
     searchId: 'sessSearch',
@@ -104,7 +104,7 @@ test('DX_LMS_M_Image_Preview opens lightbox for content images and skips', () =>
   }
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Image_Preview.js');
+  require('../../public/assets/js/components/DX_LMS_M_Image_Preview.js');
 
   win.document.getElementById('brandLogo').dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
   assert.equal(win.document.querySelector('[data-dls-image-preview-modal]'), null);

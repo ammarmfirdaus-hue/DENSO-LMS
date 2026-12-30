@@ -42,12 +42,19 @@ function findScrollContainer(table) {
 function getTableSessionKey(table, wrap, pathname) {
   const dialog = table.closest('[role="dialog"]');
   const dialogTitle = dialog
-    ? String(dialog.querySelector('h1,h2,h3')?.textContent || 'modal').replace(/\s+/g, ' ').trim().slice(0, 36)
+    ? String(dialog.querySelector('h1,h2,h3')?.textContent || 'modal')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 36)
     : '';
   const explicitLabel = wrap.getAttribute('aria-label') || table.getAttribute('aria-label') || '';
   const headers = Array.from(table.querySelectorAll('thead th'))
     .slice(0, 3)
-    .map((th) => String(th.textContent || '').replace(/\s+/g, ' ').trim())
+    .map((th) =>
+      String(th.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+    )
     .filter(Boolean)
     .join('|')
     .slice(0, 60);
@@ -172,8 +179,7 @@ export default function MobileTableScrollHint() {
 
     const updateScrollEdgeIndicator = (wrap) => {
       if (!wrap?.isConnected) return;
-      const canScrollRight =
-        isMobileViewport() && wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft > 8;
+      const canScrollRight = isMobileViewport() && wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft > 8;
       if (canScrollRight) {
         wrap.dataset.dlsCanScrollRight = 'true';
       } else {
@@ -283,4 +289,3 @@ export default function MobileTableScrollHint() {
 
   return null;
 }
-

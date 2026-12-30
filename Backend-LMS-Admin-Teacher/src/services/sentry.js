@@ -11,7 +11,7 @@ function parseSentryDsn(dsn = env.SENTRY_DSN) {
     if (!publicKey || !projectId || !parsed.host) return null;
     return {
       envelopeUrl: `${parsed.protocol}//${parsed.host}/api/${projectId}/envelope/`,
-      dsn: dsn.trim()
+      dsn: dsn.trim(),
     };
   } catch {
     return null;
@@ -27,17 +27,19 @@ function buildSentryEventPayload(error, context = {}) {
     environment: env.NODE_ENV || 'development',
     logger: 'denso-lms-api',
     exception: {
-      values: [{
-        type: error?.name || 'Error',
-        value: String(error?.message || 'Unexpected error').slice(0, 500)
-      }]
+      values: [
+        {
+          type: error?.name || 'Error',
+          value: String(error?.message || 'Unexpected error').slice(0, 500),
+        },
+      ],
     },
     tags: {
       service: 'denso-lms-api',
       ...(context.action ? { action: String(context.action) } : {}),
-      ...(context.resource ? { resource: String(context.resource) } : {})
+      ...(context.resource ? { resource: String(context.resource) } : {}),
     },
-    request: context.path ? { method: context.method || 'GET', url: String(context.path).split('?')[0] } : undefined
+    request: context.path ? { method: context.method || 'GET', url: String(context.path).split('?')[0] } : undefined,
   };
 }
 
@@ -52,7 +54,7 @@ function captureException(error, context = {}) {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-sentry-envelope' },
     body: envelope,
-    signal: AbortSignal.timeout(4000)
+    signal: AbortSignal.timeout(4000),
   }).catch(() => {});
   return true;
 }

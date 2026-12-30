@@ -3,7 +3,7 @@ const express = require('express');
 const http = require('node:http');
 const env = require('../../src/config/env');
 const { verifiedUserOrIpKey, apiLimiter, writeLimiter } = require('../../src/middleware/rate-limit');
-const { comparePassword, hashPassword, closeBcryptPool } = require('../../src/services/bcrypt-pool');
+const { comparePassword, hashPassword, closeBcryptPool } = require('../../src/services/security/bcrypt-pool');
 
 afterAll(async () => {
   await closeBcryptPool();
@@ -39,26 +39,33 @@ test('bcrypt-pool compares and hashes across direct and worker threads', async (
 
 // Verifies rate-limit verifiedUserOrIpKey extracts verified JWT subjects and ignores forged tokens.
 test('rate-limit verifiedUserOrIpKey keys verified JWTs and falls back to client IP', async () => {
-  const validToken = jwt.sign(
-    { sub: '400001', role: 'student' },
-    env.JWT_SECRET,
-    { algorithm: 'HS256', expiresIn: '5m', issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE }
-  );
+  const validToken = jwt.sign({ sub: '400001', role: 'student' }, env.JWT_SECRET, {
+    algorithm: 'HS256',
+    expiresIn: '5m',
+    issuer: env.JWT_ISSUER,
+    audience: env.JWT_AUDIENCE,
+  });
 
-  expect(verifiedUserOrIpKey({
-    headers: { authorization: `Bearer ${validToken}` },
-    socket: { remoteAddress: '127.0.0.5' }
-  })).toBe('user:400001');
+  expect(
+    verifiedUserOrIpKey({
+      headers: { authorization: `Bearer ${validToken}` },
+      socket: { remoteAddress: '127.0.0.5' },
+    })
+  ).toBe('user:400001');
 
-  expect(verifiedUserOrIpKey({
-    headers: { cookie: `${env.SSO_COOKIE_NAME}=${encodeURIComponent(validToken)}` },
-    socket: { remoteAddress: '127.0.0.6' }
-  })).toBe('user:400001');
+  expect(
+    verifiedUserOrIpKey({
+      headers: { cookie: `${env.SSO_COOKIE_NAME}=${encodeURIComponent(validToken)}` },
+      socket: { remoteAddress: '127.0.0.6' },
+    })
+  ).toBe('user:400001');
 
-  expect(verifiedUserOrIpKey({
-    headers: { authorization: 'Bearer forged.jwt.token' },
-    socket: { remoteAddress: '127.0.0.7' }
-  })).toMatch(/^ip:/);
+  expect(
+    verifiedUserOrIpKey({
+      headers: { authorization: 'Bearer forged.jwt.token' },
+      socket: { remoteAddress: '127.0.0.7' },
+    })
+  ).toMatch(/^ip:/);
 
   const app = express();
   app.use('/api', apiLimiter);
@@ -69,11 +76,10 @@ test('rate-limit verifiedUserOrIpKey keys verified JWTs and falls back to client
   try {
     const port = server.address().port;
     const pingRes = await fetch(`http://127.0.0.1:${port}/api/ping`, {
-      headers: { Authorization: `Bearer ${validToken}` }
+      headers: { Authorization: `Bearer ${validToken}` },
     });
     expect(pingRes.status).toBe(200);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
 });
-

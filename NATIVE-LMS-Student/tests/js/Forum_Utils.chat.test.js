@@ -86,7 +86,7 @@ test('DX_LMS_M_Support_Chat_Widget covers SSE message/presence/3x-error', async 
   globalThis.EventSource = jest.fn(() => esMock);
   window.dlsGetCrossOriginToken = jest.fn(async () => 'tok-sse');
 
-  runScript('public/assets/js/DX_LMS_M_Support_Chat_Widget.js');
+  runScript('public/assets/js/components/DX_LMS_M_Support_Chat_Widget.js');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
 
   // Admin message while chat is CLOSED increments unread badge
@@ -169,7 +169,7 @@ test('DX_LMS_M_Student_User_Guide covers bubble menu positioning, step', () => {
   const bubble = document.getElementById('tour-student-guide-btn');
   bubble.getBoundingClientRect = () => ({ left: 320, right: 370, top: 760, bottom: 810, width: 50, height: 50 });
 
-  runScript('public/assets/js/DX_LMS_M_Student_User_Guide.js');
+  runScript('public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
   bubble.click();
   const stepBtn = document.querySelector('[data-guide-step="0"]');
   expect(stepBtn).not.toBeNull();

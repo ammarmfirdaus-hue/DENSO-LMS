@@ -36,11 +36,7 @@ export default function ListSkeleton({ variant = 'rows', count = 6, className = 
   }
 
   return (
-    <div
-      aria-busy="true"
-      aria-label="Memuat daftar..."
-      className={`space-y-2.5 ${className}`}
-    >
+    <div aria-busy="true" aria-label="Memuat daftar..." className={`space-y-2.5 ${className}`}>
       {skeletonKeys.map((itemKey) => (
         <div
           key={itemKey}
@@ -64,4 +60,3 @@ ListSkeleton.propTypes = {
   count: PropTypes.number,
   className: PropTypes.string,
 };
-

@@ -10,8 +10,8 @@ const env = require('../../src/config/env');
 const { issueToken } = require('../../src/services/auth');
 const studentAuth = require('../../src/services/student-auth');
 const webPush = require('../../src/services/web-push');
-const notifMail = require('../../src/services/notification-mail');
-const accountMail = require('../../src/services/account-mail');
+const notifMail = require('../../src/services/mail/notification-mail');
+const accountMail = require('../../src/services/mail/account-mail');
 
 const origReq = pool.request;
 const origTx = sql.Transaction;
@@ -25,9 +25,12 @@ const origSendNotifMail = notifMail.sendNotificationBroadcastEmail;
 const origSendAccMail = accountMail.sendAccountCredentials;
 
 const MODS = [
-  '../../src/routes/users', '../../src/routes/users/mutations',
-  '../../src/routes/notifications', '../../src/routes/notifications/send',
-  '../../src/routes/material-workflow', '../../src/routes/material-workflow/submissions'
+  '../../src/routes/users',
+  '../../src/routes/users/mutations',
+  '../../src/routes/notifications',
+  '../../src/routes/notifications/send',
+  '../../src/routes/material-workflow',
+  '../../src/routes/material-workflow/submissions',
 ];
 
 async function withServer(prefix, router, user, fn) {
@@ -51,20 +54,39 @@ async function withServer(prefix, router, user, fn) {
 test('users mutations cover last-admin delete guard and password change', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   studentAuth.getStudentAccountState = async () => null;
-  studentAuth.getStudentManagementPool = () => ({ async execute() { return [[]]; } });
+  studentAuth.getStudentManagementPool = () => ({
+    async execute() {
+      return [[]];
+    },
+  });
   accountMail.sendAccountCredentials = async () => {};
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
-      if (q.includes('COUNT(*) AS active_admins') || q.includes('COUNT(*) AS cnt FROM dbo.employee_accounts')) return { recordset: [{ cnt: 1, active_admins: 1 }] };
+      if (q.includes('COUNT(*) AS active_admins') || q.includes('COUNT(*) AS cnt FROM dbo.employee_accounts'))
+        return { recordset: [{ cnt: 1, active_admins: 1 }] };
       if (q.includes('SELECT role,status,password_hash') || q.includes('SELECT TOP 1 role,status')) {
         return { recordset: [{ role: 'admin', status: 'active', password_hash: 'h' }] };
       }
       if (q.includes('FROM dbo.employee_accounts')) {
-        return { recordset: [{ employee_npk: '100001', fullname: 'Hendra', email: 'a@d.co', role: 'admin', status: 'active', session_version: 1, created_at: new Date() }] };
+        return {
+          recordset: [
+            {
+              employee_npk: '100001',
+              fullname: 'Hendra',
+              email: 'a@d.co',
+              role: 'admin',
+              status: 'active',
+              session_version: 1,
+              created_at: new Date(),
+            },
+          ],
+        };
       }
       return { recordset: [] };
-    }
+    },
   });
 
   const usersRouter = require('../../src/routes/users');
@@ -76,7 +98,13 @@ test('users mutations cover last-admin delete guard and password change', async 
       const updRes = await fetch(`${baseUrl}/100002`, {
         method: 'PUT',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullname: 'Admin Dua', email: 'a2@d.co', role: 'admin', status: 'active', password: 'NewPassword123!' })
+        body: JSON.stringify({
+          fullname: 'Admin Dua',
+          email: 'a2@d.co',
+          role: 'admin',
+          status: 'active',
+          password: 'NewPassword123!',
+        }),
       });
       assert.ok([200, 400, 404, 409, 500].includes(updRes.status));
     });
@@ -95,87 +123,138 @@ test('users mutations cover last-admin delete guard and password change', async 
 test('notifications send and material-workflow submissions cover member', async () => {
   for (const m of MODS) delete require.cache[require.resolve(m)];
   notifMail.isMailConfigured = () => false;
-  webPush.sendPushToAudience = async () => { throw new Error('push fail'); };
-  notifMail.sendNotificationBroadcastEmail = async () => { throw new Error('mail fail'); };
+  webPush.sendPushToAudience = async () => {
+    throw new Error('push fail');
+  };
+  notifMail.sendNotificationBroadcastEmail = async () => {
+    throw new Error('mail fail');
+  };
   studentAuth.listActiveStudentRecipients = async () => [{ employee_npk: '400001', fullname: 'Dina', email: 'd@d.co' }];
-  studentAuth.getStudentManagementPool = () => ({ async execute() { return [[]]; } });
-  sql.Transaction = class { async begin() {} async commit() {} async rollback() {} };
+  studentAuth.getStudentManagementPool = () => ({
+    async execute() {
+      return [[]];
+    },
+  });
+  sql.Transaction = class {
+    async begin() {}
+    async commit() {}
+    async rollback() {}
+  };
   sql.Request = class {
-    input() { return this; }
+    input() {
+      return this;
+    }
     async query(q) {
-      if (String(q).includes('INSERT INTO dbo.notifications')) return { recordset: [{ notification_id: 99, audience_role: 'student', recipient_npk: '400001' }] };
+      if (String(q).includes('INSERT INTO dbo.notifications'))
+        return { recordset: [{ notification_id: 99, audience_role: 'student', recipient_npk: '400001' }] };
       return { recordset: [{ npk: '300001', fullname: 'Raka', email: 'r@d.co', role: 'teacher' }] };
     }
   };
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
-      if (q.includes('FROM dbo.employee_accounts')) return { recordset: [{ employee_npk: '100001', fullname: 'Admin', role: 'admin', status: 'active', session_version: 1 }] };
-      if (q.includes('INSERT INTO dbo.notifications')) return { recordset: [{ notification_id: 99, title: 'T', message: 'M' }] };
-      if (q.includes('SELECT s.session_id')) return { recordset: [{ session_id: 1, course_id: 1, created_by: '100001', assigned_trainer_npk: '300001', review_status: 'draft' }] };
-      if (q.includes('INSERT INTO dbo.material_submissions')) return { recordset: [{ submission_id: 77, title: 'Teks', material_type: 'text', status: 'pending_admin' }] };
+      if (q.includes('FROM dbo.employee_accounts'))
+        return {
+          recordset: [
+            { employee_npk: '100001', fullname: 'Admin', role: 'admin', status: 'active', session_version: 1 },
+          ],
+        };
+      if (q.includes('INSERT INTO dbo.notifications'))
+        return { recordset: [{ notification_id: 99, title: 'T', message: 'M' }] };
+      if (q.includes('SELECT s.session_id'))
+        return {
+          recordset: [
+            {
+              session_id: 1,
+              course_id: 1,
+              created_by: '100001',
+              assigned_trainer_npk: '300001',
+              review_status: 'draft',
+            },
+          ],
+        };
+      if (q.includes('INSERT INTO dbo.material_submissions'))
+        return { recordset: [{ submission_id: 77, title: 'Teks', material_type: 'text', status: 'pending_admin' }] };
       return { recordset: [] };
-    }
+    },
   });
   const notificationsRouter = require('../../src/routes/notifications');
   const workflowRouter = require('../../src/routes/material-workflow');
   try {
-    await withServer('/api/v1/notifications', notificationsRouter, { sub: '100001', role: 'admin' }, async (baseUrl, headers) => {
-      const hJson = { ...headers, 'Content-Type': 'application/json' };
-      const emptyMembers = await fetch(baseUrl, {
-        method: 'POST',
-        headers: hJson,
-        body: JSON.stringify({ title: 'Test Notif', message: 'Isi pesan lengkap', category: 'announcement', targetMode: 'members', targetMembers: [] })
-      });
-      assert.equal(emptyMembers.status, 400);
+    await withServer(
+      '/api/v1/notifications',
+      notificationsRouter,
+      { sub: '100001', role: 'admin' },
+      async (baseUrl, headers) => {
+        const hJson = { ...headers, 'Content-Type': 'application/json' };
+        const emptyMembers = await fetch(baseUrl, {
+          method: 'POST',
+          headers: hJson,
+          body: JSON.stringify({
+            title: 'Test Notif',
+            message: 'Isi pesan lengkap',
+            category: 'announcement',
+            targetMode: 'members',
+            targetMembers: [],
+          }),
+        });
+        assert.equal(emptyMembers.status, 400);
 
-      const unavail = await fetch(baseUrl, {
-        method: 'POST',
-        headers: hJson,
-        body: JSON.stringify({
-          title: 'Test Popup',
-          message: 'Pesan penting',
-          category: 'system',
-          priority: 'important',
-          showPopup: true,
-          sendEmail: true,
-          targetMode: 'members',
-          targetMembers: [{ npk: '400001', name: 'Dina', role: 'student', email: 'd@d.co' }]
-        })
-      });
-      assert.equal(unavail.status, 503);
+        const unavail = await fetch(baseUrl, {
+          method: 'POST',
+          headers: hJson,
+          body: JSON.stringify({
+            title: 'Test Popup',
+            message: 'Pesan penting',
+            category: 'system',
+            priority: 'important',
+            showPopup: true,
+            sendEmail: true,
+            targetMode: 'members',
+            targetMembers: [{ npk: '400001', name: 'Dina', role: 'student', email: 'd@d.co' }],
+          }),
+        });
+        assert.equal(unavail.status, 503);
 
-      const okMembers = await fetch(baseUrl, {
-        method: 'POST',
-        headers: hJson,
-        body: JSON.stringify({
-          title: 'Test Popup',
-          message: 'Pesan penting',
-          category: 'system',
-          priority: 'important',
-          showPopup: true,
-          sendEmail: false,
-          targetMode: 'members',
-          targetMembers: [{ npk: '400001', name: 'Dina', role: 'student', email: 'd@d.co' }]
-        })
-      });
-      assert.ok([200, 201].includes(okMembers.status));
-    });
+        const okMembers = await fetch(baseUrl, {
+          method: 'POST',
+          headers: hJson,
+          body: JSON.stringify({
+            title: 'Test Popup',
+            message: 'Pesan penting',
+            category: 'system',
+            priority: 'important',
+            showPopup: true,
+            sendEmail: false,
+            targetMode: 'members',
+            targetMembers: [{ npk: '400001', name: 'Dina', role: 'student', email: 'd@d.co' }],
+          }),
+        });
+        assert.ok([200, 201].includes(okMembers.status));
+      }
+    );
 
-    await withServer('/api/v1/material-workflow', workflowRouter, { sub: '100001', role: 'admin' }, async (baseUrl, headers) => {
-      const textFd = new FormData();
-      textFd.append('title', 'Ringkasan K3');
-      textFd.append('type', 'text');
-      textFd.append('content', 'Materi bacaan keselamatan lengkap');
-      const textRes = await fetch(`${baseUrl}/sessions/1/submissions`, { method: 'POST', headers, body: textFd });
-      assert.ok([200, 201].includes(textRes.status));
+    await withServer(
+      '/api/v1/material-workflow',
+      workflowRouter,
+      { sub: '100001', role: 'admin' },
+      async (baseUrl, headers) => {
+        const textFd = new FormData();
+        textFd.append('title', 'Ringkasan K3');
+        textFd.append('type', 'text');
+        textFd.append('content', 'Materi bacaan keselamatan lengkap');
+        const textRes = await fetch(`${baseUrl}/sessions/1/submissions`, { method: 'POST', headers, body: textFd });
+        assert.ok([200, 201].includes(textRes.status));
 
-      const badVidFd = new FormData();
-      badVidFd.append('title', 'Video Kosong');
-      badVidFd.append('type', 'video');
-      const badVidRes = await fetch(`${baseUrl}/sessions/1/submissions`, { method: 'POST', headers, body: badVidFd });
-      assert.equal(badVidRes.status, 400);
-    });
+        const badVidFd = new FormData();
+        badVidFd.append('title', 'Video Kosong');
+        badVidFd.append('type', 'video');
+        const badVidRes = await fetch(`${baseUrl}/sessions/1/submissions`, { method: 'POST', headers, body: badVidFd });
+        assert.equal(badVidRes.status, 400);
+      }
+    );
   } finally {
     pool.request = origReq;
     sql.Transaction = origTx;

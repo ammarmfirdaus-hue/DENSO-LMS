@@ -10,11 +10,16 @@ jest.mock('../../src/utils/alert', () => ({
     prompt: jest.fn(async () => 'Alasan penolakan valid'),
     success: jest.fn(),
     error: jest.fn(),
-    warning: jest.fn()
-  }
+    warning: jest.fn(),
+  },
 }));
 
-let mockOutletUser = { role: 'admin', sub: '1001', fullname: 'Admin', permissions: ['enrollments.decide', 'enrollments.recommend'] };
+let mockOutletUser = {
+  role: 'admin',
+  sub: '1001',
+  fullname: 'Admin',
+  permissions: ['enrollments.decide', 'enrollments.recommend'],
+};
 jest.mock('react-router-dom', () => {
   const actual = jest.requireActual('react-router-dom');
   return { ...actual, useOutletContext: () => mockOutletUser };
@@ -22,13 +27,18 @@ jest.mock('react-router-dom', () => {
 
 const { api } = require('../../src/api/client');
 const EnrollmentsPage = require('../../src/features/enrollments/DX_LMS_T_Enrollments').default;
-const SessionSection = require('../../src/features/courses/course-detail/SessionSection').default;
+const SessionSection = require('../../src/features/courses/components/course-detail/SessionSection').default;
 const ListFilterBar = require('../../src/components/ListFilterBar').default;
 
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
-  mockOutletUser = { role: 'admin', sub: '1001', fullname: 'Admin', permissions: ['enrollments.decide', 'enrollments.recommend'] };
+  mockOutletUser = {
+    role: 'admin',
+    sub: '1001',
+    fullname: 'Admin',
+    permissions: ['enrollments.decide', 'enrollments.recommend'],
+  };
 });
 
 // Verifies DX_LMS_T_Enrollments handles admin queueBatchApprove.
@@ -44,15 +54,15 @@ test('DX_LMS_T_Enrollments handles admin queueBatchApprove', async () => {
             course_code: 'CRS-1',
             course_title: 'Basic 5S',
             status: 'pending',
-            requested_at: new Date().toISOString()
-          }
-        ]
+            requested_at: new Date().toISOString(),
+          },
+        ],
       };
     }
     if (String(url).startsWith('/enrollments/options')) {
       return {
         courses: [{ course_code: 'CRS-1', title: 'Basic 5S', category: 'Pilihan' }],
-        students: [{ npk: '30001', fullname: 'Sari', department: 'QA' }]
+        students: [{ npk: '30001', fullname: 'Sari', department: 'QA' }],
       };
     }
     if (url === '/jobs/enrollments') return { jobId: 88, total: 1 };
@@ -70,18 +80,24 @@ test('DX_LMS_T_Enrollments handles admin queueBatchApprove', async () => {
   const approveAllBtn = screen.queryByRole('button', { name: /Setujui Semua/i });
   if (approveAllBtn) {
     fireEvent.click(approveAllBtn);
-    await waitFor(() => expect(api).toHaveBeenCalledWith('/jobs/enrollments', expect.objectContaining({ method: 'POST' })));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith('/jobs/enrollments', expect.objectContaining({ method: 'POST' }))
+    );
   }
 
   const approveBtn = screen.queryByRole('button', { name: /^Setujui$/i });
   if (approveBtn) {
     fireEvent.click(approveBtn);
-    await waitFor(() => expect(api).toHaveBeenCalledWith('/enrollments/1/decision', expect.objectContaining({ method: 'POST' })));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith('/enrollments/1/decision', expect.objectContaining({ method: 'POST' }))
+    );
   }
   const rejectBtn = screen.queryByRole('button', { name: /^Tolak$/i });
   if (rejectBtn) {
     fireEvent.click(rejectBtn);
-    await waitFor(() => expect(api).toHaveBeenCalledWith('/enrollments/1/decision', expect.objectContaining({ method: 'POST' })));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith('/enrollments/1/decision', expect.objectContaining({ method: 'POST' }))
+    );
   }
   unmount();
 
@@ -100,18 +116,27 @@ test('DX_LMS_T_Enrollments handles admin queueBatchApprove', async () => {
 test('SessionSection renders module/eval sessions and edge cases', () => {
   const noop = jest.fn();
   const detail = {
-    course: { course_id: 10, course_code: 'CRS-1', title: 'Safety', assigned_trainer_npk: '2001', review_status: 'draft' },
+    course: {
+      course_id: 10,
+      course_code: 'CRS-1',
+      title: 'Safety',
+      assigned_trainer_npk: '2001',
+      review_status: 'draft',
+    },
     sessions: [
       { session_id: 1, title: 'Pretest', session_category: 'pretest', status: 'active', materials: [] },
       {
-        session_id: 2, title: 'Modul 1', session_category: 'module', status: 'active',
+        session_id: 2,
+        title: 'Modul 1',
+        session_category: 'module',
+        status: 'active',
         materials: [
           { material_id: 11, title: 'Slide 1', material_type: 'pdf', session_id: 2 },
-          { material_id: 12, title: 'Video 2', material_type: 'video', session_id: 2 }
-        ]
+          { material_id: 12, title: 'Video 2', material_type: 'video', session_id: 2 },
+        ],
       },
-      { session_id: 3, title: 'Post Test', session_category: 'post_test', status: 'draft', materials: [] }
-    ]
+      { session_id: 3, title: 'Post Test', session_category: 'post_test', status: 'draft', materials: [] },
+    ],
   };
 
   render(
@@ -176,7 +201,10 @@ test('SessionSection renders module/eval sessions and edge cases', () => {
       placeholder="Cari..."
       filter="all"
       onFilter={onFilter}
-      options={[{ value: 'all', label: 'Semua' }, { value: 'pdf', label: 'PDF' }]}
+      options={[
+        { value: 'all', label: 'Semua' },
+        { value: 'pdf', label: 'PDF' },
+      ]}
     />
   );
   const searchBox = screen.getByPlaceholderText('Cari...');

@@ -77,7 +77,7 @@ test('DX_LMS_M_Student_Nav covers sidebar peek/hide/pin, mobile resize', async (
   await withDom(html, 'http://127.0.0.1:8082/?route=/student/dashboard', async ({ win, loadScript }) => {
     win.innerWidth = 1280;
     win.localStorage.setItem('dls_student_sidebar_mode', 'auto');
-    loadScript('public/assets/js/DX_LMS_M_Student_Nav.js', { Swal: { fire: async () => ({ isConfirmed: true }) } });
+    loadScript('public/assets/js/components/DX_LMS_M_Student_Nav.js', { Swal: { fire: async () => ({ isConfirmed: true }) } });
     win.document.dispatchEvent(new win.Event('DOMContentLoaded'));
     win.document.getElementById('dlsSidebarShowBtn').dispatchEvent(new win.Event('mouseenter'));
     win.document.getElementById('bottomNavBar').dispatchEvent(new win.MouseEvent('mouseleave', { relatedTarget: win.document.body }));

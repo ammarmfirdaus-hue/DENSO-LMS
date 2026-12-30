@@ -83,7 +83,7 @@ async function fetchStudentMysqlState() {
       port: Number(process.env.STUDENT_DB_PORT || 3306),
       database: process.env.STUDENT_DB_NAME || 'dls_student',
       user: process.env.STUDENT_DB_USER,
-      password: process.env.STUDENT_DB_PASSWORD || ''
+      password: process.env.STUDENT_DB_PASSWORD || '',
     });
     const [stuRows] = await conn.query('SELECT student_id, npk, fullname FROM student_accounts');
     const studentIdMap = new Map(stuRows.map((r) => [String(r.npk), Number(r.student_id)]));
@@ -120,8 +120,7 @@ async function seedStaffAccounts(transaction, sharedHash, avatarMap) {
       .input('birthDate', sql.Date, member.birthDate)
       .input('birthPlace', sql.NVarChar(120), member.birthPlace)
       .input('plant', sql.NVarChar(80), member.plant)
-      .input('avatarPath', sql.NVarChar(500), avatarPath)
-      .query(`
+      .input('avatarPath', sql.NVarChar(500), avatarPath).query(`
         INSERT INTO dbo.employee_accounts(employee_npk,fullname,email,password_hash,role,department,position,phone_number,birth_date,birth_place,plant,avatar_path,status)
         VALUES(@npk,@name,@email,@hash,@role,@department,@position,@phone,@birthDate,@birthPlace,@plant,@avatarPath,'active');
       `);
@@ -150,8 +149,7 @@ async function seedCourseSessionsAndMaterials(transaction, courseId, course, ses
       .input('cid', sql.BigInt, courseId)
       .input('title', sql.NVarChar(200), sess.title)
       .input('cat', sql.VarChar(30), sess.category)
-      .input('sort', sql.Int, sIdx + 1)
-      .query(`
+      .input('sort', sql.Int, sIdx + 1).query(`
         INSERT INTO dbo.course_sessions(course_id,title,session_category,sort_order,status)
         OUTPUT INSERTED.session_id
         VALUES(@cid,@title,@cat,@sort,'active');
@@ -170,8 +168,7 @@ async function seedCourseSessionsAndMaterials(transaction, courseId, course, ses
         .input('content', sql.NVarChar(sql.MAX), mat.content)
         .input('filePath', sql.NVarChar(500), mat.filePath || null)
         .input('origName', sql.NVarChar(255), mat.originalFileName || null)
-        .input('sort', sql.Int, mIdx + 1)
-        .query(`
+        .input('sort', sql.Int, mIdx + 1).query(`
           INSERT INTO dbo.course_materials(session_id,title,material_type,content,file_path,original_file_name,sort_order)
           VALUES(@sid,@title,@type,@content,@filePath,@origName,@sort);
         `);
@@ -202,8 +199,7 @@ async function seedCoursesAndMaterials(transaction, courses) {
       .input('reviewer', sql.VarChar(50), course.reviewerNpk || null)
       .input('publishedBy', sql.VarChar(50), isPublished ? '100001' : null)
       .input('admin', sql.VarChar(50), '100001')
-      .input('trainer', sql.VarChar(50), course.trainerNpk)
-      .query(`
+      .input('trainer', sql.VarChar(50), course.trainerNpk).query(`
         INSERT INTO dbo.courses(
           course_code,title,description,category,target_division,enrollment_scope,thumbnail_path,status,
           review_status,reviewer_npk,published_by,published_at,created_by,updated_by,assigned_trainer_npk
@@ -241,8 +237,7 @@ async function insertStudentProgressSnapshot(transaction, row) {
     .input('feedback', sql.NVarChar(1000), row.grade_feedback || null)
     .input('gradedBy', sql.VarChar(50), row.graded_at ? '300002' : null)
     .input('gradedAt', sql.DateTime2, row.graded_at ? new Date(row.graded_at) : null)
-    .input('updatedAt', sql.DateTime2, row.updated_at ? new Date(row.updated_at) : new Date())
-    .query(`
+    .input('updatedAt', sql.DateTime2, row.updated_at ? new Date(row.updated_at) : new Date()).query(`
       INSERT INTO dbo.student_progress_snapshots(
         student_npk,course_code,progress,enrollment_status,score,quiz_score,grade_feedback,graded_by,graded_at,source_updated_at
       )
@@ -283,7 +278,10 @@ async function runAdminDatabaseSeeder() {
     await seedOrgUnits(transaction, sql);
     await seedStaffAccounts(transaction, sharedHash, avatarMap);
 
-    const { sessionIdsByCourse, courseIdMap, totalMaterials, totalSessions } = await seedCoursesAndMaterials(transaction, courses);
+    const { sessionIdsByCourse, courseIdMap, totalMaterials, totalSessions } = await seedCoursesAndMaterials(
+      transaction,
+      courses
+    );
     const { completedEnrollments, progressSum, quizScores } = await mirrorEnrollmentSnapshots(transaction, enrollments);
 
     // 4. Certificates for verified 100% completed courses
@@ -293,7 +291,7 @@ async function runAdminDatabaseSeeder() {
     const issuedCertificates = await seedCertificates(transaction, sql, {
       uploadDir: uploadDirectory,
       completedEnrollments: eligibleCompleted,
-      courseIdMap
+      courseIdMap,
     });
 
     // 5. Forum threads/replies/likes, Notifications, Support Chat, Activity Logs & 14-day Snapshots
@@ -312,8 +310,8 @@ async function runAdminDatabaseSeeder() {
         materialCount: totalMaterials,
         completedEnrollments,
         avgProgress,
-        avgQuizScore
-      }
+        avgQuizScore,
+      },
     });
 
     await transaction.request().query(`
@@ -355,4 +353,3 @@ if (require.main === module) {
 }
 
 module.exports = { runAdminDatabaseSeeder };
-

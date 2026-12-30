@@ -94,14 +94,14 @@ test('DX_LMS_M_Support_Chat_Helpers and DX_LMS_M_Support_Chat_Widget', async () 
   win.localStorage.setItem('dls_student_support_chat_cache_v1', JSON.stringify({ lastActivityAt: Date.now() - 7 * 60 * 60 * 1000, cutoffAt: 0, messages: [{ message_id: 9 }] }));
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Support_Chat_Helpers.js');
+  require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Helpers.js');
   const H = win.DlsSupportChatHelpers;
   assert.equal(H.readCache().messages.length, 0);
   H.writeCache({ lastActivityAt: Date.now(), cutoffAt: 0, messages: [{ message_id: 5, sender_role: 'admin', message_text: 'Hi', created_at: new Date().toISOString() }] });
   assert.equal(H.formatTime('invalid'), '');
   assert.ok(H.createMessageRow({ sender_role: 'admin', sender_name: 'Adm', message_text: 'Tes' }));
 
-  require('../../public/assets/js/DX_LMS_M_Support_Chat_Widget.js');
+  require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Widget.js');
   win.openStudentSupportChat();
   await new Promise((r) => setTimeout(r, 40));
 
@@ -206,25 +206,25 @@ test('DX_LMS_M_Forum_Client, DX_LMS_M_Student_User_Guide, and edge cases', async
     formBody: async () => new win.FormData()
   };
 
-  require('../../public/assets/js/DX_LMS_M_Forum_Client.js');
+  require('../../public/assets/js/forum/DX_LMS_M_Forum_Client.js');
   win.document.getElementById('forum-title').dispatchEvent(new win.Event('input'));
   win.document.getElementById('forum-body').dispatchEvent(new win.Event('input'));
   win.document.querySelector('[data-forum-new-form]').dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
 
-  require('../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
+  require('../../public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
   win.startStudentUserGuide(0, true);
   win.document.getElementById('tour-student-guide-btn').click();
   await new Promise((r) => setTimeout(r, 20));
   win.document.getElementById('dls-guide-start-all')?.click();
 
-  require('../../public/assets/js/DX_LMS_M_Image_Preview.js');
+  require('../../public/assets/js/components/DX_LMS_M_Image_Preview.js');
   win.document.getElementById('pic1').click();
   win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   win.dispatchEvent(new win.KeyboardEvent('keydown', { key: '+', bubbles: true }));
   win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'r', bubbles: true }));
   win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
-  require('../../public/assets/js/DX_LMS_M_Edit_Profile_Modal.js');
+  require('../../public/assets/js/components/DX_LMS_M_Edit_Profile_Modal.js');
   win.dlsOpenEditProfileModal('work');
   win.document.getElementById('dlsEpDepartment').value = 'IT';
   win.document.getElementById('dlsEpDepartment').dispatchEvent(new win.Event('change'));

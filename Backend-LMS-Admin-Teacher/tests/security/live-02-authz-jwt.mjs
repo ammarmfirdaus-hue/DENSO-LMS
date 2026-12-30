@@ -10,9 +10,7 @@ const report = createReport('live-02-authz-jwt');
 /** Minimal HS256/none JWT signer for verification tests. */
 function signJwt(payload, secret, algorithm = 'HS256') {
   const b64url = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
-  const header = algorithm === 'none'
-    ? { alg: 'none', typ: 'JWT' }
-    : { alg: algorithm, typ: 'JWT' };
+  const header = algorithm === 'none' ? { alg: 'none', typ: 'JWT' } : { alg: algorithm, typ: 'JWT' };
   const data = `${b64url(header)}.${b64url(payload)}`;
   if (algorithm === 'none') return `${data}.`;
   const sig = crypto.createHmac('sha256', secret).update(data).digest('base64url');
@@ -53,20 +51,29 @@ const wrongAudRes = await api('/auth/me', { headers: { Authorization: `Bearer ${
 report.check('wrong-audience token rejected', wrongAudRes.status === 401, `HTTP ${wrongAudRes.status}`);
 
 const studentCourses = await api('/courses', { token: tokens.student });
-report.check('student token blocked from /courses', studentCourses.status === 403 || studentCourses.status === 401,
-  `HTTP ${studentCourses.status}`);
+report.check(
+  'student token blocked from /courses',
+  studentCourses.status === 403 || studentCourses.status === 401,
+  `HTTP ${studentCourses.status}`
+);
 
 const reviewerDashboard = await api('/dashboard/analytics', { token: tokens.reviewer });
-report.check('reviewer checked against dashboard scope', [200, 403].includes(reviewerDashboard.status),
-  `HTTP ${reviewerDashboard.status} (403 expected if permission missing)`);
+report.check(
+  'reviewer checked against dashboard scope',
+  [200, 403].includes(reviewerDashboard.status),
+  `HTTP ${reviewerDashboard.status} (403 expected if permission missing)`
+);
 
 const teacherUsers = await api('/auth/me', { token: tokens.teacher });
 report.check('teacher /auth/me works', teacherUsers.status === 200, `HTTP ${teacherUsers.status}`);
 
 const escalated = signJwt({ ...realClaims, role: 'admin', sub: '100001' }, secret);
 const escalatedRes = await api('/auth/me', { headers: { Authorization: `Bearer ${escalated}` } });
-report.check('self-signed admin token accepted only with valid secret', escalatedRes.status === 200,
-  `HTTP ${escalatedRes.status}`);
+report.check(
+  'self-signed admin token accepted only with valid secret',
+  escalatedRes.status === 200,
+  `HTTP ${escalatedRes.status}`
+);
 
 report.finish();
 process.exit(report.failed ? 1 : 0);

@@ -4,7 +4,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import ListFilterBar from '../../src/components/ListFilterBar';
 import GlobalImagePreview from '../../src/components/GlobalImagePreview';
-import PostTestEditor, { emptyPostTestQuestion, resolveQuizImageUrl } from '../../src/features/quizzes/PostTestEditor';
+import PostTestEditor, {
+  emptyPostTestQuestion,
+  resolveQuizImageUrl,
+} from '../../src/features/quizzes/components/PostTestEditor';
 
 jest.mock('../../src/utils/alert', () => {
   const fn = jest.fn(async () => true);
@@ -20,9 +23,9 @@ jest.mock('../../src/utils/userGuide', () => ({
     roleLabel: 'Admin',
     pageName: 'Courses',
     roleSummary: 'Kelola course.',
-    sections: [{ label: 'Daftar Course', index: 0 }]
+    sections: [{ label: 'Daftar Course', index: 0 }],
   })),
-  startUserGuide: jest.fn()
+  startUserGuide: jest.fn(),
 }));
 
 import showAlert from '../../src/utils/alert';
@@ -42,11 +45,20 @@ test('ListFilterBar covers auto-collection from table and edge cases', () => {
     <main>
       <table>
         <thead>
-          <tr><th>Kursus</th><th>Kategori</th></tr>
+          <tr>
+            <th>Kursus</th>
+            <th>Kategori</th>
+          </tr>
         </thead>
         <tbody>
-          <tr><td>Safety LOTO Dasar</td><td>Wajib</td></tr>
-          <tr><td>Ergonomi Kerja</td><td>Pilihan</td></tr>
+          <tr>
+            <td>Safety LOTO Dasar</td>
+            <td>Wajib</td>
+          </tr>
+          <tr>
+            <td>Ergonomi Kerja</td>
+            <td>Pilihan</td>
+          </tr>
         </tbody>
       </table>
       <ListFilterBar
@@ -54,7 +66,10 @@ test('ListFilterBar covers auto-collection from table and edge cases', () => {
         onSearch={onSearch}
         filter="all"
         onFilter={onFilter}
-        options={[{ value: 'all', label: 'Semua' }, { value: 'Wajib', label: 'Wajib' }]}
+        options={[
+          { value: 'all', label: 'Semua' },
+          { value: 'Wajib', label: 'Wajib' },
+        ]}
         onReset={onReset}
       />
     </main>
@@ -66,11 +81,20 @@ test('ListFilterBar covers auto-collection from table and edge cases', () => {
     <main>
       <table>
         <thead>
-          <tr><th>Kursus</th><th>Kategori</th></tr>
+          <tr>
+            <th>Kursus</th>
+            <th>Kategori</th>
+          </tr>
         </thead>
         <tbody>
-          <tr><td>Safety LOTO Dasar</td><td>Wajib</td></tr>
-          <tr><td>Ergonomi Kerja</td><td>Pilihan</td></tr>
+          <tr>
+            <td>Safety LOTO Dasar</td>
+            <td>Wajib</td>
+          </tr>
+          <tr>
+            <td>Ergonomi Kerja</td>
+            <td>Pilihan</td>
+          </tr>
         </tbody>
       </table>
       <ListFilterBar
@@ -78,7 +102,10 @@ test('ListFilterBar covers auto-collection from table and edge cases', () => {
         onSearch={onSearch}
         filter="Wajib"
         onFilter={onFilter}
-        options={[{ value: 'all', label: 'Semua' }, { value: 'Wajib', label: 'Wajib' }]}
+        options={[
+          { value: 'all', label: 'Semua' },
+          { value: 'Wajib', label: 'Wajib' },
+        ]}
         onReset={onReset}
       />
     </main>
@@ -135,17 +162,19 @@ test('GlobalImagePreview opens gallery via custom event and edge cases', async (
 
   render(<GlobalImagePreview />);
   act(() => {
-    window.dispatchEvent(new CustomEvent('dls:open-image-preview', {
-      detail: {
-        src: '/uploads/a.png',
-        alt: 'Foto A',
-        items: [
-          { src: '/uploads/a.png', alt: 'Foto A' },
-          { src: '/uploads/b.png', alt: 'Foto B' }
-        ],
-        index: 0
-      }
-    }));
+    window.dispatchEvent(
+      new CustomEvent('dls:open-image-preview', {
+        detail: {
+          src: '/uploads/a.png',
+          alt: 'Foto A',
+          items: [
+            { src: '/uploads/a.png', alt: 'Foto A' },
+            { src: '/uploads/b.png', alt: 'Foto B' },
+          ],
+          index: 0,
+        },
+      })
+    );
   });
 
   expect(screen.getByRole('dialog')).toBeTruthy();
@@ -183,8 +212,8 @@ test('PostTestEditor distributes points and edge cases', async () => {
     status: 'published',
     questions: [
       { questionType: 'pg', text: 'Soal 1?', options: ['A', 'B', 'C', 'D'], correctOption: 0, points: 40 },
-      { questionType: 'pg', text: 'Soal 2?', options: ['A', 'B', 'C', 'D'], correctOption: 1, points: 40 }
-    ]
+      { questionType: 'pg', text: 'Soal 2?', options: ['A', 'B', 'C', 'D'], correctOption: 1, points: 40 },
+    ],
   };
 
   render(<PostTestEditor value={initialQuiz} onChange={onChange} modeLabel="Post Test" />);
@@ -194,9 +223,11 @@ test('PostTestEditor distributes points and edge cases', async () => {
   expect(onChange).toHaveBeenCalled();
 
   fireEvent.click(screen.getByText('Bagi Rata 100'));
-  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
-    questions: expect.arrayContaining([expect.objectContaining({ points: 50 })])
-  }));
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({
+      questions: expect.arrayContaining([expect.objectContaining({ points: 50 })]),
+    })
+  );
 
   globalThis.URL.createObjectURL = jest.fn(() => 'blob:xlsx');
   globalThis.URL.revokeObjectURL = jest.fn();
@@ -204,11 +235,12 @@ test('PostTestEditor distributes points and edge cases', async () => {
   fireEvent.click(screen.getByText('Export'));
 
   // Import valid 100-pt CSV -> exceeds 100 combined with existing 80 -> triggers replace confirm
-  const csvContent = 'No,Tipe Soal,Pertanyaan,Poin,Opsi A,Opsi B,Opsi C,Opsi D,Opsi E,Opsi F,Kunci,Ket\n1,PG,Soal CSV?,60,Opt A,Opt B,Opt C,Opt D,,,A,\n2,ESSAY,Uraian CSV?,40,,,,,,,,Kunci B';
+  const csvContent =
+    'No,Tipe Soal,Pertanyaan,Poin,Opsi A,Opsi B,Opsi C,Opsi D,Opsi E,Opsi F,Kunci,Ket\n1,PG,Soal CSV?,60,Opt A,Opt B,Opt C,Opt D,,,A,\n2,ESSAY,Uraian CSV?,40,,,,,,,,Kunci B';
   const csvFile = {
     name: 'soal.csv',
     text: async () => csvContent,
-    arrayBuffer: async () => new TextEncoder().encode(csvContent).buffer
+    arrayBuffer: async () => new TextEncoder().encode(csvContent).buffer,
   };
   const fileInput = document.querySelector('input[type="file"][accept=".xlsx,.csv"]');
   fireEvent.change(fileInput, { target: { files: [csvFile] } });

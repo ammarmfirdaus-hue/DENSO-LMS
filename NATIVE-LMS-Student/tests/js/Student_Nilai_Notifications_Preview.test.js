@@ -61,7 +61,7 @@ test('DX_LMS_M_Notifications_Client fetches, filters, and edge cases', async () 
   win.dlsFetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ notifications: listData }) }));
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Notifications_Client.js');
+  require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Client.js');
 
   await new Promise((r) => setTimeout(r, 40));
   assert.match(win.document.getElementById('studentNotifications').textContent, /Course Baru/);
@@ -136,8 +136,8 @@ test('DX_LMS_M_Image_Preview opens lightbox with gallery controls', () => {
   wrap.getBoundingClientRect = () => ({ width: 100, height: 120, top: 100, right: 200 });
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Image_Preview.js');
-  require('../../public/assets/js/DX_LMS_M_Table_Scroll_Hint.js');
+  require('../../public/assets/js/components/DX_LMS_M_Image_Preview.js');
+  require('../../public/assets/js/utils/DX_LMS_M_Table_Scroll_Hint.js');
 
   win.document.getElementById('img1').dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
   const backdrop = win.document.getElementById('dlsImgPreviewBackdrop');

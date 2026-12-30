@@ -18,14 +18,14 @@ const fakePool = {
           return { recordset: [] };
         }
         throw new Error(`Unexpected admin job worker query: ${query}`);
-      }
+      },
     };
-  }
+  },
 };
 
 jest.mock('../../src/config/database', () => ({ sql: {}, pool: fakePool }));
 jest.mock('../../src/config/env', () => ({ JWT_SECRET: 'test-only-secret-for-admin-jobs-recovery' }));
-const { startAdminJobWorker } = require('../../src/services/admin-jobs');
+const { startAdminJobWorker } = require('../../src/services/jobs/admin-jobs');
 
 function waitFor(predicate, timeoutMs = 2000) {
   const deadline = Date.now() + timeoutMs;
@@ -46,14 +46,16 @@ test('worker waits for interrupted-job recovery before claiming queued', async (
     started: false,
     finished: false,
     claims: 0,
-    gate: new Promise(resolve => { releaseRecovery = resolve; })
+    gate: new Promise((resolve) => {
+      releaseRecovery = resolve;
+    }),
   };
 
   const workerReady = startAdminJobWorker();
   let stopWorker;
   try {
     await waitFor(() => recovery.started);
-    await new Promise(resolve => setTimeout(resolve, 40));
+    await new Promise((resolve) => setTimeout(resolve, 40));
     assert.equal(recovery.claims, 0, 'no queue claim starts while recovery is pending');
 
     releaseRecovery();
@@ -65,4 +67,3 @@ test('worker waits for interrupted-job recovery before claiming queued', async (
     if (stopWorker) await stopWorker();
   }
 });
-

@@ -42,7 +42,10 @@ function recordPermanentShownId(userScope, idStr) {
   try {
     const next = readPermanentShownSet(userScope);
     next.add(String(idStr));
-    store.setItem(`${PERMANENT_SHOWN_PREFIX}${userScope || 'guest'}`, JSON.stringify(Array.from(next).slice(-MAX_DISMISSED * 2)));
+    store.setItem(
+      `${PERMANENT_SHOWN_PREFIX}${userScope || 'guest'}`,
+      JSON.stringify(Array.from(next).slice(-MAX_DISMISSED * 2))
+    );
   } catch {
     /* ignore storage quota errors */
   }
@@ -120,15 +123,11 @@ export function loadPersistedNotifState(userScope) {
     if (!parsed || typeof parsed !== 'object') return emptyState();
 
     const now = Date.now();
-    const dismissedSet = new Set(
-      (Array.isArray(parsed.dismissedIds) ? parsed.dismissedIds : []).map(String)
-    );
+    const dismissedSet = new Set((Array.isArray(parsed.dismissedIds) ? parsed.dismissedIds : []).map(String));
     recordExpiredNotificationId(userScope, parsed.activeModal, dismissedSet, now);
     recordExpiredNotificationId(userScope, parsed.activeNotifToast, dismissedSet, now);
 
-    let activeModal = isModalEntryExpiredOrDismissed(parsed.activeModal, dismissedSet, now)
-      ? null
-      : parsed.activeModal;
+    let activeModal = isModalEntryExpiredOrDismissed(parsed.activeModal, dismissedSet, now) ? null : parsed.activeModal;
     const rawQueue = Array.isArray(parsed.modalQueue) ? parsed.modalQueue : [];
     const seenQueueIds = new Set(activeModal ? [String(activeModal.notification.notification_id)] : []);
     const modalQueue = sanitizeModalQueue(rawQueue, dismissedSet, seenQueueIds);
@@ -379,4 +378,3 @@ export function dismissPersistedActivityToast(userScope) {
   savePersistedNotifState(userScope, state);
   return state;
 }
-

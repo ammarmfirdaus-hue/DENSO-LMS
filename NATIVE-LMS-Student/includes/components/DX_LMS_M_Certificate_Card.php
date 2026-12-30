@@ -148,5 +148,3 @@ function dlsRenderComponentDxLmsMCertificateCard(array $dlsVars = []): void
 </article>
     <?php
 }
-
-

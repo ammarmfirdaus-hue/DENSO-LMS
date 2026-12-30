@@ -11,7 +11,7 @@ trait StudentCatalogQueriesTrait
         if ($studentId < 1) {
             return null;
         }
-        require_once dirname(__DIR__, 3) . '/includes/Database.php';
+        require_once dirname(__DIR__, 3) . '/includes/config/Database.php';
         $statement = db()->prepare("SELECT
             SUM(CASE WHEN enrollment_status='active' THEN 1 ELSE 0 END) AS active_count,
             SUM(CASE WHEN enrollment_status='completed' THEN 1 ELSE 0 END) AS completed_count,
@@ -51,7 +51,7 @@ trait StudentCatalogQueriesTrait
         }
         $result = [];
         try {
-            require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
+            require_once dirname(__DIR__, 3) . '/includes/services/StudentApi.php';
             $list = publishedStudentCourses($studentId);
             if ($canMemoize) {
                 $requestCache[$studentId] = $list;
@@ -80,7 +80,7 @@ trait StudentCatalogQueriesTrait
         $studentId = (int) ($_SESSION['student_id'] ?? 0);
         if ($studentId > 0) {
             try {
-                require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
+                require_once dirname(__DIR__, 3) . '/includes/services/StudentApi.php';
                 return publishedStudentCourse((string) $id, $studentId, $markOpened);
             } catch (Throwable $error) {
                 error_log('Live course lookup failed: ' . $error->getMessage());

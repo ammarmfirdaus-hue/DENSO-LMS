@@ -11,7 +11,7 @@ final class AuthDevTest extends TestCase
     // Verifies secret redaction in dlsPhpLog and idempotent error/exception handler registration.
     public function testDevLoggerRedactionAndHandlers(): void
     {
-        require_once APP_ROOT . '/includes/DevLogger.php';
+        require_once APP_ROOT . '/includes/utils/DevLogger.php';
         dlsPhpLog('INFO', 'LOGIN', 'AUTH', "password=SuperSecret123 token=abc\nline2");
 
         $_SERVER['REQUEST_URI'] = '/?route=/auth/process';
@@ -29,7 +29,7 @@ final class AuthDevTest extends TestCase
     // Verifies email masking, invalid/expired/wrong/valid OTP verification states, and resend cooldown enforcement.
     public function testEmailOtp2FaHelpersAndConsumeStates(): void
     {
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
 
         $hash = DlsEmailOtp2FA::hashCode(10, '123456', 'login');
         $this->assertSame(64, strlen($hash));

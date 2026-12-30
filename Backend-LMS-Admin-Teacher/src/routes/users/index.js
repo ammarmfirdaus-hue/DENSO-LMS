@@ -11,4 +11,3 @@ registerUserQueryRoutes(router);
 registerUserMutationRoutes(router);
 
 module.exports = router;
-

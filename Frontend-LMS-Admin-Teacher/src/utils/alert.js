@@ -81,7 +81,7 @@ export const showAlert = {
     });
   },
 
-    // Shows a confirmation dialog and resolves to true when accepted.
+  // Shows a confirmation dialog and resolves to true when accepted.
   confirm: async ({
     title = 'Konfirmasi Tindakan',
     text = 'Apakah Anda yakin ingin melanjutkan?',
@@ -116,7 +116,7 @@ export const showAlert = {
     return result.isConfirmed;
   },
 
-    // Prompts the user for text input and returns the value or null if canceled.
+  // Prompts the user for text input and returns the value or null if canceled.
   prompt: async ({
     title = 'Masukkan Keterangan',
     text = '',

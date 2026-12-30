@@ -11,7 +11,7 @@ Object.assign(process.env, {
   DB_SERVER: '127.0.0.1',
   DB_NAME: 'dls_test_only',
   DB_USER: 'dls_test_only',
-  DB_PASSWORD: 'test-only-password'
+  DB_PASSWORD: 'test-only-password',
 });
 
 // Minimal Express-like response stub that captures statusCode and the JSON body.
@@ -19,8 +19,14 @@ function mockResponse() {
   return {
     statusCode: 200,
     body: null,
-    status(code) { this.statusCode = code; return this; },
-    json(body) { this.body = body; return this; }
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
   };
 }
 
@@ -28,7 +34,9 @@ function mockResponse() {
 function invokeMiddleware(middleware, req) {
   const res = mockResponse();
   let nextCalled = false;
-  middleware(req, res, () => { nextCalled = true; });
+  middleware(req, res, () => {
+    nextCalled = true;
+  });
   return { res, nextCalled };
 }
 

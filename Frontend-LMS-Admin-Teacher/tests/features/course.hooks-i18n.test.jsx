@@ -10,7 +10,12 @@ const mock_apiMock = jest.fn(async (url) => {
     return { email: 'rev@denso.co.id', deliverable: mock_state.deliverable, message: 'Check result' };
   }
   if (url.includes('send-to-reviewer')) {
-    return { emailSent: mock_state.emailSent, reviewer_name: 'Rini', reviewer_email: 'rev@denso.co.id', emailDelivery: { error: 'SMTP error' } };
+    return {
+      emailSent: mock_state.emailSent,
+      reviewer_name: 'Rini',
+      reviewer_email: 'rev@denso.co.id',
+      emailDelivery: { error: 'SMTP error' },
+    };
   }
   return { ok: true, reviewReset: mock_state.reviewReset, message: 'Done' };
 });
@@ -22,31 +27,35 @@ const mock_fetchApiMock = jest.fn(async () => {
 jest.mock('../../src/api/client', () => ({
   api: (...args) => mock_apiMock(...args),
   fetchApi: (...args) => mock_fetchApiMock(...args),
-  API_BASE: 'http://127.0.0.1:3001/api/v1'
+  API_BASE: 'http://127.0.0.1:3001/api/v1',
 }));
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
-    confirm: jest.fn(async () => mock_state.confirmNext)
-  }
+    confirm: jest.fn(async () => mock_state.confirmNext),
+  },
 }));
 
 jest.mock('../../src/utils/compress-forum-image', () => ({
-  compressImageToWebP: jest.fn(async (f) => f)
+  compressImageToWebP: jest.fn(async (f) => f),
 }));
 
-const { I18nProvider, useLang } = require('../../src/utils/i18n.jsx');
-const { useCourseWorkflowActions } = require('../../src/features/courses/course-detail/useCourseWorkflowActions.js');
-const { useCourseContentActions } = require('../../src/features/courses/course-detail/useCourseContentActions.js');
-const { useCourseQuizActions } = require('../../src/features/courses/course-detail/useCourseQuizActions.js');
+const { I18nProvider, useLang } = require('../../src/context/i18n.jsx');
+const { useCourseWorkflowActions } = require('../../src/features/courses/hooks/useCourseWorkflowActions.js');
+const { useCourseContentActions } = require('../../src/features/courses/hooks/useCourseContentActions.js');
+const { useCourseQuizActions } = require('../../src/features/courses/hooks/useCourseQuizActions.js');
 
 function DynamicI18nProbe() {
   const { setLocale } = useLang();
   return (
     <div>
-      <button type="button" onClick={() => setLocale('en')}>EN</button>
+      <button type="button" onClick={() => setLocale('en')}>
+        EN
+      </button>
       <p>22 Des 2026</p>
       <p>Buka Course</p>
       <p>Aktifkan Dashboard untuk Admin</p>
@@ -120,7 +129,7 @@ describe('i18n and course-detail hooks', () => {
           setRejectComment: jest.fn(),
           setShowAddSessionModal: jest.fn(),
           load,
-          ...overrides
+          ...overrides,
         })
       );
 
@@ -135,12 +144,18 @@ describe('i18n and course-detail hooks', () => {
     // 2. Complete validation but emailSent:false + submitMaterial + handleAdminReject
     const h2 = makeHook({
       contentCompleteness: { isComplete: true, missing: [] },
-      selectedReviewerEmail: 'rev@denso.co.id'
+      selectedReviewerEmail: 'rev@denso.co.id',
     });
     const matForm = document.createElement('form');
-    const titleIn = document.createElement('input'); titleIn.name = 'title'; titleIn.value = 'Judul';
-    const typeIn = document.createElement('input'); typeIn.name = 'type'; typeIn.value = 'text';
-    const contentIn = document.createElement('input'); contentIn.name = 'content'; contentIn.value = '<p>Isi</p>';
+    const titleIn = document.createElement('input');
+    titleIn.name = 'title';
+    titleIn.value = 'Judul';
+    const typeIn = document.createElement('input');
+    typeIn.name = 'type';
+    typeIn.value = 'text';
+    const contentIn = document.createElement('input');
+    contentIn.name = 'content';
+    contentIn.value = '<p>Isi</p>';
     matForm.append(titleIn, typeIn, contentIn);
 
     await act(async () => {
@@ -188,14 +203,21 @@ describe('i18n and course-detail hooks', () => {
         setNewSessionCategory: jest.fn(),
         setNewSessionStatus: jest.fn(),
         setShowAddSessionModal: jest.fn(),
-        load: jest.fn(async () => {})
+        load: jest.fn(async () => {}),
       })
     );
 
-    const session = { session_id: 2, title: 'S1', status: 'active', materials: [{ material_id: 1 }, { material_id: 2 }] };
+    const session = {
+      session_id: 2,
+      title: 'S1',
+      status: 'active',
+      materials: [{ material_id: 1 }, { material_id: 2 }],
+    };
     const coverFile = new File([new Uint8Array([1, 2, 3])], 'cover.png', { type: 'image/png' });
     const form = document.createElement('form');
-    const ti = document.createElement('input'); ti.name = 'title'; ti.value = 'S2';
+    const ti = document.createElement('input');
+    ti.name = 'title';
+    ti.value = 'S2';
     form.appendChild(ti);
 
     await act(async () => {
@@ -224,7 +246,7 @@ describe('i18n and course-detail hooks', () => {
       useCourseQuizActions({
         detail: { course: { course_code: 'DX-01', title: 'Safety' } },
         setBusy: jest.fn(),
-        load
+        load,
       })
     );
 
@@ -235,10 +257,12 @@ describe('i18n and course-detail hooks', () => {
         passingScore: 75,
         maxTabViolations: 3,
         status: 'published',
-        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 50 }]
+        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 50 }],
       });
     });
-    await act(async () => { await result.current.savePostTest(); });
+    await act(async () => {
+      await result.current.savePostTest();
+    });
 
     act(() => {
       result.current.setPostTest({
@@ -246,10 +270,12 @@ describe('i18n and course-detail hooks', () => {
         passingScore: 75,
         maxTabViolations: 99,
         status: 'published',
-        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }]
+        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }],
       });
     });
-    await act(async () => { await result.current.savePostTest(); });
+    await act(async () => {
+      await result.current.savePostTest();
+    });
 
     mock_state.failNext = true;
     act(() => {
@@ -258,7 +284,7 @@ describe('i18n and course-detail hooks', () => {
         passingScore: 75,
         maxTabViolations: 3,
         status: 'published',
-        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }]
+        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }],
       });
     });
     await act(async () => {
@@ -268,4 +294,3 @@ describe('i18n and course-detail hooks', () => {
     expect(mock_apiMock).toHaveBeenCalled();
   });
 });
-

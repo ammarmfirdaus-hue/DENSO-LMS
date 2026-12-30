@@ -13,28 +13,28 @@ jest.mock('../../src/utils/alert', () => {
 });
 
 jest.mock('../../src/utils/compress-forum-image', () => ({
-  compressImageToWebP: jest.fn(async (f) => f)
+  compressImageToWebP: jest.fn(async (f) => f),
 }));
 
 const mockApi = jest.fn();
 jest.mock('../../src/api/client', () => ({
   API_BASE: 'http://127.0.0.1:3001/api/v1',
   api: (...args) => mockApi(...args),
-  authToken: { get: () => 'tok-jobs' }
+  authToken: { get: () => 'tok-jobs' },
 }));
 
 jest.mock('../../src/components/TinyEditor', () => ({
   __esModule: true,
   default: ({ value, onChange }) => (
     <textarea aria-label="TinyEditorMock" value={value} onChange={(e) => onChange(e.target.value)} />
-  )
+  ),
 }));
 
 import showAlert from '../../src/utils/alert';
 import JobsCenter from '../../src/components/JobsCenter';
 import GlobalFormPersistence from '../../src/components/GlobalFormPersistence';
 import EditMaterialModal from '../../src/features/materials/EditMaterialModal';
-import QuestionFormModal from '../../src/features/quizzes/QuestionFormModal';
+import QuestionFormModal from '../../src/features/quizzes/components/QuestionFormModal';
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -48,8 +48,26 @@ beforeEach(() => {
 // Verifies jobsCenter displays SSE running/settled events and edge cases.
 test('JobsCenter displays SSE running/settled events and edge cases', async () => {
   const jobsFixture = [
-    { job_id: 7, job_type: 'create_users', status: 'running', total_items: 4, processed_items: 2, success_count: 1, failure_count: 1, current_item: 'Budi' },
-    { job_id: 8, job_type: 'enroll_users', status: 'completed', total_items: 2, processed_items: 2, success_count: 2, failure_count: 0, current_item: null }
+    {
+      job_id: 7,
+      job_type: 'create_users',
+      status: 'running',
+      total_items: 4,
+      processed_items: 2,
+      success_count: 1,
+      failure_count: 1,
+      current_item: 'Budi',
+    },
+    {
+      job_id: 8,
+      job_type: 'enroll_users',
+      status: 'completed',
+      total_items: 2,
+      processed_items: 2,
+      success_count: 2,
+      failure_count: 0,
+      current_item: null,
+    },
   ];
   mockApi.mockImplementation(async (url) => {
     if (url === '/jobs') return { jobs: jobsFixture };
@@ -58,8 +76,8 @@ test('JobsCenter displays SSE running/settled events and edge cases', async () =
         job: jobsFixture[0],
         events: [
           { event_id: 1, item_no: 1, item_status: 'completed', label: 'A1' },
-          { event_id: 2, item_no: 2, item_status: 'failed', label: 'A2', error: 'Err' }
-        ]
+          { event_id: 2, item_no: 2, item_status: 'failed', label: 'A2', error: 'Err' },
+        ],
       };
     }
     return { ok: true };
@@ -67,9 +85,11 @@ test('JobsCenter displays SSE running/settled events and edge cases', async () =
 
   const sseListeners = {};
   globalThis.EventSource = jest.fn(() => ({
-    addEventListener: jest.fn((evt, cb) => { sseListeners[evt] = cb; }),
+    addEventListener: jest.fn((evt, cb) => {
+      sseListeners[evt] = cb;
+    }),
     close: jest.fn(),
-    onerror: null
+    onerror: null,
   }));
 
   render(<JobsCenter />);
@@ -77,7 +97,9 @@ test('JobsCenter displays SSE running/settled events and edge cases', async () =
 
   // SSE item, progress & settled events
   act(() => {
-    sseListeners.item?.({ data: JSON.stringify({ event_id: 3, item_no: 3, item_status: 'failed', label: 'Budi', error: 'Timeout' }) });
+    sseListeners.item?.({
+      data: JSON.stringify({ event_id: 3, item_no: 3, item_status: 'failed', label: 'Budi', error: 'Timeout' }),
+    });
     sseListeners.progress?.({ data: JSON.stringify({ status: 'completed', processed_items: 4, total_items: 4 }) });
     sseListeners.settled?.({});
   });
@@ -100,9 +122,18 @@ test('JobsCenter displays SSE running/settled events and edge cases', async () =
 // Verifies globalFormPersistence restores radio, checkbox, and edge cases.
 test('GlobalFormPersistence restores radio, checkbox, and edge cases', () => {
   globalThis.CSS = { escape: (s) => String(s) };
-  localStorage.setItem('dls_rp_form_v1:/courses::#noteBox', JSON.stringify({ v: 'Restored note', c: false, isCheck: false, at: Date.now() }));
-  localStorage.setItem('dls_rp_form_v1:/courses::name:agree', JSON.stringify({ v: 'on', c: true, isCheck: true, at: Date.now() }));
-  localStorage.setItem('dls_rp_form_v1:/courses::name:stale', JSON.stringify({ v: 'old', at: Date.now() - 10 * 24 * 60 * 60 * 1000 }));
+  localStorage.setItem(
+    'dls_rp_form_v1:/courses::#noteBox',
+    JSON.stringify({ v: 'Restored note', c: false, isCheck: false, at: Date.now() })
+  );
+  localStorage.setItem(
+    'dls_rp_form_v1:/courses::name:agree',
+    JSON.stringify({ v: 'on', c: true, isCheck: true, at: Date.now() })
+  );
+  localStorage.setItem(
+    'dls_rp_form_v1:/courses::name:stale',
+    JSON.stringify({ v: 'old', at: Date.now() - 10 * 24 * 60 * 60 * 1000 })
+  );
 
   const captured = {};
   const origAdd = document.addEventListener.bind(document);
@@ -152,7 +183,7 @@ test('EditMaterialModal validates URL/HTML and edge cases', async () => {
         content: 'youtu.be/xyz',
         status: 'rejected',
         reviewer_comment: 'Perbaiki link',
-        admin_comment: 'Segera revisi'
+        admin_comment: 'Segera revisi',
       }}
       onClose={onClose}
       onSuccess={onSuccess}
@@ -161,13 +192,21 @@ test('EditMaterialModal validates URL/HTML and edge cases', async () => {
 
   const form = document.querySelector('form');
   fireEvent.submit(form);
-  await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/courses/materials/19', expect.objectContaining({ method: 'PUT' })));
+  await waitFor(() =>
+    expect(mockApi).toHaveBeenCalledWith('/courses/materials/19', expect.objectContaining({ method: 'PUT' }))
+  );
   expect(onSuccess).toHaveBeenCalled();
 
   rerender(
     <EditMaterialModal
       key="text-empty"
-      submission={{ submission_id: 8, title: 'Teks Kosong', material_type: 'text', content: '', status: 'pending_admin' }}
+      submission={{
+        submission_id: 8,
+        title: 'Teks Kosong',
+        material_type: 'text',
+        content: '',
+        status: 'pending_admin',
+      }}
       onClose={onClose}
       onSuccess={onSuccess}
     />

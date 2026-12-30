@@ -8,11 +8,11 @@ const { authenticate } = require('../middleware/auth');
 const { createImageUpload } = require('../middleware/forum-upload');
 const { uploadLimiter } = require('../middleware/rate-limit');
 const { getStudentIdentity } = require('../services/student-auth');
-const { parseForumImageBuffer } = require('../services/forum-image');
-const { convertImageBufferToWebP } = require('../services/image-converter');
-const { scanBufferForMalware } = require('../services/malware-scan');
-const { sendImmutableMediaFile } = require('../services/static-media');
-const { supportChatEvents, publishSupportChatEvent } = require('../services/support-chat-events');
+const { parseForumImageBuffer } = require('../services/media/forum-image');
+const { convertImageBufferToWebP } = require('../services/media/image-converter');
+const { scanBufferForMalware } = require('../services/security/malware-scan');
+const { sendImmutableMediaFile } = require('../services/media/static-media');
+const { supportChatEvents, publishSupportChatEvent } = require('../services/events/support-chat-events');
 
 const router = express.Router();
 router.use(authenticate);
@@ -24,7 +24,7 @@ const chatImageUpload = createImageUpload({
   errorMessage: 'Lampiran chat hanya menerima gambar JPG, PNG, GIF, atau WebP (maks. 5 MB).',
   fields: 4,
   parts: 6,
-  fieldSize: 8000
+  fieldSize: 8000,
 });
 
 const activeChatStreams = new Map();
@@ -95,7 +95,7 @@ function sanitizeMessageText(raw) {
   let cleaned = '';
   for (const ch of String(raw || '')) {
     const code = ch.codePointAt(0);
-    if ((code <= 0x1F && code !== 0x09 && code !== 0x0A && code !== 0x0D) || code === 0x7F) continue;
+    if ((code <= 0x1f && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f) continue;
     cleaned += ch;
   }
   return cleaned.trim().slice(0, 1000);
@@ -107,15 +107,13 @@ async function getAdminPresence(forceFresh = false) {
   if (!forceFresh && presenceCache.expiresAt > now) {
     return presenceCache.data;
   }
-  const result = await pool.request()
-    .input('ttl', sql.Int, PRESENCE_TTL_SECONDS)
-    .query(`
+  const result = await pool.request().input('ttl', sql.Int, PRESENCE_TTL_SECONDS).query(`
       SELECT admin_npk, admin_name, last_seen_at
       FROM dbo.support_admin_presence
       WHERE last_seen_at >= DATEADD(SECOND, -@ttl, SYSUTCDATETIME())
       ORDER BY last_seen_at DESC
     `);
-  const admins = result.recordset.map(row => ({
+  const admins = result.recordset.map((row) => ({
     npk: row.admin_npk,
     name: row.admin_name,
     last_seen_at: row.last_seen_at,
@@ -142,16 +140,17 @@ router.get('/presence', async (_req, res, next) => {
 router.post('/heartbeat', trustedWriteOrigin, async (req, res, next) => {
   try {
     if (!isAdmin(req)) {
-      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Hanya admin yang dapat mengirim status online.' } });
+      return res
+        .status(403)
+        .json({ error: { code: 'FORBIDDEN', message: 'Hanya admin yang dapat mengirim status online.' } });
     }
     const adminNpk = String(req.user.sub || '').trim();
-    const adminName = String(req.user.name || req.user.sub || 'Admin LMS').trim().slice(0, 120);
+    const adminName = String(req.user.name || req.user.sub || 'Admin LMS')
+      .trim()
+      .slice(0, 120);
     const prevOnline = presenceCache.data?.online;
 
-    await pool.request()
-      .input('npk', sql.VarChar(50), adminNpk)
-      .input('name', sql.NVarChar(120), adminName)
-      .query(`
+    await pool.request().input('npk', sql.VarChar(50), adminNpk).input('name', sql.NVarChar(120), adminName).query(`
         MERGE dbo.support_admin_presence AS target
         USING (SELECT @npk AS admin_npk) AS src
         ON target.admin_npk = src.admin_npk
@@ -175,7 +174,9 @@ router.post('/heartbeat', trustedWriteOrigin, async (req, res, next) => {
 router.get('/conversations', async (req, res, next) => {
   try {
     if (!isAdmin(req)) {
-      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Hanya admin yang dapat melihat daftar percakapan.' } });
+      return res
+        .status(403)
+        .json({ error: { code: 'FORBIDDEN', message: 'Hanya admin yang dapat melihat daftar percakapan.' } });
     }
     const result = await pool.request().query(`
       WITH latest AS (
@@ -216,11 +217,11 @@ router.get('/conversations', async (req, res, next) => {
 
 async function fetchSupportChatMessages(targetStudentId, { afterId, beforeId, limit }) {
   if (afterId > 0) {
-    const result = await pool.request()
+    const result = await pool
+      .request()
       .input('student_id', sql.BigInt, targetStudentId)
       .input('after_id', sql.BigInt, afterId)
-      .input('limit', sql.Int, limit)
-      .query(`
+      .input('limit', sql.Int, limit).query(`
         SELECT TOP (@limit)
           message_id, student_id, student_npk, student_name,
           sender_role, sender_npk, sender_name, message_text, attachment_path, is_read, created_at
@@ -230,13 +231,13 @@ async function fetchSupportChatMessages(targetStudentId, { afterId, beforeId, li
       `);
     return { rows: result.recordset || [], hasMore: false };
   }
-  const req = pool.request()
+  const req = pool
+    .request()
     .input('student_id', sql.BigInt, targetStudentId)
     .input('limitPlusOne', sql.Int, limit + 1);
   if (beforeId > 0) req.input('before_id', sql.BigInt, beforeId);
-  const whereClause = beforeId > 0
-    ? 'WHERE student_id = @student_id AND message_id < @before_id'
-    : 'WHERE student_id = @student_id';
+  const whereClause =
+    beforeId > 0 ? 'WHERE student_id = @student_id AND message_id < @before_id' : 'WHERE student_id = @student_id';
   const result = await req.query(`
     SELECT TOP (@limitPlusOne)
       message_id, student_id, student_npk, student_name,
@@ -274,10 +275,10 @@ router.get('/messages', async (req, res, next) => {
 
     if (String(req.query.mark_read || '') === '1' && beforeId === 0) {
       const incomingRole = isAdmin(req) ? 'student' : 'admin';
-      await pool.request()
+      await pool
+        .request()
         .input('student_id', sql.BigInt, targetStudentId)
-        .input('incoming_role', sql.VarChar(20), incomingRole)
-        .query(`
+        .input('incoming_role', sql.VarChar(20), incomingRole).query(`
           UPDATE dbo.support_chat_messages
           SET is_read = 1
           WHERE student_id = @student_id AND sender_role = @incoming_role AND is_read = 0
@@ -297,7 +298,8 @@ router.get('/attachments/:filename', async (req, res, next) => {
   if (!isAdmin(req) && !isStudent(req)) return res.sendStatus(403);
   try {
     const publicPath = `${CHAT_ATTACHMENT_PREFIX}${filename.data}`;
-    const found = await pool.request()
+    const found = await pool
+      .request()
       .input('path', sql.NVarChar(260), publicPath)
       .query('SELECT TOP 1 student_id FROM dbo.support_chat_messages WHERE attachment_path = @path');
     const row = found.recordset[0];
@@ -316,11 +318,15 @@ router.post('/messages', trustedWriteOrigin, parseOptionalChatUpload, async (req
   try {
     const parsed = messageBodySchema.safeParse(req.body || {});
     if (!parsed.success) {
-      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message || 'Input tidak valid.' } });
+      return res.status(400).json({
+        error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message || 'Input tidak valid.' },
+      });
     }
     const cleanText = sanitizeMessageText(parsed.data.message_text);
     if (!cleanText && !req.file) {
-      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Pesan atau lampiran gambar wajib diisi.' } });
+      return res
+        .status(400)
+        .json({ error: { code: 'VALIDATION_ERROR', message: 'Pesan atau lampiran gambar wajib diisi.' } });
     }
 
     let targetStudentId = 0;
@@ -333,7 +339,9 @@ router.post('/messages', trustedWriteOrigin, parseOptionalChatUpload, async (req
     if (isStudent(req)) {
       targetStudentId = Number(req.user.student_id);
       if (parsed.data.student_id && parsed.data.student_id !== targetStudentId) {
-        return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Tidak dapat mengirim pesan atas nama siswa lain.' } });
+        return res
+          .status(403)
+          .json({ error: { code: 'FORBIDDEN', message: 'Tidak dapat mengirim pesan atas nama siswa lain.' } });
       }
       const identity = await getStudentIdentity(targetStudentId);
       studentNpk = String(identity?.npk || req.user.sub || '').slice(0, 50);
@@ -344,7 +352,9 @@ router.post('/messages', trustedWriteOrigin, parseOptionalChatUpload, async (req
     } else if (isAdmin(req)) {
       targetStudentId = Number(parsed.data.student_id || 0);
       if (!Number.isInteger(targetStudentId) || targetStudentId <= 0) {
-        return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Pilih siswa tujuan terlebih dahulu.' } });
+        return res
+          .status(400)
+          .json({ error: { code: 'VALIDATION_ERROR', message: 'Pilih siswa tujuan terlebih dahulu.' } });
       }
       const identity = await getStudentIdentity(targetStudentId);
       studentNpk = String(identity?.npk || `STU-${targetStudentId}`).slice(0, 50);
@@ -358,7 +368,8 @@ router.post('/messages', trustedWriteOrigin, parseOptionalChatUpload, async (req
 
     attachmentPath = await storeSupportChatImage(req.file);
 
-    const inserted = await pool.request()
+    const inserted = await pool
+      .request()
       .input('student_id', sql.BigInt, targetStudentId)
       .input('student_npk', sql.VarChar(50), studentNpk)
       .input('student_name', sql.NVarChar(120), studentName)
@@ -366,8 +377,7 @@ router.post('/messages', trustedWriteOrigin, parseOptionalChatUpload, async (req
       .input('sender_npk', sql.VarChar(50), senderNpk)
       .input('sender_name', sql.NVarChar(120), senderName)
       .input('message_text', sql.NVarChar(1000), cleanText)
-      .input('attachment_path', sql.NVarChar(260), attachmentPath)
-      .query(`
+      .input('attachment_path', sql.NVarChar(260), attachmentPath).query(`
         INSERT INTO dbo.support_chat_messages
           (student_id, student_npk, student_name, sender_role, sender_npk, sender_name, message_text, attachment_path, is_read)
         OUTPUT INSERTED.*
@@ -387,20 +397,23 @@ router.post('/messages', trustedWriteOrigin, parseOptionalChatUpload, async (req
 router.delete('/conversations/:studentId', trustedWriteOrigin, async (req, res, next) => {
   try {
     if (!isAdmin(req)) {
-      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Hanya admin yang dapat menghapus riwayat percakapan.' } });
+      return res
+        .status(403)
+        .json({ error: { code: 'FORBIDDEN', message: 'Hanya admin yang dapat menghapus riwayat percakapan.' } });
     }
     const targetStudentId = Number(req.params.studentId || 0);
     if (!Number.isInteger(targetStudentId) || targetStudentId <= 0) {
       return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'studentId wajib valid.' } });
     }
 
-    const existingFiles = await pool.request()
+    const existingFiles = await pool
+      .request()
       .input('student_id', sql.BigInt, targetStudentId)
-      .query('SELECT attachment_path FROM dbo.support_chat_messages WHERE student_id = @student_id AND attachment_path IS NOT NULL');
+      .query(
+        'SELECT attachment_path FROM dbo.support_chat_messages WHERE student_id = @student_id AND attachment_path IS NOT NULL'
+      );
 
-    const result = await pool.request()
-      .input('student_id', sql.BigInt, targetStudentId)
-      .query(`
+    const result = await pool.request().input('student_id', sql.BigInt, targetStudentId).query(`
         DELETE FROM dbo.support_chat_messages
         WHERE student_id = @student_id;
       `);
@@ -448,7 +461,7 @@ router.get('/stream', async (req, res) => {
     sendEvent('ready', { presence: { online: false, online_count: 0, admins: [] } });
   }
 
-  const listener = event => {
+  const listener = (event) => {
     if (event.type === 'presence') {
       sendEvent('presence', event.presence);
       return;
@@ -481,4 +494,3 @@ router.get('/stream', async (req, res) => {
 });
 
 module.exports = router;
-

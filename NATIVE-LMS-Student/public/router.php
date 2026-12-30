@@ -75,8 +75,8 @@ if ($path !== '/' && $publicRoot !== false && $file !== false
     $quizAnswersDir = $publicRoot . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'quiz-answers' . DIRECTORY_SEPARATOR;
     $isQuizAnswerFile = str_starts_with($file, $quizAnswersDir);
     if ($isQuizAnswerFile) {
-        require_once dirname(__DIR__) . '/includes/Config.php';
-        require_once dirname(__DIR__) . '/includes/Security.php';
+        require_once dirname(__DIR__) . '/includes/config/Config.php';
+        require_once dirname(__DIR__) . '/includes/security/Security.php';
         $baseFile = basename($file);
         $proxyKey = trim((string) ($_SERVER['HTTP_X_INTERNAL_PROXY_KEY'] ?? ''));
         $secret = defined('SSO_JWT_SECRET') ? (string) SSO_JWT_SECRET : '';

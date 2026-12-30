@@ -42,10 +42,7 @@ export default function usePersistentDraft(storageKey, getInitialValue) {
   const [hasSavedDraft, setHasSavedDraft] = useState(() => Boolean(readStoredDraft(storageKey)));
 
   const [draft, setDraft] = useState(() => {
-    const defaults =
-      typeof getInitialValue === 'function'
-        ? getInitialValue()
-        : getInitialValue;
+    const defaults = typeof getInitialValue === 'function' ? getInitialValue() : getInitialValue;
     const saved = readStoredDraft(storageKey);
     if (!saved) return defaults;
     if (Array.isArray(defaults)) return Array.isArray(saved) ? saved : defaults;
@@ -72,12 +69,9 @@ export default function usePersistentDraft(storageKey, getInitialValue) {
     removeStoredDraft(storageKey);
     setHasSavedDraft(false);
     const defaults =
-      typeof initialFactoryRef.current === 'function'
-        ? initialFactoryRef.current()
-        : initialFactoryRef.current;
+      typeof initialFactoryRef.current === 'function' ? initialFactoryRef.current() : initialFactoryRef.current;
     setDraft(defaults);
   }, [storageKey]);
 
   return [draft, updateDraft, clearDraft, hasSavedDraft];
 }
-

@@ -58,7 +58,7 @@ import Swal from 'sweetalert2';
 import showAlert from '../../src/utils/alert';
 import VideoPreviewBox from '../../src/features/materials/VideoPreviewBox';
 import SubmissionPreviewModal from '../../src/features/materials/SubmissionPreviewModal';
-import StudentAnswerFilePreview from '../../src/features/grades/quiz-answers/StudentAnswerFilePreview';
+import StudentAnswerFilePreview from '../../src/features/grades/components/quiz-answers/StudentAnswerFilePreview';
 import {
   CoursePerformanceChart,
   MaterialPipelineChart,
@@ -67,7 +67,7 @@ import {
 } from '../../src/components/charts/PerformanceCharts';
 import ActivityPage from '../../src/features/activity/DX_LMS_T_Activity';
 import { getPageGuideInfo, startUserGuide } from '../../src/utils/userGuide';
-import { I18nProvider } from '../../src/utils/i18n';
+import { I18nProvider } from '../../src/context/i18n';
 
 describe('alert utils, media previews, and edge cases', () => {
   beforeEach(() => {
@@ -146,7 +146,9 @@ describe('alert utils, media previews, and edge cases', () => {
     expect(screen.getByText(/Pratinjau video tidak dapat diputar di browser ini/i)).toBeTruthy();
 
     rerender(<VideoPreviewBox file={null} url="https://youtu.be/dQw4w9WgXcQ" title="YT" />);
-    expect(screen.getByTitle('Pratinjau YouTube Embed').getAttribute('src')).toContain('youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(screen.getByTitle('Pratinjau YouTube Embed').getAttribute('src')).toContain(
+      'youtube-nocookie.com/embed/dQw4w9WgXcQ'
+    );
 
     rerender(<VideoPreviewBox file={null} url="https://cdn.example.com/demo.mp4" title="MP4" />);
     expect(container.querySelector('video').getAttribute('src')).toBe('https://cdn.example.com/demo.mp4');
@@ -248,8 +250,20 @@ describe('alert utils, media previews, and edge cases', () => {
     render(
       <MemoryRouter>
         <I18nProvider>
-          <CoursePerformanceChart courses={[{ title: 'Very Long Safety Course Name Exceeding Limit', course_code: 'SFT-1', student_count: 10, completed_count: 8, material_count: 5 }]} />
-          <MaterialPipelineChart pipeline={{ published: 5, approved: 2, pending_review: 1, draft: 1, revision_requested: 1 }} />
+          <CoursePerformanceChart
+            courses={[
+              {
+                title: 'Very Long Safety Course Name Exceeding Limit',
+                course_code: 'SFT-1',
+                student_count: 10,
+                completed_count: 8,
+                material_count: 5,
+              },
+            ]}
+          />
+          <MaterialPipelineChart
+            pipeline={{ published: 5, approved: 2, pending_review: 1, draft: 1, revision_requested: 1 }}
+          />
           <ProgressBucketChart buckets={[{ label: '0-25%', count: 4 }]} />
           <MaterialTypeChart materialTypes={[{ type: 'pdf', count: 3 }]} />
           <CoursePerformanceChart courses={[]} />

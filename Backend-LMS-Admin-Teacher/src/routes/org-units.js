@@ -7,7 +7,9 @@ const router = express.Router();
 const USERS_MANAGE_PERM = 'users.manage';
 
 function cleanName(value) {
-  return String(value || '').trim().replaceAll(/\s+/g, ' ');
+  return String(value || '')
+    .trim()
+    .replaceAll(/\s+/g, ' ');
 }
 
 function parseOptionalInt(value) {
@@ -29,12 +31,14 @@ function validateUnitName(name, maxLen, label) {
 
 async function propagateEmployeeFieldRename(column, oldName, newName, maxLen, unitId) {
   if (newName === oldName) return;
-  await pool.request()
+  await pool
+    .request()
     .input('oldName', sql.NVarChar(maxLen), oldName)
     .input('newName', sql.NVarChar(maxLen), newName)
     .query(`UPDATE dbo.employee_accounts SET ${column}=@newName WHERE ${column}=@oldName`);
   if (column === 'department' && unitId) {
-    await pool.request()
+    await pool
+      .request()
       .input('id', sql.Int, unitId)
       .input('newName', sql.NVarChar(maxLen), newName)
       .query(`UPDATE dbo.courses SET target_division=@newName WHERE target_department_id=@id`);
@@ -47,7 +51,10 @@ function buildDeleteHandler({ table, idColumn, invalidMsg, notFoundMsg }) {
     try {
       const id = parseOptionalInt(req.params.id);
       if (!id) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: invalidMsg } });
-      const del = await pool.request().input('id', sql.Int, id).query(`DELETE FROM dbo.${table} OUTPUT DELETED.${idColumn} WHERE ${idColumn}=@id`);
+      const del = await pool
+        .request()
+        .input('id', sql.Int, id)
+        .query(`DELETE FROM dbo.${table} OUTPUT DELETED.${idColumn} WHERE ${idColumn}=@id`);
       if (!del.recordset.length) {
         return res.status(404).json({ error: { code: 'NOT_FOUND', message: notFoundMsg } });
       }
@@ -72,7 +79,7 @@ function registerSimpleUnitRoutes({
   dupCreateMsg,
   dupUpdateMsg,
   invalidIdMsg,
-  notFoundMsg
+  notFoundMsg,
 }) {
   router.post(routePath, authenticate, requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
     try {
@@ -80,10 +87,14 @@ function registerSimpleUnitRoutes({
       const errMsg = validateUnitName(name, maxLen, label);
       if (errMsg) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: errMsg } });
 
-      const dup = await pool.request().input('name', sql.NVarChar(maxLen), name).query(`SELECT ${idColumn} FROM dbo.${table} WHERE name=@name`);
+      const dup = await pool
+        .request()
+        .input('name', sql.NVarChar(maxLen), name)
+        .query(`SELECT ${idColumn} FROM dbo.${table} WHERE name=@name`);
       if (dup.recordset.length) return res.status(409).json({ error: { code: dupCode, message: dupCreateMsg } });
 
-      const inserted = await pool.request()
+      const inserted = await pool
+        .request()
         .input('name', sql.NVarChar(maxLen), name)
         .query(`INSERT INTO dbo.${table} (name, is_active) OUTPUT INSERTED.* VALUES (@name, 1)`);
       await syncOrgUnitsToStudent().catch(() => {});
@@ -98,8 +109,12 @@ function registerSimpleUnitRoutes({
       const id = parseOptionalInt(req.params.id);
       if (!id) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: invalidIdMsg } });
 
-      const existing = await pool.request().input('id', sql.Int, id).query(`SELECT * FROM dbo.${table} WHERE ${idColumn}=@id`);
-      if (!existing.recordset.length) return res.status(404).json({ error: { code: 'NOT_FOUND', message: notFoundMsg } });
+      const existing = await pool
+        .request()
+        .input('id', sql.Int, id)
+        .query(`SELECT * FROM dbo.${table} WHERE ${idColumn}=@id`);
+      if (!existing.recordset.length)
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: notFoundMsg } });
 
       const current = existing.recordset[0];
       const name = req.body?.name !== undefined ? cleanName(req.body.name) : current.name;
@@ -108,17 +123,21 @@ function registerSimpleUnitRoutes({
       const errMsg = validateUnitName(name, maxLen, label);
       if (errMsg) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: errMsg } });
 
-      const dup = await pool.request()
+      const dup = await pool
+        .request()
         .input('id', sql.Int, id)
         .input('name', sql.NVarChar(maxLen), name)
         .query(`SELECT ${idColumn} FROM dbo.${table} WHERE name=@name AND ${idColumn}<>@id`);
       if (dup.recordset.length) return res.status(409).json({ error: { code: dupCode, message: dupUpdateMsg } });
 
-      const updated = await pool.request()
+      const updated = await pool
+        .request()
         .input('id', sql.Int, id)
         .input('name', sql.NVarChar(maxLen), name)
         .input('is_active', sql.Bit, isActive)
-        .query(`UPDATE dbo.${table} SET name=@name, is_active=@is_active, updated_at=SYSUTCDATETIME() OUTPUT INSERTED.* WHERE ${idColumn}=@id`);
+        .query(
+          `UPDATE dbo.${table} SET name=@name, is_active=@is_active, updated_at=SYSUTCDATETIME() OUTPUT INSERTED.* WHERE ${idColumn}=@id`
+        );
 
       await propagateEmployeeFieldRename(employeeColumn, current.name, name, maxLen, id);
       await syncOrgUnitsToStudent().catch(() => {});
@@ -128,12 +147,17 @@ function registerSimpleUnitRoutes({
     }
   });
 
-  router.delete(`${routePath}/:id`, authenticate, requirePermission(USERS_MANAGE_PERM), buildDeleteHandler({
-    table,
-    idColumn,
-    invalidMsg: invalidIdMsg,
-    notFoundMsg
-  }));
+  router.delete(
+    `${routePath}/:id`,
+    authenticate,
+    requirePermission(USERS_MANAGE_PERM),
+    buildDeleteHandler({
+      table,
+      idColumn,
+      invalidMsg: invalidIdMsg,
+      notFoundMsg,
+    })
+  );
 }
 
 // List departments, positions & plants (authenticated users for dropdowns; includeInactive=1 for Admin CRUD)
@@ -145,8 +169,13 @@ router.get('/', authenticate, async (req, res, next) => {
     const plantFilter = includeInactive ? '' : 'WHERE is_active = 1';
 
     const [deptRes, posRes, plantRes] = await Promise.all([
-      pool.request().query(`SELECT department_id, name, is_active, created_at, updated_at FROM dbo.departments ${deptFilter} ORDER BY created_at DESC, department_id DESC`),
-      pool.request().query(`SELECT p.position_id, p.department_id, d.name AS department_name, p.name, p.is_active, p.created_at, p.updated_at
+      pool
+        .request()
+        .query(
+          `SELECT department_id, name, is_active, created_at, updated_at FROM dbo.departments ${deptFilter} ORDER BY created_at DESC, department_id DESC`
+        ),
+      pool.request()
+        .query(`SELECT p.position_id, p.department_id, d.name AS department_name, p.name, p.is_active, p.created_at, p.updated_at
         FROM dbo.positions p
         LEFT JOIN dbo.departments d ON d.department_id = p.department_id
         ${posFilter}
@@ -154,13 +183,13 @@ router.get('/', authenticate, async (req, res, next) => {
       pool.request().query(`IF OBJECT_ID(N'dbo.plants', N'U') IS NOT NULL
         SELECT plant_id, name, is_active, created_at, updated_at FROM dbo.plants ${plantFilter} ORDER BY name ASC
       ELSE
-        SELECT TOP 0 CAST(0 AS INT) AS plant_id, CAST('' AS NVARCHAR(80)) AS name, CAST(1 AS BIT) AS is_active, SYSUTCDATETIME() AS created_at, SYSUTCDATETIME() AS updated_at`)
+        SELECT TOP 0 CAST(0 AS INT) AS plant_id, CAST('' AS NVARCHAR(80)) AS name, CAST(1 AS BIT) AS is_active, SYSUTCDATETIME() AS created_at, SYSUTCDATETIME() AS updated_at`),
     ]);
 
     return res.json({
       departments: deptRes.recordset.map(serializeUnit),
       positions: posRes.recordset.map(serializeUnit),
-      plants: plantRes.recordset.map(serializeUnit)
+      plants: plantRes.recordset.map(serializeUnit),
     });
   } catch (error) {
     return next(error);
@@ -179,7 +208,7 @@ registerSimpleUnitRoutes({
   dupCreateMsg: 'Departemen tersebut sudah terdaftar.',
   dupUpdateMsg: 'Nama departemen sudah digunakan.',
   invalidIdMsg: 'ID departemen tidak valid.',
-  notFoundMsg: 'Departemen tidak ditemukan.'
+  notFoundMsg: 'Departemen tidak ditemukan.',
 });
 
 registerSimpleUnitRoutes({
@@ -194,7 +223,7 @@ registerSimpleUnitRoutes({
   dupCreateMsg: 'Penempatan plant tersebut sudah terdaftar.',
   dupUpdateMsg: 'Nama penempatan plant sudah digunakan.',
   invalidIdMsg: 'ID plant tidak valid.',
-  notFoundMsg: 'Penempatan plant tidak ditemukan.'
+  notFoundMsg: 'Penempatan plant tidak ditemukan.',
 });
 
 // Create position (scoped optionally to a department)
@@ -205,14 +234,18 @@ router.post('/positions', authenticate, requirePermission(USERS_MANAGE_PERM), as
     const errMsg = validateUnitName(name, 120, 'Nama jabatan/posisi');
     if (errMsg) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: errMsg } });
 
-    const dup = await pool.request()
+    const dup = await pool
+      .request()
       .input('name', sql.NVarChar(120), name)
       .input('deptId', sql.Int, departmentId)
       .query('SELECT position_id FROM dbo.positions WHERE name=@name AND ISNULL(department_id, 0)=ISNULL(@deptId, 0)');
     if (dup.recordset.length) {
-      return res.status(409).json({ error: { code: 'DUPLICATE_POSITION', message: 'Jabatan/posisi tersebut sudah ada pada departemen ini.' } });
+      return res.status(409).json({
+        error: { code: 'DUPLICATE_POSITION', message: 'Jabatan/posisi tersebut sudah ada pada departemen ini.' },
+      });
     }
-    const inserted = await pool.request()
+    const inserted = await pool
+      .request()
       .input('name', sql.NVarChar(120), name)
       .input('deptId', sql.Int, departmentId)
       .query('INSERT INTO dbo.positions (department_id, name, is_active) OUTPUT INSERTED.* VALUES (@deptId, @name, 1)');
@@ -229,33 +262,45 @@ router.patch('/positions/:id', authenticate, requirePermission(USERS_MANAGE_PERM
     const id = parseOptionalInt(req.params.id);
     if (!id) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'ID jabatan tidak valid.' } });
 
-    const existing = await pool.request().input('id', sql.Int, id).query('SELECT * FROM dbo.positions WHERE position_id=@id');
+    const existing = await pool
+      .request()
+      .input('id', sql.Int, id)
+      .query('SELECT * FROM dbo.positions WHERE position_id=@id');
     if (!existing.recordset.length) {
       return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Jabatan/posisi tidak ditemukan.' } });
     }
     const current = existing.recordset[0];
     const name = req.body?.name !== undefined ? cleanName(req.body.name) : current.name;
-    const departmentId = req.body?.department_id !== undefined ? parseOptionalInt(req.body.department_id) : current.department_id;
+    const departmentId =
+      req.body?.department_id !== undefined ? parseOptionalInt(req.body.department_id) : current.department_id;
     const currentActive = current.is_active ? 1 : 0;
     const isActive = req.body?.is_active !== undefined ? Number(Boolean(req.body.is_active)) : currentActive;
     const errMsg = validateUnitName(name, 120, 'Nama jabatan/posisi');
     if (errMsg) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: errMsg } });
 
-    const dup = await pool.request()
+    const dup = await pool
+      .request()
       .input('id', sql.Int, id)
       .input('name', sql.NVarChar(120), name)
       .input('deptId', sql.Int, departmentId)
-      .query('SELECT position_id FROM dbo.positions WHERE name=@name AND ISNULL(department_id, 0)=ISNULL(@deptId, 0) AND position_id<>@id');
+      .query(
+        'SELECT position_id FROM dbo.positions WHERE name=@name AND ISNULL(department_id, 0)=ISNULL(@deptId, 0) AND position_id<>@id'
+      );
     if (dup.recordset.length) {
-      return res.status(409).json({ error: { code: 'DUPLICATE_POSITION', message: 'Jabatan/posisi tersebut sudah ada pada departemen ini.' } });
+      return res.status(409).json({
+        error: { code: 'DUPLICATE_POSITION', message: 'Jabatan/posisi tersebut sudah ada pada departemen ini.' },
+      });
     }
 
-    const updated = await pool.request()
+    const updated = await pool
+      .request()
       .input('id', sql.Int, id)
       .input('name', sql.NVarChar(120), name)
       .input('deptId', sql.Int, departmentId)
       .input('is_active', sql.Bit, isActive)
-      .query('UPDATE dbo.positions SET department_id=@deptId, name=@name, is_active=@is_active, updated_at=SYSUTCDATETIME() OUTPUT INSERTED.* WHERE position_id=@id');
+      .query(
+        'UPDATE dbo.positions SET department_id=@deptId, name=@name, is_active=@is_active, updated_at=SYSUTCDATETIME() OUTPUT INSERTED.* WHERE position_id=@id'
+      );
 
     await propagateEmployeeFieldRename('position', current.name, name, 120);
     await syncOrgUnitsToStudent().catch(() => {});
@@ -265,11 +310,16 @@ router.patch('/positions/:id', authenticate, requirePermission(USERS_MANAGE_PERM
   }
 });
 
-router.delete('/positions/:id', authenticate, requirePermission(USERS_MANAGE_PERM), buildDeleteHandler({
-  table: 'positions',
-  idColumn: 'position_id',
-  invalidMsg: 'ID jabatan tidak valid.',
-  notFoundMsg: 'Jabatan/posisi tidak ditemukan.'
-}));
+router.delete(
+  '/positions/:id',
+  authenticate,
+  requirePermission(USERS_MANAGE_PERM),
+  buildDeleteHandler({
+    table: 'positions',
+    idColumn: 'position_id',
+    invalidMsg: 'ID jabatan tidak valid.',
+    notFoundMsg: 'Jabatan/posisi tidak ditemukan.',
+  })
+);
 
 module.exports = router;

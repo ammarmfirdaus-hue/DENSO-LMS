@@ -11,17 +11,17 @@ require('../helpers/security-test-helpers');
 const {
   isConvertibleImage,
   convertImageBufferToWebP,
-  convertDiskImageToWebP
-} = require('../../src/services/image-converter');
+  convertDiskImageToWebP,
+} = require('../../src/services/media/image-converter');
 const { getActivityFeed } = require('../../src/services/activity-feed');
 const {
   isPushConfigured,
   getVapidPublicKey,
   savePushSubscription,
   removePushSubscription,
-  sendPushToAudience
+  sendPushToAudience,
 } = require('../../src/services/web-push');
-const { isMailConfigured, startNotificationMailWorker } = require('../../src/services/notification-mail');
+const { isMailConfigured, startNotificationMailWorker } = require('../../src/services/mail/notification-mail');
 const { issueToken, setSsoCookie, clearSsoCookie } = require('../../src/services/auth');
 const { transferReviewerTasks } = require('../../src/services/review-transfer');
 const { sql, pool } = require('../../src/config/database');
@@ -38,12 +38,20 @@ test('image-converter detects formats and edge cases', async () => {
   assert.equal(isConvertibleImage('application/octet-stream', 'photo.JPG'), true);
   assert.equal(isConvertibleImage('application/pdf', 'doc.pdf'), false);
 
-  await assert.rejects(() => convertImageBufferToWebP(Buffer.alloc(0)), (e) => e.status === 400);
-  await assert.rejects(() => convertImageBufferToWebP(Buffer.from('not-an-image')), (e) => e.status === 415);
+  await assert.rejects(
+    () => convertImageBufferToWebP(Buffer.alloc(0)),
+    (e) => e.status === 400
+  );
+  await assert.rejects(
+    () => convertImageBufferToWebP(Buffer.from('not-an-image')),
+    (e) => e.status === 415
+  );
 
   const bigPng = await sharp({
-    create: { width: 200, height: 100, channels: 4, background: { r: 215, g: 25, b: 32, alpha: 1 } }
-  }).png().toBuffer();
+    create: { width: 200, height: 100, channels: 4, background: { r: 215, g: 25, b: 32, alpha: 1 } },
+  })
+    .png()
+    .toBuffer();
 
   const webp = await convertImageBufferToWebP(bigPng, { quality: 80, maxEdge: 120 });
   assert.equal(webp.mimeType, 'image/webp');
@@ -76,19 +84,23 @@ test('activity-feed merges employee and job events and survives missing', async 
   pool.request = () => {
     const idx = callIndex++;
     const chain = {
-      input() { return chain; },
+      input() {
+        return chain;
+      },
       async query() {
         if (idx === 0) {
           return {
-            recordset: [{
-              activity_id: 1,
-              activity_type: 'Login',
-              description: 'Admin login',
-              created_at: '2026-12-22T10:00:00Z',
-              employee_npk: '100001',
-              actor_name: 'Hendra',
-              actor_role: 'admin'
-            }]
+            recordset: [
+              {
+                activity_id: 1,
+                activity_type: 'Login',
+                description: 'Admin login',
+                created_at: '2026-12-22T10:00:00Z',
+                employee_npk: '100001',
+                actor_name: 'Hendra',
+                actor_role: 'admin',
+              },
+            ],
           };
         }
         return {
@@ -104,7 +116,7 @@ test('activity-feed merges employee and job events and survives missing', async 
               job_type: 'users',
               employee_npk: '100001',
               created_by_role: 'admin',
-              actor_name: 'Hendra'
+              actor_name: 'Hendra',
             },
             {
               event_id: 11,
@@ -117,7 +129,7 @@ test('activity-feed merges employee and job events and survives missing', async 
               job_type: 'unknown_type',
               employee_npk: '100001',
               created_by_role: 'admin',
-              actor_name: null
+              actor_name: null,
             },
             {
               event_id: 12,
@@ -130,11 +142,11 @@ test('activity-feed merges employee and job events and survives missing', async 
               job_type: 'backup_restore',
               employee_npk: '100001',
               created_by_role: 'admin',
-              actor_name: 'Hendra'
-            }
-          ]
+              actor_name: 'Hendra',
+            },
+          ],
         };
-      }
+      },
     };
     return chain;
   };
@@ -165,8 +177,13 @@ test('web-push validates subscriptions and edge cases', async () => {
   const origReq = pool.request;
   pool.request = () => {
     const chain = {
-      input() { return chain; },
-      async query(q) { queries.push(q); return { recordset: [] }; }
+      input() {
+        return chain;
+      },
+      async query(q) {
+        queries.push(q);
+        return { recordset: [] };
+      },
     };
     return chain;
   };
@@ -175,7 +192,7 @@ test('web-push validates subscriptions and edge cases', async () => {
       npk: '100001',
       role: 'unknown',
       subscription: { endpoint: 'https://push.example/1', keys: { p256dh: 'abc', auth: 'xyz' } },
-      userAgent: 'TestAgent'
+      userAgent: 'TestAgent',
     });
     assert.ok(queries.some((q) => q.includes('MERGE dbo.push_subscriptions')));
     await removePushSubscription({ endpoint: '', npk: '100001' });
@@ -203,7 +220,7 @@ test('auth token and SSO cookie helpers sign claims and apply proper', () => {
   const token = issueToken({ sub: '100001', role: 'admin', name: 'Admin' }, '1h');
   const verified = jwt.verify(token, env.JWT_SECRET, {
     issuer: env.JWT_ISSUER,
-    audience: env.JWT_AUDIENCE
+    audience: env.JWT_AUDIENCE,
   });
   assert.equal(verified.sub, '100001');
 
@@ -212,7 +229,7 @@ test('auth token and SSO cookie helpers sign claims and apply proper', () => {
   const res = {
     req: { secure: false, get: (h) => (h === 'origin' ? 'https://lms.denso.co.id' : '') },
     cookie: (name, val, opts) => cookies.push({ name, val, opts }),
-    clearCookie: (name, opts) => cleared.push({ name, opts })
+    clearCookie: (name, opts) => cleared.push({ name, opts }),
   };
 
   const studentToken = issueToken({ sub: '900001', role: 'student', name: 'Student' }, '1h');
@@ -224,7 +241,10 @@ test('auth token and SSO cookie helpers sign claims and apply proper', () => {
   assert.equal(cookies[0].opts.sameSite, 'none');
   assert.equal(cookies[0].opts.maxAge, 30 * 24 * 60 * 60 * 1000);
 
-  const studyToken = issueToken({ sub: '300001', role: 'student', mode: 'teacher_student', source_role: 'teacher' }, '1h');
+  const studyToken = issueToken(
+    { sub: '300001', role: 'student', mode: 'teacher_student', source_role: 'teacher' },
+    '1h'
+  );
   setSsoCookie(res, studyToken, { rememberMe: true });
   assert.equal(cookies[1].opts.maxAge, 30 * 60 * 1000);
 
@@ -236,13 +256,21 @@ test('auth token and SSO cookie helpers sign claims and apply proper', () => {
 
 // Review transfer rejects empty/same reviewer and reports zero transfers when no pending tasks exist.
 test('review-transfer validates inputs and exits cleanly when no pending', async () => {
-  await assert.rejects(() => transferReviewerTasks({ sourceNpk: '', targetReviewerNpk: '200002' }), (e) => e.code === 'INVALID_INPUT');
-  await assert.rejects(() => transferReviewerTasks({ sourceNpk: '200001', targetReviewerNpk: '200001' }), (e) => e.code === 'SAME_REVIEWER');
+  await assert.rejects(
+    () => transferReviewerTasks({ sourceNpk: '', targetReviewerNpk: '200002' }),
+    (e) => e.code === 'INVALID_INPUT'
+  );
+  await assert.rejects(
+    () => transferReviewerTasks({ sourceNpk: '200001', targetReviewerNpk: '200001' }),
+    (e) => e.code === 'SAME_REVIEWER'
+  );
 
   const origReqClass = sql.Request;
   let step = 0;
   sql.Request = class {
-    input() { return this; }
+    input() {
+      return this;
+    }
     async query() {
       step += 1;
       if (step === 1) return { recordset: [{ employee_npk: '200001', fullname: 'Rev A' }] };
@@ -257,4 +285,3 @@ test('review-transfer validates inputs and exits cleanly when no pending', async
     sql.Request = origReqClass;
   }
 });
-

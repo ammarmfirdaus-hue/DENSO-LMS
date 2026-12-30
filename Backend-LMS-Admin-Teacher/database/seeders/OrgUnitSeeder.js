@@ -8,7 +8,7 @@ const DEFAULT_DEPARTMENTS = [
   'Engineering',
   'PPIC & Warehouse',
   'HRD & GA',
-  'IT & Digitalisasi'
+  'IT & Digitalisasi',
 ];
 
 const DEFAULT_POSITIONS = [
@@ -28,7 +28,7 @@ const DEFAULT_POSITIONS = [
   [null, 'Staff'],
   [null, 'Supervisor'],
   [null, 'Manager'],
-  [null, 'Administrator']
+  [null, 'Administrator'],
 ];
 
 const DEFAULT_PLANTS = ['Bekasi', 'Fajar', 'Sunter'];
@@ -45,11 +45,7 @@ async function seedOrgUnits(transaction, sql) {
 
   for (const [deptName, posName] of DEFAULT_POSITIONS) {
     const deptId = deptName ? (deptMap.get(deptName) ?? null) : null;
-    await transaction
-      .request()
-      .input('deptId', sql.Int, deptId)
-      .input('name', sql.NVarChar(120), posName)
-      .query(`
+    await transaction.request().input('deptId', sql.Int, deptId).input('name', sql.NVarChar(120), posName).query(`
         IF NOT EXISTS (SELECT 1 FROM dbo.positions WHERE ISNULL(department_id, 0)=ISNULL(@deptId, 0) AND name=@name)
           INSERT INTO dbo.positions (department_id, name, is_active) VALUES (@deptId, @name, 1);
       `);
@@ -65,4 +61,3 @@ async function seedOrgUnits(transaction, sql) {
 }
 
 module.exports = { seedOrgUnits, DEFAULT_DEPARTMENTS, DEFAULT_POSITIONS, DEFAULT_PLANTS };
-

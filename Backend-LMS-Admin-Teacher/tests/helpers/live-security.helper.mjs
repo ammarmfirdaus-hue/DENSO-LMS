@@ -16,13 +16,13 @@ export const ACCOUNTS = {
   admin: { npk: '100001', password: '1988-04-12', role: 'admin' },
   reviewer: { npk: '200001', password: '1991-08-23', role: 'reviewer' },
   teacher: { npk: '300001', password: '1989-11-05', role: 'teacher' },
-  student: { npk: '400001', password: '1995-03-14', role: 'student' }
+  student: { npk: '400001', password: '1995-03-14', role: 'student' },
 };
 
 // Trusted origins accepted by Backend CSRF/Origin checks.
 export const ORIGINS = {
   staff: FRONTEND,
-  student: PORTAL
+  student: PORTAL,
 };
 
 /**
@@ -39,7 +39,9 @@ export async function loadJwtSecret() {
     const env = readFileSync(envPath, 'utf8');
     const match = /^JWT_SECRET=(.+)$/m.exec(env);
     if (match) return match[1].trim().replace(/^["']|["']$/g, '');
-  } catch { /* fall through */ }
+  } catch {
+    /* fall through */
+  }
   return process.env.JWT_SECRET || 'test-secret-for-local-security-tests-only-0123456789';
 }
 
@@ -55,7 +57,7 @@ export async function login(npk, password, portal = 'staff') {
   const res = await fetch(`${API}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: ORIGINS.staff },
-    body: JSON.stringify({ npk, password, portal })
+    body: JSON.stringify({ npk, password, portal }),
   });
   const body = await res.json().catch(() => ({}));
   if (res.status !== 200 || !body.token) {
@@ -78,9 +80,9 @@ export async function api(path, { method = 'GET', token, body, origin = ORIGINS.
       'Content-Type': 'application/json',
       Origin: origin,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers
+      ...headers,
     },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = await res.json().catch(() => null);
   return { status: res.status, json, headers: res.headers };
@@ -107,20 +109,20 @@ export function createReport(name) {
       console.log(`  [INFO] ${label}${suffix}`);
     },
     get passed() {
-      return results.filter(r => r.pass).length;
+      return results.filter((r) => r.pass).length;
     },
     get failed() {
-      return results.filter(r => !r.pass).length;
+      return results.filter((r) => !r.pass).length;
     },
     finish() {
       const summary = {
         script: name,
         durationMs: Date.now() - started,
         passed: this.passed,
-        failed: this.failed
+        failed: this.failed,
       };
       console.log(`  => ${name}: ${summary.passed} pass / ${summary.failed} fail (${summary.durationMs}ms)`);
       return summary;
-    }
+    },
   };
 }

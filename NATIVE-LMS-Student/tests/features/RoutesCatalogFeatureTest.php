@@ -46,7 +46,7 @@ final class RoutesCatalogFeatureTest extends TestCase
     {
 
         $component = file_get_contents(APP_ROOT . '/includes/components/DX_LMS_M_Student_Bottom_Nav.php');
-        $navScript = file_get_contents(APP_ROOT . '/public/assets/js/DX_LMS_M_Student_Nav.js');
+        $navScript = file_get_contents(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Student_Nav.js');
         $this->assertTrue(is_string($component) && is_string($navScript), 'shared student navigation component and script can be read');
         $navBundle = $component . "\n" . $navScript;
         $this->assertSame(

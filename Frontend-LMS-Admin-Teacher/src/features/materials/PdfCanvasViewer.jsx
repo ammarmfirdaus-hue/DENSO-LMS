@@ -2,15 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import {
-  AlertCircle,
-  Download,
-  ExternalLink,
-  FileBadge,
-  Loader2,
-  ZoomIn,
-  ZoomOut
-} from 'lucide-react';
+import { AlertCircle, Download, ExternalLink, FileBadge, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -69,9 +61,7 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale }) {
         )}
         <canvas ref={canvasRef} className="block max-w-full" />
       </div>
-      <span className="mt-1.5 text-[11px] font-medium text-muted">
-        Halaman {pageNumber}
-      </span>
+      <span className="mt-1.5 text-[11px] font-medium text-muted">Halaman {pageNumber}</span>
     </div>
   );
 }
@@ -138,9 +128,7 @@ export default function PdfCanvasViewer({ fileUrl, fileName }) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline/40 bg-surface-low/90 px-4 py-2.5 text-xs dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
         <div className="flex min-w-0 items-center gap-2">
           <FileBadge className="size-4 shrink-0 text-primary" />
-          <span className="truncate font-semibold text-on-surface">
-            {fileName || 'Dokumen.pdf'}
-          </span>
+          <span className="truncate font-semibold text-on-surface">{fileName || 'Dokumen.pdf'}</span>
           {numPages > 0 && (
             <span className="shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary dark:bg-red-950/50 dark:text-red-300">
               {numPages} Halaman
@@ -236,4 +224,3 @@ PdfCanvasViewer.propTypes = {
   fileUrl: PropTypes.string.isRequired,
   fileName: PropTypes.string,
 };
-

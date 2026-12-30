@@ -1,15 +1,5 @@
 import PropTypes from 'prop-types';
-import {
-  File,
-  FileBadge,
-  FileText,
-  Headphones,
-  Image,
-  Link2,
-  Lock,
-  PlayCircle,
-  Trash2
-} from 'lucide-react';
+import { File, FileBadge, FileText, Headphones, Image, Link2, Lock, PlayCircle, Trash2 } from 'lucide-react';
 import Button from '../../components/Button';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
@@ -22,7 +12,7 @@ const TYPE_CONFIG = {
   image: { label: 'Gambar / Infografis', Icon: Image },
   document: { label: 'Dokumen Office / ODF', Icon: File },
   audio: { label: 'Audio', Icon: Headphones },
-  link: { label: 'Tautan HTTPS', Icon: Link2 }
+  link: { label: 'Tautan HTTPS', Icon: Link2 },
 };
 
 // Read-only modal for inspecting published (final) course materials, with optional delete action.
@@ -31,7 +21,7 @@ export default function FinalMaterialDetailModal({ material, onClose, onDelete, 
 
   const typeMeta = TYPE_CONFIG[material.material_type] || {
     label: material.material_type,
-    Icon: FileText
+    Icon: FileText,
   };
   const TypeIcon = typeMeta.Icon;
 
@@ -45,7 +35,7 @@ export default function FinalMaterialDetailModal({ material, onClose, onDelete, 
       subtitle="Pratinjau konten pembelajaran final yang telah terbit ke portal Student."
       maxWidth="3xl"
       bodyClassName="space-y-5"
-      footer={(
+      footer={
         <div className="flex w-full items-center justify-between gap-3">
           <div>
             {canDelete && onDelete && (
@@ -64,7 +54,7 @@ export default function FinalMaterialDetailModal({ material, onClose, onDelete, 
             Tutup
           </Button>
         </div>
-      )}
+      }
     >
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status="published" label="Konten Course" />
@@ -72,31 +62,31 @@ export default function FinalMaterialDetailModal({ material, onClose, onDelete, 
 
       {/* Metadata Info Strip */}
       <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#EBECEF] bg-[#FAFBFD] px-4 py-3 text-xs sm:grid-cols-4 dark:border-[#2e2e2e] dark:bg-[#141414]">
-          <div>
-            <p className="text-muted">Course</p>
-            <p className="truncate font-semibold text-on-surface">
-              {material.course_title || material.course_code || '-'}
-            </p>
-          </div>
-          <div>
-            <p className="text-muted">Sesi</p>
-            <p className="truncate font-semibold text-on-surface">{material.session_title || '-'}</p>
-          </div>
-          <div>
-            <p className="text-muted">Pengajar / Pembuat</p>
-            <p className="truncate font-semibold text-on-surface">
-              {material.submitter_name || material.submitted_by || 'Trainer LMS'}
-            </p>
-          </div>
-          <div>
-            <p className="text-muted">Tanggal Rilis</p>
-            <p className="font-semibold text-on-surface">
-              {material.created_at
-                ? new Date(material.created_at).toLocaleDateString('id-ID', { dateStyle: 'medium' })
-                : '-'}
-            </p>
-          </div>
+        <div>
+          <p className="text-muted">Course</p>
+          <p className="truncate font-semibold text-on-surface">
+            {material.course_title || material.course_code || '-'}
+          </p>
         </div>
+        <div>
+          <p className="text-muted">Sesi</p>
+          <p className="truncate font-semibold text-on-surface">{material.session_title || '-'}</p>
+        </div>
+        <div>
+          <p className="text-muted">Pengajar / Pembuat</p>
+          <p className="truncate font-semibold text-on-surface">
+            {material.submitter_name || material.submitted_by || 'Trainer LMS'}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted">Tanggal Rilis</p>
+          <p className="font-semibold text-on-surface">
+            {material.created_at
+              ? new Date(material.created_at).toLocaleDateString('id-ID', { dateStyle: 'medium' })
+              : '-'}
+          </p>
+        </div>
+      </div>
 
       {/* Read-only content body */}
       <div>

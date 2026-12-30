@@ -22,46 +22,76 @@ const mock_apiMock = jest.fn(async (url) => {
         avgScore: 86,
         completedEnrollments: 12,
         totalEnrollments: 20,
-        pendingEnrollmentRequests: 2
+        pendingEnrollmentRequests: 2,
       },
       sparklines: {
         labels: ['H-2', 'H-1', 'Hari ini'],
         activeCourses: [4, 5, 6],
         activeUsers: [20, 22, 25],
         activeSessions: [18, 18, 18],
-        dailyActivities: [5, 7, 10]
+        dailyActivities: [5, 7, 10],
       },
       materialPipeline: { draft: 2, pending_review: 3, approved: 1, published: 6 },
       trends: [{ date: '2026-12-22', label: '22 Des', activities: 6, studentUpdates: 4 }],
       courseBreakdown: [{ course_code: 'DX-K3-001', title: 'Safety LOTO', enrolled: 10, completed: 7, materials: 5 }],
       progressDistribution: {
         status: { active: 8, completed: 12 },
-        buckets: [{ label: '0-25%', count: 2 }, { label: '76-100%', count: 12 }]
+        buckets: [
+          { label: '0-25%', count: 2 },
+          { label: '76-100%', count: 12 },
+        ],
       },
-      materialTypes: [{ type: 'pdf', label: 'PDF', count: 12 }, { type: 'video', label: 'Video', count: 6 }]
+      materialTypes: [
+        { type: 'pdf', label: 'PDF', count: 12 },
+        { type: 'video', label: 'Video', count: 6 },
+      ],
     };
   }
   if (url.startsWith('/dashboard/summary')) {
     return { summary: { active_courses: 6, active_employees: 5, active_sessions: 18 } };
   }
   if (url.startsWith('/dashboard/courses')) {
-    return { courses: [{ id: 10, public_id: 'c10', course_code: 'DX-K3-001', title: 'Safety LOTO', category: 'Wajib', session_count: 3, material_count: 8, review_status: 'published' }] };
+    return {
+      courses: [
+        {
+          id: 10,
+          public_id: 'c10',
+          course_code: 'DX-K3-001',
+          title: 'Safety LOTO',
+          category: 'Wajib',
+          session_count: 3,
+          material_count: 8,
+          review_status: 'published',
+        },
+      ],
+    };
   }
   if (url.startsWith('/dashboard/activity')) {
-    return { activities: [{ id: 1, actor_name: 'Hendra', action: 'Mempublikasikan course Safety LOTO', created_at: '2026-12-22T10:00:00Z' }] };
+    return {
+      activities: [
+        {
+          id: 1,
+          actor_name: 'Hendra',
+          action: 'Mempublikasikan course Safety LOTO',
+          created_at: '2026-12-22T10:00:00Z',
+        },
+      ],
+    };
   }
   return {};
 });
 
 jest.mock('../../src/api/client', () => ({
   api: (...args) => mock_apiMock(...args),
-  getAssetUrl: (p) => p || ''
+  getAssetUrl: (p) => p || '',
 }));
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: { error: jest.fn(), success: jest.fn(), confirm: jest.fn(), warning: jest.fn() }
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: { error: jest.fn(), success: jest.fn(), confirm: jest.fn(), warning: jest.fn() },
 }));
 jest.mock('../../src/components/DeferredViewport', () => ({
   __esModule: true,
-  default: ({ children }) => children
+  default: ({ children }) => children,
 }));
 jest.mock('../../src/components/charts/DashboardCharts', () => ({
   ActivityTrendChart: () => <div data-testid="trend-chart" />,
@@ -69,7 +99,7 @@ jest.mock('../../src/components/charts/DashboardCharts', () => ({
   MaterialPipelineChart: () => <div data-testid="pipe-chart" />,
   ProgressBucketChart: () => <div data-testid="bucket-chart" />,
   MaterialTypeChart: () => <div data-testid="type-chart" />,
-  KpiSparklineChart: () => <div data-testid="spark-chart" />
+  KpiSparklineChart: () => <div data-testid="spark-chart" />,
 }));
 
 const DashboardPage = require('../../src/features/dashboard/DX_LMS_T_Dashboard').default;
@@ -77,7 +107,14 @@ const DashboardPage = require('../../src/features/dashboard/DX_LMS_T_Dashboard')
 const adminUser = {
   npk: '100001',
   role: 'admin',
-  permissions: ['materials.review', 'courses.create', 'enrollments.view', 'users.manage', 'quizzes.view', 'grades.view']
+  permissions: [
+    'materials.review',
+    'courses.create',
+    'enrollments.view',
+    'users.manage',
+    'quizzes.view',
+    'grades.view',
+  ],
 };
 
 describe('DashboardPage analytics, window switching, and edge cases', () => {

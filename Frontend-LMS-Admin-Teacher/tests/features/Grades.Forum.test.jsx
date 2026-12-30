@@ -8,7 +8,7 @@ jest.mock('../../src/api/client', () => ({
   fetchApi: jest.fn(),
   resolveCourseThumbnailUrl: jest.fn((p) => p || null),
   API_BASE: 'http://127.0.0.1:3001/api/v1',
-  authToken: { get: jest.fn(() => 'tok'), set: jest.fn(), clear: jest.fn() }
+  authToken: { get: jest.fn(() => 'tok'), set: jest.fn(), clear: jest.fn() },
 }));
 
 jest.mock('../../src/utils/alert', () => ({
@@ -17,8 +17,8 @@ jest.mock('../../src/utils/alert', () => ({
     warning: jest.fn(async () => ({})),
     error: jest.fn(async () => ({})),
     success: jest.fn(async () => ({})),
-    confirm: jest.fn(async () => true)
-  }
+    confirm: jest.fn(async () => true),
+  },
 }));
 
 const { api } = require('../../src/api/client');
@@ -32,7 +32,7 @@ beforeEach(() => {
   globalThis.EventSource = jest.fn(() => ({
     addEventListener: jest.fn(),
     close: jest.fn(),
-    onerror: null
+    onerror: null,
   }));
 });
 
@@ -46,15 +46,34 @@ test('JobsCenter displays active and completed jobs and edge cases', async () =>
     if (url === '/jobs') {
       return {
         jobs: [
-          { job_id: 1, job_type: 'users', status: 'running', total_items: 5, processed_items: 2, success_count: 1, failure_count: 1, current_item: '200001 - Budi', created_at: new Date().toISOString() },
-          { job_id: 2, job_type: 'enrollments', status: 'completed', total_items: 2, processed_items: 2, success_count: 2, failure_count: 0, created_at: new Date().toISOString() }
-        ]
+          {
+            job_id: 1,
+            job_type: 'users',
+            status: 'running',
+            total_items: 5,
+            processed_items: 2,
+            success_count: 1,
+            failure_count: 1,
+            current_item: '200001 - Budi',
+            created_at: new Date().toISOString(),
+          },
+          {
+            job_id: 2,
+            job_type: 'enrollments',
+            status: 'completed',
+            total_items: 2,
+            processed_items: 2,
+            success_count: 2,
+            failure_count: 0,
+            created_at: new Date().toISOString(),
+          },
+        ],
       };
     }
     if (String(url).includes('/events')) {
       return {
         job: { job_id: 1, status: 'running', processed_items: 3, total_items: 5 },
-        events: [{ event_id: 10, item_key: '200001', item_status: 'failed', message: 'Timeout' }]
+        events: [{ event_id: 10, item_key: '200001', item_status: 'failed', message: 'Timeout' }],
       };
     }
     return { ok: true };
@@ -79,21 +98,68 @@ test('GradesPage renders summary, filters KPI cards, and edge cases', async () =
     if (url === '/grades/courses') {
       return {
         courses: [{ course_id: 1, course_code: 'DX-01', title: 'Safety LOTO', total_students: 2, avg_score: 85 }],
-        grades: [{ student_npk: '400001', fullname: 'Dina', course_code: 'DX-01', course_title: 'Safety LOTO', progress: 100, quiz_score: 90, passing_score: 75, score_released: true }]
+        grades: [
+          {
+            student_npk: '400001',
+            fullname: 'Dina',
+            course_code: 'DX-01',
+            course_title: 'Safety LOTO',
+            progress: 100,
+            quiz_score: 90,
+            passing_score: 75,
+            score_released: true,
+          },
+        ],
       };
     }
     if (url === '/grades/quiz-answers?courseCode=DX-01') {
-      return { attempts: [{ attempt_id: 9, student_npk: '400001', fullname: 'Dina', score: 90, score_released: 1, has_manual_questions: 1 }] };
+      return {
+        attempts: [
+          {
+            attempt_id: 9,
+            student_npk: '400001',
+            fullname: 'Dina',
+            score: 90,
+            score_released: 1,
+            has_manual_questions: 1,
+          },
+        ],
+      };
     }
     if (String(url).startsWith('/forum/management/courses')) {
       return {
         sessions: [
-          { course_code: 'DX-01', course_title: 'Safety LOTO', category: 'Wajib', session_code: '10', session_title: 'Modul 1', is_open: true, threads_count: 1, unanswered_count: 1, locked_count: 0 }
-        ]
+          {
+            course_code: 'DX-01',
+            course_title: 'Safety LOTO',
+            category: 'Wajib',
+            session_code: '10',
+            session_title: 'Modul 1',
+            is_open: true,
+            threads_count: 1,
+            unanswered_count: 1,
+            locked_count: 0,
+          },
+        ],
       };
     }
     if (String(url).startsWith('/forum/management/threads')) {
-      return { threads: [{ thread_id: 5, course_code: 'DX-01', session_code: '10', title: 'Tanya LOTO', body: 'Detail?', author_name: 'Dina', status: 'visible', replies_count: 0, likes_count: 0, created_at: new Date().toISOString() }] };
+      return {
+        threads: [
+          {
+            thread_id: 5,
+            course_code: 'DX-01',
+            session_code: '10',
+            title: 'Tanya LOTO',
+            body: 'Detail?',
+            author_name: 'Dina',
+            status: 'visible',
+            replies_count: 0,
+            likes_count: 0,
+            created_at: new Date().toISOString(),
+          },
+        ],
+      };
     }
     return { ok: true };
   });
@@ -114,4 +180,3 @@ test('GradesPage renders summary, filters KPI cards, and edge cases', async () =
   await screen.findByText('Safety LOTO');
   expect(api).toHaveBeenCalledWith(expect.stringContaining('/forum/management/courses'));
 });
-

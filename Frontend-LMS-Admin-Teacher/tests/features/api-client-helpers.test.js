@@ -8,7 +8,7 @@ import {
   initializeApiBase,
   resolveCourseThumbnailUrl,
   resolveNotificationImageUrl,
-  storeApiBaseUrl
+  storeApiBaseUrl,
 } from '../../src/api/client.js';
 
 // Verifies resolveCourseThumbnailUrl strips trailing slashes and preserves.
@@ -60,7 +60,7 @@ test('initializeApiBase deduplicates concurrent calls and handles', async () => 
     calls += 1;
     return new Response(JSON.stringify({ apiBaseUrl: getApiBase() }), {
       status: 200,
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json' },
     });
   };
   try {
@@ -76,19 +76,27 @@ test('initializeApiBase deduplicates concurrent calls and handles', async () => 
 test('api parses JSON, handles 204, and edge cases', async () => {
   const originalFetch = globalThis.fetch;
   try {
-    globalThis.fetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     assert.deepEqual(await api('/ok'), { ok: true });
 
     globalThis.fetch = async () => new Response(null, { status: 204 });
     assert.deepEqual(await api('/empty', { method: 'DELETE' }), {});
 
-    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: 'Ditolak' } }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ error: { message: 'Ditolak' } }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
     await assert.rejects(api('/forbidden'), /Ditolak/);
 
-    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: 'Sesi habis' } }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ error: { message: 'Sesi habis' } }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
     await assert.rejects(api('/courses'), /Sesi habis/);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
-

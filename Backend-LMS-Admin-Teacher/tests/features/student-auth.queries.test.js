@@ -91,20 +91,40 @@ describe('services/student-auth recipients, promotion, and shadow accounts', () 
     expect((await studentAuth.getStudentAccountForPromotion('STU05')).student_id).toBe(5);
 
     mockConnExecute.mockResolvedValueOnce([[{ student_id: 5, account_type: 'teacher_shadow' }]]);
-    expect(await studentAuth.promoteStudentAccountToTeacherShadow('STU05', { fullname: 'A', email: 'a@t.test', passwordHash: 'h', status: 'active' })).toBe(false);
+    expect(
+      await studentAuth.promoteStudentAccountToTeacherShadow('STU05', {
+        fullname: 'A',
+        email: 'a@t.test',
+        passwordHash: 'h',
+        status: 'active',
+      })
+    ).toBe(false);
 
-    mockConnExecute
-      .mockResolvedValueOnce([[{ student_id: 5, account_type: 'student' }]])
-      .mockResolvedValueOnce([{}]);
-    expect(await studentAuth.promoteStudentAccountToTeacherShadow('STU05', { fullname: 'A', email: 'a@t.test', passwordHash: 'h', status: 'active' })).toBe(true);
+    mockConnExecute.mockResolvedValueOnce([[{ student_id: 5, account_type: 'student' }]]).mockResolvedValueOnce([{}]);
+    expect(
+      await studentAuth.promoteStudentAccountToTeacherShadow('STU05', {
+        fullname: 'A',
+        email: 'a@t.test',
+        passwordHash: 'h',
+        status: 'active',
+      })
+    ).toBe(true);
 
     mockConnExecute.mockResolvedValueOnce([[{ student_id: 6, account_type: 'student', status: 'active' }]]);
-    await expect(studentAuth.ensureTeacherShadowAccount({ npk: 'STU06', fullname: 'B' })).rejects.toMatchObject({ status: 409, code: 'STUDENT_PROMOTION_REQUIRED' });
+    await expect(studentAuth.ensureTeacherShadowAccount({ npk: 'STU06', fullname: 'B' })).rejects.toMatchObject({
+      status: 409,
+      code: 'STUDENT_PROMOTION_REQUIRED',
+    });
 
     mockConnExecute.mockResolvedValueOnce([[{ student_id: 7, account_type: 'teacher_shadow', status: 'inactive' }]]);
-    await expect(studentAuth.ensureTeacherShadowAccount({ npk: 'T07', fullname: 'C' })).rejects.toMatchObject({ status: 403, code: 'TEACHER_SHADOW_INACTIVE' });
+    await expect(studentAuth.ensureTeacherShadowAccount({ npk: 'T07', fullname: 'C' })).rejects.toMatchObject({
+      status: 403,
+      code: 'TEACHER_SHADOW_INACTIVE',
+    });
 
-    mockConnExecute.mockResolvedValueOnce([[{ student_id: 8, account_type: 'teacher_shadow', status: 'active' }]]).mockResolvedValueOnce([{}]);
+    mockConnExecute
+      .mockResolvedValueOnce([[{ student_id: 8, account_type: 'teacher_shadow', status: 'active' }]])
+      .mockResolvedValueOnce([{}]);
     expect(await studentAuth.ensureTeacherShadowAccount({ npk: 'T08', fullname: 'D' })).toBe(8);
 
     mockConnExecute.mockResolvedValueOnce([[]]).mockResolvedValueOnce([{ insertId: 91 }]);

@@ -10,7 +10,7 @@ import { useOrgUnits } from '../utils/org-units';
 import { getInitialTheme, toggleTheme } from '../utils/theme';
 import ProfileIdentityTab from './profile-modal/ProfileIdentityTab';
 import { ProfileDisplayTab, ProfileSecurityTab, ProfileWorkTab } from './profile-modal/ProfileWorkSecurityDisplayTabs';
-import { TABS, composePhoneNumber, parsePhoneNumber, splitFullname } from './profile-modal/utils';
+import { TABS, composePhoneNumber, parsePhoneNumber, splitFullname } from './profile-modal/utils/profileModalUtils';
 
 // Tabbed profile modal (Profile, Work, Security, Display) with avatar WebP upload and required onboarding mode.
 export default function ProfileModal({ user, requiredMode = false, onClose, onUserUpdated }) {
@@ -66,9 +66,14 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
   });
 
   useLayoutEffect(() => {
-    const layer = registerModalLayer(modalId, () => {
-      if (!requiredMode) onCloseRef.current?.();
-    }, 50, backdropRef.current);
+    const layer = registerModalLayer(
+      modalId,
+      () => {
+        if (!requiredMode) onCloseRef.current?.();
+      },
+      50,
+      backdropRef.current
+    );
     setZIndex(layer.zIndex);
     layer.setContainer(backdropRef.current);
     return () => layer.cleanup();
@@ -106,7 +111,9 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
       void showAlert.success('Foto Profil Diperbarui', 'Foto profil berhasil diunggah.');
     } catch (err) {
       void showAlert.error('Gagal Mengunggah Foto', err.message || 'Pastikan format JPG, PNG, atau WebP.');
-    } finally { setUploadingAvatar(false); }
+    } finally {
+      setUploadingAvatar(false);
+    }
   }
 
   async function handleRemoveAvatar() {
@@ -117,14 +124,19 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
       onUserUpdated?.({ ...user, avatar_path: null });
     } catch (err) {
       void showAlert.error('Gagal Menghapus Foto', err.message);
-    } finally { setUploadingAvatar(false); }
+    } finally {
+      setUploadingAvatar(false);
+    }
   }
 
   function validatePasswordFields() {
     if (!newPassword && !confirmPassword && !currentPassword) return true;
     if (!newPassword) {
       setActiveTab('security');
-      void showAlert.warning('Kata Sandi Baru Kosong', 'Masukkan kata sandi baru atau kosongkan seluruh kolom kata sandi.');
+      void showAlert.warning(
+        'Kata Sandi Baru Kosong',
+        'Masukkan kata sandi baru atau kosongkan seluruh kolom kata sandi.'
+      );
       return false;
     }
     if (newPassword.length < 8) {
@@ -139,7 +151,10 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
     }
     if (!currentPassword) {
       setActiveTab('security');
-      void showAlert.warning('Kata Sandi Saat Ini Diperlukan', 'Masukkan kata sandi saat ini untuk memverifikasi penggantian kata sandi.');
+      void showAlert.warning(
+        'Kata Sandi Saat Ini Diperlukan',
+        'Masukkan kata sandi saat ini untuk memverifikasi penggantian kata sandi.'
+      );
       return false;
     }
     return true;
@@ -165,15 +180,29 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
 
     setBusy(true);
     try {
-      const payload = { fullname, email: email.trim(), department: department.trim(), position: position.trim(), phoneNumber: composedPhone };
-      if (newPassword) { payload.currentPassword = currentPassword; payload.newPassword = newPassword; }
+      const payload = {
+        fullname,
+        email: email.trim(),
+        department: department.trim(),
+        position: position.trim(),
+        phoneNumber: composedPhone,
+      };
+      if (newPassword) {
+        payload.currentPassword = currentPassword;
+        payload.newPassword = newPassword;
+      }
       const res = await api('/auth/profile', { method: 'PUT', body: JSON.stringify(payload) });
-      void showAlert.success('Profil Berhasil Disimpan', res.message || 'Perubahan informasi profil Anda telah disimpan.');
+      void showAlert.success(
+        'Profil Berhasil Disimpan',
+        res.message || 'Perubahan informasi profil Anda telah disimpan.'
+      );
       onUserUpdated?.(res.user);
       if (!requiredMode || res.user?.profileComplete) onClose?.();
     } catch (err) {
       void showAlert.error('Gagal Memperbarui Profil', err.message);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   const isStepForwardInRequired = requiredMode && activeTab === 'profile' && !profileTabIncomplete && workTabIncomplete;
@@ -215,11 +244,16 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
         >
           <span className="h-1 w-10 rounded-full bg-slate-300/90 dark:bg-white/25" />
         </div>
-        <div data-sheet-header="true" className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-5 dark:border-white/[0.08] sm:px-6">
+        <div
+          data-sheet-header="true"
+          className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-5 dark:border-white/[0.08] sm:px-6"
+        >
           <div className="flex items-center gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6">
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id;
-              const hasWarning = requiredMode && ((tab.id === 'profile' && profileTabIncomplete) || (tab.id === 'work' && workTabIncomplete));
+              const hasWarning =
+                requiredMode &&
+                ((tab.id === 'profile' && profileTabIncomplete) || (tab.id === 'work' && workTabIncomplete));
               return (
                 <button
                   key={tab.id}
@@ -239,13 +273,22 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
             })}
           </div>
           {!requiredMode && (
-            <button type="button" data-dls-action-ignore="true" onClick={onClose} aria-label="Tutup modal" className="-mr-1.5 inline-flex size-10 sm:size-7 shrink-0 cursor-pointer items-center justify-center rounded-xl sm:rounded-md text-[#6B7280] transition hover:bg-slate-100 hover:text-[#111827] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white">
+            <button
+              type="button"
+              data-dls-action-ignore="true"
+              onClick={onClose}
+              aria-label="Tutup modal"
+              className="-mr-1.5 inline-flex size-10 sm:size-7 shrink-0 cursor-pointer items-center justify-center rounded-xl sm:rounded-md text-[#6B7280] transition hover:bg-slate-100 hover:text-[#111827] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white"
+            >
               <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <form onSubmit={handleSave} className="dls-modal-body flex flex-1 flex-col overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pb-7 sm:pt-5">
+        <form
+          onSubmit={handleSave}
+          className="dls-modal-body flex flex-1 flex-col overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pb-7 sm:pt-5"
+        >
           {requiredMode && (
             <div className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-[12px] font-medium text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -305,24 +348,48 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
           )}
 
           {activeTab === 'display' && (
-            <ProfileDisplayTab isDark={isDark} onToggleTheme={handleToggleTheme} fullname={fullname} email={email} department={department} position={position} />
+            <ProfileDisplayTab
+              isDark={isDark}
+              onToggleTheme={handleToggleTheme}
+              fullname={fullname}
+              email={email}
+              department={department}
+              position={position}
+            />
           )}
 
           <div className="mt-6 flex items-center justify-between gap-3">
             <div>
               {activeTabIndex > 0 && (
-                <button type="button" data-dls-action-ignore="true" onClick={() => setActiveTab(TABS[activeTabIndex - 1].id)} className="cursor-pointer text-[13px] font-medium text-[#8C939F] transition hover:text-[#22262A] dark:text-[#8f8f8f] dark:hover:text-white">
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  onClick={() => setActiveTab(TABS[activeTabIndex - 1].id)}
+                  className="cursor-pointer text-[13px] font-medium text-[#8C939F] transition hover:text-[#22262A] dark:text-[#8f8f8f] dark:hover:text-white"
+                >
                   Kembali
                 </button>
               )}
             </div>
             <div className="flex items-center gap-2.5">
               {!requiredMode && activeTabIndex === 0 && (
-                <button type="button" data-dls-action-ignore="true" onClick={onClose} className="h-[40px] cursor-pointer rounded-[6px] px-3.5 text-[13px] font-medium text-[#6B7280] transition hover:bg-slate-100 hover:text-[#22262A] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white">
+                <button
+                  type="button"
+                  data-dls-action-ignore="true"
+                  onClick={onClose}
+                  className="h-[40px] cursor-pointer rounded-[6px] px-3.5 text-[13px] font-medium text-[#6B7280] transition hover:bg-slate-100 hover:text-[#22262A] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white"
+                >
                   Batal
                 </button>
               )}
-              <button type="submit" data-dls-action-ignore="true" data-dls-spin-managed="true" disabled={busy || uploadingAvatar} aria-busy={busy || undefined} className="relative inline-flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-primary px-5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(215,25,32,0.22)] transition hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-55">
+              <button
+                type="submit"
+                data-dls-action-ignore="true"
+                data-dls-spin-managed="true"
+                disabled={busy || uploadingAvatar}
+                aria-busy={busy || undefined}
+                className="relative inline-flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-primary px-5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(215,25,32,0.22)] transition hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-55"
+              >
                 <span className={busy ? 'opacity-0 invisible' : ''}>{submitLabel}</span>
                 {busy && (
                   <span className="dls-btn-spinner-wrap" aria-hidden="true">

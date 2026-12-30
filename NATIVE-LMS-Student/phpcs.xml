@@ -40,4 +40,9 @@
     <rule ref="Squiz.Classes.ValidClassName.NotCamelCaps">
         <severity>0</severity>
     </rule>
+    <!-- Mixed PHP/HTML templates use alternative syntax where PHP-CS-Fixer and PHPCS disagree on indentation. -->
+    <rule ref="Generic.WhiteSpace.ScopeIndent">
+        <exclude-pattern>*/Views/*</exclude-pattern>
+        <exclude-pattern>*/includes/components/*</exclude-pattern>
+    </rule>
 </ruleset>

@@ -79,11 +79,11 @@ test('SupportChatHelpers, NotificationsBadge SSE/Toast, and edge cases', async (
   globalThis.EventSource = win.EventSource;
 
   try {
-    require('../../public/assets/js/DX_LMS_M_Support_Chat_Helpers.js');
-    require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
+    require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Helpers.js');
+    require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
     require('../../public/assets/js/forum/DX_LMS_M_Forum_Utils.js');
     require('../../public/assets/js/forum/DX_LMS_M_Forum_Thread_View.js');
-    require('../../public/assets/js/DX_LMS_M_Forum_Client.js');
+    require('../../public/assets/js/forum/DX_LMS_M_Forum_Client.js');
 
     await new Promise((r) => origTimeout(r, 40));
 

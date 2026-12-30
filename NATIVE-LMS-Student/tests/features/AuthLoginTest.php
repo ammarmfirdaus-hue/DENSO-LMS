@@ -44,8 +44,8 @@ final class AuthLoginTest extends TestCase
     // Verifies logged-out view, cookie auto-hydration, empty/rate-limited login redirects, and GET/POST logout.
     public function testAuthLoginGuardsProcessLoginErrorsAndLogoutBranches(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
 
         $auth = new DxLmsMAuth();
@@ -130,10 +130,10 @@ final class AuthLoginTest extends TestCase
     // Verifies certificate 404/303 guards, email OTP verification, Lang safe redirects, and DevLogger notice capture.
     public function testCertificateFileGuardsEmailOtpFlowDevLoggerAndLang(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
-        require_once APP_ROOT . '/includes/DevLogger.php';
-        require_once APP_ROOT . '/includes/Lang.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/utils/DevLogger.php';
+        require_once APP_ROOT . '/includes/utils/Lang.php';
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Certificate_File.php';
 
         $_COOKIE[studentSsoCookieName()] = signStudentCookieForTest();

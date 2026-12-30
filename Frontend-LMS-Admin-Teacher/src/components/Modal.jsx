@@ -51,7 +51,11 @@ export default function Modal({
     setZIndex(layer.zIndex);
     layer.setContainer(backdropRef.current);
     if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
-      try { dialogRef.current.focus({ preventScroll: true }); } catch { /* ignore */ }
+      try {
+        dialogRef.current.focus({ preventScroll: true });
+      } catch {
+        /* ignore */
+      }
     }
     return () => layer.cleanup();
   }, [isOpen, modalId]);
@@ -117,7 +121,10 @@ export default function Modal({
             )}
             <div className="flex items-center gap-2">
               {icon && (
-                <span className="inline-flex shrink-0 text-slate-500 dark:text-zinc-400 [&_svg]:size-[17px]" aria-hidden="true">
+                <span
+                  className="inline-flex shrink-0 text-slate-500 dark:text-zinc-400 [&_svg]:size-[17px]"
+                  aria-hidden="true"
+                >
                   {icon}
                 </span>
               )}
@@ -129,9 +136,7 @@ export default function Modal({
               </h2>
             </div>
             {subtitle && (
-              <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-zinc-400">
-                {subtitle}
-              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-zinc-400">{subtitle}</p>
             )}
           </div>
 
@@ -147,7 +152,9 @@ export default function Modal({
         </div>
 
         {/* Scrollable Content Body */}
-        <div className={`dls-modal-body min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-1 sm:px-6 sm:pb-6 sm:pt-1 ${bodyClassName}`}>
+        <div
+          className={`dls-modal-body min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-1 sm:px-6 sm:pb-6 sm:pt-1 ${bodyClassName}`}
+        >
           {children}
         </div>
 

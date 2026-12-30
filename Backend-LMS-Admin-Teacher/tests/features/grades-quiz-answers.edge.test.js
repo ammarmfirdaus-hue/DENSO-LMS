@@ -20,7 +20,7 @@ function makeToken(payload) {
     algorithm: 'HS256',
     expiresIn: '5m',
     issuer: env.JWT_ISSUER,
-    audience: env.JWT_AUDIENCE
+    audience: env.JWT_AUDIENCE,
   })}`;
 }
 
@@ -31,13 +31,15 @@ describe('grades/quiz-answers file proxy and question score guards', () => {
   });
 
   // Invalid filenames 404; missing student pool, unknown question course, and non-owner teachers return 403/404.
-test('enforces filename format, teacher ownership, and edge cases', async () => {
+  test('enforces filename format, teacher ownership, and edge cases', async () => {
     let teacherOwnsCourse = false;
     let questionCourseFound = true;
     let poolAvailable = true;
 
     jest.spyOn(db.pool, 'request').mockImplementation(() => ({
-      input() { return this; },
+      input() {
+        return this;
+      },
       async query(sqlText) {
         const q = String(sqlText);
         if (q.includes('session_version')) {
@@ -47,18 +49,18 @@ test('enforces filename format, teacher ownership, and edge cases', async () => 
           return { recordset: teacherOwnsCourse ? [{ ok: 1 }] : [] };
         }
         return { recordset: [] };
-      }
+      },
     }));
 
-    jest.spyOn(studentAuth, 'getStudentManagementPool').mockImplementation(() => (
+    jest.spyOn(studentAuth, 'getStudentManagementPool').mockImplementation(() =>
       poolAvailable
         ? {
             async execute() {
               return [questionCourseFound ? [{ course_code: 'DX-01' }] : []];
-            }
+            },
           }
         : null
-    ));
+    );
 
     const app = express();
     app.use('/api/v1/grades', gradesRouter);
@@ -72,7 +74,9 @@ test('enforces filename format, teacher ownership, and edge cases', async () => 
 
     try {
       // 1. Invalid filename -> 404
-      expect((await fetch(`${base}/answer-file/..%2Fetc%2Fpasswd`, { headers: { Authorization: auth } })).status).toBe(404);
+      expect((await fetch(`${base}/answer-file/..%2Fetc%2Fpasswd`, { headers: { Authorization: auth } })).status).toBe(
+        404
+      );
 
       const validName = 'qa_12_34_0123456789abcdef.pdf';
 

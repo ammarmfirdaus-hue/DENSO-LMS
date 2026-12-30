@@ -13,16 +13,38 @@ const mock_apiMock = jest.fn(async (url, opts) => {
     return {
       departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
       positions: [{ position_id: 1, department_id: 1, department_name: 'Produksi', name: 'Operator', is_active: true }],
-      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
+      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }],
     };
   }
   if (url.startsWith('/settings/api')) {
-    return { apiBaseUrl: 'http://127.0.0.1:3001/api/v1', studentSync: { enabled: true, lastRun: '2026-12-22T10:00:00Z' } };
+    return {
+      apiBaseUrl: 'http://127.0.0.1:3001/api/v1',
+      studentSync: { enabled: true, lastRun: '2026-12-22T10:00:00Z' },
+    };
   }
   if (url.startsWith('/jobs')) {
     return {
-      jobs: [{ job_id: 1, job_type: 'users', status: 'running', total_items: 5, completed_items: 2, created_at: '2026-12-22T10:00:00Z' }],
-      events: [{ event_id: 1, job_id: 1, item_no: 1, item_label: '400001', item_status: 'completed', message: 'OK', created_at: '2026-12-22T10:00:00Z' }]
+      jobs: [
+        {
+          job_id: 1,
+          job_type: 'users',
+          status: 'running',
+          total_items: 5,
+          completed_items: 2,
+          created_at: '2026-12-22T10:00:00Z',
+        },
+      ],
+      events: [
+        {
+          event_id: 1,
+          job_id: 1,
+          item_no: 1,
+          item_label: '400001',
+          item_status: 'completed',
+          message: 'OK',
+          created_at: '2026-12-22T10:00:00Z',
+        },
+      ],
     };
   }
   return { ok: true, message: 'Berhasil', apiBaseUrl: 'http://127.0.0.1:3001/api/v1' };
@@ -33,27 +55,31 @@ jest.mock('../../src/api/client', () => ({
   authToken: () => null,
   storeApiBaseUrl: jest.fn(),
   api: (...args) => mock_apiMock(...args),
-  fetchApi: jest.fn(async () => ({ ok: true, json: async () => ({ status: 'ok' }) }))
+  fetchApi: jest.fn(async () => ({ ok: true, json: async () => ({ status: 'ok' }) })),
 }));
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
-    confirm: jest.fn(async () => true)
-  }
+    confirm: jest.fn(async () => true),
+  },
 }));
 
-jest.mock('../../src/components/TinyEditor', () => ({ __esModule: true, default: ({ value, onChange }) => (
+jest.mock('../../src/components/TinyEditor', () => ({
+  __esModule: true,
+  default: ({ value, onChange }) => (
     <textarea aria-label="Editor" value={value || ''} onChange={(e) => onChange?.(e.target.value)} />
-  )
+  ),
 }));
 
-const OrgUnitsModal = require('../../src/features/users/OrgUnitsModal.jsx').default;
+const OrgUnitsModal = require('../../src/features/users/components/OrgUnitsModal.jsx').default;
 const SettingsApiPage = require('../../src/features/settings/DX_LMS_M_Settings_Api.jsx').default;
 const EditMaterialModal = require('../../src/features/materials/EditMaterialModal.jsx').default;
-const PostTestEditor = require('../../src/features/quizzes/PostTestEditor.jsx').default;
-const QuestionFormModal = require('../../src/features/quizzes/QuestionFormModal.jsx').default;
+const PostTestEditor = require('../../src/features/quizzes/components/PostTestEditor.jsx').default;
+const QuestionFormModal = require('../../src/features/quizzes/components/QuestionFormModal.jsx').default;
 const ProfileModal = require('../../src/components/ProfileModal.jsx').default;
 const JobsCenter = require('../../src/components/JobsCenter.jsx').default;
 
@@ -65,7 +91,7 @@ const adminUser = {
   department: 'Produksi',
   position: 'Manager',
   plant: 'Plant 1 Sunter',
-  phone_number: '08123456789'
+  phone_number: '08123456789',
 };
 
 describe('Interactive modals, settings, and edge cases', () => {
@@ -142,7 +168,13 @@ describe('Interactive modals, settings, and edge cases', () => {
     mock_apiMock.mockRejectedValueOnce(new Error('Simpan gagal'));
     render(
       <EditMaterialModal
-        submission={{ material_id: 2, directCourseMaterial: true, title: 'Video', material_type: 'video', content: 'https://youtu.be/abc' }}
+        submission={{
+          material_id: 2,
+          directCourseMaterial: true,
+          title: 'Video',
+          material_type: 'video',
+          content: 'https://youtu.be/abc',
+        }}
         onClose={jest.fn()}
         onSuccess={onSuccess}
       />
@@ -163,8 +195,8 @@ describe('Interactive modals, settings, and edge cases', () => {
           status: 'published',
           questions: [
             { questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 50 },
-            { questionType: 'pg', text: 'Q2', options: ['C', 'D'], correctOption: 1, points: 50 }
-          ]
+            { questionType: 'pg', text: 'Q2', options: ['C', 'D'], correctOption: 1, points: 50 },
+          ],
         }}
         onChange={onChange}
       />
@@ -178,7 +210,13 @@ describe('Interactive modals, settings, and edge cases', () => {
         isOpen
         onClose={jest.fn()}
         onSave={onSave}
-        initialQuestion={{ questionType: 'pg', text: 'Pertanyaan 1', options: ['Ya', 'Tidak'], correctOption: 0, points: 50 }}
+        initialQuestion={{
+          questionType: 'pg',
+          text: 'Pertanyaan 1',
+          options: ['Ya', 'Tidak'],
+          correctOption: 0,
+          points: 50,
+        }}
       />
     );
     const modalForm = document.querySelectorAll('form');

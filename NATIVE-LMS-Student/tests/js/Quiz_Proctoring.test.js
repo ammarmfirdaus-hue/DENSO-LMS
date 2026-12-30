@@ -51,7 +51,7 @@ test('DX_LMS_M_Notifications_Badge handles 99+ cap and edge cases', async () => 
   }));
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
+  require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
   await new Promise((r) => setTimeout(r, 40));
 
   assert.equal(win.document.querySelector('[data-notification-count]').textContent, '99+');

@@ -2,32 +2,60 @@ import React from 'react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 
-const { mock_apiMock } = ({
+const { mock_apiMock } = {
   mock_apiMock: jest.fn(async (url) => {
     if (url === '/jobs') {
-      return { jobs: [{ job_id: 42, job_type: 'user_import', status: 'running', total_items: 2, processed_items: 1, current_item: 'Dina' }] };
+      return {
+        jobs: [
+          {
+            job_id: 42,
+            job_type: 'user_import',
+            status: 'running',
+            total_items: 2,
+            processed_items: 1,
+            current_item: 'Dina',
+          },
+        ],
+      };
     }
     if (url.includes('/events')) {
-      return { job: { job_id: 42, status: 'completed', total_items: 2, processed_items: 2 }, events: [{ event_id: 1, item_label: 'Dina', item_status: 'completed' }] };
+      return {
+        job: { job_id: 42, status: 'completed', total_items: 2, processed_items: 2 },
+        events: [{ event_id: 1, item_label: 'Dina', item_status: 'completed' }],
+      };
     }
     return { ok: true };
-  })
-});
+  }),
+};
 
 jest.mock('../../src/api/client', () => ({
   api: mock_apiMock,
   API_BASE: 'http://127.0.0.1:3001/api/v1',
-  authToken: { get: () => 'tok-1' }
+  authToken: { get: () => 'tok-1' },
 }));
-jest.mock('../../src/components/TinyEditor', () => ({ __esModule: true, default: ({ value, onChange }) => <textarea aria-label="tiny-stub" value={value} onChange={(e) => onChange(e.target.value)} />
+jest.mock('../../src/components/TinyEditor', () => ({
+  __esModule: true,
+  default: ({ value, onChange }) => (
+    <textarea aria-label="tiny-stub" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
 }));
-jest.mock('../../src/features/materials/VideoPreviewBox', () => ({ __esModule: true, default: () => <div data-testid="video-box" /> }));
-jest.mock('../../src/features/quizzes/PostTestEditor', () => ({ __esModule: true, default: () => <div data-testid="post-test-ed" /> }));
+jest.mock('../../src/features/materials/VideoPreviewBox', () => ({
+  __esModule: true,
+  default: () => <div data-testid="video-box" />,
+}));
+jest.mock('../../src/features/quizzes/components/PostTestEditor', () => ({
+  __esModule: true,
+  default: () => <div data-testid="post-test-ed" />,
+}));
 
-const AttemptsReviewPanel = require('../../src/features/grades/overall-grading/AttemptsReviewPanel').default;
-const GradesReleaseModal = require('../../src/features/grades/grades-page/GradesReleaseModal').default;
-const NotificationComposeModal = require('../../src/features/notifications/notifications-page/NotificationComposeModal').default;
-const { SessionFormModal, MaterialFormModal } = require('../../src/features/courses/create-course/CourseCreateModals');
+const AttemptsReviewPanel = require('../../src/features/grades/components/overall-grading/AttemptsReviewPanel').default;
+const GradesReleaseModal = require('../../src/features/grades/components/grades-page/GradesReleaseModal').default;
+const NotificationComposeModal =
+  require('../../src/features/notifications/components/NotificationComposeModal').default;
+const {
+  SessionFormModal,
+  MaterialFormModal,
+} = require('../../src/features/courses/components/create-course/CourseCreateModals');
 const JobsCenter = require('../../src/components/JobsCenter').default;
 
 describe('overall grading panel, modals, and JobsCenter', () => {
@@ -70,7 +98,7 @@ describe('overall grading panel, modals, and JobsCenter', () => {
       feedback: '',
       setFeedback,
       onToggleAttempt,
-      onOpenDetail
+      onOpenDetail,
     };
 
     const { rerender } = render(<AttemptsReviewPanel {...baseProps} />);
@@ -80,8 +108,36 @@ describe('overall grading panel, modals, and JobsCenter', () => {
     expect(screen.getByText(/Belum ada ujian yang dikerjakan pada DX-01/i)).toBeTruthy();
 
     const items = [
-      { attempt_id: 1, course_code: 'DX-01', quiz_title: 'Pretest K3', exam_label: 'Pretest', score: 60, passing_score: 75, correct_count: 3, total_questions: 5, is_auto_submit: true, violation_count: 2, score_released: false, ungraded_manual_count: 1, invalid_weight: false },
-      { attempt_id: 2, course_code: 'DX-01', quiz_title: 'Post Test K3', exam_label: 'Post Test', score: 90, passing_score: 75, correct_count: 9, total_questions: 10, is_auto_submit: false, violation_count: 0, score_released: true, ungraded_manual_count: 0, invalid_weight: false }
+      {
+        attempt_id: 1,
+        course_code: 'DX-01',
+        quiz_title: 'Pretest K3',
+        exam_label: 'Pretest',
+        score: 60,
+        passing_score: 75,
+        correct_count: 3,
+        total_questions: 5,
+        is_auto_submit: true,
+        violation_count: 2,
+        score_released: false,
+        ungraded_manual_count: 1,
+        invalid_weight: false,
+      },
+      {
+        attempt_id: 2,
+        course_code: 'DX-01',
+        quiz_title: 'Post Test K3',
+        exam_label: 'Post Test',
+        score: 90,
+        passing_score: 75,
+        correct_count: 9,
+        total_questions: 10,
+        is_auto_submit: false,
+        violation_count: 0,
+        score_released: true,
+        ungraded_manual_count: 0,
+        invalid_weight: false,
+      },
     ];
     rerender(
       <AttemptsReviewPanel
@@ -128,12 +184,50 @@ describe('overall grading panel, modals, and JobsCenter', () => {
       setReleaseSearch: jest.fn(),
       releaseBusy: false,
       releaseSubmitAttempted: true,
-      allEligibleReleaseCourses: [{ code: 'DX-01', title: 'LOTO', readyStudents: 2, pendingStudents: 1, ungradedManualQuestions: 1, invalidWeightQuizCount: 0 }],
-      eligibleReleaseCourses: [{ code: 'DX-01', title: 'LOTO', readyStudents: 2, pendingStudents: 1, ungradedManualQuestions: 1, invalidWeightQuizCount: 0 }],
+      allEligibleReleaseCourses: [
+        {
+          code: 'DX-01',
+          title: 'LOTO',
+          readyStudents: 2,
+          pendingStudents: 1,
+          ungradedManualQuestions: 1,
+          invalidWeightQuizCount: 0,
+        },
+      ],
+      eligibleReleaseCourses: [
+        {
+          code: 'DX-01',
+          title: 'LOTO',
+          readyStudents: 2,
+          pendingStudents: 1,
+          ungradedManualQuestions: 1,
+          invalidWeightQuizCount: 0,
+        },
+      ],
       validSelectedCourses: ['DX-01'],
       activeReleaseCourseCodes: ['DX-01'],
-      allReleaseCourseStudents: [{ student_npk: '400001', student_name: 'Dina', department: 'Produksi', pending_release_attempts: 1, total_attempts: 1, ungraded_manual_count: 1, ungradedCourses: ['DX-01 (1)'] }],
-      releaseCourseStudents: [{ student_npk: '400001', student_name: 'Dina', department: 'Produksi', pending_release_attempts: 1, total_attempts: 1, ungraded_manual_count: 1, ungradedCourses: ['DX-01 (1)'] }],
+      allReleaseCourseStudents: [
+        {
+          student_npk: '400001',
+          student_name: 'Dina',
+          department: 'Produksi',
+          pending_release_attempts: 1,
+          total_attempts: 1,
+          ungraded_manual_count: 1,
+          ungradedCourses: ['DX-01 (1)'],
+        },
+      ],
+      releaseCourseStudents: [
+        {
+          student_npk: '400001',
+          student_name: 'Dina',
+          department: 'Produksi',
+          pending_release_attempts: 1,
+          total_attempts: 1,
+          ungraded_manual_count: 1,
+          ungradedCourses: ['DX-01 (1)'],
+        },
+      ],
       validSelectedNpks: ['400001'],
       releaseValidation: {
         hasEligibleCourses: true,
@@ -147,9 +241,9 @@ describe('overall grading panel, modals, and JobsCenter', () => {
         pendingAttemptTotal: 1,
         totalAttemptCount: 1,
         allAlreadyReleased: false,
-        blockingError: 'Masih ada soal belum dikoreksi'
+        blockingError: 'Masih ada soal belum dikoreksi',
       },
-      submitReleaseGrades
+      submitReleaseGrades,
     };
     render(<GradesReleaseModal state={state} />);
     fireEvent.click(screen.getByText(/Semua Course/i));
@@ -225,7 +319,12 @@ describe('overall grading panel, modals, and JobsCenter', () => {
           onSubmit={jest.fn((e) => e.preventDefault())}
         />
         <MaterialFormModal
-          materialModalState={{ sessionKey: 's1', matKey: null, form: { title: 'Video', type: 'text', minReadMinutes: 2, content: 'Isi' }, file: null }}
+          materialModalState={{
+            sessionKey: 's1',
+            matKey: null,
+            form: { title: 'Video', type: 'text', minReadMinutes: 2, content: 'Isi' },
+            file: null,
+          }}
           setMaterialModalState={setMaterialModalState}
           onClose={jest.fn()}
           onSave={jest.fn((e) => e.preventDefault())}
@@ -235,17 +334,25 @@ describe('overall grading panel, modals, and JobsCenter', () => {
     expect(screen.getByText(/Sudah ada/i)).toBeTruthy();
 
     class MockEventSource {
-      constructor() { this.listeners = {}; MockEventSource.last = this; }
-      addEventListener(k, fn) { this.listeners[k] = fn; }
+      constructor() {
+        this.listeners = {};
+        MockEventSource.last = this;
+      }
+      addEventListener(k, fn) {
+        this.listeners[k] = fn;
+      }
       close() {}
     }
     globalThis.EventSource = MockEventSource;
     localStorage.setItem('dls_jobs_center_hidden', 'false');
     render(<JobsCenter />);
     await waitFor(() => expect(mock_apiMock).toHaveBeenCalledWith('/jobs'));
-    MockEventSource.last?.listeners?.progress?.({ data: JSON.stringify({ status: 'completed', total_items: 2, processed_items: 2 }) });
-    MockEventSource.last?.listeners?.item?.({ data: JSON.stringify({ event_id: 2, item_label: 'Eko', item_status: 'failed' }) });
+    MockEventSource.last?.listeners?.progress?.({
+      data: JSON.stringify({ status: 'completed', total_items: 2, processed_items: 2 }),
+    });
+    MockEventSource.last?.listeners?.item?.({
+      data: JSON.stringify({ event_id: 2, item_label: 'Eko', item_status: 'failed' }),
+    });
     MockEventSource.last?.listeners?.settled?.({});
   });
 });
-

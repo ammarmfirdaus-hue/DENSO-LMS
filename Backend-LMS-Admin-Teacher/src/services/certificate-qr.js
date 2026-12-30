@@ -17,7 +17,7 @@ async function generateQrSvg(text) {
     type: 'svg',
     errorCorrectionLevel: 'M',
     margin: 1,
-    width: 180
+    width: 180,
   });
 }
 
@@ -25,7 +25,7 @@ async function generateQrDataUrl(text) {
   return QRCode.toDataURL(String(text || ''), {
     errorCorrectionLevel: 'M',
     margin: 1,
-    width: 220
+    width: 220,
   });
 }
 
@@ -40,5 +40,5 @@ module.exports = {
   buildVerificationUrl,
   generateQrSvg,
   generateQrDataUrl,
-  maskEmployeeNpk
+  maskEmployeeNpk,
 };

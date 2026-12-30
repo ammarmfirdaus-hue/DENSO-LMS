@@ -5,7 +5,7 @@ import {
   canAccessStaffPortal,
   canManageUsers,
   hasPermission,
-  resolveRoleLabel
+  resolveRoleLabel,
 } from '../../src/utils/access-control.js';
 
 // Verifies hasPermission enforces RBAC arrays, empty lists, and missing user.
@@ -14,7 +14,10 @@ test('hasPermission enforces RBAC arrays, empty lists, and missing user', () => 
   assert.equal(hasPermission({ role: 'teacher' }, []), true);
   assert.equal(hasPermission({ role: 'admin' }, 'roles.manage'), true);
   assert.equal(hasPermission({ role: 'teacher' }, 'roles.manage'), false);
-  assert.equal(hasPermission({ role: 'teacher', permissions: ['courses.view'] }, ['grades.view', 'courses.view']), true);
+  assert.equal(
+    hasPermission({ role: 'teacher', permissions: ['courses.view'] }, ['grades.view', 'courses.view']),
+    true
+  );
   assert.equal(hasPermission({ role: 'teacher', permissions: ['courses.view'] }, 'roles.manage'), false);
 });
 
@@ -48,4 +51,3 @@ test('canAccessAdminManagement and canManageUsers support roles', () => {
   assert.equal(canManageUsers('student'), false);
   assert.equal(canManageUsers({ role: 'reviewer', permissions: ['users.view'] }), true);
 });
-

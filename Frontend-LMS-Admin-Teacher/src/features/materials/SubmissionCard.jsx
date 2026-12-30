@@ -53,7 +53,10 @@ export default function SubmissionCard({
   const canDeleteSubmission = allowDeleteAll || (isSubmitter && item.status !== 'pending_review');
   const plainText =
     item.material_type === 'text'
-      ? (item.content || '').replace(/<[^<>]{0,200}>/g, ' ').replace(/\s{1,20}/g, ' ').trim()
+      ? (item.content || '')
+          .replace(/<[^<>]{0,200}>/g, ' ')
+          .replace(/\s{1,20}/g, ' ')
+          .trim()
       : '';
   const chosenReviewer = reviewers.find((reviewer) => reviewer.email === reviewerEmail);
   const TypeIcon = TYPE_ICON[item.material_type] || FileText;
@@ -81,7 +84,11 @@ export default function SubmissionCard({
             <TypeIcon className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <Link to={`/courses/view/${item.course_public_id || item.course_id}`} className="block break-words text-sm font-bold leading-snug text-on-surface transition hover:text-primary" title={item.title}>
+            <Link
+              to={`/courses/view/${item.course_public_id || item.course_id}`}
+              className="block break-words text-sm font-bold leading-snug text-on-surface transition hover:text-primary"
+              title={item.title}
+            >
               {item.title}
             </Link>
             <div className="mt-1.5">
@@ -105,7 +112,9 @@ export default function SubmissionCard({
             {item.reviewer_name && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>Reviewer: <strong className="text-on-surface">{item.reviewer_name}</strong></span>
+                <span>
+                  Reviewer: <strong className="text-on-surface">{item.reviewer_name}</strong>
+                </span>
               </>
             )}
           </div>
@@ -126,13 +135,15 @@ export default function SubmissionCard({
 
         {item.reviewer_comment && (
           <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
-            <strong>Catatan Reviewer: </strong>{item.reviewer_comment}
+            <strong>Catatan Reviewer: </strong>
+            {item.reviewer_comment}
           </div>
         )}
 
         {item.admin_comment && (
           <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-            <strong>Catatan Admin: </strong>{item.admin_comment}
+            <strong>Catatan Admin: </strong>
+            {item.admin_comment}
           </div>
         )}
 
@@ -159,19 +170,37 @@ export default function SubmissionCard({
 
         <div className="mt-auto space-y-3 border-t border-outline/40 pt-4 dark:border-[#2e2e2e]">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Button size="sm" variant="info" icon={<Eye className="size-3.5" />} onClick={onPreview} className={`w-full min-w-0 ${canEdit ? '' : 'sm:col-span-2'}`}>
+            <Button
+              size="sm"
+              variant="info"
+              icon={<Eye className="size-3.5" />}
+              onClick={onPreview}
+              className={`w-full min-w-0 ${canEdit ? '' : 'sm:col-span-2'}`}
+            >
               Pratinjau
             </Button>
             {canEdit && (
-              <Button size="sm" variant="indigo" icon={<Pencil className="size-3.5" />} onClick={onEdit} className="w-full min-w-0">
+              <Button
+                size="sm"
+                variant="indigo"
+                icon={<Pencil className="size-3.5" />}
+                onClick={onEdit}
+                className="w-full min-w-0"
+              >
                 {item.status === 'rejected' ? 'Perbaiki' : 'Edit'}
               </Button>
             )}
           </div>
 
           {allowSendReview && item.status === 'pending_admin' && (
-            <form onSubmit={onSendReview} className="rounded-lg border border-outline/50 bg-surface-low/60 p-3 dark:border-[#3f3f3f] dark:bg-[#242424]/50">
-              <label htmlFor={`reviewer-select-${item.submission_id}`} className="block text-xs font-semibold text-on-surface-variant">
+            <form
+              onSubmit={onSendReview}
+              className="rounded-lg border border-outline/50 bg-surface-low/60 p-3 dark:border-[#3f3f3f] dark:bg-[#242424]/50"
+            >
+              <label
+                htmlFor={`reviewer-select-${item.submission_id}`}
+                className="block text-xs font-semibold text-on-surface-variant"
+              >
                 Kirim ke Reviewer
               </label>
               <div className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row">
@@ -191,9 +220,28 @@ export default function SubmissionCard({
                     className="h-9 min-w-0 flex-1 rounded-md border border-outline bg-surface-lowest px-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
                   />
                 ) : (
-                  <input id={`reviewer-email-${item.submission_id}`} name="reviewerEmail" type="email" autoComplete="email" required maxLength="254" placeholder="reviewer@denso.co.id" value={reviewerEmail} onChange={(event) => setReviewerEmail(event.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-outline bg-surface-lowest px-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]" />
+                  <input
+                    id={`reviewer-email-${item.submission_id}`}
+                    name="reviewerEmail"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    maxLength="254"
+                    placeholder="reviewer@denso.co.id"
+                    value={reviewerEmail}
+                    onChange={(event) => setReviewerEmail(event.target.value)}
+                    className="h-9 min-w-0 flex-1 rounded-md border border-outline bg-surface-lowest px-2.5 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
+                  />
                 )}
-                <Button type="submit" size="sm" variant="secondary" disabled={busy} icon={<Send className="size-3.5" />}>Kirim</Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  icon={<Send className="size-3.5" />}
+                >
+                  Kirim
+                </Button>
               </div>
               {(chosenReviewer || (reviewers.length === 0 && reviewerEmail.trim())) && (
                 <output className="mt-2 flex min-w-0 items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] leading-4 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
@@ -209,12 +257,38 @@ export default function SubmissionCard({
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {allowSendReview && item.status === 'pending_admin' && (
-              <Button size="xs" variant="warning" icon={<RotateCcw className="size-3.5" />} onClick={onReject} className="w-full justify-center sm:col-span-2">Minta Revisi</Button>
+              <Button
+                size="xs"
+                variant="warning"
+                icon={<RotateCcw className="size-3.5" />}
+                onClick={onReject}
+                className="w-full justify-center sm:col-span-2"
+              >
+                Minta Revisi
+              </Button>
             )}
             {allowReview && item.status === 'pending_review' && (
               <>
-                <Button size="xs" variant="success" disabled={busy} icon={<CheckCircle2 className="size-3.5" />} onClick={onReviewerApprove} className="w-full justify-center">Setujui Review</Button>
-                <Button size="xs" variant="danger" disabled={busy} icon={<RotateCcw className="size-3.5" />} onClick={onReviewerReject} className="w-full justify-center">Tolak Review</Button>
+                <Button
+                  size="xs"
+                  variant="success"
+                  disabled={busy}
+                  icon={<CheckCircle2 className="size-3.5" />}
+                  onClick={onReviewerApprove}
+                  className="w-full justify-center"
+                >
+                  Setujui Review
+                </Button>
+                <Button
+                  size="xs"
+                  variant="danger"
+                  disabled={busy}
+                  icon={<RotateCcw className="size-3.5" />}
+                  onClick={onReviewerReject}
+                  className="w-full justify-center"
+                >
+                  Tolak Review
+                </Button>
               </>
             )}
             {!allowReview && item.status === 'pending_review' && (
@@ -224,7 +298,16 @@ export default function SubmissionCard({
               </div>
             )}
             {allowPublish && item.status === 'approved' && (
-              <Button size="xs" variant="success" disabled={busy} icon={<Upload className="size-3.5" />} onClick={onPublish} className="w-full justify-center sm:col-span-2">Terbitkan</Button>
+              <Button
+                size="xs"
+                variant="success"
+                disabled={busy}
+                icon={<Upload className="size-3.5" />}
+                onClick={onPublish}
+                className="w-full justify-center sm:col-span-2"
+              >
+                Terbitkan
+              </Button>
             )}
             {item.status === 'published' && (
               <p className="col-span-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
@@ -233,7 +316,15 @@ export default function SubmissionCard({
               </p>
             )}
             {canDeleteSubmission && item.status !== 'published' && (
-              <Button size="xs" variant="danger" onClick={onDelete} icon={<Trash2 className="size-3.5" />} className="w-full justify-center sm:col-span-2">Hapus</Button>
+              <Button
+                size="xs"
+                variant="danger"
+                onClick={onDelete}
+                icon={<Trash2 className="size-3.5" />}
+                className="w-full justify-center sm:col-span-2"
+              >
+                Hapus
+              </Button>
             )}
           </div>
         </div>

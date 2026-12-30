@@ -18,7 +18,9 @@ describe('JobsCenter selector, delete, and clear actions', () => {
     localStorage.setItem('dls_active_job_id', '1');
 
     window.EventSource = class MockES {
-      constructor() { setTimeout(() => {}, 0); }
+      constructor() {
+        setTimeout(() => {}, 0);
+      }
       addEventListener() {}
       close() {}
     };

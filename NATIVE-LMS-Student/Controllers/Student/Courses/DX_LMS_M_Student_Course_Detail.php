@@ -4,7 +4,7 @@
 class DxLmsMStudentCourseDetail extends DxLmsMController
 {
     private const ROUTE_COURSES = '?route=/student/courses';
-    private const STUDENT_API_PATH = '/includes/StudentApi.php';
+    private const STUDENT_API_PATH = '/includes/services/StudentApi.php';
 
     private function autoEnrollOptionalCourse(array $course, string $courseId): array
     {
@@ -119,7 +119,7 @@ class DxLmsMStudentCourseDetail extends DxLmsMController
         if (!is_string($courseId) || $courseId === '') {
             jsonResponse(['ok' => false, 'published' => false, 'title' => '', 'message' => 'Course tidak valid.'], 400);
         }
-        require_once dirname(__DIR__, 3) . '/includes/StudentApi.php';
+        require_once dirname(__DIR__, 3) . '/includes/services/StudentApi.php';
         $pubStatus = apiGetCoursePublishStatus($courseId);
         jsonResponse([
             'ok' => true,

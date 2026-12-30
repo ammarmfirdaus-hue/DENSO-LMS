@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once APP_ROOT . '/includes/StudentApi.php';
+require_once APP_ROOT . '/includes/services/StudentApi.php';
 require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
 
 final class QuizViewsFeatureTest extends TestCase

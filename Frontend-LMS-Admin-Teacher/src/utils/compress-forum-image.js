@@ -23,7 +23,7 @@ function decodeImageSource(file) {
 function getSourceDimensions(image) {
   return {
     width: image.width || image.naturalWidth,
-    height: image.height || image.naturalHeight
+    height: image.height || image.naturalHeight,
   };
 }
 
@@ -43,8 +43,13 @@ async function encodeCanvasToWebP(canvas, file, forceWebp) {
 // Resizes and re-encodes static JPEG/PNG/WebP images to WebP in the browser, stepping down quality if >2 MB.
 // Skips files over 25 MB, animated WebPs, or small images when forceWebp is false.
 export async function compressImageToWebP(file, { forceWebp = true, maxEdge = MAX_EDGE } = {}) {
-  if (!(file instanceof File) || !['image/jpeg', 'image/png', WEBP_MIME].includes(file.type) || file.size > MAX_SOURCE_SIZE) return file;
-  if (file.type === WEBP_MIME && await isAnimatedWebP(file)) return file;
+  if (
+    !(file instanceof File) ||
+    !['image/jpeg', 'image/png', WEBP_MIME].includes(file.type) ||
+    file.size > MAX_SOURCE_SIZE
+  )
+    return file;
+  if (file.type === WEBP_MIME && (await isAnimatedWebP(file))) return file;
 
   let image;
   let imageUrl = '';
@@ -72,7 +77,7 @@ export async function compressImageToWebP(file, { forceWebp = true, maxEdge = MA
 }
 
 function canvasBlob(canvas, quality) {
-  return new Promise(resolve => canvas.toBlob(resolve, WEBP_MIME, quality));
+  return new Promise((resolve) => canvas.toBlob(resolve, WEBP_MIME, quality));
 }
 
 // Inspects the first 64 KB of a WebP container for ANIM/ANMF chunks to avoid flattening animations.

@@ -6,7 +6,12 @@ import ActivityPage from '../../src/features/activity/DX_LMS_T_Activity';
 import NotificationsPage from '../../src/features/notifications/DX_LMS_T_Notifications';
 
 const mockApi = jest.fn();
-const mockOutletUser = { role: 'admin', sub: '100001', fullname: 'Admin Denso', permissions: ['activity.view', 'notifications.view'] };
+const mockOutletUser = {
+  role: 'admin',
+  sub: '100001',
+  fullname: 'Admin Denso',
+  permissions: ['activity.view', 'notifications.view'],
+};
 
 jest.mock('react-router-dom', () => {
   const actual = jest.requireActual('react-router-dom');

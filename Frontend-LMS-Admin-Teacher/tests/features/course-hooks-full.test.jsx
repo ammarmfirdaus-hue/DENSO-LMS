@@ -13,24 +13,26 @@ const mock_fetchApiMock = jest.fn(async () => ({ blob: async () => new Blob(['pd
 jest.mock('../../src/api/client', () => ({
   api: (...args) => mock_apiMock(...args),
   fetchApi: (...args) => mock_fetchApiMock(...args),
-  API_BASE: 'http://127.0.0.1:3001/api/v1'
+  API_BASE: 'http://127.0.0.1:3001/api/v1',
 }));
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     error: jest.fn(),
     warning: jest.fn(),
     success: jest.fn(),
-    confirm: jest.fn(async () => true)
-  }
+    confirm: jest.fn(async () => true),
+  },
 }));
 
 jest.mock('../../src/utils/compress-forum-image', () => ({
-  compressImageToWebP: jest.fn(async (f) => f)
+  compressImageToWebP: jest.fn(async (f) => f),
 }));
 
-const { useCourseWorkflowActions } = require('../../src/features/courses/course-detail/useCourseWorkflowActions.js');
-const { useCourseContentActions } = require('../../src/features/courses/course-detail/useCourseContentActions.js');
-const { useCourseQuizActions } = require('../../src/features/courses/course-detail/useCourseQuizActions.js');
+const { useCourseWorkflowActions } = require('../../src/features/courses/hooks/useCourseWorkflowActions.js');
+const { useCourseContentActions } = require('../../src/features/courses/hooks/useCourseContentActions.js');
+const { useCourseQuizActions } = require('../../src/features/courses/hooks/useCourseQuizActions.js');
 
 describe('course-detail workflow, content, and quiz hooks', () => {
   beforeEach(() => {
@@ -67,7 +69,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
         setRejectingSubmission: jest.fn(),
         setRejectComment: jest.fn(),
         setShowAddSessionModal: jest.fn(),
-        load
+        load,
       })
     );
 
@@ -117,7 +119,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
         setNewSessionCategory: jest.fn(),
         setNewSessionStatus: jest.fn(),
         setShowAddSessionModal: jest.fn(),
-        load
+        load,
       })
     );
 
@@ -138,7 +140,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
       await result.current.removeCover();
       await result.current.addSession({
         preventDefault: () => {},
-        currentTarget: sessionForm
+        currentTarget: sessionForm,
       });
     });
 
@@ -153,7 +155,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
       useCourseQuizActions({
         detail: { course: { course_code: 'DX-01', title: 'Safety' } },
         setBusy: jest.fn(),
-        load
+        load,
       })
     );
 
@@ -161,7 +163,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
       result.current.openModuleQuizModal({
         session_id: 3,
         title: 'Pretest',
-        session_category: 'pretest'
+        session_category: 'pretest',
       });
       result.current.setModuleQuizDraft({
         title: 'Pretest',
@@ -169,7 +171,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
         passingScore: 75,
         maxTabViolations: 3,
         status: 'published',
-        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }]
+        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }],
       });
     });
 
@@ -205,7 +207,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
         setRejectingSubmission: jest.fn(),
         setRejectComment: jest.fn(),
         setShowAddSessionModal: jest.fn(),
-        load
+        load,
       })
     );
     await act(async () => {
@@ -233,7 +235,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
         setRejectingSubmission: jest.fn(),
         setRejectComment: jest.fn(),
         setShowAddSessionModal: jest.fn(),
-        load
+        load,
       })
     );
     await act(async () => {
@@ -259,14 +261,16 @@ describe('course-detail workflow, content, and quiz hooks', () => {
         setNewSessionCategory: jest.fn(),
         setNewSessionStatus: jest.fn(),
         setShowAddSessionModal: jest.fn(),
-        load
+        load,
       })
     );
     const big = new File(['x'], 'big.png', { type: 'image/png' });
     Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 });
     await act(async () => {
       await ctPre.current.saveEnrollmentTarget();
-      await ctPre.current.uploadCover({ target: { files: [new File(['x'], 'bad.txt', { type: 'text/plain' })], value: '' } });
+      await ctPre.current.uploadCover({
+        target: { files: [new File(['x'], 'bad.txt', { type: 'text/plain' })], value: '' },
+      });
       await ctPre.current.uploadCover({ target: { files: [big], value: '' } });
       await ctPre.current.addSession({ preventDefault: () => {}, currentTarget: document.createElement('form') });
     });
@@ -287,7 +291,7 @@ describe('course-detail workflow, content, and quiz hooks', () => {
         setNewSessionCategory: jest.fn(),
         setNewSessionStatus: jest.fn(),
         setShowAddSessionModal: jest.fn(),
-        load
+        load,
       })
     );
     await act(async () => {
@@ -299,13 +303,25 @@ describe('course-detail workflow, content, and quiz hooks', () => {
       useCourseQuizActions({
         detail: { course: { course_code: 'DX-01', title: 'Safety' } },
         setBusy,
-        load
+        load,
       })
     );
     act(() => {
-      qz.current.setPostTest({ title: 'PT', passingScore: 75, maxTabViolations: 3, status: 'published', questions: [] });
+      qz.current.setPostTest({
+        title: 'PT',
+        passingScore: 75,
+        maxTabViolations: 3,
+        status: 'published',
+        questions: [],
+      });
       qz.current.openModuleQuizModal({ session_id: 3, title: 'Quiz 1', session_category: 'modul' });
-      qz.current.setModuleQuizDraft({ title: 'Q', passingScore: 75, maxTabViolations: 3, status: 'published', questions: [] });
+      qz.current.setModuleQuizDraft({
+        title: 'Q',
+        passingScore: 75,
+        maxTabViolations: 3,
+        status: 'published',
+        questions: [],
+      });
     });
     await act(async () => {
       await qz.current.savePostTest({ preventDefault: () => {} });
@@ -313,26 +329,41 @@ describe('course-detail workflow, content, and quiz hooks', () => {
     });
     act(() => {
       qz.current.setModuleQuizDraft({
-        title: 'Q', passingScore: 75, maxTabViolations: 3, status: 'published',
-        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 50 }]
+        title: 'Q',
+        passingScore: 75,
+        maxTabViolations: 3,
+        status: 'published',
+        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 50 }],
       });
     });
-    await act(async () => { await qz.current.saveModuleQuiz({ preventDefault: () => {} }); });
+    await act(async () => {
+      await qz.current.saveModuleQuiz({ preventDefault: () => {} });
+    });
     act(() => {
       qz.current.setModuleQuizDraft({
-        title: 'Q', passingScore: 75, maxTabViolations: 99, status: 'published',
-        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }]
+        title: 'Q',
+        passingScore: 75,
+        maxTabViolations: 99,
+        status: 'published',
+        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }],
       });
     });
-    await act(async () => { await qz.current.saveModuleQuiz({ preventDefault: () => {} }); });
+    await act(async () => {
+      await qz.current.saveModuleQuiz({ preventDefault: () => {} });
+    });
     mock_apiMock.mockRejectedValueOnce(new Error('Quiz save error'));
     act(() => {
       qz.current.setModuleQuizDraft({
-        title: 'Q', passingScore: 75, maxTabViolations: 3, status: 'published',
-        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }]
+        title: 'Q',
+        passingScore: 75,
+        maxTabViolations: 3,
+        status: 'published',
+        questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 100 }],
       });
     });
-    await act(async () => { await qz.current.saveModuleQuiz({ preventDefault: () => {} }); });
+    await act(async () => {
+      await qz.current.saveModuleQuiz({ preventDefault: () => {} });
+    });
     expect(mock_apiMock).toHaveBeenCalled();
   });
 });

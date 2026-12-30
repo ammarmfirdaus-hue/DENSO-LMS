@@ -6,16 +6,16 @@ import React from 'react';
 jest.mock('../../src/api/client', () => ({
   api: jest.fn(),
   authToken: { clear: jest.fn(), set: jest.fn(), get: jest.fn(() => '') },
-  initializeApiBase: jest.fn(async () => 'http://127.0.0.1:3001/api/v1')
+  initializeApiBase: jest.fn(async () => 'http://127.0.0.1:3001/api/v1'),
 }));
 
 jest.mock('../../src/utils/alert', () => ({
   __esModule: true,
-  default: { warning: jest.fn(async () => ({})), error: jest.fn(async () => ({})), success: jest.fn(async () => ({})) }
+  default: { warning: jest.fn(async () => ({})), error: jest.fn(async () => ({})), success: jest.fn(async () => ({})) },
 }));
 
 jest.mock('../../src/pwa/registerServiceWorker', () => ({
-  registerPwaServiceWorker: jest.fn()
+  registerPwaServiceWorker: jest.fn(),
 }));
 
 jest.mock('../../src/layouts/AppLayout', () => {
@@ -34,15 +34,45 @@ jest.mock('../../src/layouts/AppLayout', () => {
   return MockAppLayout;
 });
 
-jest.mock('../../src/features/dashboard/DX_LMS_T_Dashboard', () => function DashboardStub() { return <div>DashboardStub</div>; });
-jest.mock('../../src/features/courses/DX_LMS_T_Courses', () => function CoursesStub() { return <div>CoursesStub</div>; });
-jest.mock('../../src/features/reviewer/DX_LMS_M_Reviewer_Portal', () => function ReviewerPortalStub() { return <div>ReviewerPortalStub</div>; });
-jest.mock('../../src/features/certificates/DX_LMS_T_Certificates', () => function CertificatesStub() { return <div>CertificatesStub</div>; });
-jest.mock('../../src/features/support-chat/DX_LMS_M_Support_Chat', () => function SupportChatStub() { return <div>SupportChatStub</div>; });
+jest.mock(
+  '../../src/features/dashboard/DX_LMS_T_Dashboard',
+  () =>
+    function DashboardStub() {
+      return <div>DashboardStub</div>;
+    }
+);
+jest.mock(
+  '../../src/features/courses/DX_LMS_T_Courses',
+  () =>
+    function CoursesStub() {
+      return <div>CoursesStub</div>;
+    }
+);
+jest.mock(
+  '../../src/features/reviewer/DX_LMS_M_Reviewer_Portal',
+  () =>
+    function ReviewerPortalStub() {
+      return <div>ReviewerPortalStub</div>;
+    }
+);
+jest.mock(
+  '../../src/features/certificates/DX_LMS_T_Certificates',
+  () =>
+    function CertificatesStub() {
+      return <div>CertificatesStub</div>;
+    }
+);
+jest.mock(
+  '../../src/features/support-chat/DX_LMS_M_Support_Chat',
+  () =>
+    function SupportChatStub() {
+      return <div>SupportChatStub</div>;
+    }
+);
 
 const { api, authToken } = require('../../src/api/client');
 const { Application } = require('../../src/main');
-const { I18nProvider } = require('../../src/utils/i18n');
+const { I18nProvider } = require('../../src/context/i18n');
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -86,8 +116,8 @@ test('Application restores admin session and edge cases', async () => {
           npk: '100001',
           role: 'admin',
           can_access_staff_portal: true,
-          permissions: ['dashboard.view', 'courses.view']
-        }
+          permissions: ['dashboard.view', 'courses.view'],
+        },
       };
     }
     return { ok: true };
@@ -119,8 +149,8 @@ test('Application routes teacher without dashboard permission', async () => {
       npk: '200001',
       role: 'teacher',
       can_access_staff_portal: true,
-      permissions: ['courses.view']
-    }
+      permissions: ['courses.view'],
+    },
   });
 
   render(

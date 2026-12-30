@@ -59,7 +59,8 @@ async function run() {
     for (const item of convertedCourses) {
       const oldSub = item.oldName;
       const newSub = item.newName;
-      await pool.request()
+      await pool
+        .request()
         .input('oldSub', sql.NVarChar(500), `%${oldSub}%`)
         .input('newFilename', sql.NVarChar(500), `/courses/thumbnails/${newSub}`)
         .query(`UPDATE dbo.courses SET thumbnail_path = @newFilename WHERE thumbnail_path LIKE @oldSub`);
@@ -69,7 +70,8 @@ async function run() {
     for (const item of convertedForum) {
       const oldSub = item.oldName;
       const newSub = item.newName;
-      await pool.request()
+      await pool
+        .request()
         .input('oldSub', sql.NVarChar(500), `%${oldSub}%`)
         .input('newFilename', sql.NVarChar(500), `/forum/uploads/${newSub}`)
         .query(`UPDATE dbo.forum_threads SET attachment_path = @newFilename WHERE attachment_path LIKE @oldSub`);
@@ -79,9 +81,7 @@ async function run() {
     for (const item of convertedMaterials) {
       const oldSub = item.oldName;
       const newSub = item.newName;
-      await pool.request()
-        .input('oldFile', sql.NVarChar(500), oldSub)
-        .input('newFile', sql.NVarChar(500), newSub)
+      await pool.request().input('oldFile', sql.NVarChar(500), oldSub).input('newFile', sql.NVarChar(500), newSub)
         .query(`
           UPDATE dbo.material_submissions SET file_path = @newFile WHERE file_path = @oldFile;
           UPDATE dbo.course_materials SET file_path = @newFile WHERE file_path = @oldFile;
@@ -102,7 +102,7 @@ async function run() {
   console.log('\n=== Migrasi WebP Selesai ===');
 }
 
-run().catch(err => {
+run().catch((err) => {
   console.error('Fatal error saat migrasi WebP:', err);
   process.exit(1);
 });

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once APP_ROOT . '/includes/Security.php';
+require_once APP_ROOT . '/includes/security/Security.php';
 require_once APP_ROOT . '/Core/DX_LMS_M_Controller.php';
 require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
 

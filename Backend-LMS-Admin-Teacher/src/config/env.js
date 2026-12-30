@@ -11,7 +11,10 @@ const schema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(4).default(1),
   ADMIN_ALLOWED_IPS: z.string().default(''),
   TRUSTED_PROXY_IPS: z.string().default('127.0.0.1,::1,172.16.0.0/12'),
-  SSO_COOKIE_NAME: z.string().regex(/^[A-Za-z0-9_-]{3,64}$/).default('dls_sso'),
+  SSO_COOKIE_NAME: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{3,64}$/)
+    .default('dls_sso'),
   SSO_COOKIE_DOMAIN: z.string().default(''),
   STUDENT_APP_URL: z.url().default('http://127.0.0.1:8082'),
   STUDENT_AUTH_ENABLED: z.enum(['true', 'false']).default('false'),
@@ -58,7 +61,7 @@ const schema = z.object({
   CLAMAV_REQUIRED: z.enum(['true', 'false']).default('false'),
   HLS_ENABLED: z.enum(['true', 'false']).default('false'),
   FFMPEG_PATH: z.string().default('ffmpeg'),
-  PUBLIC_VERIFY_BASE_URL: z.string().default('')
+  PUBLIC_VERIFY_BASE_URL: z.string().default(''),
 });
 
 // Validate environment variables at startup and fail fast before the server binds.
@@ -71,7 +74,8 @@ if (!parsed.success) {
 // Enforce stricter transport, TLS, and credential minimums in production.
 if (parsed.data.NODE_ENV === 'production') {
   const productionErrors = [];
-  if (!parsed.data.DB_PASSWORD || parsed.data.DB_PASSWORD.length < 20) productionErrors.push('DB_PASSWORD (minimal 20 karakter)');
+  if (!parsed.data.DB_PASSWORD || parsed.data.DB_PASSWORD.length < 20)
+    productionErrors.push('DB_PASSWORD (minimal 20 karakter)');
   if (parsed.data.DB_ENCRYPT !== 'true') productionErrors.push('DB_ENCRYPT=true');
   if (parsed.data.DB_TRUST_SERVER_CERTIFICATE !== 'false') productionErrors.push('DB_TRUST_SERVER_CERTIFICATE=false');
   if (new URL(parsed.data.FRONTEND_ORIGIN).protocol !== 'https:') productionErrors.push('FRONTEND_ORIGIN (HTTPS)');

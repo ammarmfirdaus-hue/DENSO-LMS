@@ -332,8 +332,8 @@ function dlsRenderViewDxLmsMStudentCourseDetail(array $dlsVars = []): void
     $pageTitle = ((string) ($courseData['title'] ?? 'Detail Course')) . ' | DENSO Learning';
     $notifCount = (int) ($stats['unread_notifs'] ?? 0);
     $treeCssUrl = $basePathStr . 'assets/css/smarted/DX_LMS_M_Course_Tree.css?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Course_Tree.css');
-    $sessionJsUrl = $basePathStr . 'assets/js/DX_LMS_M_Session_List.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Session_List.js');
-    $detailJsUrl = $basePathStr . 'assets/js/DX_LMS_M_Course_Detail.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Course_Detail.js');
+    $sessionJsUrl = $basePathStr . 'assets/js/components/DX_LMS_M_Session_List.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Session_List.js');
+    $detailJsUrl = $basePathStr . 'assets/js/pages/DX_LMS_M_Course_Detail.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/DX_LMS_M_Course_Detail.js');
     $tabsList = [
         'materi' => ['label' => 'Materi', 'icon' => 'menu_book'],
         'quiz' => ['label' => 'Post Test', 'icon' => 'quiz'],

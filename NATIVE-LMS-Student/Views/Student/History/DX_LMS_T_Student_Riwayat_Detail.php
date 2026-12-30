@@ -279,7 +279,7 @@ function dlsRenderRiwayatRightSummaryRail(array $course, array $summary, string 
 // Renders the full Course History Detail view.
 function dlsRenderViewDxLmsTStudentRiwayatDetail(array $dlsVars = []): void
 {
-    require_once APP_ROOT . '/includes/StudentApi.php';
+    require_once APP_ROOT . '/includes/services/StudentApi.php';
     extract($dlsVars, EXTR_SKIP);
     $courseArr = is_array($course ?? null) ? $course : [];
     $statsArr = is_array($stats ?? null) ? $stats : [];
@@ -314,7 +314,7 @@ function dlsRenderViewDxLmsTStudentRiwayatDetail(array $dlsVars = []): void
         'toLocalTimestamp' => 'dlsRiwayatToLocalTimestamp',
         'formatLocalDateTime' => 'dlsRiwayatFormatLocalDateTime',
     ]);
-    $sessionJsUrl = $basePath . 'assets/js/DX_LMS_M_Session_List.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Session_List.js');
+    $sessionJsUrl = $basePath . 'assets/js/components/DX_LMS_M_Session_List.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Session_List.js');
     $detailJsUrl = $basePath . 'assets/js/pages/DX_LMS_T_Student_Riwayat_Detail.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/DX_LMS_T_Student_Riwayat_Detail.js');
     ?>
 <!DOCTYPE html>

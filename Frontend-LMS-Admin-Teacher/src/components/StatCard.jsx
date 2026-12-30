@@ -12,44 +12,44 @@ const TONE_STYLES = {
     iconColor: 'text-primary dark:text-red-400',
     badge: 'text-primary dark:text-red-400',
     stroke: '#d71920',
-    fill: 'rgba(215, 25, 32, 0.14)'
+    fill: 'rgba(215, 25, 32, 0.14)',
   },
   secondary: {
     iconColor: 'text-[#2c5282] dark:text-[#5b8fd9]',
     badge: 'text-[#2c5282] dark:text-[#5b8fd9]',
     stroke: '#2c5282',
-    fill: 'rgba(44, 82, 130, 0.12)'
+    fill: 'rgba(44, 82, 130, 0.12)',
   },
   tertiary: {
     iconColor: 'text-[#15803d] dark:text-[#22c55e]',
     badge: 'text-[#15803d] dark:text-[#22c55e]',
     stroke: '#15803d',
-    fill: 'rgba(21, 128, 61, 0.12)'
+    fill: 'rgba(21, 128, 61, 0.12)',
   },
   info: {
     iconColor: 'text-[#2c5282] dark:text-[#5b8fd9]',
     badge: 'text-[#2c5282] dark:text-[#5b8fd9]',
     stroke: '#2c5282',
-    fill: 'rgba(44, 82, 130, 0.12)'
+    fill: 'rgba(44, 82, 130, 0.12)',
   },
   warning: {
     iconColor: 'text-[#b45309] dark:text-[#d97706]',
     badge: 'text-[#b45309] dark:text-[#d97706]',
     stroke: '#b45309',
-    fill: 'rgba(180, 83, 9, 0.14)'
+    fill: 'rgba(180, 83, 9, 0.14)',
   },
   neutral: {
     iconColor: 'text-slate-500 dark:text-[#8f8f8f]',
     badge: 'text-slate-500 dark:text-[#8f8f8f]',
     stroke: '#666d75',
-    fill: 'rgba(102, 109, 117, 0.14)'
-  }
+    fill: 'rgba(102, 109, 117, 0.14)',
+  },
 };
 
 const DELTA_PILL_STYLES = {
   positive: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
   negative: 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300',
-  neutral: 'bg-surface-low text-muted dark:bg-[#242424] dark:text-[#b8b8b8]'
+  neutral: 'bg-surface-low text-muted dark:bg-[#242424] dark:text-[#b8b8b8]',
 };
 
 function DeltaTrendIcon({ deltaTone }) {
@@ -79,7 +79,7 @@ export default function StatCard({
   className = '',
   to,
   onClick,
-  children
+  children,
 }) {
   const activeTone = TONE_STYLES[tone] || TONE_STYLES.primary;
   const hasSparkline = Array.isArray(sparkline) && sparkline.length > 0;
@@ -92,7 +92,9 @@ export default function StatCard({
       {...(to ? { to } : {})}
       {...(onClick ? { onClick } : {})}
       className={`dls-card-surface relative flex h-full min-h-[116px] min-w-0 flex-col justify-between overflow-hidden rounded-xl p-3.5 sm:p-5 lg:p-6 ${
-        to || onClick ? 'dls-card-interactive cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : ''
+        to || onClick
+          ? 'dls-card-interactive cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+          : ''
       } ${className}`}
     >
       <div className="flex items-start justify-between gap-2 sm:gap-3">
@@ -129,11 +131,7 @@ export default function StatCard({
 
         {icon && (
           <div className={`flex shrink-0 items-center justify-center ${activeTone.iconColor}`}>
-            {typeof icon === 'string' ? (
-              <span className="material-symbol text-2xl">{icon}</span>
-            ) : (
-              icon
-            )}
+            {typeof icon === 'string' ? <span className="material-symbol text-2xl">{icon}</span> : icon}
           </div>
         )}
       </div>
@@ -156,11 +154,7 @@ export default function StatCard({
         </div>
       )}
 
-      {children && hasValueContent && (
-        <div className="mt-2.5 space-y-1 text-xs text-muted">
-          {children}
-        </div>
-      )}
+      {children && hasValueContent && <div className="mt-2.5 space-y-1 text-xs text-muted">{children}</div>}
 
       {(subtext || deltaLabel) && loading && (
         <div className="mt-2.5 border-t border-outline/60 pt-2.5">

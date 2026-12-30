@@ -4,9 +4,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import {
   downloadQuizTemplateXlsx,
   exportQuizQuestionsXlsx,
-  parseAndValidateQuizImportFile
-} from '../../src/features/quizzes/quiz-excel';
-import SessionSection from '../../src/features/courses/course-detail/SessionSection';
+  parseAndValidateQuizImportFile,
+} from '../../src/features/quizzes/utils/quiz-excel';
+import SessionSection from '../../src/features/courses/components/course-detail/SessionSection';
 
 function buildMinimalStoreZip(entriesMap) {
   const encoder = new TextEncoder();
@@ -71,11 +71,7 @@ test('quiz-excel parses uncompressed XLSX and CSV archives, exports', async () =
   globalThis.URL.revokeObjectURL = jest.fn();
 
   downloadQuizTemplateXlsx('Pretest');
-  exportQuizQuestionsXlsx(
-    [{ questionType: 'essay', text: 'Jelaskan K3?', points: 100 }],
-    'Post Test',
-    'Evaluasi K3'
-  );
+  exportQuizQuestionsXlsx([{ questionType: 'essay', text: 'Jelaskan K3?', points: 100 }], 'Post Test', 'Evaluasi K3');
   expect(globalThis.URL.createObjectURL).toHaveBeenCalledTimes(2);
 
   // Valid store-0 XLSX binary archive parsed via readZipEntries + parseXlsxXmlToMatrix
@@ -106,28 +102,31 @@ test('quiz-excel parses uncompressed XLSX and CSV archives, exports', async () =
   const ssXml = `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>PG</t></si></sst>`;
   const zipBuf = buildMinimalStoreZip({
     'xl/sharedStrings.xml': ssXml,
-    'xl/worksheets/sheet1.xml': sheetXml
+    'xl/worksheets/sheet1.xml': sheetXml,
   });
 
   const parsedXlsx = await parseAndValidateQuizImportFile({
     name: 'import-valid.xlsx',
-    arrayBuffer: async () => zipBuf
+    arrayBuffer: async () => zipBuf,
   });
   expect(parsedXlsx.errors).toEqual([]);
   expect(parsedXlsx.questions).toHaveLength(2);
   expect(parsedXlsx.totalPoints).toBe(100);
 
   // Invalid XLSX buffer rejects cleanly
-  await expect(parseAndValidateQuizImportFile({
-    name: 'broken.xlsx',
-    arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer
-  })).rejects.toThrow();
+  await expect(
+    parseAndValidateQuizImportFile({
+      name: 'broken.xlsx',
+      arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+    })
+  ).rejects.toThrow();
 
   // Semicolon-delimited CSV with quoted commas and wrong points reports validation error
-  const badCsv = 'Tipe Soal;Pertanyaan;Pilihan A;Pilihan B;Jawaban Benar;Poin\nUPLOAD;"Upload foto, max 1";;;;\nPG;Tanya;Ya;Tidak;X;30';
+  const badCsv =
+    'Tipe Soal;Pertanyaan;Pilihan A;Pilihan B;Jawaban Benar;Poin\nUPLOAD;"Upload foto, max 1";;;;\nPG;Tanya;Ya;Tidak;X;30';
   const badRes = await parseAndValidateQuizImportFile({
     name: 'invalid.csv',
-    text: async () => badCsv
+    text: async () => badCsv,
   });
   expect(badRes.errors.length).toBeGreaterThan(0);
 });
@@ -149,7 +148,7 @@ test('SessionSection toggles individual & all session accordions', () => {
       title: 'Pretest Awal',
       session_category: 'pretest',
       status: 'active',
-      materials: []
+      materials: [],
     },
     {
       session_id: 2,
@@ -157,16 +156,22 @@ test('SessionSection toggles individual & all session accordions', () => {
       session_category: 'modul',
       status: 'draft',
       materials: [
-        { material_id: 11, title: 'Video LOTO', material_type: 'video', content: 'https://youtu.be/abc', submitted_by_npk: '200001' }
-      ]
+        {
+          material_id: 11,
+          title: 'Video LOTO',
+          material_type: 'video',
+          content: 'https://youtu.be/abc',
+          submitted_by_npk: '200001',
+        },
+      ],
     },
     {
       session_id: 3,
       title: 'Post Test Akhir',
       session_category: 'posttest',
       status: 'active',
-      materials: []
-    }
+      materials: [],
+    },
   ];
 
   render(

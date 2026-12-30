@@ -93,7 +93,7 @@ test('DX_LMS_M_Form_Persist saves, restores, and edge cases', () => {
   win.localStorage.setItem('dls_sp_form_v1:route=/student/forum/new::#fRadioB', JSON.stringify({ v: 'b', c: true, isCheck: true, at: Date.now() }));
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Form_Persist.js');
+  require('../../public/assets/js/utils/DX_LMS_M_Form_Persist.js');
 
   assert.equal(win.document.getElementById('fTitle').value, 'Judul Tersimpan');
   assert.equal(win.document.getElementById('fCheck').checked, true);

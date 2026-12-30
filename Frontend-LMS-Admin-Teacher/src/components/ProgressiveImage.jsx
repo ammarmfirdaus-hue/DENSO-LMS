@@ -96,7 +96,7 @@ function enqueueImageLoad(onStart) {
       if (!this.settled && this.timeoutId) {
         this.done();
       }
-    }
+    },
   };
   pendingQueue.push(job);
   pumpQueue();
@@ -202,10 +202,7 @@ export default function ProgressiveImage({
   }
 
   return (
-    <span
-      ref={hostRef}
-      className={`relative block h-full w-full overflow-hidden ${wrapperClassName}`}
-    >
+    <span ref={hostRef} className={`relative block h-full w-full overflow-hidden ${wrapperClassName}`}>
       {!loaded && (
         <span
           aria-hidden="true"
@@ -240,4 +237,3 @@ ProgressiveImage.propTypes = {
   onLoad: PropTypes.func,
   priority: PropTypes.bool,
 };
-

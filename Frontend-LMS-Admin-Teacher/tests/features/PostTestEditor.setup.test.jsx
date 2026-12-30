@@ -10,19 +10,47 @@ const adminUser = {
   email: 'hendra@denso-lms.co.id',
   role: 'admin',
   permissions: [
-    'dashboard.view', 'activity.view', 'courses.view', 'courses.create', 'courses.manage_cover',
-    'courses.assign_trainer', 'courses.manage_sessions', 'materials.view', 'materials.submit',
-    'materials.send_to_reviewer', 'materials.review', 'materials.publish', 'materials.delete',
-    'quizzes.view', 'quizzes.manage', 'grades.view', 'grades.edit', 'users.view', 'users.manage',
-    'enrollments.view', 'enrollments.recommend', 'enrollments.decide', 'reviewers.view',
-    'reviewers.manage', 'forum.view', 'forum.participate', 'forum.moderate', 'notifications.view',
-    'notifications.send', 'settings.api', 'roles.manage'
-  ]
+    'dashboard.view',
+    'activity.view',
+    'courses.view',
+    'courses.create',
+    'courses.manage_cover',
+    'courses.assign_trainer',
+    'courses.manage_sessions',
+    'materials.view',
+    'materials.submit',
+    'materials.send_to_reviewer',
+    'materials.review',
+    'materials.publish',
+    'materials.delete',
+    'quizzes.view',
+    'quizzes.manage',
+    'grades.view',
+    'grades.edit',
+    'users.view',
+    'users.manage',
+    'enrollments.view',
+    'enrollments.recommend',
+    'enrollments.decide',
+    'reviewers.view',
+    'reviewers.manage',
+    'forum.view',
+    'forum.participate',
+    'forum.moderate',
+    'notifications.view',
+    'notifications.send',
+    'settings.api',
+    'roles.manage',
+  ],
 };
 
 let failRules = new Set();
 let confirmResult = true;
-let mock_importResult = { errors: [], questions: [{ questionType: 'pg', text: 'Q2', options: ['A', 'B'], correctOption: 0, points: 40 }], totalPoints: 40 };
+let mock_importResult = {
+  errors: [],
+  questions: [{ questionType: 'pg', text: 'Q2', options: ['A', 'B'], correctOption: 0, points: 40 }],
+  totalPoints: 40,
+};
 let mock_throwCompress = false;
 let mock_fetchFail = false;
 
@@ -35,49 +63,69 @@ const mock_apiMock = jest.fn(async (url, opts = {}) => {
     return {
       departments: [{ department_id: 1, name: 'Produksi', is_active: true }],
       positions: [{ position_id: 1, department_id: 1, name: 'Operator', is_active: true }],
-      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }]
+      plants: [{ plant_id: 1, name: 'Plant 1 Sunter', is_active: true }],
     };
   }
   if (url.startsWith('/jobs/users')) return { jobId: 91, total: 1 };
   if (url.startsWith('/notifications')) {
     return {
-      notifications: [{
-        notification_id: 7,
-        title: 'Info Penting',
-        message: 'Detail pesan',
-        sender_name: 'Admin',
-        category: 'announcement',
-        priority: 'important',
-        is_read: false,
-        created_at: '2026-12-22T09:00:00Z'
-      }],
+      notifications: [
+        {
+          notification_id: 7,
+          title: 'Info Penting',
+          message: 'Detail pesan',
+          sender_name: 'Admin',
+          category: 'announcement',
+          priority: 'important',
+          is_read: false,
+          created_at: '2026-12-22T09:00:00Z',
+        },
+      ],
       unreadCount: 1,
-      users: [{ employee_npk: '400001', fullname: 'Dina Rahmawati', role: 'student' }]
+      users: [{ employee_npk: '400001', fullname: 'Dina Rahmawati', role: 'student' }],
     };
   }
   if (url.startsWith('/courses/reviewer/queue')) {
-    return { courses: [{ course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', review_status: 'pending_review', category: 'Wajib' }] };
+    return {
+      courses: [
+        {
+          course_id: 1,
+          public_id: 'pub-1',
+          course_code: 'DX-01',
+          title: 'Safety LOTO',
+          review_status: 'pending_review',
+          category: 'Wajib',
+        },
+      ],
+    };
   }
   if (url.includes('/review-overview')) {
     return {
-      course: { course_id: 1, public_id: 'pub-1', course_code: 'DX-01', title: 'Safety LOTO', review_status: 'pending_review', reviewer_comment: '' },
+      course: {
+        course_id: 1,
+        public_id: 'pub-1',
+        course_code: 'DX-01',
+        title: 'Safety LOTO',
+        review_status: 'pending_review',
+        reviewer_comment: '',
+      },
       sessions: [{ session_id: 1, title: 'Sesi 1', session_category: 'modul', materials: [] }],
-      targetStudents: []
+      targetStudents: [],
     };
   }
   if (url.startsWith('/settings/backup')) return { tables: [{ key: 'users', label: 'Users', count: 10 }], history: [] };
   return { ok: true };
 });
 
-const { mockAlert } = ({
+const { mockAlert } = {
   mockAlert: {
     success: jest.fn(async () => {}),
     error: jest.fn(async () => {}),
     warning: jest.fn(async () => {}),
     confirm: jest.fn(async () => true),
-    prompt: jest.fn(async () => 'Alasan')
-  }
-});
+    prompt: jest.fn(async () => 'Alasan'),
+  },
+};
 
 jest.mock('../../src/api/client', () => {
   const actual = jest.requireActual('../../src/api/client');
@@ -85,11 +133,12 @@ jest.mock('../../src/api/client', () => {
     ...actual,
     api: (...args) => mock_apiMock(...args),
     fetchApi: jest.fn(() => {
-      if (mock_fetchFail) return { ok: false, status: 500, json: async () => ({ error: { message: 'Backup failed' } }) };
+      if (mock_fetchFail)
+        return { ok: false, status: 500, json: async () => ({ error: { message: 'Backup failed' } }) };
       return { ok: true, status: 200, blob: async () => ({ size: 128 }) };
     }),
     resolveCourseThumbnailUrl: (v) => v || '',
-    resolveAvatarUrl: (v) => v || ''
+    resolveAvatarUrl: (v) => v || '',
   };
 });
 
@@ -98,14 +147,17 @@ jest.mock('../../src/utils/compress-forum-image', () => ({
   compressImageToWebP: jest.fn(async (f) => {
     if (mock_throwCompress) throw new Error('Compress error');
     return f;
-  })
+  }),
 }));
-jest.mock('../../src/features/quizzes/quiz-excel', () => {
-  const actual = jest.requireActual('../../src/features/quizzes/quiz-excel');
+jest.mock('../../src/features/quizzes/utils/quiz-excel', () => {
+  const actual = jest.requireActual('../../src/features/quizzes/utils/quiz-excel');
   return { ...actual, parseAndValidateQuizImportFile: jest.fn(async () => mock_importResult) };
 });
 
-const { default: PostTestEditor, resolveQuizImageUrl } = require('../../src/features/quizzes/PostTestEditor.jsx');
+const {
+  default: PostTestEditor,
+  resolveQuizImageUrl,
+} = require('../../src/features/quizzes/components/PostTestEditor.jsx');
 const CreateUserPage = require('../../src/features/users/CreateUserPage.jsx').default;
 const BackupPage = require('../../src/features/settings/DX_LMS_M_Backup.jsx').default;
 const NotificationsPage = require('../../src/features/notifications/DX_LMS_T_Notifications.jsx').default;
@@ -138,27 +190,51 @@ describe('PostTestEditor.setup', () => {
     HTMLAnchorElement.prototype.click = jest.fn();
   });
 
-  afterEach(() => { cleanup(); sessionStorage.clear(); localStorage.clear(); });
+  afterEach(() => {
+    cleanup();
+    sessionStorage.clear();
+    localStorage.clear();
+  });
 
   // covers PostTestEditor resolveQuizImageUrl and import append vs.
   it('covers PostTestEditor resolveQuizImageUrl and import append vs', async () => {
     expect(resolveQuizImageUrl('uploads/q.png')).toContain('/uploads/q.png');
     const { container } = render(
-      <PostTestEditor value={{ title: 'Post Test', questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 60 }] }} onChange={jest.fn()} />
+      <PostTestEditor
+        value={{
+          title: 'Post Test',
+          questions: [{ questionType: 'pg', text: 'Q1', options: ['A', 'B'], correctOption: 0, points: 60 }],
+        }}
+        onChange={jest.fn()}
+      />
     );
     const fileIn = container.querySelector('input[type="file"]');
     expect(fileIn).toBeTruthy();
 
     confirmResult = false;
-    mock_importResult = { errors: [], questions: [{ questionType: 'pg', text: 'Q2', options: ['A', 'B'], correctOption: 0, points: 40 }], totalPoints: 40 };
+    mock_importResult = {
+      errors: [],
+      questions: [{ questionType: 'pg', text: 'Q2', options: ['A', 'B'], correctOption: 0, points: 40 }],
+      totalPoints: 40,
+    };
     fireEvent.change(fileIn, { target: { files: [new File(['x'], 'q.xlsx')] } });
-    await waitFor(() => { expect(mockAlert.error.mock.calls).toEqual([]); expect(mockAlert.success).toHaveBeenCalled(); });
+    await waitFor(() => {
+      expect(mockAlert.error.mock.calls).toEqual([]);
+      expect(mockAlert.success).toHaveBeenCalled();
+    });
 
     mockAlert.success.mockClear();
     confirmResult = true;
-    mock_importResult = { errors: [], questions: [{ questionType: 'pg', text: 'Q3', options: ['A', 'B'], correctOption: 0, points: 80 }], totalPoints: 80 };
+    mock_importResult = {
+      errors: [],
+      questions: [{ questionType: 'pg', text: 'Q3', options: ['A', 'B'], correctOption: 0, points: 80 }],
+      totalPoints: 80,
+    };
     fireEvent.change(fileIn, { target: { files: [new File(['x'], 'q2.xlsx')] } });
-    await waitFor(() => { expect(mockAlert.error.mock.calls).toEqual([]); expect(mockAlert.success).toHaveBeenCalled(); });
+    await waitFor(() => {
+      expect(mockAlert.error.mock.calls).toEqual([]);
+      expect(mockAlert.success).toHaveBeenCalled();
+    });
   });
 
   // covers CreateUserPage queue success + error & BackupPage download.
@@ -218,21 +294,39 @@ describe('PostTestEditor.setup', () => {
   it('covers ReviewerPortal invalid token and edge cases', async () => {
     failRules.add('/consume');
     failRules.add('/redeem');
-    render(<MemoryRouter initialEntries={['/review?token=badtok']}><Routes><Route path="*" element={<ReviewerPortalPage />} /></Routes></MemoryRouter>);
+    render(
+      <MemoryRouter initialEntries={['/review?token=badtok']}>
+        <Routes>
+          <Route path="*" element={<ReviewerPortalPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
     await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
     cleanup();
 
     failRules.clear();
     failRules.add('/courses/reviewer/queue');
     sessionStorage.setItem('dls_reviewer_portal_token', 'tok-expired');
-    render(<MemoryRouter initialEntries={['/review']}><Routes><Route path="*" element={<ReviewerPortalPage />} /></Routes></MemoryRouter>);
+    render(
+      <MemoryRouter initialEntries={['/review']}>
+        <Routes>
+          <Route path="*" element={<ReviewerPortalPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
     await waitFor(() => expect(mockAlert.error).toHaveBeenCalled());
     cleanup();
 
     failRules.clear();
     mockAlert.error.mockClear();
     sessionStorage.setItem('dls_reviewer_portal_token', 'tok-ok');
-    render(<MemoryRouter initialEntries={['/review']}><Routes><Route path="*" element={<ReviewerPortalPage />} /></Routes></MemoryRouter>);
+    render(
+      <MemoryRouter initialEntries={['/review']}>
+        <Routes>
+          <Route path="*" element={<ReviewerPortalPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
     fireEvent.click((await screen.findByText('Safety LOTO')).closest('button'));
     fireEvent.click(await screen.findByRole('button', { name: /Setujui Course/i }));
     await waitFor(() => expect(mockAlert.success).toHaveBeenCalled());

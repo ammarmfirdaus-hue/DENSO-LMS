@@ -14,11 +14,11 @@ import SearchableSelect from '../../components/SearchableSelect';
 import StatCard from '../../components/StatCard';
 import { hasPermission } from '../../utils/access-control';
 import showAlert from '../../utils/alert';
-import { useQueryParamState } from '../../utils/useQueryParamState';
-import { useQueueRefresh } from '../../utils/useQueueRefresh';
-import QuizCard from './quizzes-page/QuizCard';
-import QuizDetailModal from './quizzes-page/QuizDetailModal';
-import QuizEditorModal, { blankQuestion } from './quizzes-page/QuizEditorModal';
+import { useQueryParamState } from '../../hooks/useQueryParamState';
+import { useQueueRefresh } from '../../hooks/useQueueRefresh';
+import QuizCard from './components/quizzes-page/QuizCard';
+import QuizDetailModal from './components/quizzes-page/QuizDetailModal';
+import QuizEditorModal, { blankQuestion } from './components/quizzes-page/QuizEditorModal';
 
 function QuizzesCatalogSection({
   loading,
@@ -62,13 +62,21 @@ function QuizzesCatalogSection({
             />
             <span>Pilih semua quiz pada hasil filter ({filteredQuizzes.length})</span>
           </label>
-          {selectedFilteredQuizzes.length > 0 && <span className="ml-auto text-xs font-semibold text-primary">{selectedFilteredQuizzes.length} dipilih</span>}
+          {selectedFilteredQuizzes.length > 0 && (
+            <span className="ml-auto text-xs font-semibold text-primary">{selectedFilteredQuizzes.length} dipilih</span>
+          )}
         </div>
       )}
 
       {quizPage.total > 0 && (
         <Card noPadding className="overflow-hidden">
-          <Pagination position="top" {...quizPage} onPageChange={quizPage.setPage} onPageSizeChange={quizPage.setPageSize} pageSizes={[25, 50, 100, 200]} />
+          <Pagination
+            position="top"
+            {...quizPage}
+            onPageChange={quizPage.setPage}
+            onPageSizeChange={quizPage.setPageSize}
+            pageSizes={[25, 50, 100, 200]}
+          />
         </Card>
       )}
 
@@ -90,7 +98,12 @@ function QuizzesCatalogSection({
       </section>
 
       <Card noPadding className="overflow-hidden">
-        <Pagination {...quizPage} onPageChange={quizPage.setPage} onPageSizeChange={quizPage.setPageSize} pageSizes={[25, 50, 100, 200]} />
+        <Pagination
+          {...quizPage}
+          onPageChange={quizPage.setPage}
+          onPageSizeChange={quizPage.setPageSize}
+          pageSizes={[25, 50, 100, 200]}
+        />
       </Card>
     </>
   );
@@ -213,15 +226,22 @@ export default function QuizzesPage() {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
-  useQueueRefresh(useCallback(() => load({ silent: true }), [load]), { includeItemSettled: true });
+  useQueueRefresh(
+    useCallback(() => load({ silent: true }), [load]),
+    { includeItemSettled: true }
+  );
 
   const filtered = useMemo(
     () =>
       courses.filter((course) => {
-        const matchesSearch = `${course.title} ${course.course_code} ${course.quiz?.title || ''}`.toLowerCase().includes(search.trim().toLowerCase());
+        const matchesSearch = `${course.title} ${course.course_code} ${course.quiz?.title || ''}`
+          .toLowerCase()
+          .includes(search.trim().toLowerCase());
         if (!matchesSearch) return false;
         if (statusFilter === 'published') return course.quiz?.status === 'published';
         if (statusFilter === 'draft') return course.quiz?.status !== 'published';
@@ -257,8 +277,11 @@ export default function QuizzesPage() {
   function toggleAllFilteredQuizzes() {
     setSelectedCourses((previous) => {
       const next = new Set(previous);
-      const allSelected = filteredQuizzes.length > 0 && filteredQuizzes.every((course) => next.has(String(course.course_code)));
-      filteredQuizzes.forEach((course) => (allSelected ? next.delete(String(course.course_code)) : next.add(String(course.course_code))));
+      const allSelected =
+        filteredQuizzes.length > 0 && filteredQuizzes.every((course) => next.has(String(course.course_code)));
+      filteredQuizzes.forEach((course) =>
+        allSelected ? next.delete(String(course.course_code)) : next.add(String(course.course_code))
+      );
       return next;
     });
   }
@@ -275,16 +298,25 @@ export default function QuizzesPage() {
     });
     if (!confirmed) return;
 
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       const result = await api('/jobs/records/delete', {
         method: 'POST',
         body: JSON.stringify({
-          items: selectedFilteredQuizzes.map((course) => ({ kind: 'quiz', courseCode: course.course_code, label: `${course.title} (${course.course_code})` })),
+          items: selectedFilteredQuizzes.map((course) => ({
+            kind: 'quiz',
+            courseCode: course.course_code,
+            label: `${course.title} (${course.course_code})`,
+          })),
         }),
       });
       setSelectedCourses(new Set());
-      void showAlert.success('Penghapusan Masuk Antrean', `${result.total} quiz akan diproses satu per satu. Progress tersimpan jika halaman dimuat ulang.`);
+      void showAlert.success(
+        'Penghapusan Masuk Antrean',
+        `${result.total} quiz akan diproses satu per satu. Progress tersimpan jika halaman dimuat ulang.`
+      );
     } catch (deleteError) {
       setError(deleteError.message);
       void showAlert.error('Gagal Membuat Antrean Hapus', deleteError.message);
@@ -294,7 +326,9 @@ export default function QuizzesPage() {
   }
 
   async function openEditor(course) {
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       const result = await api(`/quizzes/${encodeURIComponent(course.course_code)}`);
       const quiz = result.quiz;
@@ -348,7 +382,9 @@ export default function QuizzesPage() {
       return;
     }
 
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       await api(`/quizzes/${encodeURIComponent(editor.course.course_code)}`, {
         method: editor.quizId ? 'PUT' : 'POST',
@@ -366,7 +402,8 @@ export default function QuizzesPage() {
         }),
       });
       setEditor(null);
-      const saveMsg = 'Quiz berhasil disimpan. Student hanya dapat mengerjakan satu kali setelah seluruh materi selesai.';
+      const saveMsg =
+        'Quiz berhasil disimpan. Student hanya dapat mengerjakan satu kali setelah seluruh materi selesai.';
       setNotice(saveMsg);
       void showAlert.success('Quiz Disimpan', saveMsg);
       await load();
@@ -381,16 +418,19 @@ export default function QuizzesPage() {
   async function removeQuiz(course) {
     const confirmed = await showAlert.confirm({
       title: 'Hapus Quiz Course?',
-      text: Number(course.quiz?.attempt_count || 0) > 0
-        ? 'Quiz yang sudah dikerjakan akan dinonaktifkan agar nilai dan riwayat student tetap tersimpan.'
-        : `Quiz untuk ${course.title} akan dihapus.`,
+      text:
+        Number(course.quiz?.attempt_count || 0) > 0
+          ? 'Quiz yang sudah dikerjakan akan dinonaktifkan agar nilai dan riwayat student tetap tersimpan.'
+          : `Quiz untuk ${course.title} akan dihapus.`,
       confirmText: 'Ya, Hapus Quiz',
       cancelText: 'Batal',
       danger: true,
     });
     if (!confirmed) return;
 
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       const result = await api(`/quizzes/${encodeURIComponent(course.course_code)}`, { method: 'DELETE' });
       const delMsg = result.message || 'Quiz berhasil dihapus.';
@@ -439,7 +479,13 @@ export default function QuizzesPage() {
               ]}
             />
             {isAdmin && selectedFilteredQuizzes.length > 0 && (
-              <Button variant="danger" size="sm" disabled={busy} onClick={deleteSelectedQuizzes} icon={<Trash2 className="size-4" />}>
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={busy}
+                onClick={deleteSelectedQuizzes}
+                icon={<Trash2 className="size-4" />}
+              >
                 Hapus Terpilih ({selectedFilteredQuizzes.length})
               </Button>
             )}
@@ -448,14 +494,54 @@ export default function QuizzesPage() {
       />
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Course Terdaftar" to="/quizzes#quizzes-list" value={summary.coursesTotal} icon={<BookOpen className="size-5" />} tone="secondary" loading={loading} />
-        <StatCard label="Quiz Terbit" to="/quizzes?status=published#quizzes-list" value={summary.published} icon={<CheckCircle2 className="size-5" />} tone="tertiary" loading={loading} />
-        <StatCard label="Quiz Draft / Nonaktif" to="/quizzes?status=draft#quizzes-list" value={summary.draft} icon={<FileEdit className="size-5" />} tone="warning" loading={loading} />
-        <StatCard label="Total Pengerjaan" to="/quizzes#quizzes-list" value={summary.attempts} icon={<Users className="size-5" />} tone="info" subtext="Percobaan student" loading={loading} />
+        <StatCard
+          label="Course Terdaftar"
+          to="/quizzes#quizzes-list"
+          value={summary.coursesTotal}
+          icon={<BookOpen className="size-5" />}
+          tone="secondary"
+          loading={loading}
+        />
+        <StatCard
+          label="Quiz Terbit"
+          to="/quizzes?status=published#quizzes-list"
+          value={summary.published}
+          icon={<CheckCircle2 className="size-5" />}
+          tone="tertiary"
+          loading={loading}
+        />
+        <StatCard
+          label="Quiz Draft / Nonaktif"
+          to="/quizzes?status=draft#quizzes-list"
+          value={summary.draft}
+          icon={<FileEdit className="size-5" />}
+          tone="warning"
+          loading={loading}
+        />
+        <StatCard
+          label="Total Pengerjaan"
+          to="/quizzes#quizzes-list"
+          value={summary.attempts}
+          icon={<Users className="size-5" />}
+          tone="info"
+          subtext="Percobaan student"
+          loading={loading}
+        />
       </section>
 
-      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
-      {notice && <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">{notice}</output>}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {error}
+        </div>
+      )}
+      {notice && (
+        <output className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {notice}
+        </output>
+      )}
 
       <div id="quizzes-list" className="scroll-mt-20 space-y-4">
         <QuizzesCatalogSection
@@ -477,15 +563,28 @@ export default function QuizzesPage() {
         />
       </div>
 
-      <QuizEditorModal editor={editor} setEditor={setEditor} busy={busy} onClose={() => setEditor(null)} onSave={save} />
+      <QuizEditorModal
+        editor={editor}
+        setEditor={setEditor}
+        busy={busy}
+        onClose={() => setEditor(null)}
+        onSave={save}
+      />
 
       <QuizDetailModal
         course={viewingQuizCourse}
         details={viewingQuizDetails}
         loading={loadingQuizDetails}
         canManageQuiz={canManageQuiz}
-        onClose={() => { setViewingQuizCourse(null); setViewingQuizDetails(null); }}
-        onEdit={(c) => { setViewingQuizCourse(null); setViewingQuizDetails(null); void openEditor(c); }}
+        onClose={() => {
+          setViewingQuizCourse(null);
+          setViewingQuizDetails(null);
+        }}
+        onEdit={(c) => {
+          setViewingQuizCourse(null);
+          setViewingQuizDetails(null);
+          void openEditor(c);
+        }}
       />
     </div>
   );

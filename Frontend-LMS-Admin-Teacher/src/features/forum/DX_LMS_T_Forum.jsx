@@ -6,14 +6,10 @@ import { hasPermission } from '../../utils/access-control';
 import PageHeader from '../../components/PageHeader';
 import useAutoClear from '../../hooks/useAutoClear';
 import showAlert from '../../utils/alert';
-import ForumCourseHub from './ForumCourseHub';
-import ForumCourseDetail from './ForumCourseDetail';
-import ForumThreadModal from './ForumThreadModal';
-import {
-  THREAD_STATUS_META,
-  groupSessionsByCourse,
-  sessionKey
-} from './forum-utils';
+import ForumCourseHub from './components/ForumCourseHub';
+import ForumCourseDetail from './components/ForumCourseDetail';
+import ForumThreadModal from './components/ForumThreadModal';
+import { THREAD_STATUS_META, groupSessionsByCourse, sessionKey } from './utils/forum-utils';
 
 // Discussion forum page orchestrating the course card hub, URL-synced course room, and live SSE updates.
 export default function ForumPage() {
@@ -46,9 +42,7 @@ export default function ForumPage() {
   const selectedSession = useMemo(() => {
     if (!selectedCourse) return null;
     if (selectedSessionParam) {
-      const exact = selectedCourse.sessions.find(
-        (s) => String(s.session_code) === String(selectedSessionParam)
-      );
+      const exact = selectedCourse.sessions.find((s) => String(s.session_code) === String(selectedSessionParam));
       if (exact) return exact;
     }
     return selectedCourse.sessions[0] || null;
@@ -95,7 +89,7 @@ export default function ForumPage() {
     try {
       const query = new URLSearchParams({
         courseCode: selectedSession.course_code,
-        sessionCode: String(selectedSession.session_code)
+        sessionCode: String(selectedSession.session_code),
       });
       const result = await api(`/forum/management/threads?${query}`);
       setThreads(result.threads || []);
@@ -138,7 +132,9 @@ export default function ForumPage() {
         if (active) setLoadingSessions(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -148,7 +144,7 @@ export default function ForumPage() {
       try {
         const query = new URLSearchParams({
           courseCode: selectedSession.course_code,
-          sessionCode: String(selectedSession.session_code)
+          sessionCode: String(selectedSession.session_code),
         });
         const result = await api(`/forum/management/threads?${query}`);
         if (!active) return;
@@ -162,7 +158,9 @@ export default function ForumPage() {
         if (active) setLoadingThreads(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [selectedSession]);
 
   useEffect(() => {
@@ -179,7 +177,9 @@ export default function ForumPage() {
         }
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [expanded, selectedSession, details]);
 
   // Subscribes to /forum/events SSE stream for the active course session to sync threads and replies live.
@@ -187,17 +187,21 @@ export default function ForumPage() {
     if (!selectedSession) return undefined;
     const query = new URLSearchParams({
       courseCode: selectedSession.course_code,
-      sessionCode: String(selectedSession.session_code)
+      sessionCode: String(selectedSession.session_code),
     });
     const events = new EventSource(`${API_BASE}/forum/events?${query}`, {
-      withCredentials: true
+      withCredentials: true,
     });
     events.addEventListener('forum', (event) => {
       loadThreads();
       if (expandedRef.current) loadDetails(expandedRef.current);
       try {
         const payload = JSON.parse(event.data || '{}');
-        if (payload.type === 'session_status' || payload.type === 'thread_created' || payload.type === 'reply_created') {
+        if (
+          payload.type === 'session_status' ||
+          payload.type === 'thread_created' ||
+          payload.type === 'reply_created'
+        ) {
           loadSessions({ silent: true });
         }
       } catch {
@@ -220,7 +224,7 @@ export default function ForumPage() {
     setLoadingThreads(Boolean(firstSession));
     setSearchParams({
       course: course.course_code,
-      ...(firstSession ? { session: String(firstSession.session_code) } : {})
+      ...(firstSession ? { session: String(firstSession.session_code) } : {}),
     });
   };
 
@@ -236,7 +240,7 @@ export default function ForumPage() {
     setLoadingThreads(true);
     setSearchParams({
       course: session.course_code,
-      session: String(session.session_code)
+      session: String(session.session_code),
     });
   };
 
@@ -283,7 +287,7 @@ export default function ForumPage() {
               courseCode: selectedSession.course_code,
               sessionCode: String(selectedSession.session_code),
               title: data.get('title'),
-              body: data.get('body')
+              body: data.get('body'),
             });
       if (body instanceof FormData) {
         body.set('courseCode', selectedSession.course_code);
@@ -315,10 +319,7 @@ export default function ForumPage() {
       if (image instanceof File && image.size > 0) {
         data.set('image', await compressForumImage(image));
       }
-      const body =
-        image instanceof File && image.size > 0
-          ? data
-          : JSON.stringify({ body: data.get('body') });
+      const body = image instanceof File && image.size > 0 ? data : JSON.stringify({ body: data.get('body') });
       await api(`/forum/threads/${threadId}/replies`, { method: 'POST', body });
       window.DLS_REACT_PERSIST?.clearContainer(form);
       form.reset();
@@ -338,14 +339,12 @@ export default function ForumPage() {
     try {
       const result = await api('/forum/likes', {
         method: 'POST',
-        body: JSON.stringify({ targetType, targetId })
+        body: JSON.stringify({ targetType, targetId }),
       });
       if (targetType === 'thread') {
         setThreads((current) =>
           current.map((item) =>
-            item.thread_id === targetId
-              ? { ...item, likes_count: result.likes_count, liked_by_me: result.liked }
-              : item
+            item.thread_id === targetId ? { ...item, likes_count: result.likes_count, liked_by_me: result.liked } : item
           )
         );
       } else {
@@ -360,8 +359,8 @@ export default function ForumPage() {
                 item.reply_id === targetId
                   ? { ...item, likes_count: result.likes_count, liked_by_me: result.liked }
                   : item
-              )
-            }
+              ),
+            },
           };
         });
       }
@@ -375,7 +374,7 @@ export default function ForumPage() {
     try {
       await api(`/forum/${thread.thread_id}/status`, {
         method: 'PATCH',
-        body: JSON.stringify({ status })
+        body: JSON.stringify({ status }),
       });
       void showAlert.success(
         'Status Diskusi Diperbarui',
@@ -408,7 +407,7 @@ export default function ForumPage() {
           Promise.all([
             loadSessions(),
             selectedSession ? loadThreads() : Promise.resolve(),
-            expandedRef.current ? loadDetails(expandedRef.current) : Promise.resolve()
+            expandedRef.current ? loadDetails(expandedRef.current) : Promise.resolve(),
           ])
         }
         refreshing={loadingSessions || loadingThreads}
@@ -430,11 +429,7 @@ export default function ForumPage() {
       )}
 
       {!selectedCourse ? (
-        <ForumCourseHub
-          courses={courses}
-          loading={loadingSessions}
-          onEnterCourse={handleEnterCourse}
-        />
+        <ForumCourseHub courses={courses} loading={loadingSessions} onEnterCourse={handleEnterCourse} />
       ) : (
         <>
           <ForumCourseDetail

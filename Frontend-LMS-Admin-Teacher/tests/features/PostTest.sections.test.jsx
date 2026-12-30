@@ -9,7 +9,7 @@ jest.mock('../../src/api/client', () => ({
   API_BASE: 'http://127.0.0.1:3001/api/v1',
   api: (...args) => mockApi(...args),
   authToken: { get: () => 'tok-test' },
-  default: (...args) => mockApi(...args)
+  default: (...args) => mockApi(...args),
 }));
 
 jest.mock('../../src/utils/alert', () => {
@@ -20,13 +20,13 @@ jest.mock('../../src/utils/alert', () => {
       success: jest.fn(async () => ({})),
       error: jest.fn(async () => ({})),
       warning: jest.fn(async () => ({})),
-      confirm: jest.fn(async () => true)
-    })
+      confirm: jest.fn(async () => true),
+    }),
   };
 });
 
-const PostTestEditor = require('../../src/features/quizzes/PostTestEditor').default;
-const SessionSection = require('../../src/features/courses/course-detail/SessionSection').default;
+const PostTestEditor = require('../../src/features/quizzes/components/PostTestEditor').default;
+const SessionSection = require('../../src/features/courses/components/course-detail/SessionSection').default;
 const SubmitMaterialModal = require('../../src/features/materials/SubmitMaterialModal').default;
 const GlobalImagePreview = require('../../src/components/GlobalImagePreview').default;
 
@@ -37,7 +37,7 @@ beforeEach(() => {
     if (String(path).includes('/detail')) {
       return {
         course: { course_id: 10, title: 'Course K3' },
-        sessions: [{ session_id: 10, title: 'Modul 1', session_category: 'modul', materials: [] }]
+        sessions: [{ session_id: 10, title: 'Modul 1', session_category: 'modul', materials: [] }],
       };
     }
     return { ok: true };
@@ -60,11 +60,15 @@ test('PostTestEditor exercises metadata updates and edge cases', async () => {
     status: 'published',
     questions: [
       { questionType: 'pg', text: 'Arti LOTO?', points: 60, options: ['Lock Out', 'Light Out'], correctOption: 0 },
-      { questionType: 'essay', text: 'Jelaskan APD', points: 40, answerKey: 'Helm' }
-    ]
+      { questionType: 'essay', text: 'Jelaskan APD', points: 40, answerKey: 'Helm' },
+    ],
   };
-  const onChange = (next) => { latestQuiz = next; };
-  const { container, rerender } = render(<PostTestEditor value={latestQuiz} onChange={onChange} modeLabel="Post Test" />);
+  const onChange = (next) => {
+    latestQuiz = next;
+  };
+  const { container, rerender } = render(
+    <PostTestEditor value={latestQuiz} onChange={onChange} modeLabel="Post Test" />
+  );
 
   // Click Bagi Rata 100 button if present and toggle quiz status
   const avgBtn = screen.queryByRole('button', { name: /bagi rata/i });
@@ -73,7 +77,11 @@ test('PostTestEditor exercises metadata updates and edge cases', async () => {
   // Trigger invalid file upload on Excel import input
   const fileInput = container.querySelector('input[type="file"]');
   if (fileInput) {
-    const csvFile = new File(['NO;TIPE SOAL;PERTANYAAN;SKOR;OPSI A;OPSI B;KUNCI PG\n1;pg;Tes CSV?;100;Ya;Tidak;A'], 'import.csv', { type: 'text/csv' });
+    const csvFile = new File(
+      ['NO;TIPE SOAL;PERTANYAAN;SKOR;OPSI A;OPSI B;KUNCI PG\n1;pg;Tes CSV?;100;Ya;Tidak;A'],
+      'import.csv',
+      { type: 'text/csv' }
+    );
     csvFile.text = async () => 'NO;TIPE SOAL;PERTANYAAN;SKOR;OPSI A;OPSI B;KUNCI PG\n1;pg;Tes CSV?;100;Ya;Tidak;A';
     fireEvent.change(fileInput, { target: { files: [csvFile] } });
     await waitFor(() => expect(latestQuiz.questions.length).toBeGreaterThanOrEqual(1));
@@ -93,10 +101,27 @@ test('SessionSection and SubmitMaterialModal handle type toggles', async () => {
       session_category: 'modul',
       status: 'active',
       materials: [
-        { submission_id: 1, material_id: 1, title: 'Materi PDF', content_type: 'pdf', material_type: 'pdf', min_read_minutes: 3, fileUrl: '/files/1.pdf', status: 'published' },
-        { submission_id: 2, material_id: 2, title: 'Video LOTO', content_type: 'video', material_type: 'video', content: 'https://youtu.be/abc', status: 'published' }
-      ]
-    }
+        {
+          submission_id: 1,
+          material_id: 1,
+          title: 'Materi PDF',
+          content_type: 'pdf',
+          material_type: 'pdf',
+          min_read_minutes: 3,
+          fileUrl: '/files/1.pdf',
+          status: 'published',
+        },
+        {
+          submission_id: 2,
+          material_id: 2,
+          title: 'Video LOTO',
+          content_type: 'video',
+          material_type: 'video',
+          content: 'https://youtu.be/abc',
+          status: 'published',
+        },
+      ],
+    },
   ];
 
   const { container } = render(
@@ -106,7 +131,14 @@ test('SessionSection and SubmitMaterialModal handle type toggles', async () => {
         detail={{ loading: false, items: sessionList[0].materials }}
         sessions={sessionList}
         visibleSessions={sessionList}
-        sessionPage={{ pagedItems: sessionList, page: 1, totalPages: 1, totalItems: 1, setPage: jest.fn(), pageSize: 10 }}
+        sessionPage={{
+          pagedItems: sessionList,
+          page: 1,
+          totalPages: 1,
+          totalItems: 1,
+          setPage: jest.fn(),
+          pageSize: 10,
+        }}
         contentSearch=""
         moduleQuizzes={{}}
         postTest={{ title: 'Post Test', questions: [{ text: 'Q1', points: 100 }] }}
@@ -115,7 +147,11 @@ test('SessionSection and SubmitMaterialModal handle type toggles', async () => {
         editLockTitle=""
         busy={false}
         isAdmin={true}
-        user={{ npk: '100001', role: 'admin', permissions: ['courses.manage_sessions', 'materials.submit', 'materials.delete', 'materials.publish'] }}
+        user={{
+          npk: '100001',
+          role: 'admin',
+          permissions: ['courses.manage_sessions', 'materials.submit', 'materials.delete', 'materials.publish'],
+        }}
         canManageSessions={true}
         canSubmitMaterial={true}
         canDeleteAny={true}
@@ -152,7 +188,9 @@ test('SessionSection and SubmitMaterialModal handle type toggles', async () => {
 
   // Toggle material type in SubmitMaterialModal via button controls
   await waitFor(() => expect(screen.getAllByText('Materi PDF').length).toBeGreaterThanOrEqual(1));
-  const videoBtn = screen.getAllByRole('button', { name: /video/i }).find((b) => /URL atau unggah langsung/i.test(b.textContent || ''));
+  const videoBtn = screen
+    .getAllByRole('button', { name: /video/i })
+    .find((b) => /URL atau unggah langsung/i.test(b.textContent || ''));
   if (videoBtn) fireEvent.click(videoBtn);
   const linkBtn = screen.getAllByRole('button', { name: /link|tautan/i }).slice(-1)[0];
   if (linkBtn) fireEvent.click(linkBtn);

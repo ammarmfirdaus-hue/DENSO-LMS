@@ -13,7 +13,7 @@ import {
   Search,
   MapPin,
   Sparkles,
-  Headphones
+  Headphones,
 } from 'lucide-react';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
@@ -24,7 +24,7 @@ const ROLE_TABS = [
   { id: 'admin', label: 'Administrator' },
   { id: 'teacher', label: 'Teacher / Trainer' },
   { id: 'reviewer', label: 'Reviewer Materi' },
-  { id: 'student', label: 'Student / Siswa' }
+  { id: 'student', label: 'Student / Siswa' },
 ];
 
 const GUIDES = [
@@ -33,71 +33,74 @@ const GUIDES = [
     title: '1. Manajemen Pembelajaran & Kurikulum (Courses)',
     roles: ['admin', 'teacher'],
     icon: BookOpen,
-    summary: 'Panduan lengkap membuat kurikulum pelatihan, mengatur sesi pertemuan, mengunggah sampul, dan menugaskan pengampu.',
+    summary:
+      'Panduan lengkap membuat kurikulum pelatihan, mengatur sesi pertemuan, mengunggah sampul, dan menugaskan pengampu.',
     steps: [
       {
         title: 'Membuat Course Baru',
-        desc: 'Buka menu Pembelajaran > Kelola Course, lalu klik tombol "+ Buat Course Baru". Masukkan kode unik course (contoh: DENSO-MFG-01), judul lengkap, deskripsi tujuan pelatihan, kategori (Wajib bagi seluruh karyawan atau Opsional untuk pengembangan mandiri), dan pilih Trainer pengampu.'
+        desc: 'Buka menu Pembelajaran > Kelola Course, lalu klik tombol "+ Buat Course Baru". Masukkan kode unik course (contoh: DENSO-MFG-01), judul lengkap, deskripsi tujuan pelatihan, kategori (Wajib bagi seluruh karyawan atau Opsional untuk pengembangan mandiri), dan pilih Trainer pengampu.',
       },
       {
         title: 'Menyusun Sesi Pertemuan & Modul',
-        desc: 'Pada halaman Detail Course, gunakan panel "Manajemen Sesi Pertemuan" untuk menambahkan sesi pertemuan (Sesi 1, Sesi 2, dst.). Setiap sesi dapat memiliki judul fokus pembahasan dan urutan yang fleksibel.'
+        desc: 'Pada halaman Detail Course, gunakan panel "Manajemen Sesi Pertemuan" untuk menambahkan sesi pertemuan (Sesi 1, Sesi 2, dst.). Setiap sesi dapat memiliki judul fokus pembahasan dan urutan yang fleksibel.',
       },
       {
         title: 'Mengunggah Foto Sampul Course',
-        desc: 'Klik tombol "Unggah Sampul" pada kartu header course. Sistem mendukung gambar format JPG, PNG, atau WebP. Gambar sampul akan otomatis dioptimasi dan ditampilkan pada katalog siswa.'
-      }
-    ]
+        desc: 'Klik tombol "Unggah Sampul" pada kartu header course. Sistem mendukung gambar format JPG, PNG, atau WebP. Gambar sampul akan otomatis dioptimasi dan ditampilkan pada katalog siswa.',
+      },
+    ],
   },
   {
     id: 'materials-workflow',
     title: '2. Alur Pengajuan & Persetujuan Materi (Materials)',
     roles: ['admin', 'teacher', 'reviewer'],
     icon: FileCheck2,
-    summary: 'Siklus lengkap verifikasi materi mulai dari pengajuan trainer, pemeriksaan pra-review admin, review mandiri, hingga terbit.',
+    summary:
+      'Siklus lengkap verifikasi materi mulai dari pengajuan trainer, pemeriksaan pra-review admin, review mandiri, hingga terbit.',
     steps: [
       {
         title: 'Pengajuan Materi oleh Trainer',
-        desc: 'Trainer membuka menu Kelola Materi > "+ Ajukan Materi Baru". Pilih course dan sesi pertemuan tujuan, tentukan format materi (Video MP4/WebM hingga 250 MB, Dokumen PDF/Docx, Teks Pelatihan, atau Tautan Interaktif), isi ringkasan materi, lalu kirim ke antrean.'
+        desc: 'Trainer membuka menu Kelola Materi > "+ Ajukan Materi Baru". Pilih course dan sesi pertemuan tujuan, tentukan format materi (Video MP4/WebM hingga 250 MB, Dokumen PDF/Docx, Teks Pelatihan, atau Tautan Interaktif), isi ringkasan materi, lalu kirim ke antrean.',
       },
       {
         title: 'Pemeriksaan Pra-Review oleh Admin',
-        desc: 'Admin memeriksa materi di tab "Menunggu Admin". Admin dapat mempratinjau isi konten dokumen/video, memastikan kelayakan awal, lalu menugaskan Reviewer spesifik dan mengirimkan tautan sesi review.'
+        desc: 'Admin memeriksa materi di tab "Menunggu Admin". Admin dapat mempratinjau isi konten dokumen/video, memastikan kelayakan awal, lalu menugaskan Reviewer spesifik dan mengirimkan tautan sesi review.',
       },
       {
         title: 'Sesi Review Mandiri oleh Reviewer (2 Jam)',
-        desc: 'Reviewer mengakses tautan review khusus. Tautan berlaku selama 2 jam. Reviewer memeriksa materi di panel pratinjau, menuliskan catatan evaluasi konstruktif, lalu menekan "Setujui Materi" atau "Minta Revisi".'
+        desc: 'Reviewer mengakses tautan review khusus. Tautan berlaku selama 2 jam. Reviewer memeriksa materi di panel pratinjau, menuliskan catatan evaluasi konstruktif, lalu menekan "Setujui Materi" atau "Minta Revisi".',
       },
       {
         title: 'Penerbitan Materi Final ke Portal Siswa',
-        desc: 'Setelah disetujui reviewer, Admin menekan tombol "Terbitkan Materi" untuk mempublikasikan materi ke katalog resmi yang langsung dapat diakses dan dipelajari oleh seluruh siswa terdaftar.'
-      }
-    ]
+        desc: 'Setelah disetujui reviewer, Admin menekan tombol "Terbitkan Materi" untuk mempublikasikan materi ke katalog resmi yang langsung dapat diakses dan dipelajari oleh seluruh siswa terdaftar.',
+      },
+    ],
   },
   {
     id: 'quiz-and-grades',
     title: '3. Evaluasi Kuis, Rekap Nilai & Sertifikat (Assessment)',
     roles: ['admin', 'teacher'],
     icon: Award,
-    summary: 'Tata cara membuat kuis evaluasi kelulusan, input nilai akhir instruktur, dan penerbitan sertifikat digital resmi.',
+    summary:
+      'Tata cara membuat kuis evaluasi kelulusan, input nilai akhir instruktur, dan penerbitan sertifikat digital resmi.',
     steps: [
       {
         title: 'Menyusun Paket Quiz Course',
-        desc: 'Pada menu Kelola Quiz, pilih course yang ingin dievaluasi lalu klik "Buat Quiz" atau "Edit Quiz". Atur judul kuis, petunjuk pengerjaan, nilai kelulusan minimal (Passing Score, misal 75), dan tambahkan pertanyaan pilihan ganda (opsi A hingga D) beserta kunci jawaban yang benar.'
+        desc: 'Pada menu Kelola Quiz, pilih course yang ingin dievaluasi lalu klik "Buat Quiz" atau "Edit Quiz". Atur judul kuis, petunjuk pengerjaan, nilai kelulusan minimal (Passing Score, misal 75), dan tambahkan pertanyaan pilihan ganda (opsi A hingga D) beserta kunci jawaban yang benar.',
       },
       {
         title: 'Pemantauan Capaian & Input Nilai Akhir Siswa',
-        desc: 'Buka menu Kelola Nilai. Tabel menampilkan persentase progres belajar siswa, jumlah sesi tuntas, dan skor kuis. Instruktur atau Admin dapat mengisi kolom "Nilai Akhir (0–100)" secara langsung dan menyimpan hasilnya.'
+        desc: 'Buka menu Kelola Nilai. Tabel menampilkan persentase progres belajar siswa, jumlah sesi tuntas, dan skor kuis. Instruktur atau Admin dapat mengisi kolom "Nilai Akhir (0–100)" secara langsung dan menyimpan hasilnya.',
       },
       {
         title: 'Penerbitan Sertifikat & Penghargaan Digital',
-        desc: 'Siswa yang telah menuntaskan seluruh sesi dan lulus kuis dapat diterbitkan sertifikat digital melalui tombol "Kirim Sertifikat". Sertifikat dapat diunduh dalam format PDF resmi dengan nomor seri unik.'
+        desc: 'Siswa yang telah menuntaskan seluruh sesi dan lulus kuis dapat diterbitkan sertifikat digital melalui tombol "Kirim Sertifikat". Sertifikat dapat diunduh dalam format PDF resmi dengan nomor seri unik.',
       },
       {
         title: 'Ekspor Rekapitulasi Nilai ke Excel / CSV',
-        desc: 'Gunakan tombol "Ekspor Laporan" di pojok kanan atas tabel nilai untuk mengunduh rekapitulasi capaian seluruh siswa ke dalam format Microsoft Excel (.xlsx) atau CSV yang rapi untuk arsip HRD.'
-      }
-    ]
+        desc: 'Gunakan tombol "Ekspor Laporan" di pojok kanan atas tabel nilai untuk mengunduh rekapitulasi capaian seluruh siswa ke dalam format Microsoft Excel (.xlsx) atau CSV yang rapi untuk arsip HRD.',
+      },
+    ],
   },
   {
     id: 'enrollments-approval',
@@ -108,17 +111,17 @@ const GUIDES = [
     steps: [
       {
         title: 'Permintaan Akses Mandiri oleh Siswa',
-        desc: 'Siswa dapat mengajukan permintaan pendaftaran (enrollment request) pada kursus di portal belajar mereka. Permintaan akan langsung masuk ke tab "Menunggu Keputusan" pada portal staf.'
+        desc: 'Siswa dapat mengajukan permintaan pendaftaran (enrollment request) pada kursus di portal belajar mereka. Permintaan akan langsung masuk ke tab "Menunggu Keputusan" pada portal staf.',
       },
       {
         title: 'Rekomendasi Langsung oleh Trainer',
-        desc: 'Trainer dapat merekomendasikan siswa tertentu agar dimasukkan ke dalam kelas pelatihan dengan mengisi formulir "Rekomendasikan Student" pada halaman Persetujuan Course.'
+        desc: 'Trainer dapat merekomendasikan siswa tertentu agar dimasukkan ke dalam kelas pelatihan dengan mengisi formulir "Rekomendasikan Student" pada halaman Persetujuan Course.',
       },
       {
         title: 'Persetujuan / Penolakan Akses',
-        desc: 'Admin meninjau antrean permintaan. Admin dapat menyetujui atau menolak per baris data, atau menggunakan tombol "Setujui Semua Permintaan Pending" untuk memproses antrean sekaligus.'
-      }
-    ]
+        desc: 'Admin meninjau antrean permintaan. Admin dapat menyetujui atau menolak per baris data, atau menggunakan tombol "Setujui Semua Permintaan Pending" untuk memproses antrean sekaligus.',
+      },
+    ],
   },
   {
     id: 'forum-and-notifications',
@@ -129,17 +132,17 @@ const GUIDES = [
     steps: [
       {
         title: 'Manajemen Forum Diskusi per Sesi Pertemuan',
-        desc: 'Pilih course dan sesi pertemuan pada menu Forum Diskusi. Instruktur dapat mengaktifkan sakelar "Forum Dibuka" agar peserta dapat bertanya. Pesan balasan masuk secara real-time melalui koneksi Server-Sent Events (SSE).'
+        desc: 'Pilih course dan sesi pertemuan pada menu Forum Diskusi. Instruktur dapat mengaktifkan sakelar "Forum Dibuka" agar peserta dapat bertanya. Pesan balasan masuk secara real-time melalui koneksi Server-Sent Events (SSE).',
       },
       {
         title: 'Kirim Notifikasi Broadcast & Checklist Anggota Spesifik',
-        desc: 'Buka menu Notifikasi > "+ Kirim Notifikasi". Pengirim dapat memilih target audiens berbasis Peran (Semua Siswa/Teacher/Admin) atau memilih Anggota Spesifik melalui daftar checklist interaktif lengkap dengan peninjauan detail profil anggota.'
+        desc: 'Buka menu Notifikasi > "+ Kirim Notifikasi". Pengirim dapat memilih target audiens berbasis Peran (Semua Siswa/Teacher/Admin) atau memilih Anggota Spesifik melalui daftar checklist interaktif lengkap dengan peninjauan detail profil anggota.',
       },
       {
         title: 'Lampiran Gambar WebP & Opsi Popup Modal',
-        desc: 'Unggah gambar lampiran yang otomatis dikompresi ke WebP hemat memori. Centang "Munculkan Popup Modal" agar pengumuman langsung muncul sebagai modal popup darurat di layar siswa.'
-      }
-    ]
+        desc: 'Unggah gambar lampiran yang otomatis dikompresi ke WebP hemat memori. Centang "Munculkan Popup Modal" agar pengumuman langsung muncul sebagai modal popup darurat di layar siswa.',
+      },
+    ],
   },
   {
     id: 'users-and-rbac',
@@ -150,17 +153,17 @@ const GUIDES = [
     steps: [
       {
         title: 'Pendaftaran Akun Satuan & Impor Massal CSV',
-        desc: 'Admin dapat mendaftarkan akun baru satu per satu atau mengunduh template CSV resmi untuk melakukan impor data ratusan pengguna sekaligus yang diproses oleh background worker terenkripsi AES-256-GCM.'
+        desc: 'Admin dapat mendaftarkan akun baru satu per satu atau mengunduh template CSV resmi untuk melakukan impor data ratusan pengguna sekaligus yang diproses oleh background worker terenkripsi AES-256-GCM.',
       },
       {
         title: 'Konfigurasi 31 Izin Akses Modular (RBAC)',
-        desc: 'Buka menu Manajemen > Role & Hak Akses. Admin dapat mengatur 31 sakelar izin per modul untuk masing-masing peran, membandingkannya pada Matriks Hak Akses, serta meninjau riwayat audit perubahan.'
+        desc: 'Buka menu Manajemen > Role & Hak Akses. Admin dapat mengatur 31 sakelar izin per modul untuk masing-masing peran, membandingkannya pada Matriks Hak Akses, serta meninjau riwayat audit perubahan.',
       },
       {
         title: 'Detail Profil Anggota pada Setiap Tabel',
-        desc: 'Klik baris mana saja pada tabel pengguna, reviewer, nilai, atau aktivitas untuk membuka modal detail profil interaktif lengkap tanpa berpindah halaman.'
-      }
-    ]
+        desc: 'Klik baris mana saja pada tabel pengguna, reviewer, nilai, atau aktivitas untuk membuka modal detail profil interaktif lengkap tanpa berpindah halaman.',
+      },
+    ],
   },
   {
     id: 'api-sync-and-backup',
@@ -171,41 +174,41 @@ const GUIDES = [
     steps: [
       {
         title: 'Uji Koneksi Server & Endpoint API',
-        desc: 'Buka menu Pengaturan > Atur API untuk memeriksa URL endpoint API bersama, menguji koneksi server secara langsung, dan memastikan layanan backend beroperasi optimal.'
+        desc: 'Buka menu Pengaturan > Atur API untuk memeriksa URL endpoint API bersama, menguji koneksi server secara langsung, dan memastikan layanan backend beroperasi optimal.',
       },
       {
         title: 'Sinkronisasi Dua Arah MySQL Student Worker',
-        desc: 'Sistem menyinkronkan data katalog kursus, pengguna, dan nilai antara SQL Server dan MySQL Student secara terjadwal. Admin dapat menekan "Sinkronkan Sekarang" untuk memicu pembaruan manual.'
+        desc: 'Sistem menyinkronkan data katalog kursus, pengguna, dan nilai antara SQL Server dan MySQL Student secara terjadwal. Admin dapat menekan "Sinkronkan Sekarang" untuk memicu pembaruan manual.',
       },
       {
         title: 'Pencadangan (Backup) & Pemulihan (Restore) Data JSON',
-        desc: 'Admin dapat memilih dari 14 kelompok dataset tabel resmi DENSO LMS untuk mengunduh cadangan JSON terenkripsi, serta memulihkannya melalui menu Pemulihan Data dengan validasi daftar putih keamanan tabel.'
-      }
-    ]
-  }
+        desc: 'Admin dapat memilih dari 14 kelompok dataset tabel resmi DENSO LMS untuk mengunduh cadangan JSON terenkripsi, serta memulihkannya melalui menu Pemulihan Data dengan validasi daftar putih keamanan tabel.',
+      },
+    ],
+  },
 ];
 
 const FAQS = [
   {
     q: 'Bagaimana cara seorang instruktur mengajukan materi video berukuran besar?',
-    a: 'Instruktur dapat mengunggah file video dalam format .mp4, .webm, atau .mov hingga batas ukuran 250 MB per materi. Sistem secara otomatis membuat streaming buffer yang efisien agar peserta dapat memutar video dengan lancar tanpa jeda.'
+    a: 'Instruktur dapat mengunggah file video dalam format .mp4, .webm, atau .mov hingga batas ukuran 250 MB per materi. Sistem secara otomatis membuat streaming buffer yang efisien agar peserta dapat memutar video dengan lancar tanpa jeda.',
   },
   {
     q: 'Apakah reviewer materi memerlukan akun tetap di portal LMS?',
-    a: 'Tidak harus. Admin dapat mendaftarkan reviewer internal maupun mengundang reviewer independen menggunakan tautan sesi sekali pakai yang berlaku selama 2 jam dengan perlindungan token kriptografi.'
+    a: 'Tidak harus. Admin dapat mendaftarkan reviewer internal maupun mengundang reviewer independen menggunakan tautan sesi sekali pakai yang berlaku selama 2 jam dengan perlindungan token kriptografi.',
   },
   {
     q: 'Kapan sertifikat kelulusan course dapat diterbitkan untuk peserta?',
-    a: 'Sertifikat dapat diterbitkan setelah peserta menyelesaikan seluruh sesi pertemuan pada kursus terkait dan memperoleh nilai kuis di atas ambang batas kelulusan (passing score) yang ditetapkan.'
+    a: 'Sertifikat dapat diterbitkan setelah peserta menyelesaikan seluruh sesi pertemuan pada kursus terkait dan memperoleh nilai kuis di atas ambang batas kelulusan (passing score) yang ditetapkan.',
   },
   {
     q: 'Apakah bisa mengirim pengumuman darurat hanya kepada anggota tertentu?',
-    a: 'Bisa. Pada formulir Kirim Notifikasi, pilih mode "Pilih Anggota Spesifik". Anda dapat mencari nama atau NPK anggota, mencentang penerima yang dituju, dan melihat profil anggota sebelum mengirim.'
+    a: 'Bisa. Pada formulir Kirim Notifikasi, pilih mode "Pilih Anggota Spesifik". Anda dapat mencari nama atau NPK anggota, mencentang penerima yang dituju, dan melihat profil anggota sebelum mengirim.',
   },
   {
     q: 'Bagaimana cara melihat lokasi pabrik dan fasilitas DENSO di Indonesia?',
-    a: 'Anda dapat membuka menu "Lokasi PT DENSO (3D)" di sidebar atau pada tautan footer. Peta interaktif menampilkan visualisasi 3D satelit untuk seluruh pabrik DENSO di Sunter, Bekasi, Cikarang, Surabaya, Semarang, dan Medan.'
-  }
+    a: 'Anda dapat membuka menu "Lokasi PT DENSO (3D)" di sidebar atau pada tautan footer. Peta interaktif menampilkan visualisasi 3D satelit untuk seluruh pabrik DENSO di Sunter, Bekasi, Cikarang, Surabaya, Semarang, dan Medan.',
+  },
 ];
 
 // Role-filtered operational guide and FAQ center with interactive tour launcher.
@@ -269,7 +272,8 @@ export default function HelpCenterPage() {
             Apa yang ingin Anda pelajari atau cari solusinya?
           </h2>
           <p className="text-xs sm:text-sm text-muted">
-            Ketik kata kunci modul (Course, Materi, Kuis, Nilai, Pengguna, Notifikasi, Peta 3D) untuk menemukan panduan langkah demi langkah.
+            Ketik kata kunci modul (Course, Materi, Kuis, Nilai, Pengguna, Notifikasi, Peta 3D) untuk menemukan panduan
+            langkah demi langkah.
           </p>
 
           <div className="relative mt-4">
@@ -303,9 +307,7 @@ export default function HelpCenterPage() {
             </button>
           ))}
         </div>
-        <span className="text-xs text-muted font-medium">
-          Menampilkan {filteredGuides.length} panduan modul
-        </span>
+        <span className="text-xs text-muted font-medium">Menampilkan {filteredGuides.length} panduan modul</span>
       </div>
 
       {/* Guide accordion list */}
@@ -330,9 +332,7 @@ export default function HelpCenterPage() {
                     </span>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold text-sm sm:text-base text-on-surface">
-                          {guide.title}
-                        </h3>
+                        <h3 className="font-bold text-sm sm:text-base text-on-surface">{guide.title}</h3>
                         <div className="flex gap-1">
                           {guide.roles.map((r) => (
                             <span
@@ -344,9 +344,7 @@ export default function HelpCenterPage() {
                           ))}
                         </div>
                       </div>
-                      <p className="mt-1 text-xs text-muted leading-relaxed">
-                        {guide.summary}
-                      </p>
+                      <p className="mt-1 text-xs text-muted leading-relaxed">{guide.summary}</p>
                     </div>
                   </div>
                   <ChevronDown
@@ -373,9 +371,7 @@ export default function HelpCenterPage() {
                             </span>
                             <span>{step.title}</span>
                           </div>
-                          <p className="mt-2 text-muted leading-relaxed">
-                            {step.desc}
-                          </p>
+                          <p className="mt-2 text-muted leading-relaxed">{step.desc}</p>
                         </div>
                       ))}
                     </div>
@@ -404,18 +400,13 @@ export default function HelpCenterPage() {
           {filteredFaqs.map((faq) => {
             const isOpen = expandedFaq === faq.q;
             return (
-              <div
-                key={faq.q}
-                className="dls-card-surface rounded-xl border border-outline/40 overflow-hidden"
-              >
+              <div key={faq.q} className="dls-card-surface rounded-xl border border-outline/40 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setExpandedFaq(isOpen ? null : faq.q)}
                   className="w-full flex items-center justify-between gap-3 p-4 text-left cursor-pointer hover:bg-surface-low/50 transition"
                 >
-                  <span className="text-xs sm:text-sm font-semibold text-on-surface">
-                    {faq.q}
-                  </span>
+                  <span className="text-xs sm:text-sm font-semibold text-on-surface">{faq.q}</span>
                   <ChevronDown
                     className={`size-4 text-muted shrink-0 transition-transform duration-200 ${
                       isOpen ? 'rotate-180 text-primary' : ''
@@ -442,7 +433,8 @@ export default function HelpCenterPage() {
           <div>
             <h4 className="font-bold text-base text-on-surface">Masih Memerlukan Bantuan Teknis?</h4>
             <p className="text-xs text-muted mt-0.5">
-              Hubungi IT Helpdesk DENSO di <span className="font-semibold text-on-surface">helpdesk@denso.co.id</span> atau buka menu Pusat Bantuan (Live Chat).
+              Hubungi IT Helpdesk DENSO di <span className="font-semibold text-on-surface">helpdesk@denso.co.id</span>{' '}
+              atau buka menu Pusat Bantuan (Live Chat).
             </p>
           </div>
         </div>
@@ -457,4 +449,3 @@ export default function HelpCenterPage() {
     </div>
   );
 }
-

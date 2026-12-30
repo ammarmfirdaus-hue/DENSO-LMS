@@ -30,7 +30,7 @@ final class StudentProfilSettingsTest extends TestCase
     // Verifies profile hub/settings rendering, 422 rejection of oversized avatars, and 303 redirect on non-AJAX profile save.
     public function testProfileSettingsAndAvatarValidation(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Core/DX_LMS_M_Controller.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Profile/DX_LMS_M_Student_Profil.php';
@@ -103,7 +103,7 @@ final class StudentProfilSettingsTest extends TestCase
     // Verifies progressive 2FA lockout minute calculations, lockout state parsing, and missing-student failure handling.
     public function testTwoFactorLockoutHelpers(): void
     {
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
 
         // Lockout progressive math: level 1=5m, level 2=10m, high level caps cleanly
         $this->assertSame(5, DlsEmailOtp2FA::calculateLockoutMinutes(1));

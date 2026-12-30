@@ -84,7 +84,7 @@ test('DX_LMS_M_Support_Chat_Widget opens chat and edge cases', async () => {
   }));
   window.dlsGetCrossOriginToken = jest.fn(async () => 'tok-chat');
 
-  runScript('public/assets/js/DX_LMS_M_Support_Chat_Widget.js');
+  runScript('public/assets/js/components/DX_LMS_M_Support_Chat_Widget.js');
   window.openStudentSupportChat();
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
 
@@ -153,7 +153,7 @@ test('DX_LMS_M_Notifications_Client handles tabs, search, and edge cases', async
     };
   });
 
-  runScript('public/assets/js/DX_LMS_M_Notifications_Client.js');
+  runScript('public/assets/js/notifications/DX_LMS_M_Notifications_Client.js');
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
 
   // Switch filter tab, search, date filter, mark-all, clear-all

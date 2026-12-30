@@ -1,14 +1,14 @@
 const { describe, expect, test } = require('@jest/globals');
 
-jest.mock('../../src/services/avatar', () => ({
-  deleteAccountAvatar: jest.fn(async () => {})
+jest.mock('../../src/services/media/avatar', () => ({
+  deleteAccountAvatar: jest.fn(async () => {}),
 }));
 
-const { deleteAccountAvatar } = require('../../src/services/avatar');
+const { deleteAccountAvatar } = require('../../src/services/media/avatar');
 const {
   preserveAndDeleteStudentAccount,
   snapshotEmployeeBeforeDelete,
-  reattachOrphanedStudentHistory
+  reattachOrphanedStudentHistory,
 } = require('../../src/services/account-delete');
 
 describe('services/account-delete preserves history on permanent account deletion', () => {
@@ -22,42 +22,49 @@ describe('services/account-delete preserves history on permanent account deletio
       execute: jest.fn(async (sqlText, params) => {
         mysqlExecuted.push({ sql: String(sqlText).replace(/\s+/g, ' ').trim(), params });
         if (String(sqlText).includes('SELECT student_id, npk, fullname')) {
-          return [[{
-            student_id: 99,
-            npk: 'LOAD-2000',
-            fullname: 'Load Test Student 2000',
-            department: 'Production',
-            position_name: 'Operator',
-            avatar_path: '/uploads/avatars/student/load2000.webp'
-          }]];
+          return [
+            [
+              {
+                student_id: 99,
+                npk: 'LOAD-2000',
+                fullname: 'Load Test Student 2000',
+                department: 'Production',
+                position_name: 'Operator',
+                avatar_path: '/uploads/avatars/student/load2000.webp',
+              },
+            ],
+          ];
         }
         if (String(sqlText).includes('UPDATE course_quiz_attempts')) {
           return [{ affectedRows: 2 }];
         }
         return [{ affectedRows: 1 }];
-      })
+      }),
     };
     const mockStudentPool = {
-      getConnection: jest.fn(async () => mockConn)
+      getConnection: jest.fn(async () => mockConn),
     };
     const mssqlQueries = [];
     const mockMssqlPool = {
       request: () => {
         const inputs = {};
         const req = {
-          input: (k, _t, v) => { inputs[k] = v; return req; },
+          input: (k, _t, v) => {
+            inputs[k] = v;
+            return req;
+          },
           query: async (q) => {
             mssqlQueries.push({ sql: String(q).replace(/\s+/g, ' ').trim(), inputs });
             return { recordset: [] };
-          }
+          },
         };
         return req;
-      }
+      },
     };
 
     const result = await preserveAndDeleteStudentAccount('LOAD-2000', {
       studentPool: mockStudentPool,
-      mssqlPool: mockMssqlPool
+      mssqlPool: mockMssqlPool,
     });
 
     expect(result).toEqual({ deleted: true, preservedCount: 5 });
@@ -67,8 +74,12 @@ describe('services/account-delete preserves history on permanent account deletio
 
     const sqlList = mysqlExecuted.map((x) => x.sql);
     expect(sqlList.some((s) => s.includes('DELETE FROM course_enrollments'))).toBe(true);
-    expect(sqlList.some((s) => s.includes('UPDATE course_enrollments SET student_npk=COALESCE(student_npk, ?)'))).toBe(true);
-    expect(sqlList.some((s) => s.includes('UPDATE course_quiz_attempts SET student_npk=COALESCE(student_npk, ?)'))).toBe(true);
+    expect(sqlList.some((s) => s.includes('UPDATE course_enrollments SET student_npk=COALESCE(student_npk, ?)'))).toBe(
+      true
+    );
+    expect(
+      sqlList.some((s) => s.includes('UPDATE course_quiz_attempts SET student_npk=COALESCE(student_npk, ?)'))
+    ).toBe(true);
     expect(sqlList.some((s) => s.includes('UPDATE activity_logs SET student_npk=COALESCE(student_npk, ?)'))).toBe(true);
     expect(sqlList.some((s) => s === 'DELETE FROM student_accounts WHERE student_id=?')).toBe(true);
 
@@ -86,10 +97,10 @@ describe('services/account-delete preserves history on permanent account deletio
       commit: jest.fn(async () => {}),
       rollback: jest.fn(async () => {}),
       release: jest.fn(),
-      execute: jest.fn(async () => [[]])
+      execute: jest.fn(async () => [[]]),
     };
     const res = await preserveAndDeleteStudentAccount('MISSING-1', {
-      studentPool: { getConnection: async () => mockConn }
+      studentPool: { getConnection: async () => mockConn },
     });
     expect(res).toBe(false);
     expect(mockConn.rollback).toHaveBeenCalledTimes(1);
@@ -102,14 +113,17 @@ describe('services/account-delete preserves history on permanent account deletio
       request: () => {
         const inputs = {};
         const req = {
-          input: (k, _t, v) => { inputs[k] = v; return req; },
+          input: (k, _t, v) => {
+            inputs[k] = v;
+            return req;
+          },
           query: async (q) => {
             captured.push({ sql: String(q).replace(/\s+/g, ' ').trim(), inputs });
             return { recordset: [] };
-          }
+          },
         };
         return req;
-      }
+      },
     };
 
     await snapshotEmployeeBeforeDelete(fakePool, '300099', 'Raka Pratama');
@@ -128,13 +142,15 @@ describe('services/account-delete preserves history on permanent account deletio
       execute: async (q, params) => {
         executed.push({ sql: String(q).replace(/\s+/g, ' ').trim(), params });
         return [{ affectedRows: 2 }];
-      }
+      },
     };
     const res = await reattachOrphanedStudentHistory(fakeConn, 777, 'LOAD-2000');
     expect(res).toEqual({ reattached: 10 });
     expect(executed).toHaveLength(5);
     expect(executed.every((item) => item.params[0] === 777 && item.params[1] === 'LOAD-2000')).toBe(true);
-    expect(executed.some((item) => item.sql.includes('UPDATE IGNORE course_enrollments SET student_id = ?'))).toBe(true);
+    expect(executed.some((item) => item.sql.includes('UPDATE IGNORE course_enrollments SET student_id = ?'))).toBe(
+      true
+    );
     expect(executed.some((item) => item.sql.includes('UPDATE course_quiz_attempts SET student_id = ?'))).toBe(true);
   });
 });

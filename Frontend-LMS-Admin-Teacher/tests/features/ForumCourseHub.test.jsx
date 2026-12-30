@@ -2,8 +2,8 @@
 import { jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import ForumCourseHub from '../../src/features/forum/ForumCourseHub';
-import ForumCourseDetail from '../../src/features/forum/ForumCourseDetail';
+import ForumCourseHub from '../../src/features/forum/components/ForumCourseHub';
+import ForumCourseDetail from '../../src/features/forum/components/ForumCourseDetail';
 
 // Verifies forumCourseHub filters by tab, category, and edge cases.
 test('ForumCourseHub filters by tab, category, and edge cases', async () => {
@@ -19,7 +19,7 @@ test('ForumCourseHub filters by tab, category, and edge cases', async () => {
       unanswered_count: 1,
       open_sessions_count: 1,
       sessions: [{ session_code: '1', session_title: 'S1', is_open: true }],
-      last_activity_at: '2026-02-01T10:00:00Z'
+      last_activity_at: '2026-02-01T10:00:00Z',
     },
     {
       course_code: 'DX-02',
@@ -30,8 +30,8 @@ test('ForumCourseHub filters by tab, category, and edge cases', async () => {
       threads_count: 0,
       unanswered_count: 0,
       open_sessions_count: 0,
-      sessions: [{ session_code: '1', session_title: 'S1', is_open: false }]
-    }
+      sessions: [{ session_code: '1', session_title: 'S1', is_open: false }],
+    },
   ];
 
   render(
@@ -41,7 +41,9 @@ test('ForumCourseHub filters by tab, category, and edge cases', async () => {
   );
 
   expect(screen.getByText('Keselamatan LOTO')).toBeTruthy();
-  const openBtn = screen.getAllByRole('button').find((b) => /Masuk Forum|Buka Forum|Lihat Forum|Kelola Diskusi|Keselamatan LOTO/i.test(b.textContent || ''));
+  const openBtn = screen
+    .getAllByRole('button')
+    .find((b) => /Masuk Forum|Buka Forum|Lihat Forum|Kelola Diskusi|Keselamatan LOTO/i.test(b.textContent || ''));
   if (openBtn) fireEvent.click(openBtn);
   expect(onEnterCourse).toHaveBeenCalled();
 
@@ -67,8 +69,8 @@ test('ForumCourseDetail filters & sorts threads and edge cases', () => {
     assigned_trainer_name: 'Pak Budi',
     sessions: [
       { session_code: '1', session_title: 'Sesi 1', is_open: true, threads_count: 2 },
-      { session_code: '2', session_title: 'Sesi 2', is_open: false, threads_count: 0 }
-    ]
+      { session_code: '2', session_title: 'Sesi 2', is_open: false, threads_count: 0 },
+    ],
   };
   const threads = [
     {
@@ -80,7 +82,7 @@ test('ForumCourseDetail filters & sorts threads and edge cases', () => {
       status: 'visible',
       replies_count: 0,
       likes_count: 2,
-      created_at: '2026-02-01T10:00:00Z'
+      created_at: '2026-02-01T10:00:00Z',
     },
     {
       thread_id: 11,
@@ -91,8 +93,8 @@ test('ForumCourseDetail filters & sorts threads and edge cases', () => {
       status: 'locked',
       replies_count: 3,
       likes_count: 1,
-      created_at: '2026-01-30T10:00:00Z'
-    }
+      created_at: '2026-01-30T10:00:00Z',
+    },
   ];
 
   render(

@@ -260,21 +260,21 @@ test('Student portal browser JS suite executes interactive UI flows', async () =
   win.document.title = 'Detail Course | Course Saya | Katalog Course | Pengaturan | Notifikasi | Riwayat | Nilai | Profil | Pusat Bantuan';
 
   // Load Student scripts in real Node/V8 execution so checks traces every invoked line
-  require('../../public/assets/js/dls-i18n.js');
+  require('../../public/assets/js/utils/dls-i18n.js');
   require('../../public/assets/js/guide/DX_LMS_M_Student_Guide_Steps.js');
-  require('../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
-  require('../../public/assets/js/DX_LMS_M_Support_Chat_Helpers.js');
-  require('../../public/assets/js/DX_LMS_M_Support_Chat_Widget.js');
-  require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
+  require('../../public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
+  require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Helpers.js');
+  require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Widget.js');
+  require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
   require('../../public/assets/js/notifications/DX_LMS_M_Notifications_View.js');
-  require('../../public/assets/js/DX_LMS_M_Notifications_Client.js');
-  require('../../public/assets/js/DX_LMS_M_Course_Detail.js');
+  require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Client.js');
+  require('../../public/assets/js/pages/DX_LMS_M_Course_Detail.js');
   require('../../public/assets/js/forum/DX_LMS_M_Forum_Utils.js');
   require('../../public/assets/js/forum/DX_LMS_M_Forum_Category_View.js');
   require('../../public/assets/js/forum/DX_LMS_M_Forum_Thread_View.js');
-  require('../../public/assets/js/DX_LMS_M_Forum_Client.js');
-  require('../../public/assets/js/DX_LMS_M_Form_Persist.js');
-  require('../../public/assets/js/DX_LMS_M_Quiz_Protection.js');
+  require('../../public/assets/js/forum/DX_LMS_M_Forum_Client.js');
+  require('../../public/assets/js/utils/DX_LMS_M_Form_Persist.js');
+  require('../../public/assets/js/services/DX_LMS_M_Quiz_Protection.js');
 
   // Wait for initial async fetches
   await new Promise((r) => setTimeout(r, 40));
@@ -421,7 +421,7 @@ test('Forum thread view, forum utils, and edge cases', async () => {
   };
 
   require('../../public/assets/js/guide/DX_LMS_M_Student_Guide_Steps.js');
-  require('../../public/assets/js/DX_LMS_M_Student_User_Guide.js');
+  require('../../public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
   jest.resetModules();
   require('../../public/assets/js/notifications/DX_LMS_M_Notifications_View.js');
   require('../../public/assets/js/forum/DX_LMS_M_Forum_Utils.js');

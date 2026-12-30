@@ -16,13 +16,13 @@ export default defineConfig(({ mode }) => {
     transform(code, id) {
       if (!id.endsWith('.css') || normalizedBase === '/') return null;
       return code.replace(/url\((['"]?)\/assets\//g, `url($1${normalizedBase}assets/`);
-    }
+    },
   };
   const securityHeaders = {
     'X-Frame-Options': 'SAMEORIGIN',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   };
   const compressPreviewAssets = {
     name: 'compress-preview-assets',
@@ -36,7 +36,7 @@ export default defineConfig(({ mode }) => {
         '.html': 'text/html; charset=utf-8',
         '.json': 'application/json; charset=utf-8',
         '.svg': 'image/svg+xml; charset=utf-8',
-        '.webmanifest': 'application/manifest+json; charset=utf-8'
+        '.webmanifest': 'application/manifest+json; charset=utf-8',
       };
       server.middlewares.use((req, res, next) => {
         if (req.method !== 'GET' && req.method !== 'HEAD') return next();
@@ -69,12 +69,15 @@ export default defineConfig(({ mode }) => {
         res.setHeader('Content-Type', contentType);
         res.setHeader('Content-Encoding', 'gzip');
         res.setHeader('Vary', 'Accept-Encoding');
-        res.setHeader('Cache-Control', urlPath.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+        res.setHeader(
+          'Cache-Control',
+          urlPath.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'
+        );
         res.statusCode = 200;
         if (req.method === 'HEAD') return res.end();
         return res.end(gz);
       });
-    }
+    },
   };
   const precompressBuildAssets = {
     name: 'precompress-build-assets',
@@ -92,7 +95,7 @@ export default defineConfig(({ mode }) => {
         if (raw.length < 1024) continue;
         fs.writeFileSync(`${fullPath}.gz`, zlib.gzipSync(raw, { level: 9 }));
       }
-    }
+    },
   };
   return {
     base: normalizedBase,
@@ -112,16 +115,16 @@ export default defineConfig(({ mode }) => {
               const body = JSON.stringify({
                 error: {
                   code: 'API_UNAVAILABLE',
-                  message: 'Backend API tidak dapat dihubungi. Pastikan Backend LMS berjalan, lalu coba kembali.'
-                }
+                  message: 'Backend API tidak dapat dihubungi. Pastikan Backend LMS berjalan, lalu coba kembali.',
+                },
               });
               response.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
               response.end(body);
             });
-          }
+          },
         },
-        '/uploads': { target: apiTarget, changeOrigin: false }
-      }
+        '/uploads': { target: apiTarget, changeOrigin: false },
+      },
     },
     preview: {
       host: '127.0.0.1',
@@ -130,8 +133,8 @@ export default defineConfig(({ mode }) => {
       headers: securityHeaders,
       proxy: {
         '/api': { target: apiTarget, changeOrigin: false },
-        '/uploads': { target: apiTarget, changeOrigin: false }
-      }
+        '/uploads': { target: apiTarget, changeOrigin: false },
+      },
     },
     build: {
       rollupOptions: {
@@ -151,11 +154,12 @@ export default defineConfig(({ mode }) => {
             if (id.includes('pdfjs-dist')) return 'vendor-pdfjs';
             if (id.includes('lucide-react')) return 'vendor-icons';
             if (id.includes('sweetalert2') || id.includes('driver.js')) return 'vendor-ui';
-            if (id.includes('react-router') || id.includes('/react-dom/') || id.includes('/react/')) return 'vendor-react';
+            if (id.includes('react-router') || id.includes('/react-dom/') || id.includes('/react/'))
+              return 'vendor-react';
             return undefined;
-          }
-        }
-      }
-    }
+          },
+        },
+      },
+    },
   };
 });

@@ -35,7 +35,9 @@ describe('MobileTableScrollHint mobile nudge, pill hint, and scroll edges', () =
     wrap.getBoundingClientRect = () => ({ width: 320, height: 180, top: 100, right: 330 });
 
     const table = document.createElement('table');
-    table.innerHTML = options.bodyHtml || `
+    table.innerHTML =
+      options.bodyHtml ||
+      `
       <thead><tr><th>Kode</th><th>Judul</th></tr></thead>
       <tbody><tr><td>DX-01</td><td>Safety LOTO</td></tr></tbody>
     `;
@@ -97,7 +99,9 @@ describe('MobileTableScrollHint mobile nudge, pill hint, and scroll edges', () =
     expect(wrap.scrollLeft).toBe(0);
 
     fireEvent.scroll(wrap);
-    act(() => { jest.advanceTimersByTime(2200); });
+    act(() => {
+      jest.advanceTimersByTime(2200);
+    });
     expect(document.querySelector('.dls-mobile-table-hint-pill')).toBeNull();
     unmount();
   });
@@ -135,4 +139,3 @@ describe('MobileTableScrollHint mobile nudge, pill hint, and scroll edges', () =
     expect(window.cancelAnimationFrame).toHaveBeenCalled();
   });
 });
-

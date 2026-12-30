@@ -26,7 +26,7 @@ final class ConfigEnvTest extends TestCase
     // Verifies envValue lookups and resolveConfiguredApiUrl fresh, stale fallback, and expired cache branches.
     public function testConfigEnvValueAndResolveConfiguredApiUrlBranches(): void
     {
-        require_once APP_ROOT . '/includes/Config.php';
+        require_once APP_ROOT . '/includes/config/Config.php';
 
         // envValue default & existing lookup
         $this->assertSame('native-tests-only-secret-value-32-characters-minimum', envValue('SSO_JWT_SECRET'));
@@ -88,8 +88,8 @@ final class ConfigEnvTest extends TestCase
     // Verifies quiz file upload size/extension/MIME rejections and 2FA lockout state calculation.
     public function testQuizUploadAndTwoFactorLockoutHelpers(): void
     {
-        require_once APP_ROOT . '/includes/student-api/QuizSubmission.php';
-        require_once APP_ROOT . '/includes/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/student-api/QuizSubmission.php';
+        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
 
         $saved = [];
         try {

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once APP_ROOT . '/includes/Security.php';
-require_once APP_ROOT . '/includes/EmailOtp2FA.php';
-require_once APP_ROOT . '/includes/StudentApi.php';
+require_once APP_ROOT . '/includes/security/Security.php';
+require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+require_once APP_ROOT . '/includes/services/StudentApi.php';
 require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
 
 function buildSignedTestJwt(array $claims): string

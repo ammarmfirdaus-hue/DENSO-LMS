@@ -14,20 +14,30 @@ process.env.FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://127.0.0.1:5
 const jwt = require('jsonwebtoken');
 const env = require('../../src/config/env');
 const { sql, pool } = require('../../src/config/database');
-const adminJobs = require('../../src/services/admin-jobs');
+const adminJobs = require('../../src/services/jobs/admin-jobs');
 const studentAuth = require('../../src/services/student-auth');
-const accountMail = require('../../src/services/account-mail');
+const accountMail = require('../../src/services/mail/account-mail');
 const reviewTransfer = require('../../src/services/review-transfer');
 const { uploadDirectory } = require('../../src/middleware/material-upload');
 const DINA_TEST_EMAIL = 'd@denso.co.id';
 const TEST_STRONG_PW = ['Password', 'Kuat', '123!'].join('');
-jest.mock('../../src/services/account-mail', () => ({ sendAccountCredentials: jest.fn(async () => {}) }));
+jest.mock('../../src/services/mail/account-mail', () => ({ sendAccountCredentials: jest.fn(async () => {}) }));
 const mockStuHandlers = {
-  getStudentAccountState: async () => ({ hasPassword: false, fullname: 'Dina', email: DINA_TEST_EMAIL, role: 'student', status: 'active' }),
+  getStudentAccountState: async () => ({
+    hasPassword: false,
+    fullname: 'Dina',
+    email: DINA_TEST_EMAIL,
+    role: 'student',
+    status: 'active',
+  }),
   updateStudentAccount: async () => false,
   createStudentAccount: async () => {},
   deactivateStudentAccount: async () => true,
-  deleteStudentAccount: async () => { const e = new Error('hist'); e.code = 'USER_HAS_HISTORY'; throw e; }
+  deleteStudentAccount: async () => {
+    const e = new Error('hist');
+    e.code = 'USER_HAS_HISTORY';
+    throw e;
+  },
 };
 jest.mock('../../src/services/student-auth', () => {
   const actual = jest.requireActual('../../src/services/student-auth');
@@ -37,14 +47,17 @@ jest.mock('../../src/services/student-auth', () => {
     updateStudentAccount: (...a) => mockStuHandlers.updateStudentAccount(...a),
     createStudentAccount: (...a) => mockStuHandlers.createStudentAccount(...a),
     deactivateStudentAccount: (...a) => mockStuHandlers.deactivateStudentAccount(...a),
-    deleteStudentAccount: (...a) => mockStuHandlers.deleteStudentAccount(...a)
+    deleteStudentAccount: (...a) => mockStuHandlers.deleteStudentAccount(...a),
   };
 });
-const { registerUserJobHandler } = require('../../src/services/user-job-handler');
+const { registerUserJobHandler } = require('../../src/services/jobs/user-job-handler');
 
 function makeToken(payload = { sub: '100001', role: 'admin', name: 'Admin Test' }) {
   return jwt.sign({ session_version: 1, ...payload }, env.JWT_SECRET, {
-    algorithm: 'HS256', expiresIn: '5m', issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE
+    algorithm: 'HS256',
+    expiresIn: '5m',
+    issuer: env.JWT_ISSUER,
+    audience: env.JWT_AUDIENCE,
   });
 }
 
@@ -79,18 +92,46 @@ test('jobs routes handle POST queues, teacher scope, and edge cases', async () =
 
   let jobFound = true;
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
       const s = String(q);
-      if (s.includes('session_version')) return { recordset: [{ employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 }] };
+      if (s.includes('session_version'))
+        return { recordset: [{ employee_npk: '100001', role: 'admin', status: 'active', session_version: 1 }] };
       if (s.includes('FROM dbo.lms_admin_job_events')) {
-        return { recordset: [{ event_id: 2, item_no: 1, item_label: 'A', item_status: 'ok', message: 'Done', created_at: new Date().toISOString() }] };
+        return {
+          recordset: [
+            {
+              event_id: 2,
+              item_no: 1,
+              item_label: 'A',
+              item_status: 'ok',
+              message: 'Done',
+              created_at: new Date().toISOString(),
+            },
+          ],
+        };
       }
       if (s.includes('FROM dbo.lms_admin_jobs')) {
-        return { recordset: jobFound ? [{ job_id: 9, status: 'completed', total_items: 1, processed_items: 1, success_count: 1, failure_count: 0, current_item: 'A' }] : [] };
+        return {
+          recordset: jobFound
+            ? [
+                {
+                  job_id: 9,
+                  status: 'completed',
+                  total_items: 1,
+                  processed_items: 1,
+                  success_count: 1,
+                  failure_count: 0,
+                  current_item: 'A',
+                },
+              ]
+            : [],
+        };
       }
       return { recordset: [] };
-    }
+    },
   });
   adminJobs.createJob = async () => 99;
   adminJobs.stopJob = async (id) => id === 9;
@@ -104,26 +145,168 @@ test('jobs routes handle POST queues, teacher scope, and edge cases', async () =
     await withRouter('/api/v1/jobs', jobsRouter, { sub: '100001', role: 'admin' }, async (base, headers) => {
       assert.equal((await fetch(base, { headers })).status, 200);
       assert.equal((await fetch(`${base}/enrollments`, { method: 'POST', headers, body: '{}' })).status, 400);
-      assert.equal((await fetch(`${base}/enrollments`, { method: 'POST', headers, body: JSON.stringify({ items: [{ requestId: 1, action: 'approved' }] }) })).status, 202);
+      assert.equal(
+        (
+          await fetch(`${base}/enrollments`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ items: [{ requestId: 1, action: 'approved' }] }),
+          })
+        ).status,
+        202
+      );
       assert.equal((await fetch(`${base}/notifications`, { method: 'POST', headers, body: '{}' })).status, 400);
-      assert.equal((await fetch(`${base}/notifications`, { method: 'POST', headers, body: JSON.stringify({ items: [{ title: 'T', message: 'M' }] }) })).status, 202);
+      assert.equal(
+        (
+          await fetch(`${base}/notifications`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ items: [{ title: 'T', message: 'M' }] }),
+          })
+        ).status,
+        202
+      );
       assert.equal((await fetch(`${base}/records/delete`, { method: 'POST', headers, body: '{}' })).status, 400);
-      assert.equal((await fetch(`${base}/records/delete`, { method: 'POST', headers, body: JSON.stringify({ items: [{ kind: 'quiz', courseCode: 'C1', label: 'Quiz 1' }, { kind: 'course', courseId: 5, courseCode: 'DX-01', label: 'Course 1' }] }) })).status, 202);
+      assert.equal(
+        (
+          await fetch(`${base}/records/delete`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              items: [
+                { kind: 'quiz', courseCode: 'C1', label: 'Quiz 1' },
+                { kind: 'course', courseId: 5, courseCode: 'DX-01', label: 'Course 1' },
+              ],
+            }),
+          })
+        ).status,
+        202
+      );
 
       // Users job validation branches + full import fields + duplicate NPK guard + valid upsert
-      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'upsert', npk: '400001' }] }) })).status, 400);
-      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'delete', npk: '400001' }] }) })).status, 400);
-      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'email', npk: '400001', fullname: 'Dina', email: DINA_TEST_EMAIL, role: 'student', status: 'inactive' }] }) })).status, 400);
-      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'email', npk: '400001', fullname: 'Dina', email: DINA_TEST_EMAIL, role: 'student', status: 'active', password: 'short' }] }) })).status, 400);
-      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [
-        { action: 'upsert', npk: '400001', fullname: 'Dina', email: 'd1@denso.co.id', role: 'student', status: 'active', password: TEST_STRONG_PW },
-        { action: 'upsert', npk: '400001', fullname: 'Dina 2', email: 'd2@denso.co.id', role: 'student', status: 'active', password: TEST_STRONG_PW }
-      ] }) })).status, 400);
-      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{
-        action: 'upsert', npk: '400001', fullname: 'Dina', email: DINA_TEST_EMAIL, role: 'student', status: 'active',
-        department: 'IT', position: 'Engineer', phoneNumber: '081234', birthDate: '2000-01-01', birthPlace: 'Bekasi', plant: 'Bekasi',
-        sendEmail: true, password: TEST_STRONG_PW
-      }] }) })).status, 202);
+      assert.equal(
+        (
+          await fetch(`${base}/users`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ items: [{ action: 'upsert', npk: '400001' }] }),
+          })
+        ).status,
+        400
+      );
+      assert.equal(
+        (
+          await fetch(`${base}/users`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ items: [{ action: 'delete', npk: '400001' }] }),
+          })
+        ).status,
+        400
+      );
+      assert.equal(
+        (
+          await fetch(`${base}/users`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              items: [
+                {
+                  action: 'email',
+                  npk: '400001',
+                  fullname: 'Dina',
+                  email: DINA_TEST_EMAIL,
+                  role: 'student',
+                  status: 'inactive',
+                },
+              ],
+            }),
+          })
+        ).status,
+        400
+      );
+      assert.equal(
+        (
+          await fetch(`${base}/users`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              items: [
+                {
+                  action: 'email',
+                  npk: '400001',
+                  fullname: 'Dina',
+                  email: DINA_TEST_EMAIL,
+                  role: 'student',
+                  status: 'active',
+                  password: 'short',
+                },
+              ],
+            }),
+          })
+        ).status,
+        400
+      );
+      assert.equal(
+        (
+          await fetch(`${base}/users`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              items: [
+                {
+                  action: 'upsert',
+                  npk: '400001',
+                  fullname: 'Dina',
+                  email: 'd1@denso.co.id',
+                  role: 'student',
+                  status: 'active',
+                  password: TEST_STRONG_PW,
+                },
+                {
+                  action: 'upsert',
+                  npk: '400001',
+                  fullname: 'Dina 2',
+                  email: 'd2@denso.co.id',
+                  role: 'student',
+                  status: 'active',
+                  password: TEST_STRONG_PW,
+                },
+              ],
+            }),
+          })
+        ).status,
+        400
+      );
+      assert.equal(
+        (
+          await fetch(`${base}/users`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              items: [
+                {
+                  action: 'upsert',
+                  npk: '400001',
+                  fullname: 'Dina',
+                  email: DINA_TEST_EMAIL,
+                  role: 'student',
+                  status: 'active',
+                  department: 'IT',
+                  position: 'Engineer',
+                  phoneNumber: '081234',
+                  birthDate: '2000-01-01',
+                  birthPlace: 'Bekasi',
+                  plant: 'Bekasi',
+                  sendEmail: true,
+                  password: TEST_STRONG_PW,
+                },
+              ],
+            }),
+          })
+        ).status,
+        202
+      );
 
       // Events + SSE stream + stop + resume + delete + completed clear
       assert.equal((await fetch(`${base}/bad/events`, { headers })).status, 400);
@@ -147,7 +330,16 @@ test('jobs routes handle POST queues, teacher scope, and edge cases', async () =
 
     // Teacher scope guard on /users
     await withRouter('/api/v1/jobs', jobsRouter, { sub: '300001', role: 'teacher' }, async (base, headers) => {
-      assert.equal((await fetch(`${base}/users`, { method: 'POST', headers, body: JSON.stringify({ items: [{ action: 'delete', npk: '100001', role: 'admin' }] }) })).status, 403);
+      assert.equal(
+        (
+          await fetch(`${base}/users`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ items: [{ action: 'delete', npk: '100001', role: 'admin' }] }),
+          })
+        ).status,
+        403
+      );
     });
   } finally {
     pool.request = origReq;
@@ -175,32 +367,79 @@ test('certificates multipart POST, eligibility guards, and edge cases', async ()
   const courseOwner = '300001';
 
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
       const s = String(q);
       if (s.includes('session_version')) return { recordset: [currentUser] };
-      if (s.includes('FROM dbo.courses WHERE course_id')) return { recordset: [{ course_id: 1, course_code: 'DX-01', title: 'LOTO', created_by: courseOwner, assigned_trainer_npk: courseOwner }] };
-      if (s.includes('INSERT INTO dbo.student_certificates')) return { recordset: [{ certificate_id: 88, title: 'Cert LOTO' }] };
+      if (s.includes('FROM dbo.courses WHERE course_id'))
+        return {
+          recordset: [
+            {
+              course_id: 1,
+              course_code: 'DX-01',
+              title: 'LOTO',
+              created_by: courseOwner,
+              assigned_trainer_npk: courseOwner,
+            },
+          ],
+        };
+      if (s.includes('INSERT INTO dbo.student_certificates'))
+        return { recordset: [{ certificate_id: 88, title: 'Cert LOTO' }] };
       if (s.includes('WHERE sc.certificate_id = @id')) {
-        return { recordset: [{ certificate_id: 88, student_id: 1, course_id: 1, issued_by_npk: '100001', file_path: sampleDiskPdf, original_filename: 'cert.pdf', mime_type: 'application/pdf', course_created_by: courseOwner, course_trainer_npk: courseOwner }] };
+        return {
+          recordset: [
+            {
+              certificate_id: 88,
+              student_id: 1,
+              course_id: 1,
+              issued_by_npk: '100001',
+              file_path: sampleDiskPdf,
+              original_filename: 'cert.pdf',
+              mime_type: 'application/pdf',
+              course_created_by: courseOwner,
+              course_trainer_npk: courseOwner,
+            },
+          ],
+        };
       }
-      if (s.includes('FROM dbo.student_certificates')) return { recordset: [{ certificate_id: 88, file_path: sampleDiskPdf, issued_by_npk: '100001' }] };
+      if (s.includes('FROM dbo.student_certificates'))
+        return { recordset: [{ certificate_id: 88, file_path: sampleDiskPdf, issued_by_npk: '100001' }] };
       return { recordset: [{ total: 1 }] };
-    }
+    },
   });
   studentAuth.getStudentManagementPool = () => ({
     async query(q) {
       const s = String(q);
-      if (s.includes('course_enrollments')) return [eligibleOk ? [{ student_id: 1, employee_npk: '400001', fullname: 'Dina', email: 'd@denso.co.id', course_code: 'DX-01', course_title: 'Safety LOTO', progress: 100, enrollment_status: 'completed' }] : []];
+      if (s.includes('course_enrollments'))
+        return [
+          eligibleOk
+            ? [
+                {
+                  student_id: 1,
+                  employee_npk: '400001',
+                  fullname: 'Dina',
+                  email: 'd@denso.co.id',
+                  course_code: 'DX-01',
+                  course_title: 'Safety LOTO',
+                  progress: 100,
+                  enrollment_status: 'completed',
+                },
+              ]
+            : [],
+        ];
       if (s.includes('student_accounts')) return [[{ student_id: 1, employee_npk: '400001', fullname: 'Dina' }]];
       return [[]];
     },
     async execute(q) {
       const s = String(q);
-      if (s.includes('FROM student_accounts')) return [studentFound ? [{ student_id: 1, employee_npk: '400001', fullname: 'Dina' }] : []];
-      if (s.includes('course_enrollments')) return [eligibleOk ? [{ student_id: 1, course_code: 'DX-01', progress: 100 }] : []];
+      if (s.includes('FROM student_accounts'))
+        return [studentFound ? [{ student_id: 1, employee_npk: '400001', fullname: 'Dina' }] : []];
+      if (s.includes('course_enrollments'))
+        return [eligibleOk ? [{ student_id: 1, course_code: 'DX-01', progress: 100 }] : []];
       return [[]];
-    }
+    },
   });
 
   try {
@@ -214,7 +453,11 @@ test('certificates multipart POST, eligibility guards, and edge cases', async ()
       fdBad.append('student_id', '1');
       fdBad.append('title', 'Cert Uji');
       fdBad.append('file', new Blob(['NOT_A_PDF'], { type: 'application/pdf' }), 'fake.pdf');
-      const rBadSig = await fetch(base, { method: 'POST', headers: { Authorization: headers.Authorization, Origin: headers.Origin }, body: fdBad });
+      const rBadSig = await fetch(base, {
+        method: 'POST',
+        headers: { Authorization: headers.Authorization, Origin: headers.Origin },
+        body: fdBad,
+      });
       assert.equal(rBadSig.status, 400);
 
       // Multipart valid PDF upload
@@ -224,7 +467,11 @@ test('certificates multipart POST, eligibility guards, and edge cases', async ()
       fdOk.append('award_type', 'certificate');
       fdOk.append('title', 'Sertifikat Safety LOTO');
       fdOk.append('file', new Blob(['%PDF-1.4\n1 0 obj\n<<>>\nendobj\n'], { type: 'application/pdf' }), 'loto.pdf');
-      const rOk = await fetch(base, { method: 'POST', headers: { Authorization: headers.Authorization, Origin: headers.Origin }, body: fdOk });
+      const rOk = await fetch(base, {
+        method: 'POST',
+        headers: { Authorization: headers.Authorization, Origin: headers.Origin },
+        body: fdOk,
+      });
       assert.equal(rOk.status, 201);
 
       // Eligible check false -> 400
@@ -233,7 +480,16 @@ test('certificates multipart POST, eligibility guards, and edge cases', async ()
       fdNotElig.append('student_id', '1');
       fdNotElig.append('title', 'Cert Belum Lulus');
       fdNotElig.append('file', new Blob(['%PDF-1.4\n1 0 obj\n'], { type: 'application/pdf' }), 'loto2.pdf');
-      assert.equal((await fetch(base, { method: 'POST', headers: { Authorization: headers.Authorization, Origin: headers.Origin }, body: fdNotElig })).status, 400);
+      assert.equal(
+        (
+          await fetch(base, {
+            method: 'POST',
+            headers: { Authorization: headers.Authorization, Origin: headers.Origin },
+            body: fdNotElig,
+          })
+        ).status,
+        400
+      );
 
       // Inline file serve
       const fRes = await fetch(`${base}/88/file?download=1`, { headers });
@@ -241,7 +497,9 @@ test('certificates multipart POST, eligibility guards, and edge cases', async ()
       assert.match(fRes.headers.get('content-disposition') || '', /attachment/);
     });
   } finally {
-    try { if (fs.existsSync(fullSamplePath)) fs.unlinkSync(fullSamplePath); } catch {}
+    try {
+      if (fs.existsSync(fullSamplePath)) fs.unlinkSync(fullSamplePath);
+    } catch {}
     pool.request = origReq;
     studentAuth.getStudentManagementPool = origStuPool;
   }
@@ -261,7 +519,9 @@ test('user-job-handler covers email, deactivate, and edge cases', async () => {
   const origTransfer = reviewTransfer.transferReviewerTasks;
 
   const handlers = {};
-  registerUserJobHandler((type, fn) => { handlers[type] = fn; });
+  registerUserJobHandler((type, fn) => {
+    handlers[type] = fn;
+  });
 
   let dbRole = 'teacher';
   const adminTotal = 2;
@@ -274,53 +534,113 @@ test('user-job-handler covers email, deactivate, and edge cases', async () => {
     async rollback() {}
   };
   sql.Request = class MockTxReq {
-    input() { return this; }
+    input() {
+      return this;
+    }
     async query(q) {
       const s = String(q);
       if (s.includes('COUNT(*) AS total')) return { recordset: [{ total: adminTotal }] };
-      if (s.includes('SELECT role,status FROM dbo.employee_accounts')) return { recordset: [{ role: dbRole, status: 'active' }] };
+      if (s.includes('SELECT role,status FROM dbo.employee_accounts'))
+        return { recordset: [{ role: dbRole, status: 'active' }] };
       if (s.includes('has_pending')) return { recordset: hasPendingReview ? [{ has_pending: 1 }] : [] };
-      if (s.includes('DELETE FROM dbo.employee_accounts') && throwFkOnDelete) { const e = new Error('FK'); e.number = 547; throw e; }
+      if (s.includes('DELETE FROM dbo.employee_accounts') && throwFkOnDelete) {
+        const e = new Error('FK');
+        e.number = 547;
+        throw e;
+      }
       return { recordset: [{ total: 2 }], rowsAffected: [1] };
     }
   };
   pool.request = () => ({
-    input() { return this; },
+    input() {
+      return this;
+    },
     async query(q) {
       const s = String(q);
-      if (s.includes('SELECT fullname,email,role,status')) return { recordset: [{ fullname: 'T', email: 't@denso.co.id', role: 'teacher', status: 'active' }] };
+      if (s.includes('SELECT fullname,email,role,status'))
+        return { recordset: [{ fullname: 'T', email: 't@denso.co.id', role: 'teacher', status: 'active' }] };
       if (s.includes('COUNT(*) AS total')) return { recordset: [{ total: adminTotal }] };
       if (s.includes('has_pending')) return { recordset: hasPendingReview ? [{ has_pending: 1 }] : [] };
-      if (s.includes('SELECT employee_npk,role,status,password_hash')) return { recordset: [{ employee_npk: '300001', role: dbRole, status: 'active', password_hash: 'h' }] };
+      if (s.includes('SELECT employee_npk,role,status,password_hash'))
+        return { recordset: [{ employee_npk: '300001', role: dbRole, status: 'active', password_hash: 'h' }] };
       return { recordset: [], rowsAffected: [1] };
-    }
+    },
   });
-  studentAuth.getStudentAccountState = async () => ({ hasPassword: false, fullname: 'Dina', email: 'd@denso.co.id', role: 'student', status: 'active' });
+  studentAuth.getStudentAccountState = async () => ({
+    hasPassword: false,
+    fullname: 'Dina',
+    email: 'd@denso.co.id',
+    role: 'student',
+    status: 'active',
+  });
   studentAuth.updateStudentAccount = async () => false;
   studentAuth.createStudentAccount = async () => {};
   studentAuth.deactivateStudentAccount = async () => true;
-  studentAuth.deleteStudentAccount = async () => { const e = new Error('hist'); e.code = 'USER_HAS_HISTORY'; throw e; };
+  studentAuth.deleteStudentAccount = async () => {
+    const e = new Error('hist');
+    e.code = 'USER_HAS_HISTORY';
+    throw e;
+  };
   accountMail.sendAccountCredentials = async () => {};
   reviewTransfer.transferReviewerTasks = async () => ({ transferred: 1 });
 
   try {
     const fn = handlers.users;
     // Email employee
-    assert.match(await fn({ action: 'email', npk: '300001', role: 'teacher', password: 'PasswordKuat123!' }, { ownerNpk: '100001' }), /terkirim/);
+    assert.match(
+      await fn(
+        { action: 'email', npk: '300001', role: 'teacher', password: 'PasswordKuat123!' },
+        { ownerNpk: '100001' }
+      ),
+      /terkirim/
+    );
     // Delete student with history falls back to deactivate
-    assert.match(await fn({ action: 'delete', npk: '400001', role: 'student' }, { ownerNpk: '100001' }), /riwayat tetap tersimpan/);
+    assert.match(
+      await fn({ action: 'delete', npk: '400001', role: 'student' }, { ownerNpk: '100001' }),
+      /riwayat tetap tersimpan/
+    );
     // Delete reviewer with pending tasks + target transfers cleanly
     dbRole = 'reviewer';
     hasPendingReview = true;
-    await assert.rejects(fn({ action: 'delete', npk: '200001', role: 'reviewer' }, { ownerNpk: '100001' }), /Alihkan|Selesaikan/i);
-    assert.match(await fn({ action: 'delete', npk: '200001', role: 'reviewer', targetReviewerNpk: '200002' }, { ownerNpk: '100001' }), /dihapus permanen/);
+    await assert.rejects(
+      fn({ action: 'delete', npk: '200001', role: 'reviewer' }, { ownerNpk: '100001' }),
+      /Alihkan|Selesaikan/i
+    );
+    assert.match(
+      await fn(
+        { action: 'delete', npk: '200001', role: 'reviewer', targetReviewerNpk: '200002' },
+        { ownerNpk: '100001' }
+      ),
+      /dihapus permanen/
+    );
     // FK 547 fallback -> deactivate
     dbRole = 'teacher';
     throwFkOnDelete = true;
-    assert.match(await fn({ action: 'delete', npk: '300001', role: 'teacher' }, { ownerNpk: '100001' }), /dinonaktifkan/);
+    assert.match(
+      await fn({ action: 'delete', npk: '300001', role: 'teacher' }, { ownerNpk: '100001' }),
+      /dinonaktifkan/
+    );
     // Upsert new student + existing employee + last active admin guard
-    assert.match(await fn({ action: 'upsert', npk: '400009', role: 'student', fullname: 'S9', email: 's9@denso.co.id', status: 'active', password: 'PasswordKuat123!', sendEmail: true }, { ownerNpk: '100001' }), /email terkirim/);
-    await assert.rejects(fn({ action: 'deactivate', npk: '100001', role: 'admin' }, { ownerNpk: '100001' }), /sedang digunakan/);
+    assert.match(
+      await fn(
+        {
+          action: 'upsert',
+          npk: '400009',
+          role: 'student',
+          fullname: 'S9',
+          email: 's9@denso.co.id',
+          status: 'active',
+          password: 'PasswordKuat123!',
+          sendEmail: true,
+        },
+        { ownerNpk: '100001' }
+      ),
+      /email terkirim/
+    );
+    await assert.rejects(
+      fn({ action: 'deactivate', npk: '100001', role: 'admin' }, { ownerNpk: '100001' }),
+      /sedang digunakan/
+    );
   } finally {
     pool.request = origReq;
     sql.Transaction = origTx;

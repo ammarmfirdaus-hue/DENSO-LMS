@@ -64,5 +64,3 @@ function dlsRenderComponentDxLmsMCourseHero(array $dlsVars = []): void
 </section>
     <?php
 }
-
-

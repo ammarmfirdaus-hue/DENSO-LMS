@@ -80,7 +80,13 @@ describe('Notification modal & toast persistence, dedup, and modal stack', () =>
   it('keeps ModalNotif above Modal, locks body scroll, and closes only top modal on Escape', () => {
     const onCloseBase = jest.fn();
     const onCloseNotif = jest.fn();
-    const notif = { notification_id: 301, title: 'Alert', message: 'Body', priority: 'important', category: 'announcement' };
+    const notif = {
+      notification_id: 301,
+      title: 'Alert',
+      message: 'Body',
+      priority: 'important',
+      category: 'announcement',
+    };
 
     render(
       <MemoryRouter>
@@ -109,4 +115,3 @@ describe('Notification modal & toast persistence, dedup, and modal stack', () =>
     expect(onCloseBase).not.toHaveBeenCalled();
   });
 });
-

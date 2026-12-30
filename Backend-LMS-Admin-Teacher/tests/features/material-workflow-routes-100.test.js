@@ -12,7 +12,12 @@ function createTestApp(registerFn, mockUserRef) {
   app.use((err, _req, res, _next) => {
     res.status(err.status || 500).json({ error: { code: 'ERR', message: err.message } });
   });
-  return { app, setUser: (u) => { mockUserRef.current = u; } };
+  return {
+    app,
+    setUser: (u) => {
+      mockUserRef.current = u;
+    },
+  };
 }
 
 async function requestJson(server, method, path, body) {
@@ -39,59 +44,106 @@ describe('material-workflow published & review routes (100% target)', () => {
     let studentAccess = true;
     let syncResult = true;
 
-    const tx = { _aborted: false, begin: jest.fn(async () => {}), commit: jest.fn(async () => {}), rollback: jest.fn(async () => { tx._aborted = true; }) };
+    const tx = {
+      _aborted: false,
+      begin: jest.fn(async () => {}),
+      commit: jest.fn(async () => {}),
+      rollback: jest.fn(async () => {
+        tx._aborted = true;
+      }),
+    };
     class MockRequest {
-      input() { return this; }
+      input() {
+        return this;
+      }
       async query(text) {
         if (queryMode === 'not_approved' && text.includes('WITH (UPDLOCK,ROWLOCK)')) return { recordset: [] };
         if (text.includes('WITH (UPDLOCK,ROWLOCK)')) {
-          return { recordset: [{ session_id: 1, title: 'SOP', material_type: 'pdf', min_read_minutes: 2, content: '', file_path: 'sop.pdf', sort_order: 1 }] };
+          return {
+            recordset: [
+              {
+                session_id: 1,
+                title: 'SOP',
+                material_type: 'pdf',
+                min_read_minutes: 2,
+                content: '',
+                file_path: 'sop.pdf',
+                sort_order: 1,
+              },
+            ],
+          };
         }
         if (text.includes('OUTPUT INSERTED.material_id')) return { recordset: [{ material_id: 99 }] };
         if (text.includes('FROM dbo.course_materials m') && text.includes('LEFT JOIN dbo.material_submissions')) {
           if (queryMode === 'missing_mat') return { recordset: [] };
           return {
-            recordset: [{
-              material_id: 99,
-              title: 'SOP',
-              file_path: 'sop.pdf',
-              sub_file_path: 'sop.pdf',
-              submitted_by: '200001',
-              assigned_trainer_npk: '200001',
-              course_created_by: '200001',
-              course_code: 'DX-1',
-            }],
+            recordset: [
+              {
+                material_id: 99,
+                title: 'SOP',
+                file_path: 'sop.pdf',
+                sub_file_path: 'sop.pdf',
+                submitted_by: '200001',
+                assigned_trainer_npk: '200001',
+                course_created_by: '200001',
+                course_code: 'DX-1',
+              },
+            ],
           };
         }
         if (text.includes('SELECT m.file_path,c.course_code')) {
           if (queryMode === 'missing_file') return { recordset: [] };
           return {
-            recordset: [{
-              file_path: 'sop.pdf',
-              course_code: 'DX-1',
-              created_by: '200001',
-              assigned_trainer_npk: '200001',
-              review_status: queryMode === 'draft' ? 'draft' : 'published',
-            }],
+            recordset: [
+              {
+                file_path: 'sop.pdf',
+                course_code: 'DX-1',
+                created_by: '200001',
+                assigned_trainer_npk: '200001',
+                review_status: queryMode === 'draft' ? 'draft' : 'published',
+              },
+            ],
           };
         }
         return { recordset: [] };
       }
     }
     class MockTransaction {
-      begin() { tx._aborted = false; return tx.begin(); }
-      commit() { return tx.commit(); }
-      rollback() { return tx.rollback(); }
+      begin() {
+        tx._aborted = false;
+        return tx.begin();
+      }
+      commit() {
+        return tx.commit();
+      }
+      rollback() {
+        return tx.rollback();
+      }
     }
 
     jest.doMock('../../src/config/database', () => ({
-      sql: { BigInt: 'BigInt', Int: 'Int', VarChar: () => 'VarChar', NVarChar: () => 'NVarChar', MAX: 'MAX', Request: MockRequest, Transaction: MockTransaction },
+      sql: {
+        BigInt: 'BigInt',
+        Int: 'Int',
+        VarChar: () => 'VarChar',
+        NVarChar: () => 'NVarChar',
+        MAX: 'MAX',
+        Request: MockRequest,
+        Transaction: MockTransaction,
+      },
       pool: { request: () => new MockRequest() },
     }));
     jest.doMock('../../src/middleware/auth', () => ({
-      authenticate: (req, _res, next) => { req.user = mockUserRef.current; next(); },
-      allowRoles: (...roles) => (req, res, next) => (roles.includes(req.user.role) ? next() : res.status(403).json({ error: { code: 'FORBIDDEN' } })),
-      requirePermission: () => (_req, res, next) => (allowPerm ? next() : res.status(403).json({ error: { code: 'FORBIDDEN' } })),
+      authenticate: (req, _res, next) => {
+        req.user = mockUserRef.current;
+        next();
+      },
+      allowRoles:
+        (...roles) =>
+        (req, res, next) =>
+          roles.includes(req.user.role) ? next() : res.status(403).json({ error: { code: 'FORBIDDEN' } }),
+      requirePermission: () => (_req, res, next) =>
+        allowPerm ? next() : res.status(403).json({ error: { code: 'FORBIDDEN' } }),
       requestHasPermission: async () => allowPerm,
     }));
     jest.doMock('../../src/services/student-sync', () => ({
@@ -114,7 +166,11 @@ describe('material-workflow published & review routes (100% target)', () => {
       queryMode = 'not_approved';
       expect((await requestJson(server, 'POST', '/mw/submissions/1/publish')).status).toBe(409);
       queryMode = 'ok';
-      expect((await requestJson(server, 'POST', '/mw/submissions/1/publish')).data).toMatchObject({ published: true, materialId: 99, synced: true });
+      expect((await requestJson(server, 'POST', '/mw/submissions/1/publish')).data).toMatchObject({
+        published: true,
+        materialId: 99,
+        synced: true,
+      });
       syncResult = false;
       expect((await requestJson(server, 'POST', '/mw/submissions/1/publish')).data.synced).toBe(false);
 
@@ -164,20 +220,43 @@ describe('material-workflow published & review routes (100% target)', () => {
       if (mode === 'mail_fail') throw new Error('SMTP down');
     });
 
-    const tx = { _aborted: false, begin: jest.fn(async () => {}), commit: jest.fn(async () => {}), rollback: jest.fn(async () => { tx._aborted = true; }) };
+    const tx = {
+      _aborted: false,
+      begin: jest.fn(async () => {}),
+      commit: jest.fn(async () => {}),
+      rollback: jest.fn(async () => {
+        tx._aborted = true;
+      }),
+    };
     class MockRequest {
-      input() { return this; }
+      input() {
+        return this;
+      }
       async query(text) {
         if (text.includes('CROSS JOIN dbo.employee_accounts')) {
           return mode === 'no_reviewer'
             ? { recordset: [] }
-            : { recordset: [{ submission_id: 1, title: 'SOP', status: 'pending_admin', employee_npk: '300001', fullname: 'Rev', email: 'rev@d.id', course_title: 'ISO' }] };
+            : {
+                recordset: [
+                  {
+                    submission_id: 1,
+                    title: 'SOP',
+                    status: 'pending_admin',
+                    employee_npk: '300001',
+                    fullname: 'Rev',
+                    email: 'rev@d.id',
+                    course_title: 'ISO',
+                  },
+                ],
+              };
         }
         if (text.includes('OUTPUT INSERTED.reviewer_npk')) {
           return mode === 'expired_link' ? { recordset: [] } : { recordset: [{ reviewer_npk: '300001' }] };
         }
         if (text.includes("role='reviewer' AND status='active'")) {
-          return mode === 'inactive_rev' ? { recordset: [] } : { recordset: [{ employee_npk: '300001', fullname: 'Rev', role: 'reviewer', status: 'active' }] };
+          return mode === 'inactive_rev'
+            ? { recordset: [] }
+            : { recordset: [{ employee_npk: '300001', fullname: 'Rev', role: 'reviewer', status: 'active' }] };
         }
         if (text.includes('SELECT @@ROWCOUNT AS affected')) {
           return { recordset: [{ affected: mode === 'already' ? 0 : 1 }] };
@@ -194,9 +273,16 @@ describe('material-workflow published & review routes (100% target)', () => {
       }
     }
     class MockTransaction {
-      begin() { tx._aborted = false; return tx.begin(); }
-      commit() { return tx.commit(); }
-      rollback() { return tx.rollback(); }
+      begin() {
+        tx._aborted = false;
+        return tx.begin();
+      }
+      commit() {
+        return tx.commit();
+      }
+      rollback() {
+        return tx.rollback();
+      }
     }
 
     jest.doMock('../../src/config/env', () => ({
@@ -206,14 +292,26 @@ describe('material-workflow published & review routes (100% target)', () => {
       JWT_AUDIENCE: 'dls-web',
     }));
     jest.doMock('../../src/config/database', () => ({
-      sql: { BigInt: 'BigInt', Bit: 'Bit', Char: () => 'Char', VarChar: () => 'VarChar', NVarChar: () => 'NVarChar', DateTime2: 'DateTime2', Request: MockRequest, Transaction: MockTransaction },
+      sql: {
+        BigInt: 'BigInt',
+        Bit: 'Bit',
+        Char: () => 'Char',
+        VarChar: () => 'VarChar',
+        NVarChar: () => 'NVarChar',
+        DateTime2: 'DateTime2',
+        Request: MockRequest,
+        Transaction: MockTransaction,
+      },
       pool: { request: () => new MockRequest() },
     }));
     jest.doMock('../../src/middleware/auth', () => ({
-      authenticate: (req, _res, next) => { req.user = mockUserRef.current; next(); },
+      authenticate: (req, _res, next) => {
+        req.user = mockUserRef.current;
+        next();
+      },
       requirePermission: () => (_req, _res, next) => next(),
     }));
-    jest.doMock('../../src/services/review-mail', () => ({ sendReviewInvitation }));
+    jest.doMock('../../src/services/mail/review-mail', () => ({ sendReviewInvitation }));
     jest.doMock('../../src/routes/material-workflow/helpers', () => ({
       sendStoredFile: (res) => res.status(200).json({ streamed: true }),
     }));
@@ -222,13 +320,21 @@ describe('material-workflow published & review routes (100% target)', () => {
     const { app } = createTestApp(registerReviewRoutes, mockUserRef);
     const server = app.listen(0);
     try {
-      expect((await requestJson(server, 'POST', '/mw/submissions/bad/send-review', { reviewerEmail: 'x' })).status).toBe(400);
+      expect(
+        (await requestJson(server, 'POST', '/mw/submissions/bad/send-review', { reviewerEmail: 'x' })).status
+      ).toBe(400);
       mode = 'no_reviewer';
-      expect((await requestJson(server, 'POST', '/mw/submissions/1/send-review', { reviewerEmail: 'rev@d.id' })).status).toBe(409);
+      expect(
+        (await requestJson(server, 'POST', '/mw/submissions/1/send-review', { reviewerEmail: 'rev@d.id' })).status
+      ).toBe(409);
       mode = 'ok';
-      expect((await requestJson(server, 'POST', '/mw/submissions/1/send-review', { reviewerEmail: 'rev@d.id' })).data.sent).toBe(true);
+      expect(
+        (await requestJson(server, 'POST', '/mw/submissions/1/send-review', { reviewerEmail: 'rev@d.id' })).data.sent
+      ).toBe(true);
       mode = 'mail_fail';
-      expect((await requestJson(server, 'POST', '/mw/submissions/1/send-review', { reviewerEmail: 'rev@d.id' })).status).toBe(503);
+      expect(
+        (await requestJson(server, 'POST', '/mw/submissions/1/send-review', { reviewerEmail: 'rev@d.id' })).status
+      ).toBe(503);
 
       const goodToken = crypto.randomBytes(32).toString('base64url');
       expect((await requestJson(server, 'POST', '/mw/links/short/consume')).status).toBe(404);
@@ -245,16 +351,37 @@ describe('material-workflow published & review routes (100% target)', () => {
       expect((await requestJson(server, 'GET', '/mw/reviewer/submissions/5')).status).toBe(404);
       expect((await requestJson(server, 'GET', '/mw/reviewer/submissions/5/file')).status).toBe(404);
       mode = 'ok';
-      expect((await requestJson(server, 'GET', '/mw/reviewer/submissions/5')).data.submission.fileUrl).toContain('/file');
+      expect((await requestJson(server, 'GET', '/mw/reviewer/submissions/5')).data.submission.fileUrl).toContain(
+        '/file'
+      );
       expect((await requestJson(server, 'GET', '/mw/reviewer/submissions/bad/file')).status).toBe(400);
       expect((await requestJson(server, 'GET', '/mw/reviewer/submissions/5/file')).data.streamed).toBe(true);
 
-      expect((await requestJson(server, 'POST', '/mw/reviewer/submissions/5/decision', { decision: 'rejected', comment: 'a' })).status).toBe(400);
+      expect(
+        (
+          await requestJson(server, 'POST', '/mw/reviewer/submissions/5/decision', {
+            decision: 'rejected',
+            comment: 'a',
+          })
+        ).status
+      ).toBe(400);
       mode = 'already';
-      expect((await requestJson(server, 'POST', '/mw/reviewer/submissions/5/decision', { decision: 'approved' })).status).toBe(409);
+      expect(
+        (await requestJson(server, 'POST', '/mw/reviewer/submissions/5/decision', { decision: 'approved' })).status
+      ).toBe(409);
       mode = 'ok';
-      expect((await requestJson(server, 'POST', '/mw/reviewer/submissions/5/decision', { decision: 'approved' })).data.updated).toBe(true);
-      expect((await requestJson(server, 'POST', '/mw/reviewer/submissions/5/decision', { decision: 'rejected', comment: 'Perbaiki slide 3' })).data.status).toBe('rejected');
+      expect(
+        (await requestJson(server, 'POST', '/mw/reviewer/submissions/5/decision', { decision: 'approved' })).data
+          .updated
+      ).toBe(true);
+      expect(
+        (
+          await requestJson(server, 'POST', '/mw/reviewer/submissions/5/decision', {
+            decision: 'rejected',
+            comment: 'Perbaiki slide 3',
+          })
+        ).data.status
+      ).toBe('rejected');
     } finally {
       await new Promise((r) => server.close(r));
     }

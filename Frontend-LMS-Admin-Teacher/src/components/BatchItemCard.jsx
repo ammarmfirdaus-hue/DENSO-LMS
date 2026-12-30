@@ -2,9 +2,11 @@ import PropTypes from 'prop-types';
 import { ChevronUp, Copy, Pencil, Trash2 } from 'lucide-react';
 
 const STATUS_BADGE_CLASSES = {
-  success: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/60',
+  success:
+    'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/60',
   danger: 'bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-800/60',
-  warning: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800/60',
+  warning:
+    'bg-amber-50 text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800/60',
   neutral: 'bg-surface-low text-muted ring-1 ring-outline/50 dark:bg-[#242424] dark:text-[#b8b8b8]',
 };
 
@@ -37,7 +39,8 @@ export default function BatchItemCard({
     );
   }
 
-  let articleToneClass = 'border-outline/75 bg-surface-lowest hover:border-primary/40 dark:border-[#2e2e2e] dark:bg-[#1a1a1a] dark:hover:border-[#444]';
+  let articleToneClass =
+    'border-outline/75 bg-surface-lowest hover:border-primary/40 dark:border-[#2e2e2e] dark:bg-[#1a1a1a] dark:hover:border-[#444]';
   if (isExpanded) {
     articleToneClass = 'border-primary/40 bg-surface-lowest shadow-sm dark:border-red-900/60 dark:bg-[#1a1a1a]';
   } else if (statusTone === 'danger') {
@@ -65,7 +68,9 @@ export default function BatchItemCard({
           aria-expanded={isExpanded}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
         >
-          <span className={`grid size-10 shrink-0 place-items-center rounded-xl font-mono text-xs font-extrabold ring-1 ${numberToneClass}`}>
+          <span
+            className={`grid size-10 shrink-0 place-items-center rounded-xl font-mono text-xs font-extrabold ring-1 ${numberToneClass}`}
+          >
             {labelNo}
           </span>
           <div className="min-w-0 flex-1">
@@ -81,11 +86,11 @@ export default function BatchItemCard({
                 </span>
               )}
             </div>
-            <h3 className="mt-1 truncate text-sm font-bold text-on-surface">
-              {title}
-            </h3>
+            <h3 className="mt-1 truncate text-sm font-bold text-on-surface">{title}</h3>
             {meta && (
-              <p className={`mt-0.5 truncate text-[11.5px] ${statusTone === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>
+              <p
+                className={`mt-0.5 truncate text-[11.5px] ${statusTone === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}
+              >
                 {meta}
               </p>
             )}
@@ -133,11 +138,7 @@ export default function BatchItemCard({
         </div>
       </div>
 
-      {isExpanded && (
-        <div className="space-y-5 p-4 sm:p-6">
-          {children}
-        </div>
-      )}
+      {isExpanded && <div className="space-y-5 p-4 sm:p-6">{children}</div>}
     </article>
   );
 }

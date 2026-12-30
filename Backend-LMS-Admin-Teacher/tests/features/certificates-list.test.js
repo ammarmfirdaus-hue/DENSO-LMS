@@ -52,7 +52,7 @@ jest.mock('../../src/middleware/material-upload', () => ({
   hasExpectedFileSignature: () => true,
 }));
 
-jest.mock('../../src/services/notification-events', () => ({
+jest.mock('../../src/services/events/notification-events', () => ({
   publishNotificationEvent: jest.fn(),
 }));
 
@@ -62,11 +62,11 @@ jest.mock('../../src/services/student-auth', () => ({
   }),
 }));
 
-jest.mock('../../src/services/image-converter', () => ({
+jest.mock('../../src/services/media/image-converter', () => ({
   convertDiskImageToWebP: jest.fn(async () => ({ buffer: Buffer.from('WEBP'), extension: '.webp' })),
 }));
 
-jest.mock('../../src/routes/certificates-eligibility', () => ({
+jest.mock('../../src/services/certificates-eligibility', () => ({
   checkStudentCompletionEligibility: jest.fn(async () => ({ eligible: true })),
   buildEligibleStudentsList: jest.fn(async () => [{ student_id: 12, npk: 'STU12', full_name: 'Budi' }]),
 }));
@@ -119,4 +119,3 @@ describe('certificates routes listing and student queries', () => {
     expect((await studentsRes.json()).items).toHaveLength(1);
   });
 });
-

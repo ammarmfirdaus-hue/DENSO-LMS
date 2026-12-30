@@ -3,10 +3,7 @@ const fsSync = require('node:fs');
 const { sql, pool } = require('../config/database');
 const { getQuizStore } = require('./quiz-store');
 const { resetLearnerStatsCache } = require('./learner-stats');
-const {
-  materialFileOnDisk,
-  resolveStoredThumbnailPath
-} = require('../routes/courses/helpers');
+const { materialFileOnDisk, resolveStoredThumbnailPath } = require('../routes/courses/helpers');
 
 async function purgeMysqlCourseRecords(courseCode) {
   const mysqlPool = getQuizStore();
@@ -17,11 +14,16 @@ async function purgeMysqlCourseRecords(courseCode) {
     if (mCourses.length) {
       const mIds = mCourses.map((mc) => mc.course_id);
       const coursePh = mIds.map(() => '?').join(',');
-      const [mQuizzes] = await mysqlConn.query(`SELECT quiz_id FROM course_quizzes WHERE course_id IN (${coursePh})`, mIds);
+      const [mQuizzes] = await mysqlConn.query(
+        `SELECT quiz_id FROM course_quizzes WHERE course_id IN (${coursePh})`,
+        mIds
+      );
       if (mQuizzes.length) {
         const qIds = mQuizzes.map((q) => q.quiz_id);
         const ph = qIds.map(() => '?').join(',');
-        await mysqlConn.query(`DELETE FROM course_quiz_attempt_sessions WHERE quiz_id IN (${ph})`, qIds).catch(() => {});
+        await mysqlConn
+          .query(`DELETE FROM course_quiz_attempt_sessions WHERE quiz_id IN (${ph})`, qIds)
+          .catch(() => {});
         await mysqlConn.query(`DELETE FROM course_quiz_attempts WHERE quiz_id IN (${ph})`, qIds);
         await mysqlConn.query(`DELETE FROM course_quiz_questions WHERE quiz_id IN (${ph})`, qIds);
         await mysqlConn.query(`DELETE FROM course_quizzes WHERE course_id IN (${coursePh})`, mIds);
@@ -40,7 +42,12 @@ async function purgeMysqlCourseRecords(courseCode) {
         mIds
       );
       await mysqlConn.query(`DELETE FROM course_sessions WHERE course_id IN (${coursePh})`, mIds);
-      await mysqlConn.query(`DELETE FROM course_prerequisites WHERE course_id IN (${coursePh}) OR prerequisite_course_id IN (${coursePh})`, [...mIds, ...mIds]).catch(() => {});
+      await mysqlConn
+        .query(
+          `DELETE FROM course_prerequisites WHERE course_id IN (${coursePh}) OR prerequisite_course_id IN (${coursePh})`,
+          [...mIds, ...mIds]
+        )
+        .catch(() => {});
       await mysqlConn.query(`DELETE FROM course_enrollments WHERE course_id IN (${coursePh})`, mIds);
       await mysqlConn.query(`DELETE FROM course_enrollment_requests WHERE course_id IN (${coursePh})`, mIds);
       await mysqlConn.query(`DELETE FROM courses WHERE course_id IN (${coursePh})`, mIds);
@@ -69,7 +76,8 @@ function unlinkDeletedCourseFiles(thumbnailPath, filePathsToDelete) {
 async function deleteCoursePermanently(courseId, actorNpk) {
   let mssqlTx = null;
   try {
-    const courseRes = await pool.request()
+    const courseRes = await pool
+      .request()
       .input('cid', sql.BigInt, courseId)
       .query('SELECT course_id, course_code, title, thumbnail_path FROM dbo.courses WHERE course_id=@cid');
     const course = courseRes.recordset[0];
@@ -80,8 +88,7 @@ async function deleteCoursePermanently(courseId, actorNpk) {
       throw err;
     }
 
-    const materialFilesRes = await pool.request()
-      .input('cid', sql.BigInt, courseId)
+    const materialFilesRes = await pool.request().input('cid', sql.BigInt, courseId)
       .query(`SELECT m.file_path FROM dbo.course_materials m
         JOIN dbo.course_sessions s ON s.session_id=m.session_id
         WHERE s.course_id=@cid AND m.file_path IS NOT NULL
@@ -96,7 +103,8 @@ async function deleteCoursePermanently(courseId, actorNpk) {
     mssqlTx = new sql.Transaction(pool);
     await mssqlTx.begin();
     try {
-      const txReq = () => new sql.Request(mssqlTx).input('cid', sql.BigInt, courseId).input('code', sql.VarChar(30), course.course_code);
+      const txReq = () =>
+        new sql.Request(mssqlTx).input('cid', sql.BigInt, courseId).input('code', sql.VarChar(30), course.course_code);
       await txReq().query(`
         DELETE FROM dbo.forum_likes
         WHERE (target_type='thread' AND target_id IN (SELECT thread_id FROM dbo.forum_threads WHERE course_code=@code))
@@ -135,11 +143,14 @@ async function deleteCoursePermanently(courseId, actorNpk) {
 
     unlinkDeletedCourseFiles(course.thumbnail_path, filePathsToDelete);
 
-    await pool.request()
+    await pool
+      .request()
       .input('actor', sql.VarChar(50), actorNpk)
       .input('action', sql.VarChar(60), 'course.delete')
       .input('details', sql.NVarChar(500), `Admin menghapus course ${course.course_code} (${course.title})`)
-      .query('INSERT INTO dbo.activity_logs(employee_npk, activity_type, description) VALUES(@actor, @action, @details)')
+      .query(
+        'INSERT INTO dbo.activity_logs(employee_npk, activity_type, description) VALUES(@actor, @action, @details)'
+      )
       .catch(() => {});
 
     resetLearnerStatsCache();
@@ -151,4 +162,3 @@ async function deleteCoursePermanently(courseId, actorNpk) {
 }
 
 module.exports = { deleteCoursePermanently };
-

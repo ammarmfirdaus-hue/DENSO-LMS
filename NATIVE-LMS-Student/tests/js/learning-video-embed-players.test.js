@@ -168,7 +168,7 @@ test('DX_LMS_M_Student_Nav.js covers desktop pinned/peek sidebar, edge', async (
   Object.defineProperty(w, 'innerWidth', { value: 1280, configurable: true, writable: true });
   w.localStorage.setItem('dls_sidebar_pinned', '0');
   try {
-    loadFresh('../../public/assets/js/DX_LMS_M_Student_Nav.js');
+    loadFresh('../../public/assets/js/components/DX_LMS_M_Student_Nav.js');
     w.document.getElementById('dlsSidebarEdgeZone').dispatchEvent(new w.MouseEvent('mouseenter'));
     w.document.getElementById('bottomNavBar').dispatchEvent(new w.MouseEvent('mouseleave'));
     w.document.getElementById('dlsSidebarHideBtn').click();

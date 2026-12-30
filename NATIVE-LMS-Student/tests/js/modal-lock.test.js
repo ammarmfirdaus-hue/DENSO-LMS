@@ -21,7 +21,7 @@ function setupModalLockDom(html, width = 390) {
   globalThis.getComputedStyle = win.getComputedStyle.bind(win);
 
   jest.resetModules();
-  require('../../public/assets/js/DX_LMS_M_Modal_Lock.js');
+  require('../../public/assets/js/utils/DX_LMS_M_Modal_Lock.js');
   return win;
 }
 

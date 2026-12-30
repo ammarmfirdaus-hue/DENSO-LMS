@@ -13,13 +13,15 @@ async function invokeHttp(app, method, urlPath, body, headers = {}) {
       method,
       headers: {
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
-        ...headers
+        ...headers,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const text = await res.text();
     let parsed = text;
-    try { parsed = JSON.parse(text); } catch {}
+    try {
+      parsed = JSON.parse(text);
+    } catch {}
     return { status: res.status, body: parsed };
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -40,26 +42,26 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
     const cleanMock = jest.fn();
 
     jest.doMock('../../src/middleware/auth', () => ({
-      requirePermission: () => (_req, _res, next) => next()
+      requirePermission: () => (_req, _res, next) => next(),
     }));
     jest.doMock('../../src/middleware/rate-limit', () => ({
-      uploadLimiter: (_req, _res, next) => next()
+      uploadLimiter: (_req, _res, next) => next(),
     }));
     jest.doMock('../../src/middleware/material-upload', () => ({
       materialUpload: {
         single: () => (req, _res, next) => {
           req.file = fakeUploadedFile;
           next();
-        }
+        },
       },
-      hasExpectedFileSignature: jest.fn(async () => true)
+      hasExpectedFileSignature: jest.fn(async () => true),
     }));
-    jest.doMock('../../src/services/image-converter', () => ({
-      convertDiskImageToWebP: jest.fn(async () => {})
+    jest.doMock('../../src/services/media/image-converter', () => ({
+      convertDiskImageToWebP: jest.fn(async () => {}),
     }));
     jest.doMock('../../src/services/student-sync', () => ({
       syncStudentNow: jest.fn(async () => true),
-      deleteStudentMaterial: jest.fn(async () => {})
+      deleteStudentMaterial: jest.fn(async () => {}),
     }));
     jest.doMock('../../src/routes/courses/helpers', () => ({
       materialTypes: ['text', 'link', 'video', 'pdf', 'image', 'document', 'audio'],
@@ -81,16 +83,18 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
           type: req.body?.type || 'text',
           content: req.body?.content || '',
           minReadMinutes: 2,
-          sortOrder: 1
-        }
-      }))
+          sortOrder: 1,
+        },
+      })),
     }));
     jest.doMock('../../src/config/database', () => ({
       sql: { BigInt: 'BigInt', Int: 'Int', VarChar: () => 'V', NVarChar: () => 'NV' },
       pool: {
         request() {
           return {
-            input() { return this; },
+            input() {
+              return this;
+            },
             async query(q) {
               if (q.includes('SELECT COUNT(*) AS cnt FROM dbo.course_sessions')) {
                 return { recordset: [{ cnt: existingCategoryCnt }] };
@@ -111,21 +115,27 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
                 return { recordset: [{ next_order: 2 }] };
               }
               return { recordset: [{ material_id: 300 }] };
-            }
+            },
           };
-        }
-      }
+        },
+      },
     }));
 
     const { registerSessionMaterialRoutes } = require('../../src/routes/courses/sessions-materials');
     const app = express();
     app.use(express.json());
-    app.use((req, _res, next) => { req.user = { sub: 'TCH01', role: 'teacher' }; next(); });
+    app.use((req, _res, next) => {
+      req.user = { sub: 'TCH01', role: 'teacher' };
+      next();
+    });
     const router = express.Router();
     registerSessionMaterialRoutes(router);
     app.use('/', router);
 
-    const createOk = await invokeHttp(app, 'POST', '/1/sessions', { title: 'Pretest Course', sessionCategory: 'pretest' });
+    const createOk = await invokeHttp(app, 'POST', '/1/sessions', {
+      title: 'Pretest Course',
+      sessionCategory: 'pretest',
+    });
     expect(createOk.status).toBe(201);
 
     existingCategoryCnt = 1;
@@ -142,16 +152,32 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
     const delOk = await invokeHttp(app, 'DELETE', '/sessions/21');
     expect(delOk.status).toBe(200);
 
-    const shortText = await invokeHttp(app, 'POST', '/sessions/21/materials', { title: 'M', type: 'text', content: 'hi' });
+    const shortText = await invokeHttp(app, 'POST', '/sessions/21/materials', {
+      title: 'M',
+      type: 'text',
+      content: 'hi',
+    });
     expect(shortText.status).toBe(400);
 
-    const badLink = await invokeHttp(app, 'POST', '/sessions/21/materials', { title: 'Link', type: 'link', content: 'http://localhost/insecure' });
+    const badLink = await invokeHttp(app, 'POST', '/sessions/21/materials', {
+      title: 'Link',
+      type: 'link',
+      content: 'http://localhost/insecure',
+    });
     expect(badLink.status).toBe(400);
 
-    const badVideo = await invokeHttp(app, 'POST', '/sessions/21/materials', { title: 'Vid', type: 'video', content: 'not-youtube' });
+    const badVideo = await invokeHttp(app, 'POST', '/sessions/21/materials', {
+      title: 'Vid',
+      type: 'video',
+      content: 'not-youtube',
+    });
     expect(badVideo.status).toBe(400);
 
-    const missingPdf = await invokeHttp(app, 'POST', '/sessions/21/materials', { title: 'PDF', type: 'pdf', content: '' });
+    const missingPdf = await invokeHttp(app, 'POST', '/sessions/21/materials', {
+      title: 'PDF',
+      type: 'pdf',
+      content: '',
+    });
     expect(missingPdf.status).toBe(400);
   });
 
@@ -161,7 +187,7 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
     jest.unmock('../../src/middleware/auth');
     jest.unmock('../../src/middleware/rate-limit');
     jest.unmock('../../src/middleware/material-upload');
-    jest.unmock('../../src/services/image-converter');
+    jest.unmock('../../src/services/media/image-converter');
     jest.unmock('../../src/services/student-sync');
     jest.unmock('../../src/routes/courses/helpers');
     const tmpThumb = path.join(os.tmpdir(), 'dls-test-thumb.webp');
@@ -181,15 +207,15 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
       FRONTEND_ORIGIN: 'http://127.0.0.1:5173',
       ALLOWED_ORIGINS: ['http://127.0.0.1:5173'],
       TRUST_PROXY: 'false',
-      STUDENT_AUTH_ENABLED: 'false'
+      STUDENT_AUTH_ENABLED: 'false',
     }));
     jest.doMock('../../src/routes/courses/helpers', () => ({
       THUMBNAIL_PATH_PREFIX: '/courses/thumbnails/',
       THUMBNAIL_FILENAME_REGEX: /^[a-f0-9-]+\.webp$/i,
-      resolveStoredThumbnailPath: () => tmpThumb
+      resolveStoredThumbnailPath: () => tmpThumb,
     }));
     jest.doMock('../../src/routes/courses/overview', () => ({
-      loadCourseOverview: jest.fn(async () => ({ course: { course_id: 1, title: 'Safety' } }))
+      loadCourseOverview: jest.fn(async () => ({ course: { course_id: 1, title: 'Safety' } })),
     }));
     jest.doMock('../../src/config/database', () => ({
       sql: { NVarChar: () => 'NV', Char: () => 'C', VarChar: () => 'V' },
@@ -198,7 +224,9 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
         close: jest.fn(async () => {}),
         request() {
           return {
-            input() { return this; },
+            input() {
+              return this;
+            },
             async query(q) {
               if (q.trim().startsWith('SELECT 1')) {
                 if (!dbHealthOk) throw new Error('SQL down');
@@ -214,10 +242,10 @@ describe('courses/sessions-materials, courses/public, and server app', () => {
                 return { recordset: reviewerRows };
               }
               return { recordset: [] };
-            }
+            },
           };
-        }
-      }
+        },
+      },
     }));
 
     try {

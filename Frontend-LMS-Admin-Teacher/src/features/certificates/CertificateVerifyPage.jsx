@@ -38,9 +38,7 @@ function StatusBanner({ result }) {
       <CheckCircle2 className="mt-0.5 size-5 shrink-0" />
       <div>
         <p className="text-sm font-bold">Sertifikat Asli &amp; Terverifikasi</p>
-        <p className="mt-0.5 text-xs opacity-90">
-          Dokumen tercatat resmi di sistem DENSO LMS dan masih berlaku aktif.
-        </p>
+        <p className="mt-0.5 text-xs opacity-90">Dokumen tercatat resmi di sistem DENSO LMS dan masih berlaku aktif.</p>
       </div>
     </div>
   );
@@ -96,7 +94,11 @@ export default function CertificateVerifyPage() {
     if (!clean) return undefined;
     let active = true;
     fetch(`${API_BASE}/public/certificates/verify/${encodeURIComponent(clean)}`)
-      .then(async (response) => ({ status: response.status, ok: response.ok, data: await response.json().catch(() => ({})) }))
+      .then(async (response) => ({
+        status: response.status,
+        ok: response.ok,
+        data: await response.json().catch(() => ({})),
+      }))
       .then(({ status, ok, data }) => {
         if (!active) return;
         if (status === 404) setResult({ valid: false });
@@ -113,7 +115,9 @@ export default function CertificateVerifyPage() {
           setResult(null);
         }
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [paramCode]);
 
   function handleSubmit(e) {
@@ -156,7 +160,13 @@ export default function CertificateVerifyPage() {
               aria-label="Kode Verifikasi Sertifikat"
               className="h-11 flex-1 rounded-xl border border-[#e2dfda] bg-white px-3.5 text-sm font-mono text-[#25292e] outline-none focus:border-[#d71920] dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#ededed]"
             />
-            <Button type="submit" variant="primary" loading={loading} icon={<Search className="size-4" />} className="h-11">
+            <Button
+              type="submit"
+              variant="primary"
+              loading={loading}
+              icon={<Search className="size-4" />}
+              className="h-11"
+            >
               Verifikasi
             </Button>
           </form>
@@ -180,30 +190,50 @@ export default function CertificateVerifyPage() {
             )}
             <dl className="mt-4 grid grid-cols-1 gap-4 border-t border-[#e2dfda] pt-4 text-sm sm:grid-cols-2 dark:border-[#2e2e2e]">
               <div>
-                <dt className="text-[11px] font-semibold uppercase text-[#666d75] dark:text-[#8f8f8f]">Nama Penerima</dt>
+                <dt className="text-[11px] font-semibold uppercase text-[#666d75] dark:text-[#8f8f8f]">
+                  Nama Penerima
+                </dt>
                 <dd className="mt-0.5 font-semibold">{cert.recipient_name || cert.recipientName}</dd>
                 {(cert.recipient_npk_masked || cert.recipientNpkMasked) && (
-                  <dd className="font-mono text-xs text-[#666d75] dark:text-[#8f8f8f]">{cert.recipient_npk_masked || cert.recipientNpkMasked}</dd>
+                  <dd className="font-mono text-xs text-[#666d75] dark:text-[#8f8f8f]">
+                    {cert.recipient_npk_masked || cert.recipientNpkMasked}
+                  </dd>
                 )}
               </div>
               <div>
-                <dt className="text-[11px] font-semibold uppercase text-[#666d75] dark:text-[#8f8f8f]">Program / Course</dt>
-                <dd className="mt-0.5 font-semibold">{cert.course_title || cert.courseTitle || 'Pelatihan DENSO LMS'}</dd>
+                <dt className="text-[11px] font-semibold uppercase text-[#666d75] dark:text-[#8f8f8f]">
+                  Program / Course
+                </dt>
+                <dd className="mt-0.5 font-semibold">
+                  {cert.course_title || cert.courseTitle || 'Pelatihan DENSO LMS'}
+                </dd>
                 {(cert.course_code || cert.courseCode) && (
-                  <dd className="font-mono text-xs text-[#666d75] dark:text-[#8f8f8f]">{cert.course_code || cert.courseCode}</dd>
+                  <dd className="font-mono text-xs text-[#666d75] dark:text-[#8f8f8f]">
+                    {cert.course_code || cert.courseCode}
+                  </dd>
                 )}
               </div>
               <div>
-                <dt className="text-[11px] font-semibold uppercase text-[#666d75] dark:text-[#8f8f8f]">Tanggal Terbit</dt>
+                <dt className="text-[11px] font-semibold uppercase text-[#666d75] dark:text-[#8f8f8f]">
+                  Tanggal Terbit
+                </dt>
                 <dd className="mt-0.5 inline-flex items-center gap-1.5 font-medium">
                   <Calendar className="size-3.5 text-[#666d75]" />
-                  <span>{(cert.issued_at || cert.issuedAt) ? new Date(cert.issued_at || cert.issuedAt).toLocaleDateString('id-ID') : '—'}</span>
+                  <span>
+                    {cert.issued_at || cert.issuedAt
+                      ? new Date(cert.issued_at || cert.issuedAt).toLocaleDateString('id-ID')
+                      : '—'}
+                  </span>
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] font-semibold uppercase text-[#666d75] dark:text-[#8f8f8f]">Berlaku Hingga</dt>
+                <dt className="text-[11px] font-semibold uppercase text-[#666d75] dark:text-[#8f8f8f]">
+                  Berlaku Hingga
+                </dt>
                 <dd className="mt-0.5 font-medium">
-                  {(cert.expires_at || cert.expiresAt) ? new Date(cert.expires_at || cert.expiresAt).toLocaleDateString('id-ID') : 'Berlaku Seumur Hidup'}
+                  {cert.expires_at || cert.expiresAt
+                    ? new Date(cert.expires_at || cert.expiresAt).toLocaleDateString('id-ID')
+                    : 'Berlaku Seumur Hidup'}
                 </dd>
               </div>
             </dl>

@@ -11,4 +11,3 @@ registerReviewRoutes(router);
 registerPublishedRoutes(router);
 
 module.exports = router;
-

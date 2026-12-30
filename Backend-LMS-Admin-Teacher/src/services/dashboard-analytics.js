@@ -5,8 +5,8 @@ const {
   normalizeDaysWindow,
   toIsoDateUtc,
   buildDateWindow,
-  parseMaterialTypes
-} = require('./dashboard-analytics-helpers');
+  parseMaterialTypes,
+} = require('../utils/dashboard-analytics-helpers');
 
 const ANALYTICS_CACHE_TTL_MS = 15_000;
 const ANALYTICS_CACHE_MAX = 100;
@@ -25,9 +25,8 @@ async function fetchMysqlTelemetry({ isAdmin, courseCodes, days }) {
     const queryPromise = (async () => {
       const store = getQuizStore();
       const hasCourseScope = isAdmin || courseCodes.length > 0;
-      const courseFilter = isAdmin || !courseCodes.length
-        ? ''
-        : `AND c.course_code IN (${courseCodes.map(() => '?').join(',')})`;
+      const courseFilter =
+        isAdmin || !courseCodes.length ? '' : `AND c.course_code IN (${courseCodes.map(() => '?').join(',')})`;
       const courseParams = isAdmin || !courseCodes.length ? [] : courseCodes;
 
       const studentCountPromise = store.execute(
@@ -37,18 +36,21 @@ async function fetchMysqlTelemetry({ isAdmin, courseCodes, days }) {
       );
 
       const pendingPromise = hasCourseScope
-        ? store.execute(
-          `SELECT COUNT(*) AS pending_requests
+        ? store
+            .execute(
+              `SELECT COUNT(*) AS pending_requests
            FROM course_enrollment_requests r
            JOIN courses c ON c.course_id = r.course_id
            WHERE r.status = 'pending' ${courseFilter}`,
-          courseParams
-        ).catch(() => [[{ pending_requests: 0 }]])
+              courseParams
+            )
+            .catch(() => [[{ pending_requests: 0 }]])
         : Promise.resolve([[{ pending_requests: 0 }]]);
 
       const quizPromise = hasCourseScope
-        ? store.execute(
-          `SELECT COUNT(DISTINCT CASE WHEN q.status = 'published' THEN q.quiz_id END) AS published_quizzes,
+        ? store
+            .execute(
+              `SELECT COUNT(DISTINCT CASE WHEN q.status = 'published' THEN q.quiz_id END) AS published_quizzes,
                   COUNT(a.attempt_id) AS attempts_total,
                   SUM(CASE WHEN a.score >= q.passing_score THEN 1 ELSE 0 END) AS attempts_passed
            FROM courses c
@@ -56,14 +58,15 @@ async function fetchMysqlTelemetry({ isAdmin, courseCodes, days }) {
            LEFT JOIN course_quiz_attempts a ON a.quiz_id = q.quiz_id
              AND a.submitted_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)
            WHERE 1=1 ${courseFilter}`,
-          [days, ...courseParams]
-        ).catch(() => [[{ published_quizzes: 0, attempts_total: 0, attempts_passed: 0 }]])
+              [days, ...courseParams]
+            )
+            .catch(() => [[{ published_quizzes: 0, attempts_total: 0, attempts_passed: 0 }]])
         : Promise.resolve([[{ published_quizzes: 0, attempts_total: 0, attempts_passed: 0 }]]);
 
       const [[[studentRow]], [[pendingRow]], [[quizSummary]]] = await Promise.all([
         studentCountPromise,
         pendingPromise,
-        quizPromise
+        quizPromise,
       ]);
 
       const enrollmentPending = Number(pendingRow?.pending_requests || 0);
@@ -77,15 +80,15 @@ async function fetchMysqlTelemetry({ isAdmin, courseCodes, days }) {
         pendingEnrollmentRequests: enrollmentPending,
         publishedQuizzes: quizzesPublished,
         quizAttempts,
-        quizPassRate: quizAttempts > 0 ? Math.round((quizPassed / quizAttempts) * 1000) / 10 : null
+        quizPassRate: quizAttempts > 0 ? Math.round((quizPassed / quizAttempts) * 1000) / 10 : null,
       };
     })();
 
     return await Promise.race([
       queryPromise,
-      new Promise(resolve => {
+      new Promise((resolve) => {
         timer = setTimeout(() => resolve({ available: false }), timeoutMs);
-      })
+      }),
     ]);
   } catch {
     return { available: false };
@@ -98,7 +101,8 @@ async function fetchMysqlTelemetry({ isAdmin, courseCodes, days }) {
 async function upsertTodaySnapshot({ scopeKey, summary, dailyActivities }) {
   try {
     const todayIso = toIsoDateUtc(new Date());
-    await pool.request()
+    await pool
+      .request()
       .input('snapshotDate', sql.Date, todayIso)
       .input('scopeKey', sql.VarChar(64), scopeKey)
       .input('activeCourses', sql.Int, summary.activeCourses)
@@ -150,10 +154,7 @@ async function computeDashboardAnalytics({ user, days = 7 }) {
   const startIso = dateWindow[0].isoDate;
   const endIso = dateWindow.at(-1).isoDate;
 
-  const corePromise = pool.request()
-    .input('isAdmin', sql.Bit, isAdmin)
-    .input('npk', sql.VarChar(50), npk)
-    .query(`
+  const corePromise = pool.request().input('isAdmin', sql.Bit, isAdmin).input('npk', sql.VarChar(50), npk).query(`
       SELECT
         COUNT_BIG(*) AS total_courses,
         SUM(CASE WHEN c.status = 'active' THEN 1 ELSE 0 END) AS active_courses,
@@ -202,10 +203,7 @@ async function computeDashboardAnalytics({ user, days = 7 }) {
       WHERE c.status = 'active' AND (@isAdmin = 1 OR c.created_by = @npk OR c.assigned_trainer_npk = @npk);
     `);
 
-  const breakdownsPromise = pool.request()
-    .input('isAdmin', sql.Bit, isAdmin)
-    .input('npk', sql.VarChar(50), npk)
-    .query(`
+  const breakdownsPromise = pool.request().input('isAdmin', sql.Bit, isAdmin).input('npk', sql.VarChar(50), npk).query(`
       SELECT COALESCE(c.review_status, 'draft') AS status, COUNT_BIG(*) AS total
       FROM dbo.courses c
       WHERE c.status = 'active'
@@ -249,13 +247,13 @@ async function computeDashboardAnalytics({ user, days = 7 }) {
       ORDER BY COALESCE(prog.student_count, 0) DESC, COUNT(DISTINCT m.material_id) DESC, c.updated_at DESC;
     `);
 
-  const timeSeriesPromise = pool.request()
+  const timeSeriesPromise = pool
+    .request()
     .input('isAdmin', sql.Bit, isAdmin)
     .input('npk', sql.VarChar(50), npk)
     .input('startDate', sql.Date, startIso)
     .input('endDateNext', sql.Date, toIsoDateUtc(new Date(Date.parse(`${endIso}T00:00:00Z`) + 86400000)))
-    .input('scopeKey', sql.VarChar(64), scopeKey)
-    .query(`
+    .input('scopeKey', sql.VarChar(64), scopeKey).query(`
       SELECT CONVERT(VARCHAR(10), CAST(a.created_at AS DATE), 23) AS d,
              COUNT_BIG(*) AS total
       FROM dbo.activity_logs a
@@ -323,33 +321,33 @@ async function computeDashboardAnalytics({ user, days = 7 }) {
   const [coreResult, breakdownResult, timeSeriesResult] = await Promise.all([
     corePromise,
     breakdownsPromise,
-    timeSeriesPromise
+    timeSeriesPromise,
   ]);
 
   const courseCounts = coreResult.recordsets[0]?.[0] || {};
   const assetCounts = coreResult.recordsets[1]?.[0] || {};
   const progressAgg = coreResult.recordsets[2]?.[0] || {};
-  const accessibleCodes = (coreResult.recordsets[3] || []).map(r => r.course_code);
+  const accessibleCodes = (coreResult.recordsets[3] || []).map((r) => r.course_code);
 
   const mysqlTelemetry = await fetchMysqlTelemetry({
     isAdmin: Boolean(isAdmin),
     courseCodes: accessibleCodes,
-    days: normalizedDays
+    days: normalizedDays,
   });
 
-function roundOneDecimalOrNull(value) {
-  if (value === null || value === undefined) return null;
-  return Math.round(Number(value) * 10) / 10;
-}
-
-function buildAnalyticsPipelineMap(statusRows) {
-  const pipelineMap = { draft: 0, pending_review: 0, approved: 0, revision_requested: 0, published: 0 };
-  for (const row of statusRows || []) {
-    const key = row.status === 'rejected' ? 'revision_requested' : row.status;
-    if (key in pipelineMap) pipelineMap[key] = Number(row.total || 0);
+  function roundOneDecimalOrNull(value) {
+    if (value === null || value === undefined) return null;
+    return Math.round(Number(value) * 10) / 10;
   }
-  return pipelineMap;
-}
+
+  function buildAnalyticsPipelineMap(statusRows) {
+    const pipelineMap = { draft: 0, pending_review: 0, approved: 0, revision_requested: 0, published: 0 };
+    for (const row of statusRows || []) {
+      const key = row.status === 'rejected' ? 'revision_requested' : row.status;
+      if (key in pipelineMap) pipelineMap[key] = Number(row.total || 0);
+    }
+    return pipelineMap;
+  }
 
   const pipelineMap = buildAnalyticsPipelineMap(breakdownResult.recordsets[0]);
   const pendingSubmissions = pipelineMap.pending_review;
@@ -357,10 +355,11 @@ function buildAnalyticsPipelineMap(statusRows) {
   const activeCourses = Number(courseCounts.active_courses || 0);
   const activeEmployees = Number(assetCounts.active_employees || 0);
   const distinctStudents = Number(progressAgg.distinct_students || 0);
-  const activeStudents = isAdmin && mysqlTelemetry.available
-    ? Math.max(distinctStudents, mysqlTelemetry.activeStudentsAccountCount || 0)
-    : distinctStudents;
-  const activeUsersTotal = isAdmin ? (activeEmployees + activeStudents) : activeStudents;
+  const activeStudents =
+    isAdmin && mysqlTelemetry.available
+      ? Math.max(distinctStudents, mysqlTelemetry.activeStudentsAccountCount || 0)
+      : distinctStudents;
+  const activeUsersTotal = isAdmin ? activeEmployees + activeStudents : activeStudents;
   const activeSessions = Number(assetCounts.active_sessions || 0);
   const publishedMaterials = Number(assetCounts.published_materials || 0);
   const completedEnrollments = Number(progressAgg.completed_enrollments || 0);
@@ -368,17 +367,24 @@ function buildAnalyticsPipelineMap(statusRows) {
   const avgScore = roundOneDecimalOrNull(progressAgg.avg_score);
   const avgQuizScore = roundOneDecimalOrNull(progressAgg.avg_quiz_score);
 
-  const dailyActivityMap = new Map((timeSeriesResult.recordsets[0] || []).map(r => [r.d, Number(r.total || 0)]));
-  const dailyStudentMap = new Map((timeSeriesResult.recordsets[1] || []).map(r => [r.d, {
-    studentUpdates: Number(r.student_updates || 0),
-    completedUpdates: Number(r.completed_updates || 0)
-  }]));
-  const dailySubmissionMap = new Map((timeSeriesResult.recordsets[2] || []).map(r => [r.d, Number(r.submissions || 0)]));
-  const snapshotMap = new Map((timeSeriesResult.recordsets[6] || []).filter(r => r.d).map(r => [r.d, r]));
+  const dailyActivityMap = new Map((timeSeriesResult.recordsets[0] || []).map((r) => [r.d, Number(r.total || 0)]));
+  const dailyStudentMap = new Map(
+    (timeSeriesResult.recordsets[1] || []).map((r) => [
+      r.d,
+      {
+        studentUpdates: Number(r.student_updates || 0),
+        completedUpdates: Number(r.completed_updates || 0),
+      },
+    ])
+  );
+  const dailySubmissionMap = new Map(
+    (timeSeriesResult.recordsets[2] || []).map((r) => [r.d, Number(r.submissions || 0)])
+  );
+  const snapshotMap = new Map((timeSeriesResult.recordsets[6] || []).filter((r) => r.d).map((r) => [r.d, r]));
 
   function buildCumulativeByDate(rows, currentTotal) {
-    const dated = (rows || []).filter(r => r.d).map(r => [r.d, Number(r.total || 0)]);
-    return isoDate => {
+    const dated = (rows || []).filter((r) => r.d).map((r) => [r.d, Number(r.total || 0)]);
+    return (isoDate) => {
       let laterCreated = 0;
       for (const [d, count] of dated) {
         if (d > isoDate) laterCreated += count;
@@ -415,7 +421,7 @@ function buildAnalyticsPipelineMap(statusRows) {
       submissions: dailySubmissionMap.get(isoDate) || 0,
       activeCourses: snapCourses,
       activeUsers: snapUsers,
-      activeSessions: snapSessions
+      activeSessions: snapSessions,
     };
   });
 
@@ -443,7 +449,7 @@ function buildAnalyticsPipelineMap(statusRows) {
     publishedQuizzes: mysqlTelemetry.available ? mysqlTelemetry.publishedQuizzes : null,
     quizAttempts: mysqlTelemetry.available ? mysqlTelemetry.quizAttempts : null,
     quizPassRate: mysqlTelemetry.available ? mysqlTelemetry.quizPassRate : null,
-    pendingEnrollmentRequests: mysqlTelemetry.available ? mysqlTelemetry.pendingEnrollmentRequests : 0
+    pendingEnrollmentRequests: mysqlTelemetry.available ? mysqlTelemetry.pendingEnrollmentRequests : 0,
   };
 
   const todayActivities = trends.at(-1)?.activities || 0;
@@ -455,14 +461,14 @@ function buildAnalyticsPipelineMap(statusRows) {
     generatedAt: new Date().toISOString(),
     summary: summaryPayload,
     sparklines: {
-      labels: trends.map(t => t.label),
-      activeCourses: trends.map(t => t.activeCourses),
-      activeUsers: trends.map(t => t.activeUsers),
-      activeSessions: trends.map(t => t.activeSessions),
-      dailyActivities: trends.map(t => t.activities + t.studentUpdates)
+      labels: trends.map((t) => t.label),
+      activeCourses: trends.map((t) => t.activeCourses),
+      activeUsers: trends.map((t) => t.activeUsers),
+      activeSessions: trends.map((t) => t.activeSessions),
+      dailyActivities: trends.map((t) => t.activities + t.studentUpdates),
     },
     trends,
-    courseBreakdown: (breakdownResult.recordsets[2] || []).map(row => ({
+    courseBreakdown: (breakdownResult.recordsets[2] || []).map((row) => ({
       course_id: row.course_id,
       course_code: row.course_code,
       title: row.title,
@@ -472,7 +478,8 @@ function buildAnalyticsPipelineMap(statusRows) {
       student_count: Number(row.student_count || 0),
       completed_count: Number(row.completed_count || 0),
       avg_progress: Math.round(Number(row.avg_progress || 0) * 10) / 10,
-      avg_score: row.avg_score === null || row.avg_score === undefined ? null : Math.round(Number(row.avg_score) * 10) / 10
+      avg_score:
+        row.avg_score === null || row.avg_score === undefined ? null : Math.round(Number(row.avg_score) * 10) / 10,
     })),
     materialPipeline: pipelineMap,
     materialTypes: parseMaterialTypes(breakdownResult.recordsets[1]),
@@ -481,20 +488,20 @@ function buildAnalyticsPipelineMap(statusRows) {
         { label: '0–25%', count: Number(progressAgg.b0_25 || 0) },
         { label: '26–50%', count: Number(progressAgg.b26_50 || 0) },
         { label: '51–75%', count: Number(progressAgg.b51_75 || 0) },
-        { label: '76–100%', count: Number(progressAgg.b76_100 || 0) }
+        { label: '76–100%', count: Number(progressAgg.b76_100 || 0) },
       ],
       status: {
         active: summaryPayload.activeEnrollments,
         completed: summaryPayload.completedEnrollments,
-        dropped: summaryPayload.droppedEnrollments
+        dropped: summaryPayload.droppedEnrollments,
       },
       scoreBrackets: {
         excellent: Number(progressAgg.score_excellent || 0),
         good: Number(progressAgg.score_good || 0),
         needsAttention: Number(progressAgg.score_attention || 0),
-        ungraded: Number(progressAgg.score_ungraded || 0)
-      }
-    }
+        ungraded: Number(progressAgg.score_ungraded || 0),
+      },
+    },
   };
 }
 
@@ -519,7 +526,9 @@ async function getDashboardAnalytics({ user, days = 7 }) {
         const parsed = JSON.parse(remoteRaw);
         analyticsCache.set(cacheKey, { payload: parsed, expiresAt: Date.now() + ANALYTICS_CACHE_TTL_MS });
         return parsed;
-      } catch { /* fall back to fresh query */ }
+      } catch {
+        /* fall back to fresh query */
+      }
     }
     const payload = await computeDashboardAnalytics({ user, days: normalizedDays });
     if (analyticsCache.size >= ANALYTICS_CACHE_MAX) {
@@ -527,7 +536,11 @@ async function getDashboardAnalytics({ user, days = 7 }) {
       if (oldestKey !== undefined) analyticsCache.delete(oldestKey);
     }
     analyticsCache.set(cacheKey, { payload, expiresAt: Date.now() + ANALYTICS_CACHE_TTL_MS });
-    void redisStore.set(`dls:dash_analytics:${cacheKey}`, JSON.stringify(payload), Math.ceil(ANALYTICS_CACHE_TTL_MS / 1000));
+    void redisStore.set(
+      `dls:dash_analytics:${cacheKey}`,
+      JSON.stringify(payload),
+      Math.ceil(ANALYTICS_CACHE_TTL_MS / 1000)
+    );
     return payload;
   })().finally(() => {
     analyticsInFlight.delete(cacheKey);
@@ -541,5 +554,5 @@ module.exports = {
   buildDateWindow,
   normalizeDaysWindow,
   parseMaterialTypes,
-  getDashboardAnalytics
+  getDashboardAnalytics,
 };

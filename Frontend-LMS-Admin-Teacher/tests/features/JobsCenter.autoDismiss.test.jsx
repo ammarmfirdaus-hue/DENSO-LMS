@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render, screen } from '@testing-library/react';
-import { mergeJobSnapshot, normalizeJobProgress } from '../../src/components/jobs-center/utils';
+import { mergeJobSnapshot, normalizeJobProgress } from '../../src/components/jobs-center/utils/jobsCenterUtils';
 
 jest.mock('../../src/api/client', () => ({
   api: jest.fn(),
@@ -17,8 +17,12 @@ describe('JobsCenter 1-minute auto-dismiss and monotonic progress validation', (
     jest.clearAllMocks();
     localStorage.clear();
     globalThis.EventSource = class MockEventSource {
-      constructor() { this.listeners = {}; }
-      addEventListener(k, fn) { this.listeners[k] = fn; }
+      constructor() {
+        this.listeners = {};
+      }
+      addEventListener(k, fn) {
+        this.listeners[k] = fn;
+      }
       close() {}
     };
   });
@@ -48,7 +52,15 @@ describe('JobsCenter 1-minute auto-dismiss and monotonic progress validation', (
       if (url.startsWith('/jobs/1/events')) {
         return {
           job: jobsState[0],
-          events: [{ event_id: 2, item_no: 1, item_label: 'E2E Test User (999001)', item_status: 'completed', message: 'Dinonaktifkan.' }],
+          events: [
+            {
+              event_id: 2,
+              item_no: 1,
+              item_label: 'E2E Test User (999001)',
+              item_status: 'completed',
+              message: 'Dinonaktifkan.',
+            },
+          ],
         };
       }
       if (url.startsWith('/jobs/2/events')) {
@@ -120,11 +132,26 @@ describe('JobsCenter 1-minute auto-dismiss and monotonic progress validation', (
     });
 
     const settledProtected = mergeJobSnapshot(
-      { job_id: 7, status: 'completed', total_items: 10, processed_items: 10, success_count: 10, failure_count: 0, finished_at: '2026-12-27T00:00:00Z' },
-      { job_id: 7, status: 'running', total_items: 10, processed_items: 9, success_count: 9, failure_count: 0, finished_at: '2026-12-27T00:00:00Z' }
+      {
+        job_id: 7,
+        status: 'completed',
+        total_items: 10,
+        processed_items: 10,
+        success_count: 10,
+        failure_count: 0,
+        finished_at: '2026-12-27T00:00:00Z',
+      },
+      {
+        job_id: 7,
+        status: 'running',
+        total_items: 10,
+        processed_items: 9,
+        success_count: 9,
+        failure_count: 0,
+        finished_at: '2026-12-27T00:00:00Z',
+      }
     );
     expect(settledProtected.status).toBe('completed');
     expect(settledProtected.processed_items).toBe(10);
   });
 });
-

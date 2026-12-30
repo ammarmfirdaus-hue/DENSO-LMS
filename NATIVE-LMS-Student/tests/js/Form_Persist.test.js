@@ -54,7 +54,7 @@ test('DX_LMS_M_Form_Persist.js handles opt-in fields and edge cases', async () =
 
   try {
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Form_Persist.js');
+    require('../../public/assets/js/utils/DX_LMS_M_Form_Persist.js');
 
     assert.equal(win.localStorage.getItem('dls_sp:old'), null);
     assert.equal(win.document.getElementById('forumTitle').value, 'Judul Tersimpan');
@@ -127,7 +127,7 @@ test('DX_LMS_M_Notifications_Badge.js handles SSE popup modals, toasts', async (
 
   try {
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Notifications_Badge.js');
+    require('../../public/assets/js/notifications/DX_LMS_M_Notifications_Badge.js');
     await new Promise((r) => setTimeout(r, 30));
 
     expect(sseInstances).toHaveLength(1);

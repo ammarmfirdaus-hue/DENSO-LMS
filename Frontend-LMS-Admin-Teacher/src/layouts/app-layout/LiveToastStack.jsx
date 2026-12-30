@@ -32,17 +32,37 @@ export default function LiveToastStack({
                     Notifikasi baru{notificationToast.count > 1 ? ` · ${notificationToast.count}` : ''}
                   </p>
                   <div className="flex shrink-0 items-center gap-1">
-                    <button type="button" data-dls-action-ignore="true" onClick={() => setNotificationToastWide((v) => !v)} className="hidden sm:grid size-8 cursor-pointer place-items-center rounded-md border border-outline text-muted hover:bg-surface-low" aria-label={notificationToastWide ? 'Perkecil notifikasi' : 'Lebarkan notifikasi'}>
+                    <button
+                      type="button"
+                      data-dls-action-ignore="true"
+                      onClick={() => setNotificationToastWide((v) => !v)}
+                      className="hidden sm:grid size-8 cursor-pointer place-items-center rounded-md border border-outline text-muted hover:bg-surface-low"
+                      aria-label={notificationToastWide ? 'Perkecil notifikasi' : 'Lebarkan notifikasi'}
+                    >
                       {notificationToastWide ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
                     </button>
-                    <button type="button" data-dls-action-ignore="true" onClick={onCloseNotificationToast} className="grid size-9 sm:size-8 cursor-pointer place-items-center rounded-md border border-outline text-muted hover:bg-surface-low" aria-label="Tutup notifikasi">
+                    <button
+                      type="button"
+                      data-dls-action-ignore="true"
+                      onClick={onCloseNotificationToast}
+                      className="grid size-9 sm:size-8 cursor-pointer place-items-center rounded-md border border-outline text-muted hover:bg-surface-low"
+                      aria-label="Tutup notifikasi"
+                    >
                       <X className="size-3.5" />
                     </button>
                   </div>
                 </div>
-                <p className="mt-1 break-words text-sm font-semibold text-on-surface" data-no-i18n="true">{notificationToast.notification.title}</p>
-                <p className="mt-1 line-clamp-2 break-words text-xs leading-5 text-muted" data-no-i18n="true">{notificationToast.notification.message}</p>
-                <Link to="/notifications" onClick={onCloseNotificationToast} className="mt-2 inline-flex h-8 items-center rounded-md border border-primary/30 px-2.5 text-xs font-semibold text-primary hover:bg-primary/5">
+                <p className="mt-1 break-words text-sm font-semibold text-on-surface" data-no-i18n="true">
+                  {notificationToast.notification.title}
+                </p>
+                <p className="mt-1 line-clamp-2 break-words text-xs leading-5 text-muted" data-no-i18n="true">
+                  {notificationToast.notification.message}
+                </p>
+                <Link
+                  to="/notifications"
+                  onClick={onCloseNotificationToast}
+                  className="mt-2 inline-flex h-8 items-center rounded-md border border-primary/30 px-2.5 text-xs font-semibold text-primary hover:bg-primary/5"
+                >
                   Lihat notifikasi
                 </Link>
               </div>
@@ -66,20 +86,40 @@ export default function LiveToastStack({
                     Aktivitas baru{activityToast.count > 1 ? ` · ${activityToast.count}` : ''}
                   </p>
                   <div className="flex shrink-0 items-center gap-1">
-                    <button type="button" data-dls-action-ignore="true" onClick={() => setActivityToastWide((v) => !v)} className="hidden sm:grid size-8 cursor-pointer place-items-center rounded-md border border-outline text-muted hover:bg-surface-low" aria-label={activityToastWide ? 'Perkecil pemberitahuan aktivitas' : 'Lebarkan pemberitahuan aktivitas'}>
+                    <button
+                      type="button"
+                      data-dls-action-ignore="true"
+                      onClick={() => setActivityToastWide((v) => !v)}
+                      className="hidden sm:grid size-8 cursor-pointer place-items-center rounded-md border border-outline text-muted hover:bg-surface-low"
+                      aria-label={
+                        activityToastWide ? 'Perkecil pemberitahuan aktivitas' : 'Lebarkan pemberitahuan aktivitas'
+                      }
+                    >
                       {activityToastWide ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
                     </button>
-                    <button type="button" data-dls-action-ignore="true" onClick={onCloseActivityToast} className="grid size-9 sm:size-8 cursor-pointer place-items-center rounded-md border border-outline text-muted hover:bg-surface-low" aria-label="Tutup pemberitahuan aktivitas">
+                    <button
+                      type="button"
+                      data-dls-action-ignore="true"
+                      onClick={onCloseActivityToast}
+                      className="grid size-9 sm:size-8 cursor-pointer place-items-center rounded-md border border-outline text-muted hover:bg-surface-low"
+                      aria-label="Tutup pemberitahuan aktivitas"
+                    >
                       <X className="size-3.5" />
                     </button>
                   </div>
                 </div>
-                <p className="mt-1 line-clamp-2 break-words text-sm text-on-surface" data-no-i18n="true">{activityToast.activity.description || 'Aktivitas baru tercatat'}</p>
+                <p className="mt-1 line-clamp-2 break-words text-sm text-on-surface" data-no-i18n="true">
+                  {activityToast.activity.description || 'Aktivitas baru tercatat'}
+                </p>
                 <p className="mt-1 text-xs text-muted">
                   {activityToast.activity.actor_name ? `${activityToast.activity.actor_name} · ` : ''}
                   {activityToast.activity.activity_type || 'Aktivitas'}
                 </p>
-                <Link to="/activity" onClick={onCloseActivityToast} className="mt-2 inline-flex h-8 items-center rounded-md border border-outline px-2.5 text-xs font-semibold text-on-surface hover:bg-surface-low">
+                <Link
+                  to="/activity"
+                  onClick={onCloseActivityToast}
+                  className="mt-2 inline-flex h-8 items-center rounded-md border border-outline px-2.5 text-xs font-semibold text-on-surface hover:bg-surface-low"
+                >
                   Lihat aktivitas
                 </Link>
               </div>
@@ -101,4 +141,3 @@ LiveToastStack.propTypes = {
   setActivityToastWide: PropTypes.func,
   onCloseActivityToast: PropTypes.func,
 };
-

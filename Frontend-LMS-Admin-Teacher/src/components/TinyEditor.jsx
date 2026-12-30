@@ -2,9 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { Editor } from '@tinymce/tinymce-react';
 
-const TINYMCE_API_KEY =
-  import.meta.env.VITE_TINYMCE_LICENSE_KEY ||
-  'ksyqj942fz74qh6oamlkvkh7d9che71f9e1lo89ephnd1loq';
+const TINYMCE_API_KEY = import.meta.env.VITE_TINYMCE_LICENSE_KEY || 'ksyqj942fz74qh6oamlkvkh7d9che71f9e1lo89ephnd1loq';
 
 // TinyMCE editor configured with core plugins only.
 export default function TinyEditor({ value, onChange, height = 400 }) {
@@ -18,9 +16,20 @@ export default function TinyEditor({ value, onChange, height = 400 }) {
           height,
           menubar: false,
           plugins: [
-            'anchor', 'autolink', 'charmap', 'codesample', 'emoticons',
-            'link', 'lists', 'media', 'searchreplace', 'table',
-            'visualblocks', 'wordcount', 'fullscreen', 'preview'
+            'anchor',
+            'autolink',
+            'charmap',
+            'codesample',
+            'emoticons',
+            'link',
+            'lists',
+            'media',
+            'searchreplace',
+            'table',
+            'visualblocks',
+            'wordcount',
+            'fullscreen',
+            'preview',
           ],
           toolbar:
             'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | link media table | align lineheight | numlist bullist indent outdent | emoticons charmap | removeformat fullscreen',

@@ -3,8 +3,8 @@ import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const CourseReviewPanel = require('../../src/features/courses/course-detail/CourseReviewPanel.jsx').default;
-const SessionSection = require('../../src/features/courses/course-detail/SessionSection.jsx').default;
+const CourseReviewPanel = require('../../src/features/courses/components/course-detail/CourseReviewPanel.jsx').default;
+const SessionSection = require('../../src/features/courses/components/course-detail/SessionSection.jsx').default;
 
 describe('CourseReviewPanel and SessionSection branch behavior', () => {
   beforeEach(() => jest.clearAllMocks());
@@ -32,7 +32,7 @@ describe('CourseReviewPanel and SessionSection branch behavior', () => {
         reviewer_comment: 'Mohon lengkapi soal evaluasi.',
         admin_comment: 'Sudah diperbaiki',
         submitted_by_role: 'teacher',
-        submitted_by_name: 'Raka'
+        submitted_by_name: 'Raka',
       },
       detail: {
         emailDelivery: {
@@ -41,10 +41,14 @@ describe('CourseReviewPanel and SessionSection branch behavior', () => {
           sentAt: '2026-12-22T09:00:00Z',
           mxHosts: ['mx1.denso.co.id', 'mx2.denso.co.id'],
           messageId: '<msg-1@denso>',
-          smtpResponse: '250 OK'
-        }
+          smtpResponse: '250 OK',
+        },
       },
-      user: { npk: '100001', role: 'admin', permissions: ['courses.create', 'materials.publish', 'materials.send_to_reviewer'] },
+      user: {
+        npk: '100001',
+        role: 'admin',
+        permissions: ['courses.create', 'materials.publish', 'materials.send_to_reviewer'],
+      },
       isAdmin: true,
       busy: false,
       courseReviewStatus: 'revision_requested',
@@ -54,7 +58,14 @@ describe('CourseReviewPanel and SessionSection branch behavior', () => {
       unpublishCourseForEdit,
       activeLearnersCount: 3,
       targetStudentNpks: ['400001', '400002'],
-      contentCompleteness: { isComplete: false, hasTeacher: true, hasPretest: true, hasModuleMaterial: false, hasPostTest: true, scoresExact100: false },
+      contentCompleteness: {
+        isComplete: false,
+        hasTeacher: true,
+        hasPretest: true,
+        hasModuleMaterial: false,
+        hasPostTest: true,
+        scoresExact100: false,
+      },
       canSendToReviewer: true,
       canPublishMaterial: true,
       publishEntireCourse,
@@ -67,7 +78,7 @@ describe('CourseReviewPanel and SessionSection branch behavior', () => {
       verifyingEmail: false,
       verifySelectedReviewerEmail,
       emailCheckReport: { deliverable: true, recipient: 'rev@denso.co.id', checks: { mxHosts: ['mx1.denso.co.id'] } },
-      setEmailCheckReport
+      setEmailCheckReport,
     };
 
     const { rerender } = render(<CourseReviewPanel {...baseProps} />);
@@ -84,7 +95,12 @@ describe('CourseReviewPanel and SessionSection branch behavior', () => {
     rerender(
       <CourseReviewPanel
         {...baseProps}
-        course={{ ...baseProps.course, review_status: 'published', published_at: '2026-12-23T08:00:00Z', enrollment_scope: 'all' }}
+        course={{
+          ...baseProps.course,
+          review_status: 'published',
+          published_at: '2026-12-23T08:00:00Z',
+          enrollment_scope: 'all',
+        }}
         detail={{ emailDelivery: { status: 'mx_invalid', recipientEmail: 'bad@invalid', error: 'No MX' } }}
         courseReviewStatus="published"
         courseReviewLabel="Dipublikasikan"
@@ -104,20 +120,32 @@ describe('CourseReviewPanel and SessionSection branch behavior', () => {
     const setShowAddSessionModal = jest.fn();
     const setSubmitModalSession = jest.fn();
     const sessions = [
-      { session_id: 1, session_order: 1, category: 'Pretest', title: 'Pretest K3', description: 'Awal', status: 'active' },
+      {
+        session_id: 1,
+        session_order: 1,
+        category: 'Pretest',
+        title: 'Pretest K3',
+        description: 'Awal',
+        status: 'active',
+      },
       { session_id: 2, session_order: 2, category: 'Modul', title: 'Modul LOTO', description: 'Inti', status: 'draft' },
-      { session_id: 3, session_order: 3, category: 'Post Test', title: 'Evaluasi Akhir', status: 'active' }
+      { session_id: 3, session_order: 3, category: 'Post Test', title: 'Evaluasi Akhir', status: 'active' },
     ];
     const items = [
       {
-        submission_id: 101, session_id: 2, title: 'Slide LOTO', content_type: 'pdf',
-        status: 'published', review_status: 'published', original_filename: 'loto.pdf',
-        created_at: '2026-12-22T09:00:00Z'
-      }
+        submission_id: 101,
+        session_id: 2,
+        title: 'Slide LOTO',
+        content_type: 'pdf',
+        status: 'published',
+        review_status: 'published',
+        original_filename: 'loto.pdf',
+        created_at: '2026-12-22T09:00:00Z',
+      },
     ];
     const visibleSessions = sessions.map((s) => ({
       ...s,
-      materials: items.filter((i) => i.session_id === s.session_id)
+      materials: items.filter((i) => i.session_id === s.session_id),
     }));
 
     render(
@@ -133,7 +161,7 @@ describe('CourseReviewPanel and SessionSection branch behavior', () => {
             totalPages: 1,
             totalItems: visibleSessions.length,
             setPage: jest.fn(),
-            pageSize: 10
+            pageSize: 10,
           }}
           contentSearch=""
           moduleQuizzes={{}}
@@ -143,7 +171,11 @@ describe('CourseReviewPanel and SessionSection branch behavior', () => {
           editLockTitle=""
           busy={false}
           isAdmin
-          user={{ npk: '100001', role: 'admin', permissions: ['courses.manage_sessions', 'materials.submit', 'materials.delete', 'materials.publish'] }}
+          user={{
+            npk: '100001',
+            role: 'admin',
+            permissions: ['courses.manage_sessions', 'materials.submit', 'materials.delete', 'materials.publish'],
+          }}
           canManageSessions
           canSubmitMaterial
           canDeleteAny

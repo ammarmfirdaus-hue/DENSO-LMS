@@ -3,47 +3,84 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const { mock_apiMock, mock_alertMock, mock_orgUnitsMock } = ({
+const { mock_apiMock, mock_alertMock, mock_orgUnitsMock } = {
   mock_apiMock: jest.fn(async (url) => {
     const u = String(url);
     if (u === '/jobs') {
       return {
         jobs: [
-          { job_id: 11, job_type: 'bulk_enrollment', status: 'running', processed_items: 2, total_items: 4, current_item: 'Dina' },
-          { job_id: 12, job_type: 'backup', status: 'completed', processed_items: 1, total_items: 1 }
-        ]
+          {
+            job_id: 11,
+            job_type: 'bulk_enrollment',
+            status: 'running',
+            processed_items: 2,
+            total_items: 4,
+            current_item: 'Dina',
+          },
+          { job_id: 12, job_type: 'backup', status: 'completed', processed_items: 1, total_items: 1 },
+        ],
       };
     }
     if (u === '/jobs/11') {
       return {
-        job: { job_id: 11, job_type: 'bulk_enrollment', status: 'running', processed_items: 2, total_items: 4, current_item: 'Dina' },
-        events: [{ event_id: 1, item_no: 1, item_status: 'failed', item_label: '400001', message: 'Dup' }]
+        job: {
+          job_id: 11,
+          job_type: 'bulk_enrollment',
+          status: 'running',
+          processed_items: 2,
+          total_items: 4,
+          current_item: 'Dina',
+        },
+        events: [{ event_id: 1, item_no: 1, item_status: 'failed', item_label: '400001', message: 'Dup' }],
       };
     }
     if (u === '/grades') {
       return {
         grades: [
           {
-            student_npk: '400001', student_name: 'Dina', department: 'Produksi', position: 'Operator',
-            course_code: 'DX-K3-001', course_title: 'LOTO', category: 'Wajib', teacher_npk: '300001', teacher_name: 'Raka',
-            progress: 100, quiz_score: 90, passing_score: 75, quiz_passed: true, score_released: true, completed_materials: 2, total_materials: 2
-          }
-        ]
+            student_npk: '400001',
+            student_name: 'Dina',
+            department: 'Produksi',
+            position: 'Operator',
+            course_code: 'DX-K3-001',
+            course_title: 'LOTO',
+            category: 'Wajib',
+            teacher_npk: '300001',
+            teacher_name: 'Raka',
+            progress: 100,
+            quiz_score: 90,
+            passing_score: 75,
+            quiz_passed: true,
+            score_released: true,
+            completed_materials: 2,
+            total_materials: 2,
+          },
+        ],
       };
     }
     if (u.includes('/materials')) return { materials: [{ material_id: 1, title: 'Modul PDF', completed: true }] };
     return { ok: true, jobs: [] };
   }),
-  mock_alertMock: { error: jest.fn(), success: jest.fn(), info: jest.fn(), warning: jest.fn(), confirm: jest.fn(async () => true) },
-  mock_orgUnitsMock: { departments: ['Produksi'], getPositionsForDepartment: () => ['Operator'] }
-});
+  mock_alertMock: {
+    error: jest.fn(),
+    success: jest.fn(),
+    info: jest.fn(),
+    warning: jest.fn(),
+    confirm: jest.fn(async () => true),
+  },
+  mock_orgUnitsMock: { departments: ['Produksi'], getPositionsForDepartment: () => ['Operator'] },
+};
 
 jest.mock('../../src/api/client', () => ({ api: mock_apiMock, fetchApi: jest.fn() }));
 jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: mock_alertMock }));
 jest.mock('../../src/utils/org-units', () => ({ useOrgUnits: () => mock_orgUnitsMock }));
-jest.mock('../../src/features/grades/StudentOverallGradingModal', () => ({ __esModule: true, default: () => require('react').createElement('div', { 'data-testid': 'overall-modal-stub' })
+jest.mock('../../src/features/grades/components/StudentOverallGradingModal', () => ({
+  __esModule: true,
+  default: () => require('react').createElement('div', { 'data-testid': 'overall-modal-stub' }),
 }));
-jest.mock('../../src/features/grades/StudentQuizAnswersModal', () => ({ __esModule: true, default: () => require('react').createElement('div', { 'data-testid': 'answers-modal-stub' })
+jest.mock('../../src/features/grades/components/StudentQuizAnswersModal', () => ({
+  __esModule: true,
+  default: () => require('react').createElement('div', { 'data-testid': 'answers-modal-stub' }),
 }));
 
 const JobsCenter = require('../../src/components/JobsCenter').default;
@@ -82,7 +119,11 @@ describe('Frontend JobsCenter interactions and GradesPage workflows', () => {
 
   // covers GradesPage load, filtering, and edge cases.
   it('covers GradesPage load, filtering, and edge cases', async () => {
-    const FakeOutlet = () => <Outlet context={{ sub: '100001', role: 'admin', permissions: ['grades.view', 'grades.edit', 'notifications.send'] }} />;
+    const FakeOutlet = () => (
+      <Outlet
+        context={{ sub: '100001', role: 'admin', permissions: ['grades.view', 'grades.edit', 'notifications.send'] }}
+      />
+    );
     render(
       <MemoryRouter initialEntries={['/grades']}>
         <FakeOutlet />
@@ -94,7 +135,17 @@ describe('Frontend JobsCenter interactions and GradesPage workflows', () => {
     render(
       <MemoryRouter initialEntries={['/grades']}>
         <Routes>
-          <Route element={<Outlet context={{ sub: '100001', role: 'admin', permissions: ['grades.view', 'grades.edit', 'notifications.send'] }} />}>
+          <Route
+            element={
+              <Outlet
+                context={{
+                  sub: '100001',
+                  role: 'admin',
+                  permissions: ['grades.view', 'grades.edit', 'notifications.send'],
+                }}
+              />
+            }
+          >
             <Route path="/grades" element={<GradesPage />} />
           </Route>
         </Routes>

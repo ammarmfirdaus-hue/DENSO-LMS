@@ -2,8 +2,11 @@ const { z } = require('zod');
 const { sql, pool } = require('../../config/database');
 const { requirePermission, allowRoles } = require('../../middleware/auth');
 const { listStudentAccounts } = require('../../services/student-auth');
-const { publishNotificationEvent } = require('../../services/notification-events');
-const { processExpiringCertificates, processMandatoryCourseReminders } = require('../../services/recertification-job');
+const { publishNotificationEvent } = require('../../services/events/notification-events');
+const {
+  processExpiringCertificates,
+  processMandatoryCourseReminders,
+} = require('../../services/jobs/recertification-job');
 const { buildPaginationMeta } = require('../../middleware/pagination');
 const { trustedWriteOrigin } = require('./helpers');
 
@@ -21,13 +24,13 @@ function registerNotificationCrudRoutes(router) {
     try {
       const [certificates, mandatoryCourses] = await Promise.all([
         processExpiringCertificates(),
-        processMandatoryCourseReminders()
+        processMandatoryCourseReminders(),
       ]);
       return res.json({
         ok: true,
         certificates,
         mandatoryCourses,
-        message: `Pengingat selesai: ${mandatoryCourses.notified || 0} course wajib, ${certificates.notified || 0} sertifikat kedaluwarsa.`
+        message: `Pengingat selesai: ${mandatoryCourses.notified || 0} course wajib, ${certificates.notified || 0} sertifikat kedaluwarsa.`,
       });
     } catch (error) {
       return next(error);
@@ -36,7 +39,8 @@ function registerNotificationCrudRoutes(router) {
 
   router.get('/unread-count', requirePermission(NOTIFICATIONS_VIEW_PERM), async (req, res, next) => {
     try {
-      const result = await pool.request()
+      const result = await pool
+        .request()
         .input('role', sql.VarChar(20), req.user.role)
         .input('npk', sql.VarChar(50), req.user.sub)
         .query(`SELECT COUNT_BIG(*) AS unread_count FROM dbo.lms_notifications n WITH (NOLOCK)
@@ -45,7 +49,9 @@ function registerNotificationCrudRoutes(router) {
             AND NOT EXISTS (SELECT 1 FROM dbo.lms_notification_deletes d WITH (NOLOCK) WHERE d.notification_id=n.notification_id AND d.recipient_role=@role AND d.recipient_npk=@npk)`);
       res.set('Cache-Control', 'private, no-store');
       res.json({ unreadCount: Number(result.recordset[0]?.unread_count || 0) });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/members', requirePermission('notifications.send'), async (req, res, next) => {
@@ -58,46 +64,67 @@ function registerNotificationCrudRoutes(router) {
         }
       }
       const studentsPromise = listStudentAccounts().catch(() => []);
-      const employeesPromise = roleKey === 'teacher'
-        ? Promise.resolve({ recordset: [] })
-        : pool.request().query(`SELECT employee_npk, fullname, email, role, department FROM dbo.employee_accounts WHERE status = 'active' ORDER BY fullname ASC`);
+      const employeesPromise =
+        roleKey === 'teacher'
+          ? Promise.resolve({ recordset: [] })
+          : pool
+              .request()
+              .query(
+                `SELECT employee_npk, fullname, email, role, department FROM dbo.employee_accounts WHERE status = 'active' ORDER BY fullname ASC`
+              );
 
       const [students, employeesResult] = await Promise.all([studentsPromise, employeesPromise]);
       const activeStudents = (students || [])
         .filter((s) => s.status === 'active')
         .map((s) => ({
-          npk: String(s.employee_npk || s.npk), name: s.fullname || s.name || s.employee_npk,
-          email: s.email || null, role: 'student', department: s.department || 'Student'
+          npk: String(s.employee_npk || s.npk),
+          name: s.fullname || s.name || s.employee_npk,
+          email: s.email || null,
+          role: 'student',
+          department: s.department || 'Student',
         }));
       if (roleKey === 'teacher') {
-        if (!isTestRuntime()) membersCache.set(roleKey, { members: activeStudents, expiresAt: Date.now() + MEMBERS_CACHE_TTL_MS });
+        if (!isTestRuntime())
+          membersCache.set(roleKey, { members: activeStudents, expiresAt: Date.now() + MEMBERS_CACHE_TTL_MS });
         return res.json({ members: activeStudents });
       }
 
       const defaultDeptByRole = { admin: 'Administrator', teacher: 'Instructor' };
       const employees = (employeesResult.recordset || []).map((e) => ({
-        npk: String(e.employee_npk), name: e.fullname, email: e.email || null, role: e.role,
-        department: e.department || defaultDeptByRole[e.role] || 'Employee'
+        npk: String(e.employee_npk),
+        name: e.fullname,
+        email: e.email || null,
+        role: e.role,
+        department: e.department || defaultDeptByRole[e.role] || 'Employee',
       }));
       const members = [...employees, ...activeStudents];
       if (!isTestRuntime()) membersCache.set(roleKey, { members, expiresAt: Date.now() + MEMBERS_CACHE_TTL_MS });
       res.json({ members });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/', requirePermission(NOTIFICATIONS_VIEW_PERM), async (req, res, next) => {
-    const parsed = z.coerce.number().int().min(1).max(500).default(50).safeParse(req.query.limit ?? 50);
-    if (!parsed.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Batas notifikasi tidak valid.' } });
+    const parsed = z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(500)
+      .default(50)
+      .safeParse(req.query.limit ?? 50);
+    if (!parsed.success)
+      return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Batas notifikasi tidak valid.' } });
     const limit = req.pagination?.enabled ? req.pagination.limit : parsed.data;
     const pageNum = req.pagination?.enabled ? req.pagination.page : 1;
     const offset = (pageNum - 1) * limit;
     try {
-      const singleQuery = await pool.request()
+      const singleQuery = await pool
+        .request()
         .input('role', sql.VarChar(20), req.user.role)
         .input('npk', sql.VarChar(50), req.user.sub)
         .input('offset', sql.Int, offset)
-        .input('limit', sql.Int, limit)
-        .query(`
+        .input('limit', sql.Int, limit).query(`
           SELECT n.notification_id, n.title, n.message, n.category, n.priority,
               n.sender_npk, n.sender_name, n.sender_role, n.created_at, n.image_url,
               CAST(ISNULL(n.show_popup, 0) AS BIT) AS show_popup,
@@ -126,7 +153,9 @@ function registerNotificationCrudRoutes(router) {
       res.set('Cache-Control', 'private, no-store');
       const pagination = req.pagination?.enabled ? buildPaginationMeta(req, totalCount, pageNum) : null;
       res.json({ notifications: items, unreadCount, pagination });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.post('/read-all', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
@@ -141,14 +170,21 @@ function registerNotificationCrudRoutes(router) {
           WHEN NOT MATCHED THEN INSERT(notification_id,recipient_role,recipient_npk) VALUES(source.notification_id,source.recipient_role,source.recipient_npk);`);
       publishNotificationEvent({ roles: [req.user.role], recipientNpk: req.user.sub });
       res.json({ read: true });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.post('/:id/read', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
     const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
-    if (!id.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'ID notifikasi tidak valid.' } });
+    if (!id.success)
+      return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'ID notifikasi tidak valid.' } });
     try {
-      const result = await pool.request().input('id', sql.BigInt, id.data).input('role', sql.VarChar(20), req.user.role).input('npk', sql.VarChar(50), req.user.sub)
+      const result = await pool
+        .request()
+        .input('id', sql.BigInt, id.data)
+        .input('role', sql.VarChar(20), req.user.role)
+        .input('npk', sql.VarChar(50), req.user.sub)
         .query(`IF NOT EXISTS(SELECT 1 FROM dbo.lms_notifications n WHERE n.notification_id=@id AND n.audience_role=@role AND (n.recipient_npk IS NULL OR n.recipient_npk=@npk)
             AND NOT EXISTS (SELECT 1 FROM dbo.lms_notification_deletes d WHERE d.notification_id=n.notification_id AND d.recipient_role=@role AND d.recipient_npk=@npk))
           SELECT CAST(0 AS BIT) AS available;
@@ -159,10 +195,13 @@ function registerNotificationCrudRoutes(router) {
           WHEN NOT MATCHED THEN INSERT(notification_id,recipient_role,recipient_npk) VALUES(source.notification_id,source.recipient_role,source.recipient_npk);
           SELECT CAST(1 AS BIT) AS available;
         END`);
-      if (!result.recordset[0]?.available) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Notifikasi tidak ditemukan.' } });
+      if (!result.recordset[0]?.available)
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Notifikasi tidak ditemukan.' } });
       publishNotificationEvent({ roles: [req.user.role], recipientNpk: req.user.sub });
       res.json({ read: true });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.delete('/', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
@@ -175,14 +214,21 @@ function registerNotificationCrudRoutes(router) {
           WHEN NOT MATCHED THEN INSERT (notification_id, recipient_role, recipient_npk) VALUES (source.notification_id, source.recipient_role, source.recipient_npk);`);
       publishNotificationEvent({ roles: [req.user.role], recipientNpk: req.user.sub });
       res.json({ deleted: true });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.delete('/:id', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
     const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
-    if (!id.success) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'ID notifikasi tidak valid.' } });
+    if (!id.success)
+      return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'ID notifikasi tidak valid.' } });
     try {
-      const result = await pool.request().input('id', sql.BigInt, id.data).input('role', sql.VarChar(20), req.user.role).input('npk', sql.VarChar(50), req.user.sub)
+      const result = await pool
+        .request()
+        .input('id', sql.BigInt, id.data)
+        .input('role', sql.VarChar(20), req.user.role)
+        .input('npk', sql.VarChar(50), req.user.sub)
         .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_notifications n WHERE n.notification_id = @id AND n.audience_role = @role AND (n.recipient_npk IS NULL OR n.recipient_npk = @npk)
             AND NOT EXISTS (SELECT 1 FROM dbo.lms_notification_deletes d WHERE d.notification_id = n.notification_id AND d.recipient_role = @role AND d.recipient_npk = @npk))
           SELECT CAST(0 AS BIT) AS available;
@@ -193,12 +239,14 @@ function registerNotificationCrudRoutes(router) {
           WHEN NOT MATCHED THEN INSERT (notification_id, recipient_role, recipient_npk) VALUES (source.notification_id, source.recipient_role, source.recipient_npk);
           SELECT CAST(1 AS BIT) AS available;
         END`);
-      if (!result.recordset[0]?.available) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Notifikasi tidak ditemukan.' } });
+      if (!result.recordset[0]?.available)
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Notifikasi tidak ditemukan.' } });
       publishNotificationEvent({ roles: [req.user.role], recipientNpk: req.user.sub });
       res.json({ deleted: true });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 }
 
 module.exports = { registerNotificationCrudRoutes };
-

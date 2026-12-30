@@ -49,7 +49,7 @@ describe('DX_LMS_M_Top_Progress and DX_LMS_M_Soft_Nav', () => {
     globalThis.fetch = win.fetch;
 
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Top_Progress.js');
+    require('../../public/assets/js/utils/DX_LMS_M_Top_Progress.js');
 
     const progress = win.DLS_TopProgress;
     expect(progress).toBeDefined();
@@ -95,7 +95,7 @@ describe('DX_LMS_M_Top_Progress and DX_LMS_M_Soft_Nav', () => {
     win.DLS_SoftNav = { isSoftNavRoute: (u) => /\/student\/courses/i.test(String(u)) };
 
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Top_Progress.js');
+    require('../../public/assets/js/utils/DX_LMS_M_Top_Progress.js');
 
     const bar = win.document.getElementById('dlsTopProgressBar');
     expect(bar.style.opacity).toBe('1');
@@ -178,7 +178,7 @@ describe('DX_LMS_M_Top_Progress and DX_LMS_M_Soft_Nav', () => {
     win.addEventListener('dls:page-changed', pageChanged);
 
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Soft_Nav.js');
+    require('../../public/assets/js/utils/DX_LMS_M_Soft_Nav.js');
 
     expect(win.DLS_SoftNav.isSoftNavRoute('https://student.test/?route=/student/nilai')).toBe(true);
     expect(win.DLS_SoftNav.isSoftNavRoute('https://student.test/?route=/student/courses')).toBe(true);
@@ -267,7 +267,7 @@ describe('DX_LMS_M_Top_Progress and DX_LMS_M_Soft_Nav', () => {
         body: {
           getReader: () => ({
             read: () => {
-              if (sent) return Promise.resolve({ done: true, value: undefined });
+              if (sent) return Promise.resolve({ done: true, value: null });
               sent = true;
               return Promise.resolve({ done: false, value: bytes });
             }
@@ -297,7 +297,7 @@ describe('DX_LMS_M_Top_Progress and DX_LMS_M_Soft_Nav', () => {
 
     const scrollIntoView = jest.fn();
     jest.resetModules();
-    require('../../public/assets/js/DX_LMS_M_Soft_Nav.js');
+    require('../../public/assets/js/utils/DX_LMS_M_Soft_Nav.js');
 
     // Click external link is ignored by soft-nav without triggering fetch.
     const extEl = win.document.getElementById('skipExt');
@@ -317,8 +317,8 @@ describe('DX_LMS_M_Top_Progress and DX_LMS_M_Soft_Nav', () => {
     expect(openDialog.close).toHaveBeenCalled();
     expect(win.document.body.classList.contains('dls-sidebar-collapsed')).toBe(true);
     expect(win.document.body.classList.contains('dls-courses-page')).toBe(true);
-    expect(win.document.querySelectorAll('head link[rel="stylesheet"]').length).toBe(2);
-    expect(win.document.querySelectorAll('#dlsStudentFooter').length).toBe(1);
+    expect(win.document.querySelectorAll('head link[rel="stylesheet"]')).toHaveLength(2);
+    expect(win.document.querySelectorAll('#dlsStudentFooter')).toHaveLength(1);
     expect(win.document.getElementById('studentMobileProfileDropup').classList.contains('hidden')).toBe(true);
     expect(win.document.getElementById('studentMobileMenuBackdrop').classList.contains('hidden')).toBe(true);
 

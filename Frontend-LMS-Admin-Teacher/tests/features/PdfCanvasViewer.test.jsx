@@ -9,26 +9,61 @@ jest.mock('../../src/api/client', () => {
     ...actual,
     api: jest.fn(async (path, opts) => {
       if (path.includes('/support-chat/conversations') && (!opts?.method || opts.method === 'GET')) {
-        return { data: [{ student_id: 1, student_npk: '400001', student_name: 'Dina Rahmawati', last_message: 'Butuh bantuan', last_sender_role: 'student', unread_count: 2, last_message_at: '2026-12-23T08:00:00Z' }] };
+        return {
+          data: [
+            {
+              student_id: 1,
+              student_npk: '400001',
+              student_name: 'Dina Rahmawati',
+              last_message: 'Butuh bantuan',
+              last_sender_role: 'student',
+              unread_count: 2,
+              last_message_at: '2026-12-23T08:00:00Z',
+            },
+          ],
+        };
       }
       if (path.includes('/support-chat/messages') && (!opts?.method || opts.method === 'GET')) {
-        return { data: [{ message_id: 11, student_id: 1, sender_role: 'student', sender_name: 'Dina', message_text: 'Halo admin', created_at: '2026-12-23T08:00:00Z' }], presence: { online: true, online_count: 1 } };
+        return {
+          data: [
+            {
+              message_id: 11,
+              student_id: 1,
+              sender_role: 'student',
+              sender_name: 'Dina',
+              message_text: 'Halo admin',
+              created_at: '2026-12-23T08:00:00Z',
+            },
+          ],
+          presence: { online: true, online_count: 1 },
+        };
       }
       if (path.includes('/support-chat/messages') && opts?.method === 'POST') {
-        return { data: { message_id: 12, student_id: 1, sender_role: 'admin', sender_name: 'Admin', message_text: 'Siap dibantu', created_at: '2026-12-23T08:01:00Z' } };
+        return {
+          data: {
+            message_id: 12,
+            student_id: 1,
+            sender_role: 'admin',
+            sender_name: 'Admin',
+            message_text: 'Siap dibantu',
+            created_at: '2026-12-23T08:01:00Z',
+          },
+        };
       }
       if (opts?.method === 'DELETE') return { deleted: true };
       return {};
-    })
+    }),
   };
 });
 
-jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: {
+jest.mock('../../src/utils/alert', () => ({
+  __esModule: true,
+  default: {
     confirm: jest.fn(async () => true),
     success: jest.fn(),
     error: jest.fn(),
-    warning: jest.fn()
-  }
+    warning: jest.fn(),
+  },
 }));
 
 jest.mock('../../src/utils/userGuide', () => ({
@@ -38,10 +73,10 @@ jest.mock('../../src/utils/userGuide', () => ({
     roleSummary: 'Ringkasan aktivitas LMS dan KPI utama.',
     sections: [
       { index: 1, label: 'Ringkasan KPI', description: 'Melihat statistik total course.' },
-      { index: 2, label: 'Grafik Tren', description: 'Pantau tren harian.' }
-    ]
+      { index: 2, label: 'Grafik Tren', description: 'Pantau tren harian.' },
+    ],
   })),
-  startUserGuide: jest.fn()
+  startUserGuide: jest.fn(),
 }));
 
 jest.mock('pdfjs-dist', () => ({
@@ -52,15 +87,19 @@ jest.mock('pdfjs-dist', () => ({
       destroy: jest.fn(),
       getPage: jest.fn(async () => ({
         getViewport: ({ scale }) => ({ width: 400 * scale, height: 600 * scale }),
-        render: () => ({ promise: Promise.resolve() })
-      }))
-    })
-  }))
+        render: () => ({ promise: Promise.resolve() }),
+      })),
+    }),
+  })),
 }));
 
 const FloatingGuideBubble = require('../../src/components/FloatingGuideBubble').default;
 const PdfCanvasViewer = require('../../src/features/materials/PdfCanvasViewer').default;
-const { default: PostTestEditor, emptyPostTestQuestion, resolveQuizImageUrl } = require('../../src/features/quizzes/PostTestEditor');
+const {
+  default: PostTestEditor,
+  emptyPostTestQuestion,
+  resolveQuizImageUrl,
+} = require('../../src/features/quizzes/components/PostTestEditor');
 const DX_LMS_M_Support_Chat = require('../../src/features/support-chat/DX_LMS_M_Support_Chat').default;
 const ProgressiveImage = require('../../src/components/ProgressiveImage').default;
 
@@ -106,14 +145,18 @@ describe('FloatingGuideBubble, PdfCanvasViewer, and edge cases', () => {
     });
 
     const { rerender } = render(<PdfCanvasViewer fileUrl="/uploads/panduan.pdf" fileName="panduan.pdf" />);
-    await waitFor(() => { expect(screen.getByText('Halaman 1')).toBeTruthy(); });
+    await waitFor(() => {
+      expect(screen.getByText('Halaman 1')).toBeTruthy();
+    });
     expect(screen.getByText('Halaman 2')).toBeTruthy();
 
     const btns = screen.getAllByRole('button');
     btns.forEach((b) => fireEvent.click(b));
 
     rerender(<PdfCanvasViewer fileUrl="/uploads/fail.pdf" fileName="fail.pdf" />);
-    await waitFor(() => { expect(screen.getByText(/Gagal memuat dokumen/i)).toBeTruthy(); });
+    await waitFor(() => {
+      expect(screen.getByText(/Gagal memuat dokumen/i)).toBeTruthy();
+    });
     globalThis.fetch = origFetch;
   });
 
@@ -129,10 +172,12 @@ describe('FloatingGuideBubble, PdfCanvasViewer, and edge cases', () => {
       status: 'published',
       questions: [
         { questionType: 'pg', text: 'Soal 1', options: ['A', 'B'], correctOption: 0, points: 40 },
-        { questionType: 'pg', text: 'Soal 2', options: ['C', 'D'], correctOption: 1, points: 40 }
-      ]
+        { questionType: 'pg', text: 'Soal 2', options: ['C', 'D'], correctOption: 1, points: 40 },
+      ],
     };
-    const onChange = jest.fn((next) => { latest = next; });
+    const onChange = jest.fn((next) => {
+      latest = next;
+    });
     const { rerender } = render(<PostTestEditor value={latest} onChange={onChange} />);
 
     fireEvent.click(screen.getByText(/Bagi Rata 100/i));
@@ -148,8 +193,12 @@ describe('FloatingGuideBubble, PdfCanvasViewer, and edge cases', () => {
   // Loads Support Chat conversations and edge cases.
   it('loads Support Chat conversations and edge cases', async () => {
     class MockEventSource {
-      constructor() { this.listeners = {}; }
-      addEventListener(name, fn) { this.listeners[name] = fn; }
+      constructor() {
+        this.listeners = {};
+      }
+      addEventListener(name, fn) {
+        this.listeners[name] = fn;
+      }
       close() {}
     }
     globalThis.EventSource = MockEventSource;
@@ -160,15 +209,21 @@ describe('FloatingGuideBubble, PdfCanvasViewer, and edge cases', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => { expect(screen.getAllByText(/Dina Rahmawati/i).length).toBeGreaterThan(0); });
-    await waitFor(() => { expect(screen.getAllByText(/Halo admin/i).length).toBeGreaterThan(0); });
+    await waitFor(() => {
+      expect(screen.getAllByText(/Dina Rahmawati/i).length).toBeGreaterThan(0);
+    });
+    await waitFor(() => {
+      expect(screen.getAllByText(/Halo admin/i).length).toBeGreaterThan(0);
+    });
 
     const input = screen.getByPlaceholderText(/Tulis balasan|Ketik pesan/i);
     fireEvent.change(input, { target: { value: 'Siap dibantu' } });
     const form = input.closest('form');
     if (form) fireEvent.submit(form);
 
-    await waitFor(() => { expect(screen.getAllByText(/Siap dibantu/i).length).toBeGreaterThan(0); });
+    await waitFor(() => {
+      expect(screen.getAllByText(/Siap dibantu/i).length).toBeGreaterThan(0);
+    });
     const refreshBtn = screen.queryByRole('button', { name: /Muat Ulang/i });
     if (refreshBtn) fireEvent.click(refreshBtn);
     const delBtn = screen.queryByRole('button', { name: /Hapus/i });
@@ -177,7 +232,9 @@ describe('FloatingGuideBubble, PdfCanvasViewer, and edge cases', () => {
 
   // renders ProgressiveImage loading, loaded, and edge cases.
   it('renders ProgressiveImage loading, loaded, and edge cases', () => {
-    const { container, rerender } = render(<ProgressiveImage src="/uploads/thumb.webp" alt="Cover Course" fallback={<span>No Image</span>} />);
+    const { container, rerender } = render(
+      <ProgressiveImage src="/uploads/thumb.webp" alt="Cover Course" fallback={<span>No Image</span>} />
+    );
     const img = container.querySelector('img');
     expect(img).not.toBeNull();
     fireEvent.load(img);

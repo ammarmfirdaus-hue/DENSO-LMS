@@ -74,7 +74,7 @@ final class StudentCourseTest extends TestCase
     // Verifies StudentCourseController index and catalog actions render pages for an authenticated student.
     public function testStudentCourseControllerIndexCatalogAndEnrollFlows(): void
     {
-        require_once APP_ROOT . '/includes/Database.php';
+        require_once APP_ROOT . '/includes/config/Database.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Courses/DX_LMS_M_Student_Course.php';
 

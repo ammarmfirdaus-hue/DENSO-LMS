@@ -9,13 +9,13 @@ import {
   formatRoleLabel,
   parsePhoneNumber,
   splitFullname,
-} from '../../src/components/profile-modal/utils';
+} from '../../src/components/profile-modal/utils/profileModalUtils';
 import {
   ProfileDisplayTab,
   ProfileSecurityTab,
   ProfileWorkTab,
 } from '../../src/components/profile-modal/ProfileWorkSecurityDisplayTabs';
-import CourseDirectorySidebar from '../../src/features/grades/overall-grading/CourseDirectorySidebar';
+import CourseDirectorySidebar from '../../src/features/grades/components/overall-grading/CourseDirectorySidebar';
 
 function ListTransitionHarness({ sig, delayMs }) {
   const active = useListTransition(sig, delayMs);
@@ -66,24 +66,22 @@ describe('UI controls, profile helpers, tabs, and course sidebar', () => {
     rerender(<ListTransitionHarness sig="tab-b" delayMs={80} />);
     expect(screen.getByTestId('transition-flag').textContent).toBe('true');
 
-    act(() => { jest.advanceTimersByTime(90); });
+    act(() => {
+      jest.advanceTimersByTime(90);
+    });
     expect(screen.getByTestId('transition-flag').textContent).toBe('false');
   });
 
   // Verifies toggleSwitch handles compact, active, and disabled states.
   test('ToggleSwitch handles compact, active, and disabled states', () => {
     const onChange = jest.fn();
-    const { rerender } = render(
-      <ToggleSwitch checked={false} onChange={onChange} ariaLabel="Status Akun" />
-    );
+    const { rerender } = render(<ToggleSwitch checked={false} onChange={onChange} ariaLabel="Status Akun" />);
     expect(screen.getByText('Nonaktif')).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', { name: 'Status Akun' }));
     expect(onChange).toHaveBeenCalledWith(true);
 
     onChange.mockClear();
-    rerender(
-      <ToggleSwitch checked disabled compact title="Kunci" onChange={onChange} ariaLabel="Status Akun" />
-    );
+    rerender(<ToggleSwitch checked disabled compact title="Kunci" onChange={onChange} ariaLabel="Status Akun" />);
     expect(screen.queryByText('Aktif')).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: 'Status Akun' }));
     expect(onChange).not.toHaveBeenCalled();
@@ -212,9 +210,36 @@ describe('UI controls, profile helpers, tabs, and course sidebar', () => {
     rerender(
       <CourseDirectorySidebar
         courseList={[
-          { course_code: 'DX-01', course_title: 'LOTO Safety', category: 'Wajib', course_progress: 80, totalExams: 2, pendingCount: 1, allChecked: false, indeterminate: true },
-          { course_code: 'DX-02', course_title: 'Kaizen Basic', category: 'Pilihan', course_progress: 100, totalExams: 1, pendingCount: 0, allChecked: true, indeterminate: false },
-          { course_code: 'DX-03', course_title: 'Workshop Only', category: 'Pilihan', course_progress: 20, totalExams: 0, pendingCount: 0, allChecked: false, indeterminate: false },
+          {
+            course_code: 'DX-01',
+            course_title: 'LOTO Safety',
+            category: 'Wajib',
+            course_progress: 80,
+            totalExams: 2,
+            pendingCount: 1,
+            allChecked: false,
+            indeterminate: true,
+          },
+          {
+            course_code: 'DX-02',
+            course_title: 'Kaizen Basic',
+            category: 'Pilihan',
+            course_progress: 100,
+            totalExams: 1,
+            pendingCount: 0,
+            allChecked: true,
+            indeterminate: false,
+          },
+          {
+            course_code: 'DX-03',
+            course_title: 'Workshop Only',
+            category: 'Pilihan',
+            course_progress: 20,
+            totalExams: 0,
+            pendingCount: 0,
+            allChecked: false,
+            indeterminate: false,
+          },
         ]}
         attemptsLength={3}
         activeCourseCode="DX-01"

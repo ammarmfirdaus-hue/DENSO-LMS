@@ -5,8 +5,8 @@ import Button from '../../src/components/Button';
 import {
   downloadQuizTemplateXlsx,
   exportQuizQuestionsXlsx,
-  parseAndValidateQuizImportFile
-} from '../../src/features/quizzes/quiz-excel';
+  parseAndValidateQuizImportFile,
+} from '../../src/features/quizzes/utils/quiz-excel';
 const { sanitizeHtml } = require('../../src/utils/sanitizeHtml');
 
 describe('quiz-excel export, template generation, and edge cases', () => {
@@ -30,8 +30,14 @@ describe('quiz-excel export, template generation, and edge cases', () => {
     downloadQuizTemplateXlsx('Pretest');
     exportQuizQuestionsXlsx(
       [
-        { questionType: 'pg', text: 'Apa itu 5S?', points: 60, options: ['Sort', 'Shine', 'Standardize'], correctOption: 1 },
-        { questionType: 'essay', text: 'Jelaskan K3', points: 40, answerKey: 'Safety first' }
+        {
+          questionType: 'pg',
+          text: 'Apa itu 5S?',
+          points: 60,
+          options: ['Sort', 'Shine', 'Standardize'],
+          correctOption: 1,
+        },
+        { questionType: 'essay', text: 'Jelaskan K3', points: 40, answerKey: 'Safety first' },
       ],
       'Post Test',
       'Evaluasi Safety'
@@ -46,9 +52,14 @@ describe('quiz-excel export, template generation, and edge cases', () => {
       'NO;TIPE SOAL;PERTANYAAN / INSTRUKSI;SKOR (0-100);OPSI A;OPSI B;OPSI C;OPSI D;OPSI E;OPSI F;KUNCI PG (A-F);KUNCI / PEDOMAN',
       '1;pg;"Pertanyaan, dengan koma";50;Benar;;Salah;;;;C;',
       '2;essay;Jelaskan fungsi LOTO;30;;;;;;; ;Wajib dikunci',
-      '3;file_upload;Unggah laporan audit;20;;;;;;;;Format PDF'
+      '3;file_upload;Unggah laporan audit;20;;;;;;;;Format PDF',
     ].join('\n');
-    const fileOk = { name: 'soal.csv', async text() { return `\uFEFF${csvOk}`; } };
+    const fileOk = {
+      name: 'soal.csv',
+      async text() {
+        return `\uFEFF${csvOk}`;
+      },
+    };
     const parsedOk = await parseAndValidateQuizImportFile(fileOk);
     expect(parsedOk.errors).toEqual([]);
     expect(parsedOk.totalPoints).toBe(100);
@@ -59,9 +70,14 @@ describe('quiz-excel export, template generation, and edge cases', () => {
       'NO,TIPE SOAL,PERTANYAAN / INSTRUKSI,SKOR (0-100),OPSI A,OPSI B,KUNCI PG (A-F)',
       '1,unknown,Teks?,50,A,B,A',
       '2,pg,X,50,OnlyOne,,B',
-      '3,essay,Hanya 50 poin,50,,,'
+      '3,essay,Hanya 50 poin,50,,,',
     ].join('\n');
-    const fileBad = { name: 'bad.csv', async text() { return csvBad; } };
+    const fileBad = {
+      name: 'bad.csv',
+      async text() {
+        return csvBad;
+      },
+    };
     const parsedBad = await parseAndValidateQuizImportFile(fileBad);
     expect(parsedBad.errors.length).toBeGreaterThanOrEqual(3);
 
@@ -73,14 +89,19 @@ describe('quiz-excel export, template generation, and edge cases', () => {
   it('reads uncompressed ZIP OOXML sheets cleanly via', async () => {
     // Capture exact blob bytes produced by exportQuizQuestionsXlsx (makeZip builds valid STORED ZIP entries!).
     let capturedBlob = null;
-    globalThis.URL.createObjectURL = jest.fn((blob) => { capturedBlob = blob; return 'blob:x'; });
+    globalThis.URL.createObjectURL = jest.fn((blob) => {
+      capturedBlob = blob;
+      return 'blob:x';
+    });
     jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     downloadQuizTemplateXlsx('Modul');
     expect(capturedBlob).toBeTruthy();
 
     const parsedXlsx = await parseAndValidateQuizImportFile({
       name: 'template.xlsx',
-      async arrayBuffer() { return capturedBlob.arrayBuffer(); }
+      async arrayBuffer() {
+        return capturedBlob.arrayBuffer();
+      },
     });
     expect(parsedXlsx.errors).toEqual([]);
     expect(parsedXlsx.totalPoints).toBe(100);
@@ -91,11 +112,12 @@ describe('quiz-excel export, template generation, and edge cases', () => {
 describe('sanitizeHtml and action-controls DOM decoration', () => {
   // Strips dangerous XSS vectors, unwraps unknown tags, and edge cases.
   it('strips dangerous XSS vectors, unwraps unknown tags, and edge cases', () => {
-    const dirty = '<!-- x --><p class="lead">Halo <strong>DENSO</strong><script>alert(1)</script><iframe src="https://x"></iframe>'
-      + '<svg></svg><form><input></form><custom>keep</custom>'
-      + '<a href="https://denso.co.id" target="_blank" onclick="steal()">Link</a>'
-      + '<a href="javascript:evil()">Bad</a>'
-      + '<img src="data:image/webp;base64,AAAA" onerror="evil()" alt="Pic" /></p>';
+    const dirty =
+      '<!-- x --><p class="lead">Halo <strong>DENSO</strong><script>alert(1)</script><iframe src="https://x"></iframe>' +
+      '<svg></svg><form><input></form><custom>keep</custom>' +
+      '<a href="https://denso.co.id" target="_blank" onclick="steal()">Link</a>' +
+      '<a href="javascript:evil()">Bad</a>' +
+      '<img src="data:image/webp;base64,AAAA" onerror="evil()" alt="Pic" /></p>';
     const clean = sanitizeHtml(dirty);
     expect(clean).not.toContain('<script');
     expect(clean).not.toContain('<iframe');
@@ -135,7 +157,12 @@ describe('sanitizeHtml and action-controls DOM decoration', () => {
   it('applies centered spinner and rate-limit lock on process/fetch/submit buttons', async () => {
     let resolveFetch;
     const origFetch = globalThis.fetch;
-    const mockFetch = jest.fn(() => new Promise((resolve) => { resolveFetch = resolve; }));
+    const mockFetch = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
     globalThis.fetch = mockFetch;
     try {
       jest.resetModules();
@@ -159,7 +186,10 @@ describe('sanitizeHtml and action-controls DOM decoration', () => {
 
       const sidebarNavLink = document.getElementById('sidebarNavLink');
       const sidebarEditBtn = document.getElementById('sidebarEditBtn');
-      sidebarNavLink.addEventListener('click', (e) => { e.preventDefault(); void window.fetch('/api/grades'); });
+      sidebarNavLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        void window.fetch('/api/grades');
+      });
       sidebarNavLink.click();
       sidebarEditBtn.click();
       expect(sidebarNavLink.classList.contains('dls-btn-processing')).toBe(false);
@@ -169,7 +199,9 @@ describe('sanitizeHtml and action-controls DOM decoration', () => {
 
       const fetchBtn = document.getElementById('fetchActionBtn');
       const closeBtn = document.getElementById('closeModalBtn');
-      fetchBtn.addEventListener('click', () => { void window.fetch('/api/test'); });
+      fetchBtn.addEventListener('click', () => {
+        void window.fetch('/api/test');
+      });
       closeBtn.click();
       expect(closeBtn.classList.contains('dls-btn-processing')).toBe(false);
 
@@ -201,7 +233,18 @@ describe('sanitizeHtml and action-controls DOM decoration', () => {
 
       // Button component centered spinner overlay
       let finishBtnPromise;
-      render(React.createElement(Button, { onClick: () => new Promise((r) => { finishBtnPromise = r; }) }, 'Kirim Data'));
+      render(
+        React.createElement(
+          Button,
+          {
+            onClick: () =>
+              new Promise((r) => {
+                finishBtnPromise = r;
+              }),
+          },
+          'Kirim Data'
+        )
+      );
       const reactBtn = screen.getByRole('button', { name: /Kirim Data/i });
       fireEvent.click(reactBtn);
       expect(reactBtn.disabled).toBe(true);
@@ -227,9 +270,15 @@ describe('sanitizeHtml and action-controls DOM decoration', () => {
       Object.defineProperty(managedBtn, 'innerText', { value: 'Masuk', configurable: true });
       Object.defineProperty(clearBtn, 'innerText', { value: 'X', configurable: true });
 
-      fireBtn.addEventListener('click', () => { void window.fetch('/api/fire'); });
-      managedBtn.addEventListener('click', () => { void window.fetch('/api/managed'); });
-      clearBtn.addEventListener('click', () => { void window.fetch('/api/clear'); });
+      fireBtn.addEventListener('click', () => {
+        void window.fetch('/api/fire');
+      });
+      managedBtn.addEventListener('click', () => {
+        void window.fetch('/api/managed');
+      });
+      clearBtn.addEventListener('click', () => {
+        void window.fetch('/api/clear');
+      });
 
       fireBtn.click();
       await Promise.resolve();

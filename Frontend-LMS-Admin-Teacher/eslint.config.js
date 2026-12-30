@@ -23,47 +23,51 @@ const sharedRules = {
   'react-hooks/set-state-in-effect': 'warn',
   'react-hooks/refs': 'warn',
   'react-hooks/static-components': 'warn',
-  'react-hooks/purity': 'warn'
+  'react-hooks/purity': 'warn',
 };
 
 const jsxLanguageOptions = {
   ecmaVersion: 'latest',
   sourceType: 'module',
-  parserOptions: { ecmaFeatures: { jsx: true } }
+  parserOptions: { ecmaFeatures: { jsx: true } },
 };
 
 export default [
   {
-    ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'public/**', '*.min.js']
+    ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'public/**', '*.min.js'],
   },
   js.configs.recommended,
   {
     files: ['*.config.{js,mjs,cjs}'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node } },
-    rules: { 'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }] }
+    rules: { 'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }] },
   },
   {
     files: ['src/**/*.{js,jsx}'],
     languageOptions: { ...jsxLanguageOptions, globals: { ...globals.browser, ...globals.node } },
     plugins: { react, 'react-hooks': reactHooks },
     settings: { react: { version: 'detect' } },
-    rules: sharedRules
+    rules: sharedRules,
   },
   {
     files: ['tests/**/*.{js,jsx}'],
     languageOptions: { ...jsxLanguageOptions, globals: { ...globals.browser, ...globals.node, ...globals.jest } },
     plugins: { react, 'react-hooks': reactHooks },
     settings: { react: { version: 'detect' } },
-    rules: sharedRules
+    rules: sharedRules,
   },
   {
     files: ['tests/**/*.cjs'],
-    languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals: { ...globals.browser, ...globals.node, ...globals.jest } },
-    rules: { 'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }] }
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'commonjs',
+      globals: { ...globals.browser, ...globals.node, ...globals.jest },
+    },
+    rules: { 'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }] },
   },
   {
     files: ['tests/**/*.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...globals.node } },
-    rules: { 'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }], 'no-console': 'off' }
-  }
+    rules: { 'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }], 'no-console': 'off' },
+  },
 ];

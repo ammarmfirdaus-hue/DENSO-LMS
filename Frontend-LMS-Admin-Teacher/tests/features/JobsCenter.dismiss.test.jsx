@@ -18,7 +18,9 @@ describe('JobsCenter banner dismiss, error filter, and active job switch', () =>
     localStorage.setItem('dls_active_job_id', '1');
 
     window.EventSource = class MockES {
-      constructor() { setTimeout(() => {}, 0); }
+      constructor() {
+        setTimeout(() => {}, 0);
+      }
       addEventListener() {}
       close() {}
     };

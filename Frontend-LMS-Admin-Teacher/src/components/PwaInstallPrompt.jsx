@@ -93,8 +93,14 @@ export default function PwaInstallPrompt() {
         aria-describedby="dls-pwa-description"
         tabIndex={-1}
       >
-        <img className="dls-pwa-icon" src={`${import.meta.env.BASE_URL}assets/img/icon/dls-admin-teacher-192.png`} alt="" />
-        <h2 className="dls-pwa-title" id="dls-pwa-title">Akses LMS lebih praktis</h2>
+        <img
+          className="dls-pwa-icon"
+          src={`${import.meta.env.BASE_URL}assets/img/icon/dls-admin-teacher-192.png`}
+          alt=""
+        />
+        <h2 className="dls-pwa-title" id="dls-pwa-title">
+          Akses LMS lebih praktis
+        </h2>
         <p className="dls-pwa-copy" id="dls-pwa-description">
           {isIOSPrompt
             ? 'Tambahkan DENSO LMS ke layar utama agar portal pengelola dan pengajar mudah dibuka.'
@@ -102,7 +108,8 @@ export default function PwaInstallPrompt() {
         </p>
         {isIOSPrompt && (
           <div className="dls-pwa-steps">
-            Di browser iPhone/iPad, ketuk <strong>Bagikan</strong>, lalu pilih <strong>Tambahkan ke Layar Utama</strong>.
+            Di browser iPhone/iPad, ketuk <strong>Bagikan</strong>, lalu pilih <strong>Tambahkan ke Layar Utama</strong>
+            .
           </div>
         )}
         <div className="dls-pwa-actions">

@@ -14,11 +14,11 @@ const { errorHandler } = require('../../src/middleware/errors');
 
 jest.mock('../../src/services/student-sync', () => ({
   syncStudentNow: jest.fn(async () => true),
-  deleteStudentMaterial: jest.fn(async () => {})
+  deleteStudentMaterial: jest.fn(async () => {}),
 }));
 
 jest.mock('../../src/services/course-enrollments', () => ({
-  enrollCourseAudience: jest.fn(async () => ({ enrolled: 1 }))
+  enrollCourseAudience: jest.fn(async () => ({ enrolled: 1 })),
 }));
 
 const coursesRouter = require('../../src/routes/courses');
@@ -28,7 +28,7 @@ function makeToken(payload) {
     algorithm: 'HS256',
     expiresIn: '5m',
     issuer: env.JWT_ISSUER,
-    audience: env.JWT_AUDIENCE
+    audience: env.JWT_AUDIENCE,
   })}`;
 }
 
@@ -52,32 +52,53 @@ async function withCoursesApp(fn) {
 describe('courses/mutations edge validation and lock guards', () => {
   // validates POST create guards and PUT locks.
   test('validates POST create guards and PUT locks', async () => {
-function buildCourseEdgeRules(state) {
-  return [
-    ['session_version', () => [{ employee_npk: state.sub, role: state.role, status: 'active', session_version: 1 }]],
-    ["role='teacher'", () => (state.trainerExists ? [{ valid: 1 }] : [])],
-    ["role='reviewer'", () => (state.reviewerExists ? [{ employee_npk: '200001', fullname: 'Rev', email: 'rev@denso.co.id' }] : [])],
-    ['INSERT INTO dbo.courses', () => {
-      if (state.duplicateError) {
-        const err = new Error('Duplicate key');
-        err.number = 2627;
-        throw err;
+    function buildCourseEdgeRules(state) {
+      return [
+        [
+          'session_version',
+          () => [{ employee_npk: state.sub, role: state.role, status: 'active', session_version: 1 }],
+        ],
+        ["role='teacher'", () => (state.trainerExists ? [{ valid: 1 }] : [])],
+        [
+          "role='reviewer'",
+          () => (state.reviewerExists ? [{ employee_npk: '200001', fullname: 'Rev', email: 'rev@denso.co.id' }] : []),
+        ],
+        [
+          'INSERT INTO dbo.courses',
+          () => {
+            if (state.duplicateError) {
+              const err = new Error('Duplicate key');
+              err.number = 2627;
+              throw err;
+            }
+            return [
+              {
+                course_id: 55,
+                course_code: 'DX-055',
+                title: 'Baru',
+                category: 'Wajib',
+                enrollment_scope: 'specific',
+                review_status: 'pending_review',
+              },
+            ];
+          },
+        ],
+        ['AS allowed', () => (state.courseAllowed ? [{ allowed: 1 }] : [])],
+        [
+          'SELECT review_status FROM dbo.courses',
+          () => (state.courseLockStatus ? [{ review_status: state.courseLockStatus }] : []),
+        ],
+      ];
+    }
+
+    function resolveCourseEdgeSql(q, state) {
+      for (const [needle, build] of buildCourseEdgeRules(state)) {
+        if (q.includes(needle)) return { recordset: build() };
       }
-      return [{ course_id: 55, course_code: 'DX-055', title: 'Baru', category: 'Wajib', enrollment_scope: 'specific', review_status: 'pending_review' }];
-    }],
-    ['AS allowed', () => (state.courseAllowed ? [{ allowed: 1 }] : [])],
-    ['SELECT review_status FROM dbo.courses', () => (state.courseLockStatus ? [{ review_status: state.courseLockStatus }] : [])]
-  ];
-}
+      return { recordset: [] };
+    }
 
-function resolveCourseEdgeSql(q, state) {
-  for (const [needle, build] of buildCourseEdgeRules(state)) {
-    if (q.includes(needle)) return { recordset: build() };
-  }
-  return { recordset: [] };
-}
-
-// Handles course edge cases cleanly.
+    // Handles course edge cases cleanly.
     const origReq = pool.request;
     const edgeState = {
       role: 'teacher',
@@ -86,7 +107,7 @@ function resolveCourseEdgeSql(q, state) {
       reviewerExists: true,
       duplicateError: false,
       courseLockStatus: 'pending_review',
-      courseAllowed: true
+      courseAllowed: true,
     };
     let role = 'teacher';
     let sub = '300001';
@@ -97,7 +118,9 @@ function resolveCourseEdgeSql(q, state) {
     let courseAllowed = true;
 
     pool.request = () => ({
-      input() { return this; },
+      input() {
+        return this;
+      },
       async query(sqlText) {
         edgeState.role = role;
         edgeState.sub = sub;
@@ -107,7 +130,7 @@ function resolveCourseEdgeSql(q, state) {
         edgeState.courseLockStatus = courseLockStatus;
         edgeState.courseAllowed = courseAllowed;
         return resolveCourseEdgeSql(String(sqlText), edgeState);
-      }
+      },
     });
 
     try {
@@ -115,59 +138,114 @@ function resolveCourseEdgeSql(q, state) {
         const teacherHeaders = {
           Authorization: makeToken({ sub: '300001', role: 'teacher', permissions: ['courses.create'] }),
           Origin: env.FRONTEND_ORIGIN,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         };
         const adminHeaders = {
-          Authorization: makeToken({ sub: '100001', role: 'admin', permissions: ['courses.create', 'courses.assign_trainer', 'courses.manage_cover'] }),
+          Authorization: makeToken({
+            sub: '100001',
+            role: 'admin',
+            permissions: ['courses.create', 'courses.assign_trainer', 'courses.manage_cover'],
+          }),
           Origin: env.FRONTEND_ORIGIN,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         };
 
         // 1. Teacher cannot publish directly
-        expect((await fetch(base, {
-          method: 'POST', headers: teacherHeaders,
-          body: JSON.stringify({ courseCode: 'DX-055', title: 'Kursus A', publishMode: 'publish_now' })
-        })).status).toBe(403);
+        expect(
+          (
+            await fetch(base, {
+              method: 'POST',
+              headers: teacherHeaders,
+              body: JSON.stringify({ courseCode: 'DX-055', title: 'Kursus A', publishMode: 'publish_now' }),
+            })
+          ).status
+        ).toBe(403);
 
         // 2. Invalid trainer NPK -> 400 INVALID_TRAINER
-        role = 'admin'; sub = '100001'; trainerExists = false;
-        expect((await fetch(base, {
-          method: 'POST', headers: adminHeaders,
-          body: JSON.stringify({ courseCode: 'DX-055', title: 'Kursus A', trainerNpk: '999999' })
-        })).status).toBe(400);
+        role = 'admin';
+        sub = '100001';
+        trainerExists = false;
+        expect(
+          (
+            await fetch(base, {
+              method: 'POST',
+              headers: adminHeaders,
+              body: JSON.stringify({ courseCode: 'DX-055', title: 'Kursus A', trainerNpk: '999999' }),
+            })
+          ).status
+        ).toBe(400);
 
         // 3. Invalid reviewer email -> 400 INVALID_REVIEWER
-        trainerExists = true; reviewerExists = false;
-        expect((await fetch(base, {
-          method: 'POST', headers: adminHeaders,
-          body: JSON.stringify({ courseCode: 'DX-055', title: 'Kursus A', publishMode: 'submit_review', reviewerEmail: 'none@denso.co.id' })
-        })).status).toBe(400);
+        trainerExists = true;
+        reviewerExists = false;
+        expect(
+          (
+            await fetch(base, {
+              method: 'POST',
+              headers: adminHeaders,
+              body: JSON.stringify({
+                courseCode: 'DX-055',
+                title: 'Kursus A',
+                publishMode: 'submit_review',
+                reviewerEmail: 'none@denso.co.id',
+              }),
+            })
+          ).status
+        ).toBe(400);
 
         // 4. Duplicate course code -> 409
-        reviewerExists = true; duplicateError = true;
-        expect((await fetch(base, {
-          method: 'POST', headers: adminHeaders,
-          body: JSON.stringify({ courseCode: 'DX-055', title: 'Kursus A', enrollmentScope: 'specific', targetStudentNpks: ['400001'] })
-        })).status).toBe(409);
+        reviewerExists = true;
+        duplicateError = true;
+        expect(
+          (
+            await fetch(base, {
+              method: 'POST',
+              headers: adminHeaders,
+              body: JSON.stringify({
+                courseCode: 'DX-055',
+                title: 'Kursus A',
+                enrollmentScope: 'specific',
+                targetStudentNpks: ['400001'],
+              }),
+            })
+          ).status
+        ).toBe(409);
 
         // 5. PUT locked course (pending_review -> 409 COURSE_IN_REVIEW_LOCKED) and thumbnail missing file (400)
         courseLockStatus = 'pending_review';
-        expect((await fetch(`${base}/55`, {
-          method: 'PUT', headers: adminHeaders,
-          body: JSON.stringify({ title: 'Update Judul', category: 'Opsional' })
-        })).status).toBe(409);
+        expect(
+          (
+            await fetch(`${base}/55`, {
+              method: 'PUT',
+              headers: adminHeaders,
+              body: JSON.stringify({ title: 'Update Judul', category: 'Opsional' }),
+            })
+          ).status
+        ).toBe(409);
 
         courseLockStatus = null;
         expect((await fetch(`${base}/55/thumbnail`, { method: 'POST', headers: adminHeaders })).status).toBe(400);
 
         // 6. PUT invalid / inaccessible course
-        expect((await fetch(`${base}/bad`, {
-          method: 'PUT', headers: adminHeaders, body: JSON.stringify({ title: 'X', category: 'Wajib' })
-        })).status).toBe(400);
+        expect(
+          (
+            await fetch(`${base}/bad`, {
+              method: 'PUT',
+              headers: adminHeaders,
+              body: JSON.stringify({ title: 'X', category: 'Wajib' }),
+            })
+          ).status
+        ).toBe(400);
         courseAllowed = false;
-        expect((await fetch(`${base}/55`, {
-          method: 'PUT', headers: adminHeaders, body: JSON.stringify({ title: 'Update', category: 'Wajib' })
-        })).status).toBe(404);
+        expect(
+          (
+            await fetch(`${base}/55`, {
+              method: 'PUT',
+              headers: adminHeaders,
+              body: JSON.stringify({ title: 'Update', category: 'Wajib' }),
+            })
+          ).status
+        ).toBe(404);
       });
     } finally {
       pool.request = origReq;

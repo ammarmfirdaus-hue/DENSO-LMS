@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 jest.mock('../../src/styles/index.css', () => ({}));
 jest.mock('../../src/utils/action-controls.js', () => ({}));
 jest.mock('../../src/pwa/registerServiceWorker', () => ({
-  registerPwaServiceWorker: jest.fn()
+  registerPwaServiceWorker: jest.fn(),
 }));
 jest.mock('../../src/utils/alert', () => {
   const fn = jest.fn(async () => true);
@@ -25,8 +25,8 @@ jest.mock('../../src/api/client', () => ({
   authToken: {
     get: jest.fn(() => 'tok'),
     set: jest.fn(),
-    clear: jest.fn()
-  }
+    clear: jest.fn(),
+  },
 }));
 
 jest.mock('../../src/errors/ErrorPage', () => {
@@ -38,7 +38,7 @@ jest.mock('../../src/errors/ErrorPage', () => {
   return {
     __esModule: true,
     default: ErrorPageMock,
-    ErrorBoundary: ErrorBoundaryMock
+    ErrorBoundary: ErrorBoundaryMock,
   };
 });
 jest.mock('../../src/features/auth/DX_LMS_M_Auth_Login', () => ({
@@ -46,9 +46,11 @@ jest.mock('../../src/features/auth/DX_LMS_M_Auth_Login', () => ({
   default: ({ onLogin }) => (
     <div>
       <span>LoginPage</span>
-      <button type="button" onClick={() => onLogin?.('100001', 'pass', true)}>DoLogin</button>
+      <button type="button" onClick={() => onLogin?.('100001', 'pass', true)}>
+        DoLogin
+      </button>
     </div>
-  )
+  ),
 }));
 jest.mock('../../src/layouts/AppLayout', () => {
   const { Outlet } = require('react-router-dom');
@@ -57,15 +59,26 @@ jest.mock('../../src/layouts/AppLayout', () => {
     default: ({ user, onLogout }) => (
       <div>
         <span>Layout:{user?.name}</span>
-        <button type="button" onClick={onLogout}>Logout</button>
+        <button type="button" onClick={onLogout}>
+          Logout
+        </button>
         <Outlet />
       </div>
-    )
+    ),
   };
 });
-jest.mock('../../src/features/dashboard/DX_LMS_T_Dashboard', () => ({ __esModule: true, default: () => <div>DashPage</div> }));
-jest.mock('../../src/features/courses/DX_LMS_T_Courses', () => ({ __esModule: true, default: () => <div>CoursesPage</div> }));
-jest.mock('../../src/features/reviewer/DX_LMS_M_Reviewer_Portal', () => ({ __esModule: true, default: () => <div>ReviewerPortal</div> }));
+jest.mock('../../src/features/dashboard/DX_LMS_T_Dashboard', () => ({
+  __esModule: true,
+  default: () => <div>DashPage</div>,
+}));
+jest.mock('../../src/features/courses/DX_LMS_T_Courses', () => ({
+  __esModule: true,
+  default: () => <div>CoursesPage</div>,
+}));
+jest.mock('../../src/features/reviewer/DX_LMS_M_Reviewer_Portal', () => ({
+  __esModule: true,
+  default: () => <div>ReviewerPortal</div>,
+}));
 
 import showAlert from '../../src/utils/alert';
 import { authToken } from '../../src/api/client';
@@ -85,8 +98,8 @@ test('Application restores staff session and edge cases', async () => {
       name: 'Admin Utama',
       role: 'admin',
       canAccessStaffPortal: true,
-      permissions: ['dashboard.view', 'courses.view']
-    }
+      permissions: ['dashboard.view', 'courses.view'],
+    },
   });
 
   render(
@@ -112,8 +125,8 @@ test('Application restores staff session and edge cases', async () => {
         name: 'Admin Re',
         role: 'admin',
         canAccessStaffPortal: true,
-        permissions: ['courses.view']
-      }
+        permissions: ['courses.view'],
+      },
     });
     fireEvent.click(screen.getByText('DoLogin'));
   });
