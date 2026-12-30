@@ -69,7 +69,7 @@ export default function Footer() {
   return (
     <footer
       id="dlsAdminTeacherFooter"
-      className="w-full rounded-2xl bg-black text-white p-5 sm:p-7 shadow-sm border border-[#24262D] transition-colors mt-auto mb-2"
+      className="mt-auto w-full rounded-none border-x-0 border-b-0 border-t border-[#24262D] bg-black px-3 py-6 text-white transition-colors sm:px-6 sm:py-8 lg:px-8 2xl:px-10"
       role="contentinfo"
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1.3fr_0.9fr_0.9fr_1.5fr] gap-6 items-start">
@@ -187,7 +187,7 @@ export default function Footer() {
           </ul>
         </div>
 
-        {/* Kolom 4: Peta Lokasi Pengguna (Kompak & Simpel) */}
+        {/* Column 4: Compact user location map */}
         <div>
           <div className="rounded-xl border border-[#24262D] bg-[#0D0F14] p-3 shadow-xs">
             <div className="flex items-center justify-between pb-2 text-xs">

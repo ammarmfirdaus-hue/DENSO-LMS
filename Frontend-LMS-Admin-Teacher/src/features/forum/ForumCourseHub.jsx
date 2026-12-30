@@ -15,6 +15,8 @@ import StatusBadge from '../../components/StatusBadge';
 import SearchInput from '../../components/SearchInput';
 import ListSkeleton from '../../components/ListSkeleton';
 import Pagination, { usePagination } from '../../components/Pagination';
+import ProgressiveImage from '../../components/ProgressiveImage';
+import { resolveCourseThumbnailUrl } from '../../api/client';
 import {
   FIELD_CLASS,
   formatDate,
@@ -264,6 +266,51 @@ function renderForumCourseGrid({ loading, listLoading, filteredCourses, coursesC
   );
 }
 
+function ForumCourseCover({ course, mandatory, onEnterCourse }) {
+  const [failedSrc, setFailedSrc] = useState('');
+  const src = resolveCourseThumbnailUrl(course.thumbnail_path);
+  const failed = Boolean(src) && failedSrc === src;
+
+  return (
+    <button
+      type="button"
+      data-dls-action-ignore="true"
+      onClick={() => onEnterCourse(course)}
+      aria-label={`Masuk forum ${course.course_title}`}
+      className="relative block aspect-video w-full cursor-pointer overflow-hidden bg-slate-900 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+    >
+      {src && !failed ? (
+        <ProgressiveImage
+          src={src}
+          alt={`Sampul ${course.course_title}`}
+          width={640}
+          height={360}
+          onError={() => setFailedSrc(src)}
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+          skeletonClassName="bg-slate-800"
+        />
+      ) : (
+        <div className={`flex h-full w-full items-center justify-center ${mandatory ? 'bg-[#2a1215]' : 'bg-[#173e67]'}`}>
+          <span className="grid size-14 place-items-center rounded-2xl border border-white/15 bg-white/10 text-white/90 shadow-inner">
+            <MessagesSquare className="size-7" aria-hidden="true" />
+          </span>
+        </div>
+      )}
+      <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/45 to-transparent`} aria-hidden="true" />
+      <div className={`absolute inset-x-0 top-0 h-1 ${mandatory ? 'bg-primary' : 'bg-[#2c5282] dark:bg-[#5b8fd9]'}`} aria-hidden="true" />
+    </button>
+  );
+}
+
+ForumCourseCover.propTypes = {
+  course: PropTypes.shape({
+    course_title: PropTypes.string,
+    thumbnail_path: PropTypes.string,
+  }).isRequired,
+  mandatory: PropTypes.bool,
+  onEnterCourse: PropTypes.func.isRequired,
+};
+
 // Single course forum card modeled on Frappe LMS and Discourse category directories.
 function ForumCourseCard({ course, onEnterCourse }) {
   const totalSessions = course.sessions.length;
@@ -272,6 +319,7 @@ function ForumCourseCard({ course, onEnterCourse }) {
 
   return (
     <article className="dls-card-surface dls-card-interactive group flex min-w-0 flex-col overflow-hidden rounded-xl">
+      <ForumCourseCover course={course} mandatory={mandatory} onEnterCourse={onEnterCourse} />
       {/* Body */}
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -298,7 +346,7 @@ function ForumCourseCard({ course, onEnterCourse }) {
         </p>
 
         {/* Tabular metrics row */}
-        <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg border border-outline/50 bg-surface-low/60 p-2.5 text-center dark:border-[#2e2e2e] dark:bg-[#242424]/45">
+        <div className="mt-4 grid grid-cols-3 gap-1 rounded-lg border border-outline/50 bg-surface-low/60 p-2 text-center sm:gap-2 sm:p-2.5 dark:border-[#2e2e2e] dark:bg-[#242424]/45">
           <div>
             <span className="block font-mono text-sm font-bold tabular-nums text-on-surface">
               {course.threads_count}
@@ -364,6 +412,7 @@ ForumCourseCard.propTypes = {
     course_title: PropTypes.string,
     course_description: PropTypes.string,
     category: PropTypes.string,
+    thumbnail_path: PropTypes.string,
     assigned_trainer_name: PropTypes.string,
     open_sessions_count: PropTypes.number,
     threads_count: PropTypes.number,

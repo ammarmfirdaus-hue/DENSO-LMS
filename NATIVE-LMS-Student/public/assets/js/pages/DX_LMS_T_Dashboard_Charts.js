@@ -217,6 +217,12 @@
             };
         }
 
+        function destroyCanvasChart(canvas, current) {
+            if (current) current.destroy();
+            var existing = typeof window.Chart.getChart === 'function' ? window.Chart.getChart(canvas) : null;
+            if (existing) existing.destroy();
+        }
+
         function initCharts() {
             if (typeof window.Chart !== 'function') return;
             var p = getPalette();
@@ -224,13 +230,13 @@
             var barCanvas = document.getElementById('dlsCourseProgressChart');
             var activeList = getSortedCourses();
             if (barCanvas && activeList.length) {
-                if (barChart) barChart.destroy();
+                destroyCanvasChart(barCanvas, barChart);
                 barChart = new window.Chart(barCanvas, buildBarChartConfig(p, activeList, window.innerWidth < 640));
             }
 
             var donutCanvas = document.getElementById('dlsStatusDoughnutChart');
             if (donutCanvas) {
-                if (donutChart) donutChart.destroy();
+                destroyCanvasChart(donutCanvas, donutChart);
                 var total = (Number(statusData.completed) || 0) + (Number(statusData.inProgress) || 0) + (Number(statusData.notStarted) || 0);
                 donutChart = new window.Chart(donutCanvas, buildDoughnutChartConfig(p, total));
             }
@@ -241,13 +247,16 @@
                 initCharts();
             } else {
                 var tries = 0;
-                var timer = setInterval(function () {
+                if (window.__dlsDashChartTimer) clearInterval(window.__dlsDashChartTimer);
+                window.__dlsDashChartTimer = setInterval(function () {
                     tries++;
                     if (typeof window.Chart === 'function') {
-                        clearInterval(timer);
+                        clearInterval(window.__dlsDashChartTimer);
+                        window.__dlsDashChartTimer = null;
                         initCharts();
-                    } else if (tries > 25) {
-                        clearInterval(timer);
+                    } else if (tries > 100) {
+                        clearInterval(window.__dlsDashChartTimer);
+                        window.__dlsDashChartTimer = null;
                     } else {
                         // Wait for deferred Chart.js bundle to finish loading.
                     }
@@ -256,6 +265,10 @@
         }
 
         bootCharts();
+        if (window.__dlsDashboardThemeHandler) {
+            window.removeEventListener('dls_theme_change', window.__dlsDashboardThemeHandler);
+        }
+        window.__dlsDashboardThemeHandler = initCharts;
         window.addEventListener('dls_theme_change', initCharts);
 
         document.querySelectorAll('[data-chart-sort]').forEach(function (btn) {

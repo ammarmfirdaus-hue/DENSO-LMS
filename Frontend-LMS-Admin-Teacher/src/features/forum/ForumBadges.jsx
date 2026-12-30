@@ -1,3 +1,4 @@
+// Shared role badge and author chip components for forum threads and replies.
 import PropTypes from 'prop-types';
 import StatusBadge from '../../components/StatusBadge';
 import UserAvatar from '../../components/UserAvatar';

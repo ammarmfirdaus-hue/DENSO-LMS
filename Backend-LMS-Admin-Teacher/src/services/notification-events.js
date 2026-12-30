@@ -1,3 +1,4 @@
+// Broadcasts notification events locally and across instances via Redis pub/sub.
 const { EventEmitter } = require('node:events');
 const { publishJson, subscribeJson } = require('./redis-store');
 

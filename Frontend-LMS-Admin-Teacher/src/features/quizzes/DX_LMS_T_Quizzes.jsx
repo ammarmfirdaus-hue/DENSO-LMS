@@ -4,6 +4,7 @@ import { useOutletContext } from 'react-router-dom';
 import { BookOpen, CheckCircle2, FileEdit, Trash2, Users } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
+import useAutoClear from '../../hooks/useAutoClear';
 import Card from '../../components/Card';
 import ListSkeleton from '../../components/ListSkeleton';
 import PageHeader from '../../components/PageHeader';
@@ -132,6 +133,7 @@ export default function QuizzesPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoClear(notice, setNotice);
   const [selectedCourses, setSelectedCourses] = useState(() => new Set());
   const [viewingQuizCourse, setViewingQuizCourse] = useState(null);
   const [viewingQuizDetails, setViewingQuizDetails] = useState(null);

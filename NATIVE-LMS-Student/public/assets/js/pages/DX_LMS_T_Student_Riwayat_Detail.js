@@ -1,3 +1,4 @@
+// Toggles expand/collapse state for long activity history lists.
 window.toggleShowAll = function(listId, btn) {
     var list = document.getElementById(listId);
     if (!list || !btn) return;
@@ -24,7 +25,7 @@ window.toggleShowAll = function(listId, btn) {
     }
 };
 
-document.addEventListener('DOMContentLoaded', function() {
+function dlsBootRiwayatDetail() {
     if (typeof window.dlsInitSessionList === 'function') {
         window.dlsInitSessionList({
             searchId: 'historySessionSearch',
@@ -34,5 +35,10 @@ document.addEventListener('DOMContentLoaded', function() {
             cardSelector: '.history-session-card'
         });
     }
-});
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', dlsBootRiwayatDetail);
+} else {
+    dlsBootRiwayatDetail();
+}
 

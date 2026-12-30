@@ -1,3 +1,4 @@
+// Generates verification codes, public URLs, QR images, and masked NPK labels.
 const crypto = require('node:crypto');
 const QRCode = require('qrcode');
 const env = require('../config/env');

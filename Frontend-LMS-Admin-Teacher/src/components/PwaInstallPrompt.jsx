@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   dismissInstallPrompt,
   getInstallPromptState,
   requestPwaInstall,
   subscribeInstallPrompt,
 } from '../pwa/installPrompt';
+import { registerModalLayer } from '../utils/modalStack';
 import './PwaInstallPrompt.css';
 
 function closePrompt() {
@@ -14,11 +16,22 @@ function closePrompt() {
 // Focus-trapped modal prompting PWA installation (native action on Chromium, step-by-step guide on iOS).
 export default function PwaInstallPrompt() {
   const [promptState, setPromptState] = useState(getInstallPromptState);
+  const modalId = useId();
+  const backdropRef = useRef(null);
   const dialogRef = useRef(null);
   const previousFocus = useRef(null);
   const wasVisible = useRef(false);
+  const [zIndex, setZIndex] = useState(10000);
 
   useEffect(() => subscribeInstallPrompt(setPromptState), []);
+
+  useLayoutEffect(() => {
+    if (promptState.mode === 'hidden') return undefined;
+    const layer = registerModalLayer(modalId, closePrompt, 10000, backdropRef.current);
+    setZIndex(layer.zIndex);
+    layer.setContainer(backdropRef.current);
+    return () => layer.cleanup();
+  }, [promptState.mode, modalId]);
 
   useEffect(() => {
     const visible = promptState.mode !== 'hidden';
@@ -62,8 +75,8 @@ export default function PwaInstallPrompt() {
 
   const isIOSPrompt = promptState.mode === 'ios';
 
-  return (
-    <div className="dls-pwa-backdrop">
+  const content = (
+    <div ref={backdropRef} data-modal-layer="true" className="dls-pwa-backdrop" style={{ zIndex }}>
       <button
         type="button"
         tabIndex={-1}
@@ -105,4 +118,6 @@ export default function PwaInstallPrompt() {
       </dialog>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

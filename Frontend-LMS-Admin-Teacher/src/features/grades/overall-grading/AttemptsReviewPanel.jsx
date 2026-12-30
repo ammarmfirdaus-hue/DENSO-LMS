@@ -62,7 +62,10 @@ function renderAttemptsListContent({
       <div className="divide-y divide-outline/40 md:hidden dark:divide-[#2e2e2e]">
         {filteredAttempts.map((a) => {
           const checked = validSelectedSet.has(a.attempt_id);
+          const isPostTest = a.exam_label === 'Post Test' || (a.exam_label !== 'Pretest' && a.exam_label !== 'Quiz Modul' && a.quiz_type !== 'module_quiz');
           const passed = Number(a.score ?? 0) >= Number(a.passing_score ?? 75);
+          const passCls = passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
+          const scoreCls = isPostTest ? passCls : 'text-on-surface';
           return (
             <div key={a.attempt_id} className={`space-y-2.5 p-3.5 text-xs ${checked ? 'bg-primary/[0.03] dark:bg-red-950/15' : ''}`}>
               <div className="flex items-start justify-between gap-2.5">
@@ -84,7 +87,7 @@ function renderAttemptsListContent({
                   </label>
                 </div>
                 <div className="shrink-0 text-right">
-                  <span className={`block text-base font-extrabold tabular-nums ${passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                  <span className={`block text-base font-extrabold tabular-nums ${scoreCls}`}>
                     {Number(a.score ?? 0).toLocaleString('id-ID')}
                   </span>
                   <span className="text-[10px] text-muted">{a.correct_count}/{a.total_questions}</span>
@@ -118,7 +121,10 @@ function renderAttemptsListContent({
         <tbody className="divide-y divide-outline/40 dark:divide-[#2e2e2e]">
           {filteredAttempts.map((a) => {
             const checked = validSelectedSet.has(a.attempt_id);
+            const isPostTest = a.exam_label === 'Post Test' || (a.exam_label !== 'Pretest' && a.exam_label !== 'Quiz Modul' && a.quiz_type !== 'module_quiz');
             const passed = Number(a.score ?? 0) >= Number(a.passing_score ?? 75);
+            const passCls = passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
+            const scoreCls = isPostTest ? passCls : 'text-on-surface';
             return (
               <tr key={a.attempt_id} className={`transition ${checked ? 'bg-primary/[0.03] dark:bg-red-950/15' : 'hover:bg-surface-low/50 dark:hover:bg-[#242424]/40'}`}>
                 <td className="px-3 py-3 text-center align-middle">
@@ -139,10 +145,10 @@ function renderAttemptsListContent({
                   <p className="mt-1 font-semibold leading-snug text-on-surface">{a.quiz_title}</p>
                 </td>
                 <td className="px-3 py-3 text-center align-middle whitespace-nowrap">
-                  <span className={`text-sm font-extrabold tabular-nums ${passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                  <span className={`text-sm font-extrabold tabular-nums ${scoreCls}`}>
                     {Number(a.score ?? 0).toLocaleString('id-ID')}
                   </span>
-                  <span className="block text-[10px] text-muted">{a.correct_count}/{a.total_questions} · KKM {a.passing_score}</span>
+                  <span className="block text-[10px] text-muted">{a.correct_count}/{a.total_questions}{isPostTest ? ` · KKM ${a.passing_score}` : ''}</span>
                 </td>
                 <td className="px-3 py-3 text-center align-middle whitespace-nowrap">
                   <div className="inline-flex flex-col items-center gap-0.5">

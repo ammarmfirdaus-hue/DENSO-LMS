@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { api, authToken, initializeApiBase } from './api/client';
+import { api, authToken, getStudentAppUrl, initializeApiBase } from './api/client';
 import { I18nProvider } from './utils/i18n';
 import LoginPage from './features/auth/DX_LMS_M_Auth_Login';
+import TopProgressBar from './components/TopProgressBar';
+import { topProgress } from './utils/topProgress';
 import ErrorPage, { ErrorBoundary } from './errors/ErrorPage';
 const AppLayout = React.lazy(() => import('./layouts/AppLayout'));
 const DashboardPage = React.lazy(() => import('./features/dashboard/DX_LMS_T_Dashboard'));
@@ -89,7 +91,7 @@ export function Application() {
         const result = await api('/auth/me');
         if (result.user.role === 'student') {
           authToken.clear();
-          window.location.replace(import.meta.env.VITE_STUDENT_APP_URL || 'http://127.0.0.1:8082');
+          window.location.replace(getStudentAppUrl());
           return;
         }
         if (!canAccessStaffPortal(result.user)) {
@@ -176,7 +178,7 @@ export function Application() {
     if (!resultUser) return;
     if (resultUser.role === 'student') {
       authToken.clear();
-      window.location.assign(import.meta.env.VITE_STUDENT_APP_URL || 'http://127.0.0.1:8082');
+      window.location.assign(getStudentAppUrl());
       return;
     }
     if (!canAccessStaffPortal(resultUser)) {
@@ -272,7 +274,7 @@ export function Application() {
     : <Navigate to={fallbackRoute} replace />;
 
   return (
-    <React.Suspense fallback={<div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">Memuat portal LMS...</div>}>
+    <React.Suspense fallback={<RouteSuspenseFallback />}>
       <Routes>
         <Route path="/login" element={<Navigate to={fallbackRoute || '/'} replace />} />
         <Route element={<AppLayout user={session} onLogout={logout} />}>
@@ -308,6 +310,18 @@ export function Application() {
   );
 }
 
+function RouteSuspenseFallback() {
+  useEffect(() => {
+    const token = topProgress.start({ immediate: true });
+    return () => topProgress.done(token);
+  }, []);
+  return (
+    <div className="grid min-h-screen place-items-center bg-surface text-sm text-muted dark:bg-[#121212] dark:text-[#8f8f8f]">
+      Memuat portal LMS...
+    </div>
+  );
+}
+
 const routerBasename = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') || '/';
 const rootElement = document.getElementById('root');
 if (rootElement) {
@@ -316,6 +330,7 @@ if (rootElement) {
       <I18nProvider>
         <ErrorBoundary>
           <BrowserRouter basename={routerBasename}>
+            <TopProgressBar />
             <React.Suspense fallback={null}>
               <GlobalFormPersistence />
               <MobileTableScrollHint />

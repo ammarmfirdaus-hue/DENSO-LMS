@@ -4,6 +4,7 @@ import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { BookOpen, Download, FileCheck2, Layers, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
+import useAutoClear from '../../hooks/useAutoClear';
 import Card from '../../components/Card';
 import ListFilterBar from '../../components/ListFilterBar';
 import ListSkeleton from '../../components/ListSkeleton';
@@ -73,6 +74,7 @@ export default function CoursesPage() {
   const [assignments, setAssignments] = useState({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoClear(notice, setNotice);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedCourses, setSelectedCourses] = useState(() => new Set());

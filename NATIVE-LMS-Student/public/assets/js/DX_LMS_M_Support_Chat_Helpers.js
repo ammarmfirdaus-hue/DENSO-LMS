@@ -136,7 +136,8 @@
     }
 
     if (msg.attachment_path) {
-      var base = String(apiBase || '').replace(/\/+$/, '');
+      var base = String(apiBase || '');
+      while (base.endsWith('/')) base = base.slice(0, -1);
       var imgSrc = /^https?:\/\//i.test(msg.attachment_path) ? msg.attachment_path : base + msg.attachment_path;
       var imgEl = document.createElement('img');
       imgEl.crossOrigin = 'use-credentials';

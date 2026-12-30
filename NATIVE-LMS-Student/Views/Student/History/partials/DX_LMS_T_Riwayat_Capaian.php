@@ -64,19 +64,22 @@ function dlsResolveRiwayatCapaianMeta(array $dlsVars, string $successTextCls): a
 function dlsRenderRiwayatCapaianEvalItem(array $ev, string $successTextCls): void
 {
     $evReleased = !empty($ev['score_released']);
-    $evPassed = $evReleased && (float) ($ev['score'] ?? 0) >= (float) ($ev['passing_score'] ?? 75);
+    $isPostTest = !in_array($ev['eval_type'] ?? '', ['Pretest', 'Quiz Modul'], true);
+    $evPassed = $isPostTest && $evReleased && (float) ($ev['score'] ?? 0) >= (float) ($ev['passing_score'] ?? 75);
+    $postTestScoreCls = $evPassed ? $successTextCls : 'text-[#d71920] dark:text-[#ff5f63]';
+    $scoreCls = $isPostTest ? $postTestScoreCls : 'text-[#25292e] dark:text-[#ededed]';
     ?>
     <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div class="min-w-0">
             <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]"><?= e($ev['quiz_title']) ?></p>
-            <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums mt-0.5"><?= e($ev['eval_type']) ?> &middot; <?= (int) $ev['question_count'] ?> Soal &middot; KKM <?= e((string) $ev['passing_score']) ?></p>
+            <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums mt-0.5"><?= e($ev['eval_type']) ?> &middot; <?= (int) $ev['question_count'] ?> Soal<?= $isPostTest ? ' &middot; KKM ' . e((string) $ev['passing_score']) : '' ?></p>
             <?php if ($evReleased && !empty($ev['grader_feedback'])) : ?>
             <p class="text-xs text-[#475569] dark:text-[#b8b8b8] mt-1.5 rounded-lg bg-[#f8f7f5] dark:bg-[#242424] px-3 py-2 border border-[#e2dfda] dark:border-[#2e2e2e]"><strong>Catatan:</strong> <?= e((string) $ev['grader_feedback']) ?></p>
             <?php endif; ?>
         </div>
         <div class="shrink-0">
             <?php if ($evReleased) : ?>
-            <span class="text-lg font-bold tabular-nums <?= $evPassed ? $successTextCls : 'text-[#d71920] dark:text-[#ff5f63]' ?>"><?= e(number_format((float) $ev['score'], 2, ',', '.')) ?></span>
+            <span class="text-lg font-bold tabular-nums <?= $scoreCls ?>"><?= e(number_format((float) $ev['score'], 2, ',', '.')) ?></span>
             <?php elseif (!empty($ev['has_attempt'])) : ?>
             <span class="rounded bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300">Menunggu Publikasi</span>
             <?php else : ?>

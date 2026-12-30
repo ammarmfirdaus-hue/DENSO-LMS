@@ -1,3 +1,4 @@
+// In-process EventEmitter fan-out for live support chat SSE subscribers.
 const { EventEmitter } = require('node:events');
 
 const supportChatEvents = new EventEmitter();

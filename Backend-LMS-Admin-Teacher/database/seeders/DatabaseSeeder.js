@@ -50,16 +50,26 @@ async function clearOperationalTables(transaction) {
     IF OBJECT_ID(N'dbo.material_submissions', N'U') IS NOT NULL DELETE FROM dbo.material_submissions;
     IF OBJECT_ID(N'dbo.course_review_links', N'U') IS NOT NULL DELETE FROM dbo.course_review_links;
     IF OBJECT_ID(N'dbo.course_target_students', N'U') IS NOT NULL DELETE FROM dbo.course_target_students;
+    IF OBJECT_ID(N'dbo.course_prerequisites', N'U') IS NOT NULL DELETE FROM dbo.course_prerequisites;
+    IF OBJECT_ID(N'dbo.scorm_attempts', N'U') IS NOT NULL DELETE FROM dbo.scorm_attempts;
+    IF OBJECT_ID(N'dbo.scorm_packages', N'U') IS NOT NULL DELETE FROM dbo.scorm_packages;
+    IF OBJECT_ID(N'dbo.xapi_statements', N'U') IS NOT NULL DELETE FROM dbo.xapi_statements;
     IF OBJECT_ID(N'dbo.course_materials', N'U') IS NOT NULL DELETE FROM dbo.course_materials;
     IF OBJECT_ID(N'dbo.course_sessions', N'U') IS NOT NULL DELETE FROM dbo.course_sessions;
-    IF OBJECT_ID(N'dbo.courses', N'U') IS NOT NULL DELETE FROM dbo.courses;
     IF OBJECT_ID(N'dbo.student_progress_snapshots', N'U') IS NOT NULL DELETE FROM dbo.student_progress_snapshots;
+    IF OBJECT_ID(N'dbo.courses', N'U') IS NOT NULL
+    BEGIN
+      UPDATE dbo.courses SET recertify_course_id = NULL WHERE recertify_course_id IS NOT NULL;
+      DELETE FROM dbo.courses;
+    END;
     IF OBJECT_ID(N'dbo.activity_logs', N'U') IS NOT NULL DELETE FROM dbo.activity_logs;
     IF OBJECT_ID(N'dbo.dashboard_daily_snapshots', N'U') IS NOT NULL DELETE FROM dbo.dashboard_daily_snapshots;
+    IF OBJECT_ID(N'dbo.auth_refresh_sessions', N'U') IS NOT NULL DELETE FROM dbo.auth_refresh_sessions;
+    IF OBJECT_ID(N'dbo.staff_2fa_email_otps', N'U') IS NOT NULL DELETE FROM dbo.staff_2fa_email_otps;
+    DELETE FROM dbo.employee_accounts;
     IF OBJECT_ID(N'dbo.positions', N'U') IS NOT NULL DELETE FROM dbo.positions;
     IF OBJECT_ID(N'dbo.departments', N'U') IS NOT NULL DELETE FROM dbo.departments;
     IF OBJECT_ID(N'dbo.plants', N'U') IS NOT NULL DELETE FROM dbo.plants;
-    DELETE FROM dbo.employee_accounts;
   `);
 }
 
@@ -306,6 +316,22 @@ async function runAdminDatabaseSeeder() {
       }
     });
 
+    await transaction.request().query(`
+      UPDATE e SET e.department_id = d.department_id, e.plant_id = pl.plant_id
+      FROM dbo.employee_accounts e
+      LEFT JOIN dbo.departments d ON d.name = e.department
+      LEFT JOIN dbo.plants pl ON pl.name = e.plant;
+
+      UPDATE e SET e.position_id = p.position_id
+      FROM dbo.employee_accounts e
+      INNER JOIN dbo.positions p ON p.name = e.position
+        AND (p.department_id = e.department_id OR p.department_id IS NULL);
+
+      UPDATE c SET c.target_department_id = d.department_id
+      FROM dbo.courses c
+      INNER JOIN dbo.departments d ON d.name = c.target_division
+      WHERE c.target_division IS NOT NULL;
+    `);
     await transaction.commit();
     console.log(
       `SEEDED   admin  ${staff.length} staff, ${courses.length} courses (${publishedCourses} published), ` +

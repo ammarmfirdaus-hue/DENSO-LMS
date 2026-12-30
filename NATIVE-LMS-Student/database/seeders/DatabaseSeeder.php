@@ -29,6 +29,7 @@ function runStudentDatabaseSeeder(PDO $pdo): void
             'student_notification_preferences',
             'course_materials',
             'course_sessions',
+            'course_prerequisites',
             'courses',
             'positions',
             'departments',
@@ -462,6 +463,26 @@ function runStudentDatabaseSeeder(PDO $pdo): void
                 'decided_at' => $rStatus === 'approved' ? $dt : null,
             ]);
         }
+
+        // Backfill normalized org master FKs on student_accounts & courses
+        $pdo->exec(
+            'UPDATE student_accounts s
+             LEFT JOIN departments d ON d.name = s.department
+             LEFT JOIN plants pl ON pl.name = s.plant
+             SET s.department_id = d.department_id, s.plant_id = pl.plant_id'
+        );
+        $pdo->exec(
+            'UPDATE student_accounts s
+             INNER JOIN positions p ON p.name = s.position_name
+               AND (p.department_id = s.department_id OR p.department_id IS NULL)
+             SET s.position_id = p.position_id'
+        );
+        $pdo->exec(
+            'UPDATE courses c
+             INNER JOIN departments d ON d.name = c.target_division
+             SET c.target_department_id = d.department_id
+             WHERE c.target_division IS NOT NULL'
+        );
 
         $pdo->commit();
         echo sprintf(

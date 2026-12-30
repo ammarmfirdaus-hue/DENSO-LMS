@@ -33,7 +33,7 @@ body.eb-body .dls-chat-root { display: none !important; }
 }
 @media (max-width: 1023px) {
     .dls-chat-launcher {
-        right: 14px;
+        right: max(14px, env(safe-area-inset-right, 0px));
         bottom: calc(var(--se-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 12px);
         width: 48px;
         height: 48px;
@@ -67,6 +67,7 @@ body.eb-body .dls-chat-root { display: none !important; }
     width: 380px;
     max-width: calc(100vw - 24px);
     height: min(540px, calc(100vh - 110px));
+    height: min(540px, calc(100dvh - 110px));
     max-height: none;
     margin: 0;
     padding: 0;
@@ -79,6 +80,23 @@ body.eb-body .dls-chat-root { display: none !important; }
     color: var(--se-ink);
     pointer-events: auto;
     box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+@media (max-width: 639px) {
+    .dls-chat-window {
+        left: max(10px, env(safe-area-inset-left, 0px));
+        right: max(10px, env(safe-area-inset-right, 0px));
+        bottom: calc(var(--se-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 12px);
+        width: auto;
+        max-width: none;
+        height: min(560px, calc(100dvh - var(--se-topbar-h) - var(--se-bottomnav-h) - env(safe-area-inset-bottom, 0px) - 24px));
+        border-radius: 14px;
+    }
+}
+@media (max-height: 520px) and (max-width: 1023px) {
+    .dls-chat-window {
+        height: calc(100dvh - var(--se-topbar-h) - 16px);
+        bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    }
 }
 @keyframes dlsChatPopIn {
     from { opacity: 0; transform: translateY(10px) scale(0.96); }

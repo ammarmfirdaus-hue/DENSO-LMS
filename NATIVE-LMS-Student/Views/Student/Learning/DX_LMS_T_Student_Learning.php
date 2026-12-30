@@ -116,13 +116,13 @@ function dlsRenderLearningLockedVideoPlayer(string $url, string $title, bool $is
         ?>
         <div class="dls-locked-embed-wrap relative w-full aspect-video bg-slate-950 overflow-hidden select-none group" data-dls-locked-embed="1" data-playing="0">
             <div class="dls-video-stage relative w-full h-full overflow-hidden">
-                <iframe src="<?= e($embedSrc) ?>" title="<?= e($title) ?>" class="pointer-events-none" style="position:absolute;inset:-64px 0;width:100%;height:calc(100% + 128px);border:0;" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" loading="lazy"></iframe>
-                <button type="button" data-dls-embed-toggle aria-label="Putar / Jeda Video" class="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/95 transition cursor-pointer border-0">
+                <iframe src="<?= e($embedSrc) ?>" title="<?= e($title) ?>" class="pointer-events-none" referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;inset:-64px 0;width:100%;height:calc(100% + 128px);border:0;" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" loading="lazy"></iframe>
+                <button type="button" data-dls-embed-toggle data-dls-action-ignore="true" aria-label="Putar / Jeda Video" class="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/95 transition cursor-pointer border-0">
                     <span data-dls-embed-icon-wrap class="inline-flex size-14 sm:size-16 items-center justify-center rounded-full bg-white text-slate-900 shadow-lg transition-transform hover:scale-105"><span class="material-symbols-outlined text-[32px] sm:text-[36px]" data-dls-embed-icon>play_arrow</span></span>
                 </button>
             </div>
-            <button type="button" data-dls-video-fs aria-label="Perbesar Layar" title="Perbesar Layar" class="<?= $fsBtnCls ?>"><span class="material-symbols-outlined text-[18px] sm:text-[20px]" data-dls-video-fs-icon>fullscreen</span><span data-dls-video-fs-label>Perbesar</span></button>
-            <button type="button" data-dls-video-restart aria-label="Mulai Ulang Video" title="Mulai Ulang Video" class="<?= $restartBtnCls ?>"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">replay</span></button>
+            <button type="button" data-dls-video-fs data-dls-action-ignore="true" aria-label="Perbesar Layar" title="Perbesar Layar" class="<?= $fsBtnCls ?>"><span class="material-symbols-outlined text-[18px] sm:text-[20px]" data-dls-video-fs-icon>fullscreen</span><span data-dls-video-fs-label>Perbesar</span></button>
+            <button type="button" data-dls-video-restart data-dls-action-ignore="true" aria-label="Mulai Ulang Video" title="Mulai Ulang Video" class="<?= $restartBtnCls ?>"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">replay</span></button>
         </div>
         <?php
         return (string) ob_get_clean();
@@ -134,14 +134,14 @@ function dlsRenderLearningLockedVideoPlayer(string $url, string $title, bool $is
     <div class="dls-locked-video-wrap relative w-full aspect-video bg-slate-950 overflow-hidden select-none group" data-dls-locked-video="1">
         <div class="dls-video-stage relative w-full h-full overflow-hidden">
             <video class="w-full h-full object-contain cursor-pointer" playsinline preload="metadata" controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture oncontextmenu="return false;"><source src="<?= e($url) ?>"<?= $mimeSuffix ?>>Browser Anda tidak mendukung pemutar video.</video>
-            <button type="button" data-dls-video-center-play aria-label="Putar Video" class="absolute inset-0 z-10 flex items-center justify-center bg-black/35 transition cursor-pointer border-0"><span class="inline-flex size-14 sm:size-16 items-center justify-center rounded-full bg-white text-slate-900 shadow-lg transition-transform hover:scale-105"><span class="material-symbols-outlined text-[32px] sm:text-[36px]">play_arrow</span></span></button>
+            <button type="button" data-dls-video-center-play data-dls-action-ignore="true" aria-label="Putar Video" class="absolute inset-0 z-10 flex items-center justify-center bg-black/35 transition cursor-pointer border-0"><span class="inline-flex size-14 sm:size-16 items-center justify-center rounded-full bg-white text-slate-900 shadow-lg transition-transform hover:scale-105"><span class="material-symbols-outlined text-[32px] sm:text-[36px]">play_arrow</span></span></button>
         </div>
-        <button type="button" data-dls-video-toggle aria-label="Putar / Jeda" class="absolute bottom-2.5 left-2.5 sm:bottom-3.5 sm:left-3.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-white/95 hover:bg-white text-slate-900 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11.5px] sm:text-xs font-bold shadow-lg border border-slate-200/90 transition cursor-pointer">
+        <button type="button" data-dls-video-toggle data-dls-action-ignore="true" aria-label="Putar / Jeda" class="absolute bottom-2.5 left-2.5 sm:bottom-3.5 sm:left-3.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-white/95 hover:bg-white text-slate-900 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11.5px] sm:text-xs font-bold shadow-lg border border-slate-200/90 transition cursor-pointer">
             <span class="material-symbols-outlined text-[18px] sm:text-[20px]" data-dls-video-toggle-icon>play_arrow</span>
             <span data-dls-video-toggle-label>Putar</span>
         </button>
-        <button type="button" data-dls-video-fs aria-label="Perbesar Layar" title="Perbesar Layar" class="<?= $fsBtnCls ?>"><span class="material-symbols-outlined text-[18px] sm:text-[20px]" data-dls-video-fs-icon>fullscreen</span><span data-dls-video-fs-label>Perbesar</span></button>
-        <button type="button" data-dls-video-restart aria-label="Mulai Ulang Video" title="Mulai Ulang Video" class="<?= $restartBtnCls ?>"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">replay</span></button>
+        <button type="button" data-dls-video-fs data-dls-action-ignore="true" aria-label="Perbesar Layar" title="Perbesar Layar" class="<?= $fsBtnCls ?>"><span class="material-symbols-outlined text-[18px] sm:text-[20px]" data-dls-video-fs-icon>fullscreen</span><span data-dls-video-fs-label>Perbesar</span></button>
+        <button type="button" data-dls-video-restart data-dls-action-ignore="true" aria-label="Mulai Ulang Video" title="Mulai Ulang Video" class="<?= $restartBtnCls ?>"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">replay</span></button>
     </div>
     <?php
     return (string) ob_get_clean();

@@ -5,14 +5,26 @@
  * locked notice, and active multi-question exam form + sidebar navigator).
  */
 
+// Resolves badge color, icon, and status styling for a released quiz attempt card.
+function dlsResolveQuizAttemptVisuals(bool $isPostTest, bool $passed): array
+{
+    if (!$isPostTest) {
+        return ['#2563eb', 'eb-result-badge-fail', 'task_alt'];
+    }
+    if ($passed) {
+        return ['#16a34a', 'eb-result-badge-pass', 'task_alt'];
+    }
+    return ['#d71920', 'eb-result-badge-fail', 'fact_check'];
+}
+
 // Renders the completed evaluation attempt card (pending or released score).
 function dlsRenderRealQuizAttemptCard(array $realQuiz, string $evalLabel, string $backUrl): void
 {
     $attempt = $realQuiz['attempt'];
     $isScoreReleased = !empty($attempt['score_released']);
-    $passed = $isScoreReleased && (float) ($attempt['score'] ?? 0) >= (float) ($realQuiz['passing_score'] ?? 75);
-    $statusColor = $passed ? '#16a34a' : '#d71920';
-    $statusBadgeCls = $passed ? 'eb-result-badge-pass' : 'eb-result-badge-fail';
+    $isPostTest = ($realQuiz['quiz_type'] ?? '') !== 'module_quiz';
+    $passed = $isPostTest && $isScoreReleased && (float) ($attempt['score'] ?? 0) >= (float) ($realQuiz['passing_score'] ?? 75);
+    [$statusColor, $statusBadgeCls, $resultIcon] = dlsResolveQuizAttemptVisuals($isPostTest, $passed);
     ?>
 <section class="eb-center-card">
     <?php if (!$isScoreReleased) : ?>
@@ -41,20 +53,30 @@ function dlsRenderRealQuizAttemptCard(array $realQuiz, string $evalLabel, string
         <span>Jawaban Anda sudah diterima sistem. Nilai akan muncul dan diumumkan secara real-time melalui notifikasi setelah dikoreksi dan dipublikasikan oleh Teacher / Admin.</span>
     </div>
     <?php else : ?>
-    <span class="material-symbols-outlined" style="font-size:54px;color:<?= $statusColor ?>;" aria-hidden="true"><?= $passed ? 'task_alt' : 'fact_check' ?></span>
+    <span class="material-symbols-outlined" style="font-size:54px;color:<?= $statusColor ?>;" aria-hidden="true"><?= $resultIcon ?></span>
     <p style="margin:8px 0 0;font-size:13px;font-weight:600;color:#666d75;">Nilai <?= e($evalLabel) ?> Telah Dipublikasikan</p>
     <p style="margin:6px 0 0;font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;color:<?= $statusColor ?>;"><?= e(number_format((float) $attempt['score'], 2, ',', '.')) ?></p>
+        <?php if ($isPostTest) : ?>
     <p style="margin:10px 0 0;">
         <span class="eb-result-badge <?= $statusBadgeCls ?>">
             <?= $passed ? 'Memenuhi Nilai Kelulusan (KKM)' : 'Belum Mencapai KKM' ?>
         </span>
     </p>
+        <?php endif; ?>
     <div class="eb-result-stats">
+        <?php if ($isPostTest) : ?>
         <div class="eb-result-stat-box">
             <span class="eb-result-stat-label">Batas Kelulusan</span>
             <strong class="eb-result-stat-value"><?= e((string) ($realQuiz['passing_score'] ?? 75)) ?></strong>
             <span class="eb-result-stat-sub">Nilai Kelulusan (KKM)</span>
         </div>
+        <?php else : ?>
+        <div class="eb-result-stat-box">
+            <span class="eb-result-stat-label">Jumlah Soal</span>
+            <strong class="eb-result-stat-value"><?= (int) $attempt['total_questions'] ?> Soal</strong>
+            <span class="eb-result-stat-sub">Selesai dikerjakan</span>
+        </div>
+        <?php endif; ?>
         <div class="eb-result-stat-box">
             <span class="eb-result-stat-label">Waktu Publikasi</span>
             <strong class="eb-result-stat-value"><?= e(date('d M Y, H:i', strtotime((string) ($attempt['released_at'] ?? $attempt['submitted_at'])))) ?></strong>

@@ -4,6 +4,7 @@ import { api, API_BASE } from '../../api/client';
 import { compressForumImage } from '../../utils/compress-forum-image';
 import { hasPermission } from '../../utils/access-control';
 import PageHeader from '../../components/PageHeader';
+import useAutoClear from '../../hooks/useAutoClear';
 import showAlert from '../../utils/alert';
 import ForumCourseHub from './ForumCourseHub';
 import ForumCourseDetail from './ForumCourseDetail';
@@ -29,6 +30,7 @@ export default function ForumPage() {
   const [newThreadOpen, setNewThreadOpen] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoClear(notice, setNotice);
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [loadingThreads, setLoadingThreads] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -256,7 +258,6 @@ export default function ForumPage() {
         : 'Forum sesi ditutup. Student tetap dapat membaca diskusi yang sudah ada.';
       setNotice(msg);
       void showAlert.success(next ? 'Forum Sesi Dibuka' : 'Forum Sesi Ditutup', msg);
-      window.setTimeout(() => setNotice(''), 3500);
     } catch (e) {
       setError(e.message);
       void showAlert.error('Gagal Mengubah Status Forum', e.message);
@@ -293,7 +294,6 @@ export default function ForumPage() {
       form.reset();
       setNotice('Diskusi baru berhasil dipublikasikan.');
       void showAlert.success('Diskusi Terkirim', 'Topik diskusi baru berhasil dipublikasikan.');
-      window.setTimeout(() => setNotice(''), 3500);
       await Promise.all([loadThreads(), loadSessions()]);
       return true;
     } catch (e) {

@@ -108,22 +108,26 @@ function dlsRenderRiwayatEvaluatedAttemptRow(array $ev, string $coursePublicId, 
 {
     $evReleased = !empty($ev['score_released']);
     $evVal = (float) ($ev['score'] ?? 0);
-    $evPassed = $evReleased && $evVal >= (float) ($ev['passing_score'] ?? 75);
+    $isPostTest = !in_array($ev['eval_type'] ?? '', ['Pretest', 'Quiz Modul'], true);
+    $evPassed = $isPostTest && $evReleased && $evVal >= (float) ($ev['passing_score'] ?? 75);
     $evSubLabel = $formatLocalDateTime($ev['submitted_at'] ?? null) ?? '-';
     $passBadgeCls = $evPassed
         ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
         : 'bg-[#fff1f2] text-[#d71920] dark:bg-red-950/40 dark:text-[#ff5f63]';
-    $passTextCls = $evPassed ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#d71920] dark:text-[#ff5f63]';
+    $postTestTextCls = $evPassed ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#d71920] dark:text-[#ff5f63]';
+    $passTextCls = $isPostTest ? $postTestTextCls : 'text-[#25292e] dark:text-[#ededed]';
     ?>
         <a href="?route=/student/quiz&amp;id=<?= urlencode($coursePublicId) ?>&amp;type=quiz&amp;quiz_id=<?= (int) $ev['quiz_id'] ?>"
            class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3.5 sm:px-5 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424]">
             <div class="min-w-0">
                 <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed] truncate"><?= e($ev['quiz_title']) ?></p>
-                <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums mt-0.5"><?= e($ev['eval_type']) ?> &middot; Dikirim <?= e($evSubLabel) ?> &middot; KKM <?= e((string) $ev['passing_score']) ?></p>
+                <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums mt-0.5"><?= e($ev['eval_type']) ?> &middot; Dikirim <?= e($evSubLabel) ?><?= $isPostTest ? ' &middot; KKM ' . e((string) $ev['passing_score']) : '' ?></p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <?php if ($evReleased) : ?>
+                    <?php if ($isPostTest) : ?>
                 <span class="rounded px-2 py-0.5 text-[10.5px] font-semibold <?= $passBadgeCls ?>"><?= $evPassed ? 'Lulus' : 'Belum KKM' ?></span>
+                    <?php endif; ?>
                 <span class="text-base font-bold tabular-nums <?= $passTextCls ?>"><?= e(number_format($evVal, 2, ',', '.')) ?></span>
                 <?php else : ?>
                 <span class="rounded bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">Menunggu Publikasi</span>

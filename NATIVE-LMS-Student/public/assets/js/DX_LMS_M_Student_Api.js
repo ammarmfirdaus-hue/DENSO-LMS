@@ -86,7 +86,7 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', async function () {
+  async function hydrateStudentOverview() {
     const dashboard = document.querySelector('[data-student-dashboard]');
     const coursePage = document.querySelector('[data-student-courses]');
     if (!dashboard && !coursePage) return;
@@ -110,5 +110,8 @@
         }, { once: true });
       }
     }
-  });
+  }
+
+  document.addEventListener('DOMContentLoaded', hydrateStudentOverview);
+  window.addEventListener('dls:page-changed', hydrateStudentOverview);
 })();

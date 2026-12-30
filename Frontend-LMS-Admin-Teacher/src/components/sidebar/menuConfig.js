@@ -29,7 +29,7 @@ export const MENU_GROUPS = [
         label: 'Manajemen Course',
         permission: 'courses.view',
         children: [
-          { to: '/courses#courses-list', label: 'Semua Course' },
+          { to: '/courses', label: 'Semua Course' },
           { to: '/courses?category=Wajib#courses-list', label: 'Mandatory (My Course)' },
           { to: '/courses?category=Opsional#courses-list', label: 'Opsional (Catalog)' },
         ],
@@ -41,7 +41,7 @@ export const MENU_GROUPS = [
         label: 'Penilaian & Evaluasi',
         permission: 'grades.view',
         children: [
-          { to: '/grades#grades-list', label: 'Rekap Semua Nilai' },
+          { to: '/grades', label: 'Rekap Semua Nilai' },
           { to: '/grades?status=completed#grades-list', label: 'Course Selesai' },
           { to: '/grades?status=active#grades-list', label: 'Sedang Berjalan' },
           { to: '/certificates', label: 'Sertifikat & Penghargaan', adminOrTeacherOnly: true },
@@ -59,7 +59,7 @@ export const MENU_GROUPS = [
         label: 'Manajemen Pengguna',
         permission: ['users.view', 'users.manage', 'reviewers.view', 'reviewers.manage'],
         children: [
-          { to: '/users#users-list', label: 'Semua Pengguna' },
+          { to: '/users', label: 'Semua Pengguna' },
           { to: '/users?role=reviewer#users-list', label: 'Reviewer (HRD)' },
           { to: '/users?role=student#users-list', label: 'Daftar Student' },
           { to: '/users?role=teacher#users-list', label: 'Daftar Teacher', permission: 'users.view' },
@@ -86,7 +86,7 @@ export const MENU_GROUPS = [
         label: 'Log Aktivitas',
         permission: 'activity.view',
         children: [
-          { to: '/activity#activity-list', label: 'Semua Log Aktivitas' },
+          { to: '/activity', label: 'Semua Log Aktivitas' },
           { to: '/activity?tab=jobs#activity-list', label: 'Log Antrean & Job' },
           { to: '/activity?tab=failed#activity-list', label: 'Kendala / Gagal' },
         ],

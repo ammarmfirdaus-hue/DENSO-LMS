@@ -51,10 +51,10 @@ export default function LoginPage({ onLogin, onMfaVerified }) {
     root.classList.add('light');
     root.dataset.theme = 'light';
     root.style.colorScheme = 'light';
-    root.setAttribute('data-no-i18n', 'true');
+    root.dataset.noI18n = 'true';
     root.setAttribute('lang', 'id');
     return () => {
-      root.removeAttribute('data-no-i18n');
+      delete root.dataset.noI18n;
       let savedLang = 'id';
       try {
         if (String(localStorage.getItem('dls_lang') || '').toLowerCase() === 'en') savedLang = 'en';

@@ -238,7 +238,7 @@ function dlsRenderComponentDxLmsMStudentFooter(array $dlsVars = []): void
         . "else{var b=document.getElementById('dlsSupportToggleBtn');if(b)b.click();}";
     ?>
 <footer id="dlsStudentFooter"
-        class="mt-24 sm:mt-32 lg:mt-40 w-full rounded-xl border border-[#24262D] bg-black text-white p-5 sm:p-6 transition-colors"
+        class="mt-24 sm:mt-32 lg:mt-40 w-full rounded-none border-x-0 border-b-0 border-t border-[#24262D] bg-black text-white px-4 py-6 sm:px-6 sm:py-8 lg:px-8 transition-colors"
         style="margin-top: clamp(5rem, 10vw, 9rem);"
         role="contentinfo">
     <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.85fr_0.95fr_1.45fr] items-start">

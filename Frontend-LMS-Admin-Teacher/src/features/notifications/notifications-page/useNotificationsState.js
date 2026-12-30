@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../../api/client';
 import { usePagination } from '../../../components/Pagination';
 import usePersistentDraft from '../../../hooks/usePersistentDraft';
+import useAutoClear from '../../../hooks/useAutoClear';
 import showAlert from '../../../utils/alert';
 import { compressImageToWebP } from '../../../utils/compress-forum-image';
 import { useQueryParamState } from '../../../utils/useQueryParamState';
@@ -43,6 +44,7 @@ export function useNotificationsState({ canSendNotifications }) {
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoClear(notice, setNotice);
 
   const targetMode = composeDraft.targetMode || 'role';
   const setTargetMode = (val) =>

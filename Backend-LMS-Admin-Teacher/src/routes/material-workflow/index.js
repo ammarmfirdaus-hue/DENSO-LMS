@@ -1,3 +1,4 @@
+// Mounts material submission, reviewer workflow, and published asset routes.
 const express = require('express');
 const { registerSubmissionRoutes } = require('./submissions');
 const { registerReviewRoutes } = require('./review');

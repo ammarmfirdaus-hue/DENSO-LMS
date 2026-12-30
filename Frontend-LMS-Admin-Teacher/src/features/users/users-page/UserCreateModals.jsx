@@ -96,7 +96,7 @@ export function UserCreateModals({
         <form onSubmit={onCreateUser} data-persist-form="true" className="space-y-4">
           <div>
             <span className="mb-2 block text-xs font-semibold text-secondary dark:text-[#b8b8b8]">Pilih Peran Pengguna <span className="text-red-600">*</span></span>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
               {[
                 { id: 'student', label: 'Student', desc: 'Peserta Belajar', Icon: GraduationCap },
                 { id: 'teacher', label: 'Teacher', desc: 'Instruktur / Guru', Icon: Presentation },

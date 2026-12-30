@@ -281,7 +281,8 @@ function publishedStudentCourses(int $studentId): array
         return [];
     }
     $pdo = db();
-    $query = $pdo->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,c.thumbnail_path,c.prerequisite_course_ids,c.created_at,c.updated_at,
+    $query = $pdo->prepare("SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.target_department_id,c.enrollment_scope,c.thumbnail_path,
+      (SELECT COUNT(*) FROM course_prerequisites cp WHERE cp.course_id=c.course_id) AS prereq_count,c.created_at,c.updated_at,
       account.department AS student_department,
       COALESCE(e.progress,0) AS progress,COALESCE(e.enrollment_status,'available') AS enrollment_status,e.quiz_score,e.created_at AS enrolled_at,
       e.opened_at,e.completed_at,e.graded_at,e.grade_feedback,

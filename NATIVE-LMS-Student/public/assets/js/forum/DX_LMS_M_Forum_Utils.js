@@ -190,8 +190,13 @@
         input.value = '';
         previewCard.classList.add('hidden');
         dropBar.classList.remove('hidden');
-        if (window.Swal?.fire) void window.Swal.fire({ icon: 'warning', title: 'Lampiran Tidak Valid', text: msg });
-        else if (window.alert) window.alert(msg);
+        if (window.Swal?.fire) {
+          void window.Swal.fire({ icon: 'warning', title: 'Lampiran Tidak Valid', text: msg });
+        } else if (window.alert) {
+          window.alert(msg);
+        } else {
+          // No dialog handler available.
+        }
         return;
       }
       if (!f) {

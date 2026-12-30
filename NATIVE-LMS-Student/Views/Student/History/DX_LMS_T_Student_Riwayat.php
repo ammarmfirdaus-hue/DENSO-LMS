@@ -54,7 +54,7 @@ function dlsRenderRiwayatTopSummary(array $stats, array $completedCourses, array
                 <div class="flex shrink-0 items-center justify-center text-[#d71920]"><span class="material-symbols-outlined text-[32px]" style="font-variation-settings:'FILL' 1;">play_circle</span></div>
                 <div class="min-w-0">
                     <p class="line-clamp-2 text-[14px] font-bold text-[#181824] dark:text-white leading-snug"><?= e((string) $quickResumeCourse['title']) ?></p>
-                    <p class="mt-0.5 text-[12px] text-[#64748B]">Progres saat ini <?= e((string) ($quickResumeCourse['progress'] ?? 0)) ?>% &middot; <?= e((string) ($quickResumeCourse['modules_count'] ?? 0)) ?> Modul</p>
+                    <p class="mt-0.5 text-[12px] text-[#64748B] dark:text-slate-400">Progres saat ini <?= e((string) ($quickResumeCourse['progress'] ?? 0)) ?>% &middot; <?= e((string) ($quickResumeCourse['modules_count'] ?? 0)) ?> Modul</p>
                 </div>
             </div>
             <div class="grid w-full grid-cols-2 items-center gap-2.5 shrink-0 sm:flex sm:w-auto">
@@ -75,7 +75,7 @@ function dlsRenderRiwayatCoursesAndCerts(array $completedCourses, array $certifi
         <?php for ($sk = 0; $sk < 3; $sk++) : ?>
         <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
             <div class="dls-skel-box h-36 w-full rounded-none"></div>
-            <div class="space-y-3 p-4"><div class="dls-skel-box size-4/5"></div><div class="dls-skel-box h-3 w-full"></div><div class="dls-skel-box h-9 w-full rounded-xl"></div></div>
+            <div class="space-y-3 p-4"><div class="dls-skel-box h-4 w-4/5 rounded-md"></div><div class="dls-skel-box h-3 w-full rounded-md"></div><div class="dls-skel-box h-9 w-full rounded-xl"></div></div>
         </div>
         <?php endfor; ?>
     </section>
@@ -130,18 +130,23 @@ function dlsRenderRiwayatFilterScript(): void
 {
     ?>
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            if (localStorage.getItem('hasUnreadNotifications') === 'false') {
-                document.querySelectorAll('.notification-dot').forEach(dot => dot.classList.add('hidden'));
+        (function() {
+            function syncDots() {
+                if (localStorage.getItem('hasUnreadNotifications') === 'false') {
+                    document.querySelectorAll('.notification-dot').forEach(dot => dot.classList.add('hidden'));
+                }
             }
-        });
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncDots);
+            else syncDots();
+        })();
         function markNotificationsRead() {
             localStorage.setItem('hasUnreadNotifications', 'false');
             document.querySelectorAll('.notification-dot').forEach(dot => dot.classList.add('hidden'));
         }
     </script>
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
+        (function() {
+            function initRiwayatFilter() {
             const searchInput = document.getElementById('searchInput');
             const courseCards = document.querySelectorAll('.course-card');
             const pageSizeSelect = document.getElementById('pageSizeSelect');
@@ -167,28 +172,40 @@ function dlsRenderRiwayatFilterScript(): void
                     riwEmpty.style.display = showEmpty ? 'flex' : 'none';
                 }
                 const pagContainer = document.getElementById('paginationContainer');
-                if (visibleCards.length > itemsPerPage) {
-                    pagContainer.classList.remove('hidden');
-                    document.getElementById('pageIndicator').textContent = 'Halaman ' + currentPage + ' dari ' + maxPage;
-                    document.getElementById('prevPageBtn').disabled = currentPage === 1;
-                    document.getElementById('nextPageBtn').disabled = currentPage === maxPage;
-                } else {
-                    pagContainer.classList.add('hidden');
-                    document.getElementById('prevPageBtn').disabled = true;
-                    document.getElementById('nextPageBtn').disabled = true;
+                const pageIndicator = document.getElementById('pageIndicator');
+                const prevBtn = document.getElementById('prevPageBtn');
+                const nextBtn = document.getElementById('nextPageBtn');
+                if (pagContainer) {
+                    if (visibleCards.length > itemsPerPage) {
+                        pagContainer.classList.remove('hidden');
+                        if (pageIndicator) pageIndicator.textContent = 'Halaman ' + currentPage + ' dari ' + maxPage;
+                        if (prevBtn) prevBtn.disabled = currentPage === 1;
+                        if (nextBtn) nextBtn.disabled = currentPage === maxPage;
+                    } else {
+                        pagContainer.classList.add('hidden');
+                        if (prevBtn) prevBtn.disabled = true;
+                        if (nextBtn) nextBtn.disabled = true;
+                    }
                 }
             }
+            if (window.__dlsRiwayatResizeHandler) {
+                window.removeEventListener('resize', window.__dlsRiwayatResizeHandler);
+            }
+            window.__dlsRiwayatResizeHandler = updateUI;
             window.addEventListener('resize', updateUI);
             pageSizeSelect?.addEventListener('change', () => { currentPage = 1; updateUI(); });
             searchInput?.addEventListener('input', () => { currentPage = 1; updateUI(); });
-            document.getElementById('prevPageBtn').addEventListener('click', () => {
-                if (currentPage > 1) { currentPage--; updateUI(); document.getElementById('course-results').scrollIntoView({ behavior: 'smooth' }); }
+            document.getElementById('prevPageBtn')?.addEventListener('click', () => {
+                if (currentPage > 1) { currentPage--; updateUI(); document.getElementById('course-results')?.scrollIntoView({ behavior: 'smooth' }); }
             });
-            document.getElementById('nextPageBtn').addEventListener('click', () => {
-                currentPage++; updateUI(); document.getElementById('course-results').scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('nextPageBtn')?.addEventListener('click', () => {
+                currentPage++; updateUI(); document.getElementById('course-results')?.scrollIntoView({ behavior: 'smooth' });
             });
             updateUI();
-        });
+            }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initRiwayatFilter);
+            else initRiwayatFilter();
+        })();
     </script>
     <?php
 }

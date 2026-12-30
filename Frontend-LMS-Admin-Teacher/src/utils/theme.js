@@ -3,7 +3,7 @@ const THEME_STORAGE_KEY = 'dls_theme';
 const THEME_EXPLICIT_KEY = 'dls_theme_explicit';
 
 function isLoginRoute() {
-  return typeof window !== 'undefined' && /^\/login(?:\/|$)/.test(window.location.pathname || '');
+  return typeof window !== 'undefined' && /^\/login(?:\/|$)/.test(window.location?.pathname || '');
 }
 
 // Defaults to light unless the user explicitly toggled and persisted a theme choice.
@@ -24,12 +24,12 @@ export function applyTheme(theme, persist = false) {
     root.classList.add('dark');
     root.classList.remove('light');
     root.dataset.theme = 'dark';
-    root.style.colorScheme = 'dark';
+    if (root.style) root.style.colorScheme = 'dark';
   } else {
     root.classList.remove('dark');
     root.classList.add('light');
     root.dataset.theme = 'light';
-    root.style.colorScheme = 'light';
+    if (root.style) root.style.colorScheme = 'light';
   }
   if (persist && !isLoginRoute()) {
     localStorage.setItem(THEME_STORAGE_KEY, theme);

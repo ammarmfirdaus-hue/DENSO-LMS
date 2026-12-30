@@ -180,7 +180,7 @@ function dlsRenderProfilDetailInfoSections(array $p, array $ls): void
             <a href="?route=/student/riwayat" class="font-label-sm text-primary font-semibold hover:underline flex items-center gap-1">Riwayat <span class="material-symbols-outlined text-[16px]">arrow_forward</span></a>
         </div>
         <div class="p-4">
-            <div class="grid grid-cols-3 gap-3 mb-4">
+            <div class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-3 sm:gap-3 mb-4">
                 <?php foreach ($learnItems as $li) : ?>
                 <div class="text-center p-3 bg-surface-container/40 rounded-xl"><span class="material-symbols-outlined text-[24px] <?= $li['color'] ?> mb-1" style="font-variation-settings:'FILL' 1;"><?= $li['icon'] ?></span><p class="font-bold text-[18px] text-on-surface"><?= $li['value'] ?></p><p class="text-[11px] text-on-surface-variant"><?= $li['label'] ?></p></div>
                 <?php endforeach; ?>

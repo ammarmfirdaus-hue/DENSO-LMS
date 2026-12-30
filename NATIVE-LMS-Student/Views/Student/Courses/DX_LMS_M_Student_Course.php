@@ -1,8 +1,8 @@
 <?php
 
 /**
- * Tampilan Daftar Pelatihan Siswa (DLS Student Courses View).
- * Menampilkan antarmuka katalog pelatihan atau course yang sedang diikuti siswa.
+ * Student courses list and catalog view.
+ * Displays enrolled courses or elective catalog cards.
  */
 
 // Converts a single active course record into a schedule timeline item.
@@ -54,10 +54,10 @@ function dlsRenderStudentCourseToolbar(bool $isCatalogPage, array $courses, arra
     ?>
         <section data-dls-no-skeleton class="dls-course-list-heading flex flex-col gap-3 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-3.5 sm:flex-row sm:items-center sm:justify-between">
             <?php if (!$isCatalogPage) : ?>
-            <div id="chip-container" class="flex flex-wrap items-center gap-1.5">
-                <button type="button" class="filter-chip is-active" data-filter="Semua" aria-pressed="true">Semua</button>
+            <div id="chip-container" data-dls-action-ignore="true" class="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <button type="button" class="filter-chip is-active shrink-0 whitespace-nowrap" data-filter="Semua" aria-pressed="true">Semua</button>
                 <?php foreach ($filters as $f) : ?>
-                <button type="button" class="filter-chip" data-filter="<?= e($f) ?>" aria-pressed="false"><?= e($f) ?></button>
+                <button type="button" class="filter-chip shrink-0 whitespace-nowrap" data-filter="<?= e($f) ?>" aria-pressed="false"><?= e($f) ?></button>
                 <?php endforeach; ?>
             </div>
             <?php else : ?>
@@ -76,7 +76,7 @@ function dlsRenderStudentCourseToolbar(bool $isCatalogPage, array $courses, arra
                     <?php endif; ?>
                     <option value="alpha">Nama A–Z</option>
                 </select>
-                <fieldset class="hidden sm:inline-flex border-0 m-0 min-w-0 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] p-0.5" aria-label="Mode tampilan daftar">
+                <fieldset data-dls-action-ignore="true" class="hidden sm:inline-flex border-0 m-0 min-w-0 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] p-0.5" aria-label="Mode tampilan daftar">
                     <button type="button" id="viewGridBtn" title="Tampilan Grid" aria-label="Tampilan Grid" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md bg-white dark:bg-[#1a1a1a] text-[#25292e] dark:text-[#ededed] transition">
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">grid_view</span>
                     </button>

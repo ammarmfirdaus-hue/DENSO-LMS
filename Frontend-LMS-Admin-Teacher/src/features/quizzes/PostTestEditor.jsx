@@ -207,9 +207,11 @@ export default function PostTestEditor({
     }
   }
 
+  const isPostTest = /post[- ]?test/i.test(String(modeLabel || ''));
+
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div className={`grid gap-3 ${isPostTest ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3'}`}>
         <div className="xl:col-span-1">
           <label className="mb-1 block text-xs font-semibold text-on-surface-variant">
             Judul {modeLabel} <span className="text-red-600">*</span>
@@ -223,20 +225,22 @@ export default function PostTestEditor({
             className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
           />
         </div>
-        <div>
-          <label htmlFor="posttesteditor-f214" className="mb-1 block text-xs font-semibold text-on-surface-variant">
-            KKM / Passing Score (0–100)
-          </label>
-          <input id="posttesteditor-f214"
-            type="number"
-            min="0"
-            max="100"
-            disabled={disabled}
-            value={quiz.passingScore ?? 75}
-            onChange={(e) => updateField({ passingScore: Number(e.target.value) })}
-            className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
-          />
-        </div>
+        {isPostTest && (
+          <div>
+            <label htmlFor="posttesteditor-f214" className="mb-1 block text-xs font-semibold text-on-surface-variant">
+              KKM / Passing Score (0–100)
+            </label>
+            <input id="posttesteditor-f214"
+              type="number"
+              min="0"
+              max="100"
+              disabled={disabled}
+              value={quiz.passingScore ?? 75}
+              onChange={(e) => updateField({ passingScore: Number(e.target.value) })}
+              className="h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 text-sm text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
+            />
+          </div>
+        )}
         <div>
           <label htmlFor="posttesteditor-f228" className="mb-1 block text-xs font-semibold text-on-surface-variant">
             Maks. Peringatan Pelanggaran (0–20)
@@ -287,6 +291,12 @@ export default function PostTestEditor({
         </div>
       </div>
 
+      {!isPostTest && (
+        <p className="rounded-lg border border-blue-200/70 bg-blue-50/60 px-3 py-2 text-[11.5px] text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300">
+          Tanpa KKM — <strong>{modeLabel}</strong> bersifat latihan/evaluasi awal; syarat kelulusan hanya dinilai dari <strong>Post Test</strong>.
+        </p>
+      )}
+
       <div>
         <label className="mb-1 block text-xs font-semibold text-on-surface-variant">
           Instruksi / Deskripsi {modeLabel}
@@ -301,7 +311,7 @@ export default function PostTestEditor({
         />
       </div>
 
-      {/* Daftar Soal + Tombol Tambah Soal */}
+      {/* Question list and add-question action */}
       <div className="space-y-3 pt-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>

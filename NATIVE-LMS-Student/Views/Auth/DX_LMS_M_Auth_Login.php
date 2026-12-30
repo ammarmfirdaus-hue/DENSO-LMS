@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Halaman Masuk LMS (LMS Login Page).
+ * Student LMS login page.
  * Ref: login_screen_clean_header
  */
 

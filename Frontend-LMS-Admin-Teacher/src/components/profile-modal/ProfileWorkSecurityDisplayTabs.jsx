@@ -1,3 +1,4 @@
+// Work info, security controls, and display theme tabs inside the profile modal.
 import PropTypes from 'prop-types';
 import { ChevronDown, Eye, EyeOff, Moon, Sun } from 'lucide-react';
 import ToggleSwitch from '../ToggleSwitch';

@@ -135,7 +135,7 @@ function dlsRenderDashboardHeroAndCharts(array $state, string $surfaceCls): void
     $avgScore = $state['avgScore'];
     $certCount = $state['certCount'];
     $avgScoreText = ($completedCount > 0 || $avgScore > 0) ? ($avgScore . '%') : '—';
-    $statBtnCls = 'flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424] cursor-pointer';
+    $statBtnCls = 'flex flex-col items-start gap-1 rounded-xl border border-[#f0ede8] dark:border-[#2a2a2a] bg-[#f8f7f5] dark:bg-[#222222] px-3 py-2.5 text-left transition hover:border-[#d71920]/40 hover:bg-[#f3f1ee] dark:hover:bg-[#282828] sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-2 cursor-pointer min-w-0';
     ?>
     <?php if ($nextCourse) :
         $ncId = (string) ($nextCourse['public_id'] ?? publicCourseId((string) ($nextCourse['id'] ?? '')));
@@ -182,7 +182,7 @@ function dlsRenderDashboardHeroAndCharts(array $state, string $surfaceCls): void
                 <div class="flex items-center gap-2">
                     <span class="hidden sm:inline text-xs font-medium tabular-nums text-[#666d75] dark:text-[#8f8f8f]"><?= $doneModules ?>/<?= $totalModules ?> modul</span>
                     <?php if (!empty($chartCourses)) : ?>
-                    <div class="inline-flex rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] p-0.5 text-[11px] font-semibold">
+                    <div data-dls-action-ignore="true" class="inline-flex rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] p-0.5 text-[11px] font-semibold">
                         <button type="button" data-chart-sort="progress" class="rounded-md bg-white dark:bg-[#1a1a1a] px-2 py-1 text-[#25292e] dark:text-[#ededed] cursor-pointer transition">Progres</button>
                         <button type="button" data-chart-sort="alpha" class="rounded-md px-2 py-1 text-[#666d75] dark:text-[#8f8f8f] cursor-pointer transition">A–Z</button>
                     </div>
@@ -208,11 +208,11 @@ function dlsRenderDashboardHeroAndCharts(array $state, string $surfaceCls): void
                     <span class="text-[11px] font-medium text-[#666d75] dark:text-[#8f8f8f]">Progres Modul</span>
                 </div>
             </div>
-            <div class="grid grid-cols-2 gap-2 border-t border-[#f3f1ee] dark:border-[#2e2e2e] pt-3.5 text-xs">
-                <button type="button" data-stat-detail="active" class="<?= $statBtnCls ?>"><span class="flex items-center gap-1.5 text-[#666d75] dark:text-[#8f8f8f]"><span class="size-2 rounded-full bg-[#2c5282] dark:bg-[#5b8fd9]"></span>Course Aktif</span><strong class="font-bold tabular-nums text-[#25292e] dark:text-[#ededed]" data-api-active-courses><?= $activeCount ?></strong></button>
-                <button type="button" data-stat-detail="completed" class="<?= $statBtnCls ?>"><span class="flex items-center gap-1.5 text-[#666d75] dark:text-[#8f8f8f]"><span class="size-2 rounded-full bg-[#15803d] dark:bg-[#22c55e]"></span>Selesai</span><strong class="font-bold tabular-nums text-[#25292e] dark:text-[#ededed]" data-api-completed-courses><?= $completedCount ?></strong></button>
-                <button type="button" data-stat-detail="avg_score" class="<?= $statBtnCls ?>"><span class="flex items-center gap-1.5 text-[#666d75] dark:text-[#8f8f8f]"><span class="size-2 rounded-full bg-[#94a3b8]"></span>Rata-Rata Nilai</span><strong class="font-bold tabular-nums text-[#25292e] dark:text-[#ededed]"><?= $avgScoreText ?></strong></button>
-                <button type="button" data-stat-detail="certificates" class="<?= $statBtnCls ?>"><span class="flex items-center gap-1.5 text-[#666d75] dark:text-[#8f8f8f]"><span class="size-2 rounded-full bg-[#d97706]"></span>Sertifikat</span><strong class="font-bold tabular-nums text-[#25292e] dark:text-[#ededed]"><?= $certCount ?></strong></button>
+            <div data-dls-action-ignore="true" class="grid grid-cols-2 gap-2.5 border-t border-[#f3f1ee] dark:border-[#2e2e2e] pt-3.5 text-xs">
+                <button type="button" data-stat-detail="active" class="<?= $statBtnCls ?>"><span class="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-[#666d75] dark:text-[#9ca3af] whitespace-nowrap"><span class="size-2 shrink-0 rounded-full bg-[#2c5282] dark:bg-[#5b8fd9]"></span>Course Aktif</span><strong class="text-[15px] sm:text-xs font-bold tabular-nums text-[#25292e] dark:text-[#ededed]" data-api-active-courses><?= $activeCount ?></strong></button>
+                <button type="button" data-stat-detail="completed" class="<?= $statBtnCls ?>"><span class="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-[#666d75] dark:text-[#9ca3af] whitespace-nowrap"><span class="size-2 shrink-0 rounded-full bg-[#15803d] dark:bg-[#22c55e]"></span>Selesai</span><strong class="text-[15px] sm:text-xs font-bold tabular-nums text-[#25292e] dark:text-[#ededed]" data-api-completed-courses><?= $completedCount ?></strong></button>
+                <button type="button" data-stat-detail="avg_score" class="<?= $statBtnCls ?>"><span class="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-[#666d75] dark:text-[#9ca3af] whitespace-nowrap"><span class="size-2 shrink-0 rounded-full bg-[#94a3b8]"></span>Rata-Rata Nilai</span><strong class="text-[15px] sm:text-xs font-bold tabular-nums text-[#25292e] dark:text-[#ededed]"><?= $avgScoreText ?></strong></button>
+                <button type="button" data-stat-detail="certificates" class="<?= $statBtnCls ?>"><span class="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-[#666d75] dark:text-[#9ca3af] whitespace-nowrap"><span class="size-2 shrink-0 rounded-full bg-[#d97706]"></span>Sertifikat</span><strong class="text-[15px] sm:text-xs font-bold tabular-nums text-[#25292e] dark:text-[#ededed]"><?= $certCount ?></strong></button>
             </div>
         </div>
     </section>
@@ -239,7 +239,7 @@ function dlsRenderDashboardCourseRow(array $c, int $idx): void
         $cAction = $cProg > 0 ? 'Lanjut' : 'Mulai';
     }
     ?>
-                    <a href="?route=/student/course/detail&amp;id=<?= urlencode($cid) ?>" data-dash-row data-status="<?= $cKey ?>" data-title="<?= e(strtolower((string) $c['title'])) ?>" class="flex items-center gap-3 py-3 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424] -mx-2 px-2 rounded-lg">
+                    <a href="?route=/student/course/detail&amp;id=<?= urlencode($cid) ?>" data-dash-row data-status="<?= $cKey ?>" data-title="<?= e(strtolower((string) $c['title'])) ?>" class="flex items-center gap-3 py-3.5 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424] -mx-2 px-2 rounded-lg">
                         <span class="w-6 shrink-0 text-center text-xs font-semibold tabular-nums <?= $cDone ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#475569] dark:text-slate-400' ?>">
                             <?php if ($cDone) : ?>
                                 <span class="material-symbols-outlined text-[18px]">check_circle</span>
@@ -249,9 +249,9 @@ function dlsRenderDashboardCourseRow(array $c, int $idx): void
                         </span>
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-semibold text-[#25292e] dark:text-slate-100"><?= e((string) $c['title']) ?></p>
-                            <div class="mt-1 flex items-center gap-2">
-                                <div class="h-1.5 w-28 sm:w-40 rounded-full bg-[#f3f1ee] dark:bg-[#2e2e2e] overflow-hidden shrink-0"><div class="h-full rounded-full <?= $cDone ? 'bg-emerald-600' : 'bg-[#d71920]' ?>" style="width:<?= $cProg ?>%"></div></div>
-                                <span class="text-xs text-[#666d75] dark:text-slate-400 tabular-nums"><?= $cDoneMod ?>/<?= $cMod ?> modul &middot; <?= $cProg ?>%</span>
+                            <div class="mt-1.5 flex items-center gap-2.5 min-w-0">
+                                <div class="h-1.5 w-24 sm:w-40 rounded-full bg-[#e8e5e0] dark:bg-[#333333] overflow-hidden shrink-0"><div class="h-full rounded-full <?= $cDone ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-[#d71920]' ?>" style="width:<?= $cProg ?>%"></div></div>
+                                <span class="truncate text-xs text-[#666d75] dark:text-[#9ca3af] tabular-nums"><?= $cDoneMod ?>/<?= $cMod ?> modul &middot; <?= $cProg ?>%</span>
                             </div>
                         </div>
                         <span class="hidden sm:inline-flex shrink-0 items-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] px-3 py-1.5 text-xs font-semibold text-[#25292e] dark:text-slate-200 transition hover:border-[#d71920] hover:text-[#d71920]"><?= $cAction ?></span>
@@ -262,7 +262,7 @@ function dlsRenderDashboardCourseRow(array $c, int $idx): void
 // Renders the filterable course list block inside the dashboard workspace grid.
 function dlsRenderDashboardCourseListSection(array $courses, array $state, string $surfaceCls): void
 {
-    $tabBtnCls = 'rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] px-2.5 py-1 text-xs font-semibold text-[#666d75] dark:text-[#8f8f8f] hover:text-[#25292e] dark:hover:text-[#ededed] cursor-pointer transition';
+    $tabBtnCls = 'shrink-0 whitespace-nowrap rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#222222] px-2.5 py-1.5 text-[11.5px] sm:text-xs font-semibold text-[#666d75] dark:text-[#b8b8b8] hover:text-[#25292e] dark:hover:text-[#ededed] cursor-pointer transition';
     ?>
             <section id="dashCourseListSection" class="<?= $surfaceCls ?> p-4 sm:p-5 scroll-mt-20">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -271,15 +271,15 @@ function dlsRenderDashboardCourseListSection(array $courses, array $state, strin
                 </div>
                 <?php if (!empty($courses)) : ?>
                 <div class="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex flex-wrap items-center gap-1" id="dashCourseFilterTabs" role="tablist" aria-label="Filter status course">
-                        <button type="button" data-dash-filter="all" role="tab" aria-selected="true" class="rounded-lg bg-[#d71920] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer transition">Semua <span class="opacity-80 tabular-nums"><?= count($courses) ?></span></button>
+                    <div data-dls-action-ignore="true" class="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" id="dashCourseFilterTabs" role="tablist" aria-label="Filter status course">
+                        <button type="button" data-dash-filter="all" role="tab" aria-selected="true" class="shrink-0 whitespace-nowrap rounded-lg bg-[#d71920] px-2.5 py-1.5 text-[11.5px] sm:text-xs font-semibold text-white cursor-pointer transition">Semua <span class="opacity-85 tabular-nums"><?= count($courses) ?></span></button>
                         <button type="button" data-dash-filter="berjalan" role="tab" aria-selected="false" class="<?= $tabBtnCls ?>">Berjalan <span class="tabular-nums"><?= $state['inProgressCount'] ?></span></button>
                         <button type="button" data-dash-filter="belum" role="tab" aria-selected="false" class="<?= $tabBtnCls ?>">Belum Mulai <span class="tabular-nums"><?= $state['notStartedCount'] ?></span></button>
                         <button type="button" data-dash-filter="selesai" role="tab" aria-selected="false" class="<?= $tabBtnCls ?>">Selesai <span class="tabular-nums"><?= $state['completedCourseCount'] ?></span></button>
                     </div>
-                    <label class="relative w-full sm:w-52">
+                    <label class="relative w-full sm:w-52 shrink-0">
                         <span class="material-symbols-outlined pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-[#8f8f8f]" aria-hidden="true">search</span>
-                        <input id="dashCourseSearch" type="search" aria-label="Cari course saya" placeholder="Cari course..." class="h-8 w-full rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] pl-8 pr-3 text-xs text-[#25292e] dark:text-[#ededed]">
+                        <input id="dashCourseSearch" type="search" aria-label="Cari course saya" placeholder="Cari course..." class="h-9 w-full rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#222222] pl-8 pr-9 text-xs text-[#25292e] dark:text-[#ededed] focus:border-[#d71920] focus:outline-none">
                     </label>
                 </div>
                 <div class="divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]" data-api-course-list id="dashCourseRows">
@@ -289,7 +289,7 @@ function dlsRenderDashboardCourseListSection(array $courses, array $state, strin
                 </div>
                 <div id="dashCourseEmpty" class="hidden py-8 text-center">
                     <p class="text-xs font-medium text-[#666d75] dark:text-[#8f8f8f]">Tidak ada course yang cocok dengan filter ini.</p>
-                    <button type="button" id="dashCourseResetBtn" class="mt-2 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] px-3 py-1.5 text-xs font-semibold text-[#25292e] dark:text-[#ededed] cursor-pointer hover:border-[#d71920]">Reset Filter</button>
+                    <button type="button" id="dashCourseResetBtn" data-dls-action-ignore="true" class="mt-2 rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] px-3 py-1.5 text-xs font-semibold text-[#25292e] dark:text-[#ededed] cursor-pointer hover:border-[#d71920]">Reset Filter</button>
                 </div>
                 <?php else : ?>
                 <div class="py-10 text-center">
@@ -319,7 +319,7 @@ function dlsRenderDashboardWorkspaceGrid(array $courses, array $state, string $s
                     <h3 class="text-sm font-bold text-[#25292e] dark:text-white">Hari Ini</h3>
                     <span class="text-xs font-medium text-[#666d75] dark:text-slate-400"><?= e($currentMonth) ?></span>
                 </div>
-                <div class="grid grid-cols-5 gap-1.5" id="dashWeekPicker">
+                <div data-dls-action-ignore="true" class="grid grid-cols-5 gap-1.5" id="dashWeekPicker">
                     <?php foreach ($weekDays as $wd) : ?>
                     <button type="button" data-day-today="<?= $wd['today'] ? '1' : '0' ?>" data-day-label="<?= e($wd['name'] . ' ' . $wd['num'] . ' ' . $currentMonth) ?>" class="flex flex-col items-center rounded-lg py-2 cursor-pointer transition <?= $wd['today'] ? 'bg-[#d71920] text-white' : 'bg-[#f8f7f5] dark:bg-[#242424] text-[#666d75] dark:text-slate-400 hover:border-[#d71920]' ?>">
                         <span class="text-[10px] font-medium"><?= e($wd['name']) ?></span>
@@ -416,11 +416,11 @@ function dlsRenderViewDxLmsTStudentDashboard(array $dlsVars = []): void
                     <h3 id="dlsStatModalTitle" class="text-base font-bold text-[#25292e] dark:text-[#ededed] truncate">Detail Statistik</h3>
                     <p id="dlsStatModalSub" class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]"></p>
                 </div>
-                <button type="button" id="dlsStatModalClose" aria-label="Tutup detail statistik" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] text-[#666d75] dark:text-[#b8b8b8] hover:text-[#25292e] dark:hover:text-white transition cursor-pointer"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span></button>
+                <button type="button" id="dlsStatModalClose" data-dls-action-ignore="true" aria-label="Tutup detail statistik" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] text-[#666d75] dark:text-[#b8b8b8] hover:text-[#25292e] dark:hover:text-white transition cursor-pointer"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span></button>
             </div>
             <div id="dlsStatModalBody" class="max-h-[55vh] overflow-y-auto p-5"></div>
             <div class="flex flex-wrap items-center justify-end gap-2 border-t border-[#f3f1ee] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#202020] px-5 py-3.5">
-                <button type="button" id="dlsStatModalFilterBtn" class="hidden [&:not(.hidden)]:inline-flex h-9 items-center justify-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-3.5 text-xs font-semibold text-[#25292e] dark:text-[#ededed] hover:bg-[#f3f1ee] dark:hover:bg-[#2e2e2e] transition cursor-pointer">Filter di Daftar</button>
+                <button type="button" id="dlsStatModalFilterBtn" data-dls-action-ignore="true" class="hidden [&:not(.hidden)]:inline-flex h-9 items-center justify-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-3.5 text-xs font-semibold text-[#25292e] dark:text-[#ededed] hover:bg-[#f3f1ee] dark:hover:bg-[#2e2e2e] transition cursor-pointer">Filter di Daftar</button>
                 <a id="dlsStatModalCta" href="?route=/student/courses" class="inline-flex h-9 items-center justify-center rounded-lg bg-[#d71920] px-4 text-xs font-semibold text-white transition hover:bg-[#b9141b]">Lihat Detail</a>
             </div>
         </div>

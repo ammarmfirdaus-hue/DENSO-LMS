@@ -1,3 +1,4 @@
+// Zod schemas validating reviewer creation and update payloads.
 const { z } = require('zod');
 
 const reviewerSchema = z.object({

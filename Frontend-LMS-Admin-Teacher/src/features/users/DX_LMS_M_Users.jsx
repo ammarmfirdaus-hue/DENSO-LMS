@@ -4,6 +4,7 @@ import { Building2, Download, GraduationCap, ShieldCheck, Trash2, UserPlus, User
 import { api } from '../../api/client';
 import { hasPermission } from '../../utils/access-control';
 import Button from '../../components/Button';
+import useAutoClear from '../../hooks/useAutoClear';
 import Card from '../../components/Card';
 import DataTable from '../../components/DataTable';
 import ListFilterBar from '../../components/ListFilterBar';
@@ -44,6 +45,7 @@ export default function UsersPage() {
   const [statusFilter, setStatusFilter] = useQueryParamState('status', 'all');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoClear(notice, setNotice);
   const [selectedUsers, setSelectedUsers] = useState(() => new Set());
 
   const [showCreateUserModal, setShowCreateUserModal] = useState(false);

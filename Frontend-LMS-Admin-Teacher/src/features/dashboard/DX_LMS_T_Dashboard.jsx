@@ -480,7 +480,7 @@ export default function DashboardPage() {
             </div>
           }
           footer={
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-3 gap-1.5 text-center sm:gap-2">
               <div>
                 <span className="block text-[11px] uppercase tracking-[0.04em] text-muted">Aktif</span>
                 <strong className="font-mono text-sm font-bold text-on-surface">

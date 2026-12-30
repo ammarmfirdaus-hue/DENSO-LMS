@@ -166,7 +166,7 @@ export default function ReviewerCourseDetail({
                       <div className="rounded-lg border border-amber-200/80 bg-white p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                            {isPretest ? 'Soal Pretest' : 'Quiz Modul'} ({sessQuizQuestions.length} Soal · KKM {sessQuiz.passing_score ?? 75} · Maks. Pelanggaran Fokus: {sessQuiz.max_tab_violations ?? 3}×)
+                            {isPretest ? 'Soal Pretest' : 'Quiz Modul'} ({sessQuizQuestions.length} Soal · Maks. Pelanggaran Fokus: {sessQuiz.max_tab_violations ?? 3}×)
                           </p>
                           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
                             Total Skor: {Number(sessQuizQuestions.reduce((s, item) => s + Number(item.points ?? 10), 0).toFixed(2))} / 100

@@ -85,7 +85,7 @@ const PATTERN_RULES = [
   [/^Total\s+(\d+)\s+course$/i, (m) => `${m[1]} total courses`],
   [/^(\d+)\s+Course$/i, (m) => `${m[1]} Courses`],
   [/^Sesi\s+(\d{1,6})\s+·\s+([^\n]{1,160})$/i, (m) => `Session ${m[1]} · ${m[2]}`],
-  [/^([^()\n]{1,160})\s{0,4}\((\d{1,8})\s+berjalan\)$/i, (m) => `${m[1]} (${m[2]} in progress)`],
+  [/^([^()\n]{1,160})\s{0,4}\((\d{1,8})\s+berjalan\)$/i, (m) => `${m[1].trim()} (${m[2]} in progress)`],
   [/^(\d+)\s+Wajib\s*·\s*(\d+)\s+(Pilihan|Optional)$/i, (m) => `${m[1]} Mandatory · ${m[2]} Optional`],
   [/^(\d+)\s+materi\s+terpublikasi$/i, (m) => `${m[1]} published materials`],
   [/^Nilai\s+([0-9.,]+)$/i, (m) => `Score ${m[1]}`],
@@ -207,7 +207,11 @@ const PATTERN_RULES = [
   [/^Akun ([^\n]{1,120}) berhasil ditambahkan\.?$/i, (m) => `Account ${m[1].trim()} added successfully.`],
   [/^Foto profil ([^\n]{1,120}) berhasil diperbarui\.?$/i, (m) => `Profile photo for ${m[1].trim()} updated.`],
   [/^Foto profil ([^\n]{1,120}) telah dihapus\.?$/i, (m) => `Profile photo for ${m[1].trim()} removed.`],
-  [/^Data akun ([^\n]{1,120}) berhasil diperbarui([^\n]{0,120})$/i, (m) => `Account data for ${m[1].trim()} updated${m[2]}.`],
+  [/^Data akun ([^\n]{1,120}) berhasil diperbarui([^\n]{0,120})$/i, (m) => {
+    let suffix = m[2];
+    while (suffix.endsWith('.')) suffix = suffix.slice(0, -1);
+    return `Account data for ${m[1].trim()} updated${suffix}.`;
+  }],
   [/^Anda\s+tidak\s+dapat\s+(menonaktifkan|menghapus)\s+akun\s+sendiri\.?$/i, (m) => `You cannot ${m[1].toLowerCase() === 'menghapus' ? 'delete' : 'deactivate'} your own account.`],
   [/^Akun ([^\n]{1,120}) sedang diproses untuk dinonaktifkan\.?$/i, (m) => `Account ${m[1].trim()} is being deactivated.`],
   [/^Penghapusan akun ([^\n]{1,120}) sedang diproses\.?$/i, (m) => `Deletion of account ${m[1].trim()} is being processed.`],

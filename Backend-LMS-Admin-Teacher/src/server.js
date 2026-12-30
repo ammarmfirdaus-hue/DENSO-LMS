@@ -31,6 +31,7 @@ const publicVerifyRoutes = require('./routes/public-verify');
 const { notFound, errorHandler } = require('./middleware/errors');
 const { apiLimiter, writeLimiter } = require('./middleware/rate-limit');
 const { paginationMiddleware } = require('./middleware/pagination');
+const { createAdminNetworkGuard } = require('./middleware/admin-network');
 const { startStudentSync } = require('./services/student-sync');
 const { closeStudentAuthPool, getStudentManagementPool } = require('./services/student-auth');
 const { pingRedis, isRedisEnabled, closeRedis } = require('./services/redis-store');
@@ -118,6 +119,7 @@ app.use((req, res, next) => {
   }
   return next();
 });
+app.use(createAdminNetworkGuard());
 // Async Brotli (preferred) or fast Gzip compression for JSON/text responses >= 1 KB, skipping SSE/binary/pre-encoded streams.
 app.use((req, res, next) => {
   const accept = String(req.headers['accept-encoding'] || '');

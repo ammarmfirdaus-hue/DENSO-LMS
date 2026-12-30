@@ -1,3 +1,4 @@
+// Lightweight Sentry envelope reporter for unhandled backend exceptions.
 const crypto = require('node:crypto');
 const env = require('../config/env');
 

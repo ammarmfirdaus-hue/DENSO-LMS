@@ -106,8 +106,9 @@ body.dls-app-shell main.dls-main-sub {
     gap: 16px;
     width: 100%;
     min-height: 100vh;
+    min-height: 100dvh;
     margin: 0 !important;
-    padding: calc(var(--se-topbar-h) + 18px) 14px calc(var(--se-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 32px) !important;
+    padding: calc(var(--se-topbar-h) + 18px) max(14px, env(safe-area-inset-right, 0px)) calc(var(--se-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 32px) max(14px, env(safe-area-inset-left, 0px)) !important;
     background: var(--se-canvas) !important;
     overflow: visible !important;
     min-width: 0;
@@ -125,35 +126,61 @@ body.dls-app-shell main.dls-main-sub {
 body.dls-app-shell main.dls-main > * + *,
 body.dls-app-shell main.dls-main-sub > * + * { margin-top: 0; }
 
-/* Generous breathing room between main content and global footer (zero JS reparenting / CLS 0) */
+/* Full-bleed edge-to-edge global footer (flush left, right, and bottom with zero gaps). */
 body.dls-app-shell > #dlsStudentFooter {
-    margin: 48px 16px 88px !important;
-    width: calc(100% - 32px) !important;
+    margin: 48px 0 0 !important;
+    width: 100% !important;
+    padding-bottom: calc(var(--se-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 24px) !important;
+    border-radius: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 0 !important;
 }
 body.dls-app-shell main.dls-main > #dlsStudentFooter,
 body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
     margin-top: 48px !important;
+    margin-left: -14px !important;
+    margin-right: -14px !important;
+    margin-bottom: calc((var(--se-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 32px) * -1) !important;
+    width: calc(100% + 28px) !important;
+    padding-bottom: calc(var(--se-bottomnav-h) + env(safe-area-inset-bottom, 0px) + 24px) !important;
+    border-radius: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 0 !important;
 }
 @media (min-width: 640px) {
     body.dls-app-shell main.dls-main > #dlsStudentFooter,
     body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
         margin-top: 64px !important;
+        margin-left: -20px !important;
+        margin-right: -20px !important;
+        width: calc(100% + 40px) !important;
     }
 }
 @media (min-width: 1024px) {
     body.dls-app-shell > #dlsStudentFooter {
         margin-top: 64px !important;
-        margin-bottom: 28px !important;
-        margin-left: calc(var(--se-sidebar-w) + 28px) !important;
-        margin-right: 28px !important;
-        width: calc(100% - var(--se-sidebar-w) - 56px) !important;
+        margin-bottom: 0 !important;
+        margin-left: var(--se-sidebar-w) !important;
+        margin-right: 0 !important;
+        width: calc(100% - var(--se-sidebar-w)) !important;
+        padding-bottom: 32px !important;
         transition: margin-left 0.2s ease, width 0.2s ease;
+    }
+    body.dls-app-shell main.dls-main > #dlsStudentFooter,
+    body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
+        margin-left: -28px !important;
+        margin-right: -28px !important;
+        margin-bottom: -28px !important;
+        width: calc(100% + 56px) !important;
+        padding-bottom: 32px !important;
     }
     body.dls-sidebar-collapsed > #dlsStudentFooter,
     body.dls-sidebar-hidden > #dlsStudentFooter,
     body.dls-sidebar-auto-hide > #dlsStudentFooter {
-        margin-left: 28px !important;
-        width: calc(100% - 56px) !important;
+        margin-left: 0 !important;
+        width: 100% !important;
     }
 }
 
@@ -192,8 +219,25 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
     body.dls-sidebar-hidden #topAppBar.se-topbar,
     body.dls-sidebar-auto-hide #topAppBar.se-topbar { left: 0; }
 }
-.se-topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 100%; padding: 0 16px; }
+.se-topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 100%; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
 @media (min-width: 640px) { .se-topbar-inner { padding: 0 28px; } }
+@media (max-width: 360px) {
+    .se-topbar-inner { gap: 8px; padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); }
+    .se-page-title { font-size: 16px !important; }
+    #bottomNavBar { padding-left: 4px !important; padding-right: 4px !important; gap: 2px !important; }
+    #bottomNavBar .dls-nav-item, #bottomNavBar .dls-mobile-profile-trigger { font-size: 10.5px !important; }
+    #bottomNavBar .dls-nav-icon-pill { width: 44px !important; height: 28px !important; }
+}
+@media (max-height: 520px) and (max-width: 1023px) {
+    :root { --se-topbar-h: 52px; --se-bottomnav-h: 58px; }
+}
+@media (min-width: 1920px) {
+    body.dls-app-shell main.dls-main,
+    body.dls-app-shell main.dls-main-sub {
+        padding-left: 40px !important;
+        padding-right: 40px !important;
+    }
+}
 .se-topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .se-page-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: var(--se-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .se-topbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
@@ -272,11 +316,14 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
     #bottomNavBar #nav-riwayat,
     #bottomNavBar #nav-notifikasi { display: none !important; }
 }
+@media (max-width: 1023px) {
+    .se-sidebar-profile, .dls-sidebar-brand-row, .dls-desktop-profile-link, #dlsSidebarEdgeZone, #dlsSidebarShowBtn { display: none !important; }
+}
 .se-sidebar-profile, .dls-sidebar-brand-row, .dls-desktop-profile-link, #dlsSidebarEdgeZone, #dlsSidebarShowBtn { display: none; }
 
 @media (min-width: 1024px) {
     #bottomNavBar {
-        top: 0; bottom: 0; width: var(--se-sidebar-w); height: 100vh;
+        top: 0; bottom: 0; width: var(--se-sidebar-w); height: 100vh; height: 100dvh;
         flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 3px;
         padding: 16px 12px; border-top: none; border-right: 1px solid var(--se-border);
         overflow-y: auto; transition: transform 0.2s ease;

@@ -118,10 +118,10 @@ SessionEvalActions.propTypes = {
   setSubmitModalSession: PropTypes.func.isRequired,
 };
 
-function resolveEvalSessionSummary({ isPretest, modQuizCount, modQuiz, postTestCount, postTest }) {
+function resolveEvalSessionSummary({ isPretest, modQuizCount, postTestCount, postTest }) {
   if (isPretest) {
     if (modQuizCount) {
-      return `Pretest aktif dengan ${modQuizCount} soal (KKM ${modQuiz?.passing_score ?? 75}).`;
+      return `Pretest aktif dengan ${modQuizCount} soal.`;
     }
     return 'Belum ada soal Pretest. Klik "Tambah Soal Pretest" untuk membuat evaluasi awal.';
   }
@@ -341,7 +341,7 @@ function SessionListCard({
             <ChevronDown className={`size-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
           </span>
         </button>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:pl-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 lg:pl-2">
           {canManageSessions && (
             <>
               <Button
@@ -362,9 +362,9 @@ function SessionListCard({
                   title={isCourseEditLocked ? editLockTitle : `Edit sesi ${session.title}`}
                   aria-label={`Edit sesi ${session.title}`}
                   onClick={() => onEditSession(session)}
-                  className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-outline/70 bg-white text-muted transition hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#b8b8b8] dark:hover:border-red-500/50 dark:hover:text-red-300"
+                  className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-outline/70 bg-white text-muted transition hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 sm:size-8 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#b8b8b8] dark:hover:border-red-500/50 dark:hover:text-red-300"
                 >
-                  <Pencil className="size-3.5" />
+                  <Pencil className="size-4 sm:size-3.5" />
                 </button>
               )}
               {onDeleteSession && (
@@ -375,9 +375,9 @@ function SessionListCard({
                   title={isCourseEditLocked ? editLockTitle : `Hapus sesi ${session.title}`}
                   aria-label={`Hapus sesi ${session.title}`}
                   onClick={() => onDeleteSession(session)}
-                  className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200/80 bg-red-50/70 text-red-600 transition hover:bg-red-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
+                  className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200/80 bg-red-50/70 text-red-600 transition hover:bg-red-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:size-8 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
                 >
-                  <Trash2 className="size-3.5" />
+                  <Trash2 className="size-4 sm:size-3.5" />
                 </button>
               )}
             </>

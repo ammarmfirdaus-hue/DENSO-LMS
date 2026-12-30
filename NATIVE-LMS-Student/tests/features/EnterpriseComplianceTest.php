@@ -51,10 +51,11 @@ final class EnterpriseComplianceTest extends TestCase
         require_once APP_ROOT . '/includes/StudentApi.php';
 
         $pdo = db();
-        $pdo->prepare("INSERT INTO courses (course_id, course_code, title, category, enrollment_scope, prerequisite_course_ids, status)
-            VALUES (901, 'PREREQ-BASE', 'Basic Safety', 'Pilihan', 'all', NULL, 'active')")->execute();
-        $pdo->prepare("INSERT INTO courses (course_id, course_code, title, category, enrollment_scope, prerequisite_course_ids, status)
-            VALUES (902, 'ADV-SAFETY', 'Advanced Safety', 'Pilihan', 'all', '[901]', 'active')")->execute();
+        $pdo->prepare("INSERT INTO courses (course_id, course_code, title, category, enrollment_scope, status)
+            VALUES (901, 'PREREQ-BASE', 'Basic Safety', 'Pilihan', 'all', 'active')")->execute();
+        $pdo->prepare("INSERT INTO courses (course_id, course_code, title, category, enrollment_scope, status)
+            VALUES (902, 'ADV-SAFETY', 'Advanced Safety', 'Pilihan', 'all', 'active')")->execute();
+        $pdo->prepare("INSERT INTO course_prerequisites (course_id, prerequisite_course_id) VALUES (902, 901)")->execute();
 
         // Student 1 has NOT completed course 901 -> blocked
         try {

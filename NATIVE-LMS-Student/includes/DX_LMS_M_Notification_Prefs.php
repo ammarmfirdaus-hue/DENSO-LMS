@@ -25,14 +25,15 @@ if (!function_exists('dlsEnsureNotificationPrefsTable')) {
         }
         $pdo->exec(
             'CREATE TABLE IF NOT EXISTS student_notification_preferences (
-                student_id INT NOT NULL PRIMARY KEY,
+                student_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
                 notif_course TINYINT(1) NOT NULL DEFAULT 1,
                 notif_remind TINYINT(1) NOT NULL DEFAULT 1,
                 notif_quiz TINYINT(1) NOT NULL DEFAULT 1,
                 notif_system TINYINT(1) NOT NULL DEFAULT 1,
                 notif_forum TINYINT(1) NOT NULL DEFAULT 0,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                CONSTRAINT fk_notif_prefs_student FOREIGN KEY (student_id) REFERENCES student_accounts(student_id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
         );
         $ensured = true;
     }

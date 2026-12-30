@@ -40,7 +40,7 @@ function dlsRenderComponentDxLmsMHeader(array $dlsVars = []): void
             <h1 class="se-page-title"><?= class_exists('Lang') ? Lang::esc($header_title) : $headerTitleEscaped ?></h1>
         </div>
 
-        <!-- RIGHT: Language Switcher + Utility Icons (Notifikasi, Pengaturan, Ganti Mode) -->
+        <!-- RIGHT: Language Switcher + Notifikasi -->
         <div class="se-topbar-actions">
             <?php if (class_exists('Lang')) {
                 echo Lang::switcherHtml('mr-0.5');
@@ -62,33 +62,7 @@ function dlsRenderComponentDxLmsMHeader(array $dlsVars = []): void
                 <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
                 <span data-notification-count class="se-notif-badge" aria-hidden="true"<?= $notif_count > 0 ? '' : ' hidden' ?>><?= $notif_count > 99 ? '99+' : $notif_count ?></span>
             </a>
-
-            <a href="?route=/student/profil/pengaturan"
-               class="se-icon-btn se-icon-btn-red"
-               aria-label="Pengaturan"
-               title="Pengaturan">
-                <span class="material-symbols-outlined" aria-hidden="true">settings</span>
-            </a>
-
-            <button type="button"
-                    id="headerThemeToggleBtn"
-                    class="se-icon-btn se-icon-btn-red"
-                    data-dls-action-ignore="true"
-                    onclick="if(window.DLS_Theme){var n=window.DLS_Theme.toggle();var ic=this.querySelector('span');if(ic)ic.textContent=n==='dark'?'light_mode':'dark_mode';}"
-                    aria-label="Ganti Mode Tampilan"
-                    title="Ganti Mode">
-                <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
-            </button>
         </div>
-        <script>
-        (function(){
-            var ic=document.querySelector('#headerThemeToggleBtn span');
-            if(ic&&document.documentElement.classList.contains('dark')) ic.textContent='light_mode';
-            window.addEventListener('dls_theme_change',function(e){
-                if(ic) ic.textContent=(e&&e.detail&&e.detail.theme==='dark')?'light_mode':'dark_mode';
-            });
-        })();
-        </script>
 
     </div>
 </header>

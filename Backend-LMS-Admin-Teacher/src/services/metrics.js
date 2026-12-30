@@ -1,3 +1,4 @@
+// Tracks in-process HTTP request counts, error counts, and latency histogram buckets.
 const LATENCY_BUCKETS_MS = [10, 50, 100, 250, 500, 1000, 2500, 5000];
 
 const httpRequestsTotal = new Map();

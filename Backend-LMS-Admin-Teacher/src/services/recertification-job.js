@@ -1,3 +1,4 @@
+// Sends automated reminders for expiring certificates and runs mandatory course checks.
 const { sql, pool } = require('../config/database');
 const { publishNotificationEvent } = require('./notification-events');
 const { logAppEvent } = require('./app-logger');

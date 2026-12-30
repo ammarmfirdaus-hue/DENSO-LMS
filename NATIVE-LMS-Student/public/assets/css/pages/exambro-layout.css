@@ -441,6 +441,23 @@ html.dark .eb-textarea {
     border-color: var(--se-border-strong);
     color: var(--se-ink);
 }
+@media (max-width: 480px) {
+    .eb-topbar-inner {
+        padding: 10px max(12px, env(safe-area-inset-right, 0px)) 10px max(12px, env(safe-area-inset-left, 0px));
+        gap: 8px;
+    }
+    .eb-exit-btn {
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+    .eb-opt-item {
+        padding: 11px 12px;
+        gap: 10px;
+    }
+    .eb-opt-text {
+        font-size: 13.5px;
+    }
+}
 @media (prefers-reduced-motion: reduce) {
     .eb-dot-pulse,
     .eb-q-card.is-active { animation: none; }

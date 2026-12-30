@@ -50,7 +50,7 @@ export function I18nProvider({ children }) {
     const onStorage = (event) => {
       if (event.key === STORAGE_KEY) {
         const next = event.newValue === 'en' ? 'en' : 'id';
-        if (document.documentElement.getAttribute('data-no-i18n') !== 'true') {
+        if (document.documentElement.dataset.noI18n !== 'true') {
           document.documentElement.setAttribute('lang', next);
         }
         setLocale(next);
@@ -61,7 +61,7 @@ export function I18nProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (document.documentElement.getAttribute('data-no-i18n') !== 'true') {
+    if (document.documentElement.dataset.noI18n !== 'true') {
       document.documentElement.setAttribute('lang', locale);
     }
     if (locale !== 'en') {

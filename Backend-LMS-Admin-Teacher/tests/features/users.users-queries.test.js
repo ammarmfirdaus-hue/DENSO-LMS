@@ -164,9 +164,9 @@ test('notifications crud, send, and edge cases', async () => {
   pool.request = () => ({
     input() { return this; },
     async query(q) {
-      if (q.includes('AS unread_count') && !q.includes('TOP (@limit)')) return { recordset: [{ unread_count: 3 }] };
+      if (q.includes('AS unread_count') && !q.includes('TOP (@limit)') && !q.includes('FETCH NEXT @limit ROWS ONLY')) return { recordset: [{ unread_count: 3 }] };
       if (q.includes("FROM dbo.employee_accounts WHERE status = 'active'")) return { recordset: [{ employee_npk: '100001', fullname: 'Admin', role: 'admin' }] };
-      if (q.includes('TOP (@limit)')) return { recordsets: [[{ notification_id: 77, title: 'Tes', is_read: false }], [{ unread_count: 1 }]] };
+      if (q.includes('TOP (@limit)') || q.includes('FETCH NEXT @limit ROWS ONLY')) return { recordsets: [[{ notification_id: 77, title: 'Tes', is_read: false }], [{ unread_count: 1 }]] };
       if (q.includes('SELECT CAST(1 AS BIT) AS available')) return { recordset: [{ available: 1 }] };
       if (q.includes('FROM dbo.lms_notifications WHERE image_url=@path')) return { recordset: [] };
       return { recordset: [] };

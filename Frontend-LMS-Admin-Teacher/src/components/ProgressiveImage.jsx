@@ -20,7 +20,7 @@ try {
     }
   }
 } catch {
-  // Abaikan jika sessionStorage dibatasi
+  // Ignore restricted sessionStorage access
 }
 
 function isImageCached(url) {
@@ -38,7 +38,7 @@ function markImageCached(url) {
   try {
     sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify([...loadedImageUrls]));
   } catch {
-    // Abaikan kuota penuh
+    // Ignore quota exceeded errors
   }
 }
 
@@ -136,7 +136,7 @@ export default function ProgressiveImage({
   }
   const { inView, allowedSrc, loaded } = imgState;
 
-  // Amati kapan elemen masuk dekat viewport (240px margin) untuk gambar baru
+  // Observe when uncached images enter near the viewport (240px margin)
   useEffect(() => {
     if (priority || inView || !src) return undefined;
     if (typeof IntersectionObserver === 'undefined') return undefined;
@@ -158,7 +158,7 @@ export default function ProgressiveImage({
     return () => observer.disconnect();
   }, [priority, inView, src]);
 
-  // Masukkan ke antrean pemuatan bertahap hanya jika gambar belum pernah dimuat
+  // Enqueue staggered loading only for uncached images
   useEffect(() => {
     if (!src || !inView) return undefined;
     if (priority || isImageCached(src)) {

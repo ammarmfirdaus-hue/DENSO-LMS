@@ -1,8 +1,8 @@
 <?php
 
 /**
- * Topbar Workspace Desktop di dalam kanvas tengah (#F4F6FA).
- * Menampilkan sapaan/judul halaman di kiri, serta kolom search interaktif dan notifikasi.
+ * Desktop workspace topbar inside the main canvas.
+ * Renders greeting/title on the left and interactive search/actions on the right.
  */
 
 // Outputs the client-side quick search suggestion controller for the workspace topbar.
@@ -270,7 +270,8 @@ function dlsRenderComponentDxLmsMWorkspaceTopbar(array $dlsVars = []): void
             <span id="dlsTopbarSearchKbd" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-red-200 bg-[#fff1f2] px-1.5 py-0.5 text-[10px] font-bold text-[#d71920]">/</span>
             <button type="button"
                     id="dlsTopbarSearchClear"
-                    class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex size-6 items-center justify-center rounded-lg text-[#d71920] hover:bg-[#fff1f2] cursor-pointer"
+                    data-dls-action-ignore="true"
+                    class="hidden [&:not(.hidden)]:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 size-6 items-center justify-center rounded-lg text-[#d71920] hover:bg-[#fff1f2] dark:hover:bg-red-950/40 cursor-pointer"
                     aria-label="Hapus pencarian">
                 <span class="material-symbols-outlined text-[16px]">close</span>
             </button>

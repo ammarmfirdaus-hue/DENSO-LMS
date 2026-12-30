@@ -21,7 +21,7 @@ const SLATE_SOLID_CLS = 'bg-slate-200/80 text-slate-800 border-slate-300 dark:bg
 const SLATE_MUTED_CLS = 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#242424] dark:text-[#b8b8b8] dark:border-[#3f3f3f]';
 
 export const STATUS_STYLE_MAP = {
-  // Ghost Dashed Slate (Belum dibuat, Belum dimulai, Kosong, Belum ditugaskan)
+  // Ghost Dashed Slate (not created, not started, empty, unassigned)
   not_created: GHOST_SLATE_CLS,
   belum_dibuat: GHOST_SLATE_CLS,
   belum_ada: GHOST_SLATE_CLS,
@@ -35,7 +35,7 @@ export const STATUS_STYLE_MAP = {
   draft: DRAFT_SKY_CLS,
   draf: DRAFT_SKY_CLS,
 
-  // Amber / Yellow (Pending, Menunggu, Antrean, Retry, Warning, Pilihan, Terjadwal)
+  // Amber / Yellow (pending, waiting, queue, retry, warning, optional, scheduled)
   pending: AMBER_CLS,
   pending_admin: AMBER_CLS,
   waiting: AMBER_CLS,
@@ -83,7 +83,7 @@ export const STATUS_STYLE_MAP = {
   lulus: EMERALD_CLS,
   passed: EMERALD_CLS,
 
-  // Soft Red (Rejected, Failed, Remedial, Locked, Important, Wajib, Admin, Certificate)
+  // Soft Red (rejected, failed, remedial, locked, important, mandatory, admin, certificate)
   rejected: RED_SOFT_CLS,
   ditolak: RED_SOFT_CLS,
   failed: RED_SOFT_CLS,

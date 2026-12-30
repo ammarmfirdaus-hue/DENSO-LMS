@@ -1,3 +1,4 @@
+// Mounts grade summary, quiz answer review, and overall grading routes.
 const express = require('express');
 const { authenticate } = require('../../middleware/auth');
 const { registerGradeSummaryRoutes } = require('./summary');

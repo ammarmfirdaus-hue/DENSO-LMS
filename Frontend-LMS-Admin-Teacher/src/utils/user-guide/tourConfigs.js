@@ -1,3 +1,4 @@
+// Compact declarative Driver.js tour step definitions per portal route.
 function decodeSteps(raw) {
   return raw
     .trim()

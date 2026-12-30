@@ -1,3 +1,4 @@
+// Reads automated encrypted backup vault archives, restore drill state, and cron logs.
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
@@ -40,32 +41,33 @@ async function readLogTail(filePath, maxLines = 6) {
 
 async function listVaultArchives(backupRoot) {
   const vaultRoot = path.join(backupRoot, 'vault');
-  const results = [];
-  for (const dbType of ALLOWED_DB_TYPES) {
+  const perDb = await Promise.all(Array.from(ALLOWED_DB_TYPES).map(async (dbType) => {
     const dir = path.join(vaultRoot, dbType);
     let entries = [];
     try {
       entries = await fsp.readdir(dir, { withFileTypes: true });
     } catch {
-      continue;
+      return [];
     }
     const namesSet = new Set(entries.map((entry) => entry.name));
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith('.enc') || !ARCHIVE_NAME_REGEX.test(entry.name)) continue;
+    const archiveEntries = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.enc') && ARCHIVE_NAME_REGEX.test(entry.name));
+    const stats = await Promise.all(archiveEntries.map(async (entry) => {
       try {
         const stat = await fsp.stat(path.join(dir, entry.name));
-        results.push({
+        return {
           dbType,
           filename: entry.name,
           sizeBytes: stat.size,
           modifiedAt: stat.mtime.toISOString(),
           hasSha256: namesSet.has(`${entry.name}.sha256`)
-        });
+        };
       } catch {
-        // Ignore transient unreadable file
+        return null;
       }
-    }
-  }
+    }));
+    return stats.filter(Boolean);
+  }));
+  const results = perDb.flat();
   results.sort((a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime());
   return results.slice(0, 40);
 }

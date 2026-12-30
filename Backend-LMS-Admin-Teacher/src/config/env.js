@@ -9,6 +9,8 @@ const schema = z.object({
   JWT_AUDIENCE: z.string().min(1),
   JWT_TTL: z.string().default('15m'),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(4).default(1),
+  ADMIN_ALLOWED_IPS: z.string().default(''),
+  TRUSTED_PROXY_IPS: z.string().default('127.0.0.1,::1,172.16.0.0/12'),
   SSO_COOKIE_NAME: z.string().regex(/^[A-Za-z0-9_-]{3,64}$/).default('dls_sso'),
   SSO_COOKIE_DOMAIN: z.string().default(''),
   STUDENT_APP_URL: z.url().default('http://127.0.0.1:8082'),

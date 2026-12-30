@@ -21,7 +21,7 @@ export default function ReviewerQueueSidebar({
   onSelectCourse,
 }) {
   return (
-    <section className="dls-card-surface flex min-w-0 flex-col overflow-hidden rounded-xl lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]">
+    <section className="dls-card-surface flex min-w-0 flex-col overflow-hidden rounded-xl lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)]">
       <div className="shrink-0 border-b border-outline p-5">
         <p className="text-xs font-semibold uppercase tracking-[0.05em] text-muted">Antrean Review Course</p>
         <h2 className="mt-1 text-base font-bold text-on-surface">

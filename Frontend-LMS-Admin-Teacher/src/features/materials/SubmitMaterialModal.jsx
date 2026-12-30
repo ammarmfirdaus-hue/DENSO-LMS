@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { CheckCircle2, FilePlus2, PlusCircle, Send, X } from 'lucide-react';
+import { CheckCircle2, FilePlus2, PlusCircle, Send } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
+import Modal from '../../components/Modal';
+import useAutoClear from '../../hooks/useAutoClear';
 import StatusBadge from '../../components/StatusBadge';
 import usePersistentDraft from '../../hooks/usePersistentDraft';
 import showAlert from '../../utils/alert';
@@ -153,6 +155,7 @@ export default function SubmitMaterialModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoClear(notice, setNotice);
   const [submittedCount, setSubmittedCount] = useState(0);
   const [keepOpenAfterSave, setKeepOpenAfterSave] = useState(false);
 
@@ -289,51 +292,45 @@ export default function SubmitMaterialModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50">
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="Area luar modal"
-        data-dls-action-ignore="true"
-        onClick={onClose}
-        className="dls-modal-backdrop absolute inset-0 cursor-default border-0"
-      />
-      <dialog
-        open
-        aria-modal="true"
-        aria-label="Tambah materi pembelajaran"
-        className="dls-modal-panel absolute inset-x-0 bottom-0 m-0 flex max-h-[88dvh] w-full flex-col overflow-hidden border-0 p-0 text-inherit !rounded-b-none sm:inset-0 sm:m-auto sm:max-h-[85dvh] sm:max-w-5xl sm:!rounded-[14px] lg:max-w-6xl"
-      >
-        <div className="flex shrink-0 justify-center pb-1 pt-2.5 sm:hidden" aria-hidden="true">
-          <div className="h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
-        </div>
-
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EBECEF] px-5 py-4 sm:px-7 sm:py-5 dark:border-[#2e2e2e]">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px] bg-red-50 text-primary dark:bg-red-950/50 dark:text-red-400">
-              <FilePlus2 className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[#1E2329] sm:text-[19px] dark:text-[#ededed]">
-                  {directCourseMode ? 'Tambah Konten ke Sesi' : 'Tambah & Ajukan Materi Pembelajaran'}
-                </h3>
-                {submittedCount > 0 && <StatusBadge status="success" label={`${submittedCount} konten tersimpan`} />}
-              </div>
-              <p className="mt-1 text-[12.5px] text-[#6B7280] dark:text-[#8f8f8f]">
-                {directCourseMode
-                  ? 'Konten langsung tersimpan ke dalam sesi course ini (urutan dapat diatur ulang kapan saja).'
-                  : 'Pilih course & sesi untuk mengajukan satu atau beberapa materi ke antrean persetujuan Admin.'}
-              </p>
-            </div>
+    <Modal
+      isOpen
+      onClose={onClose}
+      eyebrow="Materi Pembelajaran"
+      icon={<FilePlus2 className="size-5" />}
+      title={directCourseMode ? 'Tambah Konten ke Sesi' : 'Tambah & Ajukan Materi Pembelajaran'}
+      subtitle={
+        directCourseMode
+          ? 'Konten langsung tersimpan ke dalam sesi course ini (urutan dapat diatur ulang kapan saja).'
+          : 'Pilih course & sesi untuk mengajukan satu atau beberapa materi ke antrean persetujuan Admin.'
+      }
+      maxWidth="4xl"
+      bodyClassName="space-y-5"
+      footer={(
+        <div className="flex w-full flex-col-reverse items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+          <label className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-semibold text-on-surface-variant">
+            <input type="checkbox" checked={keepOpenAfterSave} onChange={(e) => setKeepOpenAfterSave(e.target.checked)} className="size-4 rounded accent-primary" />
+            <span>Tetap buka modal untuk isi materi berikutnya</span>
+          </label>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={busy}>
+              {submittedCount > 0 ? 'Selesai & Tutup' : 'Batal'}
+            </Button>
+            <Button type="button" variant="secondary" size="sm" disabled={busy || !selectedCourseId || !selectedSessionId || !title.trim()} icon={<PlusCircle className="size-4" />} onClick={(e) => handleSubmit(e, true)} title="Simpan materi ini dan bersihkan form untuk langsung menambah materi baru">
+              Simpan &amp; Tambah Lagi
+            </Button>
+            <Button type="button" variant="primary" size="sm" loading={busy} disabled={busy || !selectedCourseId || !selectedSessionId || !title.trim()} icon={<Send className="size-4" />} onClick={(e) => handleSubmit(e, false)}>
+              Simpan &amp; Selesai
+            </Button>
           </div>
-          <button type="button" data-dls-action-ignore="true" onClick={onClose} className="-mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white" aria-label="Tutup modal">
-            <X className="size-[18px]" strokeWidth={1.75} />
-          </button>
         </div>
-
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4 sm:px-7 sm:py-6">
-          {notice && (
+      )}
+    >
+      {submittedCount > 0 && (
+        <div>
+          <StatusBadge status="success" label={`${submittedCount} konten tersimpan`} />
+        </div>
+      )}
+      {notice && (
             <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
               <div className="flex min-w-0 items-center gap-2">
                 <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
@@ -416,27 +413,7 @@ export default function SubmitMaterialModal({
             setFile={setFile}
             fileInputRef={fileInputRef}
           />
-        </div>
-
-        <div className="flex shrink-0 flex-col-reverse items-stretch gap-2.5 border-t border-outline/40 bg-surface-low/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-4 dark:border-[#2e2e2e] dark:bg-[#242424]/60">
-          <label className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-semibold text-on-surface-variant">
-            <input type="checkbox" checked={keepOpenAfterSave} onChange={(e) => setKeepOpenAfterSave(e.target.checked)} className="size-4 rounded accent-primary" />
-            <span>Tetap buka modal untuk isi materi berikutnya</span>
-          </label>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={busy}>
-              {submittedCount > 0 ? 'Selesai & Tutup' : 'Batal'}
-            </Button>
-            <Button type="button" variant="secondary" size="sm" disabled={busy || !selectedCourseId || !selectedSessionId || !title.trim()} icon={<PlusCircle className="size-4" />} onClick={(e) => handleSubmit(e, true)} title="Simpan materi ini dan bersihkan form untuk langsung menambah materi baru">
-              Simpan &amp; Tambah Lagi
-            </Button>
-            <Button type="button" variant="primary" size="sm" loading={busy} disabled={busy || !selectedCourseId || !selectedSessionId || !title.trim()} icon={<Send className="size-4" />} onClick={(e) => handleSubmit(e, false)}>
-              Simpan &amp; Selesai
-            </Button>
-          </div>
-        </div>
-      </dialog>
-    </div>
+    </Modal>
   );
 }
 

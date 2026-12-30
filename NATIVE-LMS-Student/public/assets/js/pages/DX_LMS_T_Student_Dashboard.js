@@ -102,8 +102,8 @@
                 var active = tab.getAttribute('data-dash-filter') === dashFilter;
                 tab.setAttribute('aria-selected', active ? 'true' : 'false');
                 tab.className = active
-                    ? 'rounded-lg bg-[#d71920] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer transition'
-                    : 'rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] px-2.5 py-1 text-xs font-semibold text-[#666d75] dark:text-[#8f8f8f] hover:text-[#25292e] dark:hover:text-[#ededed] cursor-pointer transition';
+                    ? 'shrink-0 whitespace-nowrap rounded-lg bg-[#d71920] px-2.5 py-1.5 text-[11.5px] sm:text-xs font-semibold text-white cursor-pointer transition'
+                    : 'shrink-0 whitespace-nowrap rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#222222] px-2.5 py-1.5 text-[11.5px] sm:text-xs font-semibold text-[#666d75] dark:text-[#b8b8b8] hover:text-[#25292e] dark:hover:text-[#ededed] cursor-pointer transition';
             });
         }
 
@@ -327,11 +327,15 @@
                 window.dlsSetDashFilter(st, true);
             }
         });
-        document.addEventListener('keydown', function (e) {
+        if (window.__dlsDashEscHandler) {
+            document.removeEventListener('keydown', window.__dlsDashEscHandler);
+        }
+        window.__dlsDashEscHandler = function (e) {
             if (e.key === 'Escape' && statModal && !statModal.classList.contains('hidden')) {
                 closeStatModal();
             }
-        });
+        };
+        document.addEventListener('keydown', window.__dlsDashEscHandler);
     }
 
     if (document.readyState === 'loading') {

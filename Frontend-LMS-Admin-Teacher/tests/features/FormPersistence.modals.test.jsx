@@ -125,7 +125,7 @@ test('GlobalFormPersistence saves trusted events and edge cases', () => {
 // Verifies submitMaterialModal & EditMaterialModal handle validation, type.
 test('SubmitMaterialModal & EditMaterialModal handle validation, type', async () => {
   const onSuccess = jest.fn();
-  const { container } = render(
+  render(
     <MemoryRouter>
       <SubmitMaterialModal
         initialCourseId="10"
@@ -139,13 +139,13 @@ test('SubmitMaterialModal & EditMaterialModal handle validation, type', async ()
     </MemoryRouter>
   );
 
-  await waitFor(() => expect(container.querySelector('input[type="text"]')).toBeTruthy());
-  const titleInput = container.querySelector('input[placeholder*="Judul"], input[type="text"]');
+  await waitFor(() => expect(document.querySelector('input[type="text"]')).toBeTruthy());
+  const titleInput = document.querySelector('input[placeholder*="Judul"], input[type="text"]');
   fireEvent.change(titleInput, { target: { value: 'Materi Baru LOTO' } });
 
   const linkBtn = screen.getAllByRole('button').find((b) => /Link|Tautan/i.test(b.textContent || ''));
   if (linkBtn) fireEvent.click(linkBtn);
-  const urlInput = container.querySelector('input[type="url"], input[placeholder*="https://"]');
+  const urlInput = document.querySelector('input[type="url"], input[placeholder*="https://"]');
   if (urlInput) fireEvent.change(urlInput, { target: { value: 'https://denso.co.id/guide' } });
 
   const submitBtn = screen.getAllByRole('button').find((b) => /Tambah Materi|Kirim|Simpan/i.test(b.textContent || ''));

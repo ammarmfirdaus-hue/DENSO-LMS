@@ -137,7 +137,7 @@ export default function JobsCenter() {
       && lastAutoShownJobIdRef.current === pendingJobId;
   };
 
-  const applyIdleCountdown = (candidate, nextId) => {
+  const applyIdleCountdown = useCallback((candidate, nextId) => {
     if (activeStatuses.has(candidate.status)) {
       setIdleSecondsLeft(null);
       return;
@@ -146,7 +146,7 @@ export default function JobsCenter() {
     const settledAtMs = getJobSettledAtMs(candidate, settledObservedAtRef.current[nextId] || null);
     const remaining = Math.max(0, IDLE_AUTO_DISMISS_MS - Math.max(0, Date.now() - settledAtMs));
     setIdleSecondsLeft(Math.ceil(remaining / 1000));
-  };
+  }, [notifyJobSettled]);
 
   const refreshJobs = useCallback(async (preferredJobId = null) => {
     try {
@@ -190,7 +190,7 @@ export default function JobsCenter() {
         setExpanded(true);
       }
     } catch {}
-  }, [dismissQueuePanel, notifyJobSettled]);
+  }, [applyIdleCountdown, dismissQueuePanel, notifyJobSettled]);
 
   useEffect(() => {
     void Promise.resolve().then(() => refreshJobs());
@@ -516,7 +516,7 @@ export default function JobsCenter() {
 
   if (hidden) {
     return (
-      <div ref={restoreRef} style={floatingPosition} className={`fixed bottom-20 right-6 z-[60] inline-flex min-h-9 max-w-[calc(100vw-1.5rem)] items-center overflow-hidden rounded-full border text-xs font-semibold text-white shadow-lg ${headerThemeClass}`} aria-label="Antrean tersembunyi">
+      <div ref={restoreRef} style={floatingPosition} className={`fixed bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] right-[max(0.75rem,env(safe-area-inset-right))] z-[60] inline-flex min-h-9 max-w-[calc(100vw-1.5rem)] items-center overflow-hidden rounded-full border text-xs font-semibold text-white shadow-lg sm:bottom-20 sm:right-6 ${headerThemeClass}`} aria-label="Antrean tersembunyi">
         <button type="button" data-dls-action-ignore="true" onClick={() => setHidden(false)} className="inline-flex min-h-9 min-w-0 items-center gap-1.5 px-3 py-1.5 text-left text-white hover:bg-black/15" aria-label={`Tampilkan antrean ${currentJob.job_id}, progres ${percent}%`} title="Tampilkan progres antrean">
           <span className="material-symbol text-base text-white" aria-hidden="true">{isActive ? 'pending_actions' : 'task_alt'}</span>
           <span className="max-w-40 truncate">Antrean #{currentJob.job_id} · {percent}%</span>
@@ -529,7 +529,7 @@ export default function JobsCenter() {
   }
 
   return (
-    <aside ref={panelRef} style={floatingPosition} className="fixed bottom-20 right-6 z-[60] w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-outline bg-white shadow-[0_12px_28px_rgba(0,0,0,0.16)] dark:border-[#3f3f3f] dark:bg-[#1a1a1a] text-xs" aria-label="Progress antrean">
+    <aside ref={panelRef} style={floatingPosition} className="fixed bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] right-[max(0.75rem,env(safe-area-inset-right))] z-[60] w-[min(22rem,calc(100vw-1.5rem))] max-h-[min(28rem,calc(100dvh-7rem))] overflow-hidden rounded-xl border border-outline bg-white shadow-[0_12px_28px_rgba(0,0,0,0.16)] sm:bottom-20 sm:right-6 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] text-xs" aria-label="Progress antrean">
       <div className={`flex items-center justify-between gap-1.5 border-b px-3 py-2 text-white ${headerThemeClass}`}>
         <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
           <span className="material-symbol text-base text-white shrink-0" aria-hidden="true">{isActive ? 'pending_actions' : 'task_alt'}</span>

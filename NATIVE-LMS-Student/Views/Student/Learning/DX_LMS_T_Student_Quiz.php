@@ -45,8 +45,9 @@ function dlsBuildStudentQuizState(array $dlsVars): array
         : '?route=/student/course/detail&id=') . urlencode($coursePublicId);
 
     $attemptData = is_array($realQuiz['attempt'] ?? null) ? $realQuiz['attempt'] : null;
+    $isPostTest = ($realQuiz['quiz_type'] ?? '') !== 'module_quiz';
     $attemptReleased = !empty($attemptData['score_released']);
-    $attemptPassed = $attemptReleased && (float) ($attemptData['score'] ?? 0) >= (float) ($realQuiz['passing_score'] ?? 75);
+    $attemptPassed = $isPostTest && $attemptReleased && (float) ($attemptData['score'] ?? 0) >= (float) ($realQuiz['passing_score'] ?? 75);
     $draftKey = 'denso_quiz_draft_v1:' . (int) ($_SESSION['student_id'] ?? 0)
         . ':' . (string) ($course['id'] ?? '')
         . ':' . (int) ($realQuiz['quiz_id'] ?? $targetQuizId);
@@ -67,6 +68,7 @@ function dlsBuildStudentQuizState(array $dlsVars): array
             'hasAttempt' => !empty($attemptData),
             'attemptReleased' => $attemptReleased,
             'attemptPassed' => $attemptPassed,
+            'isPostTest' => $isPostTest,
             'scoreFormatted' => $attemptReleased ? number_format((float) ($attemptData['score'] ?? 0), 2, ',', '.') : '',
             'evalLabel' => $evalLabel,
             'isStrictExam' => (bool) $isStrictExam,

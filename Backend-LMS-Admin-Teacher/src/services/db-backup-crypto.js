@@ -1,3 +1,4 @@
+// Encrypts/decrypts backup payloads with AES-256-GCM and signs S3/MinIO URLs.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');

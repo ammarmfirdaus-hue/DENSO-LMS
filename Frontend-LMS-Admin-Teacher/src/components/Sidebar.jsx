@@ -69,8 +69,80 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
   });
 
   const isExpanded = open ? true : !collapsed;
+  const asideRef = useRef(null);
+  const backdropRef = useRef(null);
   const navRef = useRef(null);
   const shouldAutoScrollRef = useRef(true);
+
+  // Lock background page scroll while the mobile sidebar overlay is open (CSS media-scoped so it never clashes with modalStack).
+  useEffect(() => {
+    if (!open) return undefined;
+    document.documentElement.dataset.sidebarOpen = 'true';
+    return () => {
+      delete document.documentElement.dataset.sidebarOpen;
+    };
+  }, [open]);
+
+  // Prevent scroll chaining from sidebar chrome, nav boundaries, and mobile backdrop into main page content.
+  useEffect(() => {
+    const asideEl = asideRef.current;
+    const backdropEl = open ? backdropRef.current : null;
+
+    const findScrollableAncestor = (target, rootEl) => {
+      let node = target instanceof Element ? target : null;
+      while (node && node !== rootEl) {
+        const style = window.getComputedStyle(node);
+        const canScrollY = (style.overflowY === 'auto' || style.overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1;
+        if (canScrollY) return node;
+        node = node.parentElement;
+      }
+      return null;
+    };
+
+    const handleAsideWheel = (event) => {
+      if (event.ctrlKey || !asideEl) return;
+      const scroller = findScrollableAncestor(event.target, asideEl);
+      if (!scroller) {
+        event.preventDefault();
+        return;
+      }
+      const atTop = event.deltaY < 0 && scroller.scrollTop <= 0;
+      const atBottom = event.deltaY > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+      if (atTop || atBottom) event.preventDefault();
+    };
+
+    const handleAsideTouchMove = (event) => {
+      if (!open || !asideEl || event.touches.length > 1) return;
+      if (!findScrollableAncestor(event.target, asideEl)) {
+        event.preventDefault();
+      }
+    };
+
+    const blockEvent = (event) => {
+      if (event.ctrlKey) return;
+      event.preventDefault();
+    };
+
+    if (asideEl) {
+      asideEl.addEventListener('wheel', handleAsideWheel, { passive: false });
+      asideEl.addEventListener('touchmove', handleAsideTouchMove, { passive: false });
+    }
+    if (backdropEl) {
+      backdropEl.addEventListener('wheel', blockEvent, { passive: false });
+      backdropEl.addEventListener('touchmove', blockEvent, { passive: false });
+    }
+
+    return () => {
+      if (asideEl) {
+        asideEl.removeEventListener('wheel', handleAsideWheel);
+        asideEl.removeEventListener('touchmove', handleAsideTouchMove);
+      }
+      if (backdropEl) {
+        backdropEl.removeEventListener('wheel', blockEvent);
+        backdropEl.removeEventListener('touchmove', blockEvent);
+      }
+    };
+  }, [open]);
 
   useEffect(() => { shouldAutoScrollRef.current = true; }, [location.pathname, location.search, location.hash, isExpanded]);
 
@@ -167,20 +239,22 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
     <>
       {open && (
         <button
+          ref={backdropRef}
           type="button"
           aria-label="Tutup menu"
           data-dls-action-ignore="true"
-          className="fixed inset-0 z-30 cursor-pointer bg-black/55 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-30 cursor-pointer touch-none overscroll-contain bg-black/55 backdrop-blur-xs lg:hidden"
           onClick={onClose}
         />
       )}
 
       <aside
+        ref={asideRef}
         id="dlsAdminSidebar"
         data-dls-spin-ignore="true"
         data-mobile-open={open ? 'true' : 'false'}
         onMouseLeave={() => setShowDropup(false)}
-        className={`dls-shell-chrome-strong fixed inset-y-0 left-0 z-40 flex flex-col rounded-none border-r border-white/10 bg-[#0e1218]/95 text-white backdrop-blur-md transition-all duration-200 ease-in-out ${
+        className={`dls-shell-chrome-strong fixed inset-y-0 left-0 z-40 flex flex-col overscroll-contain rounded-none border-r border-white/10 bg-[#0e1218]/95 text-white backdrop-blur-md transition-all duration-200 ease-in-out ${
           open ? 'translate-x-0' : '-translate-x-full'
         } lg:translate-x-0 ${isExpanded ? 'w-64' : 'w-16'}`}
       >
@@ -242,7 +316,7 @@ export default function Sidebar({ user, onLogout, open, onClose, collapsed, onTo
           </div>
         )}
 
-        <nav ref={navRef} className="dls-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pt-4 pb-6">
+        <nav ref={navRef} className="dls-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pt-4 pb-6">
           {filteredGroups.length === 0 && query ? (
             <div className="px-3 py-6 text-center text-white/60">
               <p className="text-xs">Menu &quot;{menuSearch}&quot; tidak ditemukan</p>

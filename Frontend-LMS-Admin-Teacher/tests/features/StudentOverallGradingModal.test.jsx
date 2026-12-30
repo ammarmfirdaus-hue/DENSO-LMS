@@ -247,7 +247,7 @@ describe('StudentOverallGradingModal confirmations and edge cases', () => {
     cleanup();
     const setPage = jest.fn();
     render(<Pagination page={1} pageCount={5} total={50} pageSize={10} onPageChange={setPage} onPageSizeChange={jest.fn()} />);
-    const jInp = document.getElementById('jump-page-input');
+    const jInp = document.querySelector('nav form input');
     fireEvent.change(jInp, { target: { value: '3' } });
     fireEvent.submit(jInp.closest('form'));
     fireEvent.change(jInp, { target: { value: '' } });

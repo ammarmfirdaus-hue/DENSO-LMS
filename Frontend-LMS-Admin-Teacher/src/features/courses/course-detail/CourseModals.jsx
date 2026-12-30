@@ -52,7 +52,7 @@ export default function CourseModals({
 
   return (
     <>
-      {/* Modal Tambah Sesi Baru */}
+      {/* Add new session modal */}
       <Modal
         isOpen={showAddSessionModal}
         onClose={() => setShowAddSessionModal(false)}
@@ -206,7 +206,7 @@ export default function CourseModals({
         </form>
       </Modal>
 
-      {/* Modal Edit Sesi */}
+      {/* Edit session modal */}
       <Modal
         isOpen={Boolean(editingSession)}
         onClose={() => setEditingSession?.(null)}
@@ -325,7 +325,7 @@ export default function CourseModals({
         )}
       </Modal>
 
-      {/* Modal Quiz per Module / Pretest Sesi */}
+      {/* Module quiz / session pretest editor modal */}
       <Modal
         isOpen={Boolean(moduleQuizModalSession)}
         onClose={() => setModuleQuizModalSession(null)}
@@ -370,7 +370,7 @@ export default function CourseModals({
         </div>
       </Modal>
 
-      {/* Modal Tambah Konten ke Sesi */}
+      {/* Submit material to session modal */}
       {submitModalSession && (
         <SubmitMaterialModal
           initialCourseId={detail?.course?.course_id || id}
@@ -398,7 +398,7 @@ export default function CourseModals({
         />
       )}
 
-      {/* Modal Detail Materi Terbit */}
+      {/* Published material detail modal */}
       {selectedDetailMaterial && (
         <FinalMaterialDetailModal
           material={selectedDetailMaterial}

@@ -11,7 +11,7 @@
     max-height: none;
     margin: 0;
     border: 0;
-    padding: 16px;
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
     background: rgba(15, 23, 42, 0.35);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);

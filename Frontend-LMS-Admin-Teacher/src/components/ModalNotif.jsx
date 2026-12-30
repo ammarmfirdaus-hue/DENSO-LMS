@@ -4,16 +4,26 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { BellRing, BookOpen, ClipboardCheck, MessageSquare, Settings, Megaphone, X } from 'lucide-react';
 import { resolveNotificationImageUrl } from '../api/client';
+import useSheetSwipeDismiss from '../hooks/useSheetSwipeDismiss';
 import { useLang } from '../utils/i18n';
 import { registerModalLayer } from '../utils/modalStack';
 
-// Portal modal for broadcast/important realtime notifications with responsive mobile sheet & stacked Escape support.
+// Portal modal for broadcast/important realtime notifications with swipe-down dismiss & stacked Escape support.
 export default function ModalNotif({ isOpen, notification, onClose, queueRemaining = 0, autoCloseMs = 0 }) {
   const modalId = useId();
+  const backdropRef = useRef(null);
+  const dialogRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const timerBarRef = useRef(null);
   const [zIndex, setZIndex] = useState(90);
   const { locale } = useLang();
+
+  useSheetSwipeDismiss({
+    enabled: Boolean(isOpen && notification && onClose),
+    panelRef: dialogRef,
+    backdropRef,
+    onClose,
+  });
 
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
@@ -21,8 +31,9 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
 
   useLayoutEffect(() => {
     if (!isOpen || !notification) return undefined;
-    const layer = registerModalLayer(modalId, () => onCloseRef.current?.(), 90);
+    const layer = registerModalLayer(modalId, () => onCloseRef.current?.(), 90, backdropRef.current);
     setZIndex(layer.zIndex);
+    layer.setContainer(backdropRef.current);
     return () => layer.cleanup();
   }, [isOpen, notification, modalId]);
 
@@ -62,6 +73,8 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
 
   const content = (
     <div
+      ref={backdropRef}
+      data-modal-layer="true"
       style={{ zIndex }}
       className="dls-modal-backdrop fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-6 md:p-10"
     >
@@ -75,16 +88,24 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
       />
       <dialog
         open
+        ref={dialogRef}
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby="modal-notif-title"
-        className="dls-modal-panel relative z-10 m-0 my-0 flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl rounded-b-none border-0 p-0 text-inherit sm:max-h-[85dvh] sm:rounded-[14px]"
+        className="dls-modal-panel relative z-10 m-0 my-0 flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[16px] rounded-b-none border-0 p-0 text-inherit focus:outline-none sm:max-h-[86dvh] sm:rounded-[12px]"
       >
         <div
-          className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300/80 sm:hidden dark:bg-slate-700"
+          data-sheet-handle="true"
+          className="dls-sheet-handle flex shrink-0 items-center justify-center pb-1 pt-2.5 sm:hidden"
           aria-hidden="true"
-        />
-        {/* Clean White Header with Hairline Divider */}
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#EBECEF] px-4 py-3 sm:px-7 sm:py-5 dark:border-[#2e2e2e]">
+        >
+          <span className="h-1 w-10 rounded-full bg-slate-300/90 dark:bg-white/25" />
+        </div>
+        {/* Clean Typography-First Header */}
+        <div
+          data-sheet-header="true"
+          className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2.5 sm:px-6 sm:pb-3.5 sm:pt-5"
+        >
           <div className="flex min-w-0 items-start gap-3">
             <span
               className={`grid size-9 shrink-0 place-items-center rounded-[10px] ${
@@ -138,7 +159,7 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
         )}
 
         {/* Body */}
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-7 sm:py-6">
+        <div className="dls-modal-body min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-7 sm:py-6">
           <h3
             id="modal-notif-title"
             data-no-i18n="true"
@@ -167,7 +188,7 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
         </div>
 
         {/* Hairline Footer */}
-        <div className="flex shrink-0 flex-col-reverse items-center justify-between gap-2.5 border-t border-[#EBECEF] bg-[#FAFBFD]/90 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:gap-3 sm:px-7 sm:py-4 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/90">
+        <div className="dls-modal-footer flex shrink-0 flex-col-reverse items-center justify-between gap-2.5 border-t border-[#EBECEF] bg-[#FAFBFD]/90 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:gap-3 sm:px-7 sm:py-4 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/90">
           <Link
             to="/notifications"
             onClick={onClose}

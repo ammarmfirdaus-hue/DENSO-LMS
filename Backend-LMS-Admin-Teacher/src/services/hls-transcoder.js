@@ -1,3 +1,4 @@
+// Transcodes uploaded videos to adaptive HLS streams via ffmpeg and optional S3 upload.
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');

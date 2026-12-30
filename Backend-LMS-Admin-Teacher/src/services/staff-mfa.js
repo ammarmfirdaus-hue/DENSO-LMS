@@ -1,3 +1,4 @@
+// Manages TOTP MFA enrollment, verification, recovery codes, and challenge tokens.
 const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');

@@ -181,13 +181,13 @@ test('SubmitMaterialModal handles validation warnings and edge cases', async () 
   expect(showAlert).toBeDefined();
 
   // EditMaterialModal invalid youtube url warning via direct form submit
-  const { container: editWrap } = render(
+  render(
     <EditMaterialModal
       submission={{ submission_id: 3, title: 'Vid', material_type: 'video', content: '' }}
       onClose={jest.fn()}
       onSuccess={jest.fn()}
     />
   );
-  fireEvent.submit(editWrap.querySelector('form'));
+  fireEvent.submit(document.getElementById('edit-material-form'));
   await waitFor(() => expect(showAlert.warning).toHaveBeenCalled());
 });

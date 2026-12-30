@@ -77,7 +77,8 @@ function dlsRenderStudentFiltersScript(array $courses): void
             sessionStorage.setItem('studentFilters', JSON.stringify(activeFilters));
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (function() {
+            function initCourseFilters() {
             if (localStorage.getItem('hasUnreadNotifications') === 'false') {
                 document.querySelectorAll('.notification-dot').forEach(dot => dot.classList.add('hidden'));
             }
@@ -322,7 +323,10 @@ function dlsRenderStudentFiltersScript(array $courses): void
             }
 
             updateUI();
-        });
+            }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initCourseFilters);
+            else initCourseFilters();
+        })();
     </script>
     <?php
 }
@@ -371,10 +375,10 @@ function dlsRenderViewDxLmsMStudentFilters(array $dlsVars = []): void
                     <button type="button" id="reset-btn" class="fd-btn fd-btn-ghost fd-btn-sm text-[#d71920] font-semibold hidden">Reset Semua</button>
                 </div>
 
-                <fieldset class="filter-chip-list border-0 p-0 m-0 min-w-0 flex flex-wrap gap-[6px] pb-[6px] relative" aria-label="Filter kategori course">
-                    <button type="button" class="filter-chip" data-filter="Semua" aria-pressed="true">Semua</button>
+                <fieldset data-dls-action-ignore="true" class="filter-chip-list border-0 p-0 m-0 min-w-0 flex flex-nowrap overflow-x-auto gap-[6px] pb-[6px] relative [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Filter kategori course">
+                    <button type="button" class="filter-chip shrink-0 whitespace-nowrap" data-filter="Semua" aria-pressed="true">Semua</button>
                     <?php foreach ($categoriesList as $cat) : ?>
-                    <button type="button" class="filter-chip" data-filter="<?= e($cat) ?>" aria-pressed="false"><?= e($cat) ?></button>
+                    <button type="button" class="filter-chip shrink-0 whitespace-nowrap" data-filter="<?= e($cat) ?>" aria-pressed="false"><?= e($cat) ?></button>
                     <?php endforeach; ?>
                 </fieldset>
             </div>
@@ -395,7 +399,7 @@ function dlsRenderViewDxLmsMStudentFilters(array $dlsVars = []): void
             <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
                 <div class="dls-skel-box h-36 w-full rounded-none"></div>
                 <div class="space-y-3 p-4">
-                    <div class="dls-skel-box size-4/5"></div>
+                    <div class="dls-skel-box h-4 w-4/5 rounded-md"></div>
                     <div class="dls-skel-box h-3 w-full"></div>
                     <div class="dls-skel-box h-9 w-full rounded-xl"></div>
                 </div>

@@ -387,18 +387,19 @@
             btn.dataset.dlsSearchClear = 'true';
             btn.setAttribute('aria-label', 'Reset pencarian');
             btn.setAttribute('title', 'Reset pencarian');
-            btn.className = 'hidden inline-flex items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 cursor-pointer';
+            btn.className = 'items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 cursor-pointer';
+            btn.style.display = 'none';
             btn.style.position = 'absolute';
-            btn.style.right = '3px';
+            btn.style.right = '4px';
             btn.style.top = '50%';
             btn.style.transform = 'translateY(-50%)';
-            btn.style.width = '38px';
-            btn.style.height = '38px';
+            btn.style.width = '28px';
+            btn.style.height = '28px';
             btn.style.zIndex = '5';
-            btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px;line-height:1;" aria-hidden="true">close</span>';
+            btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:15px;line-height:1;" aria-hidden="true">close</span>';
 
             var syncVisibility = function () {
-                btn.classList.toggle('hidden', String(input.value || '').length === 0);
+                btn.style.display = String(input.value || '').length === 0 ? 'none' : 'inline-flex';
             };
 
             btn.addEventListener('click', function (e) {

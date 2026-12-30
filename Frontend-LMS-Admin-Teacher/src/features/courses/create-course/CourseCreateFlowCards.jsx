@@ -119,9 +119,7 @@ function CourseCoverUploader({ coverFile, coverPreview, coverInputRef, onSelectC
           }`}
         >
           {coverPreview ? (
-            <>
-              <img src={coverPreview} alt="Pratinjau sampul course" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
-            </>
+            <img src={coverPreview} alt="Pratinjau sampul course" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center">
               <span className="grid size-10 place-items-center rounded-xl bg-red-50 text-primary transition group-hover:scale-105 dark:bg-red-950/50 dark:text-red-400">

@@ -1,3 +1,4 @@
+// Handles SCORM package upload, launch, CMI runtime persistence, and xAPI queries.
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const express = require('express');

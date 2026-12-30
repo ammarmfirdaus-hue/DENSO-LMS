@@ -283,7 +283,7 @@ export default function BackupRestorePage() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-2.5 text-center">
+              <div className="grid grid-cols-1 gap-2 text-center min-[360px]:grid-cols-3 sm:gap-2.5">
                 <div className="rounded-xl border border-outline/50 bg-surface-low/60 p-3 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
                   <span className="block text-[11px] text-muted">Diproses</span>
                   <strong className="font-mono text-lg font-bold text-on-surface">

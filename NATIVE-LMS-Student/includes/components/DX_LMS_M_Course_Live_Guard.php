@@ -32,7 +32,7 @@ function dlsRenderComponentDxLmsMCourseLiveGuard(array $dlsVars = []): void
             clearInterval(pollTimer);
             pollTimer = null;
         }
-        // Nonaktifkan form submit agar tidak terjadi double-post/error saat course ditarik
+        // Disable submit buttons to prevent double-posts while course is unpublished
         document.querySelectorAll('form button[type="submit"], #markCompleteBtn').forEach(function (btn) {
             btn.disabled = true;
         });

@@ -69,8 +69,9 @@ function registerQueryRoutes(router) {
       const result = await pool.request()
         .input('npk', sql.VarChar(50), req.user.sub)
         .input('isAdmin', sql.Bit, req.user.role !== 'teacher')
-        .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,
-          c.validity_days,c.prerequisite_course_ids,c.recertify_course_id,
+        .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.target_department_id,c.enrollment_scope,
+          c.validity_days,c.recertify_course_id,
+          (SELECT cp.prerequisite_course_id FROM dbo.course_prerequisites cp WHERE cp.course_id=c.course_id ORDER BY cp.prerequisite_course_id FOR JSON PATH) AS prerequisite_course_rows,
           c.review_status,c.reviewer_npk,COALESCE(rev.fullname, c.reviewer_name, c.reviewer_npk) AS reviewer_name,c.reviewer_comment,c.admin_comment,
           c.reviewed_at,c.published_at,c.thumbnail_path,c.status,c.assigned_trainer_npk,COALESCE(trainer.fullname, c.assigned_trainer_name, c.assigned_trainer_npk) AS assigned_trainer_name,
           ISNULL(sc.session_count, 0) AS session_count,
@@ -91,8 +92,18 @@ function registerQueryRoutes(router) {
 
       const page = paginateCollection(req, result.recordset.map(course => {
         const st = learnerStatsByCode.get(String(course.course_code)) || DEFAULT_LEARNER_STATS;
+        let prereqIds = [];
+        if (course.prerequisite_course_rows) {
+          try {
+            const parsed = JSON.parse(course.prerequisite_course_rows);
+            if (Array.isArray(parsed)) prereqIds = parsed.map((p) => Number(p.prerequisite_course_id)).filter((n) => n > 0);
+          } catch { prereqIds = []; }
+        }
+        const cleanCourse = { ...course };
+        delete cleanCourse.prerequisite_course_rows;
         return {
-          ...course,
+          ...cleanCourse,
+          prerequisite_course_ids: prereqIds,
           ...st,
           public_id: encodePublicId('course', course.course_id)
         };

@@ -104,11 +104,12 @@ BuilderSessionHeaderControls.propTypes = {
   onRemoveSession: PropTypes.func.isRequired,
 };
 
-function BuilderSessionBody({ sess, sIdx, courseTitle, isEvalSession, catMeta, isDraftSess, qCount, kkm, mats, materialFiles, onOpenQuizModal, onOpenMaterialModal, onRemoveMaterial, onMoveMaterial }) {
+function BuilderSessionBody({ sess, sIdx, courseTitle, isEvalSession, isPosttest, catMeta, isDraftSess, qCount, kkm, mats, materialFiles, onOpenQuizModal, onOpenMaterialModal, onRemoveMaterial, onMoveMaterial }) {
   if (isEvalSession) {
     const draftStateText = isDraftSess ? 'draft' : 'aktif';
+    const kkmSuffix = isPosttest ? ` (KKM ${kkm})` : '';
     const evalSummaryText = qCount > 0
-      ? `${catMeta.label} ${draftStateText} dengan ${qCount} soal (KKM ${kkm}).`
+      ? `${catMeta.label} ${draftStateText} dengan ${qCount} soal${kkmSuffix}.`
       : `Belum ada soal ${catMeta.label}. Klik "Kelola Soal ${catMeta.label}" di atas untuk menambahkan soal atau import Excel.`;
     return (
       <SessionTreeBranch centered>
@@ -182,6 +183,7 @@ BuilderSessionBody.propTypes = {
   sIdx: PropTypes.number.isRequired,
   courseTitle: PropTypes.string,
   isEvalSession: PropTypes.bool,
+  isPosttest: PropTypes.bool,
   catMeta: PropTypes.object.isRequired,
   isDraftSess: PropTypes.bool,
   qCount: PropTypes.number.isRequired,
@@ -392,7 +394,7 @@ export default function CourseBuilderSessionsCard({
                     </span>
                   </button>
 
-                  <div className="flex shrink-0 flex-wrap items-center gap-1.5 lg:pl-2">
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 lg:pl-2">
                     <BuilderSessionHeaderControls
                       sess={sess}
                       isPretest={isPretest}
@@ -431,6 +433,7 @@ export default function CourseBuilderSessionsCard({
                       sIdx={sIdx}
                       courseTitle={courseTitle}
                       isEvalSession={isEvalSession}
+                      isPosttest={isPosttest}
                       catMeta={catMeta}
                       isDraftSess={isDraftSess}
                       qCount={qCount}

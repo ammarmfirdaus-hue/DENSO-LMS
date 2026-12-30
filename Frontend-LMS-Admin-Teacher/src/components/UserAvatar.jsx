@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { API_BASE } from '../api/client';
+import { API_BASE, getStudentAppUrl } from '../api/client';
 import ProgressiveImage from './ProgressiveImage';
 
 // Resolves avatar paths against API_BASE while mapping /uploads/ assets to the Student app origin.
@@ -9,9 +9,7 @@ export function resolveAvatarUrl(avatarPath) {
   if (!value) return '';
   if (/^https?:\/\//i.test(value)) return value;
   if (value.startsWith('/uploads/')) {
-    let studentOrigin = String(import.meta.env?.VITE_STUDENT_APP_URL || 'http://127.0.0.1:8082');
-    while (studentOrigin.endsWith('/')) studentOrigin = studentOrigin.slice(0, -1);
-    return `${studentOrigin}${value}`;
+    return `${getStudentAppUrl()}${value}`;
   }
   let base = String(API_BASE || '');
   while (base.endsWith('/')) base = base.slice(0, -1);

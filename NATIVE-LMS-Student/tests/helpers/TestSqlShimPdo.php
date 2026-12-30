@@ -135,14 +135,20 @@ CREATE TABLE courses (
   description TEXT NULL,
   category TEXT NOT NULL DEFAULT 'Wajib',
   target_division TEXT NULL,
+  target_department_id INTEGER NULL,
   thumbnail_path TEXT NULL,
   enrollment_scope TEXT NOT NULL DEFAULT 'all',
   validity_days INTEGER NULL,
-  prerequisite_course_ids TEXT NULL,
   status TEXT NOT NULL DEFAULT 'active',
   assigned_trainer_name TEXT NULL,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE course_prerequisites (
+  course_id INTEGER NOT NULL,
+  prerequisite_course_id INTEGER NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (course_id, prerequisite_course_id)
 );
 CREATE TABLE course_target_students (
   course_id INTEGER NOT NULL,

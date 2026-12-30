@@ -163,6 +163,11 @@ function dlsRenderTailwindHeadScripts(string $basePath, bool $skipHeavyPlugins, 
 <script src="<?= $basePath ?>assets/js/DX_LMS_M_Notifications_Badge.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Notifications_Badge.js') ?>" defer></script>
 <script src="<?= $basePath ?>assets/js/DX_LMS_M_Table_Scroll_Hint.js?v=<?= dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Table_Scroll_Hint.js') ?>" defer></script>
     <?php endif; ?>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Top_Progress.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Top_Progress.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Modal_Lock.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Modal_Lock.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<?php if (!$skipHeavyPlugins) : ?>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Soft_Nav.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Soft_Nav.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<?php endif; ?>
 <script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Action_Controls.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Action_Controls.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
 <script src="<?= htmlspecialchars($basePath . 'assets/js/DX_LMS_M_Pwa_Install.js?v=' . dlsAssetMtime(APP_ROOT . '/public/assets/js/DX_LMS_M_Pwa_Install.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php

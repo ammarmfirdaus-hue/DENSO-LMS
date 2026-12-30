@@ -71,11 +71,12 @@ function incrementCodeAvoidDuplicates(baseCode, existingCodesSet) {
 
 async function submitCoursesSequentially(validatedEntries, succeededKeys) {
   let lastCreated = null;
-  for (const entry of validatedEntries) {
-    const result = await executeCreateCourseSequence(entry.payload); // eslint-disable-line no-await-in-loop
+  await validatedEntries.reduce(async (chain, entry) => {
+    await chain;
+    const result = await executeCreateCourseSequence(entry.payload);
     succeededKeys.add(entry.key);
     lastCreated = { ...entry.payload, ...result };
-  }
+  }, Promise.resolve());
   return lastCreated;
 }
 

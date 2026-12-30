@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
-import { ChevronUp, LogOut, Moon, Sun, UserCog } from 'lucide-react';
+import { ChevronUp, Globe, LogOut, Moon, Sun, UserCog } from 'lucide-react';
 import { resolveRoleLabel } from '../../utils/access-control';
+import { LangSwitcher } from '../../utils/i18n';
 import UserAvatar from '../UserAvatar';
 
 // Bottom profile trigger and dropup menu for theme toggle, profile editing, and logout.
@@ -55,6 +56,14 @@ export default function SidebarProfileDropup({
                 }`}
               />
             </button>
+          </div>
+
+          <div className="mt-1 flex items-center justify-between gap-2 rounded-lg p-2 transition hover:bg-surface-low">
+            <div className="flex items-center gap-2 text-xs font-medium text-on-surface">
+              <Globe className="size-4 text-primary" aria-hidden="true" />
+              <span>Bahasa</span>
+            </div>
+            <LangSwitcher />
           </div>
 
           <button

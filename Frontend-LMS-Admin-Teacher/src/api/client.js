@@ -1,3 +1,5 @@
+import { topProgress } from '../utils/topProgress';
+
 function stripTrailingSlashes(value) {
   let s = String(value || '');
   while (s.endsWith('/')) s = s.slice(0, -1);
@@ -31,6 +33,28 @@ try {
 // Immutable initial export (avoids S6861 mutable export); use getApiBase() for dynamic updates.
 export const API_BASE = activeApiBase;
 export function getApiBase() { return activeApiBase; }
+
+// Resolves Student portal origin dynamically for domain, LAN, and localhost deployments.
+export function getStudentAppUrl() {
+  const runtimeUrl = stripTrailingSlashes(
+    typeof window !== 'undefined' && typeof window.__DLS_STUDENT_APP_URL__ === 'string'
+      ? window.__DLS_STUDENT_APP_URL__
+      : ''
+  );
+  if (runtimeUrl) return runtimeUrl;
+  const envUrl = stripTrailingSlashes(import.meta.env?.VITE_STUDENT_APP_URL || '');
+  if (envUrl) return envUrl;
+  if (typeof window !== 'undefined') {
+    const { protocol, hostname } = window.location;
+    if (hostname === 'dimaserlan.my.id' || hostname.endsWith('.dimaserlan.my.id')) {
+      return 'https://student.dimaserlan.my.id';
+    }
+    if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      return `${protocol}//${hostname}:8082`;
+    }
+  }
+  return 'http://127.0.0.1:8082';
+}
 
 function resolveAssetUrl(assetPath, apiBase = activeApiBase) {
   const value = String(assetPath || '').trim();
@@ -118,11 +142,18 @@ function isRetryableNetworkError(error, retryableMethod, attempt, retryLimit) {
  * Fetch API with a bounded timeout and retries for safe reads only.
  * Writes are never retried, so transient network errors cannot duplicate them.
  */
+function shouldTrackProgress(path) {
+  const clean = String(path || '');
+  return !/\/(?:heartbeat|presence|events|stream)(?:[/?]|$)/i.test(clean);
+}
+
 export async function fetchApi(path, options = {}) {
   const { timeoutMs = 20000, retries, ...requestOptions } = options;
   const method = String(requestOptions.method || 'GET').toUpperCase();
   const retryableMethod = method === 'GET' || method === 'HEAD';
   const retryLimit = computeRetryLimit(retryableMethod, retries);
+  const track = shouldTrackProgress(path);
+  const progressToken = track ? topProgress.start() : null;
 
   const attemptRequest = async (attempt) => {
     try {
@@ -146,7 +177,11 @@ export async function fetchApi(path, options = {}) {
     }
   };
 
-  return attemptRequest(0);
+  try {
+    return await attemptRequest(0);
+  } finally {
+    if (progressToken !== null) topProgress.done(progressToken);
+  }
 }
 
 // Legacy in-memory token holder; sessions rely on HttpOnly SSO cookies so set() is a no-op.

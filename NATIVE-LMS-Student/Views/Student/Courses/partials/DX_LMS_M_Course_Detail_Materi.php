@@ -113,7 +113,7 @@ function dlsRenderCourseDetailSessionQuizLeaf(array $session, array $ctx, bool $
     $sqStatus = (string) ($sessQuiz['status'] ?? 'terkunci');
     $sqDone = $sqStatus === 'selesai';
     $sqLabel = $isPretestSess ? 'Pretest' : 'Quiz Modul';
-    $sqSubtitle = $sqCount > 0 ? ($sqCount . ' Soal · KKM ' . (int) ($sessQuiz['passing_score'] ?? 75)) : 'Belum ada soal ' . $sqLabel;
+    $sqSubtitle = $sqCount > 0 ? ($sqCount . ' Soal') : 'Belum ada soal ' . $sqLabel;
     if ($sqDone) {
         $sqSubtitle .= $sessQuiz['score'] !== null ? ' · Nilai: ' . $sessQuiz['score'] : ' · Menunggu Penilaian';
     }

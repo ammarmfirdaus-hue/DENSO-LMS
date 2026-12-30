@@ -4,6 +4,7 @@ import { ClipboardCheck, Download, ShieldCheck, Trash2, UserPlus, Users, UserX }
 import { api } from '../../api/client';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
+import useAutoClear from '../../hooks/useAutoClear';
 import DataTable from '../../components/DataTable';
 import ListFilterBar from '../../components/ListFilterBar';
 import PageHeader from '../../components/PageHeader';
@@ -26,6 +27,7 @@ export default function ReviewersPage() {
   const [statusFilter, setStatusFilter] = useQueryParamState('status', 'all');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoClear(notice, setNotice);
   const [busy, setBusy] = useState(false);
   const [selectedReviewers, setSelectedReviewers] = useState(() => new Set());
   const [showCreateModal, setShowCreateModal] = useState(false);

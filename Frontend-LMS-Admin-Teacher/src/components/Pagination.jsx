@@ -114,7 +114,7 @@ export default function Pagination({
       aria-label={position === 'top' ? 'Navigasi halaman data (atas)' : 'Navigasi halaman data'}
       className={`flex flex-col items-center gap-3 ${position === 'top' ? 'border-b' : 'border-t'} border-outline/60 bg-surface-lowest/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/50`}
     >
-      {/* Sisi Kiri: Informasi Data & Baris Per Halaman */}
+      {/* Left side: entry summary and page-size selector */}
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-xs text-muted sm:justify-start sm:text-left">
         <span aria-live="polite" className="select-none">
           Menampilkan <strong className="font-semibold text-on-surface">{start}–{end}</strong> dari{' '}
@@ -138,9 +138,9 @@ export default function Pagination({
         </label>
       </div>
 
-      {/* Sisi Kanan: Lompat Halaman & Tombol Navigasi Angka */}
+      {/* Right side: page jump form and navigation controls */}
       <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-end">
-        {/* Form Cari/Lompat Nomor Halaman yang Terapit Rapi */}
+        {/* Compact direct page-number jump form */}
         {pageCount > 1 && (
           <form onSubmit={handleJumpSubmit} className="flex items-center gap-1.5 text-xs text-muted">
             <span className="whitespace-nowrap font-medium text-on-surface-variant select-none">
@@ -180,7 +180,7 @@ export default function Pagination({
 
         {/* Tombol Nomor & Panah Navigasi */}
         <fieldset className="m-0 border-0 p-0 flex items-center gap-1" aria-label="Pilih nomor halaman">
-          {/* Halaman Pertama (<<) */}
+          {/* First page (<<) */}
           <button
             type="button"
             data-dls-action-ignore="true"
@@ -193,7 +193,7 @@ export default function Pagination({
             <ChevronsLeft className="size-3.5" aria-hidden="true" />
           </button>
 
-          {/* Halaman Sebelumnya (<) */}
+          {/* Previous page (<) */}
           <button
             type="button"
             data-dls-action-ignore="true"
@@ -206,7 +206,7 @@ export default function Pagination({
             <ChevronLeft className="size-3.5" aria-hidden="true" />
           </button>
 
-          {/* Deretan Nomor Halaman */}
+          {/* Numeric page buttons */}
           {pages.map((value) => {
             if (value === 'ellipsis-start' || value === 'ellipsis-end') {
               return (
@@ -240,7 +240,7 @@ export default function Pagination({
             );
           })}
 
-          {/* Halaman Berikutnya (>) */}
+          {/* Next page (>) */}
           <button
             type="button"
             data-dls-action-ignore="true"
@@ -253,7 +253,7 @@ export default function Pagination({
             <ChevronRight className="size-3.5" aria-hidden="true" />
           </button>
 
-          {/* Halaman Terakhir (>>) */}
+          {/* Last page (>>) */}
           <button
             type="button"
             data-dls-action-ignore="true"

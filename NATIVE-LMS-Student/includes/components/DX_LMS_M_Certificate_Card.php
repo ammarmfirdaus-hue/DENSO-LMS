@@ -121,7 +121,7 @@ function dlsRenderComponentDxLmsMCertificateCard(array $dlsVars = []): void
         <?php endif; ?>
 
         <!-- Actions -->
-        <div class="mt-auto grid <?= $certVerifyCode !== '' ? 'grid-cols-3' : 'grid-cols-2' ?> gap-2 pt-4">
+        <div class="mt-auto grid <?= $certVerifyCode !== '' ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2' ?> gap-2 pt-4">
             <a href="<?= e($certFileUrl) ?>"
                target="_blank"
                rel="noopener noreferrer"
@@ -139,7 +139,7 @@ function dlsRenderComponentDxLmsMCertificateCard(array $dlsVars = []): void
             </a>
             <?php endif; ?>
             <a href="<?= e($certDownloadUrl) ?>"
-               class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#d71920] px-3 text-xs font-semibold text-white transition hover:bg-[#b9141b]">
+               class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#d71920] px-3 text-xs font-semibold text-white transition hover:bg-[#b9141b]<?= $certVerifyCode !== '' ? ' col-span-2 sm:col-span-1' : '' ?>">
                 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
                 <span>Unduh</span>
             </a>

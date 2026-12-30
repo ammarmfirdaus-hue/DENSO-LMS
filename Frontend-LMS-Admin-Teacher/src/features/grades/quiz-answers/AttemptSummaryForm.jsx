@@ -15,18 +15,28 @@ export default function AttemptSummaryForm({
   onSaveDraft,
   onRelease,
 }) {
+  const isPostTest =
+    activeAttempt.quiz_type !== 'module_quiz' &&
+    activeAttempt.exam_label !== 'Pretest' &&
+    activeAttempt.exam_label !== 'Quiz Modul';
+  const scorePassed = Number(activeAttempt.score) >= Number(activeAttempt.passing_score ?? 75);
+  const autoPassed = Number(computedStats.totalScore) >= Number(activeAttempt.passing_score ?? 75);
   return (
     <div className="grid gap-4 rounded-2xl border border-outline/60 bg-surface-low/50 p-4 lg:grid-cols-[1fr_360px] dark:border-[#2e2e2e] dark:bg-[#242424]/40">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-base font-bold text-on-surface">{activeAttempt.quiz_title}</h3>
           <StatusBadge status={activeAttempt.score_released ? 'published' : 'pending_review'} label={activeAttempt.score_released ? 'Nilai Dipublikasikan' : 'Menunggu Publikasi Nilai'} />
-          <StatusBadge status={activeAttempt.score >= activeAttempt.passing_score ? 'completed' : 'draft'} label={activeAttempt.score >= activeAttempt.passing_score ? 'Lulus KKM' : 'Belum Lulus / Perlu Koreksi'} />
+          {isPostTest && (
+            <StatusBadge status={scorePassed ? 'completed' : 'draft'} label={scorePassed ? 'Lulus KKM' : 'Belum Lulus / Perlu Koreksi'} />
+          )}
           <StatusBadge status={activeAttempt.is_auto_submit ? 'rejected' : 'completed'} label={activeAttempt.is_auto_submit ? `Auto-Submit (${activeAttempt.violation_count || 0} Pelanggaran)` : 'Submit Normal'} />
         </div>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
           <span>Skor saat ini: <strong className="font-mono text-sm text-on-surface">{activeAttempt.score}</strong> / 100</span>
-          <span>KKM: <strong className="font-mono text-on-surface">{activeAttempt.passing_score}</strong></span>
+          {isPostTest && (
+            <span>KKM: <strong className="font-mono text-on-surface">{activeAttempt.passing_score}</strong></span>
+          )}
           <span>PG Benar: <strong className="font-mono text-on-surface">{activeAttempt.correct_count}</strong> / {activeAttempt.total_questions} soal</span>
           {activeAttempt.submitted_at && (
             <span>
@@ -81,10 +91,16 @@ export default function AttemptSummaryForm({
                 {computedStats.ungradedIndices.length > 0 ? ` · ${computedStats.ungradedIndices.length} belum dikoreksi` : ' · Semua soal terkoreksi'}
               </span>
             </div>
-            <span className={`font-mono text-xl font-extrabold ${computedStats.totalScore >= activeAttempt.passing_score ? 'text-emerald-600' : 'text-primary'}`}>
-              {computedStats.totalScore}
-              <span className="text-xs font-semibold text-muted"> / 100</span>
-            </span>
+            {(() => {
+              const passColor = autoPassed ? 'text-emerald-600' : 'text-primary';
+              const scoreColor = isPostTest ? passColor : 'text-on-surface';
+              return (
+                <span className={`font-mono text-xl font-extrabold ${scoreColor}`}>
+                  {computedStats.totalScore}
+                  <span className="text-xs font-semibold text-muted"> / 100</span>
+                </span>
+              );
+            })()}
           </div>
           <label className="block text-[11px] font-bold text-muted">
             <span>Catatan / Umpan Balik</span>
@@ -115,6 +131,8 @@ export default function AttemptSummaryForm({
 AttemptSummaryForm.propTypes = {
   activeAttempt: PropTypes.shape({
     quiz_title: PropTypes.string,
+    quiz_type: PropTypes.string,
+    exam_label: PropTypes.string,
     score_released: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
     score: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     passing_score: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),

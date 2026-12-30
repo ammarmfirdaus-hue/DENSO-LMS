@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { api } from '../../api/client';
 import ListFilterBar from '../../components/ListFilterBar';
 import ListSkeleton from '../../components/ListSkeleton';
+import useAutoClear from '../../hooks/useAutoClear';
 import showAlert from '../../utils/alert';
 import { hasPermission } from '../../utils/access-control';
 import { useQueryParamState } from '../../utils/useQueryParamState';
@@ -37,6 +38,7 @@ export default function CourseDetailPage() {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoClear(notice, setNotice);
   const [busy, setBusy] = useState(false);
   const [contentSearch, setContentSearch] = useState('');
   const [editingSubmission, setEditingSubmission] = useState(null);
@@ -79,7 +81,7 @@ export default function CourseDetailPage() {
         participants: Array.isArray(res?.participants) ? res.participants : []
       });
     } catch {
-      // Abaikan jika gagal memuat peserta sementara
+      // Ignore transient participant fetch failures
     } finally {
       setParticipantsLoading(false);
     }

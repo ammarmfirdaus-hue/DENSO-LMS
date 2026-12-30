@@ -1,5 +1,5 @@
 import { jest, test, expect, beforeEach, afterEach } from '@jest/globals';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import React from 'react';
 
@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 // Verifies userGuide discovers visible page sections and FloatingGuideBubble.
-test('userGuide discovers visible page sections and FloatingGuideBubble', () => {
+test('userGuide discovers visible page sections and FloatingGuideBubble', async () => {
   render(
     <MemoryRouter initialEntries={['/courses']}>
       <main>
@@ -48,10 +48,10 @@ test('userGuide discovers visible page sections and FloatingGuideBubble', () => 
   const btn = screen.getByRole('button', { name: /Panduan Interaktif/i });
   fireEvent.pointerDown(btn, { pointerId: 1, button: 0, clientX: 50, clientY: 50 });
   fireEvent.pointerUp(btn, { pointerId: 1, button: 0, clientX: 50, clientY: 50 });
-  expect(screen.getByText(/Mulai Tur Lengkap Halaman Ini/i)).toBeTruthy();
+  expect(await screen.findByText(/Mulai Tur Lengkap Halaman Ini/i)).toBeTruthy();
 
   fireEvent.click(screen.getByText(/Mulai Tur Lengkap Halaman Ini/i));
-  expect(mockDriveSpy).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(mockDriveSpy).toHaveBeenCalledTimes(2));
 });
 
 // Verifies globalFormPersistence saves, restores, and edge cases.

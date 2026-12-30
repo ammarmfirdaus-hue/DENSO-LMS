@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { registerModalLayer } from '../utils/modalStack';
 import {
   ChevronLeft,
   ChevronRight,
@@ -88,6 +89,9 @@ export default function GlobalImagePreview() {
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [dims, setDims] = useState({ width: 0, height: 0 });
+  const modalId = useId();
+  const dialogRef = useRef(null);
+  const [zIndex, setZIndex] = useState(240);
 
   const closeViewer = useCallback(() => {
     setViewer(null);
@@ -150,18 +154,20 @@ export default function GlobalImagePreview() {
     };
   }, [openDirectPreview]);
 
-  // Locks body scroll and binds keyboard shortcuts (Esc, Arrows, +/-, 0, R) while the viewer is open.
+  // Locks background with inert + scroll lock and binds keyboard shortcuts (Esc, Arrows, +/-, 0, R).
+  useLayoutEffect(() => {
+    if (!viewer) return undefined;
+    const layer = registerModalLayer(modalId, closeViewer, 240, dialogRef.current);
+    setZIndex(layer.zIndex);
+    layer.setContainer(dialogRef.current);
+    return () => layer.cleanup();
+  }, [viewer, modalId, closeViewer]);
+
   useEffect(() => {
     if (!viewer) return undefined;
-    const prevOverflow = document.body.style.overflow;
-    if (!prevOverflow) document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        closeViewer();
-      } else if (event.key === 'ArrowLeft') {
+      if (event.key === 'ArrowLeft') {
         event.preventDefault();
         stepIndex(-1);
       } else if (event.key === 'ArrowRight') {
@@ -186,9 +192,8 @@ export default function GlobalImagePreview() {
     window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
-      if (!prevOverflow) document.body.style.overflow = '';
     };
-  }, [viewer, closeViewer, stepIndex]);
+  }, [viewer, stepIndex]);
 
   if (!viewer) return null;
 
@@ -225,10 +230,13 @@ export default function GlobalImagePreview() {
   const modalNode = (
     <dialog
       open
+      ref={dialogRef}
+      data-modal-layer="true"
       data-dls-image-preview-modal="true"
       aria-modal="true"
       aria-label={`Pratinjau gambar: ${current.alt}`}
-      className="fixed inset-0 z-[240] m-0 flex h-dvh max-h-none w-full max-w-none flex-col border-0 bg-slate-950/92 p-0 text-white backdrop-blur-sm"
+      style={{ zIndex }}
+      className="fixed inset-0 m-0 flex h-dvh max-h-none w-full max-w-none flex-col border-0 bg-slate-950/92 p-0 text-white overscroll-contain backdrop-blur-sm"
     >
       <button
         type="button"

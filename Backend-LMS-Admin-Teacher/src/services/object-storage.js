@@ -1,3 +1,4 @@
+// Minimal S3/MinIO client with AWS Signature V4 signing for uploads and presigned URLs.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');

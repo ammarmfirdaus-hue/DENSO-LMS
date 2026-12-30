@@ -1,3 +1,4 @@
+// Extracts SCORM zip packages safely, parses imsmanifest.xml, and stores package metadata.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');

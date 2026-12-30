@@ -121,8 +121,8 @@ async function loadLatestReviewEmailDelivery(courseId) {
 async function loadCourseOverview(courseId, { includeSubmissions = true, user = null, excludeDraftSessions = null } = {}) {
   const hideDrafts = excludeDraftSessions ?? (user?.role === 'reviewer');
   const courseResult = await pool.request().input('id', sql.BigInt, courseId)
-    .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.enrollment_scope,
-      c.validity_days,c.prerequisite_course_ids,c.recertify_course_id,
+    .query(`SELECT c.course_id,c.course_code,c.title,c.description,c.category,c.target_division,c.target_department_id,c.enrollment_scope,
+      c.validity_days,c.recertify_course_id,
       c.review_status,c.reviewer_npk,c.reviewer_comment,c.admin_comment,c.reviewed_at,c.published_at,
       c.thumbnail_path,c.status,c.created_at,c.updated_at,
       c.created_by,c.updated_by,
@@ -142,6 +142,9 @@ async function loadCourseOverview(courseId, { includeSubmissions = true, user = 
   course.public_id = encodePublicId('course', course.course_id);
   course.review_status = course.review_status || 'draft';
   course.enrollment_scope = course.enrollment_scope || 'all';
+  const prereqRes = await pool.request().input('cid', sql.BigInt, courseId)
+    .query('SELECT prerequisite_course_id FROM dbo.course_prerequisites WHERE course_id=@cid ORDER BY prerequisite_course_id');
+  course.prerequisite_course_ids = prereqRes.recordset.map((r) => Number(r.prerequisite_course_id));
 
   const draftClause = hideDrafts ? "AND status='active'" : '';
   const draftSessionJoinClause = hideDrafts ? "AND s.status='active'" : '';

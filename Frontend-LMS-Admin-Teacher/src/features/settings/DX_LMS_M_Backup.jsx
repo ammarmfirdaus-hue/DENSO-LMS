@@ -17,7 +17,7 @@ export const DATASETS = [
   ['positions', 'Jabatan / Posisi'],
   ['plants', 'Plant / Lokasi'],
   ['employees', 'Pengguna (Staff)'],
-  ['students', 'Akun Student (MySQL)'],
+  ['students', 'Akun Student'],
   ['courses', 'Course'],
   ['courseTargetStudents', 'Target peserta course'],
   ['courseReviewLinks', 'Tautan review course'],

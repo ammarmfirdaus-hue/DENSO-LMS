@@ -61,12 +61,15 @@ export default function AutoBackupStatusCard({ refreshKey = 0, onLoadingChange }
 
   const lastDrill = status?.lastDrill;
   const drillPassed = lastDrill?.status === 'passed';
+  const drillTotalTables = lastDrill
+    ? (Number(lastDrill.sqlserverTables) || 0) + (Number(lastDrill.mysqlTables) || 0)
+    : 0;
   const archives = Array.isArray(status?.archives) ? status.archives : [];
 
   return (
     <Card
       title="Status Backup Otomatis & Vault Server"
-      subtitle="Jadwal cron terenkripsi AES-256-GCM untuk SQL Server & MariaDB beserta hasil uji pemulihan."
+      subtitle="Jadwal pencadangan otomatis terenkripsi AES-256-GCM beserta hasil uji pemulihan."
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-outline/60 bg-surface-low/40 p-3.5 dark:border-[#2e2e2e] dark:bg-[#242424]/40">
@@ -85,9 +88,11 @@ export default function AutoBackupStatusCard({ refreshKey = 0, onLoadingChange }
               <p className="mt-1 text-xs font-semibold text-on-surface">
                 {new Date(lastDrill.verifiedAt).toLocaleString('id-ID')}
               </p>
-              <p className="mt-0.5 text-[11px] text-muted">
-                SQL Server: {lastDrill.sqlserverTables ?? '-'} tabel · MySQL: {lastDrill.mysqlTables ?? '-'} tabel
-              </p>
+              {drillTotalTables > 0 && (
+                <p className="mt-0.5 text-[11px] text-muted">
+                  {drillTotalTables} tabel terverifikasi
+                </p>
+              )}
             </>
           ) : (
             <p className="mt-1 text-xs text-muted">Belum ada catatan uji restore.</p>
@@ -131,54 +136,56 @@ export default function AutoBackupStatusCard({ refreshKey = 0, onLoadingChange }
           <span className="text-[11px] text-muted">{status?.schedule?.weeklyDrill || 'Minggu 03:30 UTC'}</span>
         </div>
 
-        {loading && !status ? (
-          <p className="py-4 text-xs text-muted">Memuat status backup otomatis...</p>
-        ) : archives.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-outline px-4 py-5 text-center text-xs text-muted">
-            Belum ada arsip terenkripsi di vault server.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {archives.map((archive) => (
-              <div
-                key={`${archive.dbType}:${archive.filename}`}
-                className="flex flex-col gap-2 rounded-xl border border-outline/60 bg-surface-low/50 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#242424]/40"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge
-                      status={archive.dbType === 'sqlserver' ? 'info' : 'completed'}
-                      label={archive.dbType === 'sqlserver' ? 'SQL Server' : 'MariaDB'}
-                    />
-                    <span className="truncate font-mono text-xs font-semibold text-on-surface">
-                      {archive.filename}
-                    </span>
-                    {archive.hasSha256 && (
-                      <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        SHA-256
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[11px] text-muted">
-                    {formatArchiveBytes(archive.sizeBytes)} · {new Date(archive.modifiedAt).toLocaleString('id-ID')}
-                  </p>
-                </div>
-
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  loading={downloadingName === archive.filename}
-                  disabled={downloadingName === archive.filename}
-                  onClick={() => { void downloadArchive(archive); }}
-                  icon={<Download className="size-3.5" />}
+        {(() => {
+          if (loading && !status) {
+            return <p className="py-4 text-xs text-muted">Memuat status backup otomatis...</p>;
+          }
+          if (archives.length === 0) {
+            return (
+              <p className="rounded-lg border border-dashed border-outline px-4 py-5 text-center text-xs text-muted">
+                Belum ada arsip terenkripsi di vault server.
+              </p>
+            );
+          }
+          return (
+            <div className="space-y-2">
+              {archives.map((archive) => (
+                <div
+                  key={`${archive.dbType}:${archive.filename}`}
+                  className="flex flex-col gap-2 rounded-xl border border-outline/60 bg-surface-low/50 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#2e2e2e] dark:bg-[#242424]/40"
                 >
-                  Unduh .enc
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-mono text-xs font-semibold text-on-surface">
+                        {archive.filename}
+                      </span>
+                      {archive.hasSha256 && (
+                        <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          SHA-256
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] text-muted">
+                      {formatArchiveBytes(archive.sizeBytes)} · {new Date(archive.modifiedAt).toLocaleString('id-ID')}
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    loading={downloadingName === archive.filename}
+                    disabled={downloadingName === archive.filename}
+                    onClick={() => { void downloadArchive(archive); }}
+                    icon={<Download className="size-3.5" />}
+                  >
+                    Unduh .enc
+                  </Button>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
       </div>
     </Card>
   );

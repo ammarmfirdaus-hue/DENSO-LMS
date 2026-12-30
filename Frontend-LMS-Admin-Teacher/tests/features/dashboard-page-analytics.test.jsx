@@ -59,6 +59,10 @@ jest.mock('../../src/api/client', () => ({
 }));
 jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: { error: jest.fn(), success: jest.fn(), confirm: jest.fn(), warning: jest.fn() }
 }));
+jest.mock('../../src/components/DeferredViewport', () => ({
+  __esModule: true,
+  default: ({ children }) => children
+}));
 jest.mock('../../src/components/charts/DashboardCharts', () => ({
   ActivityTrendChart: () => <div data-testid="trend-chart" />,
   CoursePerformanceChart: () => <div data-testid="perf-chart" />,
@@ -98,7 +102,7 @@ describe('DashboardPage analytics, window switching, and edge cases', () => {
     await waitFor(() => {
       expect(screen.getByText('68%')).toBeTruthy();
     });
-    expect(screen.getByTestId('bucket-chart')).toBeTruthy();
+    expect(await screen.findByTestId('bucket-chart')).toBeTruthy();
 
     fireEvent.click(screen.getByText('14 Hari'));
     await waitFor(() => {
@@ -106,7 +110,7 @@ describe('DashboardPage analytics, window switching, and edge cases', () => {
     });
 
     fireEvent.click(screen.getByText('Format'));
-    expect(screen.getByTestId('type-chart')).toBeTruthy();
+    expect(await screen.findByTestId('type-chart')).toBeTruthy();
 
     act(() => {
       window.dispatchEvent(new CustomEvent('dls_activity_changed'));

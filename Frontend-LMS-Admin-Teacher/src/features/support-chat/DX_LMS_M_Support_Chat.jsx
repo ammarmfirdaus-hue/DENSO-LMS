@@ -338,16 +338,20 @@ export default function DX_LMS_M_Support_Chat() {
 
   return (
     <section className="space-y-4">
-      <div className="dls-card-surface flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
-        <div className="flex items-center gap-3">
-          <MessageCircle className="size-7 shrink-0 text-red-600 dark:text-red-400" />
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-white">Pusat Bantuan</h1>
+      <div className="dls-card-surface grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-xl p-4 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+        <div className="contents sm:flex sm:min-w-0 sm:flex-1 sm:items-center sm:gap-3">
+          <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 sm:contents">
+            <MessageCircle className="size-6 shrink-0 text-red-600 sm:size-7 dark:text-red-400" />
+            <h1 className="text-lg font-bold text-slate-900 sm:hidden dark:text-white">Pusat Bantuan</h1>
+          </div>
+          <div className="col-span-2 row-start-2 min-w-0 sm:col-auto sm:row-auto">
+            <h1 className="hidden text-lg font-bold text-slate-900 sm:block dark:text-white">Pusat Bantuan</h1>
             <p className="text-xs text-slate-500 dark:text-[#8f8f8f]">Balas pesan siswa secara real-time. Percakapan otomatis dihapus setelah 6 jam tanpa pesan baru.</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="col-start-2 row-start-1 self-center sm:flex sm:shrink-0 sm:flex-wrap sm:items-center sm:gap-2 sm:self-auto">
           <RefreshButton
+            responsiveIconOnly
             loading={loadingConvos || refreshing}
             onClick={async () => {
               setRefreshing(true);

@@ -66,39 +66,45 @@ test('CertificatePreviewModal, FinalMaterialDetailModal, and edge cases', async 
   const onCloseCert = jest.fn();
   const onDeleteCert = jest.fn();
   const { rerender } = render(
-    <div>
-      <CertificatePreviewModal
-        cert={{ certificate_id: 1, title: 'Sertifikat K3', award_type: 'certificate', original_filename: 'cert.png', mime_type: 'image/png', recipient_name: 'Dina', recipient_npk: '400001' }}
-        onClose={onCloseCert}
-        canDelete
-        onDelete={onDeleteCert}
-      />
-      <FinalMaterialDetailModal
-        material={{ material_id: 2, material_type: 'pdf', title: 'SOP PDF', course_title: 'LOTO', session_title: 'Sesi 1', created_at: new Date().toISOString() }}
-        onClose={jest.fn()}
-        canDelete
-        onDelete={jest.fn()}
-      />
-      <SubmissionPreviewModal
-        submission={{ submission_id: 3, material_type: 'document', title: 'Doc Sub', status: 'pending_review', admin_comment: 'Cek', reviewer_comment: 'Oke' }}
-        onClose={jest.fn()}
-        onEdit={jest.fn()}
-        onOpenReject={jest.fn()}
-        onReviewerApprove={jest.fn()}
-        onReviewerReject={jest.fn()}
-        onPublish={jest.fn()}
-        canEdit
-        isAdmin
-        canSendToReviewer
-        canReviewMaterial
-        canPublishMaterial
-        busy={false}
-      />
-    </div>
+    <CertificatePreviewModal
+      cert={{ certificate_id: 1, title: 'Sertifikat K3', award_type: 'certificate', original_filename: 'cert.png', mime_type: 'image/png', recipient_name: 'Dina', recipient_npk: '400001' }}
+      onClose={onCloseCert}
+      canDelete
+      onDelete={onDeleteCert}
+    />
   );
 
   fireEvent.click(screen.getByRole('button', { name: /Hapus Dokumen/i }));
   assert.equal(onDeleteCert.mock.calls.length, 1);
+
+  rerender(
+    <FinalMaterialDetailModal
+      material={{ material_id: 2, material_type: 'pdf', title: 'SOP PDF', course_title: 'LOTO', session_title: 'Sesi 1', created_at: new Date().toISOString() }}
+      onClose={jest.fn()}
+      canDelete
+      onDelete={jest.fn()}
+    />
+  );
+  assert.ok(screen.getByText(/Detail Materi Final/i));
+
+  rerender(
+    <SubmissionPreviewModal
+      submission={{ submission_id: 3, material_type: 'document', title: 'Doc Sub', status: 'pending_review', admin_comment: 'Cek', reviewer_comment: 'Oke' }}
+      onClose={jest.fn()}
+      onEdit={jest.fn()}
+      onOpenReject={jest.fn()}
+      onReviewerApprove={jest.fn()}
+      onReviewerReject={jest.fn()}
+      onPublish={jest.fn()}
+      canEdit
+      isAdmin
+      canSendToReviewer
+      canReviewMaterial
+      canPublishMaterial
+      busy={false}
+    />
+  );
+  assert.ok(screen.getAllByText(/Doc Sub/i).length > 0);
 
   rerender(
     <CertificatePreviewModal

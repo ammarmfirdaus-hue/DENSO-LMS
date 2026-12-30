@@ -120,8 +120,11 @@ export default function CertificateVerifyPage() {
     e.preventDefault();
     const clean = queryCode.trim();
     if (!clean) return;
-    void navigate(`/verify/${encodeURIComponent(clean)}`);
-    void verifyCode(clean);
+    if (clean === String(paramCode || '').trim()) {
+      void verifyCode(clean);
+    } else {
+      void navigate(`/verify/${encodeURIComponent(clean)}`);
+    }
   }
 
   const cert = result?.certificate;

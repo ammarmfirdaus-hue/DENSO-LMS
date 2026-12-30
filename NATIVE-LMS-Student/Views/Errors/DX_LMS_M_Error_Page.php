@@ -1,8 +1,8 @@
 <?php
 
 /**
- * Halaman Error Terpadu (Laravel-style) — DENSO LMS.
- * Mendukung kode status: 400, 401, 403, 404, 413, 419, 429, 500, 503.
+ * Unified error page (DENSO LMS).
+ * Supports HTTP status codes: 400, 401, 403, 404, 413, 419, 429, 500, 503.
  */
 
 // Renders the HTTP error page view.

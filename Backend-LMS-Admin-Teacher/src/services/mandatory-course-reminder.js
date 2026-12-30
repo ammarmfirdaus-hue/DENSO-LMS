@@ -83,10 +83,8 @@ async function processMandatoryCourseReminders({ minEnrollDays = DEFAULT_MIN_ENR
     return { processed: 0, notified: 0 };
   }
 
-  let notified = 0;
-  for (const row of rows) {
-    notified += await notifySingleMandatoryCourse(row, safeCooldown);
-  }
+  const outcomes = await Promise.all(rows.map((row) => notifySingleMandatoryCourse(row, safeCooldown)));
+  const notified = outcomes.reduce((sum, val) => sum + val, 0);
   if (notified > 0) {
     logAppEvent({
       level: 'INFO',

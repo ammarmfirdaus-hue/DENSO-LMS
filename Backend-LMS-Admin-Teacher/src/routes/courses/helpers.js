@@ -80,6 +80,39 @@ function isReviewSession(req) {
   return req.user?.role === 'reviewer' && req.user?.scope === 'reviewer_portal';
 }
 
+// Saves normalized course prerequisites into dbo.course_prerequisites (1NF junction table).
+async function saveCoursePrerequisites(courseId, prerequisiteCourseIds) {
+  const uniqueIds = Array.from(new Set(
+    (Array.isArray(prerequisiteCourseIds) ? prerequisiteCourseIds : [])
+      .map(Number)
+      .filter((n) => Number.isSafeInteger(n) && n > 0 && n !== Number(courseId))
+  ));
+  await pool.request().input('cid', sql.BigInt, courseId)
+    .query('DELETE FROM dbo.course_prerequisites WHERE course_id=@cid');
+  if (!uniqueIds.length) return [];
+  const req = pool.request().input('cid', sql.BigInt, courseId);
+  const placeholders = uniqueIds.map((pid, idx) => {
+    req.input(`pid${idx}`, sql.BigInt, pid);
+    return `@pid${idx}`;
+  });
+  await req.query(`
+    INSERT INTO dbo.course_prerequisites (course_id, prerequisite_course_id)
+    SELECT @cid, c.course_id
+    FROM dbo.courses c
+    WHERE c.course_id IN (${placeholders.join(',')}) AND c.course_id <> @cid
+  `);
+  return uniqueIds;
+}
+
+// Resolves a department_id FK from a department name (null when unmatched or empty).
+async function resolveDepartmentIdByName(name) {
+  const trimmed = String(name || '').trim();
+  if (!trimmed) return null;
+  const res = await pool.request().input('name', sql.NVarChar(120), trimmed)
+    .query('SELECT department_id FROM dbo.departments WHERE name=@name');
+  return res.recordset[0]?.department_id ?? null;
+}
+
 // Parses either a raw positive integer course ID or an encrypted public_id token.
 function parseCourseRouteId(value) {
   const raw = String(value || '');
@@ -314,6 +347,8 @@ module.exports = {
   parseCourseRouteId,
   resolveStoredThumbnailPath,
   saveCourseTargetStudents,
+  saveCoursePrerequisites,
+  resolveDepartmentIdByName,
   courseAccess,
   getCourseEditLock,
   isCoursePublished,

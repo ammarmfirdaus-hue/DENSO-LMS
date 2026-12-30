@@ -4,6 +4,7 @@ import { Server, RefreshCw, Save, Cable, CheckCircle2, AlertCircle } from 'lucid
 import { api, API_BASE, storeApiBaseUrl } from '../../api/client';
 import PageHeader from '../../components/PageHeader';
 import Card from '../../components/Card';
+import useAutoClear from '../../hooks/useAutoClear';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
 import showAlert from '../../utils/alert';
@@ -57,6 +58,7 @@ export default function ApiSettingsPage() {
   const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  useAutoClear(message, setMessage);
 
   async function fetchApiConfig() {
     const config = await api('/settings/api');

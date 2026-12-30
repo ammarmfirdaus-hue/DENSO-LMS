@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Memotong array data berdasarkan query string `page` dan `limit`.
+ * Slices an array according to `page` and `limit` query parameters.
  *
- * @param array $rows Kumpulan data mentah sebelum dipaginasi.
- * @return array Array berisi `data` slice dan metadata `pagination`.
+ * @param array $rows Raw rows before pagination.
+ * @return array Array containing `data` slice and `pagination` metadata.
  */
 function paginateApiRows(array $rows): array
 {

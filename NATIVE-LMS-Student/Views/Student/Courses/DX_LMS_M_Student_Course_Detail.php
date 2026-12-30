@@ -27,6 +27,8 @@ function dlsAccumulateSessionMaterialProgress(array $courseSessions, string $cou
     return [$totalMaterials, $doneMaterials, $nextUrl, $nextLabel];
 }
 
+const DLS_QUIZ_ROUTE_PREFIX = '?route=/student/quiz&id=';
+
 // Computes summary counts, quiz state, and next study CTA URL from course sessions.
 function dlsResolveCourseDetailMetrics(array $course, string $coursePublicId): array
 {
@@ -36,7 +38,7 @@ function dlsResolveCourseDetailMetrics(array $course, string $coursePublicId): a
     $quizMeta = is_array($course['quiz'] ?? null) ? $course['quiz'] : [];
     $quizStatus = (string) ($quizMeta['status'] ?? 'terkunci');
     if ($nextActionUrl === '' && $quizStatus !== 'terkunci' && $quizStatus !== 'selesai') {
-        $nextActionUrl = '?route=/student/quiz&id=' . urlencode($coursePublicId) . '&type=quiz';
+        $nextActionUrl = DLS_QUIZ_ROUTE_PREFIX . urlencode($coursePublicId) . '&type=quiz';
         $nextActionLabel = 'Mulai Post Test';
     }
 
@@ -147,32 +149,112 @@ function dlsRenderCourseDetailCapaianSummary(array $course, array $metrics): arr
     return [$passingScore, is_array($quizMeta['history'] ?? null) ? $quizMeta['history'] : []];
 }
 
+// Formats one session-level Pretest or Quiz Modul history entry for the Capaian card.
+function dlsFormatSessionQuizHistoryRow(array $sess, string $coursePublicId): ?array
+{
+    $sessQuiz = is_array($sess['session_quiz'] ?? null) ? $sess['session_quiz'] : [];
+    $hasAttempt = !empty($sessQuiz['attempt_id']) || ($sessQuiz['status'] ?? '') === 'selesai';
+    if (!$hasAttempt) {
+        return null;
+    }
+    $isPretest = strtolower((string) ($sess['session_category'] ?? '')) === 'pretest';
+    $released = !empty($sessQuiz['score_released']) && ($sessQuiz['score'] ?? null) !== null;
+    $fallbackLabel = $isPretest ? 'Pretest' : 'Quiz Modul';
+    return [
+        'is_posttest' => false,
+        'badge' => $fallbackLabel,
+        'badge_cls' => $isPretest
+            ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+            : 'bg-[#e8eef5] text-[#173e67] dark:bg-blue-950/40 dark:text-blue-300',
+        'title' => (string) ($sessQuiz['title'] ?? ($sess['title'] ?? $fallbackLabel)),
+        'date' => (string) ($sessQuiz['submitted_at'] ?? ''),
+        'released' => $released,
+        'score' => $released ? (float) $sessQuiz['score'] : null,
+        'passed' => false,
+        'href' => DLS_QUIZ_ROUTE_PREFIX . rawurlencode($coursePublicId) . '&type=quiz&quiz_id=' . (int) ($sessQuiz['quiz_id'] ?? 0),
+    ];
+}
+
+// Collects attempted Pretest, Quiz Modul, and Post Test rows for the Capaian history card.
+function dlsCollectCourseDetailEvalHistory(array $course, array $quizHistory, float $passingScore): array
+{
+    $coursePublicId = (string) ($course['public_id'] ?? publicCourseId($course['id'] ?? ''));
+    $rows = [];
+
+    foreach (($course['sessions'] ?? []) as $sess) {
+        $entry = dlsFormatSessionQuizHistoryRow($sess, $coursePublicId);
+        if ($entry !== null) {
+            $rows[] = $entry;
+        }
+    }
+
+    foreach ($quizHistory as $h) {
+        $val = (float) ($h['score'] ?? ($h['nilai'] ?? 0));
+        $rows[] = [
+            'is_posttest' => true,
+            'badge' => 'Post Test',
+            'badge_cls' => 'bg-[#fff1f2] text-[#d71920] dark:bg-red-950/40 dark:text-[#ff5f63]',
+            'title' => 'Percobaan ' . (string) ($h['attempt'] ?? 1),
+            'date' => (string) ($h['date'] ?? ''),
+            'released' => true,
+            'score' => $val,
+            'passed' => $val >= $passingScore,
+            'href' => DLS_QUIZ_ROUTE_PREFIX . rawurlencode($coursePublicId) . '&type=quiz',
+        ];
+    }
+
+    return $rows;
+}
+
+// Resolves display color class for an evaluation history score.
+function dlsEvalRowScoreClass(array $row): string
+{
+    if (!$row['is_posttest']) {
+        return 'text-[#2563eb] dark:text-blue-400';
+    }
+    return $row['passed'] ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#d71920] dark:text-[#ff5f63]';
+}
+
+// Renders one row inside the Capaian evaluation history list.
+function dlsRenderCourseDetailEvalRow(array $row): void
+{
+    $scoreCls = dlsEvalRowScoreClass($row);
+    ?>
+                                <a href="<?= e($row['href']) ?>" class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3 transition hover:opacity-85">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                                            <span class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide <?= $row['badge_cls'] ?>"><?= e($row['badge']) ?></span>
+                                            <p class="truncate text-sm font-semibold text-[#25292e] dark:text-[#ededed]"><?= e($row['title']) ?></p>
+                                        </div>
+                                        <?php if ($row['date'] !== '') : ?>
+                                        <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums"><?= date('d M Y, H:i', strtotime($row['date'])) ?></p>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if ($row['released']) : ?>
+                                    <span class="shrink-0 text-base font-bold tabular-nums <?= $scoreCls ?>"><?= e(number_format((float) $row['score'], 2, ',', '.')) ?></span>
+                                    <?php else : ?>
+                                    <span class="shrink-0 rounded bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 dark:text-amber-300">Menunggu</span>
+                                    <?php endif; ?>
+                                </a>
+    <?php
+}
+
 // Renders Forum & Capaian tabs inside Course Detail.
 function dlsRenderCourseDetailCapaianTab(array $course, array $metrics): void
 {
     [$passingScore, $quizHistory] = dlsRenderCourseDetailCapaianSummary($course, $metrics);
+    $evalRows = dlsCollectCourseDetailEvalHistory($course, $quizHistory, $passingScore);
     ?>
                         <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5">
-                            <h3 class="text-sm font-bold text-[#25292e] dark:text-[#ededed] mb-3">Riwayat Nilai Quiz / Post Test</h3>
-                            <?php if (!empty($quizHistory)) : ?>
+                            <h3 class="text-sm font-bold text-[#25292e] dark:text-[#ededed] mb-3">Riwayat Evaluasi (Pretest, Quiz &amp; Post Test)</h3>
+                            <?php if (!empty($evalRows)) : ?>
                             <div class="divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]">
-                                <?php foreach ($quizHistory as $h) :
-                                    $val = (float) ($h['score'] ?? ($h['nilai'] ?? 0));
-                                    $ok = $val >= $passingScore;
-                                    ?>
-                                <div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
-                                    <div>
-                                        <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Percobaan <?= e((string) ($h['attempt'] ?? 1)) ?></p>
-                                        <?php if (!empty($h['date'])) : ?>
-                                        <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums"><?= date('d M Y, H:i', strtotime((string) $h['date'])) ?></p>
-                                        <?php endif; ?>
-                                    </div>
-                                    <span class="text-base font-bold tabular-nums <?= $ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#d71920] dark:text-[#ff5f63]' ?>"><?= e((string) $val) ?></span>
-                                </div>
-                                <?php endforeach; ?>
+                                <?php foreach ($evalRows as $row) {
+                                    dlsRenderCourseDetailEvalRow($row);
+                                } ?>
                             </div>
                             <?php else : ?>
-                            <p class="text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada nilai Quiz / Post Test untuk course ini.</p>
+                            <p class="text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada riwayat Pretest, Quiz, atau Post Test untuk course ini.</p>
                             <?php endif; ?>
                         </div>
     <?php

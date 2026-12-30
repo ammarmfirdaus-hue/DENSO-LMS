@@ -195,7 +195,7 @@ export default function CourseReviewPanel({
           />
         )}
 
-        {/* Checklist Kelengkapan Wajib: Pretest, Modul/Materi, Post Test */}
+        {/* Required completeness checklist: pretest, modules/materials, post-test */}
         {!isCoursePublished && (
           <div
             className={`rounded-xl border px-4 py-3 text-xs ${

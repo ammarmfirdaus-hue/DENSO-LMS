@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { registerModalLayer } from '../utils/modalStack';
+import useSheetSwipeDismiss from '../hooks/useSheetSwipeDismiss';
 import { api } from '../api/client';
 import showAlert from '../utils/alert';
 import { compressImageToWebP } from '../utils/compress-forum-image';
@@ -48,8 +49,17 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
   const [isDark, setIsDark] = useState(() => getInitialTheme() === 'dark');
 
   const modalId = useId();
+  const backdropRef = useRef(null);
+  const dialogRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const [zIndex, setZIndex] = useState(50);
+
+  useSheetSwipeDismiss({
+    enabled: !requiredMode && Boolean(onClose),
+    panelRef: dialogRef,
+    backdropRef,
+    onClose,
+  });
 
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
@@ -58,8 +68,9 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
   useLayoutEffect(() => {
     const layer = registerModalLayer(modalId, () => {
       if (!requiredMode) onCloseRef.current?.();
-    }, 50);
+    }, 50, backdropRef.current);
     setZIndex(layer.zIndex);
+    layer.setContainer(backdropRef.current);
     return () => layer.cleanup();
   }, [modalId, requiredMode]);
 
@@ -173,6 +184,8 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
 
   return (
     <div
+      ref={backdropRef}
+      data-modal-layer="true"
       data-no-persist="true"
       style={{ zIndex }}
       className="dls-modal-backdrop fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-6 md:p-10"
@@ -189,12 +202,20 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
       )}
       <dialog
         open
+        ref={dialogRef}
+        tabIndex={-1}
         aria-modal="true"
         aria-label="Edit Profil Akun"
-        className="dls-modal-panel relative z-10 m-0 my-0 flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-2xl rounded-b-none border-0 p-0 text-inherit sm:max-h-[85dvh] sm:rounded-[12px]"
+        className="dls-modal-panel relative z-10 m-0 my-0 flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-[16px] rounded-b-none border-0 p-0 text-inherit focus:outline-none sm:max-h-[86dvh] sm:rounded-[12px]"
       >
-        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300/80 sm:hidden dark:bg-slate-700" aria-hidden="true" />
-        <div className="flex items-center justify-between gap-2 border-b border-[#EBECEF] px-4 dark:border-[#2e2e2e] sm:px-7">
+        <div
+          data-sheet-handle="true"
+          className="dls-sheet-handle flex shrink-0 items-center justify-center pb-1 pt-2.5 sm:hidden"
+          aria-hidden="true"
+        >
+          <span className="h-1 w-10 rounded-full bg-slate-300/90 dark:bg-white/25" />
+        </div>
+        <div data-sheet-header="true" className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-5 dark:border-white/[0.08] sm:px-6">
           <div className="flex items-center gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6">
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id;
@@ -224,7 +245,7 @@ export default function ProfileModal({ user, requiredMode = false, onClose, onUs
           )}
         </div>
 
-        <form onSubmit={handleSave} className="flex flex-1 flex-col overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pb-7 sm:pt-5">
+        <form onSubmit={handleSave} className="dls-modal-body flex flex-1 flex-col overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pb-7 sm:pt-5">
           {requiredMode && (
             <div className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-[12px] font-medium text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />

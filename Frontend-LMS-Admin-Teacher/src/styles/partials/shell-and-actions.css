@@ -44,6 +44,14 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+@media (max-width: 1023px) {
+  html[data-sidebar-open="true"],
+  html[data-sidebar-open="true"] body {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+  }
+}
+
 /* Base element typography and button background reset */
 @layer base {
   button, input, select, textarea { font: inherit; }

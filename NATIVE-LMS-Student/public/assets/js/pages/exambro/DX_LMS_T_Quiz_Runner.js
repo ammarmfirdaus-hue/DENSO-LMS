@@ -311,11 +311,18 @@
         } else if (cfg.submittedToast && cfg.hasAttempt) {
             onDlsReady(function (DLS) {
                 if (cfg.attemptReleased) {
-                    var fn = cfg.attemptPassed ? 'success' : 'info';
-                    DLS[fn](
-                        cfg.attemptPassed ? 'Selamat! ' + (cfg.evalLabel || 'Evaluasi') + ' Lulus' : (cfg.evalLabel || 'Evaluasi') + ' Berhasil Dikirim',
-                        'Skor Anda: ' + String(cfg.scoreFormatted || '') + '. ' + (cfg.attemptPassed ? 'Nilai memenuhi standar kelulusan.' : 'Belum mencapai nilai kelulusan.')
-                    );
+                    if (cfg.isPostTest === false) {
+                        DLS.info(
+                            (cfg.evalLabel || 'Evaluasi') + ' Berhasil Dikirim',
+                            'Skor Anda: ' + String(cfg.scoreFormatted || '') + '.'
+                        );
+                    } else {
+                        var fn = cfg.attemptPassed ? 'success' : 'info';
+                        DLS[fn](
+                            cfg.attemptPassed ? 'Selamat! ' + (cfg.evalLabel || 'Evaluasi') + ' Lulus' : (cfg.evalLabel || 'Evaluasi') + ' Berhasil Dikirim',
+                            'Skor Anda: ' + String(cfg.scoreFormatted || '') + '. ' + (cfg.attemptPassed ? 'Nilai memenuhi standar kelulusan.' : 'Belum mencapai nilai kelulusan.')
+                        );
+                    }
                 } else {
                     DLS.success(
                         (cfg.evalLabel || 'Evaluasi') + ' Berhasil Dikirim',

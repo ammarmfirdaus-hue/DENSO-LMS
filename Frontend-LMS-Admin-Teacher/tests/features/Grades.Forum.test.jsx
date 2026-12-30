@@ -6,6 +6,7 @@ import React from 'react';
 jest.mock('../../src/api/client', () => ({
   api: jest.fn(),
   fetchApi: jest.fn(),
+  resolveCourseThumbnailUrl: jest.fn((p) => p || null),
   API_BASE: 'http://127.0.0.1:3001/api/v1',
   authToken: { get: jest.fn(() => 'tok'), set: jest.fn(), clear: jest.fn() }
 }));

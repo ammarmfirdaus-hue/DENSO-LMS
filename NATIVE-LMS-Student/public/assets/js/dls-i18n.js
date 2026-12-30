@@ -183,7 +183,7 @@
     [/^·\s?Nilai: ([^\n]{1,80})$/i, function (m) { return '· Score: ' + m[1]; }],
     [/^Nilai:\s{0,4}([^\n]{1,160})$/i, function (m) { return 'Score: ' + m[1]; }],
     [/^Skor Anda: ([^\n]{1,80})$/i, function (m) { return 'Your Score: ' + m[1]; }],
-    [/^([^\n·]{1,120})\s*·\s*Akses\s+Course$/i, function (m) { return m[1] + ' · Course Access'; }],
+    [/^([^\n·]{1,120})\s*·\s*Akses\s+Course$/i, function (m) { return m[1].trim() + ' · Course Access'; }],
     [/^Buka\s+course\s+([^\n]{1,160})$/i, function (m) { return 'Open course ' + m[1]; }],
     [/^Jadwal pada ([^\n]{1,120})$/i, function (m) { return 'Schedule on ' + m[1]; }],
     [/^Detail progres: ([^\n]{1,160})$/i, function (m) { return 'Progress detail: ' + m[1]; }],
@@ -220,7 +220,7 @@
     [/^Kirim\s+Ulang\s*\((\d+)s\)$/i, function (m) { return 'Resend (' + m[1] + 's)'; }],
     [/^Dikunci\s*\((.+)\)$/i, function (m) { return 'Locked (' + m[1] + ')'; }],
     [/^([^·\n]{1,160}) · Dikirim ([^\n]{1,80}) · KKM (\d+)$/i, function (m) {
-      return m[1].trim() + ' · Submitted ' + m[2].trim() + ' · Pass ' + m[3];
+      return m[1].trim() + ' · Submitted ' + fmtEnDate(m[2].trim()) + ' · Pass ' + m[3];
     }],
     [/^Masih\s+ada\s+(\d+)\s+soal\s+yang\s+belum\s+dijawab\s*\(nomor:\s?([^)\n]{1,80})\)\.\s+Sistem\s+mengarahkan\s+Anda\s+ke\s+Soal\s*#(\d+)\.?$/i, function (m) {
       return 'There are still ' + m[1] + ' unanswered questions (numbers: ' + m[2] + '). Redirecting you to Question #' + m[3] + '.';

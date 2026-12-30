@@ -27,12 +27,18 @@ function validateUnitName(name, maxLen, label) {
   return null;
 }
 
-async function propagateEmployeeFieldRename(column, oldName, newName, maxLen) {
+async function propagateEmployeeFieldRename(column, oldName, newName, maxLen, unitId) {
   if (newName === oldName) return;
   await pool.request()
     .input('oldName', sql.NVarChar(maxLen), oldName)
     .input('newName', sql.NVarChar(maxLen), newName)
     .query(`UPDATE dbo.employee_accounts SET ${column}=@newName WHERE ${column}=@oldName`);
+  if (column === 'department' && unitId) {
+    await pool.request()
+      .input('id', sql.Int, unitId)
+      .input('newName', sql.NVarChar(maxLen), newName)
+      .query(`UPDATE dbo.courses SET target_division=@newName WHERE target_department_id=@id`);
+  }
 }
 
 // Shared DELETE handler for departments, positions, and plants.
@@ -114,7 +120,7 @@ function registerSimpleUnitRoutes({
         .input('is_active', sql.Bit, isActive)
         .query(`UPDATE dbo.${table} SET name=@name, is_active=@is_active, updated_at=SYSUTCDATETIME() OUTPUT INSERTED.* WHERE ${idColumn}=@id`);
 
-      await propagateEmployeeFieldRename(employeeColumn, current.name, name, maxLen);
+      await propagateEmployeeFieldRename(employeeColumn, current.name, name, maxLen, id);
       await syncOrgUnitsToStudent().catch(() => {});
       return res.json({ [responseKey]: serializeUnit(updated.recordset[0]) });
     } catch (error) {

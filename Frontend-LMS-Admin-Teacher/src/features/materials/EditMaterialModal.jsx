@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Film, PlayCircle, Save, X } from 'lucide-react';
+import { Film, PlayCircle, Save } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/Button';
+import Modal from '../../components/Modal';
 import TinyEditor from '../../components/TinyEditor';
 import showAlert from '../../utils/alert';
 import { resolveMaterialFileUrl } from './MaterialContentPreview';
@@ -156,72 +157,60 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
   }
 
   return (
-    <div
-      className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10"
-      data-no-persist="true"
-    >
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="Area luar edit materi"
-        data-dls-action-ignore="true"
-        onClick={onClose}
-        className="absolute inset-0 cursor-default border-0 bg-transparent"
-      />
-      <dialog
-        open
-        aria-modal="true"
-        aria-label="Edit Materi Pembelajaran"
-        className="dls-modal-panel relative z-10 m-0 flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden border-0 p-0 text-inherit sm:max-h-[85dvh]"
-      >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EBECEF] px-6 py-4 sm:px-7 sm:py-5 dark:border-[#2e2e2e]">
-          <div className="min-w-0">
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-primary dark:text-red-400">
-              Materi Pembelajaran
-            </p>
-            <h3 className="text-[18px] font-semibold tracking-[-0.015em] text-[#1E2329] sm:text-[19px] dark:text-[#ededed]">
-              Edit Materi Pembelajaran
-            </h3>
-            <p className="mt-1 text-[12.5px] text-[#6B7280] dark:text-[#8f8f8f]">
-              {submission.status === 'rejected'
-                ? 'Perbaiki materi yang ditolak dan ajukan kembali untuk persetujuan Admin.'
-                : 'Perbarui materi sebelum diteruskan ke reviewer.'}
-            </p>
-          </div>
-          <button
-            type="button"
-            data-dls-action-ignore="true"
-            onClick={onClose}
-            aria-label="Tutup modal"
-            className="-mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white"
+    <Modal
+      isOpen={Boolean(submission)}
+      onClose={onClose}
+      eyebrow="Materi Pembelajaran"
+      icon={<Film className="size-5" />}
+      title="Edit Materi Pembelajaran"
+      subtitle={
+        submission.status === 'rejected'
+          ? 'Perbaiki materi yang ditolak dan ajukan kembali untuk persetujuan Admin.'
+          : 'Perbarui materi sebelum diteruskan ke reviewer.'
+      }
+      maxWidth="2xl"
+      footer={(
+        <div className="flex w-full items-center justify-end gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={onClose}>
+            Batal
+          </Button>
+          <Button
+            type="submit"
+            form="edit-material-form"
+            variant="primary"
+            size="sm"
+            loading={busy}
+            disabled={busy || (isText && !htmlContent.trim())}
+            icon={<Save className="size-3.5" />}
           >
-            <X className="size-[18px]" strokeWidth={1.75} />
-          </button>
+            Simpan &amp; Ajukan Ulang
+          </Button>
         </div>
+      )}
+    >
+      <div data-no-persist="true">
+        {error && (
+          <p
+            role="alert"
+            className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+          >
+            {error}
+          </p>
+        )}
+        {submission.reviewer_comment && (
+          <div className="mb-3 rounded-lg border border-red-200 bg-red-50/70 p-3 text-xs text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
+            <span className="font-bold">Catatan Reviewer: </span>
+            {submission.reviewer_comment}
+          </div>
+        )}
+        {submission.admin_comment && (
+          <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <span className="font-bold">Catatan Admin: </span>
+            {submission.admin_comment}
+          </div>
+        )}
 
-        <div className="flex-1 overflow-y-auto px-6 py-5 sm:px-7 sm:py-6">
-          {error && (
-            <p
-              role="alert"
-              className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-            >
-              {error}
-            </p>
-          )}
-          {submission.reviewer_comment && (
-            <div className="mb-3 rounded-lg border border-red-200 bg-red-50/70 p-3 text-xs text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
-              <span className="font-bold">Catatan Reviewer: </span>
-              {submission.reviewer_comment}
-            </div>
-          )}
-          {submission.admin_comment && (
-            <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-              <span className="font-bold">Catatan Admin: </span>
-              {submission.admin_comment}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
+        <form id="edit-material-form" onSubmit={handleSubmit} data-no-persist="true" className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
               <div>
                 <label htmlFor="editmaterialmodal-f187" className="block text-xs font-bold text-on-surface-variant">
@@ -391,25 +380,9 @@ export default function EditMaterialModal({ submission, onClose, onSuccess }) {
               </div>
             )}
 
-            <div className="flex justify-end gap-2 border-t border-outline/40 pt-4 dark:border-[#2e2e2e]">
-              <Button type="button" variant="outline" size="sm" onClick={onClose}>
-                Batal
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                loading={busy}
-                disabled={busy || (isText && !htmlContent.trim())}
-                icon={<Save className="size-3.5" />}
-              >
-                Simpan &amp; Ajukan Ulang
-              </Button>
-            </div>
-          </form>
-        </div>
-      </dialog>
-    </div>
+        </form>
+      </div>
+    </Modal>
   );
 }
 

@@ -13,6 +13,13 @@ function resolveTargetId(location) {
   return '';
 }
 
+function scrollPageToTopInstant() {
+  if (typeof window === 'undefined') return;
+  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  if (document.documentElement) document.documentElement.scrollTop = 0;
+  if (document.body) document.body.scrollTop = 0;
+}
+
 // Smoothly scrolls to an element by ID; returns false if it is not yet mounted.
 export function scrollToTargetById(targetId) {
   if (!targetId) return false;
@@ -22,11 +29,16 @@ export function scrollToTargetById(targetId) {
   return true;
 }
 
-// Tracks submenu hash targets across initial mount and brief async layout shifts (stops after 1.5s or user input),
-// or scrolls smoothly back to top on standalone route changes.
+// Tracks explicit submenu hash targets for filter links, or jumps immediately to top on normal page navigation.
 export default function useSubmenuAutoScroll() {
   const location = useLocation();
   const prevPathnameRef = useRef(location.pathname);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+  }, []);
 
   useEffect(() => {
     const targetId = resolveTargetId(location);
@@ -35,7 +47,9 @@ export default function useSubmenuAutoScroll() {
 
     if (!targetId) {
       if (pathnameChanged) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollPageToTopInstant();
+        const raf = window.requestAnimationFrame(scrollPageToTopInstant);
+        return () => window.cancelAnimationFrame(raf);
       }
       return undefined;
     }

@@ -31,36 +31,47 @@ export default function PageHeader({
   };
 
   return (
-    <header className={`mb-4 sm:mb-5 flex flex-col gap-3 sm:flex-row ${alignClass} sm:justify-between ${className}`}>
-      <div className="min-w-0 flex-1">
-        {eyebrow && (
-          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary dark:text-red-400">
-            {eyebrow}
-          </p>
-        )}
-        <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl font-bold tracking-tight text-on-surface sm:text-2xl">
-            {title}
-          </h1>
-          {badge && <div className="shrink-0">{badge}</div>}
+    <header
+      className={`mb-4 sm:mb-5 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 sm:flex sm:flex-row sm:gap-3 ${alignClass} sm:justify-between ${className}`}
+    >
+      <div className="contents sm:block sm:min-w-0 sm:flex-1">
+        <div className="col-start-1 row-start-1 min-w-0 self-center">
+          {eyebrow && (
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary dark:text-red-400">
+              {eyebrow}
+            </p>
+          )}
+          <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight text-on-surface sm:text-2xl">
+              {title}
+            </h1>
+            {badge && <div className="shrink-0">{badge}</div>}
+          </div>
         </div>
         {description && (
-          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted sm:text-[13px]">
+          <p className="col-span-2 row-start-2 text-xs leading-relaxed text-muted sm:mt-1 sm:max-w-3xl sm:text-[13px]">
             {description}
           </p>
         )}
       </div>
 
       {(actions || showRefresh) && (
-        <div className={`flex flex-wrap items-center gap-2 sm:shrink-0 ${actionsAlignClass}`}>
-          {actions}
+        <div className={`contents sm:flex sm:shrink-0 sm:flex-wrap sm:items-center sm:gap-2 ${actionsAlignClass}`}>
+          {actions && (
+            <div className="col-span-2 row-start-3 mt-1 flex flex-wrap items-center gap-2 sm:contents">
+              {actions}
+            </div>
+          )}
           {showRefresh && (
-            <RefreshButton
-              onClick={handleRefresh}
-              loading={refreshing}
-              disabled={refreshDisabled}
-              label={refreshLabel}
-            />
+            <div className="col-start-2 row-start-1 self-center sm:self-auto">
+              <RefreshButton
+                responsiveIconOnly
+                onClick={handleRefresh}
+                loading={refreshing}
+                disabled={refreshDisabled}
+                label={refreshLabel}
+              />
+            </div>
           )}
         </div>
       )}

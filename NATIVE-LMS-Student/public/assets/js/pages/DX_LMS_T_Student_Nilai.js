@@ -22,13 +22,19 @@
         return 'background:#fee2e2;color:#b9141b;';
     }
 
-    function renderEvalRightPart(ev, released, passed) {
+    function renderEvalRightPart(ev, released, passed, isPostTest) {
         if (released) {
+            var formattedScore = Number(ev.score).toFixed(2).replace('.', ',');
+            if (!isPostTest) {
+                return '<div style="text-align:right;"><div style="font-family:ui-monospace,monospace;font-size:20px;font-weight:800;color:#2563eb;">'
+                    + formattedScore
+                    + '</div></div>';
+            }
             var scoreColor = passed ? '#15803d' : '#d71920';
             var statusStyle = passed ? 'background:#dcfce7;color:#15803d;' : 'background:#fee2e2;color:#b9141b;';
             var statusLabel = passed ? 'Lulus KKM' : 'Belum KKM';
             return '<div style="text-align:right;"><div style="font-family:ui-monospace,monospace;font-size:20px;font-weight:800;color:' + scoreColor + ';">'
-                + Number(ev.score).toFixed(2).replace('.', ',')
+                + formattedScore
                 + '</div><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;' + statusStyle + '">'
                 + statusLabel + '</span></div>';
         }
@@ -40,18 +46,23 @@
 
     function renderEvalCard(ev) {
         var released = Boolean(ev.score_released && ev.score !== null);
-        var passed = released && Number(ev.score) >= Number(ev.passing_score || 75);
+        var isPostTest = ev.eval_type !== 'Pretest' && ev.eval_type !== 'Quiz Modul';
+        var passed = isPostTest && released && Number(ev.score) >= Number(ev.passing_score || 75);
         var badgeStyle = getEvalBadgeStyle(ev.eval_type);
-        var rightPart = renderEvalRightPart(ev, released, passed);
+        var rightPart = renderEvalRightPart(ev, released, passed, isPostTest);
         var fbHtml = released && ev.grader_feedback
             ? '<div class="sn-detail-note"><strong>Catatan Teacher/Admin:</strong> ' + esc(ev.grader_feedback) + '</div>'
             : '';
+        var metaParts = [];
+        if (isPostTest) metaParts.push('KKM: ' + esc(ev.passing_score));
+        if (ev.submitted_at) metaParts.push('Dikirim: ' + esc(fmtDate(ev.submitted_at)));
+        if (ev.released_at) metaParts.push('Dipublikasi: ' + esc(fmtDate(ev.released_at)));
         return '<div class="sn-detail-eval-card">'
             + '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">'
             + '<div style="min-width:0;flex:1;">'
             + '<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:800;' + badgeStyle + '">' + esc(ev.eval_type) + '</span>'
             + '<div class="sn-detail-eval-title">' + esc(ev.quiz_title) + '</div>'
-            + '<div class="sn-detail-eval-meta">KKM: ' + esc(ev.passing_score) + (ev.submitted_at ? ' · Dikirim: ' + esc(fmtDate(ev.submitted_at)) : '') + (ev.released_at ? ' · Dipublikasi: ' + esc(fmtDate(ev.released_at)) : '') + '</div>'
+            + '<div class="sn-detail-eval-meta">' + metaParts.join(' · ') + '</div>'
             + '</div>'
             + rightPart
             + '</div>'
@@ -296,6 +307,61 @@
         if (!datasetsByMode[activeMode].length) return;
 
         var gChart = null;
+        function buildGradesChartDatasets(scoreData, isDark) {
+            var green = isDark ? '#22c55e' : '#15803d';
+            var amber = isDark ? '#d97706' : '#b45309';
+            var hasUniformKkm = scoreData.every(function (d) { return Math.abs(d.kkm - scoreData[0].kkm) < 0.05; });
+            var datasets = [
+                {
+                    label: 'Nilai',
+                    data: scoreData.map(function (d) { return d.score; }),
+                    backgroundColor: scoreData.map(function (d) { return d.score >= d.kkm ? green : amber; }),
+                    borderRadius: 6,
+                    maxBarThickness: 44
+                }
+            ];
+            if (!hasUniformKkm) {
+                var kkmColor = isDark ? '#94a3b8' : '#64748b';
+                datasets.push({
+                    type: 'line',
+                    label: 'KKM',
+                    data: scoreData.map(function (d) { return d.kkm; }),
+                    borderColor: kkmColor,
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 3,
+                    pointBackgroundColor: kkmColor,
+                    fill: false
+                });
+            }
+            return datasets;
+        }
+
+        function buildGradesChartCallbacks(scoreData) {
+            return {
+                title: function (items) {
+                    var i = items[0] ? items[0].dataIndex : 0;
+                    var entry = scoreData[i];
+                    if (!entry) return '';
+                    return entry.evalType && activeMode === 'course'
+                        ? entry.title + ' (' + entry.evalType + ')'
+                        : entry.title;
+                },
+                label: function (ctx) {
+                    var entry = scoreData[ctx.dataIndex];
+                    if (!entry) return ctx.dataset.label + ': ' + ctx.parsed.y;
+                    if (ctx.dataset.label === 'KKM') return 'Batas KKM: ' + fmtIdNumber(entry.kkm);
+                    var diff = Math.round((entry.score - entry.kkm) * 10) / 10;
+                    var sign = diff >= 0 ? '+' : '';
+                    var status = entry.score >= entry.kkm ? 'Lulus KKM' : 'Di bawah KKM';
+                    return [
+                        'Nilai: ' + fmtIdNumber(entry.score),
+                        'Batas KKM: ' + fmtIdNumber(entry.kkm) + ' (' + sign + fmtIdNumber(diff) + ' · ' + status + ')'
+                    ];
+                }
+            };
+        }
+
         function renderGradesChart() {
             if (typeof window.Chart !== 'function') return;
             var cv = document.getElementById('dlsGradesChart');
@@ -308,34 +374,11 @@
             var grid = isDark ? '#2a2a2a' : '#f0ede8';
             var muted = isDark ? '#8f8f8f' : '#666d75';
             var text = isDark ? '#ededed' : '#25292e';
-            var green = isDark ? '#22c55e' : '#15803d';
-            var amber = isDark ? '#d97706' : '#b45309';
-            var hasUniformKkm = scoreData.every(function (d) { return Math.abs(d.kkm - scoreData[0].kkm) < 0.05; });
-
-            var chartDatasets = [
-                {
-                    label: 'Nilai',
-                    data: scoreData.map(function (d) { return d.score; }),
-                    backgroundColor: scoreData.map(function (d) { return d.score >= d.kkm ? green : amber; }),
-                    borderRadius: 6,
-                    maxBarThickness: 44
-                }
-            ];
-            if (!hasUniformKkm) {
-                chartDatasets.push({
-                    type: 'line',
-                    label: 'KKM',
-                    data: scoreData.map(function (d) { return d.kkm; }),
-                    borderColor: isDark ? '#94a3b8' : '#64748b',
-                    borderWidth: 2,
-                    borderDash: [5, 5],
-                    pointRadius: 3,
-                    pointBackgroundColor: isDark ? '#94a3b8' : '#64748b',
-                    fill: false
-                });
-            }
+            var chartDatasets = buildGradesChartDatasets(scoreData, isDark);
 
             if (gChart) gChart.destroy();
+            var prevGradeChart = typeof window.Chart.getChart === 'function' ? window.Chart.getChart(cv) : null;
+            if (prevGradeChart) prevGradeChart.destroy();
             gChart = new window.Chart(cv, {
                 type: 'bar',
                 data: {
@@ -355,30 +398,7 @@
                             borderColor: isDark ? '#3f3f3f' : '#e2dfda',
                             borderWidth: 1,
                             padding: 10,
-                            callbacks: {
-                                title: function (items) {
-                                    var i = items[0] ? items[0].dataIndex : 0;
-                                    var entry = scoreData[i];
-                                    if (!entry) return '';
-                                    return entry.evalType && activeMode === 'course'
-                                        ? entry.title + ' (' + entry.evalType + ')'
-                                        : entry.title;
-                                },
-                                label: function (ctx) {
-                                    var entry = scoreData[ctx.dataIndex];
-                                    if (!entry) return ctx.dataset.label + ': ' + ctx.parsed.y;
-                                    if (ctx.dataset.label === 'KKM') {
-                                        return 'Batas KKM: ' + fmtIdNumber(entry.kkm);
-                                    }
-                                    var diff = Math.round((entry.score - entry.kkm) * 10) / 10;
-                                    var sign = diff >= 0 ? '+' : '';
-                                    var status = entry.score >= entry.kkm ? 'Lulus KKM' : 'Di bawah KKM';
-                                    return [
-                                        'Nilai: ' + fmtIdNumber(entry.score),
-                                        'Batas KKM: ' + fmtIdNumber(entry.kkm) + ' (' + sign + fmtIdNumber(diff) + ' · ' + status + ')'
-                                    ];
-                                }
-                            }
+                            callbacks: buildGradesChartCallbacks(scoreData)
                         }
                     },
                     scales: {
@@ -419,18 +439,25 @@
             renderGradesChart();
         } else {
             var tries = 0;
-            var t = setInterval(function () {
+            if (window.__dlsGradesChartTimer) clearInterval(window.__dlsGradesChartTimer);
+            window.__dlsGradesChartTimer = setInterval(function () {
                 tries++;
                 if (typeof window.Chart === 'function') {
-                    clearInterval(t);
+                    clearInterval(window.__dlsGradesChartTimer);
+                    window.__dlsGradesChartTimer = null;
                     renderGradesChart();
-                } else if (tries > 25) {
-                    clearInterval(t);
+                } else if (tries > 100) {
+                    clearInterval(window.__dlsGradesChartTimer);
+                    window.__dlsGradesChartTimer = null;
                 } else {
                     /* Continue waiting briefly for Chart bundle */
                 }
             }, 100);
         }
+        if (window.__dlsGradesThemeHandler) {
+            window.removeEventListener('dls_theme_change', window.__dlsGradesThemeHandler);
+        }
+        window.__dlsGradesThemeHandler = renderGradesChart;
         window.addEventListener('dls_theme_change', renderGradesChart);
     }
 

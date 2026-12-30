@@ -197,7 +197,7 @@ function buildCourseTemplateSheets({ departments, trainers, nextCourseCode }) {
       { header: 'QUIZ AKTIF *', width: 14, type: 'center' },
       { header: 'JUDUL QUIZ', width: 28, type: 'left' },
       { header: 'DESKRIPSI QUIZ', width: 34, type: 'left' },
-      { header: 'KKM (0-100)', width: 14, type: 'decimal' },
+      { header: 'KKM POSTTEST (OPSIONAL)', width: 22, type: 'decimal' },
       { header: 'MAKS. PELANGGARAN', width: 20, type: 'int' },
       { header: 'STATUS QUIZ', width: 15, type: 'center' },
     ],
@@ -547,15 +547,21 @@ export function parseCourseWorkbook(matrices) {
     if (!['pretest', 'modul', 'posttest'].includes(category)) { errors.push(`Sheet Sesi baris ${idx + 2}: kategori harus pretest, modul, atau posttest.`); return; }
     if (title.length < 2) { errors.push(`Sheet Sesi baris ${idx + 2}: judul sesi minimal 2 karakter.`); return; }
     if (!['active', 'draft'].includes(status)) errors.push(`Sheet Sesi baris ${idx + 2}: status harus active atau draft.`);
+    const rawKkm = val(row, sesiOffset + 7);
     const quiz = {
       ...createDefaultQuizState(val(row, sesiOffset + 5) || `Quiz ${title}`),
       description: val(row, sesiOffset + 6),
-      passingScore: Number(val(row, sesiOffset + 7) || 75),
+      passingScore: rawKkm === '' ? 75 : Number(rawKkm),
       maxTabViolations: Number(val(row, sesiOffset + 8) || 3),
       status: val(row, sesiOffset + 9).toLowerCase() || 'published',
       questions: [],
     };
-    if (!Number.isFinite(quiz.passingScore) || quiz.passingScore < 0 || quiz.passingScore > 100) errors.push(`Sheet Sesi baris ${idx + 2}: KKM harus 0–100.`);
+    if (category === 'posttest' && rawKkm !== '' && (!Number.isFinite(quiz.passingScore) || quiz.passingScore < 0 || quiz.passingScore > 100)) {
+      errors.push(`Sheet Sesi baris ${idx + 2}: KKM Posttest harus 0–100.`);
+    }
+    if (!Number.isFinite(quiz.passingScore) || quiz.passingScore < 0 || quiz.passingScore > 100) {
+      quiz.passingScore = 75;
+    }
     if (!Number.isInteger(quiz.maxTabViolations) || quiz.maxTabViolations < 0 || quiz.maxTabViolations > 20) errors.push(`Sheet Sesi baris ${idx + 2}: pelanggaran harus bilangan bulat 0–20.`);
     targetCourse.sessions.push({
       key: `import-sess-${targetCourse.courseCode}-${idx}-${Date.now()}`,

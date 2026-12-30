@@ -40,6 +40,7 @@ async function purgeMysqlCourseRecords(courseCode) {
         mIds
       );
       await mysqlConn.query(`DELETE FROM course_sessions WHERE course_id IN (${coursePh})`, mIds);
+      await mysqlConn.query(`DELETE FROM course_prerequisites WHERE course_id IN (${coursePh}) OR prerequisite_course_id IN (${coursePh})`, [...mIds, ...mIds]).catch(() => {});
       await mysqlConn.query(`DELETE FROM course_enrollments WHERE course_id IN (${coursePh})`, mIds);
       await mysqlConn.query(`DELETE FROM course_enrollment_requests WHERE course_id IN (${coursePh})`, mIds);
       await mysqlConn.query(`DELETE FROM courses WHERE course_id IN (${coursePh})`, mIds);
@@ -116,6 +117,10 @@ async function deleteCoursePermanently(courseId, actorNpk) {
         DELETE FROM dbo.course_materials WHERE session_id IN (SELECT session_id FROM dbo.course_sessions WHERE course_id=@cid);
         DELETE FROM dbo.course_review_links WHERE course_id=@cid;
         DELETE FROM dbo.course_target_students WHERE course_id=@cid;
+        DELETE FROM dbo.course_prerequisites WHERE course_id=@cid OR prerequisite_course_id=@cid;
+        DELETE FROM dbo.scorm_packages WHERE course_id=@cid;
+        UPDATE dbo.xapi_statements SET course_id=NULL WHERE course_id=@cid;
+        UPDATE dbo.courses SET recertify_course_id=NULL WHERE recertify_course_id=@cid;
         DELETE FROM dbo.course_sessions WHERE course_id=@cid;
         DELETE FROM dbo.student_progress_snapshots WHERE course_code=@code;
         UPDATE dbo.student_certificates SET course_id=NULL WHERE course_id=@cid;

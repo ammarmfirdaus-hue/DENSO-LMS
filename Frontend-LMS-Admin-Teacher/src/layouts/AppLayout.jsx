@@ -14,7 +14,7 @@ import ModalNotif from '../components/ModalNotif';
 const ProfileModal = lazy(() => import('../components/ProfileModal'));
 import useSubmenuAutoScroll from '../utils/useSubmenuAutoScroll';
 import { hasPermission } from '../utils/access-control';
-import { LangSwitcher, useLang } from '../utils/i18n';
+import { useLang } from '../utils/i18n';
 import LiveToastStack from './app-layout/LiveToastStack';
 import { buildHeaderBreadcrumbs } from './app-layout/breadcrumbs';
 import {
@@ -390,11 +390,11 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
   const notifAriaLabel = displayedNotificationCount ? `Notifikasi, ${displayedNotificationCount} belum dibaca` : 'Notifikasi';
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-surface text-on-surface transition-colors duration-200">
+    <div className="min-h-dvh overflow-x-clip bg-surface text-on-surface transition-colors duration-200">
       <Sidebar user={user} onLogout={onLogout} open={mobileOpen} onClose={() => setMobileOpen(false)} collapsed={desktopCollapsed} onToggleCollapse={toggleDesktopSidebar} onUserUpdated={updateUserPatch} badges={menuBadges} />
 
-      <div className={`min-h-screen min-w-0 flex flex-col transition-[padding] duration-200 ease-in-out ${desktopCollapsed ? 'lg:pl-16' : 'lg:pl-64'}`}>
-        <header className="dls-shell-chrome sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#10141a]/92 px-3 text-white backdrop-blur-md sm:h-16 sm:px-6 lg:px-8">
+      <div className={`min-h-dvh min-w-0 flex flex-col transition-[padding] duration-200 ease-in-out ${desktopCollapsed ? 'lg:pl-16' : 'lg:pl-64'}`}>
+        <header className="dls-shell-chrome sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#10141a]/92 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-white backdrop-blur-md sm:h-16 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button type="button" data-dls-action-ignore="true" onClick={handleToggleSidebar} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-white/75 transition hover:bg-white/10 hover:text-white lg:hidden" aria-label="Buka menu sidebar" title="Buka menu sidebar">
               <Menu className="size-5" />
@@ -436,7 +436,6 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
               <Calendar className="size-3.5 text-white/65" aria-hidden="true" />
               <span className="whitespace-nowrap">{new Date().toLocaleDateString(locale === 'en' ? 'en-US' : 'id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
             </div>
-            <LangSwitcher className="!border-white/20 !bg-white/10" />
             <span className="hidden text-xs text-white/70 md:block">
               {locale === 'en' ? 'Hello, ' : 'Halo, '}<strong className="font-semibold text-white">{user?.name}</strong>
             </span>
@@ -454,15 +453,15 @@ function AppLayoutShell({ initialUser, onLogout, userScope }) {
           </div>
         </header>
 
-        <main className="flex min-w-0 w-full max-w-none flex-1 flex-col px-3 py-4 sm:px-6 sm:py-6 lg:px-8 2xl:px-10">
+        <main className="flex min-w-0 w-full max-w-none flex-1 flex-col pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-4 sm:px-6 sm:pt-6 lg:px-8 xl:px-10 2xl:px-12">
           <GlobalSearchEnhancer />
-          <div className="min-w-0 flex-1 min-h-[calc(100dvh-11rem)] pb-24 sm:pb-32">
+          <div className="min-w-0 flex-1 min-h-[calc(100dvh-11rem)] pb-16 sm:pb-24">
             <Suspense fallback={<PageSkeleton />}>
               <Outlet context={user} />
             </Suspense>
           </div>
-          <div className="mt-16 sm:mt-24"><Footer /></div>
         </main>
+        <Footer />
       </div>
 
       <ScrollToTopButton />

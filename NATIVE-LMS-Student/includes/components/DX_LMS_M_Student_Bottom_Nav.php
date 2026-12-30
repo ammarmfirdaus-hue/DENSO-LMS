@@ -278,7 +278,7 @@ function dlsRenderComponentDxLmsMStudentBottomNav(array $dlsVars = []): void
 <form id="studentNavLogoutForm" class="hidden" method="POST" action="?route=/auth/logout" aria-hidden="true">
     <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
 </form>
-<nav class="<?= $bottomNavCls ?>" id="bottomNavBar" data-dls-spin-ignore="true">
+<nav class="<?= $bottomNavCls ?>" id="bottomNavBar" data-dls-action-ignore="true" data-dls-spin-ignore="true">
     <div class="dls-sidebar-brand-row hidden lg:flex items-center justify-start gap-2 pb-2 pt-1">
         <a href="?route=/student" class="dls-nav-brand flex items-center gap-2 min-w-0 text-decoration-none" id="dlsNavBrand">
             <img src="<?= $logoLightSrc ?>" alt="Logo DENSO" width="28" height="28" class="size-7 object-contain shrink-0 dark:hidden">

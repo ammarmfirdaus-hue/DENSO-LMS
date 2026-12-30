@@ -46,15 +46,56 @@ async function syncCoursesToMysql(mysqlConn, mssqlCourses, publicApiUrl) {
     const resolvedDivision = resolvedCategory === 'Wajib' && course.target_division ? String(course.target_division).trim() : null;
     await mysqlConn.execute(upsertCourse, [course.course_code, course.title, course.description || '',
       resolvedCategory, resolvedDivision, scope, thumbnailUrl, isPublished ? 'active' : 'inactive', course.updated_at]);
-    if (course.validity_days != null || course.prerequisite_course_ids != null) {
+    if (course.validity_days != null) {
       await mysqlConn.execute(
-        'UPDATE courses SET validity_days=?, prerequisite_course_ids=? WHERE course_code=?',
-        [course.validity_days ?? null, course.prerequisite_course_ids ?? null, course.course_code]
+        'UPDATE courses SET validity_days=? WHERE course_code=?',
+        [course.validity_days, course.course_code]
       ).catch(() => {});
     }
   });
   const [courseRows] = await mysqlConn.query('SELECT course_id,course_code,status,enrollment_scope,category FROM courses');
   const courseIds = new Map(courseRows.map(course => [course.course_code, course.course_id]));
+  // Sync normalized target_department_id FK only on rows where it actually changed
+  await mysqlConn.query(
+    `UPDATE courses c LEFT JOIN departments d ON d.name = c.target_division
+     SET c.target_department_id = d.department_id
+     WHERE NOT (c.target_department_id <=> d.department_id)`
+  ).catch(() => {});
+  // Diff-sync normalized course_prerequisites junction table by course_code (never raw SQL Server IDs)
+  const prereqRes = await pool.request().query(`
+    SELECT c.course_code, p.course_code AS prereq_code
+    FROM dbo.course_prerequisites cp
+    JOIN dbo.courses c ON c.course_id = cp.course_id
+    JOIN dbo.courses p ON p.course_id = cp.prerequisite_course_id
+  `);
+  const desiredPairs = new Map();
+  for (const pair of prereqRes.recordset) {
+    const cid = courseIds.get(pair.course_code);
+    const pid = courseIds.get(pair.prereq_code);
+    if (cid && pid && cid !== pid) desiredPairs.set(`${cid}:${pid}`, [cid, pid]);
+  }
+  const [existingPrereqs] = await mysqlConn.query('SELECT course_id, prerequisite_course_id FROM course_prerequisites');
+  const existingKeys = new Set();
+  const staleRows = [];
+  for (const row of existingPrereqs) {
+    const key = `${row.course_id}:${row.prerequisite_course_id}`;
+    existingKeys.add(key);
+    if (!desiredPairs.has(key)) staleRows.push(row);
+  }
+  await runSequential(staleRows, async (row) => {
+    await mysqlConn.execute(
+      'DELETE FROM course_prerequisites WHERE course_id=? AND prerequisite_course_id=?',
+      [row.course_id, row.prerequisite_course_id]
+    );
+  });
+  await runSequential(Array.from(desiredPairs.entries()), async ([key, [cid, pid]]) => {
+    if (!existingKeys.has(key)) {
+      await mysqlConn.execute(
+        'INSERT IGNORE INTO course_prerequisites (course_id, prerequisite_course_id) VALUES (?, ?)',
+        [cid, pid]
+      );
+    }
+  });
   const sourceCourseCodes = mssqlCourses.recordset.map(course => course.course_code);
   if (sourceCourseCodes.length) {
     await mysqlConn.execute(`UPDATE courses SET status='inactive' WHERE course_code NOT IN (${sourceCourseCodes.map(() => '?').join(',')})`, sourceCourseCodes);
@@ -194,8 +235,25 @@ async function writeOrgUnitsTransaction(conn, deptsRows, posRows, plantRows) {
 // pulls student progress snapshots into SQL Server, then pushes admin-edited grades back to MySQL.
 async function syncOnce() {
   if (!studentPool) return;
+  const lockConn = await studentPool.getConnection();
+  let hasLock = false;
+  try {
+    const [lockRows] = await lockConn.query("SELECT GET_LOCK('dls_student_sync', 0) AS acquired");
+    hasLock = Number(lockRows?.[0]?.acquired || 0) === 1;
+    if (!hasLock) return;
+    await runSyncOnceLocked();
+  } finally {
+    if (hasLock) {
+      await lockConn.query("SELECT RELEASE_LOCK('dls_student_sync')").catch(() => {});
+    }
+    lockConn.release();
+  }
+}
+
+async function runSyncOnceLocked() {
+  if (!studentPool) return;
   const publicApiUrl = trimTrailingSlashes(getApiBaseUrl() || env.STUDENT_PUBLIC_API_URL || '');
-  const mssqlCourses = await pool.request().query(`SELECT course_id,course_code,title,description,category,target_division,enrollment_scope,thumbnail_path,validity_days,prerequisite_course_ids,recertify_course_id,status,review_status,updated_at FROM dbo.courses`);
+  const mssqlCourses = await pool.request().query(`SELECT course_id,course_code,title,description,category,target_division,enrollment_scope,thumbnail_path,validity_days,recertify_course_id,status,review_status,updated_at FROM dbo.courses`);
   const mysqlConn = await studentPool.getConnection();
   try {
     await mysqlConn.beginTransaction();
@@ -224,8 +282,9 @@ async function syncOnce() {
     JOIN student_accounts s ON s.student_id=e.student_id
     JOIN courses c ON c.course_id=e.course_id
     SET e.score=?,e.grade_feedback=?,e.graded_at=?
-    WHERE s.npk=? AND c.course_code=?`,
-  [grade.score, grade.grade_feedback, grade.graded_at, grade.student_npk, grade.course_code])));
+    WHERE s.npk=? AND c.course_code=?
+      AND NOT (e.score <=> ? AND e.grade_feedback <=> ? AND e.graded_at <=> ?)`,
+  [grade.score, grade.grade_feedback, grade.graded_at, grade.student_npk, grade.course_code, grade.score, grade.grade_feedback, grade.graded_at])));
 }
 
 // Starts the periodic SQL Server <-> MySQL sync loop and returns an async shutdown callback.
@@ -335,13 +394,33 @@ async function syncOrgUnitsToStudent() {
       SELECT TOP 0 CAST(0 AS INT) AS plant_id, CAST('' AS NVARCHAR(80)) AS name, CAST(1 AS BIT) AS is_active`)
   ]);
   const conn = await studentPool.getConnection();
+  let hasLock = false;
   try {
+    const [lockRows] = await conn.query("SELECT GET_LOCK('dls_student_sync', 5) AS acquired");
+    hasLock = Number(lockRows?.[0]?.acquired || 0) === 1;
     await conn.beginTransaction();
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
     try {
       await conn.query('DELETE FROM positions');
       await conn.query('DELETE FROM departments');
       await writeOrgUnitsTransaction(conn, deptsRes.recordset, posRes.recordset, plantsRes.recordset);
+      // Re-link normalized org FKs so regenerated IDs never orphan student_accounts or courses
+      await conn.query(
+        `UPDATE student_accounts s
+         LEFT JOIN departments d ON d.name = s.department
+         LEFT JOIN plants pl ON pl.name = s.plant
+         SET s.department_id = d.department_id, s.plant_id = pl.plant_id`
+      );
+      await conn.query(
+        `UPDATE student_accounts s
+         LEFT JOIN positions p ON p.name = s.position_name AND (p.department_id = s.department_id OR p.department_id IS NULL)
+         SET s.position_id = p.position_id`
+      );
+      await conn.query(
+        `UPDATE courses c
+         LEFT JOIN departments d ON d.name = c.target_division
+         SET c.target_department_id = d.department_id`
+      );
     } finally {
       await conn.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
     }
@@ -352,6 +431,7 @@ async function syncOrgUnitsToStudent() {
     console.error('Failed to sync org units to MySQL:', err.message);
     return false;
   } finally {
+    if (hasLock) await conn.query("SELECT RELEASE_LOCK('dls_student_sync')").catch(() => {});
     conn.release();
   }
 }

@@ -19,6 +19,8 @@ const {
   parseCourseRouteId,
   resolveStoredThumbnailPath,
   saveCourseTargetStudents,
+  saveCoursePrerequisites,
+  resolveDepartmentIdByName,
   courseAccess,
   getCourseEditLock,
   sendCoursePublishedLock
@@ -56,6 +58,11 @@ async function resolveActiveReviewer(publishMode, reviewerEmail) {
   return { reviewerRow };
 }
 
+async function syncCreatedCoursePrerequisites(courseId, prerequisiteCourseIds) {
+  if (!Array.isArray(prerequisiteCourseIds) || !prerequisiteCourseIds.length) return [];
+  return saveCoursePrerequisites(courseId, prerequisiteCourseIds);
+}
+
 // Registers authenticated course create, update, cover, trainer, and delete routes.
 function registerMutationRoutes(router) {
   router.post('/', requirePermission('courses.create'), async (req, res, next) => {
@@ -72,8 +79,8 @@ function registerMutationRoutes(router) {
         enrollmentScope, targetStudentNpks, validityDays, prerequisiteCourseIds, recertifyCourseId,
         publishMode, reviewerEmail, reviewComment, quiz
       } = parsed.data;
-      const prereqJson = Array.isArray(prerequisiteCourseIds) && prerequisiteCourseIds.length ? JSON.stringify(prerequisiteCourseIds) : null;
       const effectiveTargetDivision = category === 'Wajib' ? targetDivision : null;
+      const targetDepartmentId = await resolveDepartmentIdByName(effectiveTargetDivision);
       if (publishMode === 'publish_now' && req.user.role !== 'admin') {
         return res.status(403).json({
           error: {
@@ -101,24 +108,24 @@ function registerMutationRoutes(router) {
         .input('adminComment', sql.NVarChar(1000), reviewComment || null)
         .input('isPublishedNow', sql.Bit, publishMode === 'publish_now' ? 1 : 0)
         .input('targetDivision', sql.NVarChar(120), effectiveTargetDivision)
+        .input('targetDepartmentId', sql.Int, targetDepartmentId)
         .input('creator', sql.VarChar(50), req.user.sub)
         .input('trainer', sql.VarChar(50), trainerCtx.effectiveTrainerNpk)
         .input('validityDays', sql.Int, validityDays || null)
-        .input('prereqIds', sql.NVarChar(sql.MAX), prereqJson)
-        .input('recertCourseId', sql.Int, recertifyCourseId || null)
+        .input('recertCourseId', sql.BigInt, recertifyCourseId || null)
         .query(`INSERT INTO dbo.courses(
-                  course_code,title,description,category,target_division,enrollment_scope,review_status,reviewer_npk,admin_comment,
+                  course_code,title,description,category,target_division,target_department_id,enrollment_scope,review_status,reviewer_npk,admin_comment,
                   published_at,published_by,status,created_by,updated_by,assigned_trainer_npk,
-                  validity_days,prerequisite_course_ids,recertify_course_id
+                  validity_days,recertify_course_id
                 )
-                OUTPUT INSERTED.course_id, INSERTED.course_code, INSERTED.title, INSERTED.category, INSERTED.target_division, INSERTED.enrollment_scope, INSERTED.review_status, INSERTED.thumbnail_path,
-                       INSERTED.validity_days, INSERTED.prerequisite_course_ids, INSERTED.recertify_course_id
+                OUTPUT INSERTED.course_id, INSERTED.course_code, INSERTED.title, INSERTED.category, INSERTED.target_division, INSERTED.target_department_id, INSERTED.enrollment_scope, INSERTED.review_status, INSERTED.thumbnail_path,
+                       INSERTED.validity_days, INSERTED.recertify_course_id
                 VALUES(
-                  @code,@title,@description,@category,@targetDivision,@scope,@reviewStatus,@reviewerNpk,@adminComment,
+                  @code,@title,@description,@category,@targetDivision,@targetDepartmentId,@scope,@reviewStatus,@reviewerNpk,@adminComment,
                   CASE WHEN @isPublishedNow=1 THEN SYSUTCDATETIME() ELSE NULL END,
                   CASE WHEN @isPublishedNow=1 THEN @creator ELSE NULL END,
                   'active',@creator,@creator,@trainer,
-                  @validityDays,@prereqIds,@recertCourseId
+                  @validityDays,@recertCourseId
                 );
                 INSERT INTO dbo.activity_logs(employee_npk,activity_type,description)
                 VALUES(@creator,'course_created',CONCAT(N'Membuat course ',@code,N' (',@reviewStatus,N')'));`);
@@ -139,6 +146,7 @@ async function applyPostCreateCourseEffects({ created, description, category, en
   return { synced, enrolled: enrolledRes.enrolled };
 }
       const created = result.recordset[0];
+      created.prerequisite_course_ids = await syncCreatedCoursePrerequisites(created.course_id, prerequisiteCourseIds);
       const { synced, enrolled } = await applyPostCreateCourseEffects({
         created, description, category, enrollmentScope, targetStudentNpks, publishMode, quiz, actorNpk: req.user.sub
       });
@@ -173,26 +181,29 @@ async function applyPostCreateCourseEffects({ created, description, category, en
       const lock = await getCourseEditLock(id.data);
       if (lock) return sendCoursePublishedLock(res, lock);
       const { title, description, category, targetDivision, enrollmentScope, targetStudentNpks, validityDays, prerequisiteCourseIds, recertifyCourseId } = input.data;
-      const prereqJson = Array.isArray(prerequisiteCourseIds) && prerequisiteCourseIds.length ? JSON.stringify(prerequisiteCourseIds) : null;
       const effectiveTargetDivision = category === 'Wajib' ? targetDivision : null;
+      const targetDepartmentId = await resolveDepartmentIdByName(effectiveTargetDivision);
       const updated = await pool.request()
         .input('id', sql.BigInt, id.data)
         .input('title', sql.NVarChar(200), title)
         .input('description', sql.NVarChar(4000), description)
         .input('category', sql.VarChar(20), category)
         .input('targetDivision', sql.NVarChar(120), effectiveTargetDivision)
+        .input('targetDepartmentId', sql.Int, targetDepartmentId)
         .input('scope', sql.VarChar(20), enrollmentScope)
         .input('updater', sql.VarChar(50), req.user.sub)
         .input('validityDays', sql.Int, validityDays || null)
-        .input('prereqIds', sql.NVarChar(sql.MAX), prereqJson)
-        .input('recertCourseId', sql.Int, recertifyCourseId || null)
-        .query(`UPDATE dbo.courses SET title=@title,description=@description,category=@category,target_division=@targetDivision,enrollment_scope=@scope,
-          validity_days=@validityDays,prerequisite_course_ids=@prereqIds,recertify_course_id=@recertCourseId,
+        .input('recertCourseId', sql.BigInt, recertifyCourseId || null)
+        .query(`UPDATE dbo.courses SET title=@title,description=@description,category=@category,target_division=@targetDivision,target_department_id=@targetDepartmentId,enrollment_scope=@scope,
+          validity_days=@validityDays,recertify_course_id=@recertCourseId,
           updated_by=@updater,updated_at=SYSUTCDATETIME()
-          OUTPUT INSERTED.course_id,INSERTED.course_code,INSERTED.review_status,INSERTED.validity_days,INSERTED.prerequisite_course_ids,INSERTED.recertify_course_id
+          OUTPUT INSERTED.course_id,INSERTED.course_code,INSERTED.review_status,INSERTED.target_department_id,INSERTED.validity_days,INSERTED.recertify_course_id
           WHERE course_id=@id`);
       const course = updated.recordset[0];
       if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: COURSE_NOT_FOUND_MSG } });
+      if (prerequisiteCourseIds !== null) {
+        course.prerequisite_course_ids = await saveCoursePrerequisites(id.data, prerequisiteCourseIds);
+      }
       if (enrollmentScope === 'specific') {
         await saveCourseTargetStudents(id.data, targetStudentNpks, req.user.sub);
       }

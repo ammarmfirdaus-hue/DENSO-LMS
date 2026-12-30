@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Halaman Profil Siswa — Clean Flat Tailwind Redesign.
+ * Student profile page view.
  */
 
 // Builds avatar initials, birth details string, and profile KPI metrics.
@@ -71,7 +71,7 @@ function dlsRenderStudentProfilColumns(array $profile, array $state): void
                 <h2 class="mb-3 text-[15px] font-bold text-[#25292e] dark:text-white">Ringkasan Belajar</h2>
                 <div class="grid grid-cols-2 gap-3">
                     <div class="<?= $statBoxCls ?>"><p class="<?= $statLblCls ?>">Course Aktif</p><p class="mt-0.5 text-xl font-bold tabular-nums text-[#25292e] dark:text-white"><?= $state['activeCourses'] ?></p></div>
-                    <div class="<?= $statBoxCls ?>"><p class="<?= $statLblCls ?>">Selesai</p><p class="mt-0.5 text-xl font-bold tabular-nums <?= $state['completedCourses'] > 0 ? 'text-emerald-600' : 'text-[#25292e] dark:text-white' ?>"><?= $state['completedCourses'] ?></p></div>
+                    <div class="<?= $statBoxCls ?>"><p class="<?= $statLblCls ?>">Selesai</p><p class="mt-0.5 text-xl font-bold tabular-nums <?= $state['completedCourses'] > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#25292e] dark:text-white' ?>"><?= $state['completedCourses'] ?></p></div>
                     <div class="<?= $statBoxCls ?>"><p class="<?= $statLblCls ?>">Rata-Rata Nilai</p><p class="mt-0.5 text-xl font-bold tabular-nums text-[#25292e] dark:text-white"><?= $state['avgScoreText'] ?></p></div>
                     <div class="<?= $statBoxCls ?>"><p class="<?= $statLblCls ?>">Sertifikat</p><p class="mt-0.5 text-xl font-bold tabular-nums text-[#25292e] dark:text-white"><?= $state['certCount'] ?></p></div>
                 </div>
@@ -91,7 +91,7 @@ function dlsRenderStudentProfilColumns(array $profile, array $state): void
                     </div>
                     <span class="material-symbols-outlined text-[18px] text-[#94a3b8]">chevron_right</span>
                 </a>
-                <button type="button" id="btn-keluar" class="flex min-h-[56px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#fff1f2] dark:hover:bg-red-950/30">
+                <button type="button" id="btn-keluar" data-dls-action-ignore="true" class="flex min-h-[56px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#fff1f2] dark:hover:bg-red-950/30">
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="material-symbols-outlined shrink-0 text-[20px] text-[#d71920]" aria-hidden="true">logout</span>
                         <div class="min-w-0"><p class="text-sm font-semibold text-[#d71920]">Keluar</p><p class="truncate text-xs text-[#666d75] dark:text-slate-400">Akhiri sesi di perangkat ini</p></div>
@@ -126,7 +126,7 @@ function dlsRenderViewDxLmsMStudentProfil(array $dlsVars = []): void
         <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 sm:p-6">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex items-center gap-4 min-w-0">
-                    <div class="flex size-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#fecdd3] bg-[#fff1f2] text-xl sm:text-2xl font-bold text-[#d71920]">
+                    <div class="flex size-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#fecdd3] dark:border-red-900/60 bg-[#fff1f2] dark:bg-red-950/40 text-xl sm:text-2xl font-bold text-[#d71920] dark:text-red-300">
                         <?php if ($state['photoUrl'] !== '') : ?>
                             <img alt="<?= e($state['profileName']) ?>" src="<?= e($state['photoUrl']) ?>" class="h-full w-full object-cover" data-img-fallback="hide-show-next" data-fallback-display="inline">
                             <span style="display:none;"><?= e($state['initials']) ?></span>
@@ -137,7 +137,7 @@ function dlsRenderViewDxLmsMStudentProfil(array $dlsVars = []): void
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="truncate text-lg sm:text-xl font-bold text-[#25292e] dark:text-white"><?= e($state['profileName']) ?></h2>
-                            <span class="rounded-md bg-[#fff1f2] dark:bg-red-950/40 px-2 py-0.5 text-[11px] font-semibold text-[#d71920]"><?= e($state['roleLabel']) ?></span>
+                            <span class="rounded-md bg-[#fff1f2] dark:bg-red-950/40 px-2 py-0.5 text-[11px] font-semibold text-[#d71920] dark:text-red-300"><?= e($state['roleLabel']) ?></span>
                         </div>
                         <p class="mt-0.5 truncate text-xs sm:text-sm text-[#666d75] dark:text-slate-400">NPK <?= e((string) ($profileArr['npk'] ?? '-')) ?></p>
                         <p class="mt-0.5 truncate text-xs text-[#666d75] dark:text-slate-400"><?= e((string) ($profileArr['department'] ?? '-')) ?> &middot; <?= e((string) ($profileArr['position'] ?? '-')) ?></p>

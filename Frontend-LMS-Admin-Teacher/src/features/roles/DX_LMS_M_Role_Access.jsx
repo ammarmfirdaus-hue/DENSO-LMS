@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
+import useAutoClear from '../../hooks/useAutoClear';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -84,6 +85,7 @@ export default function RoleAccessPage({ onPermissionsUpdated }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoClear(notice, setNotice);
 
   const loadSnapshot = useCallback(async () => {
     setLoading(true);

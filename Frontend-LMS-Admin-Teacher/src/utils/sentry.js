@@ -1,3 +1,4 @@
+// Lightweight frontend Sentry error reporter using runtime DSN configuration.
 function resolveFrontendSentryDsn() {
   const winDsn = typeof window !== 'undefined' && typeof window.__DLS_SENTRY_DSN__ === 'string' ? window.__DLS_SENTRY_DSN__ : '';
   return (winDsn || import.meta.env?.VITE_SENTRY_DSN || '').trim();

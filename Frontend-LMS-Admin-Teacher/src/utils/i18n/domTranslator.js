@@ -1,3 +1,4 @@
+// Walks DOM nodes and attributes to translate Indonesian UI text into English.
 import { lookupDict, translateRaw } from './translator';
 
 const SKIP_TEXT_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA', 'NOSCRIPT', 'SVG', 'MATH']);
@@ -85,7 +86,7 @@ export function applyDomTreeLocale(root, locale) {
 
 export function syncDocumentTitle(locale) {
   if (locale !== 'en' || !document.title) return;
-  if (document.documentElement?.getAttribute('data-no-i18n') === 'true') return;
+  if (document.documentElement?.dataset?.noI18n === 'true') return;
   let sep = null;
   if (document.title.includes(' | ')) sep = ' | ';
   else if (document.title.includes(' - ')) sep = ' - ';

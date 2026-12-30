@@ -2,7 +2,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-jest.mock('../../src/api/client', () => ({ api: jest.fn(), apiUrl: jest.fn((p) => p), API_BASE: 'http://127.0.0.1:3001/api' }));
+jest.mock('../../src/api/client', () => ({
+  api: jest.fn(),
+  apiUrl: jest.fn((p) => p),
+  resolveCourseThumbnailUrl: jest.fn((p) => p || null),
+  API_BASE: 'http://127.0.0.1:3001/api'
+}));
 jest.mock('../../src/utils/alert', () => ({
   __esModule: true,
   default: { confirm: jest.fn(async () => true), success: jest.fn(), error: jest.fn(), warning: jest.fn() }

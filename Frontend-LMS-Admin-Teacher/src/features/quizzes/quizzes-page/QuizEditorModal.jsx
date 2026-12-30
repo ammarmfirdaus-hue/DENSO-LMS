@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
-import { Plus, Save, Trash2, X } from 'lucide-react';
+import { ClipboardList, Plus, Save, Trash2, X } from 'lucide-react';
 import Button from '../../../components/Button';
+import Modal from '../../../components/Modal';
 
 const FIELD_CLASS =
   'mt-1.5 min-h-10 w-full rounded-md border border-outline bg-surface-lowest px-3 py-2 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]';
@@ -42,51 +43,30 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
   }));
 
   return (
-    <div className="dls-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 md:p-10">
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="Area luar form quiz"
-        data-dls-action-ignore="true"
-        onClick={onClose}
-        className="absolute inset-0 cursor-default border-0 bg-transparent"
-      />
-      <dialog
-        open
-        aria-modal="true"
-        aria-labelledby="quiz-editor-title"
-        className="dls-modal-panel relative z-10 m-0 flex max-h-[88dvh] min-h-[55vh] w-full max-w-5xl flex-col overflow-hidden border-0 p-0 text-inherit sm:max-h-[85dvh]"
+    <Modal
+      isOpen={Boolean(editor)}
+      onClose={onClose}
+      eyebrow={`${editor.course.course_code} · ${editor.course.title}`}
+      icon={<ClipboardList className="size-5" />}
+      title={editor.quizId ? 'Edit Quiz Course' : 'Buat Quiz Course'}
+      subtitle="Tambahkan pertanyaan dan tandai satu opsi sebagai jawaban yang benar."
+      maxWidth="3xl"
+      footer={(
+        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={onClose}>Batal</Button>
+          <Button type="submit" form="quiz-editor-form" variant="primary" disabled={busy} loading={busy} icon={<Save className="size-4" />}>
+            Simpan Quiz
+          </Button>
+        </div>
+      )}
+    >
+      <form
+        id="quiz-editor-form"
+        onSubmit={onSave}
+        data-persist-form={!editor.quizId ? 'true' : undefined}
+        data-no-persist={editor.quizId ? 'true' : undefined}
+        className="space-y-5"
       >
-        <form
-          onSubmit={onSave}
-          data-persist-form={!editor.quizId ? 'true' : undefined}
-          data-no-persist={editor.quizId ? 'true' : undefined}
-          className="flex min-h-0 flex-1 flex-col overflow-hidden"
-        >
-        <header className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-3 border-b border-[#EBECEF] bg-white px-6 py-4 sm:px-7 sm:py-5 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
-          <div className="min-w-0">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-primary dark:text-red-400">
-              {editor.course.course_code} · {editor.course.title}
-            </p>
-            <h2 id="quiz-editor-title" className="mt-1 text-[18px] font-semibold tracking-[-0.015em] text-[#1E2329] sm:text-[19px] dark:text-[#ededed]">
-              {editor.quizId ? 'Edit Quiz Course' : 'Buat Quiz Course'}
-            </h2>
-            <p className="mt-1 text-[12.5px] text-[#6B7280] dark:text-[#8f8f8f]">
-              Tambahkan pertanyaan dan tandai satu opsi sebagai jawaban yang benar.
-            </p>
-          </div>
-          <button
-            type="button"
-            data-dls-action-ignore="true"
-            onClick={onClose}
-            className="-mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8C939F] transition hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-[#8f8f8f] dark:hover:bg-[#242424] dark:hover:text-white"
-            aria-label="Tutup form quiz"
-          >
-            <X className="size-[18px]" strokeWidth={1.75} />
-          </button>
-        </header>
-
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 sm:px-7 sm:py-6">
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="text-xs font-bold text-on-surface-variant">
               Judul Quiz <span className="text-red-600">*</span>
@@ -257,17 +237,8 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
               </section>
             ))}
           </div>
-        </div>
-
-        <footer className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-outline/40 bg-surface-low/60 px-6 py-4 sm:flex-row sm:justify-end dark:border-[#2e2e2e] dark:bg-[#242424]/60">
-          <Button type="button" variant="outline" onClick={onClose}>Batal</Button>
-          <Button type="submit" variant="primary" disabled={busy} loading={busy} icon={<Save className="size-4" />}>
-            Simpan Quiz
-          </Button>
-        </footer>
-        </form>
-      </dialog>
-    </div>
+      </form>
+    </Modal>
   );
 }
 

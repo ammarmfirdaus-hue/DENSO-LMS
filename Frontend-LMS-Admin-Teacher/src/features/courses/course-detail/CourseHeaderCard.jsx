@@ -283,7 +283,7 @@ export default function CourseHeaderCard({
         </div>
       </section>
 
-      {/* Banner Kunci Edit saat Course Sedang Menunggu Review */}
+      {/* Edit-lock banner while course is pending review */}
       {isCoursePendingReview && (
         <div className="flex flex-col gap-3 rounded-xl border border-blue-300/80 bg-blue-50/90 px-5 py-4 text-blue-950 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-blue-800/70 dark:bg-blue-950/35 dark:text-blue-100">
           <div className="flex items-start gap-3">
@@ -307,7 +307,7 @@ export default function CourseHeaderCard({
         </div>
       )}
 
-      {/* Banner Kunci Edit saat Course Sedang Dipublikasikan */}
+      {/* Edit-lock banner while course is published */}
       {isCoursePublished && (
         <div className="flex flex-col gap-3 rounded-xl border border-amber-300/80 bg-amber-50/90 px-5 py-4 text-amber-950 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100">
           <div className="flex items-start gap-3">
@@ -344,7 +344,7 @@ export default function CourseHeaderCard({
         </div>
       )}
 
-      {/* Ringkasan KPI Sesi, Materi & Student Mengerjakan */}
+      {/* KPI summary for sessions, materials, and active learners */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Sesi Pembelajaran"

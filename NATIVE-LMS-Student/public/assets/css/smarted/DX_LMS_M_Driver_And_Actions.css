@@ -156,7 +156,7 @@ html.dark .dls-btn-secondary:hover:not(:disabled) {
     border-color: #525252 !important;
     color: #ffffff !important;
 }
-html.dark .dls-action-solid-primary:hover:not(:disabled),
+html.dark .dls-action-solid-primary:not([data-dls-embed-toggle]):not([data-dls-video-center-play]):hover:not(:disabled),
 html.dark .fd-btn-primary:hover:not(:disabled),
 html.dark .dls-btn-primary:hover:not(:disabled) {
     background-color: #e5484d !important;

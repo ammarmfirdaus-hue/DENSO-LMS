@@ -116,7 +116,7 @@ describe('FloatingGuideBubble & PWA installPrompt', () => {
   });
 
   // Opens and closes FloatingGuideBubble popover and launches guide.
-  it('opens and closes FloatingGuideBubble popover and launches guide', () => {
+  it('opens and closes FloatingGuideBubble popover and launches guide', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <FloatingGuideBubble role="admin" inlineHeader />
@@ -125,7 +125,7 @@ describe('FloatingGuideBubble & PWA installPrompt', () => {
 
     const trigger = screen.getByRole('button', { name: /Panduan Interaktif Halaman/i });
     fireEvent.click(trigger);
-    expect(screen.getByText('Panduan Dashboard')).toBeTruthy();
+    expect(await screen.findByText('Panduan Dashboard')).toBeTruthy();
     fireEvent.click(screen.getByText('Mulai Tur Lengkap Halaman Ini'));
   });
 

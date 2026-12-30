@@ -4,6 +4,7 @@ import { Award, CheckCircle2, Download, RotateCcw, Send, TrendingUp, Users } fro
 import { api } from '../../api/client';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
+import useAutoClear from '../../hooks/useAutoClear';
 import DataTable from '../../components/DataTable';
 import ListFilterBar from '../../components/ListFilterBar';
 import PageHeader from '../../components/PageHeader';
@@ -37,6 +38,7 @@ export default function GradesPage() {
   const [rows, setRows] = useState([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useAutoClear(notice, setNotice);
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [status, setStatus] = useQueryParamState('status', 'all');

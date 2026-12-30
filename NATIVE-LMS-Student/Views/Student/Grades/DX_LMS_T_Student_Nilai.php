@@ -364,7 +364,7 @@ function dlsRenderStudentNilaiRow(array $grade, string $gradePassColor): void
 }
 
 // Renders KPI cards and evaluation bar chart section for Nilai Saya.
-function dlsRenderStudentNilaiOverview(array $metrics, string $gradePassColor): void
+function dlsRenderStudentNilaiOverview(array $metrics): void
 {
     $chartItems = $metrics['chart_items'];
     $evalChartItems = $metrics['eval_chart_items'] ?? [];
@@ -418,13 +418,13 @@ function dlsRenderStudentNilaiOverview(array $metrics, string $gradePassColor): 
                     <?php if ($hasAnyChartData) : ?>
                     <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                         <?php if ($hasEvalDetailToggle) : ?>
-                        <fieldset class="m-0 inline-flex rounded-lg border border-[#e2dfda] dark:border-[#333333] bg-[#f8f7f5] dark:bg-[#141414] p-0.5 text-[11px] font-semibold" aria-label="Mode tampilan grafik nilai">
+                        <fieldset data-dls-action-ignore="true" class="m-0 inline-flex rounded-lg border border-[#e2dfda] dark:border-[#333333] bg-[#f8f7f5] dark:bg-[#141414] p-0.5 text-[11px] font-semibold" aria-label="Mode tampilan grafik nilai">
                             <button type="button" data-dls-action-ignore="true" data-grades-chart-mode="course" aria-pressed="true" class="rounded-md bg-white dark:bg-[#262626] px-2.5 py-1 text-[#25292e] dark:text-white shadow-2xs transition cursor-pointer">Ringkasan Course</button>
                             <button type="button" data-dls-action-ignore="true" data-grades-chart-mode="evaluation" aria-pressed="false" class="rounded-md px-2.5 py-1 text-[#666d75] dark:text-[#9ca3af] hover:text-[#25292e] dark:hover:text-white transition cursor-pointer">Per Evaluasi</button>
                         </fieldset>
                         <?php endif; ?>
                         <div id="dlsGradesChartLegend" class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[#666d75] dark:text-[#8f8f8f]">
-                            <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-[<?= $gradePassColor ?>] dark:bg-[#22c55e]"></span> Lulus (<strong data-chart-stat="passed" class="tabular-nums text-[#25292e] dark:text-[#ededed]"><?= $passedCount ?></strong>)</span>
+                            <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-[#15803d] dark:bg-[#22c55e]"></span> Lulus (<strong data-chart-stat="passed" class="tabular-nums text-[#25292e] dark:text-[#ededed]"><?= $passedCount ?></strong>)</span>
                             <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full bg-[#b45309] dark:bg-[#d97706]"></span> Di bawah KKM (<strong data-chart-stat="below" class="tabular-nums text-[#25292e] dark:text-[#ededed]"><?= $belowCount ?></strong>)</span>
                             <?php if ($metrics['avg_score'] !== null) : ?>
                             <span class="hidden sm:inline-flex items-center gap-1 border-l border-[#e2dfda] dark:border-[#333333] pl-3">Rata-rata <strong data-chart-stat="avg" class="font-mono tabular-nums text-[#25292e] dark:text-[#ededed]"><?= e(number_format((float) $metrics['avg_score'], 1, ',', '.')) ?></strong></span>
@@ -489,7 +489,7 @@ function dlsRenderViewDxLmsTStudentNilai(array $dlsVars = []): void
                     'page_eyebrow' => '',
                     'page_title_heading' => $sectionLabel,
                     'page_description' => 'Rincian nilai Pretest, Quiz Modul, Post Test, dan progres belajar Anda.',
-                    'page_actions_html' => '<span class="inline-flex min-h-9 items-center rounded-full bg-[#fff1f2] px-3.5 text-xs font-semibold text-[#d71920]"><strong class="fd-mono mr-1 text-[#b9141b]">' . $metrics['total_courses'] . '</strong> course</span>',
+                    'page_actions_html' => '<span class="inline-flex min-h-9 items-center rounded-full bg-[#fff1f2] dark:bg-red-950/40 px-3.5 text-xs font-semibold text-[#d71920] dark:text-red-300"><strong class="fd-mono mr-1 text-[#b9141b] dark:text-red-200">' . $metrics['total_courses'] . '</strong> course</span>',
                 ]); ?>
             </div>
 
@@ -497,7 +497,7 @@ function dlsRenderViewDxLmsTStudentNilai(array $dlsVars = []): void
             <p role="alert" class="mb-4 rounded-[12px] bg-[#FEE2E2] p-4 text-sm font-medium text-[#b9141b]"><?= e($grade_error) ?></p>
             <?php endif; ?>
 
-            <?php dlsRenderStudentNilaiOverview($metrics, $gradePassColor); ?>
+            <?php dlsRenderStudentNilaiOverview($metrics); ?>
 
             <div class="sn-toolbar">
                 <input type="search" id="nilaiTableSearch" aria-label="Cari nama course atau kode course" placeholder="Cari nama course atau kode course..." class="sn-filter-select" style="flex:1;min-width:220px;font-weight:500;">

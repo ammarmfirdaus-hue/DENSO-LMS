@@ -175,13 +175,15 @@ function dlsRenderRiwayatForumTab(array $ctx): void
 function dlsRenderRiwayatQuizEvalRow(array $ev, string $coursePublicId): void
 {
     $evReleased = !empty($ev['score_released']);
-    $evPassed = $evReleased && (float) ($ev['score'] ?? 0) >= (float) ($ev['passing_score'] ?? 75);
+    $isPostTest = !in_array($ev['eval_type'] ?? '', ['Pretest', 'Quiz Modul'], true);
+    $evPassed = $isPostTest && $evReleased && (float) ($ev['score'] ?? 0) >= (float) ($ev['passing_score'] ?? 75);
     $evBadgeCls = match ($ev['eval_type'] ?? '') {
         'Pretest' => 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300',
         'Quiz Modul' => 'bg-[#e8eef5] text-[#173e67] dark:bg-blue-950/40 dark:text-blue-300',
         default => 'bg-[#fff1f2] text-[#d71920] dark:bg-red-950/40 dark:text-[#ff5f63]',
     };
-    $releasedIconCls = $evPassed ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#d71920] dark:text-[#ff5f63]';
+    $postTestIconCls = $evPassed ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#d71920] dark:text-[#ff5f63]';
+    $releasedIconCls = $isPostTest ? $postTestIconCls : 'text-[#173e67] dark:text-blue-400';
     $evIconCls = $evReleased ? $releasedIconCls : 'text-amber-600 dark:text-amber-400';
     ?>
                 <a href="?route=/student/quiz&amp;id=<?= e($coursePublicId) ?>&amp;type=quiz&amp;quiz_id=<?= (int) $ev['quiz_id'] ?>" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 transition hover:bg-[#f8f7f5] dark:hover:bg-[#242424]">
@@ -193,7 +195,7 @@ function dlsRenderRiwayatQuizEvalRow(array $ev, string $coursePublicId): void
                                 <h3 class="text-sm font-bold text-[#25292e] dark:text-[#ededed]"><?= e($ev['quiz_title']) ?></h3>
                             </div>
                             <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums">
-                                <?= (int) $ev['question_count'] ?> Soal &middot; KKM <?= e((string) $ev['passing_score']) ?>
+                                <?= (int) $ev['question_count'] ?> Soal<?= $isPostTest ? ' &middot; KKM ' . e((string) $ev['passing_score']) : '' ?>
                                 <?php if ($evReleased) : ?>
                                 &middot; Skor: <strong class="text-[#25292e] dark:text-[#ededed]"><?= e(number_format((float) $ev['score'], 2, ',', '.')) ?></strong> / 100
                                 <?php elseif (!empty($ev['has_attempt'])) : ?>

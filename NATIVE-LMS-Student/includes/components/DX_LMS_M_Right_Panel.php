@@ -1,8 +1,8 @@
 <?php
 
 /**
- * Panel Kanan Modern LMS (Profil, Mini Kalender, Jadwal Belajar, Pengingat).
- * Ditampilkan otomatis pada desktop lebar (xl+) di semua halaman menu utama.
+ * Desktop right panel (profile, mini calendar, study schedule, reminders).
+ * Shown automatically on wide viewports (xl+) across main portal pages.
  */
 
 // Builds up to 2 initials from a student display name.
