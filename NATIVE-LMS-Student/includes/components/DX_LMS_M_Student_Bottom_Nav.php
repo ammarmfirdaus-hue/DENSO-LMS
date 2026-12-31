@@ -333,15 +333,6 @@ function dlsRenderComponentDxLmsMStudentBottomNav(array $dlsVars = []): void
 
     <?php
     dlsRenderBottomNavTabs($tabs, $activeTab, $notifCountVal, $hiddenAttr, $sbPhoto, $sbInitials);
-    dlsRenderMobileProfileMenu([
-        'active_tab' => $activeTab,
-        'notif_count' => $notifCountVal,
-        'hidden_attr' => $hiddenAttr,
-        'sb_photo' => $sbPhoto,
-        'sb_initials' => $sbInitials,
-        'student_name' => $studentName,
-        'student_npk' => $studentNpk,
-    ]);
     ?>
 
     <div class="hidden lg:flex flex-col mt-auto w-full pt-2 border-t border-[#e2dfda] dark:border-[#2e2e2e]">
@@ -351,6 +342,17 @@ function dlsRenderComponentDxLmsMStudentBottomNav(array $dlsVars = []): void
         </button>
     </div>
 </nav>
+<?php
+    dlsRenderMobileProfileMenu([
+        'active_tab' => $activeTab,
+        'notif_count' => $notifCountVal,
+        'hidden_attr' => $hiddenAttr,
+        'sb_photo' => $sbPhoto,
+        'sb_initials' => $sbInitials,
+        'student_name' => $studentName,
+        'student_npk' => $studentNpk,
+    ]);
+?>
 <div id="dlsSidebarEdgeZone" aria-hidden="true"></div>
 <button type="button"
         id="dlsSidebarShowBtn"
