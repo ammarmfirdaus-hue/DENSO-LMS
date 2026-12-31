@@ -312,7 +312,7 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
 .dls-nav-notch-svg {
     flex: 0 0 96px;
     width: 96px;
-    height: 62px;
+    height: 100%;
     display: block;
 }
 .dls-nav-notch-path {
