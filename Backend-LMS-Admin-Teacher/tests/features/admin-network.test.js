@@ -112,17 +112,19 @@ describe('admin-network IP allowlist middleware', () => {
     const { port } = server.address();
 
     try {
-      // Outsider via Cloudflare Tunnel -> 403 JSON
+      // Outsider via Cloudflare Tunnel -> stealth 404 JSON (no Wi-Fi/admin disclosure)
       const blocked = await sendReq(port, '/api/v1/users', { headers: { 'CF-Connecting-IP': '180.250.10.5' } });
-      expect(blocked.status).toBe(403);
-      expect(JSON.parse(blocked.text)?.error?.code).toBe('ADMIN_NETWORK_RESTRICTED');
+      expect(blocked.status).toBe(404);
+      expect(JSON.parse(blocked.text)?.error?.code).toBe('NOT_FOUND');
+      expect(blocked.text).not.toMatch(/wi-fi|admin\/backend/i);
 
-      // Outsider requesting HTML -> 403 HTML page
+      // Outsider requesting HTML -> stealth 404 HTML page
       const blockedHtml = await sendReq(port, '/api/v1/users', {
         headers: { Accept: 'text/html', 'CF-Connecting-IP': '180.250.10.5' },
       });
-      expect(blockedHtml.status).toBe(403);
-      expect(blockedHtml.text).toContain('Akses Ditolak');
+      expect(blockedHtml.status).toBe(404);
+      expect(blockedHtml.text).toContain('Halaman Tidak Ditemukan');
+      expect(blockedHtml.text).not.toMatch(/wi-fi|admin\/backend/i);
 
       // Outsider calling Student route -> 200 OK
       const studentOk = await sendReq(port, '/api/v1/forum/threads/1', {

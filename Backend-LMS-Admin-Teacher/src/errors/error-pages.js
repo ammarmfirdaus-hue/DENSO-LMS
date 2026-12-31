@@ -117,8 +117,7 @@ function errorHtml(status, message) {
     <h1>${escapeHtml(title)}</h1>
     <p>${escapeHtml(text)}</p>
     <div class="actions">
-      <a class="btn btn-secondary" href="https://student.dimaserlan.my.id">Ke Portal Student</a>
-      <a class="btn btn-primary" href="/">Coba Lagi</a>
+      <a class="btn btn-primary" href="/">Muat Ulang</a>
     </div>
   </main>
 </body>

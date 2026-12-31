@@ -4,7 +4,8 @@ const { wantsHtml, sendErrorPage } = require('../errors/error-pages');
 const { logAppEvent } = require('../services/app-logger');
 
 const DEFAULT_TRUSTED_PROXIES = '127.0.0.1,::1,172.16.0.0/12';
-const BLOCK_MESSAGE = 'Akses Admin/Backend hanya diizinkan melalui jaringan Wi-Fi terdaftar.';
+const NOT_FOUND_HTML_MESSAGE = 'Halaman yang Anda cari tidak tersedia, telah dipindahkan, atau alamat URL tidak valid.';
+const NOT_FOUND_API_MESSAGE = 'Endpoint yang Anda cari tidak tersedia atau alamat URL tidak valid.';
 
 function normalizeIp(raw) {
   let value = String(raw || '').trim();
@@ -210,11 +211,11 @@ function createAdminNetworkGuard(options = {}) {
       message: `Blocked ${req.method} ${pathname} from ${ip || 'unknown'}`,
     });
 
-    if (wantsHtml(req)) return sendErrorPage(res, 403, BLOCK_MESSAGE);
-    return res.status(403).json({
+    if (wantsHtml(req)) return sendErrorPage(res, 404, NOT_FOUND_HTML_MESSAGE);
+    return res.status(404).json({
       error: {
-        code: 'ADMIN_NETWORK_RESTRICTED',
-        message: BLOCK_MESSAGE,
+        code: 'NOT_FOUND',
+        message: NOT_FOUND_API_MESSAGE,
       },
     });
   };
