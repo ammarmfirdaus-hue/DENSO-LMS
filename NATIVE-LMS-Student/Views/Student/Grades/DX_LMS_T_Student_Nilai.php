@@ -489,7 +489,6 @@ function dlsRenderViewDxLmsTStudentNilai(array $dlsVars = []): void
                     'page_eyebrow' => '',
                     'page_title_heading' => $sectionLabel,
                     'page_description' => 'Rincian nilai Pretest, Quiz Modul, Post Test, dan progres belajar Anda.',
-                    'page_actions_html' => '<span class="inline-flex min-h-9 items-center rounded-full bg-[#fff1f2] dark:bg-red-950/40 px-3.5 text-xs font-semibold text-[#d71920] dark:text-red-300"><strong class="fd-mono mr-1 text-[#b9141b] dark:text-red-200">' . $metrics['total_courses'] . '</strong> course</span>',
                 ]); ?>
             </div>
 
