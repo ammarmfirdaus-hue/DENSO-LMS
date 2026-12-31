@@ -6,10 +6,10 @@
     }
 
     var ALLOWED_ROUTE_RE = /^\/student(?:\/(?:courses|courses\/detail|courses\/access|catalog|filters|nilai|riwayat|riwayat\/detail|notifikasi|forum|profil|profil\/detail|profil\/pengaturan|profil\/bantuan))?\/?$/i;
-    var PAGE_SCRIPT_RE = /assets\/js\/(?:pages|notifications)\/|DX_LMS_M_Notifications_Client\.js/i;
+    var PAGE_SCRIPT_RE = /assets\/js\/(?:pages|notifications)\/|DX_LMS_M_Notifications_Client\.js|DX_LMS_M_Edit_Profile_Modal\.js|DX_LMS_M_Session_List\.js/i;
     var VENDOR_SCRIPT_RE = /assets\/vendor\//i;
     var GLOBAL_SCRIPT_RE = /DX_LMS_M_(?:Student_Nav|Top_Progress|Soft_Nav|Action_Controls|Pwa_Install|Network|Student_Api|SweetAlert2|Helpers|Form_Persist|Image_Preview|Notifications_Badge|Table_Scroll_Hint|Support_Chat|Student_User_Guide|Student_Guide_Steps)|dls-i18n|driver\.js/i;
-    var SHELL_DIALOG_IDS = new Set(['dlsEditProfileModal']);
+    var SHELL_DIALOG_IDS = new Set(['dlsEditProfileModal', 'dlsSupportChatBox']);
     var vendorScriptPromises = new Map();
 
     var activeController = null;
@@ -96,7 +96,7 @@
             var href = link.getAttribute('href') || '';
             if (href) existing.add(href.split('?')[0]);
         });
-        nextDoc.querySelectorAll('head link[rel="stylesheet"]').forEach(function (link) {
+        nextDoc.querySelectorAll('link[rel="stylesheet"]').forEach(function (link) {
             var rawHref = link.getAttribute('href') || '';
             var baseHref = rawHref.split('?')[0];
             if (!baseHref || existing.has(baseHref)) return;
@@ -279,6 +279,19 @@
             }
             el.remove();
         });
+
+        var nextEditModal = nextDoc.getElementById('dlsEditProfileModal');
+        if (nextEditModal) {
+            var curEditModal = document.getElementById('dlsEditProfileModal');
+            if (curEditModal) {
+                curEditModal.dataset.open = 'false';
+                curEditModal.remove();
+            }
+            var clonedEditModal = document.importNode(nextEditModal, true);
+            clonedEditModal.dataset.bound = '0';
+            clonedEditModal.dataset.open = 'false';
+            document.body.appendChild(clonedEditModal);
+        }
 
         Array.from(nextDoc.body.children).forEach(function (el) {
             var isJsonConfig = el.tagName === 'SCRIPT'

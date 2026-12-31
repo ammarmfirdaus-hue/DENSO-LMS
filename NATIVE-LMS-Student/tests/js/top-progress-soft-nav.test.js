@@ -330,4 +330,51 @@ describe('DX_LMS_M_Top_Progress and DX_LMS_M_Soft_Nav', () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(win.DLS_TopProgress.done).toHaveBeenCalled();
   });
+
+  test('DX_LMS_M_Soft_Nav mounts Edit Profile modal, body stylesheet, and script when navigating from a page without it', async () => {
+    const win = attachWin(`
+      <header id="topAppBar"><h1>Kursus Saya</h1></header>
+      <main class="dls-main">Courses Body</main>
+      <nav id="bottomNavBar"></nav>
+    `);
+    const loadedSrcs = [];
+    const origAppend = win.document.body.appendChild.bind(win.document.body);
+    win.document.body.appendChild = (el) => {
+      const res = origAppend(el);
+      if (el.tagName === 'SCRIPT' && el.src) {
+        loadedSrcs.push(el.getAttribute('src') || '');
+        if (typeof el.onload === 'function') setTimeout(() => el.onload(), 0);
+      }
+      return res;
+    };
+
+    const profileHtml = `
+      <!doctype html>
+      <html>
+        <head><title>Profil Saya</title></head>
+        <body class="dls-app-shell">
+          <header id="topAppBar"><h1>Profil</h1></header>
+          <main class="dls-main">Profile Body</main>
+          <link rel="stylesheet" href="/assets/css/components/DX_LMS_M_Edit_Profile_Modal.css?v=1">
+          <dialog id="dlsEditProfileModal" data-open="false"></dialog>
+          <script src="/assets/js/components/DX_LMS_M_Edit_Profile_Modal.js?v=1"></script>
+        </body>
+      </html>
+    `;
+    win.fetch = jest.fn(() => Promise.resolve({
+      ok: true,
+      url: 'https://student.test/?route=/student/profil',
+      headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'text/html' : '') },
+      text: () => Promise.resolve(profileHtml),
+    }));
+    globalThis.fetch = win.fetch;
+
+    jest.resetModules();
+    require('../../public/assets/js/utils/DX_LMS_M_Soft_Nav.js');
+    await win.DLS_SoftNav.navigate('https://student.test/?route=/student/profil');
+
+    expect(win.document.getElementById('dlsEditProfileModal')).not.toBeNull();
+    expect(win.document.querySelector('head link[href*="DX_LMS_M_Edit_Profile_Modal.css"]')).not.toBeNull();
+    expect(loadedSrcs.some((s) => s.includes('DX_LMS_M_Edit_Profile_Modal.js'))).toBe(true);
+  });
 });

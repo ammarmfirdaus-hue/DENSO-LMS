@@ -64,6 +64,9 @@
 
     // Opens the edit-profile modal on the requested tab and locks body scrolling.
     function openModal(initialTab) {
+        var activeModal = modal.isConnected ? modal : document.getElementById('dlsEditProfileModal');
+        if (!activeModal) return;
+        modal = activeModal;
         setTab(initialTab || 'profile');
         syncThemeUi();
         filterPositions();
@@ -71,13 +74,14 @@
             errorBox.textContent = '';
             errorBox.classList.add(HIDDEN_CLASS);
         }
-        modal.dataset.open = 'true';
+        activeModal.dataset.open = 'true';
         document.body.style.overflow = 'hidden';
     }
 
     // Closes the edit-profile modal and restores body scrolling.
     function closeModal() {
-        modal.dataset.open = 'false';
+        var activeModal = modal.isConnected ? modal : document.getElementById('dlsEditProfileModal');
+        if (activeModal) activeModal.dataset.open = 'false';
         document.body.style.overflow = '';
     }
 
@@ -95,9 +99,14 @@
     modal.addEventListener('click', function (e) {
         if (e.target === modal) closeModal();
     });
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && modal.dataset.open === 'true') closeModal();
-    });
+    if (window.__dlsEpKeydown) {
+        document.removeEventListener('keydown', window.__dlsEpKeydown);
+    }
+    window.__dlsEpKeydown = function (e) {
+        var activeModal = modal.isConnected ? modal : document.getElementById('dlsEditProfileModal');
+        if (e.key === 'Escape' && activeModal && activeModal.dataset.open === 'true') closeModal();
+    };
+    document.addEventListener('keydown', window.__dlsEpKeydown);
 
     if (deptSel) {
         deptSel.addEventListener('change', filterPositions);

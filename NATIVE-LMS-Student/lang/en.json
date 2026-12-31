@@ -1240,5 +1240,20 @@
   "Metode permintaan tidak didukung untuk tindakan ini.": "This request method is not supported for this action.",
   "Metode permintaan yang digunakan tidak didukung untuk halaman ini.": "The request method used is not supported for this page.",
   "Sesi Formulir Kedaluwarsa": "Form Session Expired",
-  "Sesi formulir tidak valid atau telah kedaluwarsa. Muat ulang halaman lalu coba kembali.": "The form session is invalid or has expired. Refresh the page and try again."
+  "Sesi formulir tidak valid atau telah kedaluwarsa. Muat ulang halaman lalu coba kembali.": "The form session is invalid or has expired. Refresh the page and try again.",
+  "Ubah Data & Foto Profil": "Edit Profile Data & Photo",
+  "Wajib diisi": "Required",
+  "Data Kepegawaian": "Employment Data",
+  "Data Master": "Master Data",
+  "Rata-rata": "Average",
+  "Total jam belajar:": "Total study hours:",
+  "Keamanan & Bantuan": "Security & Help",
+  "Pengaturan & Verifikasi 2FA": "Settings & 2FA Verification",
+  "Kelola Email OTP, tema gelap, dan notifikasi": "Manage Email OTP, dark mode, and notifications",
+  "Chat dengan Admin": "Chat with Admin",
+  "Ajukan koreksi data master atau ganti password": "Request master data correction or password reset",
+  "Masukkan nama lengkap": "Enter full name",
+  "Pilih departemen...": "Select department...",
+  "Pilih jabatan / posisi...": "Select position...",
+  "Opsional — digunakan untuk koordinasi pelatihan bila diperlukan.": "Optional — used for training coordination when needed."
 }
