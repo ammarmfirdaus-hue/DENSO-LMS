@@ -2,7 +2,6 @@ import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useLang } from '../context/i18n';
 import {
-  MapPin,
   ExternalLink,
   LocateFixed,
   Loader2,
@@ -187,11 +186,7 @@ export default function Footer() {
         {/* Column 4: Compact user location map */}
         <div>
           <div className="rounded-xl border border-[#24262D] bg-[#0D0F14] p-3 shadow-xs">
-            <div className="flex items-center justify-between pb-2 text-xs">
-              <span className="flex items-center gap-1.5 font-semibold text-white">
-                <MapPin className="size-4 text-[#F87171]" />
-                <span>{isDetected ? 'Lokasi Anda Saat Ini' : 'Peta Lokasi'}</span>
-              </span>
+            <div className="flex items-center justify-end pb-2 text-xs">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"

@@ -2,7 +2,7 @@
 
 /**
  * Footer Resmi Student Portal — Menyamai struktur Footer Admin DENSO
- * (PT DENSO MANUFACTURING INDONESIA + Navigasi + Bantuan + Live Chat).
+ * (PT DENSO MANUFACTURING INDONESIA + Navigasi + Bantuan + Live Chat + Peta Lokasi).
  */
 
 // Renders the DENSO corporate identity and helpdesk contact column.
@@ -11,7 +11,7 @@ function dlsRenderFooterBrandCol(string $footerBasePath): void
     $helpdeskBadgeCls = 'inline-flex items-center gap-1.5 rounded-lg border border-white/15 '
         . 'bg-white/5 px-2.5 py-1 text-[11.5px] font-medium text-slate-200';
     ?>
-        <div class="space-y-3 sm:col-span-2 lg:col-span-1">
+        <div class="space-y-3">
             <div class="flex items-center gap-2.5">
                 <img src="<?= htmlspecialchars($footerBasePath . 'assets/img/icon/denso-vector-logo-dark.png', ENT_QUOTES, 'UTF-8') ?>"
                      alt="Logo DENSO" width="32" height="32" class="size-8 shrink-0 object-contain">
@@ -116,6 +116,114 @@ function dlsRenderFooterLinksCols(): void
     <?php
 }
 
+// Renders the interactive geolocation map column and map controls script.
+function dlsRenderFooterLocationCol(): void
+{
+    $mapWrapCls = 'relative overflow-hidden rounded-lg border border-[#262933] bg-[#14171F]';
+    $mapZoomCls = 'inline-flex size-6 cursor-pointer items-center justify-center rounded-md border '
+        . 'border-[#2E323D] bg-[#14171F] text-[13px] font-bold '
+        . 'text-slate-200 hover:bg-white/15 hover:text-white';
+    $defaultEmbedUrl = 'https://maps.google.com/maps?q=-6.2088,106.8456&hl=id&z=14&ie=UTF8&iwloc=&output=embed';
+    $defaultMapsUrl = 'https://www.google.com/maps/search/?api=1&query=-6.2088,106.8456';
+    ?>
+        <div class="rounded-xl border border-[#24262D] bg-[#0D0F14] p-3">
+            <div class="mb-2 flex items-center justify-end gap-2">
+                <div class="flex items-center gap-1.5">
+                    <button type="button"
+                            id="dlsStudentLocateBtn"
+                            onclick="window.dlsStudentDetectLocation && window.dlsStudentDetectLocation()"
+                            class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-[10.5px] font-semibold text-blue-300 transition hover:border-[#F87171] hover:text-[#F87171]">
+                        <span class="material-symbols-outlined text-[13px]" aria-hidden="true">my_location</span>
+                        <span>Lacak Saya</span>
+                    </button>
+                    <a href="<?= htmlspecialchars($defaultMapsUrl, ENT_QUOTES, 'UTF-8') ?>"
+                       id="dlsStudentMapExternalLink"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       title="Buka di Google Maps"
+                       aria-label="Buka di Google Maps"
+                       class="inline-flex items-center justify-center rounded p-0.5 text-slate-400 transition hover:text-white">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
+                    </a>
+                </div>
+            </div>
+
+            <div id="dlsStudentMapWrap" class="<?= $mapWrapCls ?>" style="height:176px;">
+                <iframe id="dlsStudentMapIframe"
+                        src="<?= htmlspecialchars($defaultEmbedUrl, ENT_QUOTES, 'UTF-8') ?>"
+                        title="Peta Lokasi Anda"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        class="h-full w-full border-0"></iframe>
+            </div>
+
+            <div class="mt-2 flex items-center justify-between gap-2">
+                <span id="dlsStudentMapStatus" class="truncate text-[10.5px] text-slate-400">Lokasi default (Jakarta). Klik Lacak Saya.</span>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(1)" aria-label="Perbesar peta" class="<?= $mapZoomCls ?>">+</button>
+                    <button type="button" onclick="window.dlsStudentZoomMap && window.dlsStudentZoomMap(-1)" aria-label="Perkecil peta" class="<?= $mapZoomCls ?>">−</button>
+                </div>
+            </div>
+        </div>
+    <?php
+}
+
+// Emits inline footer map script without external dependencies.
+function dlsRenderFooterMapScript(): void
+{
+    ?>
+<script <?= dlsCspNonceAttr() ?>>
+(function() {
+    var zoom = 14, lat = -6.2088, lng = 106.8456;
+    function buildEmbedUrl() {
+        return 'https://maps.google.com/maps?q=' + lat + ',' + lng + '&hl=id&z=' + zoom + '&ie=UTF8&iwloc=&output=embed';
+    }
+    function ensureIframe() {
+        var wrap = document.getElementById('dlsStudentMapWrap');
+        if (!wrap) return null;
+        var iframe = document.getElementById('dlsStudentMapIframe');
+        if (!iframe) {
+            iframe = document.createElement('iframe');
+            iframe.id = 'dlsStudentMapIframe';
+            iframe.title = 'Peta Lokasi Anda';
+            iframe.loading = 'lazy';
+            iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+            iframe.className = 'h-full w-full border-0';
+            wrap.appendChild(iframe);
+        }
+        return iframe;
+    }
+    function updateMap() {
+        var ext = document.getElementById('dlsStudentMapExternalLink');
+        if (ext) ext.href = 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+        var iframe = ensureIframe();
+        if (iframe) iframe.src = buildEmbedUrl();
+    }
+    window.dlsStudentZoomMap = function(delta) {
+        zoom = Math.min(19, Math.max(10, zoom + delta));
+        updateMap();
+    };
+    window.dlsStudentDetectLocation = function() {
+        var status = document.getElementById('dlsStudentMapStatus');
+        if (!navigator.geolocation) {
+            if (status) status.textContent = 'Geolokasi tidak didukung browser.';
+            return;
+        }
+        if (status) status.textContent = 'Mendeteksi lokasi...';
+        navigator.geolocation.getCurrentPosition(function(pos) {
+            lat = Number(pos.coords.latitude.toFixed(6));
+            lng = Number(pos.coords.longitude.toFixed(6));
+            updateMap();
+            if (status) status.textContent = 'Koordinat terdeteksi dari browser Anda.';
+        }, function() {
+            if (status) status.textContent = 'Izin lokasi ditolak. Menampilkan lokasi default.';
+        }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+    };
+})();
+</script>
+    <?php
+}
+
 // Renders the complete Student Portal footer component.
 function dlsRenderComponentDxLmsMStudentFooter(array $dlsVars = []): void
 {
@@ -129,9 +237,10 @@ function dlsRenderComponentDxLmsMStudentFooter(array $dlsVars = []): void
         class="mt-24 sm:mt-32 lg:mt-40 w-full rounded-none border-x-0 border-b-0 border-t border-[#24262D] bg-black text-white px-4 py-6 sm:px-6 sm:py-8 lg:px-8 transition-colors"
         style="margin-top: clamp(5rem, 10vw, 9rem);"
         role="contentinfo">
-    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr] items-start">
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.85fr_0.95fr_1.45fr] items-start">
         <?php dlsRenderFooterBrandCol($footerBasePath); ?>
         <?php dlsRenderFooterLinksCols(); ?>
+        <?php dlsRenderFooterLocationCol(); ?>
     </div>
 
     <div class="mt-5 flex flex-col gap-2 border-t border-white/10 pt-4 text-[11.5px] text-slate-400 sm:flex-row sm:items-center sm:justify-between">
@@ -147,4 +256,5 @@ function dlsRenderComponentDxLmsMStudentFooter(array $dlsVars = []): void
     </div>
 </footer>
     <?php
+    dlsRenderFooterMapScript();
 }
