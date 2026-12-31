@@ -179,36 +179,26 @@ export const topProgress = {
 
   done(token = null) {
     if (typeof window === 'undefined') return;
-    let task = null;
-    if (token !== null && activeTasks.has(token)) {
-      task = activeTasks.get(token);
-      activeTasks.delete(token);
-    } else if (activeTasks.size > 0) {
-      const firstKey = activeTasks.keys().next().value;
-      task = activeTasks.get(firstKey);
-      activeTasks.delete(firstKey);
-    } else {
-      return;
-    }
+    const key = token !== null && activeTasks.has(token) ? token : activeTasks.keys().next().value;
+    if (key === undefined) return;
+    const task = activeTasks.get(key);
+    activeTasks.delete(key);
 
-    if (task?.measureLatency) {
-      recordLatencySample(nowMs() - task.startedAt);
-    }
-    if (task?.countsInBatch) {
-      completedCount += 1;
-    }
-
+    if (task?.measureLatency) recordLatencySample(nowMs() - task.startedAt);
+    if (task?.countsInBatch) completedCount += 1;
     if (activeTasks.size > 0) {
       if (visible) scheduleFrame();
       return;
     }
+    this._completeBar();
+  },
 
+  _completeBar() {
     if (showTimer) {
       window.clearTimeout(showTimer);
       showTimer = null;
     }
     stopRaf();
-
     if (!visible) {
       batchTotal = 0;
       completedCount = 0;
@@ -216,11 +206,9 @@ export const topProgress = {
       completing = false;
       return;
     }
-
     completing = true;
     progress = 100;
     emit();
-
     hideTimer = window.setTimeout(() => {
       hideTimer = null;
       if (activeTasks.size > 0) return;

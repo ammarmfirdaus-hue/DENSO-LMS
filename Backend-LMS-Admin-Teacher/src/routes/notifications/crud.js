@@ -175,34 +175,44 @@ function registerNotificationCrudRoutes(router) {
     }
   });
 
-  router.post('/:id/read', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
+  async function handleSingleNotificationAction(req, res, next, { targetTable, responsePayload, excludeDeleted }) {
     const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
     if (!id.success)
       return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'ID notifikasi tidak valid.' } });
     try {
+      const deletedClause = excludeDeleted
+        ? `AND NOT EXISTS (SELECT 1 FROM dbo.lms_notification_deletes d WHERE d.notification_id = n.notification_id AND d.recipient_role = @role AND d.recipient_npk = @npk)`
+        : '';
       const result = await pool
         .request()
         .input('id', sql.BigInt, id.data)
         .input('role', sql.VarChar(20), req.user.role)
         .input('npk', sql.VarChar(50), req.user.sub)
-        .query(`IF NOT EXISTS(SELECT 1 FROM dbo.lms_notifications n WHERE n.notification_id=@id AND n.audience_role=@role AND (n.recipient_npk IS NULL OR n.recipient_npk=@npk)
-            AND NOT EXISTS (SELECT 1 FROM dbo.lms_notification_deletes d WHERE d.notification_id=n.notification_id AND d.recipient_role=@role AND d.recipient_npk=@npk))
+        .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_notifications n WHERE n.notification_id = @id AND n.audience_role = @role AND (n.recipient_npk IS NULL OR n.recipient_npk = @npk) ${deletedClause})
           SELECT CAST(0 AS BIT) AS available;
         ELSE BEGIN
-          MERGE dbo.lms_notification_reads WITH (HOLDLOCK) AS target
-          USING (SELECT @id AS notification_id,@role AS recipient_role,@npk AS recipient_npk) AS source
-            ON target.notification_id=source.notification_id AND target.recipient_role=source.recipient_role AND target.recipient_npk=source.recipient_npk
-          WHEN NOT MATCHED THEN INSERT(notification_id,recipient_role,recipient_npk) VALUES(source.notification_id,source.recipient_role,source.recipient_npk);
+          MERGE ${targetTable} WITH (HOLDLOCK) AS target
+          USING (SELECT @id AS notification_id, @role AS recipient_role, @npk AS recipient_npk) AS source
+            ON target.notification_id = source.notification_id AND target.recipient_role = source.recipient_role AND target.recipient_npk = source.recipient_npk
+          WHEN NOT MATCHED THEN INSERT (notification_id, recipient_role, recipient_npk) VALUES (source.notification_id, source.recipient_role, source.recipient_npk);
           SELECT CAST(1 AS BIT) AS available;
         END`);
       if (!result.recordset[0]?.available)
         return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Notifikasi tidak ditemukan.' } });
       publishNotificationEvent({ roles: [req.user.role], recipientNpk: req.user.sub });
-      res.json({ read: true });
+      res.json(responsePayload);
     } catch (error) {
       next(error);
     }
-  });
+  }
+
+  router.post('/:id/read', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, (req, res, next) =>
+    handleSingleNotificationAction(req, res, next, {
+      targetTable: 'dbo.lms_notification_reads',
+      responsePayload: { read: true },
+      excludeDeleted: true,
+    })
+  );
 
   router.delete('/', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
     try {
@@ -219,34 +229,13 @@ function registerNotificationCrudRoutes(router) {
     }
   });
 
-  router.delete('/:id', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, async (req, res, next) => {
-    const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
-    if (!id.success)
-      return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'ID notifikasi tidak valid.' } });
-    try {
-      const result = await pool
-        .request()
-        .input('id', sql.BigInt, id.data)
-        .input('role', sql.VarChar(20), req.user.role)
-        .input('npk', sql.VarChar(50), req.user.sub)
-        .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_notifications n WHERE n.notification_id = @id AND n.audience_role = @role AND (n.recipient_npk IS NULL OR n.recipient_npk = @npk)
-            AND NOT EXISTS (SELECT 1 FROM dbo.lms_notification_deletes d WHERE d.notification_id = n.notification_id AND d.recipient_role = @role AND d.recipient_npk = @npk))
-          SELECT CAST(0 AS BIT) AS available;
-        ELSE BEGIN
-          MERGE dbo.lms_notification_deletes WITH (HOLDLOCK) AS target
-          USING (SELECT @id AS notification_id, @role AS recipient_role, @npk AS recipient_npk) AS source
-          ON target.notification_id = source.notification_id AND target.recipient_role = source.recipient_role AND target.recipient_npk = source.recipient_npk
-          WHEN NOT MATCHED THEN INSERT (notification_id, recipient_role, recipient_npk) VALUES (source.notification_id, source.recipient_role, source.recipient_npk);
-          SELECT CAST(1 AS BIT) AS available;
-        END`);
-      if (!result.recordset[0]?.available)
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Notifikasi tidak ditemukan.' } });
-      publishNotificationEvent({ roles: [req.user.role], recipientNpk: req.user.sub });
-      res.json({ deleted: true });
-    } catch (error) {
-      next(error);
-    }
-  });
+  router.delete('/:id', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, (req, res, next) =>
+    handleSingleNotificationAction(req, res, next, {
+      targetTable: 'dbo.lms_notification_deletes',
+      responsePayload: { deleted: true },
+      excludeDeleted: true,
+    })
+  );
 }
 
 module.exports = { registerNotificationCrudRoutes };

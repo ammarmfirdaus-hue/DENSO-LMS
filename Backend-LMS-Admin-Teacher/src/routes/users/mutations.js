@@ -536,23 +536,33 @@ function registerUserMutationRoutes(router) {
     }
   });
 
+  async function resolveAvatarTarget(req, res, actionVerb) {
+    const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
+    if (!npk.success) {
+      res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
+      return null;
+    }
+    const studentState = await getStudentAccountState(npk.data);
+    const isStudent = Boolean(studentState);
+    if (!isStudent && req.user.role === 'teacher') {
+      res.status(403).json({
+        error: { code: 'TEACHER_USER_SCOPE', message: `Teacher hanya dapat ${actionVerb} foto profil akun Student.` },
+      });
+      return null;
+    }
+    return { npk: npk.data, isStudent };
+  }
+
   router.post(
     '/:npk/avatar',
     requirePermission(USERS_MANAGE_PERM),
     uploadLimiter,
     courseCoverUpload.single('image'),
     async (req, res, next) => {
-      const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
-      if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
       try {
-        const studentState = await getStudentAccountState(npk.data);
-        const isStudent = Boolean(studentState);
-        if (!isStudent && req.user.role === 'teacher') {
-          return res.status(403).json({
-            error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat mengubah foto profil akun Student.' },
-          });
-        }
-        const avatarPath = await saveAccountAvatar({ npk: npk.data, isStudent, file: req.file });
+        const target = await resolveAvatarTarget(req, res, 'mengubah');
+        if (!target) return;
+        const avatarPath = await saveAccountAvatar({ npk: target.npk, isStudent: target.isStudent, file: req.file });
         res.status(201).json({ avatarPath });
       } catch (error) {
         next(error);
@@ -561,17 +571,10 @@ function registerUserMutationRoutes(router) {
   );
 
   router.delete('/:npk/avatar', requirePermission(USERS_MANAGE_PERM), async (req, res, next) => {
-    const npk = z.string().trim().min(1).max(50).safeParse(req.params.npk);
-    if (!npk.success) return res.status(400).json({ error: { code: 'INVALID_NPK', message: 'NPK tidak valid.' } });
     try {
-      const studentState = await getStudentAccountState(npk.data);
-      const isStudent = Boolean(studentState);
-      if (!isStudent && req.user.role === 'teacher') {
-        return res.status(403).json({
-          error: { code: 'TEACHER_USER_SCOPE', message: 'Teacher hanya dapat menghapus foto profil akun Student.' },
-        });
-      }
-      await deleteAccountAvatar({ npk: npk.data, isStudent });
+      const target = await resolveAvatarTarget(req, res, 'menghapus');
+      if (!target) return;
+      await deleteAccountAvatar({ npk: target.npk, isStudent: target.isStudent });
       res.json({ deleted: true });
     } catch (error) {
       next(error);

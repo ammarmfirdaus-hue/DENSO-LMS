@@ -6,6 +6,36 @@ import { EmptyChartState, MATERIAL_TYPE_LABELS, useChartTheme } from './chartThe
 /**
  * Grouped bar chart comparing top active courses by enrolled students, completions, and materials.
  */
+function buildBarChartOptions(palette, { legend, interaction, tooltipCallbacks } = {}) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    ...(interaction ? { interaction } : {}),
+    plugins: {
+      legend: legend || { display: false },
+      tooltip: {
+        backgroundColor: palette.tooltipBg,
+        titleColor: palette.tooltipTitle,
+        bodyColor: palette.tooltipBody,
+        borderColor: palette.tooltipBorder,
+        borderWidth: 1,
+        padding: 10,
+        ...(tooltipCallbacks ? { callbacks: tooltipCallbacks } : {}),
+      },
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: palette.textColor, font: { size: 11 } } },
+      y: {
+        beginAtZero: true,
+        grace: '12%',
+        border: { display: false },
+        grid: { color: palette.gridColor },
+        ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 },
+      },
+    },
+  };
+}
+
 export function CoursePerformanceChart({ courses = [] }) {
   const palette = useChartTheme();
   const { t } = useLang();
@@ -43,48 +73,26 @@ export function CoursePerformanceChart({ courses = [] }) {
     ],
   };
 
-  const options = {
-    responsive: true,
-    maintainAspectRatio: false,
+  const options = buildBarChartOptions(palette, {
     interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: {
-        position: 'top',
-        align: 'end',
-        labels: {
-          color: palette.textColor,
-          boxWidth: 10,
-          boxHeight: 10,
-          usePointStyle: true,
-          font: { size: 11, weight: '600' },
-        },
-      },
-      tooltip: {
-        backgroundColor: palette.tooltipBg,
-        titleColor: palette.tooltipTitle,
-        bodyColor: palette.tooltipBody,
-        borderColor: palette.tooltipBorder,
-        borderWidth: 1,
-        padding: 10,
-        callbacks: {
-          title: (items) => {
-            const c = trimmed[items[0]?.dataIndex ?? 0];
-            return c ? `${c.title} (${c.course_code})` : '';
-          },
-        },
+    legend: {
+      position: 'top',
+      align: 'end',
+      labels: {
+        color: palette.textColor,
+        boxWidth: 10,
+        boxHeight: 10,
+        usePointStyle: true,
+        font: { size: 11, weight: '600' },
       },
     },
-    scales: {
-      x: { grid: { display: false }, ticks: { color: palette.textColor, font: { size: 11 } } },
-      y: {
-        beginAtZero: true,
-        grace: '12%',
-        border: { display: false },
-        grid: { color: palette.gridColor },
-        ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 },
+    tooltipCallbacks: {
+      title: (items) => {
+        const c = trimmed[items[0]?.dataIndex ?? 0];
+        return c ? `${c.title} (${c.course_code})` : '';
       },
     },
-  };
+  });
 
   return <Bar data={data} options={options} />;
 }
@@ -245,31 +253,7 @@ export function MaterialTypeChart({ materialTypes = [] }) {
     ],
   };
 
-  const options = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        backgroundColor: palette.tooltipBg,
-        titleColor: palette.tooltipTitle,
-        bodyColor: palette.tooltipBody,
-        borderColor: palette.tooltipBorder,
-        borderWidth: 1,
-        padding: 10,
-      },
-    },
-    scales: {
-      x: { grid: { display: false }, ticks: { color: palette.textColor, font: { size: 11 } } },
-      y: {
-        beginAtZero: true,
-        grace: '12%',
-        border: { display: false },
-        grid: { color: palette.gridColor },
-        ticks: { color: palette.textColor, font: { size: 11 }, precision: 0 },
-      },
-    },
-  };
+  const options = buildBarChartOptions(palette);
 
   return <Bar data={data} options={options} />;
 }

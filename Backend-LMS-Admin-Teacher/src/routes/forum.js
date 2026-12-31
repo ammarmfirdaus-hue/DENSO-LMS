@@ -397,26 +397,35 @@ router.post(
       const identity = await getIdentity(req);
       if (!identity) return res.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Akun tidak aktif.' } });
       imagePath = await storeImage(req.file);
-      const result = await pool
-        .request()
-        .input('npk', sql.VarChar(50), identity.npk)
-        .input('name', sql.NVarChar(150), identity.name)
-        .input('role', sql.VarChar(20), identity.role)
-        .input('course', sql.VarChar(30), courseCode)
-        .input('session', sql.VarChar(50), sessionCode)
-        .input('title', sql.NVarChar(200), title)
-        .input('body', sql.NVarChar(2000), body)
-        .input('image', sql.NVarChar(260), imagePath)
-        .query(`INSERT INTO dbo.forum_threads(author_npk,author_name,author_role,course_code,session_code,title,body,attachment_path,status)
-        OUTPUT INSERTED.thread_id VALUES(@npk,@name,@role,@course,@session,@title,@body,@image,'visible')`);
-      publishForumEvent({ courseCode, sessionCode, type: 'thread_created', threadId: result.recordset[0].thread_id });
-      res.status(201).json({ thread_id: result.recordset[0].thread_id });
+      await insertForumThreadAndPublish({ res, next, identity, courseCode, sessionCode, title, body, imagePath });
     } catch (error) {
       if (imagePath) await fs.unlink(path.join(uploadDirectory, path.basename(imagePath))).catch(() => {});
       next(error);
     }
   }
 );
+
+async function insertForumThreadAndPublish({ res, next, identity, courseCode, sessionCode, title, body, imagePath }) {
+  try {
+    const result = await pool
+      .request()
+      .input('npk', sql.VarChar(50), identity.npk)
+      .input('name', sql.NVarChar(150), identity.name)
+      .input('role', sql.VarChar(20), identity.role)
+      .input('course', sql.VarChar(30), courseCode)
+      .input('session', sql.VarChar(50), sessionCode)
+      .input('title', sql.NVarChar(200), title)
+      .input('body', sql.NVarChar(2000), body)
+      .input('image', sql.NVarChar(260), imagePath)
+      .query(`INSERT INTO dbo.forum_threads(author_npk,author_name,author_role,course_code,session_code,title,body,attachment_path,status)
+      OUTPUT INSERTED.thread_id VALUES(@npk,@name,@role,@course,@session,@title,@body,@image,'visible')`);
+    publishForumEvent({ courseCode, sessionCode, type: 'thread_created', threadId: result.recordset[0].thread_id });
+    res.status(201).json({ thread_id: result.recordset[0].thread_id });
+  } catch (error) {
+    if (imagePath) await fs.unlink(path.join(uploadDirectory, path.basename(imagePath))).catch(() => {});
+    next(error);
+  }
+}
 
 router.post(
   '/courses/:courseCode/sessions/:sessionCode/threads',
@@ -453,20 +462,16 @@ router.post(
       if (!identity)
         return res.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Sesi student tidak aktif.' } });
       imagePath = await storeImage(req.file);
-      const result = await pool
-        .request()
-        .input('npk', sql.VarChar(50), identity.npk)
-        .input('name', sql.NVarChar(150), identity.name)
-        .input('role', sql.VarChar(20), identity.role)
-        .input('course', sql.VarChar(30), courseCode)
-        .input('session', sql.VarChar(50), sessionCode)
-        .input('title', sql.NVarChar(200), input.data.title)
-        .input('body', sql.NVarChar(2000), input.data.body)
-        .input('image', sql.NVarChar(260), imagePath)
-        .query(`INSERT INTO dbo.forum_threads(author_npk,author_name,author_role,course_code,session_code,title,body,attachment_path,status)
-        OUTPUT INSERTED.thread_id VALUES(@npk,@name,@role,@course,@session,@title,@body,@image,'visible')`);
-      publishForumEvent({ courseCode, sessionCode, type: 'thread_created', threadId: result.recordset[0].thread_id });
-      res.status(201).json({ thread_id: result.recordset[0].thread_id });
+      await insertForumThreadAndPublish({
+        res,
+        next,
+        identity,
+        courseCode,
+        sessionCode,
+        title: input.data.title,
+        body: input.data.body,
+        imagePath,
+      });
     } catch (error) {
       if (imagePath) await fs.unlink(path.join(uploadDirectory, path.basename(imagePath))).catch(() => {});
       next(error);

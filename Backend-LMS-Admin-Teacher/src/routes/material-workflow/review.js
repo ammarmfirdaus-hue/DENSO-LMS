@@ -171,30 +171,44 @@ function registerReviewRoutes(router) {
     }
   });
 
+  async function fetchReviewerSubmission(req, res, selectCols, notFoundMessage) {
+    const id = z.coerce.number().int().positive().safeParse(req.params.id);
+    if (!id.success) {
+      res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID materi tidak valid.' } });
+      return null;
+    }
+    const canWideReview = req.user.role === 'admin';
+    const result = await pool
+      .request()
+      .input('id', sql.BigInt, id.data)
+      .input('npk', sql.VarChar(50), req.user.sub || '')
+      .input('wide', sql.Bit, canWideReview ? 1 : 0)
+      .query(selectCols);
+    if (!result.recordset[0]) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: notFoundMessage } });
+      return null;
+    }
+    return result.recordset[0];
+  }
+
   router.get(
     '/reviewer/submissions/:id',
     authenticate,
     requirePermission('materials.review'),
     async (req, res, next) => {
-      const id = z.coerce.number().int().positive().safeParse(req.params.id);
-      if (!id.success)
-        return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID materi tidak valid.' } });
       try {
-        const canWideReview = req.user.role === 'admin';
-        const result = await pool
-          .request()
-          .input('id', sql.BigInt, id.data)
-          .input('npk', sql.VarChar(50), req.user.sub || '')
-          .input('wide', sql.Bit, canWideReview ? 1 : 0)
-          .query(`SELECT ms.submission_id,ms.title,ms.material_type,ms.content,ms.file_path,ms.original_file_name,ms.status,
-          ms.reviewer_comment,ms.created_at,c.course_code,c.title AS course_title,s.title AS session_title,
-          submitter.fullname AS submitter_name
-          FROM dbo.material_submissions ms JOIN dbo.course_sessions s ON s.session_id=ms.session_id
-          JOIN dbo.courses c ON c.course_id=s.course_id LEFT JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
-          WHERE ms.submission_id=@id AND (ms.reviewer_npk=@npk OR @wide=1)`);
-        if (!result.recordset[0])
-          return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Materi tidak ditemukan.' } });
-        const submission = result.recordset[0];
+        const submission = await fetchReviewerSubmission(
+          req,
+          res,
+          `SELECT ms.submission_id,ms.title,ms.material_type,ms.content,ms.file_path,ms.original_file_name,ms.status,
+            ms.reviewer_comment,ms.created_at,c.course_code,c.title AS course_title,s.title AS session_title,
+            submitter.fullname AS submitter_name
+            FROM dbo.material_submissions ms JOIN dbo.course_sessions s ON s.session_id=ms.session_id
+            JOIN dbo.courses c ON c.course_id=s.course_id LEFT JOIN dbo.employee_accounts submitter ON submitter.employee_npk=ms.submitted_by
+            WHERE ms.submission_id=@id AND (ms.reviewer_npk=@npk OR @wide=1)`,
+          'Materi tidak ditemukan.'
+        );
+        if (!submission) return;
         submission.fileUrl = submission.file_path
           ? `/material-workflow/reviewer/submissions/${submission.submission_id}/file`
           : null;
@@ -211,22 +225,15 @@ function registerReviewRoutes(router) {
     authenticate,
     requirePermission('materials.review'),
     async (req, res, next) => {
-      const id = z.coerce.number().int().positive().safeParse(req.params.id);
-      if (!id.success)
-        return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID materi tidak valid.' } });
       try {
-        const canWideReview = req.user.role === 'admin';
-        const result = await pool
-          .request()
-          .input('id', sql.BigInt, id.data)
-          .input('npk', sql.VarChar(50), req.user.sub)
-          .input('wide', sql.Bit, canWideReview ? 1 : 0)
-          .query(
-            `SELECT file_path FROM dbo.material_submissions WHERE submission_id=@id AND (reviewer_npk=@npk OR @wide=1)`
-          );
-        if (!result.recordset[0])
-          return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File tidak ditemukan.' } });
-        return sendStoredFile(res, result.recordset[0]);
+        const row = await fetchReviewerSubmission(
+          req,
+          res,
+          'SELECT file_path FROM dbo.material_submissions WHERE submission_id=@id AND (reviewer_npk=@npk OR @wide=1)',
+          'File tidak ditemukan.'
+        );
+        if (!row) return;
+        return sendStoredFile(res, row);
       } catch (error) {
         next(error);
       }

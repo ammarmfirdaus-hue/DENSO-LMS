@@ -105,6 +105,24 @@ function registerSessionMaterialRoutes(router) {
     }
   });
 
+  async function loadEditableSession(req, res, sessionIdValue) {
+    const ownerRes = await pool
+      .request()
+      .input('sid', sql.BigInt, sessionIdValue)
+      .query('SELECT course_id, title FROM dbo.course_sessions WHERE session_id=@sid');
+    const row = ownerRes.recordset[0];
+    if (!row || !(await courseAccess(row.course_id, req.user))) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sesi tidak ditemukan.' } });
+      return null;
+    }
+    const lock = await getCourseEditLock(row.course_id);
+    if (lock) {
+      sendCoursePublishedLock(res, lock);
+      return null;
+    }
+    return row;
+  }
+
   router.put('/sessions/:sessionId', requirePermission(MANAGE_SESSIONS_PERM), async (req, res, next) => {
     const sessionId = z.coerce.number().int().positive().safeParse(req.params.sessionId);
     const input = z
@@ -128,15 +146,8 @@ function registerSessionMaterialRoutes(router) {
     if (!sessionId.success || !input.success)
       return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Data pembaruan sesi tidak valid.' } });
     try {
-      const ownerRes = await pool
-        .request()
-        .input('sid', sql.BigInt, sessionId.data)
-        .query('SELECT course_id, title FROM dbo.course_sessions WHERE session_id=@sid');
-      const row = ownerRes.recordset[0];
-      if (!row || !(await courseAccess(row.course_id, req.user)))
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sesi tidak ditemukan.' } });
-      const lock = await getCourseEditLock(row.course_id);
-      if (lock) return sendCoursePublishedLock(res, lock);
+      const row = await loadEditableSession(req, res, sessionId.data);
+      if (!row) return;
       if (input.data.sessionCategory === 'pretest' || input.data.sessionCategory === 'posttest') {
         const existsRes = await pool
           .request()
@@ -185,15 +196,8 @@ function registerSessionMaterialRoutes(router) {
     if (!sessionId.success)
       return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID sesi tidak valid.' } });
     try {
-      const ownerRes = await pool
-        .request()
-        .input('sid', sql.BigInt, sessionId.data)
-        .query('SELECT course_id, title FROM dbo.course_sessions WHERE session_id=@sid');
-      const row = ownerRes.recordset[0];
-      if (!row || !(await courseAccess(row.course_id, req.user)))
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sesi tidak ditemukan.' } });
-      const lock = await getCourseEditLock(row.course_id);
-      if (lock) return sendCoursePublishedLock(res, lock);
+      const row = await loadEditableSession(req, res, sessionId.data);
+      if (!row) return;
       const matsRes = await pool
         .request()
         .input('sid', sql.BigInt, sessionId.data)

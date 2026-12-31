@@ -538,34 +538,44 @@ router.post('/refresh', async (req, res, next) => {
   }
 });
 
+async function loadUnlockedPendingMfaAccount(res, pendingToken, expiredMessage) {
+  let pending;
+  try {
+    pending = verifyPendingMfaToken(pendingToken);
+  } catch {
+    res.status(401).json({ error: { code: 'MFA_SESSION_EXPIRED', message: expiredMessage } });
+    return null;
+  }
+  const accRes = await pool.request().input('npk', sql.VarChar(50), pending.sub)
+    .query(`SELECT TOP 1 employee_npk, fullname, email, role, status, ISNULL(token_version, 1) AS token_version,
+                   two_factor_failed_attempts, two_factor_lockout_level, two_factor_locked_until
+            FROM dbo.employee_accounts WHERE employee_npk=@npk AND status='active'`);
+  const acc = accRes.recordset[0];
+  if (!acc) {
+    res.status(401).json({ error: { code: 'ACCOUNT_INACTIVE', message: 'Akun tidak aktif.' } });
+    return null;
+  }
+  const lock = getStaffLockoutState(acc);
+  if (lock.locked) {
+    res.status(429).json({ error: { code: 'MFA_LOCKED', message: 'Verifikasi dikunci sementara.' }, lockout: lock });
+    return null;
+  }
+  return { pending, acc };
+}
+
 router.post('/2fa/verify', loginLimiter, async (req, res, next) => {
   const bodySchema = z.object({ pendingToken: z.string().min(10), code: z.string().regex(/^\d{6}$/) });
   const parsed = bodySchema.safeParse(req.body);
   if (!parsed.success)
     return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Masukkan 6 digit angka kode OTP.' } });
   try {
-    let pending;
-    try {
-      pending = verifyPendingMfaToken(parsed.data.pendingToken);
-    } catch {
-      return res.status(401).json({
-        error: {
-          code: 'MFA_SESSION_EXPIRED',
-          message: 'Sesi verifikasi 2FA telah kedaluwarsa. Silakan masuk kembali.',
-        },
-      });
-    }
-    const accRes = await pool.request().input('npk', sql.VarChar(50), pending.sub)
-      .query(`SELECT TOP 1 employee_npk, fullname, email, role, status, ISNULL(token_version, 1) AS token_version,
-                     two_factor_failed_attempts, two_factor_lockout_level, two_factor_locked_until
-              FROM dbo.employee_accounts WHERE employee_npk=@npk AND status='active'`);
-    const acc = accRes.recordset[0];
-    if (!acc) return res.status(401).json({ error: { code: 'ACCOUNT_INACTIVE', message: 'Akun tidak aktif.' } });
-    const lock = getStaffLockoutState(acc);
-    if (lock.locked)
-      return res
-        .status(429)
-        .json({ error: { code: 'MFA_LOCKED', message: 'Verifikasi dikunci sementara.' }, lockout: lock });
+    const ctx = await loadUnlockedPendingMfaAccount(
+      res,
+      parsed.data.pendingToken,
+      'Sesi verifikasi 2FA telah kedaluwarsa. Silakan masuk kembali.'
+    );
+    if (!ctx) return;
+    const { pending, acc } = ctx;
 
     const ok = await verifyAndConsumeStaffOtp(acc.employee_npk, parsed.data.code, 'login');
     if (!ok) {
@@ -594,25 +604,9 @@ router.post('/2fa/verify', loginLimiter, async (req, res, next) => {
 router.post('/2fa/resend', loginLimiter, async (req, res, next) => {
   const pendingToken = String(req.body?.pendingToken || '');
   try {
-    let pending;
-    try {
-      pending = verifyPendingMfaToken(pendingToken);
-    } catch {
-      return res
-        .status(401)
-        .json({ error: { code: 'MFA_SESSION_EXPIRED', message: 'Sesi verifikasi 2FA kedaluwarsa.' } });
-    }
-    const accRes = await pool.request().input('npk', sql.VarChar(50), pending.sub)
-      .query(`SELECT TOP 1 employee_npk, fullname, email, status, two_factor_failed_attempts, two_factor_lockout_level, two_factor_locked_until
-              FROM dbo.employee_accounts WHERE employee_npk=@npk AND status='active'`);
-    const acc = accRes.recordset[0];
-    if (!acc) return res.status(401).json({ error: { code: 'ACCOUNT_INACTIVE', message: 'Akun tidak aktif.' } });
-    const lock = getStaffLockoutState(acc);
-    if (lock.locked)
-      return res
-        .status(429)
-        .json({ error: { code: 'MFA_LOCKED', message: 'Verifikasi dikunci sementara.' }, lockout: lock });
-    const sent = await issueAndSendStaffOtp(acc, 'login');
+    const ctx = await loadUnlockedPendingMfaAccount(res, pendingToken, 'Sesi verifikasi 2FA kedaluwarsa.');
+    if (!ctx) return;
+    const sent = await issueAndSendStaffOtp(ctx.acc, 'login');
     return res.json({ ok: true, ...sent });
   } catch (error) {
     if (error?.status)

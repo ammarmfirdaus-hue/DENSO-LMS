@@ -71,96 +71,56 @@ function BuilderSessionHeaderControls({
   onOpenMaterialModal,
   onRemoveSession,
 }) {
+  let primaryActions;
   if (isPretest) {
-    return (
-      <>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          icon={<Pencil className="size-3.5" />}
-          title="Edit judul atau kategori sesi"
-          aria-label={`Edit sesi ${sess.title}`}
-          onClick={() => onOpenEditSession(sess)}
-          className="!w-8 !px-0"
-        />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => onToggleSessionStatus(sess.key, isDraftSess ? 'active' : 'draft')}
-        >
-          {isDraftSess ? 'Aktifkan' : 'Jadikan Draft'}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="primary"
-          icon={<HelpCircle className="size-3.5" />}
-          onClick={() => onOpenQuizModal(sess.key)}
-        >
-          Kelola Soal Pretest ({qCount})
-        </Button>
-        {canDelete && (
-          <Button
-            type="button"
-            size="sm"
-            variant="danger"
-            icon={<Trash2 className="size-3.5" />}
-            title="Hapus sesi"
-            aria-label={`Hapus sesi ${sess.title}`}
-            onClick={() => onRemoveSession(sess.key)}
-            className="!w-8 !px-0"
-          />
-        )}
-      </>
+    primaryActions = (
+      <Button
+        type="button"
+        size="sm"
+        variant="primary"
+        icon={<HelpCircle className="size-3.5" />}
+        onClick={() => onOpenQuizModal(sess.key)}
+      >
+        Kelola Soal Pretest ({qCount})
+      </Button>
     );
-  }
-  if (isPosttest) {
-    return (
+  } else if (isPosttest) {
+    primaryActions = (
+      <Button
+        type="button"
+        size="sm"
+        variant="primary"
+        icon={<ClipboardCheck className="size-3.5" />}
+        onClick={() => onOpenQuizModal(sess.key)}
+      >
+        Kelola Soal Post Test ({qCount})
+      </Button>
+    );
+  } else {
+    primaryActions = (
       <>
         <Button
           type="button"
           size="sm"
           variant="outline"
-          icon={<Pencil className="size-3.5" />}
-          title="Edit judul atau kategori sesi"
-          aria-label={`Edit sesi ${sess.title}`}
-          onClick={() => onOpenEditSession(sess)}
-          className="!w-8 !px-0"
-        />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => onToggleSessionStatus(sess.key, isDraftSess ? 'active' : 'draft')}
-        >
-          {isDraftSess ? 'Aktifkan' : 'Jadikan Draft'}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="primary"
           icon={<ClipboardCheck className="size-3.5" />}
           onClick={() => onOpenQuizModal(sess.key)}
         >
-          Kelola Soal Post Test ({qCount})
+          {qCount > 0 ? `Quiz Modul (${qCount})` : '+ Quiz Modul'}
         </Button>
-        {canDelete && (
-          <Button
-            type="button"
-            size="sm"
-            variant="danger"
-            icon={<Trash2 className="size-3.5" />}
-            title="Hapus sesi"
-            aria-label={`Hapus sesi ${sess.title}`}
-            onClick={() => onRemoveSession(sess.key)}
-            className="!w-8 !px-0"
-          />
-        )}
+        <Button
+          type="button"
+          size="sm"
+          variant="primary"
+          icon={<Plus className="size-3.5" />}
+          onClick={() => onOpenMaterialModal(sess.key, null)}
+        >
+          Tambah Konten
+        </Button>
       </>
     );
   }
+
   return (
     <>
       <Button
@@ -181,24 +141,7 @@ function BuilderSessionHeaderControls({
       >
         {isDraftSess ? 'Aktifkan' : 'Jadikan Draft'}
       </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        icon={<ClipboardCheck className="size-3.5" />}
-        onClick={() => onOpenQuizModal(sess.key)}
-      >
-        {qCount > 0 ? `Quiz Modul (${qCount})` : '+ Quiz Modul'}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="primary"
-        icon={<Plus className="size-3.5" />}
-        onClick={() => onOpenMaterialModal(sess.key, null)}
-      >
-        Tambah Konten
-      </Button>
+      {primaryActions}
       {canDelete && (
         <Button
           type="button"

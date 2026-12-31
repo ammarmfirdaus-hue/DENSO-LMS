@@ -326,6 +326,56 @@ async function fetchStudentFullDetail(mssqlPool, mPool, stu) {
 
 async function fetchStaffFullDetail(mssqlPool, mPool, emp) {
   const npk = String(emp.employee_npk);
+  const staffQueries = [
+    [
+      'staff detail activity_logs',
+      `SELECT TOP ${SOURCE_LIMIT} activity_id, activity_type, description, created_at FROM dbo.activity_logs WITH (NOLOCK) WHERE employee_npk = @npk ORDER BY created_at DESC`,
+    ],
+    [
+      'staff detail auth_sessions',
+      `SELECT TOP 100 session_id, user_role, ip_address, user_agent, created_at, last_used_at, revoked_at, revoked_reason, expires_at FROM dbo.auth_refresh_sessions WITH (NOLOCK) WHERE employee_npk = @npk ORDER BY COALESCE(last_used_at, created_at) DESC`,
+    ],
+    [
+      'staff detail courses',
+      `SELECT TOP 100 course_id, course_code, title, category, review_status, status, created_at, updated_at, reviewed_at, published_at FROM dbo.courses WITH (NOLOCK) WHERE status = 'active' AND (created_by = @npk OR assigned_trainer_npk = @npk OR reviewer_npk = @npk OR published_by = @npk) ORDER BY updated_at DESC`,
+    ],
+    [
+      'staff detail submissions',
+      `SELECT TOP 100 ms.submission_id, ms.title, ms.material_type, ms.status, ms.reviewer_comment, ms.admin_comment, ms.created_at, ms.updated_at, c.course_code FROM dbo.material_submissions ms WITH (NOLOCK) LEFT JOIN dbo.course_sessions s WITH (NOLOCK) ON s.session_id = ms.session_id LEFT JOIN dbo.courses c WITH (NOLOCK) ON c.course_id = s.course_id WHERE ms.submitted_by = @npk ORDER BY ms.updated_at DESC`,
+    ],
+    [
+      'staff detail reviews',
+      `SELECT TOP 100 ms.submission_id, ms.title, ms.material_type, ms.status, ms.submitter_name, ms.reviewer_comment, ms.reviewed_at, ms.updated_at, c.course_code FROM dbo.material_submissions ms WITH (NOLOCK) LEFT JOIN dbo.course_sessions s WITH (NOLOCK) ON s.session_id = ms.session_id LEFT JOIN dbo.courses c WITH (NOLOCK) ON c.course_id = s.course_id WHERE ms.reviewer_npk = @npk AND ms.reviewed_at IS NOT NULL ORDER BY ms.reviewed_at DESC`,
+    ],
+    [
+      'staff detail jobs',
+      `SELECT TOP 100 job_id, job_type, status, total_items, processed_items, success_count, failure_count, created_at, started_at, finished_at FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE created_by = @npk ORDER BY created_at DESC`,
+    ],
+    [
+      'staff detail notifications',
+      `SELECT TOP 100 notification_id, title, category, priority, audience_role, recipient_npk, created_at FROM dbo.lms_notifications WITH (NOLOCK) WHERE sender_npk = @npk ORDER BY created_at DESC`,
+    ],
+    [
+      'staff detail certificates issued',
+      `SELECT TOP 100 certificate_id, certificate_no, course_title, title, student_npk, student_name, issued_at FROM dbo.student_certificates WITH (NOLOCK) WHERE issued_by_npk = @npk ORDER BY issued_at DESC`,
+    ],
+    [
+      'staff detail forum threads',
+      `SELECT TOP 100 thread_id, course_code, session_code, title, body, created_at FROM dbo.forum_threads WITH (NOLOCK) WHERE author_npk = @npk ORDER BY created_at DESC`,
+    ],
+    [
+      'staff detail forum replies',
+      `SELECT TOP 100 reply_id, thread_id, body, created_at FROM dbo.forum_replies WITH (NOLOCK) WHERE author_npk = @npk ORDER BY created_at DESC`,
+    ],
+    [
+      'staff detail role audit',
+      `SELECT TOP 100 audit_id, role_key, summary, created_at FROM dbo.lms_role_audit_logs WITH (NOLOCK) WHERE changed_by = @npk ORDER BY created_at DESC`,
+    ],
+    [
+      'staff detail support chat',
+      `SELECT TOP 100 message_id, student_npk, student_name, message_text, created_at FROM dbo.support_chat_messages WITH (NOLOCK) WHERE sender_npk = @npk ORDER BY created_at DESC`,
+    ],
+  ];
   const [
     actRes,
     sessionRes,
@@ -342,78 +392,7 @@ async function fetchStaffFullDetail(mssqlPool, mPool, emp) {
     enrollDecisionRes,
     gradeReleaseRes,
   ] = await Promise.all([
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP ${SOURCE_LIMIT} activity_id, activity_type, description, created_at FROM dbo.activity_logs WITH (NOLOCK) WHERE employee_npk = @npk ORDER BY created_at DESC`,
-      'staff detail activity_logs',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 session_id, user_role, ip_address, user_agent, created_at, last_used_at, revoked_at, revoked_reason, expires_at FROM dbo.auth_refresh_sessions WITH (NOLOCK) WHERE employee_npk = @npk ORDER BY COALESCE(last_used_at, created_at) DESC`,
-      'staff detail auth_sessions',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 course_id, course_code, title, category, review_status, status, created_at, updated_at, reviewed_at, published_at FROM dbo.courses WITH (NOLOCK) WHERE status = 'active' AND (created_by = @npk OR assigned_trainer_npk = @npk OR reviewer_npk = @npk OR published_by = @npk) ORDER BY updated_at DESC`,
-      'staff detail courses',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 ms.submission_id, ms.title, ms.material_type, ms.status, ms.reviewer_comment, ms.admin_comment, ms.created_at, ms.updated_at, c.course_code FROM dbo.material_submissions ms WITH (NOLOCK) LEFT JOIN dbo.course_sessions s WITH (NOLOCK) ON s.session_id = ms.session_id LEFT JOIN dbo.courses c WITH (NOLOCK) ON c.course_id = s.course_id WHERE ms.submitted_by = @npk ORDER BY ms.updated_at DESC`,
-      'staff detail submissions',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 ms.submission_id, ms.title, ms.material_type, ms.status, ms.submitter_name, ms.reviewer_comment, ms.reviewed_at, ms.updated_at, c.course_code FROM dbo.material_submissions ms WITH (NOLOCK) LEFT JOIN dbo.course_sessions s WITH (NOLOCK) ON s.session_id = ms.session_id LEFT JOIN dbo.courses c WITH (NOLOCK) ON c.course_id = s.course_id WHERE ms.reviewer_npk = @npk AND ms.reviewed_at IS NOT NULL ORDER BY ms.reviewed_at DESC`,
-      'staff detail reviews',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 job_id, job_type, status, total_items, processed_items, success_count, failure_count, created_at, started_at, finished_at FROM dbo.lms_admin_jobs WITH (NOLOCK) WHERE created_by = @npk ORDER BY created_at DESC`,
-      'staff detail jobs',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 notification_id, title, category, priority, audience_role, recipient_npk, created_at FROM dbo.lms_notifications WITH (NOLOCK) WHERE sender_npk = @npk ORDER BY created_at DESC`,
-      'staff detail notifications',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 certificate_id, certificate_no, course_title, title, student_npk, student_name, issued_at FROM dbo.student_certificates WITH (NOLOCK) WHERE issued_by_npk = @npk ORDER BY issued_at DESC`,
-      'staff detail certificates issued',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 thread_id, course_code, session_code, title, body, created_at FROM dbo.forum_threads WITH (NOLOCK) WHERE author_npk = @npk ORDER BY created_at DESC`,
-      'staff detail forum threads',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 reply_id, thread_id, body, created_at FROM dbo.forum_replies WITH (NOLOCK) WHERE author_npk = @npk ORDER BY created_at DESC`,
-      'staff detail forum replies',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 audit_id, role_key, summary, created_at FROM dbo.lms_role_audit_logs WITH (NOLOCK) WHERE changed_by = @npk ORDER BY created_at DESC`,
-      'staff detail role audit',
-      npk
-    ),
-    queryMssqlSafe(
-      mssqlPool,
-      `SELECT TOP 100 message_id, student_npk, student_name, message_text, created_at FROM dbo.support_chat_messages WITH (NOLOCK) WHERE sender_npk = @npk ORDER BY created_at DESC`,
-      'staff detail support chat',
-      npk
-    ),
+    ...staffQueries.map(([label, querySql]) => queryMssqlSafe(mssqlPool, querySql, label, npk)),
     mPool
       ? safeQuery(
           mPool.execute(
