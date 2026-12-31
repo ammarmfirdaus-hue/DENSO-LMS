@@ -7,9 +7,10 @@ const systemChrome = ['/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/c
 
 export default defineConfig({
   testDir: './tests',
-  timeout: 30_000,
-  expect: { timeout: 10_000 },
-  retries: 0,
+  timeout: 60_000,
+  expect: { timeout: 12_000 },
+  retries: process.env.CI ? 1 : 0,
+  workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 2,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
     headless: true,

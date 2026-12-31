@@ -86,7 +86,8 @@ const writeLimiter = buildLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 120,
   keyGenerator: verifiedUserOrIpKey,
-  skip: (req) => req.path === '/auth/login' || req.path === '/auth/logout',
+  skip: (req) =>
+    req.path === '/auth/login' || req.path === '/auth/logout' || req.path === '/support-chat/heartbeat',
   message: 'Batas perubahan data tercapai. Tunggu sebelum mencoba kembali.',
 });
 

@@ -227,6 +227,63 @@ jobs:
             -Dsonar.host.url=${{ secrets.SONAR_HOST_URL }}
             -Dsonar.token=${{ secrets.SONAR_TOKEN }}
 
+  # --------------------------------------------------------- Playwright E2E
+  e2e-playwright:
+    name: Playwright E2E (Frontend + Cross-Portal)
+    runs-on: ubuntu-latest
+    needs: [frontend-test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install Frontend & E2E dependencies
+        run: |
+          (cd Frontend-LMS-Admin-Teacher && npm ci && npm run build)
+          (cd e2e && npm ci && npx playwright install --with-deps chromium)
+      - name: Validate Playwright test suite discovery
+        working-directory: e2e
+        run: npx playwright test --list
+      - name: Run Frontend built-app smoke E2E (always)
+        run: |
+          cd Frontend-LMS-Admin-Teacher
+          npx vite preview --host 127.0.0.1 --port 5173 --strictPort &
+          PREVIEW_PID=$!
+          trap "kill $PREVIEW_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:5173/login >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          cd ../e2e
+          E2E_ADMIN_URL=http://127.0.0.1:5173 npx playwright test tests/cross-portal-smoke.spec.mjs -g "Admin/Teacher portal renders login"
+      - name: Run full authenticated cross-portal E2E (when staging env configured)
+        if: ${{ vars.E2E_ADMIN_URL != '' && vars.E2E_STUDENT_URL != '' && vars.E2E_API_URL != '' }}
+        working-directory: e2e
+        env:
+          E2E_API_URL: ${{ vars.E2E_API_URL }}
+          E2E_ADMIN_URL: ${{ vars.E2E_ADMIN_URL }}
+          E2E_STUDENT_URL: ${{ vars.E2E_STUDENT_URL }}
+          E2E_ADMIN_NPK: ${{ secrets.E2E_ADMIN_NPK }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_STUDENT_NPK: ${{ secrets.E2E_STUDENT_NPK }}
+          E2E_STUDENT_PASSWORD: ${{ secrets.E2E_STUDENT_PASSWORD }}
+          E2E_TEACHER_NPK: ${{ secrets.E2E_TEACHER_NPK }}
+          E2E_TEACHER_PASSWORD: ${{ secrets.E2E_TEACHER_PASSWORD }}
+          E2E_REVIEWER_NPK: ${{ secrets.E2E_REVIEWER_NPK }}
+          E2E_REVIEWER_PASSWORD: ${{ secrets.E2E_REVIEWER_PASSWORD }}
+        run: npx playwright test
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+
   # ------------------------------------------------ Docker Build, Trivy & Push
   docker-build-and-scan:
     name: Docker Build, Trivy Image Scan & Push Registry
