@@ -175,10 +175,6 @@ test.describe('Student Portal Exhaustive Interactive E2E', () => {
       await closeModalIfOpen(page);
     }
 
-    await page.goto(`${STUDENT_URL}/student/profil/detail`, { waitUntil: 'networkidle' });
-    await assertNoErrorBoundary(page, 'Student Profile Detail');
-    await assertNoOverflow(page, 'Student Profile Detail');
-
     await page.goto(`${STUDENT_URL}/student/profil/pengaturan`, { waitUntil: 'networkidle' });
     await assertNoErrorBoundary(page, 'Student Settings');
     await assertNoOverflow(page, 'Student Settings');

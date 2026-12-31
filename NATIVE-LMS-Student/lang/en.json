@@ -1255,5 +1255,10 @@
   "Masukkan nama lengkap": "Enter full name",
   "Pilih departemen...": "Select department...",
   "Pilih jabatan / posisi...": "Select position...",
-  "Opsional — digunakan untuk koordinasi pelatihan bila diperlukan.": "Optional — used for training coordination when needed."
+  "Opsional — digunakan untuk koordinasi pelatihan bila diperlukan.": "Optional — used for training coordination when needed.",
+  "Pengingat untuk melanjutkan kursus yang tertunda": "Reminder to continue pending courses",
+  "Hasil Quiz & Evaluasi": "Quiz & Evaluation Results",
+  "Pemberitahuan saat hasil quiz atau evaluasi keluar": "Notification when quiz or evaluation results are released",
+  "Pemeliharaan server, pembaruan, dan info penting": "Server maintenance, updates, and important notices",
+  "Balasan dan sebutan di forum diskusi": "Replies and mentions in the discussion forum"
 }

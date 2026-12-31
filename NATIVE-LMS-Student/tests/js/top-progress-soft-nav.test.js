@@ -351,7 +351,10 @@ describe('DX_LMS_M_Top_Progress and DX_LMS_M_Soft_Nav', () => {
     const profileHtml = `
       <!doctype html>
       <html>
-        <head><title>Profil Saya</title></head>
+        <head>
+          <title>Profil Saya</title>
+          <style data-dls-page-style="settings">.toggle-track{width:44px}</style>
+        </head>
         <body class="dls-app-shell">
           <header id="topAppBar"><h1>Profil</h1></header>
           <main class="dls-main">Profile Body</main>
@@ -375,6 +378,7 @@ describe('DX_LMS_M_Top_Progress and DX_LMS_M_Soft_Nav', () => {
 
     expect(win.document.getElementById('dlsEditProfileModal')).not.toBeNull();
     expect(win.document.querySelector('head link[href*="DX_LMS_M_Edit_Profile_Modal.css"]')).not.toBeNull();
+    expect(win.document.querySelector('head style[data-dls-softnav-style]')?.textContent).toContain('.toggle-track');
     expect(loadedSrcs.some((s) => s.includes('DX_LMS_M_Edit_Profile_Modal.js'))).toBe(true);
   });
 });

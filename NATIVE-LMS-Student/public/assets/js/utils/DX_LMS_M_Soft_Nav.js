@@ -90,6 +90,18 @@
         return chunks;
     }
 
+    function syncPageStyles(nextDoc) {
+        document.querySelectorAll('style[data-dls-softnav-style]').forEach(function (el) {
+            el.remove();
+        });
+        nextDoc.querySelectorAll('style[data-dls-page-style]').forEach(function (styleEl) {
+            var clone = document.createElement('style');
+            clone.dataset.dlsSoftnavStyle = 'true';
+            clone.textContent = styleEl.textContent || '';
+            document.head.appendChild(clone);
+        });
+    }
+
     function syncHeadStylesheets(nextDoc) {
         var existing = new Set();
         document.querySelectorAll('link[rel="stylesheet"]').forEach(function (link) {
@@ -359,6 +371,7 @@
 
         document.title = doc.title || document.title;
         syncHeadStylesheets(doc);
+        syncPageStyles(doc);
         syncBodyClasses(doc);
         curHeader.replaceWith(nextHeader);
         curMain.replaceWith(nextMain);

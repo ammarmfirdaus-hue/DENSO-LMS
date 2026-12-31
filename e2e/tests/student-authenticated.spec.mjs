@@ -13,7 +13,6 @@ const STUDENT_ROUTES = [
   { path: '/student/forum', label: 'Forum Hub' },
   { path: '/student/notifikasi', label: 'Notifications' },
   { path: '/student/profil', label: 'Profile' },
-  { path: '/student/profil/detail', label: 'Profile Detail' },
   { path: '/student/profil/pengaturan', label: 'Profile Settings' },
   { path: '/student/profil/bantuan', label: 'Help Center' },
   { path: '/verify?code=DOES-NOT-EXIST', label: 'Public Certificate Verify' },

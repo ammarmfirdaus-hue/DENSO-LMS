@@ -9,10 +9,10 @@ function dlsRenderSettingsNotificationPrefsCard(array $prefs): void
 {
     $notifPrefs = [
         ['id' => 'notif_course', 'icon' => 'school', 'label' => 'Notifikasi Kursus Baru', 'desc' => 'Diberitahu saat ditugaskan kursus baru'],
-        ['id' => 'notif_remind', 'icon' => 'alarm', 'label' => 'Pengingat Belajar', 'desc' => 'Reminder untuk melanjutkan kursus yang tertunda'],
-        ['id' => 'notif_quiz', 'icon' => 'assignment_turned_in', 'label' => 'Hasil Quiz & Assessment', 'desc' => 'Pemberitahuan saat hasil quiz/assessment keluar'],
-        ['id' => 'notif_system', 'icon' => 'campaign', 'label' => 'Pengumuman Sistem', 'desc' => 'Pemeliharaan server, update, dan info penting'],
-        ['id' => 'notif_forum', 'icon' => 'forum', 'label' => 'Forum Diskusi', 'desc' => 'Balasan dan mention di forum diskusi'],
+        ['id' => 'notif_remind', 'icon' => 'alarm', 'label' => 'Pengingat Belajar', 'desc' => 'Pengingat untuk melanjutkan kursus yang tertunda'],
+        ['id' => 'notif_quiz', 'icon' => 'assignment_turned_in', 'label' => 'Hasil Quiz & Evaluasi', 'desc' => 'Pemberitahuan saat hasil quiz atau evaluasi keluar'],
+        ['id' => 'notif_system', 'icon' => 'campaign', 'label' => 'Pengumuman Sistem', 'desc' => 'Pemeliharaan server, pembaruan, dan info penting'],
+        ['id' => 'notif_forum', 'icon' => 'forum', 'label' => 'Forum Diskusi', 'desc' => 'Balasan dan sebutan di forum diskusi'],
     ];
     ?>
     <section class="lg:col-span-7 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] overflow-hidden">
@@ -123,7 +123,7 @@ function dlsRenderViewDxLmsMStudentProfilPengaturan(array $dlsVars = []): void
 <head>
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
     <?php dlsRenderComponent('DX_LMS_M_Tailwind_Head', ['page_title' => $pageTitle, 'skip_head_title' => true, 'base_path' => $basePath]); ?>
-    <style>
+    <style data-dls-page-style="settings">
         .toggle-track{width:44px;height:24px;border-radius:9999px;position:relative;cursor:pointer;border:none;padding:0;transition:background-color .2s ease,opacity .15s ease;background-color:#d4d4d4;flex-shrink:0}
         html.dark .toggle-track:not(.active){background-color:#3f3f3f}.toggle-track.active{background-color:#d71920}.toggle-track:disabled{opacity:.6;cursor:wait}
         .toggle-thumb{width:20px;height:20px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:transform .2s ease;box-shadow:0 1px 3px rgba(0,0,0,.22)}.toggle-track.active .toggle-thumb{transform:translateX(20px)}
@@ -131,7 +131,7 @@ function dlsRenderViewDxLmsMStudentProfilPengaturan(array $dlsVars = []): void
 </head>
 <body class="dls-app-shell antialiased min-h-screen">
     <?php dlsRenderComponent('DX_LMS_M_Header', ['header_title' => 'Pengaturan', 'show_back' => true, 'back_url' => '?route=/student/profil', 'notif_count' => (int) ($statsArr['unread_notifs'] ?? 0), 'base_path' => $basePath]); ?>
-    <main class="dls-main">
+    <main class="dls-main pb-32">
         <div class="w-full max-w-none grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             <?php dlsRenderSettingsNotificationPrefsCard($prefs); ?>
             <?php dlsRenderSettingsSecurityAndAppearanceColumn(); ?>

@@ -181,7 +181,7 @@ function dlsRenderViewDxLmsMStudentProfilBantuan(array $dlsVars = []): void
 <head>
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
     <?php dlsRenderComponent('DX_LMS_M_Tailwind_Head', ['page_title' => $pageTitle, 'skip_head_title' => true]); ?>
-    <style>
+    <style data-dls-page-style="bantuan">
         .pb-safe{padding-bottom:env(safe-area-inset-bottom,20px)}.pt-safe{padding-top:env(safe-area-inset-top,44px)}
         .faq-answer{max-height:0;overflow:hidden;transition:max-height .3s ease-out}.faq-answer.open{max-height:500px}
         .faq-chevron{transition:transform .3s ease}.faq-chevron.open{transform:rotate(180deg)}

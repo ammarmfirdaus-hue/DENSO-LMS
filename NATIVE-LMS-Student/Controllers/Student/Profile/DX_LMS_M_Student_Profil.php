@@ -134,7 +134,7 @@ class DxLmsMStudentProfil extends DxLmsMController
                 ],
             ], 200);
         }
-        redirectTo('?route=/student/profil/detail&saved=1', 303);
+        redirectTo('?route=/student/profil&saved=1', 303);
     }
 
     private function loadProfileOrgUnits(): array
@@ -155,34 +155,22 @@ class DxLmsMStudentProfil extends DxLmsMController
         return [$orgDepartments, $orgPositions];
     }
 
-    // Displays and saves the student profile form (supports both standard POST and AJAX JSON responses + avatar upload).
+    // Handles profile update POST requests (AJAX JSON from Edit Profile modal) and redirects GET to /student/profil.
     public function detail()
     {
         startAppSession();
-        $profileError = '';
-        $profileSaved = ($_GET['saved'] ?? '') === '1';
-
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SESSION['student_id'])) {
             $isAjax = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
                 || stripos((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false;
             $profileError = $this->handleProfileDetailPost($isAjax);
-            if ($isAjax && $profileError !== '') {
-                jsonResponse(['ok' => false, 'message' => $profileError], 422);
+            if ($isAjax) {
+                jsonResponse(['ok' => false, 'message' => $profileError !== '' ? $profileError : 'Gagal menyimpan profil.'], 422);
             }
+            redirectTo('?route=/student/profil&error=' . rawurlencode($profileError), 303);
         }
 
-        [$orgDepartments, $orgPositions] = $this->loadProfileOrgUnits();
-        $this->view('DX_LMS_M_Student_Profil_Detail', [
-            'stats' => DxLmsMStudentData::getStats(),
-            'profile' => DxLmsMStudentData::getEmployeeProfile(),
-            'careerHistory' => DxLmsMStudentData::getCareerHistory(),
-            'golonganMap' => DxLmsMStudentData::getGolonganMap(),
-            'learningStats' => DxLmsMStudentData::getLearningStats(),
-            'profileError' => $profileError,
-            'profileSaved' => $profileSaved,
-            'orgDepartments' => $orgDepartments,
-            'orgPositions' => $orgPositions,
-        ]);
+        $query = ($_GET['complete_profile'] ?? '') === '1' ? '&open_edit=1&complete_profile=1' : '';
+        redirectTo('?route=/student/profil' . $query, 303);
     }
 
     // Renders account settings and login history; persists notification preferences via CSRF-protected JSON POST.

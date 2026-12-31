@@ -55,7 +55,7 @@ function dlsRenderStudentProfilColumns(array $profile, array $state): void
         <section class="lg:col-span-7 rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 sm:p-6">
             <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-[#f3f1ee] dark:border-[#2e2e2e]">
                 <h2 class="text-[15px] font-bold text-[#25292e] dark:text-white">Data Karyawan</h2>
-                <a href="?route=/student/profil/detail" class="text-xs font-semibold text-[#d71920] hover:underline">Lengkapi Detail</a>
+                <button type="button" data-dls-action-ignore="true" onclick="window.dlsOpenEditProfileModal && window.dlsOpenEditProfileModal('profile')" class="text-xs font-semibold text-[#d71920] hover:underline cursor-pointer">Lengkapi Detail</button>
             </div>
             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm m-0">
                 <div><dt class="<?= $dtCls ?>">Nama Lengkap</dt><dd class="<?= $ddCls ?>"><?= e($state['profileName']) ?></dd></div>
@@ -161,6 +161,9 @@ function dlsRenderViewDxLmsMStudentProfil(array $dlsVars = []): void
             if (typeof window.confirmStudentLogout === 'function') { window.confirmStudentLogout(); return; }
             document.getElementById('logoutForm')?.requestSubmit();
         });
+        if (new URLSearchParams(window.location.search).get('open_edit') === '1' && typeof window.dlsOpenEditProfileModal === 'function') {
+            window.dlsOpenEditProfileModal('profile');
+        }
     </script>
 </body>
 </html>

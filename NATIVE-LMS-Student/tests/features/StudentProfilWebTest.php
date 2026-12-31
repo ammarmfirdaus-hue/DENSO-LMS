@@ -36,11 +36,6 @@ final class StudentProfilWebTest extends TestCase
         $ctrl = new DxLmsMStudentProfil();
 
         ob_start();
-        $_GET['route'] = '/student/profil/detail';
-        $ctrl->detail();
-        $html1 = (string) ob_get_clean();
-
-        ob_start();
         $_GET['route'] = '/student/profil/pengaturan';
         $ctrl->pengaturan();
         $html2 = (string) ob_get_clean();
@@ -50,7 +45,6 @@ final class StudentProfilWebTest extends TestCase
         $ctrl->bantuan();
         $html3 = (string) ob_get_clean();
 
-        $this->assertGreaterThan(100, strlen($html1));
         $this->assertGreaterThan(100, strlen($html2));
         $this->assertGreaterThan(100, strlen($html3));
         $this->assertStringContainsString('OTP Email', $html2);

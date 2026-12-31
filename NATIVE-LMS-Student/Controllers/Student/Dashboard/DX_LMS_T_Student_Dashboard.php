@@ -19,7 +19,7 @@ class DxLmsTStudentDashboard extends DxLmsMController
                 trim((string) ($profile['department'] ?? '')) === '' ||
                 trim((string) ($profile['position'] ?? '')) === ''
             ) {
-                redirectTo('?route=/student/profil/detail&complete_profile=1', 303);
+                redirectTo('?route=/student/profil&open_edit=1&complete_profile=1', 303);
             }
         }
 
