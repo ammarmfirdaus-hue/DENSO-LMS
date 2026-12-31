@@ -2,7 +2,7 @@
 
 // Service worker caching static shell assets (stale-while-revalidate) and images (bounded cache-first).
 const CACHE_PREFIX = 'dls-student-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v7';
+const CACHE_NAME = CACHE_PREFIX + 'v8';
 const MEDIA_CACHE_PREFIX = 'dls-student-media-';
 const MEDIA_CACHE_NAME = MEDIA_CACHE_PREFIX + 'v2';
 const MAX_MEDIA_ENTRIES = 240;
@@ -64,6 +64,8 @@ self.addEventListener('install', (event) => {
             .then((cache) => cache.addAll([
                 OFFLINE_URL,
                 MANIFEST_URL,
+                ASSETS_PREFIX + 'img/icon/denso-vector-logo.png',
+                ASSETS_PREFIX + 'img/icon/denso-vector-logo-dark.png',
                 ASSETS_PREFIX + 'img/icon/dls-student-pwa-192.png'
             ]))
             .then(() => self.skipWaiting())

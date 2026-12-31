@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'dls-admin-teacher-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v4';
+const CACHE_NAME = CACHE_PREFIX + 'v5';
 const MEDIA_CACHE_PREFIX = 'dls-admin-teacher-media-';
 const MEDIA_CACHE_NAME = MEDIA_CACHE_PREFIX + 'v1';
 const MAX_MEDIA_ENTRIES = 240;
@@ -68,7 +68,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll([OFFLINE_URL, MANIFEST_URL, ASSETS_PREFIX + 'img/icon/dls-admin-teacher-192.png']))
+      .then((cache) =>
+        cache.addAll([
+          OFFLINE_URL,
+          MANIFEST_URL,
+          ASSETS_PREFIX + 'img/icon/denso-vector-logo.png',
+          ASSETS_PREFIX + 'img/icon/denso-vector-logo-dark.png',
+          ASSETS_PREFIX + 'img/icon/dls-admin-teacher-192.png',
+        ])
+      )
       .then(() => self.skipWaiting())
   );
 });

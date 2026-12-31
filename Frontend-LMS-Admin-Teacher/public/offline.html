@@ -30,10 +30,16 @@
         box-shadow: 0 16px 48px rgb(20 25 35 / 12%);
         text-align: center;
       }
+      picture {
+        display: inline-flex;
+        justify-content: center;
+        margin-bottom: 14px;
+      }
       img {
-        width: 78px;
-        height: 78px;
-        margin-bottom: 12px;
+        width: 76px;
+        height: 76px;
+        object-fit: contain;
+        display: block;
       }
       h1 {
         margin: 0;
@@ -73,7 +79,10 @@
   </head>
   <body>
     <main>
-      <img src="./assets/img/icon/dls-admin-teacher-192.png" alt="" />
+      <picture>
+        <source srcset="./assets/img/icon/denso-vector-logo-dark.png" media="(prefers-color-scheme: dark)" />
+        <img src="./assets/img/icon/denso-vector-logo.png" alt="Logo DENSO" width="76" height="76" />
+      </picture>
       <h1>Anda sedang offline</h1>
       <p>
         Portal pengelola dan pengajar memerlukan koneksi untuk memuat akun serta data terbaru. Periksa jaringan lalu
