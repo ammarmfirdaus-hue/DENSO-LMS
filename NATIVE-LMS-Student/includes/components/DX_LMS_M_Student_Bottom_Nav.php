@@ -68,7 +68,7 @@ function dlsRenderBottomNavProfileTrigger(
     string $sbInitials = 'ST'
 ): void {
     $isActive = $activeTab === 'profil';
-    $isMenuActive = in_array($activeTab, ['catalog', 'riwayat', 'notifikasi', 'profil'], true);
+    $isMenuActive = in_array($activeTab, ['riwayat', 'notifikasi', 'profil'], true);
     ?>
     <button type="button"
        class="dls-mobile-profile-trigger <?= $isMenuActive ? 'is-active' : '' ?>"
@@ -127,7 +127,7 @@ function dlsRenderBottomNavLink(array $tab, string $activeTab, bool $showNotifDo
             ><?= $tab['icon'] ?></span>
         </span>
         <?php if ($tab['id'] === 'catalog') : ?>
-        <span class="material-symbols-outlined dls-nav-icon-center" aria-hidden="true">add</span>
+        <span class="material-symbols-outlined dls-nav-icon-center" aria-hidden="true">explore</span>
         <?php endif; ?>
         <span class="dls-nav-label whitespace-nowrap"><?php
         if ($shortLabel !== null) :
@@ -135,6 +135,7 @@ function dlsRenderBottomNavLink(array $tab, string $activeTab, bool $showNotifDo
         else :
             ?><?= $labelEsc ?><?php
         endif; ?></span>
+        <span class="dls-nav-active-dot" aria-hidden="true"></span>
 
         <?php if ($tab['id'] === 'notifikasi') : ?>
         <span data-notification-count class="dls-sidebar-notif-pill" aria-hidden="true"<?= $showNotifDot ? '' : $hiddenAttr ?>><?= $notifCountText ?></span>
@@ -176,7 +177,6 @@ function dlsRenderMobileProfileMenu(array $menuVars): void
     $menuTileIdleCls = 'border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] text-[#25292e] dark:text-slate-100';
     $menuTileActiveCls = 'border-[#fecdd3] bg-[#fff1f2] text-[#d71920]';
 
-    $catalogTileCls = $menuTileBaseCls . ($activeTab === 'catalog' ? $menuTileActiveCls : $menuTileIdleCls) . $tilePadding;
     $riwayatTileCls = $menuTileBaseCls . ($activeTab === 'riwayat' ? $menuTileActiveCls : $menuTileIdleCls) . $tilePadding;
     $notifTileCls = 'relative ' . $menuTileBaseCls . ($activeTab === 'notifikasi' ? $menuTileActiveCls : $menuTileIdleCls) . $tilePadding;
     $mobileMenuNotifHidden = ($notifCount > 0 && $activeTab !== 'notifikasi') ? '' : $hiddenAttr;
@@ -215,11 +215,7 @@ function dlsRenderMobileProfileMenu(array $menuVars): void
             </div>
             <span class="material-symbols-outlined shrink-0 text-[18px] text-[#8f8f8f]" aria-hidden="true">chevron_right</span>
         </a>
-        <div class="grid grid-cols-3 gap-2">
-            <a href="?route=/student/catalog" class="<?= $catalogTileCls ?>" role="menuitem">
-                <span class="material-symbols-outlined text-[20px] text-[#d71920]" aria-hidden="true">explore</span>
-                <span>Katalog</span>
-            </a>
+        <div class="grid grid-cols-2 gap-2">
             <a href="?route=/student/riwayat" class="<?= $riwayatTileCls ?>" role="menuitem">
                 <span class="material-symbols-outlined text-[20px] text-[#d71920]" aria-hidden="true">history</span>
                 <span>Riwayat</span>
@@ -304,6 +300,13 @@ function dlsRenderComponentDxLmsMStudentBottomNav(array $dlsVars = []): void
     <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
 </form>
 <nav class="<?= $bottomNavCls ?>" id="bottomNavBar" data-dls-action-ignore="true" data-dls-spin-ignore="true">
+    <div class="dls-nav-notch-bg lg:hidden" aria-hidden="true">
+        <span class="dls-nav-notch-wing dls-nav-notch-left"></span>
+        <svg class="dls-nav-notch-svg" viewBox="0 0 96 62" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+            <path class="dls-nav-notch-path" d="M0 0C16 0 18 32 48 32C78 32 80 0 96 0V62H0V0Z"/>
+        </svg>
+        <span class="dls-nav-notch-wing dls-nav-notch-right"></span>
+    </div>
     <div class="dls-sidebar-brand-row hidden lg:flex items-center justify-start gap-2 pb-2 pt-1">
         <a href="?route=/student" class="dls-nav-brand flex items-center gap-2 min-w-0 text-decoration-none" id="dlsNavBrand">
             <img src="<?= $logoLightSrc ?>" alt="Logo DENSO" width="28" height="28" class="size-7 object-contain shrink-0 dark:hidden">

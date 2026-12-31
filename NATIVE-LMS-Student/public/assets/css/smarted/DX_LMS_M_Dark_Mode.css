@@ -121,18 +121,38 @@ html.dark body.dls-app-shell .text-red-700 {
 }
 @media (max-width: 1023px) {
     html.dark #bottomNavBar {
-        background: rgba(31, 34, 41, 0.92) !important;
-        border-color: rgba(255, 255, 255, 0.09) !important;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+        background: transparent !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+    }
+    html.dark .dls-nav-notch-bg {
+        filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.58)) drop-shadow(0 2px 8px rgba(0, 0, 0, 0.4));
+    }
+    html.dark .dls-nav-notch-wing {
+        background: #1f2229;
+    }
+    html.dark .dls-nav-notch-path {
+        fill: #1f2229;
     }
     html.dark #bottomNavBar .dls-nav-item,
     html.dark #bottomNavBar .dls-mobile-profile-trigger {
-        color: rgba(255, 255, 255, 0.68) !important;
+        color: rgba(255, 255, 255, 0.62) !important;
     }
     html.dark #bottomNavBar .dls-nav-item.is-active,
     html.dark #bottomNavBar .dls-mobile-profile-trigger.is-active {
-        background: rgba(255, 255, 255, 0.14) !important;
-        color: #ffffff !important;
+        background: transparent !important;
+        color: #f87171 !important;
+    }
+    html.dark #bottomNavBar .dls-nav-item.is-active .dls-nav-active-dot,
+    html.dark #bottomNavBar .dls-mobile-profile-trigger.is-active .dls-nav-active-dot {
+        background: #f87171;
+    }
+    html.dark #bottomNavBar #nav-catalog .dls-nav-icon-center {
+        background: #d71920;
+        color: #ffffff;
+    }
+    html.dark #bottomNavBar #nav-catalog.is-active .dls-nav-icon-center {
+        box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.25), 0 10px 26px rgba(215, 25, 32, 0.48);
     }
     html.dark #bottomNavBar .dls-nav-avatar-ring {
         border-color: rgba(255, 255, 255, 0.25);
@@ -140,8 +160,8 @@ html.dark body.dls-app-shell .text-red-700 {
         color: #ffffff;
     }
     html.dark #bottomNavBar .dls-nav-avatar-ring.is-active {
-        border-color: #ffffff;
-        box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+        border-color: #f87171;
+        box-shadow: 0 0 0 1.5px rgba(248, 113, 113, 0.28);
     }
     html.dark #bottomNavBar .dls-profile-nav-badge {
         border-color: #1f2229;
