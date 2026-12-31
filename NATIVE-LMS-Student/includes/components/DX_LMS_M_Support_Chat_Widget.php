@@ -91,9 +91,6 @@ function dlsRenderSupportChatDialog(string $dlsStudentName, string $dlsLogoDark,
           <button type="button" data-dls-action-ignore="true" class="dls-chat-topic-btn" data-topic="Halo Admin, saya butuh bantuan teknis atau akun.">
             Masalah Akun / Teknis
           </button>
-          <button type="button" data-dls-action-ignore="true" class="dls-chat-topic-btn" data-topic="Halo Admin, saya ingin berkonsultasi langsung.">
-            Hubungi Admin
-          </button>
         </div>
       </div>
 
