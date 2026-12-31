@@ -419,6 +419,7 @@ const PATTERN_RULES = [
   [/^(Backup|Restore)\s+gagal\s*\(HTTP\s+(\d+)\)\.?$/i, (m) => `${m[1]} failed (HTTP ${m[2]}).`],
   [/^Backend\s+memberi\s+HTTP\s+(\d+)\.?$/i, (m) => `Backend returned HTTP ${m[1]}.`],
   [/^(\d+)\s+menit\s+baca$/i, (m) => `${m[1]} min read`],
+  [/^(\d+)\s+menit\s+tonton$/i, (m) => `${m[1]} min watch`],
   [/^(\d+)\s+soal\s+Pretest$/i, (m) => `${m[1]} Pre-Test questions`],
   [/^Kelola\s+Soal\s+Pretest\s*\((\d+)\)$/i, (m) => `Manage Pre-Test (${m[1]})`],
   [

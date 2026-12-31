@@ -89,7 +89,7 @@ export default function MaterialRow({
             </span>
             <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
               {Number(material.min_read_minutes ?? 1) > 0
-                ? `${Number(material.min_read_minutes ?? 1)} menit baca`
+                ? `${Number(material.min_read_minutes ?? 1)} ${material.material_type === 'video' ? 'menit tonton' : 'menit baca'}`
                 : 'Tanpa timer'}
             </span>
           </div>

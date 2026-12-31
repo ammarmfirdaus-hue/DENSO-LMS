@@ -219,7 +219,8 @@ function resolveMaterialProgressLabel(string $dbStatus): string
 function formatMaterialDurationLabel(int $minReadMinutes, string $type): string
 {
     if ($minReadMinutes > 0) {
-        return $minReadMinutes . ' Menit Baca';
+        $unit = strtolower($type) === 'video' ? 'Menit Tonton' : 'Menit Baca';
+        return $minReadMinutes . ' ' . $unit;
     }
     return in_array($type, ['pdf', 'office'], true) ? 'Dokumen' : 'Materi';
 }

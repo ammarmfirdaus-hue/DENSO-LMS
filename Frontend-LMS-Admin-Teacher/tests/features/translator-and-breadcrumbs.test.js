@@ -135,6 +135,7 @@ describe('i18n translator', () => {
       ['Backup gagal (HTTP 500).', 'Backup failed (HTTP 500).'],
       ['Backend memberi HTTP 503.', 'Backend returned HTTP 503.'],
       ['4 menit baca', '4 min read'],
+      ['4 menit tonton', '4 min watch'],
       ['Pretest aktif dengan 5 soal (KKM 75).', 'Pre-Test active with 5 questions (Pass 75).'],
       ['3 Sesi · 9 Materi', '3 Sessions · 9 Materials'],
       ['2/4 syarat', '2 / 4 requirements'],

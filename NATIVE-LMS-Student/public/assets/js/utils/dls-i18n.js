@@ -215,6 +215,7 @@
     [/^Jawaban\s+essay\s+soal\s+(\S+)$/i, function (m) { return 'Essay answer for question ' + m[1]; }],
     [/^(\d+)%\s+selesai$/i, function (m) { return m[1] + '% completed'; }],
     [/^(\d+)\s+menit\s+baca$/i, function (m) { return m[1] + ' min read'; }],
+    [/^(\d+)\s+menit\s+tonton$/i, function (m) { return m[1] + ' min watch'; }],
     [/^(\d+)\s+mnt$/i, function (m) { return m[1] + ' min'; }],
     [/^Keluar\s+dari\s+([^\n]{1,160})$/i, function (m) { return 'Sign out of ' + m[1]; }],
     [/^Kirim\s+Ulang\s*\((\d+)s\)$/i, function (m) { return 'Resend (' + m[1] + 's)'; }],

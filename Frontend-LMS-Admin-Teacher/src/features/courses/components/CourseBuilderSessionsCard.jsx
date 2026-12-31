@@ -235,7 +235,8 @@ function BuilderSessionBody({
         const previewText = resolveBuilderPreviewText(mat, attachedFile);
         const IconComp = TYPE_ICON[mat.type] || FileText;
         const minRead = Number(mat.minReadMinutes ?? 1);
-        const timerText = minRead > 0 ? `${minRead} menit baca` : 'Tanpa timer';
+        const timerUnit = mat.type === 'video' ? 'menit tonton' : 'menit baca';
+        const timerText = minRead > 0 ? `${minRead} ${timerUnit}` : 'Tanpa timer';
 
         return (
           <SessionTreeBranch key={mat.key} hasNext={mIdx < mats.length - 1}>

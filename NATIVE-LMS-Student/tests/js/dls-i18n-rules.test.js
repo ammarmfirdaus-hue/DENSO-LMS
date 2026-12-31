@@ -117,6 +117,7 @@ describe('dls-i18n dynamic rules', () => {
       ['Jawaban essay soal 3', 'Essay answer for question 3'],
       ['60% selesai', '60% completed'],
       ['5 menit baca', '5 min read'],
+      ['5 menit tonton', '5 min watch'],
       ['10 mnt', '10 min'],
       ['Keluar dari Portal', 'Sign out of Portal'],
       ['Kirim Ulang (30s)', 'Resend (30s)'],
