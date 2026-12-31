@@ -79,11 +79,11 @@ function dlsResolveRiwayatPrimaryEval(?array $postTestEval, array $releasedEvals
     $hasPrimaryScore = $primaryScore !== null;
     $isPrimaryPassed = $hasPrimaryScore && $primaryScore >= $primaryPassingScore;
     if ($pendingGradingCount > 0) {
-        $heroSubtitle = 'Course Tuntas · Menunggu Publikasi';
+        $heroSubtitle = 'Kursus Tuntas · Menunggu Publikasi';
     } elseif ($hasPrimaryScore) {
-        $heroSubtitle = $isPrimaryPassed ? 'Course Tuntas · Lulus Evaluasi' : 'Course Tuntas · Belum KKM';
+        $heroSubtitle = $isPrimaryPassed ? 'Kursus Tuntas · Lulus Evaluasi' : 'Kursus Tuntas · Belum KKM';
     } else {
-        $heroSubtitle = 'Course Tuntas';
+        $heroSubtitle = 'Kursus Tuntas';
     }
     return [$primaryScore, $primaryPassingScore, $primaryLabel, $hasPrimaryScore, $isPrimaryPassed, $heroSubtitle];
 }
@@ -150,7 +150,7 @@ function dlsRenderRiwayatForumTab(array $ctx): void
     ?>
     <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#202020] px-4 py-3 flex items-start gap-2.5 text-xs text-[#666d75] dark:text-[#b8b8b8]">
         <span class="material-symbols-outlined text-[18px] text-[#2c5282] dark:text-[#5b8fd9] shrink-0" aria-hidden="true">info</span>
-        <span>Course ini telah diselesaikan. Forum bersifat <strong>Read-Only</strong> — Anda tetap dapat membaca riwayat diskusi.</span>
+        <span>Kursus ini telah diselesaikan. Forum bersifat <strong>Hanya Baca</strong> — Anda tetap dapat membaca riwayat diskusi.</span>
     </div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         <?php foreach ($courseSessions as $session) :
@@ -222,7 +222,7 @@ function dlsRenderRiwayatQuizOrForumTab(string $tab, array $ctx): void
     $courseEvalScores = $ctx['courseEvalScores'];
     if (empty($courseEvalScores)) : ?>
             <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-10 text-center">
-                <p class="text-sm text-[#666d75] dark:text-[#8f8f8f]">Tidak ada quiz untuk course ini.</p>
+                <p class="text-sm text-[#666d75] dark:text-[#8f8f8f]">Tidak ada quiz untuk kursus ini.</p>
             </div>
     <?php else : ?>
             <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e] overflow-hidden">
@@ -255,7 +255,7 @@ function dlsRenderRiwayatRightSummaryRail(array $course, array $summary, string 
         <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5 space-y-4">
             <div>
                 <div class="flex items-center justify-between text-xs mb-1.5">
-                    <span class="font-medium text-[#666d75] dark:text-[#8f8f8f]">Status Course</span>
+                    <span class="font-medium text-[#666d75] dark:text-[#8f8f8f]">Status Kursus</span>
                     <span class="font-bold tabular-nums text-emerald-700 dark:text-emerald-400"><?= $courseProgress ?>%</span>
                 </div>
                 <div class="h-2 w-full rounded-full bg-[#f3f1ee] dark:bg-[#2e2e2e] overflow-hidden"><div class="h-full rounded-full bg-emerald-700 dark:bg-emerald-400" style="width:<?= $courseProgress ?>%"></div></div>
@@ -263,7 +263,7 @@ function dlsRenderRiwayatRightSummaryRail(array $course, array $summary, string 
             </div>
             <a href="<?= $certHref ?>" class="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-[#d71920] px-4 text-sm font-semibold text-white transition hover:bg-[#b9141b]">
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">workspace_premium</span>
-                <span><?= $hasCourseCert ? 'Lihat Sertifikat Course' : 'Lihat Sertifikat' ?></span>
+                <span><?= $hasCourseCert ? 'Lihat Sertifikat Kursus' : 'Lihat Sertifikat' ?></span>
             </a>
             <dl class="space-y-2.5 border-t border-[#f3f1ee] dark:border-[#2e2e2e] pt-3.5 text-xs m-0">
                 <div class="flex items-center justify-between gap-2"><dt class="text-[#666d75] dark:text-[#8f8f8f]">Kategori</dt><dd class="font-semibold text-[#25292e] dark:text-[#ededed]"><?= e((string) ($course['category'] ?? 'Wajib')) ?></dd></div>

@@ -36,7 +36,7 @@ function dlsRenderWorkspaceTopbarScript(): void
             items.push({
                 type: 'course',
                 title: title,
-                subtitle: 'Course di halaman ini',
+                subtitle: 'Kursus di halaman ini',
                 icon: 'menu_book',
                 href: m ? m[1] : null,
                 queryValue: title

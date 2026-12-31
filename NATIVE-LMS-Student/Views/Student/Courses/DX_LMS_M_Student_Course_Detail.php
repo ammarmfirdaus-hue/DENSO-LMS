@@ -61,7 +61,7 @@ function dlsRenderCourseDetailQuizTab(array $course, array $metrics, string $cou
 {
     if (empty($course['quiz'])) : ?>
                         <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-10 text-center">
-                            <p class="text-sm text-[#666d75] dark:text-[#8f8f8f]">Post Test belum tersedia untuk course ini.</p>
+                            <p class="text-sm text-[#666d75] dark:text-[#8f8f8f]">Post Test belum tersedia untuk kursus ini.</p>
                         </div>
         <?php
         return;
@@ -125,7 +125,7 @@ function dlsRenderCourseDetailCapaianSummary(array $course, array $metrics): arr
                             <span class="material-symbols-outlined text-[28px] shrink-0 <?= $isCoursePassed ? 'text-emerald-600' : 'text-[#666d75] dark:text-[#8f8f8f]' ?>" aria-hidden="true"><?= $isCoursePassed ? 'emoji_events' : 'pending_actions' ?></span>
                             <div>
                                 <h3 class="text-base font-bold text-[#25292e] dark:text-[#ededed]"><?= $isCoursePassed ? 'Selamat! Anda Lulus.' : 'Sedang Berjalan' ?></h3>
-                                <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] mt-0.5"><?= $isCoursePassed ? 'Seluruh materi dan evaluasi sudah tuntas.' : 'Selesaikan semua materi dan evaluasi untuk lulus course ini.' ?></p>
+                                <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] mt-0.5"><?= $isCoursePassed ? 'Seluruh materi dan evaluasi sudah tuntas.' : 'Selesaikan semua materi dan evaluasi untuk lulus kursus ini.' ?></p>
                             </div>
                         </div>
 
@@ -254,7 +254,7 @@ function dlsRenderCourseDetailCapaianTab(array $course, array $metrics): void
                                 } ?>
                             </div>
                             <?php else : ?>
-                            <p class="text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada riwayat Pretest, Quiz, atau Post Test untuk course ini.</p>
+                            <p class="text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada riwayat Pretest, Quiz, atau Post Test untuk kursus ini.</p>
                             <?php endif; ?>
                         </div>
     <?php
@@ -329,7 +329,7 @@ function dlsRenderViewDxLmsMStudentCourseDetail(array $dlsVars = []): void
     } elseif ($quizStatus === 'terkunci') {
         $postTestBadgeLabel = 'Terkunci';
     }
-    $pageTitle = ((string) ($courseData['title'] ?? 'Detail Course')) . ' | DENSO Learning';
+    $pageTitle = ((string) ($courseData['title'] ?? 'Detail Kursus')) . ' | DENSO Learning';
     $notifCount = (int) ($stats['unread_notifs'] ?? 0);
     $treeCssUrl = $basePathStr . 'assets/css/smarted/DX_LMS_M_Course_Tree.css?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/smarted/DX_LMS_M_Course_Tree.css');
     $sessionJsUrl = $basePathStr . 'assets/js/components/DX_LMS_M_Session_List.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/components/DX_LMS_M_Session_List.js');
@@ -350,7 +350,7 @@ function dlsRenderViewDxLmsMStudentCourseDetail(array $dlsVars = []): void
 </head>
 <body class="dls-app-shell dls-course-detail-page antialiased min-h-screen">
     <?php dlsRenderComponent('DX_LMS_M_Header', [
-        'header_title' => 'Detail Course',
+        'header_title' => 'Detail Kursus',
         'show_back' => true,
         'back_url' => '?route=/student/courses',
         'notif_count' => $notifCount,
@@ -358,7 +358,7 @@ function dlsRenderViewDxLmsMStudentCourseDetail(array $dlsVars = []): void
 
     <main class="dls-main">
         <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-xs text-[#666d75] dark:text-[#8f8f8f] min-w-0">
-            <a href="?route=/student/courses" class="shrink-0 hover:text-[#d71920]">Course Saya</a>
+            <a href="?route=/student/courses" class="shrink-0 hover:text-[#d71920]">Kursus Saya</a>
             <span class="material-symbols-outlined text-[15px] shrink-0" aria-hidden="true">chevron_right</span>
             <span class="truncate font-medium text-[#25292e] dark:text-[#ededed]"><?= e((string) ($courseData['title'] ?? 'Course')) ?></span>
         </nav>
@@ -377,7 +377,7 @@ function dlsRenderViewDxLmsMStudentCourseDetail(array $dlsVars = []): void
                 ]); ?>
 
                 <div class="border-b border-[#e2dfda] dark:border-[#2e2e2e] overflow-x-auto hide-scrollbar">
-                    <nav class="flex items-center gap-1 min-w-max" aria-label="Tab detail course">
+                    <nav class="flex items-center gap-1 min-w-max" aria-label="Tab detail kursus">
                         <?php foreach ($tabsList as $tKey => $tMeta) :
                             $isAct = $tabStr === $tKey;
                             $tabCls = $isAct

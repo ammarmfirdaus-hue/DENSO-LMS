@@ -15,7 +15,7 @@ function RecentCoursesBody({ loading, courses }) {
     );
   }
   if (!courses.length) {
-    return <div className="p-8 text-center text-sm text-muted">Belum ada course yang tersedia.</div>;
+    return <div className="p-8 text-center text-sm text-muted">Belum ada kursus yang tersedia.</div>;
   }
   return (
     <div className="divide-y divide-outline">
@@ -132,7 +132,7 @@ export default function DashboardRecentLists({ loading, courses, activities }) {
             to="/courses"
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           >
-            <span>Kelola Course</span>
+            <span>Kelola Kursus</span>
             <ArrowRight className="size-3.5" />
           </Link>
         }

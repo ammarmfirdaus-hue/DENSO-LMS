@@ -17,7 +17,7 @@ const {
 } = require('./helpers');
 const { loadCourseOverview } = require('./overview');
 
-const COURSE_NOT_FOUND_MSG = 'Course tidak ditemukan.';
+const COURSE_NOT_FOUND_MSG = 'Kursus tidak ditemukan.';
 
 // Registers course review workflow routes (overview, submit, send-to-reviewer, decision, revision, publish/unpublish).
 function registerReviewRoutes(router) {
@@ -47,7 +47,7 @@ function registerReviewRoutes(router) {
         if (!isDirectLinkCourse && !isAssignedReviewer && !hasReviewLinkHistory) {
           return res
             .status(403)
-            .json({ error: { code: 'FORBIDDEN', message: 'Course ini tidak ditugaskan kepada Anda.' } });
+            .json({ error: { code: 'FORBIDDEN', message: 'Kursus ini tidak ditugaskan kepada Anda.' } });
         }
       }
       res.json(overview);
@@ -241,7 +241,7 @@ function registerReviewRoutes(router) {
           SELECT @@ROWCOUNT AS affected;`);
       if (!result.recordset[0]?.affected) {
         return res.status(409).json({
-          error: { code: 'ALREADY_REVIEWED', message: 'Course sudah diputuskan atau tidak lagi menunggu review.' },
+          error: { code: 'ALREADY_REVIEWED', message: 'Kursus sudah diputuskan atau tidak lagi menunggu review.' },
         });
       }
       res.json({ updated: true, review_status: nextStatus });
@@ -264,7 +264,7 @@ function registerReviewRoutes(router) {
         if (!(await courseAccess(id.data, req.user))) {
           return res
             .status(403)
-            .json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak meminta revisi pada course ini.' } });
+            .json({ error: { code: 'FORBIDDEN', message: 'Anda tidak berhak meminta revisi pada kursus ini.' } });
         }
         await pool
           .request()
@@ -303,7 +303,7 @@ function registerReviewRoutes(router) {
         return res.status(400).json({
           error: {
             code: 'REVIEW_REQUIRED',
-            message: 'Course harus disetujui oleh Reviewer terlebih dahulu sebelum dapat dipublikasikan.',
+            message: 'Kursus harus disetujui oleh Reviewer terlebih dahulu sebelum dapat dipublikasikan.',
           },
         });
       }
@@ -413,7 +413,7 @@ function registerReviewRoutes(router) {
 
         // Notify active enrolled students in-app
         if (activeLearners.npks.length > 0) {
-          const notifTitle = `Course Sedang Diperbarui: ${String(course.title || course.course_code).slice(0, 140)}`;
+          const notifTitle = `Kursus Sedang Diperbarui: ${String(course.title || course.course_code).slice(0, 140)}`;
           const notifMsg = `Course "${course.title}" (${course.course_code}) sedang ditarik sementara oleh Admin/Trainer untuk pembaruan materi/soal.${reasonText} Progres belajar Anda tetap tersimpan aman dan dapat dilanjutkan kembali setelah dipublikasikan ulang.`;
           const senderName = String(req.user.name || req.user.sub).slice(0, 150);
           await Promise.all(

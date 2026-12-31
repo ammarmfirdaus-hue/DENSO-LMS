@@ -120,8 +120,8 @@ function getPublishFooterInfo({ courseCount, effectivePublishMode, isComplete })
   }
 
   let buttonLabel = 'Simpan sebagai Draft & Tambah Konten';
-  if (effectivePublishMode === 'publish_now') buttonLabel = 'Buat & Langsung Publish ke Student';
-  else if (effectivePublishMode === 'submit_review') buttonLabel = 'Buat Course & Ajukan ke Reviewer';
+  if (effectivePublishMode === 'publish_now') buttonLabel = 'Buat & Langsung Terbitkan ke Student';
+  else if (effectivePublishMode === 'submit_review') buttonLabel = 'Buat Kursus & Ajukan ke Reviewer';
   return { footerHint, buttonLabel };
 }
 
@@ -326,7 +326,7 @@ export default function CreateCoursePage() {
     setImportBusy(true);
     setImportResult(null);
     try {
-      if (!/\.xlsx$/i.test(file.name)) throw new Error('Gunakan file template Excel .xlsx untuk impor course.');
+      if (!/\.xlsx$/i.test(file.name)) throw new Error('Gunakan file template Excel .xlsx untuk impor kursus.');
       const matrices = await readXlsxWorkbookMatrices(file);
       if (matrices.length < 4)
         throw new Error(
@@ -393,14 +393,14 @@ export default function CreateCoursePage() {
     if (cleanCourseCode.length < 2) {
       return {
         warning: {
-          title: `${labelPrefix}Kode Course Wajib Diisi`,
-          text: 'Masukkan kode course minimal 2 karakter (atau klik tombol Generate).',
+          title: `${labelPrefix}Kode Kursus Wajib Diisi`,
+          text: 'Masukkan kode kursus minimal 2 karakter (atau klik tombol Generate).',
         },
       };
     }
     if (cleanTitle.length < 2) {
       return {
-        warning: { title: `${labelPrefix}Judul Course Wajib Diisi`, text: 'Masukkan judul course minimal 2 karakter.' },
+        warning: { title: `${labelPrefix}Judul Kursus Wajib Diisi`, text: 'Masukkan judul kursus minimal 2 karakter.' },
       };
     }
     if (item.enrollmentScope === 'specific' && !(item.targetStudentNpks || []).length) {
@@ -431,7 +431,7 @@ export default function CreateCoursePage() {
       return {
         warning: {
           title: `${labelPrefix}Pilih Reviewer`,
-          text: 'Pilih akun Reviewer tujuan sebelum mengajukan review course.',
+          text: 'Pilih akun Reviewer tujuan sebelum mengajukan review kursus.',
         },
       };
     }
@@ -473,7 +473,7 @@ export default function CreateCoursePage() {
       }
       if (seenCodes.has(check.payload.courseCode)) {
         void showAlert.warning(
-          'Kode Course Duplikat',
+          'Kode Kursus Duplikat',
           `Kode "${check.payload.courseCode}" dipakai lebih dari satu form. Gunakan kode unik untuk setiap kursus.`
         );
         return null;
@@ -575,8 +575,8 @@ export default function CreateCoursePage() {
     <div className="w-full max-w-none min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Manajemen Pembelajaran"
-        title="Buat Course Baru"
-        description="Lengkapi satu atau beberapa course sekaligus, atau impor banyak course dari template Excel."
+        title="Buat Kursus Baru"
+        description="Lengkapi satu atau beberapa kursus sekaligus, atau impor banyak kursus dari template Excel."
         actionsAlign="end"
         actions={
           <>

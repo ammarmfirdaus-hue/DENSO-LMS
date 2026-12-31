@@ -83,7 +83,7 @@ function renderQuizAnswersBody({
         <ClipboardCheck className="mx-auto size-10 text-muted opacity-50" />
         <p className="mt-3 text-sm font-bold text-on-surface">Belum Ada Jawaban Ujian / Quiz</p>
         <p className="mt-1 text-xs text-muted">
-          Student ini belum mengerjakan Pretest, Quiz Modul, atau Post Test pada course ini.
+          Student ini belum mengerjakan Pretest, Quiz Modul, atau Post Test pada kursus ini.
         </p>
       </div>
     );

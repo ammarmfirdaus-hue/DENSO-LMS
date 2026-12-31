@@ -101,7 +101,7 @@ export default function SubmissionCard({
           <div className="flex items-start gap-2 text-xs">
             <BookOpen className="mt-0.5 size-3.5 shrink-0 text-muted" />
             <p className="min-w-0 break-words font-semibold text-on-surface-variant">
-              {item.course_title || 'Course'} <span className="px-1 text-muted">/</span> {item.session_title || 'Sesi'}
+              {item.course_title || 'Kursus'} <span className="px-1 text-muted">/</span> {item.session_title || 'Sesi'}
             </p>
           </div>
 

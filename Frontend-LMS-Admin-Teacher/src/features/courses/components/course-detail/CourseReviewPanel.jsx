@@ -23,7 +23,7 @@ function resolveLastReviewTimeText(course, courseReviewStatus) {
 function resolveStatusBannerMessage(reviewStatus) {
   if (reviewStatus === 'approved') return 'Course sudah disetujui Reviewer dan siap dipublikasikan ke Student.';
   if (reviewStatus === 'pending_review')
-    return 'Course sedang ditinjau oleh Reviewer (materi, soal, quiz, dan post test). Publikasi terbuka setelah Reviewer menyetujui.';
+    return 'Kursus sedang ditinjau oleh Reviewer (materi, soal, quiz, dan post test). Publikasi terbuka setelah Reviewer menyetujui.';
   return 'Lengkapi materi, soal, quiz, dan post test terlebih dahulu, lalu kirim ke Reviewer untuk mendapatkan izin publikasi.';
 }
 
@@ -106,8 +106,8 @@ function CourseUnpublishBanner({ isCoursePendingReview, activeLearnersCount, bus
     ? 'border-blue-200 bg-blue-50/70 text-blue-950 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-100'
     : 'border-amber-200 bg-amber-50/70 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100';
   const bannerText = isCoursePendingReview
-    ? 'Course sedang berada di antrean Reviewer. Tarik kembali ke Draft jika perlu mengubah konten atau soal.'
-    : `Course ini sedang aktif di portal Student (${activeLearnersCount} student aktif). Tarik dari publikasi jika ingin melakukan revisi konten/soal.`;
+    ? 'Kursus sedang berada di antrean Reviewer. Tarik kembali ke Draft jika perlu mengubah konten atau soal.'
+    : `Kursus ini sedang aktif di portal Student (${activeLearnersCount} student aktif). Tarik dari publikasi jika ingin melakukan revisi konten/soal.`;
   const buttonLabel = isCoursePendingReview ? 'Tarik dari Reviewer untuk Edit' : 'Tarik dari Publikasi untuk Edit';
 
   return (
@@ -290,7 +290,7 @@ export default function CourseReviewPanel({
               onClick={publishEntireCourse}
             >
               {isAdmin && (course.review_status || 'draft') !== 'approved'
-                ? 'Langsung Publish ke Student (Admin)'
+                ? 'Langsung Terbitkan ke Student (Admin)'
                 : 'Terbitkan Course ke Student'}
             </Button>
           </div>

@@ -67,13 +67,13 @@ export default function StudentCertificateDetailModal({
 
         {/* Section 1: Completed Courses (100%) */}
         <section className="space-y-2.5">
-          <h3 className="text-sm font-bold text-on-surface">Course Selesai 100% ({courses.length})</h3>
+          <h3 className="text-sm font-bold text-on-surface">Kursus Selesai 100% ({courses.length})</h3>
           <div className="overflow-x-auto rounded-xl border border-outline dark:border-[#2e2e2e]">
             <table className="w-full min-w-[640px] border-collapse text-center text-xs">
               <thead>
                 <tr className="border-b border-outline bg-[#f3f1ee] text-[11px] font-bold uppercase tracking-wider text-[#25292e] dark:border-[#2e2e2e] dark:bg-[#202020] dark:text-[#ededed]">
                   <th className="px-3 py-2.5 text-center">Kode</th>
-                  <th className="px-3 py-2.5 text-center">Nama Course</th>
+                  <th className="px-3 py-2.5 text-center">Nama Kursus</th>
                   <th className="px-3 py-2.5 text-center">Tanggal Selesai</th>
                   <th className="px-3 py-2.5 text-center">Status Penghargaan</th>
                   <th className="px-3 py-2.5 text-center">Aksi</th>

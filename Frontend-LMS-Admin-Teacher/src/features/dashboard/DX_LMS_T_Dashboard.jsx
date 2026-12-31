@@ -68,7 +68,7 @@ function buildDashboardQuickActions({
       key: 'materials',
       to: '/courses?reviewStatus=pending_review#courses-list',
       title: 'Tinjau course',
-      description: 'Periksa course yang menunggu persetujuan reviewer.',
+      description: 'Periksa kursus yang menunggu persetujuan reviewer.',
       count: pipelinePendingTotal,
       countLabel: 'menunggu',
       Icon: FileCheck2,
@@ -78,7 +78,7 @@ function buildDashboardQuickActions({
       key: 'course-create',
       to: '/courses/new',
       title: 'Buat course',
-      description: 'Tambahkan course baru ke katalog pembelajaran.',
+      description: 'Tambahkan kursus baru ke katalog pembelajaran.',
       Icon: PlusCircle,
       iconColor: 'text-emerald-600 dark:text-emerald-400',
     },
@@ -86,10 +86,10 @@ function buildDashboardQuickActions({
       !hasPermission(user, 'courses.create') && {
         key: 'courses',
         to: '/courses#courses-list',
-        title: 'Buka katalog course',
-        description: 'Lihat course aktif dan sesi pembelajaran.',
+        title: 'Buka katalog kursus',
+        description: 'Lihat kursus aktif dan sesi pembelajaran.',
         count: activeCoursesValue,
-        countLabel: 'course aktif',
+        countLabel: 'kursus aktif',
         Icon: BookOpen,
         iconColor: 'text-emerald-600 dark:text-emerald-400',
       },
@@ -97,7 +97,7 @@ function buildDashboardQuickActions({
       key: 'enrollments',
       to: '/enrollments#enrollments-list',
       title: 'Persetujuan peserta',
-      description: 'Tinjau permintaan akses ke course.',
+      description: 'Tinjau permintaan akses ke kursus.',
       count: Number(pendingEnrollmentRequests || 0),
       countLabel: 'permintaan',
       Icon: ClipboardCheck,
@@ -116,7 +116,7 @@ function buildDashboardQuickActions({
       key: 'quizzes',
       to: '/quizzes#quizzes-list',
       title: 'Kelola quiz',
-      description: 'Buat atau periksa quiz dalam course.',
+      description: 'Buat atau periksa quiz dalam kursus.',
       Icon: Award,
       iconColor: 'text-indigo-600 dark:text-indigo-400',
     },
@@ -300,7 +300,7 @@ export default function DashboardPage() {
         aria-label="Statistik Utama"
       >
         <StatCard
-          label="Course Aktif"
+          label="Kursus Aktif"
           to="/courses#courses-list"
           value={activeCoursesValue}
           icon={<BookOpen className="size-5" />}
@@ -315,7 +315,7 @@ export default function DashboardPage() {
           subtext={
             s.totalCourses !== undefined
               ? `${s.wajibCourses ?? 0} Wajib · ${s.pilihanCourses ?? 0} Pilihan`
-              : 'Katalog course aktif'
+              : 'Katalog kursus aktif'
           }
         />
 
@@ -335,7 +335,7 @@ export default function DashboardPage() {
           subtext={
             isAdmin
               ? `${s.activeEmployees ?? 0} Staff · ${s.activeStudents ?? 0} Student`
-              : `${s.activeStudents ?? 0} peserta di course Anda`
+              : `${s.activeStudents ?? 0} peserta di kursus Anda`
           }
         />
 
@@ -405,7 +405,7 @@ export default function DashboardPage() {
         </Card>
 
         <Card
-          title="Alur Persetujuan Course"
+          title="Alur Persetujuan Kursus"
           subtitle="Distribusi status persetujuan course oleh admin/trainer ke reviewer."
           action={
             <Link
@@ -424,7 +424,7 @@ export default function DashboardPage() {
               </span>
               {s.pendingEnrollmentRequests > 0 && (
                 <Link to="/enrollments" className="font-semibold text-primary hover:underline">
-                  {s.pendingEnrollmentRequests} permintaan akses course →
+                  {s.pendingEnrollmentRequests} permintaan akses kursus →
                 </Link>
               )}
             </div>
@@ -453,7 +453,7 @@ export default function DashboardPage() {
       <section className="grid gap-4 lg:grid-cols-[1.5fr_1fr] items-stretch">
         <Card
           title="Perbandingan Course Teraktif"
-          subtitle="Jumlah peserta terdaftar, peserta tuntas, dan materi terbit pada course teratas."
+          subtitle="Jumlah peserta terdaftar, peserta tuntas, dan materi terbit pada kursus teratas."
           action={
             <Link
               to="/courses"
@@ -467,7 +467,7 @@ export default function DashboardPage() {
           {loading ? (
             <div className="h-72 animate-pulse rounded-lg bg-surface-container" />
           ) : (
-            <SectionErrorBoundary resetKey={days} title="Grafik perbandingan course gagal dimuat.">
+            <SectionErrorBoundary resetKey={days} title="Grafik perbandingan kursus gagal dimuat.">
               <DeferredViewport
                 minHeight={288}
                 fallback={<div className="h-72 animate-pulse rounded-lg bg-surface-container" />}
@@ -486,7 +486,7 @@ export default function DashboardPage() {
           title={distTab === 'progress' ? 'Sebaran Progres Belajar' : 'Format Materi Terpublikasi'}
           subtitle={
             distTab === 'progress'
-              ? 'Distribusi capaian pembelajaran peserta pada seluruh course aktif.'
+              ? 'Distribusi capaian pembelajaran peserta pada seluruh kursus aktif.'
               : 'Ragam jenis konten pembelajaran yang tersedia bagi peserta.'
           }
           action={

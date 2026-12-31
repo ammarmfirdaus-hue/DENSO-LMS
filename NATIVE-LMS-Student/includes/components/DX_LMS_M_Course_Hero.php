@@ -41,7 +41,7 @@ function dlsRenderComponentDxLmsMCourseHero(array $dlsVars = []): void
         </div>
 
         <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-white leading-snug">
-            <?= e((string) ($heroCourse['title'] ?? 'Course')) ?>
+            <?= e((string) ($heroCourse['title'] ?? 'Kursus')) ?>
         </h1>
 
         <?php if (!empty($heroCourse['description'])) : ?>

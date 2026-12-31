@@ -530,7 +530,7 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
   // Verifies createCoursePage + SubmitMaterialModal exercise modal/form.
   it('CreateCoursePage + SubmitMaterialModal exercise modal/form', async () => {
     wrapOutlet(<CreateCoursePage />);
-    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
+    expect(await screen.findByText(/Buat Kursus/i)).toBeTruthy();
 
     // Open Add Session -> empty submit -> valid create
     fireEvent.click(screen.getAllByRole('button').find((b) => /Tambah Sesi/i.test(b.textContent || '')));
@@ -563,7 +563,7 @@ describe('Forum, ReviewerPortal, and edge cases', () => {
     // Course submit warnings
     cleanup();
     wrapOutlet(<CreateCoursePage />);
-    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
+    expect(await screen.findByText(/Buat Kursus/i)).toBeTruthy();
     const codeInp = document.querySelector('input[name="courseCode"], input[placeholder*="DX-"]');
     if (codeInp) fireEvent.change(codeInp, { target: { value: 'DX-99' } });
     fireEvent.submit(document.querySelector('form')); // L580 empty title

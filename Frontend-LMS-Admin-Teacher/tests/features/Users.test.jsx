@@ -572,7 +572,7 @@ describe('Workflows, form submissions, and error branches across portals', () =>
 
     cleanup();
     wrapOutlet(<CreateCoursePage />);
-    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
+    expect(await screen.findByText(/Buat Kursus/i)).toBeTruthy();
     const addSess = screen.getAllByRole('button').find((b) => /Tambah Sesi/i.test(b.textContent || ''));
     if (addSess) fireEvent.click(addSess);
     await waitFor(() => expect(document.querySelectorAll('form').length).toBeGreaterThan(0));

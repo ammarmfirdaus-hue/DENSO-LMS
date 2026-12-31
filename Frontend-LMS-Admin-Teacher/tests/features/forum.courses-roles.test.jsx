@@ -362,7 +362,7 @@ describe('modals and pages Part 2', () => {
   // Verifies createCoursePage, CoursesPage, and edge cases.
   it('CreateCoursePage, CoursesPage, and edge cases', async () => {
     wrapOutlet(<CreateCoursePage />);
-    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
+    expect(await screen.findByText(/Buat Kursus/i)).toBeTruthy();
     const ccForm = document.querySelector('form');
     if (ccForm) fireEvent.submit(ccForm);
     const addSessBtn = screen.getAllByRole('button').find((b) => /Tambah Sesi/i.test(b.textContent || ''));

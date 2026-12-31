@@ -5,7 +5,7 @@ import { compressImageToWebP } from '../../../utils/compress-forum-image';
 function resolveSessionStatusMessage({ nextStatus, title, reviewReset }) {
   const statusWord = nextStatus === 'draft' ? 'Draft' : 'Aktif';
   if (reviewReset) {
-    return `Sesi "${title}" kini berstatus ${statusWord}. Karena ada perubahan oleh Teacher, status course dikembalikan ke Draft dan wajib dikirim ulang ke Reviewer.`;
+    return `Sesi "${title}" kini berstatus ${statusWord}. Karena ada perubahan oleh Teacher, status kursus dikembalikan ke Draft dan wajib dikirim ulang ke Reviewer.`;
   }
   return nextStatus === 'draft'
     ? `Sesi "${title}" berstatus Draft dan tidak akan muncul di Reviewer maupun Student.`
@@ -154,7 +154,7 @@ export function useCourseContentActions({
       const formData = new FormData();
       formData.append('thumbnail', optimized);
       await api(`/courses/${id}/thumbnail`, { method: 'POST', body: formData });
-      setNotice('Foto sampul course berhasil diperbarui dan disinkronkan ke portal student.');
+      setNotice('Foto sampul kursus berhasil diperbarui dan disinkronkan ke portal student.');
       void showAlert.success('Foto Sampul Diperbarui', 'Sampul course kini tampil di katalog admin maupun student.');
       await load();
     } catch (e) {
@@ -180,7 +180,7 @@ export function useCourseContentActions({
     setNotice('');
     try {
       await api(`/courses/${id}/thumbnail`, { method: 'DELETE' });
-      setNotice('Foto sampul course berhasil dihapus.');
+      setNotice('Foto sampul kursus berhasil dihapus.');
       void showAlert.success('Foto Sampul Dihapus', 'Course kembali menggunakan tampilan bawaan.');
       await load();
     } catch (e) {
@@ -194,11 +194,11 @@ export function useCourseContentActions({
   async function addSession(event) {
     event.preventDefault();
     if (newSessionCategory === 'pretest' && hasPretestSession) {
-      void showAlert.warning('Batas Sesi Pretest', 'Sesi Pretest hanya boleh dibuat maksimal 1 kali per course.');
+      void showAlert.warning('Batas Sesi Pretest', 'Sesi Pretest hanya boleh dibuat maksimal 1 kali per kursus.');
       return;
     }
     if (newSessionCategory === 'posttest' && hasPosttestSession) {
-      void showAlert.warning('Batas Sesi Posttest', 'Sesi Posttest hanya boleh dibuat maksimal 1 kali per course.');
+      void showAlert.warning('Batas Sesi Posttest', 'Sesi Posttest hanya boleh dibuat maksimal 1 kali per kursus.');
       return;
     }
     const form = event.currentTarget;
@@ -214,7 +214,7 @@ export function useCourseContentActions({
       const statusNote =
         newSessionStatus === 'draft' ? 'Draft — disembunyikan dari Reviewer' : 'Aktif — tampil di Reviewer';
       const createdMsg = res?.reviewReset
-        ? `Sesi "${title}" ditambahkan. Karena course diubah oleh Teacher, status course dikembalikan ke Draft dan wajib diajukan ulang ke Reviewer sebelum publikasi.`
+        ? `Sesi "${title}" ditambahkan. Karena course diubah oleh Teacher, status kursus dikembalikan ke Draft dan wajib diajukan ulang ke Reviewer sebelum publikasi.`
         : `Sesi "${title}" (${statusNote}) berhasil ditambahkan.`;
       void showAlert.success('Sesi Pembelajaran Dibuat', createdMsg);
       form.reset();
@@ -250,7 +250,7 @@ export function useCourseContentActions({
         }),
       });
       const msg = res?.reviewReset
-        ? `Sesi "${cleanTitle}" diperbarui. Karena course diubah oleh Teacher, status course dikembalikan ke Draft dan wajib diajukan ulang ke Reviewer.`
+        ? `Sesi "${cleanTitle}" diperbarui. Karena course diubah oleh Teacher, status kursus dikembalikan ke Draft dan wajib diajukan ulang ke Reviewer.`
         : `Sesi "${cleanTitle}" berhasil diperbarui.`;
       void showAlert.success('Sesi Diperbarui', msg);
       setEditingSession(null);
@@ -279,7 +279,7 @@ export function useCourseContentActions({
     try {
       await api(`/courses/sessions/${session.session_id}`, { method: 'DELETE' });
       setNotice(`Sesi "${session.title}" berhasil dihapus.`);
-      void showAlert.success('Sesi Dihapus', `Sesi "${session.title}" telah dihapus dari course.`);
+      void showAlert.success('Sesi Dihapus', `Sesi "${session.title}" telah dihapus dari kursus.`);
       await load();
     } catch (e) {
       setError(e.message);

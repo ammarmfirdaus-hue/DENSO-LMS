@@ -318,7 +318,7 @@ StudentExamsTab.propTypes = {
 
 export function StudentCoursesMaterialsTab({ courses = [], materials = [] }) {
   if (!courses.length && !materials.length) {
-    return <EmptyTabNotice message="Belum ada course yang diikuti atau materi yang dibuka oleh student ini." />;
+    return <EmptyTabNotice message="Belum ada kursus yang diikuti atau materi yang dibuka oleh student ini." />;
   }
 
   return (
@@ -510,7 +510,7 @@ StudentExtrasTab.propTypes = {
 
 export function StaffCoursesReviewsTab({ courses = [], submissions = [] }) {
   if (!courses.length && !submissions.length) {
-    return <EmptyTabNotice message="Belum ada course atau pengajuan/review materi untuk pengguna ini." />;
+    return <EmptyTabNotice message="Belum ada kursus atau pengajuan/review materi untuk pengguna ini." />;
   }
 
   return (

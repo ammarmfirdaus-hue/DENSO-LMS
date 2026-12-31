@@ -266,7 +266,7 @@ export default function CourseDraftFormCard({
       {generatingCode && !showBatchHeader && (
         <span className="sr-only">
           <RefreshCw className="size-3" />
-          Membuat kode course...
+          Membuat kode kursus...
         </span>
       )}
     </BatchItemCard>

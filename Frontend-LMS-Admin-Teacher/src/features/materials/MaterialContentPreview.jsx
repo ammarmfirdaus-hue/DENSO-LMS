@@ -259,7 +259,7 @@ function VideoMaterialPreview({ material, fileUrl, videoErrorSrc, onVideoError }
     playerNode = (
       <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-outline p-10 text-center dark:border-[#3f3f3f]">
         <PlayCircle className="size-10 text-muted/60" />
-        <p className="text-sm font-semibold text-on-surface">Preview video belum tersedia</p>
+        <p className="text-sm font-semibold text-on-surface">Pratinjau video belum tersedia</p>
         <p className="text-xs text-muted">URL atau file video tidak ditemukan untuk materi ini.</p>
       </div>
     );

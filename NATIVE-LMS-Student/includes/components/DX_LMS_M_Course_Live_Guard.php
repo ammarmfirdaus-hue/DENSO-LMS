@@ -5,7 +5,7 @@ function dlsRenderComponentDxLmsMCourseLiveGuard(array $dlsVars = []): void
 {
     extract($dlsVars, EXTR_SKIP);
     $guardCoursePublicId = (string) ($course['public_id'] ?? publicCourseId((string) ($course['id'] ?? '')));
-    $guardCourseTitle = (string) ($course['title'] ?? 'Course');
+    $guardCourseTitle = (string) ($course['title'] ?? 'Kursus');
     $guardCourseIsLive = !empty($course['is_live']);
     $guardCourseCompleted = (($course['status'] ?? '') === 'selesai');
     if (!$guardCourseIsLive || $guardCourseCompleted || $guardCoursePublicId === '') {
@@ -46,9 +46,9 @@ function dlsRenderComponentDxLmsMCourseLiveGuard(array $dlsVars = []): void
             if (window.Swal && typeof window.Swal.fire === 'function') {
                 window.Swal.fire({
                     icon: 'warning',
-                    title: 'Course Sedang Diperbarui',
+                    title: 'Kursus Sedang Diperbarui',
                     text: text,
-                    confirmButtonText: 'Kembali ke My Course',
+                    confirmButtonText: 'Kembali ke Kursus Saya',
                     confirmButtonColor: '#d71920',
                     allowOutsideClick: false,
                     allowEscapeKey: false
@@ -56,7 +56,7 @@ function dlsRenderComponentDxLmsMCourseLiveGuard(array $dlsVars = []): void
                     window.location.href = '?route=/student/courses';
                 });
             } else if (window.DLS && typeof window.DLS.warning === 'function') {
-                window.DLS.warning('Course Sedang Diperbarui', text, { confirmText: 'Kembali ke My Course' });
+                window.DLS.warning('Kursus Sedang Diperbarui', text, { confirmText: 'Kembali ke Kursus Saya' });
                 setTimeout(function () {
                     window.location.href = '?route=/student/courses';
                 }, 2500);

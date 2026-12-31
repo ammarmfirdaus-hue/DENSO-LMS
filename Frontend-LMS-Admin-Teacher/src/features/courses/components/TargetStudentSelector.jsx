@@ -346,7 +346,7 @@ export default function TargetStudentSelector({
 
       <p className="text-xs text-muted dark:text-[#8f8f8f]">
         {scope === 'all'
-          ? 'Seluruh akun student aktif (termasuk student baru) otomatis terdaftar pada course ini setelah dipublikasikan.'
+          ? 'Seluruh akun student aktif (termasuk student baru) otomatis terdaftar pada kursus ini setelah dipublikasikan.'
           : `Masukkan NPK atau nama student per baris. Nama lengkap atau potongan nama akan mencari semua student yang cocok (${selectedNpks.length} student terdeteksi).`}
       </p>
 

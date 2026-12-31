@@ -132,7 +132,7 @@ export function useCourseWorkflowActions({
       const totalActive = Number(res.totalEnrolled ?? res.enrolled ?? 0);
       void showAlert.success(
         'Course Dipublikasikan',
-        `Course aktif di portal Student (${totalActive} student terdaftar aktif).`
+        `Kursus aktif di portal Student (${totalActive} student terdaftar aktif).`
       );
       await load();
     } catch (e) {
@@ -272,7 +272,7 @@ export function useCourseWorkflowActions({
       : `Course "${course.title}" akan dikembalikan ke status Draft agar dapat diedit (sampul, sesi, materi, target peserta, dan Post Test/Quiz).`;
     const activeWarning =
       activeLearnersCount > 0
-        ? ` Saat ini ada ${activeLearnersCount} student aktif yang sedang mengikuti course ini. Student akan menerima notifikasi dan progres belajar mereka tetap tersimpan aman.`
+        ? ` Saat ini ada ${activeLearnersCount} student aktif yang sedang mengikuti kursus ini. Student akan menerima notifikasi dan progres belajar mereka tetap tersimpan aman.`
         : '';
     const confirmed = await showAlert.confirm({
       title: withdrawalTitle,
@@ -295,20 +295,20 @@ export function useCourseWorkflowActions({
         if (isInReviewerQueue) {
           return {
             notice:
-              'Course berhasil ditarik dari antrean Reviewer ke status Draft. Anda sekarang dapat mengedit course ini.',
+              'Kursus berhasil ditarik dari antrean Reviewer ke status Draft. Anda sekarang dapat mengedit kursus ini.',
             alertTitle: 'Course Ditarik dari Reviewer',
             alertText: 'Course kini dalam mode Draft dan siap diedit. Setelah selesai, ajukan kembali untuk review.',
           };
         }
         if (affected > 0) {
           return {
-            notice: `Course berhasil ditarik dari publikasi (${affected} student aktif telah dinotifikasi). Anda sekarang dapat mengedit course ini.`,
+            notice: `Kursus berhasil ditarik dari publikasi (${affected} student aktif telah dinotifikasi). Anda sekarang dapat mengedit kursus ini.`,
             alertTitle: 'Publikasi Ditarik',
             alertText: `Course kini dalam mode Draft dan siap diedit. ${affected} student aktif menerima notifikasi pembaruan.`,
           };
         }
         return {
-          notice: 'Course berhasil ditarik dari publikasi ke status Draft. Anda sekarang dapat mengedit course ini.',
+          notice: 'Kursus berhasil ditarik dari publikasi ke status Draft. Anda sekarang dapat mengedit kursus ini.',
           alertTitle: 'Publikasi Ditarik',
           alertText: 'Course kini dalam mode Draft dan semua menu penyuntingan sudah terbuka.',
         };
@@ -331,12 +331,12 @@ export function useCourseWorkflowActions({
     if (!isAdmin || !course) return;
     const learnerHint =
       activeLearnersCount > 0
-        ? ` Saat ini ada ${activeLearnersCount} student aktif yang sedang mengikuti course ini.`
+        ? ` Saat ini ada ${activeLearnersCount} student aktif yang sedang mengikuti kursus ini.`
         : '';
     const confirmed = await showAlert.confirm({
-      title: 'Hapus Course Permanen?',
+      title: 'Hapus Kursus Permanen?',
       text: `Course "${course.title}" (${course.course_code}) beserta seluruh sesi, materi, soal Pretest/Quiz/Post Test, forum, dan data enrollment terkait akan dihapus permanen.${learnerHint} Tindakan ini tidak dapat dibatalkan.`,
-      confirmText: 'Ya, Hapus Course',
+      confirmText: 'Ya, Hapus Kursus',
       cancelText: 'Batal',
       danger: true,
     });

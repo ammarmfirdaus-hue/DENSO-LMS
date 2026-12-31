@@ -20,7 +20,7 @@ export default function QuizCard({
 
   return (
     <article
-      title="Klik untuk melihat detail quiz course ini"
+      title="Klik untuk melihat detail quiz kursus ini"
       className="dls-card-surface dls-card-interactive relative flex min-w-0 flex-col rounded-xl p-5"
     >
       <button
@@ -82,7 +82,7 @@ export default function QuizCard({
         ) : (
           <div className="mt-4 flex items-center gap-2 rounded-lg border border-dashed border-outline/60 bg-surface-low/40 p-4 text-xs text-muted dark:border-[#3f3f3f] dark:bg-[#1a1a1a]/40">
             <ClipboardCheck className="size-4 shrink-0" />
-            <span>Belum ada quiz untuk course ini. Klik Buat Quiz untuk memulai.</span>
+            <span>Belum ada quiz untuk kursus ini. Klik Buat Quiz untuk memulai.</span>
           </div>
         )}
 

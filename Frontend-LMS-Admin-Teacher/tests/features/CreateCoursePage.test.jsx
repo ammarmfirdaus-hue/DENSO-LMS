@@ -285,7 +285,7 @@ describe('CreateCoursePage', () => {
 
     // Switch enrollmentScope to All, pick publish_now without complete content -> L647
     fireEvent.click(screen.getByRole('button', { name: /All \(Semua Student\)/i }));
-    const pubNowBtn = screen.getByRole('button', { name: /Langsung Publish ke Student/i });
+    const pubNowBtn = screen.getByRole('button', { name: /Langsung Terbitkan ke Student/i });
     fireEvent.click(pubNowBtn);
     fireEvent.submit(courseForm);
     await tick();

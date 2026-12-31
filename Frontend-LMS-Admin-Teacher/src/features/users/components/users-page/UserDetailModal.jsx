@@ -17,7 +17,7 @@ function UserDetailStatsGrid({ isStu, detailUser, stats, activitiesCount }) {
           <p className="mt-1 text-lg font-bold text-on-surface">{stats.totalCourses ?? 0}</p>
         </div>
         <div className="rounded-xl border border-outline/50 bg-surface-low/40 p-3 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/60">
-          <span className="text-[11px] text-muted">Course Selesai</span>
+          <span className="text-[11px] text-muted">Kursus Selesai</span>
           <p className="mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">{stats.completedCourses ?? 0}</p>
         </div>
         <div className="rounded-xl border border-outline/50 bg-surface-low/40 p-3 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]/60">
@@ -81,7 +81,7 @@ function UserDetailBody({ loadingUserDetail, isStu, detailUser, stats, relatedCo
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-outline/50 bg-white p-4 dark:border-[#2e2e2e] dark:bg-[#1a1a1a]">
           <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted">
-            {isStu ? `Daftar Course (${relatedCourses.length})` : `Course Terkait (${relatedCourses.length})`}
+            {isStu ? `Daftar Kursus (${relatedCourses.length})` : `Course Terkait (${relatedCourses.length})`}
           </h4>
           {relatedCourses.length ? (
             <div className="max-h-52 space-y-2.5 overflow-y-auto pr-1">
@@ -121,7 +121,7 @@ function UserDetailBody({ loadingUserDetail, isStu, detailUser, stats, relatedCo
               ))}
             </div>
           ) : (
-            <p className="py-6 text-center text-xs text-muted">Belum ada data course terkait.</p>
+            <p className="py-6 text-center text-xs text-muted">Belum ada data kursus terkait.</p>
           )}
         </div>
 

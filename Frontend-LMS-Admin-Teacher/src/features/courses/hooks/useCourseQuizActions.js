@@ -91,7 +91,7 @@ export function useCourseQuizActions({ detail, setBusy, load }) {
           questions: validQuestions,
         }),
       });
-      void showAlert.success('Post Test Tersimpan', 'Post Test tahap akhir course berhasil disimpan.');
+      void showAlert.success('Post Test Tersimpan', 'Post Test tahap akhir kursus berhasil disimpan.');
       await load();
     } catch (e) {
       void showAlert.error('Gagal Menyimpan Post Test', e.message);

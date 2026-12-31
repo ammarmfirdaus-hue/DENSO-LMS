@@ -20,7 +20,7 @@ function dlsFormatSingleScheduleCourse(array $sc): array
     $quizInfo = is_array($sc['quiz'] ?? null) ? $sc['quiz'] : [];
     return [
         'id' => (string) ($sc['id'] ?? ''),
-        'title' => (string) ($sc['title'] ?? 'Course'),
+        'title' => (string) ($sc['title'] ?? 'Kursus'),
         'category' => (string) ($sc['category'] ?? 'Umum'),
         'status' => (string) ($sc['status'] ?? 'belum_dimulai'),
         'progress' => (int) ($sc['progress'] ?? 0),
@@ -61,12 +61,12 @@ function dlsRenderStudentCourseToolbar(bool $isCatalogPage, array $courses, arra
                 <?php endforeach; ?>
             </div>
             <?php else : ?>
-            <p class="text-xs font-medium text-[#666d75] dark:text-slate-400">Menampilkan <strong class="text-[#25292e] dark:text-white"><?= count($courses) ?></strong> course tersedia</p>
+            <p class="text-xs font-medium text-[#666d75] dark:text-slate-400">Menampilkan <strong class="text-[#25292e] dark:text-white"><?= count($courses) ?></strong> kursus tersedia</p>
             <?php endif; ?>
             <div class="flex flex-nowrap items-center gap-2 w-full sm:w-auto">
                 <label class="relative flex-1 min-w-0 sm:flex-none sm:w-56">
                     <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#666d75]" aria-hidden="true">search</span>
-                    <input id="inlineCourseSearch" type="search" oninput="var s=document.getElementById('searchInput');if(s){s.value=this.value;s.dispatchEvent(new Event('input'));}" class="h-10 w-full rounded-[10px] border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] pl-9 pr-3 text-[13px] text-[#25292e] dark:text-white outline-none transition focus:border-[#d71920] focus:ring-2 focus:ring-[#d71920]/15" placeholder="Cari judul course...">
+                    <input id="inlineCourseSearch" type="search" oninput="var s=document.getElementById('searchInput');if(s){s.value=this.value;s.dispatchEvent(new Event('input'));}" class="h-10 w-full rounded-[10px] border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] pl-9 pr-3 text-[13px] text-[#25292e] dark:text-white outline-none transition focus:border-[#d71920] focus:ring-2 focus:ring-[#d71920]/15" placeholder="Cari judul kursus...">
                 </label>
                 <select id="courseSortSelect" aria-label="Urutkan course" class="dls-course-sort-select h-10 w-[132px] sm:w-auto shrink-0 rounded-[10px] border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] pl-3 text-[13px] font-semibold text-[#25292e] dark:text-[#ededed] cursor-pointer outline-none transition focus:border-[#d71920] focus:ring-2 focus:ring-[#d71920]/15">
                     <option value="default">Urutkan</option>
@@ -100,13 +100,13 @@ function dlsRenderStudentCourseGrid(array $coursesList, string $cardContext, str
             <?php if (empty($coursesList)) : ?>
             <div class="col-span-full flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-6 py-12 text-center">
                 <span class="material-symbols-outlined mb-3 block text-[44px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">menu_book</span>
-                <h2 class="text-[18px] font-bold text-[#25292e] dark:text-[#ededed]">Belum ada course tersedia</h2>
+                <h2 class="text-[18px] font-bold text-[#25292e] dark:text-[#ededed]">Belum ada kursus tersedia</h2>
                 <p class="mt-2 text-[14px] leading-relaxed text-[#666d75] dark:text-[#8f8f8f]"><?= $emptyDesc ?></p>
             </div>
             <?php else : ?>
             <div id="courseFilterEmpty" class="hidden col-span-full [&:not(.hidden)]:flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-6 py-12 text-center">
                 <span class="material-symbols-outlined mb-3 block text-[40px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">search_off</span>
-                <h2 class="text-[16px] font-bold text-[#25292e] dark:text-[#ededed]">Tidak ada course yang cocok dengan kriteria filter.</h2>
+                <h2 class="text-[16px] font-bold text-[#25292e] dark:text-[#ededed]">Tidak ada kursus yang cocok dengan kriteria filter.</h2>
                 <p class="mt-1.5 text-[13px] text-[#666d75] dark:text-[#8f8f8f]">Coba ubah kata kunci pencarian atau pilih filter kategori lainnya.</p>
             </div>
             <?php endif; ?>
@@ -144,7 +144,7 @@ function dlsRenderViewDxLmsMStudentCourse(array $dlsVars = []): void
     $coursesList = is_array($courses ?? null) ? $courses : [];
     $allCoursesList = is_array($all_courses ?? null) ? $all_courses : $coursesList;
     $filtersList = is_array($filters ?? null) ? $filters : [];
-    $pageTitle = ($isCatalogPage ? 'Katalog Kursus' : 'My Course') . ' - LMS';
+    $pageTitle = ($isCatalogPage ? 'Katalog Kursus' : 'Kursus Saya') . ' - LMS';
     $notifCountVal = (int) ($stats['unread_notifs'] ?? 0);
     $scheduleItems = dlsBuildStudentCourseScheduleItems($allCoursesList);
     $schedCssUrl = $basePathStr . 'assets/css/pages/DX_LMS_M_Course_Schedule.css?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/pages/DX_LMS_M_Course_Schedule.css');
@@ -152,11 +152,11 @@ function dlsRenderViewDxLmsMStudentCourse(array $dlsVars = []): void
     $courseJsUrl = $basePathStr . 'assets/js/pages/DX_LMS_M_Student_Course.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/DX_LMS_M_Student_Course.js');
     $cardContext = $isCatalogPage ? 'catalog' : 'course';
     $introSubtitle = $isCatalogPage
-        ? 'Pilih course tambahan untuk memperluas keterampilanmu (' . count($coursesList) . ' tersedia).'
-        : 'Fokus selesaikan course wajib dan pilihan yang sedang berjalan (' . count($coursesList) . ' aktif).';
+        ? 'Pilih kursus tambahan untuk memperluas keterampilanmu (' . count($coursesList) . ' tersedia).'
+        : 'Fokus selesaikan kursus wajib dan pilihan yang sedang berjalan (' . count($coursesList) . ' aktif).';
     $emptyDesc = $isCatalogPage
-        ? 'Course pilihan yang dapat didaftarkan belum tersedia. Silakan kembali lagi setelah Admin/Teacher memublikasikan course.'
-        : 'Course yang sedang dipelajari belum tersedia.';
+        ? 'Kursus pilihan yang dapat didaftarkan belum tersedia. Silakan kembali lagi setelah Admin/Teacher memublikasikan kursus.'
+        : 'Kursus yang sedang dipelajari belum tersedia.';
     ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -169,19 +169,19 @@ function dlsRenderViewDxLmsMStudentCourse(array $dlsVars = []): void
 </head>
 <body class="dls-app-shell bg-surface text-on-surface font-body-md antialiased min-h-screen flex flex-col pt-safe">
     <?php dlsRenderComponent('DX_LMS_M_Header', [
-        'header_title' => $isCatalogPage ? 'Katalog Course' : 'Course Saya',
+        'header_title' => $isCatalogPage ? 'Katalog Kursus' : 'Kursus Saya',
         'notif_count' => $notifCountVal,
     ]); ?>
 
     <main class="dls-main flex-1 overflow-y-auto space-y-[18px] pb-[96px] pt-[72px] px-[18px]" data-student-courses>
         <output data-api-status hidden class="block rounded-[12px] bg-[#FEE2E2] p-[12px] text-[14px] font-medium text-[#EF4444]"></output>
         <?php dlsRenderComponent('DX_LMS_M_Workspace_Topbar', [
-            'topbar_title' => $isCatalogPage ? 'Katalog Kursus' : 'My Course',
+            'topbar_title' => $isCatalogPage ? 'Katalog Kursus' : 'Kursus Saya',
             'topbar_subtitle' => $isCatalogPage
-                ? 'Daftar seluruh course yang tersedia untuk dipelajari.'
-                : 'Daftar course wajib dan course pilihan yang sedang Anda pelajari.',
+                ? 'Daftar seluruh kursus yang tersedia untuk dipelajari.'
+                : 'Daftar kursus wajib dan kursus pilihan yang sedang Anda pelajari.',
             'topbar_search_id' => 'searchInput',
-            'topbar_search_placeholder' => 'Cari judul course...',
+            'topbar_search_placeholder' => 'Cari judul kursus...',
             'notif_count' => $notifCountVal,
             'stats' => $stats ?? [],
         ]); ?>
@@ -189,7 +189,7 @@ function dlsRenderViewDxLmsMStudentCourse(array $dlsVars = []): void
         <div class="flex flex-col gap-3">
             <section class="flex items-center justify-between gap-3">
                 <div class="min-w-0 flex-1">
-                    <h2 class="hidden lg:block text-xl font-bold tracking-tight text-[#25292e] dark:text-slate-100"><?= $isCatalogPage ? 'Katalog Course' : 'My Courses' ?></h2>
+                    <h2 class="hidden lg:block text-xl font-bold tracking-tight text-[#25292e] dark:text-slate-100"><?= $isCatalogPage ? 'Katalog Kursus' : 'Kursus Saya' ?></h2>
                     <p class="text-[13px] leading-snug sm:text-sm text-[#666d75] dark:text-slate-400"><?= $introSubtitle ?></p>
                 </div>
                 <?php if (!$isCatalogPage) : ?>

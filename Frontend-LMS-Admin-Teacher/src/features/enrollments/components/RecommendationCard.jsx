@@ -26,7 +26,7 @@ export default function RecommendationCard({
     <div id="recommend-student" className="scroll-mt-20">
       <Card
         title="Rekomendasikan Student"
-        subtitle="Ajukan rekomendasi peserta untuk bergabung ke course yang Anda ampu."
+        subtitle="Ajukan rekomendasi peserta untuk bergabung ke kursus yang Anda ampu."
       >
         <form onSubmit={onSubmit} data-persist-form="true" className="grid gap-4 lg:grid-cols-2">
           <div className="relative">
@@ -94,7 +94,7 @@ export default function RecommendationCard({
             </label>
             <SearchableSelect
               id="course-select"
-              title="Pilih Course Tanggung Jawab"
+              title="Pilih Kursus Tanggung Jawab"
               required
               value={courseCode}
               onChange={(e) => setCourseCode(e.target.value)}
@@ -106,7 +106,7 @@ export default function RecommendationCard({
               className={INPUT_CLASS}
             />
             {!courses.length && (
-              <p className="mt-1 text-xs text-muted">Belum ada course aktif yang ditugaskan atau dibuat oleh Anda.</p>
+              <p className="mt-1 text-xs text-muted">Belum ada kursus aktif yang ditugaskan atau dibuat oleh Anda.</p>
             )}
           </div>
 
@@ -120,7 +120,7 @@ export default function RecommendationCard({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className={`${INPUT_CLASS} min-h-20 resize-y`}
-              placeholder="Contoh: Student perlu mengikuti course ini untuk kompetensi area produksi."
+              placeholder="Contoh: Student perlu mengikuti kursus ini untuk kompetensi area produksi."
             />
           </div>
 

@@ -128,7 +128,7 @@ export default function GradesPage() {
       );
       setMaterialDetailData(res);
     } catch (e) {
-      setMaterialDetailError(e.message || 'Gagal memuat detail materi course.');
+      setMaterialDetailError(e.message || 'Gagal memuat detail materi kursus.');
     } finally {
       setMaterialDetailLoading(false);
     }
@@ -424,7 +424,7 @@ export default function GradesPage() {
           value={`${summary.avgProgress}%`}
           icon={<TrendingUp className="size-5" />}
           tone="info"
-          subtext="Penyelesaian materi course"
+          subtext="Penyelesaian materi kursus"
           loading={loading}
         />
         <StatCard
@@ -537,12 +537,12 @@ export default function GradesPage() {
           <ListFilterBar
             search={search}
             onSearch={setSearch}
-            placeholder="Cari NPK, nama student, departemen, atau course..."
+            placeholder="Cari NPK, nama student, departemen, atau kursus..."
             filter={courseFilter}
             onFilter={setCourseFilter}
-            label="Filter Course"
+            label="Filter Kursus"
             options={[
-              { value: 'all', label: 'Semua Course' },
+              { value: 'all', label: 'Semua Kursus' },
               ...courseOptions.map((c) => ({ value: c.code, label: `${c.title} (${c.code})` })),
             ]}
           />
@@ -598,11 +598,11 @@ export default function GradesPage() {
               />
             </label>
             <label className="block text-xs font-semibold text-on-surface-variant">
-              Kategori Course
+              Kategori Kursus
               <SearchableSelect
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                title="Filter Kategori Course"
+                title="Filter Kategori Kursus"
                 placeholder="Semua Kategori"
                 clearable={false}
                 className={SELECT_FILTER_CLASS}

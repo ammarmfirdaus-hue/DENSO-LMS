@@ -199,7 +199,7 @@ function buildCourseTemplateSheets({ departments, trainers, nextCourseCode }) {
       {
         sqref: `C2:C${VALIDATION_MAX_ROW}`,
         formula1: 'CategoryOptions',
-        promptTitle: 'Kategori Course',
+        promptTitle: 'Kategori Kursus',
         prompt: 'Pilih Wajib atau Pilihan.',
       },
       {
@@ -652,7 +652,7 @@ export function parseCourseWorkbook(matrices) {
     courses.push(parseCourseRow(row, idx + 2, errors, seenCodes));
   });
   if (!courses.length) {
-    errors.push('Sheet Course: isi minimal satu baris data course.');
+    errors.push('Sheet Course: isi minimal satu baris data kursus.');
     return { draft: null, courses: [], errors };
   }
 

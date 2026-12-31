@@ -72,7 +72,7 @@
 
   var DOT_SEP = ' · ';
   var MONTH_EN = { mei: 'May', agu: 'Aug', okt: 'Oct', des: 'Dec' };
-  var UNIT_EN = { data: 'entries', sesi: 'sessions', course: 'courses', notifikasi: 'notifications', pengguna: 'users' };
+  var UNIT_EN = { data: 'entries', sesi: 'sessions', course: 'courses', kursus: 'courses', notifikasi: 'notifications', pengguna: 'users' };
 
   function fmtEnDate(s) {
     return s.replace(/\bMei\b/g, 'May').replace(/\bAgu\b/g, 'Aug').replace(/\bOkt\b/g, 'Oct').replace(/\bDes\b/g, 'Dec');
@@ -102,7 +102,7 @@
     [/^(\d+)\s+Dokumen$/i, function (m) { return m[1] + pluralWord(m[1], ' Document', ' Documents'); }],
     [/^(\d+)\/(\d+)\s+modul\s+selesai$/i, function (m) { return m[1] + '/' + m[2] + ' modules completed'; }],
     [/^(\d+)\/(\d+)\s+modul\s*·\s*(\d+%)$/i, function (m) { return m[1] + '/' + m[2] + ' modules' + DOT_SEP + m[3]; }],
-    [/^(Today:|Hari Ini:)\s*(\d+)\s+(Course Aktif|Active Courses)\s*·\s*(\d+\/\d+)\s+modul\s+selesai\.?$/i, function (m) {
+    [/^(Today:|Hari Ini:)\s*(\d+)\s+((?:Course|Kursus) Aktif|Active Courses)\s*·\s*(\d+\/\d+)\s+modul\s+selesai\.?$/i, function (m) {
       return 'Today: ' + m[2] + ' Active Courses' + DOT_SEP + m[4] + ' modules completed.';
     }],
     [/^(Wajib|Pilihan)\s*·\s*(\d+\/\d+)\s+modul\s+selesai$/i, function (m) {
@@ -122,27 +122,27 @@
       return 'Pass: ' + m[1] + ' · Submitted: ' + fmtEnDate(m[2].trim()) + ' · Released: ' + fmtEnDate(m[3].trim());
     }],
     [/^KKM:\s*(\d+)$/i, function (m) { return 'Pass: ' + m[1]; }],
-    [/^Menampilkan\s+(\S{1,40})\s+dari\s+(\d{1,12})\s+(data|sesi|course|notifikasi|pengguna)$/i, function (m) {
+    [/^Menampilkan\s+(\S{1,40})\s+dari\s+(\d{1,12})\s+(data|sesi|course|kursus|notifikasi|pengguna)$/i, function (m) {
       return 'Showing ' + m[1] + ' of ' + m[2] + ' ' + (UNIT_EN[m[3].toLowerCase()] || m[3]);
     }],
-    [/^Menampilkan\s+(\d+)\s+course\s+tersedia$/i, function (m) { return 'Showing ' + m[1] + ' available courses'; }],
-    [/^Menampilkan\s+(\d+)\s+course\s+yang\s+Anda\s+ikuti$/i, function (m) {
+    [/^Menampilkan\s+(\d+)\s+(?:course|kursus)\s+tersedia$/i, function (m) { return 'Showing ' + m[1] + ' available courses'; }],
+    [/^Menampilkan\s+(\d+)\s+(?:course|kursus)\s+yang\s+Anda\s+ikuti$/i, function (m) {
       return 'Showing ' + m[1] + ' courses you are enrolled in';
     }],
-    [/^Pilih\s+course\s+tambahan\s+untuk\s+memperluas\s+keterampilanmu\s*\((\d+)\s+tersedia\)\.?$/i, function (m) {
+    [/^Pilih\s+(?:course|kursus)\s+tambahan\s+untuk\s+memperluas\s+keterampilanmu\s*\((\d+)\s+tersedia\)\.?$/i, function (m) {
       return 'Choose elective courses to expand your skills (' + m[1] + ' available).';
     }],
-    [/^Fokus\s+selesaikan\s+course\s+wajib\s+dan\s+pilihan\s+yang\s+sedang\s+berjalan\s*\((\d+)\s+aktif\)\.?$/i, function (m) {
+    [/^Fokus\s+selesaikan\s+(?:course|kursus)\s+wajib\s+dan\s+pilihan\s+yang\s+sedang\s+berjalan\s*\((\d+)\s+aktif\)\.?$/i, function (m) {
       return 'Focus on completing your ongoing mandatory and elective courses (' + m[1] + ' active).';
     }],
     [/^(\d+)\s+dari\s+(\d+)\s+modul\s+selesai$/i, function (m) { return m[1] + ' of ' + m[2] + ' modules completed'; }],
     [/^(\d+)\s+dari\s+(\d+)\s+materi\s+selesai$/i, function (m) { return m[1] + ' of ' + m[2] + ' lessons completed'; }],
-    [/^(\d+)\s+Course\s+Aktif$/i, function (m) { return m[1] + ' Active Courses'; }],
+    [/^(\d+)\s+(?:Course|Kursus)\s+Aktif$/i, function (m) { return m[1] + ' Active Courses'; }],
     [/^(\d+)\s+modul\s+tersedia$/i, function (m) { return m[1] + ' modules available'; }],
     [/^(\d+)\s+Modul$/i, function (m) { return m[1] + ' Modules'; }],
-    [/^(\d+)\s+Course$/i, function (m) { return m[1] + pluralWord(m[1], ' Course', ' Courses'); }],
-    [/^(\d+)\s+course\s+yang\s+Anda\s+ikuti$/i, function (m) { return m[1] + ' courses you are enrolled in'; }],
-    [/^\+(\d+)\s+course\s+lainnya$/i, function (m) { return '+' + m[1] + ' more courses'; }],
+    [/^(\d+)\s+(?:Course|Kursus)$/i, function (m) { return m[1] + pluralWord(m[1], ' Course', ' Courses'); }],
+    [/^(\d+)\s+(?:course|kursus)\s+yang\s+Anda\s+ikuti$/i, function (m) { return m[1] + ' courses you are enrolled in'; }],
+    [/^\+(\d+)\s+(?:course|kursus)\s+lainnya$/i, function (m) { return '+' + m[1] + ' more courses'; }],
     [/^(\d+)\/(\d+)\s+modul$/i, function (m) { return m[1] + '/' + m[2] + ' modules'; }],
     [/^(\d+)\/(\d+)\s+materi$/i, function (m) { return m[1] + '/' + m[2] + ' lessons'; }],
     [/^Materi\s*\((\d+)\/(\d+)\)$/i, function (m) { return 'Lessons (' + m[1] + '/' + m[2] + ')'; }],
@@ -176,15 +176,15 @@
     [/^Lulus\s+Post\s+Test\s*\(Min\.\s*(Nilai|Skor)\s*(\d+)\)$/i, function (m) {
       return 'Pass Post Test (Min. Score ' + m[2] + ')';
     }],
-    [/^Evaluasi\s+Course\s*\(Min\.\s*(Nilai|Skor)\s*(\d+)\)$/i, function (m) {
+    [/^Evaluasi\s+(?:Course|Kursus)\s*\(Min\.\s*(Nilai|Skor)\s*(\d+)\)$/i, function (m) {
       return 'Course Evaluation (Min. Score ' + m[2] + ')';
     }],
     [/^·\s*Menunggu\s+Penilaian$/i, function () { return '· Pending Grading'; }],
     [/^·\s?Nilai: ([^\n]{1,80})$/i, function (m) { return '· Score: ' + m[1]; }],
     [/^Nilai:\s{0,4}([^\n]{1,160})$/i, function (m) { return 'Score: ' + m[1]; }],
     [/^Skor Anda: ([^\n]{1,80})$/i, function (m) { return 'Your Score: ' + m[1]; }],
-    [/^([^\n·]{1,120})\s*·\s*Akses\s+Course$/i, function (m) { return m[1].trim() + ' · Course Access'; }],
-    [/^Buka\s+course\s+([^\n]{1,160})$/i, function (m) { return 'Open course ' + m[1]; }],
+    [/^([^\n·]{1,120})\s*·\s*Akses\s+(?:Course|Kursus)$/i, function (m) { return m[1].trim() + ' · Course Access'; }],
+    [/^Buka\s+(?:course|kursus)\s+([^\n]{1,160})$/i, function (m) { return 'Open course ' + m[1]; }],
     [/^Jadwal pada ([^\n]{1,120})$/i, function (m) { return 'Schedule on ' + m[1]; }],
     [/^Detail progres: ([^\n]{1,160})$/i, function (m) { return 'Progress detail: ' + m[1]; }],
     [/^(\d+)\s+Diskusi$/i, function (m) { return m[1] + pluralWord(m[1], ' Discussion', ' Discussions'); }],
@@ -287,10 +287,15 @@
   function boot() {
     if (document.title) {
       document.title = document.title
+        .replaceAll('Detail Kursus', 'Course Detail')
         .replaceAll('Detail Course', 'Course Detail')
+        .replaceAll('Kursus Saya', 'My Courses')
         .replaceAll('Course Saya', 'My Courses')
+        .replaceAll('Katalog Kursus', 'Course Catalog')
         .replaceAll('Katalog Course', 'Course Catalog')
+        .replaceAll('Akses Kursus', 'Course Access')
         .replaceAll('Akses Course', 'Course Access')
+        .replaceAll('Beranda', 'Home')
         .replaceAll('Detail Riwayat', 'History Detail')
         .replaceAll('Riwayat Belajar', 'Learning History')
         .replaceAll('Forum Diskusi', 'Discussion Forum')

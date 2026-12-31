@@ -52,7 +52,7 @@ function dlsRenderFilterCourseCard(array $course): void
                         <div class="h-[6px] w-full overflow-hidden rounded-full bg-[#F5F5F5]"><span class="block h-full rounded-full <?= $isCompleted ? 'bg-[#16A34A]' : 'bg-[#d71920]' ?>" style="width: <?= $progress ?>%"></span></div>
                     </div>
                     <a class="fd-btn fd-btn-primary fd-btn-md mt-[18px] w-full rounded-full" href="?route=/student/course/detail&id=<?= urlencode($course['public_id']) ?>">
-                        <span><?= $isInProgress ? 'Lanjutkan Belajar' : 'Mulai Course' ?></span>
+                        <span><?= $isInProgress ? 'Lanjutkan Belajar' : 'Mulai Kursus' ?></span>
                         <span class="material-symbols-outlined" style="font-size:18px;">arrow_forward</span>
                     </a>
                 </div>
@@ -181,7 +181,7 @@ function dlsRenderStudentFiltersScript(array $courses): void
                         statusLabel = 'Sedang dipelajari';
                         statusChipClass = 'fd-chip-info';
                     }
-                    let btnLabel = 'Mulai Course';
+                    let btnLabel = 'Mulai Kursus';
                     if (isCompleted) btnLabel = 'Lihat Detail';
                     else if (isInProgress) btnLabel = 'Lanjutkan Belajar';
                     const btnClass = isCompleted ? 'fd-btn-secondary' : 'fd-btn-primary';
@@ -342,7 +342,7 @@ function dlsRenderViewDxLmsMStudentFilters(array $dlsVars = []): void
         return $course;
     }, $rawCourses);
     $categoriesList = is_array($categories ?? null) ? $categories : [];
-    $pageTitle = 'Filter Course - LMS';
+    $pageTitle = 'Filter Kursus - LMS';
     ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -359,15 +359,15 @@ function dlsRenderViewDxLmsMStudentFilters(array $dlsVars = []): void
                 <div class="filter-page-intro flex flex-col gap-[12px] sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <p class="inline-block rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#525252]">KATALOG PEMBELAJARAN</p>
-                        <h1 class="fd-h1 mt-[6px] text-[#171717]">Temukan course yang tepat</h1>
+                        <h1 class="fd-h1 mt-[6px] text-[#171717]">Temukan kursus yang tepat</h1>
                         <p class="mt-[6px] text-[14px] leading-[22px] text-[#525252]">Pilih kategori untuk menyaring course secara cepat dan akurat.</p>
                     </div>
-                    <a class="fd-btn fd-btn-ghost fd-btn-sm rounded-full shrink-0" href="?route=/student/courses"><span class="material-symbols-outlined" style="font-size:18px;">arrow_back</span><span>Kembali ke Course</span></a>
+                    <a class="fd-btn fd-btn-ghost fd-btn-sm rounded-full shrink-0" href="?route=/student/courses"><span class="material-symbols-outlined" style="font-size:18px;">arrow_back</span><span>Kembali ke Kursus</span></a>
                 </div>
 
                 <label class="relative mt-[18px] mb-[12px] block">
                     <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[#737373]" style="font-size:20px;">search</span>
-                    <input id="courseSearch" type="search" class="fd-input fd-search-input w-full pl-11 pr-4" placeholder="Cari judul, kode, atau deskripsi course..." aria-label="Cari course">
+                    <input id="courseSearch" type="search" class="fd-input fd-search-input w-full pl-11 pr-4" placeholder="Cari judul, kode, atau deskripsi kursus..." aria-label="Cari course">
                 </label>
 
                 <div class="filter-toolbar flex justify-between items-center mb-[12px]">
@@ -375,7 +375,7 @@ function dlsRenderViewDxLmsMStudentFilters(array $dlsVars = []): void
                     <button type="button" id="reset-btn" class="fd-btn fd-btn-ghost fd-btn-sm text-[#d71920] font-semibold hidden">Reset Semua</button>
                 </div>
 
-                <fieldset data-dls-action-ignore="true" class="filter-chip-list border-0 p-0 m-0 min-w-0 flex flex-nowrap overflow-x-auto gap-[6px] pb-[6px] relative [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Filter kategori course">
+                <fieldset data-dls-action-ignore="true" class="filter-chip-list border-0 p-0 m-0 min-w-0 flex flex-nowrap overflow-x-auto gap-[6px] pb-[6px] relative [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Filter kategori kursus">
                     <button type="button" class="filter-chip shrink-0 whitespace-nowrap" data-filter="Semua" aria-pressed="true">Semua</button>
                     <?php foreach ($categoriesList as $cat) : ?>
                     <button type="button" class="filter-chip shrink-0 whitespace-nowrap" data-filter="<?= e($cat) ?>" aria-pressed="false"><?= e($cat) ?></button>
@@ -384,7 +384,7 @@ function dlsRenderViewDxLmsMStudentFilters(array $dlsVars = []): void
             </div>
 
             <div class="filter-results-toolbar flex justify-between items-center pb-[12px] mb-[12px] border-b border-[#F5F5F5]">
-                <div><h2 class="fd-h2 text-[#171717]"><span id="result-count"><?= count($coursesList) ?></span> Course</h2><p class="text-[13px] text-[#525252]">Course yang tersedia untuk Anda</p></div>
+                <div><h2 class="fd-h2 text-[#171717]"><span id="result-count"><?= count($coursesList) ?></span> Kursus</h2><p class="text-[13px] text-[#525252]">Kursus yang tersedia untuk Anda</p></div>
                 <label for="sort-select" class="sr-only">Urutkan course</label>
                 <select id="sort-select" aria-label="Urutkan course" class="fd-select min-h-[38px] text-[13px]">
                     <option value="relevance">Relevansi</option>

@@ -219,9 +219,9 @@ export default function CourseHeaderCard({
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted transition hover:text-primary"
         >
           <ArrowLeft className="size-4" />
-          Semua Course
+          Semua Kursus
         </Link>
-        <span className="text-xs font-semibold text-muted">Kelola Course / Detail Course</span>
+        <span className="text-xs font-semibold text-muted">Kelola Kursus / Detail Kursus</span>
       </div>
 
       {error && (
@@ -244,14 +244,14 @@ export default function CourseHeaderCard({
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wider text-slate-300">
-              <span className="rounded-md bg-primary/25 px-2.5 py-0.5 font-bold text-red-200">Detail Course</span>
+              <span className="rounded-md bg-primary/25 px-2.5 py-0.5 font-bold text-red-200">Detail Kursus</span>
               <span className="text-slate-500">/</span>
               <span className="font-mono text-slate-200">{course.course_code}</span>
             </div>
 
             <h1 className="mt-3 max-w-5xl text-2xl font-bold leading-tight text-white md:text-3xl">{course.title}</h1>
             <p className="mt-2 max-w-5xl text-sm leading-relaxed text-slate-300">
-              {course.description || 'Belum ada deskripsi ringkas untuk course ini.'}
+              {course.description || 'Belum ada deskripsi ringkas untuk kursus ini.'}
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -296,7 +296,7 @@ export default function CourseHeaderCard({
             <div>
               <p className="text-sm font-bold">Course Sedang Menunggu Review — Penyuntingan Dikunci</p>
               <p className="mt-0.5 text-xs leading-relaxed text-blue-900/90 dark:text-blue-200/90">
-                Course sedang diperiksa oleh Reviewer{course.reviewer_name ? ` (${course.reviewer_name})` : ''}. Seluruh
+                Kursus sedang diperiksa oleh Reviewer{course.reviewer_name ? ` (${course.reviewer_name})` : ''}. Seluruh
                 perubahan sampul, sesi, status sesi, materi, target peserta, dan Pretest/Quiz/Post Test dikunci
                 sementara hingga Reviewer memberikan keputusan.
               </p>
@@ -328,12 +328,12 @@ export default function CourseHeaderCard({
             <div>
               <p className="text-sm font-bold">Course Sedang Dipublikasikan — Penyuntingan Dikunci</p>
               <p className="mt-0.5 text-xs leading-relaxed text-amber-900/90 dark:text-amber-200/90">
-                Untuk mengubah sampul, sesi, materi, target peserta, atau Post Test/Quiz, tarik course dari publikasi
+                Untuk mengubah sampul, sesi, materi, target peserta, atau Post Test/Quiz, tarik kursus dari publikasi
                 terlebih dahulu.
                 {activeLearnersCount > 0 ? (
                   <>
                     {' '}
-                    Saat ini terdapat <strong>{activeLearnersCount} student aktif</strong> yang sedang mengikuti course
+                    Saat ini terdapat <strong>{activeLearnersCount} student aktif</strong> yang sedang mengikuti kursus
                     ini.
                   </>
                 ) : (
@@ -366,7 +366,7 @@ export default function CourseHeaderCard({
           value={sessions.length}
           icon={<CalendarDays className="size-5" />}
           tone="secondary"
-          subtext="Pertemuan aktif pada course"
+          subtext="Pertemuan aktif pada kursus"
         />
         <StatCard
           label="Total Konten Materi"

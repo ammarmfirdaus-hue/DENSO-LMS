@@ -15,13 +15,13 @@ function assertStudentEligibleForCourseRequest(PDO $connection, string $courseCo
     $courseQuery->execute(['code' => $courseCode]);
     $course = $courseQuery->fetch();
     if (!$course) {
-        throw new DlsValidationException('Course tidak tersedia atau sudah tidak aktif.');
+        throw new DlsValidationException('Kursus tidak tersedia atau sudah tidak aktif.');
     }
     $enrollmentQuery = $connection->prepare('SELECT enrollment_status FROM course_enrollments WHERE student_id=:student_id AND course_id=:course_id LIMIT 1 FOR UPDATE');
     $enrollmentQuery->execute(['student_id' => $studentId, 'course_id' => $course['course_id']]);
     $enrollment = $enrollmentQuery->fetch();
     if ($enrollment && in_array($enrollment['enrollment_status'], ['active', 'completed'], true)) {
-        throw new DlsValidationException('Anda sudah memiliki akses ke course ini.');
+        throw new DlsValidationException('Anda sudah memiliki akses ke kursus ini.');
     }
     return (int) $course['course_id'];
 }
@@ -281,18 +281,18 @@ function apiInstantEnrollOptionalCourse(string $courseCode, int $studentId): arr
     $courseQuery->execute(['code' => $courseCode]);
     $course = $courseQuery->fetch();
     if (!$course) {
-        throw new DlsValidationException('Course tidak ditemukan atau belum aktif.');
+        throw new DlsValidationException('Kursus tidak ditemukan atau belum aktif.');
     }
     $category = strtolower(trim((string) ($course['category'] ?? '')));
     $isOptionalAll = in_array($category, ['pilihan', 'opsional', 'optional'], true)
         && in_array(strtolower(trim((string) ($course['enrollment_scope'] ?? 'all'))), ['', 'all'], true);
     if (!$isOptionalAll) {
-        throw new DlsValidationException('Anda tidak terdaftar pada course wajib atau terbatas ini.');
+        throw new DlsValidationException('Anda tidak terdaftar pada kursus wajib atau terbatas ini.');
     }
     if (function_exists('studentIncompletePrerequisiteCourseIds')) {
         $missingPrereqs = studentIncompletePrerequisiteCourseIds($connection, (int) $course['course_id'], $studentId);
         if ($missingPrereqs !== []) {
-            throw new DlsValidationException('Selesaikan course prasyarat terlebih dahulu sebelum mendaftar course ini.');
+            throw new DlsValidationException('Selesaikan course prasyarat terlebih dahulu sebelum mendaftar kursus ini.');
         }
     }
     $connection->prepare("INSERT INTO course_enrollments (course_id, student_id, enrollment_status, progress, created_at, updated_at)

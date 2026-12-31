@@ -40,7 +40,7 @@ export function CoursePerformanceChart({ courses = [] }) {
   const palette = useChartTheme();
   const { t } = useLang();
 
-  if (!courses.length) return <EmptyChartState message="Belum ada course aktif untuk dibandingkan." />;
+  if (!courses.length) return <EmptyChartState message="Belum ada kursus aktif untuk dibandingkan." />;
 
   const trimmed = courses.slice(0, 7);
   const data = {

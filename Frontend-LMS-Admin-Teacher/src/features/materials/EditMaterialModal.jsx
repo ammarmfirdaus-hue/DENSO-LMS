@@ -11,7 +11,7 @@ import VideoPreviewBox from './VideoPreviewBox';
 
 const MATERIAL_TYPES = [
   { value: 'text', label: 'Materi Teks' },
-  { value: 'video', label: 'Video (URL / Upload)' },
+  { value: 'video', label: 'Video (URL / Unggah)' },
   { value: 'document', label: 'Dokumen (PDF / Office)' },
 ];
 

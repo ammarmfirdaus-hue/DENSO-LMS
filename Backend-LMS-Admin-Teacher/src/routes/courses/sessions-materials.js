@@ -79,7 +79,7 @@ function registerSessionMaterialRoutes(router) {
       return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Data sesi tidak valid.' } });
     try {
       if (!(await courseAccess(id.data, req.user)))
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan.' } });
       const lock = await getCourseEditLock(id.data);
       if (lock) return sendCoursePublishedLock(res, lock);
       if (input.data.sessionCategory === 'pretest' || input.data.sessionCategory === 'posttest') {
@@ -270,7 +270,7 @@ function registerSessionMaterialRoutes(router) {
         const sess = sessRes.recordset[0];
         if (!sess || !(await courseAccess(sess.course_id, req.user))) {
           cleanUploadedFile(req.file);
-          return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sesi course tidak ditemukan.' } });
+          return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sesi kursus tidak ditemukan.' } });
         }
         if (['published', 'pending_review', 'pending_admin'].includes(sess.review_status || 'draft')) {
           cleanUploadedFile(req.file);

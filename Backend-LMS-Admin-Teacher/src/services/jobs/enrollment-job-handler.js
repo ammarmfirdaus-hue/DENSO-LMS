@@ -32,7 +32,7 @@ function registerEnrollmentJobHandler(register) {
       const notifMessage =
         action === 'approved'
           ? `Akses ke course ${decision.courseTitle} (${decision.courseCode}) telah disetujui Admin. Course sekarang tersedia di My Course.`
-          : `Permintaan akses ke course ${decision.courseTitle} (${decision.courseCode}) ditolak Admin. Alasan: ${note || '-'}.`;
+          : `Permintaan akses ke kursus ${decision.courseTitle} (${decision.courseCode}) ditolak Admin. Alasan: ${note || '-'}.`;
 
       await pool
         .request()

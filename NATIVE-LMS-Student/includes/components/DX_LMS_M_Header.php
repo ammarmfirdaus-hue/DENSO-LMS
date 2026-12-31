@@ -5,7 +5,7 @@ function dlsRenderComponentDxLmsMHeader(array $dlsVars = []): void
 {
     extract($dlsVars, EXTR_SKIP);
     $show_back    = (bool)   ($show_back    ?? false);
-    $header_title = (string) ($header_title ?? 'Home');
+    $header_title = (string) ($header_title ?? 'Beranda');
     $notif_count  = max(0, (int) ($notif_count ?? 0));
     $base_path    = (string) ($base_path    ?? '');
     $back_url     = (string) ($back_url     ?? '?route=/student');

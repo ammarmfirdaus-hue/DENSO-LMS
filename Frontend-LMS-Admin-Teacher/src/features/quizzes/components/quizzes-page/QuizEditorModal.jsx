@@ -87,7 +87,7 @@ export default function QuizEditorModal({ editor, setEditor, busy, onClose, onSa
               maxLength="200"
               value={editor.title}
               onChange={(event) => setEditor({ ...editor, title: event.target.value })}
-              placeholder="Contoh: Evaluasi akhir course"
+              placeholder="Contoh: Evaluasi akhir kursus"
               className={FIELD_CLASS}
             />
           </label>

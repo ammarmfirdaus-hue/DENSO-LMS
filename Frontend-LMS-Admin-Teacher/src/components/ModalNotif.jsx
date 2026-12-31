@@ -55,7 +55,7 @@ export default function ModalNotif({ isOpen, notification, onClose, queueRemaini
 
   const isImportant = notification.priority === 'important';
   const categoryMeta = {
-    course: { label: 'Course', Icon: BookOpen },
+    course: { label: 'Kursus', Icon: BookOpen },
     assessment: { label: 'Assessment', Icon: ClipboardCheck },
     forum: { label: 'Forum', Icon: MessageSquare },
     system: { label: 'Sistem', Icon: Settings },

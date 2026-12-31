@@ -43,7 +43,7 @@ function QuizzesCatalogSection({
   if (!filtered.length) {
     return (
       <Card className="py-10 text-center text-sm text-muted">
-        {courses.length ? 'Tidak ada course yang cocok dengan pencarian.' : 'Belum ada course yang dapat Anda kelola.'}
+        {courses.length ? 'Tidak ada kursus yang cocok dengan pencarian.' : 'Belum ada kursus yang dapat Anda kelola.'}
       </Card>
     );
   }
@@ -450,7 +450,7 @@ export default function QuizzesPage() {
       <PageHeader
         eyebrow="Evaluasi Pembelajaran"
         title="Kelola Quiz"
-        description="Kelola evaluasi & soal Post Test per course."
+        description="Kelola evaluasi & soal Post Test per kursus."
         onRefresh={load}
         refreshing={loading}
         actions={
@@ -461,7 +461,7 @@ export default function QuizzesPage() {
               onChange={(event) => setSearch(event.target.value)}
               onClear={() => setSearch('')}
               placeholder="Cari course atau judul quiz..."
-              aria-label="Cari Course"
+              aria-label="Cari Kursus"
               className="h-10 w-full rounded-md border border-outline bg-surface-lowest pl-9 text-sm text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
             />
             <SearchableSelect

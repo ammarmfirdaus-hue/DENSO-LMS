@@ -74,7 +74,7 @@ function dlsRenderNotificationsControlBar(int $notifCount): void
         'unread' => 'Belum Dibaca',
         'important' => 'Penting',
         'announcement' => 'Pengumuman',
-        'course' => 'Course',
+        'course' => 'Kursus',
         'assessment' => 'Assessment',
         'forum' => 'Forum',
         'system' => 'System',

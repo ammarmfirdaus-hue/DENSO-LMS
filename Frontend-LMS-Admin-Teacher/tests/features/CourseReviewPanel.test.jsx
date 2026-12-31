@@ -88,7 +88,7 @@ describe('CourseReviewPanel and SessionSection branch behavior', () => {
     expect(verifySelectedReviewerEmail).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Minta Persetujuan Reviewer/i }));
     expect(sendCourseToReviewer).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Langsung Publish ke Student/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Langsung Terbitkan ke Student/i }));
     expect(publishEntireCourse).toHaveBeenCalled();
 
     // Rerender as published + mx_invalid + failed delivery report
@@ -201,7 +201,7 @@ describe('CourseReviewPanel and SessionSection branch behavior', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/Sesi & Materi Course/i)).toBeTruthy();
+    expect(screen.getByText(/Sesi & Materi Kursus/i)).toBeTruthy();
     const toggleAllBtn = screen.queryByRole('button', { name: /Buka Semua|Tutup Semua/i });
     if (toggleAllBtn) fireEvent.click(toggleAllBtn);
     const addSessionBtn = screen.queryByRole('button', { name: /Tambah Sesi/i });

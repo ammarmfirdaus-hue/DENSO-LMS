@@ -18,7 +18,7 @@ function dlsRenderPartialDxLmsMCourseScheduleModal(array $dlsVars = []): void
         <div class="sched-header">
             <div class="min-w-0">
                 <h2 id="scheduleModalTitle" class="text-[17px] font-bold tracking-tight">Jadwal Belajar Saya</h2>
-                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Lihat tanggal mulai, target selesai, dan sudah sampai mana progres course yang Anda ikuti.</p>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Lihat tanggal mulai, target selesai, dan sudah sampai mana progres kursus yang Anda ikuti.</p>
             </div>
             <button
                 type="button"
@@ -75,7 +75,7 @@ function dlsRenderPartialDxLmsMCourseScheduleModal(array $dlsVars = []): void
             <div id="scheduleDetailSection" class="sched-detail-strip">
                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
                     <div>
-                        <h3 class="text-sm font-bold">Progres Course Saya</h3>
+                        <h3 class="text-sm font-bold">Progres Kursus Saya</h3>
                         <p id="scheduleFilterNote" class="text-[11.5px] text-slate-500 dark:text-slate-400">Klik baris course atau tanggal pada kalender untuk melihat detail progresnya</p>
                     </div>
                     <button type="button" id="scheduleResetDay" data-dls-action-ignore="true" class="hidden sched-nav-btn" style="height:26px;font-size:11px;">Tampilkan Semua</button>

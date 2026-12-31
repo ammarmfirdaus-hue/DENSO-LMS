@@ -57,19 +57,19 @@ function dlsRenderFooterLinksCols(): void
                 <li>
                     <a href="?route=/student" class="inline-flex items-center gap-2 transition hover:text-[#F87171]">
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">home</span>
-                        <span>Home</span>
+                        <span>Beranda</span>
                     </a>
                 </li>
                 <li>
                     <a href="?route=/student/courses" class="inline-flex items-center gap-2 transition hover:text-[#F87171]">
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">menu_book</span>
-                        <span>My Courses</span>
+                        <span>Kursus Saya</span>
                     </a>
                 </li>
                 <li>
                     <a href="?route=/student/catalog" class="inline-flex items-center gap-2 transition hover:text-[#F87171]">
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">explore</span>
-                        <span>Katalog Course</span>
+                        <span>Katalog Kursus</span>
                     </a>
                 </li>
                 <li>
@@ -96,7 +96,7 @@ function dlsRenderFooterLinksCols(): void
                             onclick="<?= htmlspecialchars($liveChatClick, ENT_QUOTES, 'UTF-8') ?>"
                             class="inline-flex cursor-pointer items-center gap-2 bg-transparent p-0 text-left text-[12.5px] text-slate-300 transition hover:text-[#F87171]">
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chat</span>
-                        <span>Live Chat Help</span>
+                        <span>Bantuan Live Chat</span>
                     </button>
                 </li>
                 <li>

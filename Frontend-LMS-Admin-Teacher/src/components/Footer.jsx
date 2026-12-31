@@ -134,7 +134,7 @@ export default function Footer() {
                 className="inline-flex items-center gap-2 text-[12.5px] text-slate-300 hover:text-[#F87171] transition-all duration-150 hover:translate-x-0.5"
               >
                 <BookOpen className="size-3.5 shrink-0" />
-                <span>Katalog Course</span>
+                <span>Katalog Kursus</span>
               </Link>
             </li>
             <li>
@@ -168,7 +168,7 @@ export default function Footer() {
                 className="inline-flex items-center gap-2 text-[12.5px] text-slate-300 hover:text-[#F87171] transition-all duration-150 hover:translate-x-0.5"
               >
                 <MessageSquare className="size-3.5 shrink-0" />
-                <span>Live Chat Help</span>
+                <span>Bantuan Live Chat</span>
               </Link>
             </li>
             <li>

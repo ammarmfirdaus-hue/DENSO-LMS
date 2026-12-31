@@ -38,7 +38,7 @@ function dlsRenderCourseCardMedia(array $mediaVars): void
         <?php if ($cStatus === 'selesai') : ?>
             <span class="absolute right-3 top-3 rounded-md bg-emerald-700 px-2.5 py-0.5 text-[11px] font-semibold text-white"><?= dlsCourseCardLabel('Selesai') ?></span>
         <?php elseif ($isNewCourse) : ?>
-            <span class="<?= $newBadgeCls ?>" title="<?= dlsCourseCardLabel('Course baru, belum pernah dibuka') ?>">
+            <span class="<?= $newBadgeCls ?>" title="<?= dlsCourseCardLabel('Kursus baru, belum pernah dibuka') ?>">
                 <span class="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">fiber_new</span>
                 <span><?= dlsCourseCardLabel('Baru') ?></span>
             </span>
@@ -102,7 +102,7 @@ function dlsRenderCourseCardFooterAction(array $actionVars): void
                     <input type="hidden" name="public_id" value="<?= e($publicCourseId) ?>">
                     <button type="submit" data-dls-action-ignore="true"
                             class="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-lg bg-[#d71920] px-4 text-sm font-semibold text-white transition hover:bg-[#b9141b]">
-                        <?= dlsCourseCardLabel('Daftar Course') ?>
+                        <?= dlsCourseCardLabel('Daftar Kursus') ?>
                     </button>
                 </form>
                 <?php endif; ?>
@@ -114,7 +114,7 @@ function dlsRenderCourseCardFooterAction(array $actionVars): void
             <?php elseif ($cStatus === 'belum_dimulai') : ?>
             <a href="?route=/student/course/detail&amp;id=<?= urlencode($publicCourseId) ?>"
                class="<?= $startCourseCls ?>">
-                <?= dlsCourseCardLabel('Mulai Course') ?>
+                <?= dlsCourseCardLabel('Mulai Kursus') ?>
             </a>
             <?php else : ?>
             <a href="?route=/student/riwayat/detail&amp;id=<?= urlencode($publicCourseId) ?>"
@@ -138,7 +138,7 @@ function dlsRenderComponentDxLmsMCourseCard(array $dlsVars = []): void
         ? !array_key_exists('has_access', $c) || !empty($c['has_access'])
         : !empty($c['has_access']);
     $cProgress = $cardContext === 'riwayat' ? 100 : (int) ($c['progress'] ?? 0);
-    $cTitle = (string) ($c['title'] ?? 'Course');
+    $cTitle = (string) ($c['title'] ?? 'Kursus');
     $cDesc = (string) ($c['description'] ?? '');
     $cModulesCount = (int) ($c['modules_count'] ?? 0);
     $fallbackDoneModules = $cStatus === 'selesai' ? $cModulesCount : 0;

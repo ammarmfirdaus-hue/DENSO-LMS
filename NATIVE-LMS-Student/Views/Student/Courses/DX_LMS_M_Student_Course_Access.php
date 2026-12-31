@@ -39,7 +39,7 @@ function dlsRenderCourseAccessBanner(array $course, string $accessStatus): void
                     <?php if (!empty($course['thumbnail'])) : ?>
                     <img
                         data-src="<?= e((string) $course['thumbnail']) ?>"
-                        alt="<?= e((string) ($course['title'] ?? 'Course')) ?>"
+                        alt="<?= e((string) ($course['title'] ?? 'Kursus')) ?>"
                         decoding="async"
                         data-fallback-next="1"
                         data-fallback-display="flex"
@@ -54,9 +54,9 @@ function dlsRenderCourseAccessBanner(array $course, string $accessStatus): void
                     <?php endif; ?>
                     <div class="min-w-0 flex-1">
                         <p class="inline-block rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/80">
-                            <?= e((string) ($course['category'] ?? 'Course')) ?> · Akses Course
+                            <?= e((string) ($course['category'] ?? 'Kursus')) ?> · Akses Kursus
                         </p>
-                        <h1 class="fd-h1 mt-[8px] text-[24px] font-bold leading-[30px] text-white sm:text-[28px] sm:leading-[34px]" data-no-i18n="true"><?= e((string) ($course['title'] ?? 'Course')) ?></h1>
+                        <h1 class="fd-h1 mt-[8px] text-[24px] font-bold leading-[30px] text-white sm:text-[28px] sm:leading-[34px]" data-no-i18n="true"><?= e((string) ($course['title'] ?? 'Kursus')) ?></h1>
                         <?php if (!empty($course['description'])) : ?>
                         <p class="mt-[8px] max-w-none whitespace-pre-wrap text-[14px] leading-[22px] text-white/80" data-no-i18n="true"><?= e((string) $course['description']) ?></p>
                         <?php endif; ?>
@@ -96,7 +96,7 @@ function dlsRenderCourseAccessStatusNote(array $courseData, bool $isPending, boo
     if ($isPending) : ?>
                     <div class="dls-access-status-note dls-access-status-pending rounded-[12px] bg-[#FEF3C7] p-[18px] text-[14px] leading-[22px] text-[#92400E]">
                         <?php if (($courseData['request_type'] ?? '') === 'teacher_recommendation') : ?>
-                            Teacher Anda telah merekomendasikan course ini. Materi baru terbuka setelah Admin menyetujui permintaan tersebut.
+                            Teacher Anda telah merekomendasikan kursus ini. Materi baru terbuka setelah Admin menyetujui permintaan tersebut.
                         <?php else : ?>
                             Permintaan Anda sudah tercatat. Materi akan terbuka setelah Admin memberi persetujuan.
                         <?php endif; ?>
@@ -113,7 +113,7 @@ function dlsRenderCourseAccessStatusNote(array $courseData, bool $isPending, boo
                     </div>
     <?php else : ?>
                     <div class="dls-access-status-note dls-access-status-information rounded-[12px] bg-[#DBEAFE] p-[18px] text-[14px] leading-[22px] text-[#1E40AF]">
-                        Course ini hanya dapat dipelajari setelah Admin menyetujui akses. Anda dapat meminta akses di bawah ini.
+                        Kursus ini hanya dapat dipelajari setelah Admin menyetujui akses. Anda dapat meminta akses di bawah ini.
                     </div>
     <?php endif;
 }
@@ -128,7 +128,7 @@ function dlsRenderViewDxLmsMStudentCourseAccess(array $dlsVars = []): void
     $isRejected = $accessStatus === 'rejected';
     $requestErrorStr = (string) ($request_error ?? '');
     $csrfTokenStr = (string) ($csrf_token ?? '');
-    $pageTitle = 'Akses Course - DENSO LMS';
+    $pageTitle = 'Akses Kursus - DENSO LMS';
     $notifCount = (int) ($stats['unread_notifs'] ?? 0);
     $courseAccessAction = '?route=/student/course/detail&amp;id='
         . rawurlencode((string) ($courseData['public_id'] ?? publicCourseId($courseData['id'] ?? '')));
@@ -141,7 +141,7 @@ function dlsRenderViewDxLmsMStudentCourseAccess(array $dlsVars = []): void
 </head>
 <body class="dls-app-shell min-h-screen bg-surface font-body-md text-on-surface antialiased">
     <?php dlsRenderComponent('DX_LMS_M_Header', [
-        'header_title' => 'Persetujuan Course',
+        'header_title' => 'Persetujuan Kursus',
         'show_back' => true,
         'back_url' => '?route=/student/courses',
         'notif_count' => $notifCount,
@@ -169,12 +169,12 @@ function dlsRenderViewDxLmsMStudentCourseAccess(array $dlsVars = []): void
                             maxlength="1000"
                             rows="3"
                             class="fd-textarea dls-access-note w-full resize-y"
-                            placeholder="Jelaskan kebutuhan Anda mengikuti course ini."></textarea>
+                            placeholder="Jelaskan kebutuhan Anda mengikuti kursus ini."></textarea>
                     </div>
                     <div class="dls-access-form-actions flex min-w-0 flex-col items-stretch gap-[12px] pt-[6px] sm:flex-row sm:items-center">
                         <button type="submit" class="dls-course-access-submit fd-btn fd-btn-primary fd-btn-lg w-full sm:w-auto">
                             <span class="material-symbols-outlined" aria-hidden="true">send</span>
-                            <span><?= $isRejected ? 'Ajukan Akses Kembali' : 'Minta Akses Course' ?></span>
+                            <span><?= $isRejected ? 'Ajukan Akses Kembali' : 'Minta Akses Kursus' ?></span>
                         </button>
                         <span id="access-request-count" class="fd-mono text-[12px] text-[#737373]" aria-live="polite">0/1000 karakter</span>
                     </div>

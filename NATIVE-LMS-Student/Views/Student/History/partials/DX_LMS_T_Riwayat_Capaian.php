@@ -43,7 +43,7 @@ function dlsResolveRiwayatCapaianMeta(array $dlsVars, string $successTextCls): a
     }
 
     $dateSuffix = $completionDateStr !== '' ? ' pada ' . e($completionDateStr) : '';
-    $doneDesc = $completionDateStr !== '' ? 'Diselesaikan pada ' . e($completionDateStr) . '.' : 'Seluruh materi pada course ini telah diselesaikan.';
+    $doneDesc = $completionDateStr !== '' ? 'Diselesaikan pada ' . e($completionDateStr) . '.' : 'Seluruh materi pada kursus ini telah diselesaikan.';
     $bannerDesc = $pendingCount > 0
         ? 'Seluruh materi selesai' . $dateSuffix . '. Menunggu koreksi & publikasi ' . $pendingCount . ' evaluasi.'
         : $doneDesc;
@@ -119,7 +119,7 @@ function dlsRenderPartialDxLmsTRiwayatCapaian(array $dlsVars = []): void
     <div class="flex items-center gap-3 p-4">
         <span class="material-symbols-outlined text-[20px] <?= $meta['eval_row_icon_cls'] ?>" aria-hidden="true"><?= $meta['eval_row_icon_name'] ?></span>
         <div class="flex-1">
-            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Evaluasi Course (Min. Skor <?= e((string) ($primaryPassingScore ?? 75)) ?>)</p>
+            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Evaluasi Kursus (Min. Skor <?= e((string) ($primaryPassingScore ?? 75)) ?>)</p>
             <p class="text-xs text-[#666d75] dark:text-[#8f8f8f] tabular-nums"><?= $meta['eval_summary_text'] ?></p>
         </div>
     </div>
@@ -141,7 +141,7 @@ function dlsRenderPartialDxLmsTRiwayatCapaian(array $dlsVars = []): void
                 Sertifikat &amp; Penghargaan Course
             </h3>
             <p class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]">
-                Unduh atau pratinjau dokumen penghargaan yang diterbitkan untuk course ini.
+                Unduh atau pratinjau dokumen penghargaan yang diterbitkan untuk kursus ini.
             </p>
         </div>
         <span class="inline-flex items-center rounded-full border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#25292e] dark:text-[#ededed]">
@@ -164,7 +164,7 @@ function dlsRenderPartialDxLmsTRiwayatCapaian(array $dlsVars = []): void
             Menunggu Penerbitan Sertifikat
         </p>
         <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">
-            Course Anda telah tuntas 100%. Kartu sertifikat atau penghargaan akan muncul di sini setelah dikirim oleh Teacher atau Admin.
+            Kursus Anda telah tuntas 100%. Kartu sertifikat atau penghargaan akan muncul di sini setelah dikirim oleh Teacher atau Admin.
         </p>
     </div>
     <?php endif; ?>

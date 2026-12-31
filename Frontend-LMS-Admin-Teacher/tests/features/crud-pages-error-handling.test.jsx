@@ -201,7 +201,7 @@ describe('Comprehensive alert/catch/validation branches part 2', () => {
 
     cleanup();
     wrapOutlet(<CreateCoursePage />);
-    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
+    expect(await screen.findByText(/Buat Kursus/i)).toBeTruthy();
     const ccFile = document.querySelector('input[type="file"]');
     if (ccFile) {
       fireEvent.change(ccFile, { target: { files: [new File(['x'], 'bad.txt', { type: 'text/plain' })] } });

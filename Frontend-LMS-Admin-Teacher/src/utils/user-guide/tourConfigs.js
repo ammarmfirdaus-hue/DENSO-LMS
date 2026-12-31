@@ -26,21 +26,21 @@ export function getRoleLabel(role) {
 }
 
 const STATIC_CONFIG_ENTRIES = String.raw`
-=== /courses | Katalog & Manajemen Course | Tinjau katalog course, bandingkan kategori Wajib dan Opsional, cari course, lalu buka detail untuk melihat sesi dan materi.
-Header & Buat Course Baru;;main header;;1. Mulai atau lanjutkan pengelolaan course;;Gunakan tombol Buat Course Baru untuk membuka form course. Dari sini Anda dapat mengisi informasi, memilih peserta, lalu menyusun sesi dan materi.;;bottom;;start
-3 Kartu KPI Kursus;;main section:first-of-type;;2. Ringkasan katalog course;;Tiga kartu ini merangkum jumlah seluruh course, course Wajib, dan course Opsional. Angka membantu Anda melihat komposisi katalog dengan cepat.;;bottom;;start
-Filter Kategori & Pencarian;;#courses-list;;3. Temukan course yang dicari;;Pilih Semua, Wajib, atau Opsional untuk menyaring daftar. Kolom pencarian menerima judul maupun kode course.;;bottom;;start
-Grid Kartu Kursus;;#courses-list + div, main .grid:has(article), main article;;4. Baca ringkasan setiap course;;Kartu course merangkum judul, kode, kategori, pengajar, dan isi course. Buka kartu untuk melihat detail sebelum mengubahnya.;;top;;start
-Aksi Kursus & Sesi Pertemuan;;main article a, main article button;;5. Buka detail dan kelola sesi;;Pilih course untuk membuka halaman detail. Di sana Anda bisa meninjau sesi, materi, evaluasi, dan aksi yang tersedia sesuai hak akses.;;top;;start
-Pagination Kontrol;;nav[aria-label="Navigasi halaman"], main [class*="Pagination"];;6. Jelajahi halaman katalog;;Pilih jumlah kartu per halaman, lalu gunakan nomor halaman atau tombol navigasi untuk melihat course lainnya.;;top;;center
+=== /courses | Katalog & Manajemen Kursus | Tinjau katalog kursus, bandingkan kategori Wajib dan Opsional, cari kursus, lalu buka detail untuk melihat sesi dan materi.
+Header & Buat Kursus Baru;;main header;;1. Mulai atau lanjutkan pengelolaan course;;Gunakan tombol Buat Kursus Baru untuk membuka form kursus. Dari sini Anda dapat mengisi informasi, memilih peserta, lalu menyusun sesi dan materi.;;bottom;;start
+3 Kartu KPI Kursus;;main section:first-of-type;;2. Ringkasan katalog kursus;;Tiga kartu ini merangkum jumlah seluruh kursus, course Wajib, dan course Opsional. Angka membantu Anda melihat komposisi katalog dengan cepat.;;bottom;;start
+Filter Kategori & Pencarian;;#courses-list;;3. Temukan kursus yang dicari;;Pilih Semua, Wajib, atau Opsional untuk menyaring daftar. Kolom pencarian menerima judul maupun kode kursus.;;bottom;;start
+Grid Kartu Kursus;;#courses-list + div, main .grid:has(article), main article;;4. Baca ringkasan setiap course;;Kartu course merangkum judul, kode, kategori, pengajar, dan isi kursus. Buka kartu untuk melihat detail sebelum mengubahnya.;;top;;start
+Aksi Kursus & Sesi Pertemuan;;main article a, main article button;;5. Buka detail dan kelola sesi;;Pilih kursus untuk membuka halaman detail. Di sana Anda bisa meninjau sesi, materi, evaluasi, dan aksi yang tersedia sesuai hak akses.;;top;;start
+Pagination Kontrol;;nav[aria-label="Navigasi halaman"], main [class*="Pagination"];;6. Jelajahi halaman katalog;;Pilih jumlah kartu per halaman, lalu gunakan nomor halaman atau tombol navigasi untuk melihat kursus lainnya.;;top;;center
 
-=== /courses/new | Buat Course Baru | Siapkan course dalam satu form: isi informasi dan target peserta, susun sesi dan materi, lalu atur evaluasi serta status publikasi.
-Informasi & Target Peserta;;main form section:first-of-type;;1. Isi informasi course dan tentukan pesertanya;;Masukkan kode, judul, dan kategori course. Pilih divisi target bila diperlukan, tentukan cakupan peserta, lalu pilih Teacher penanggung jawab sesuai kebutuhan publikasi.;;top;;start
+=== /courses/new | Buat Kursus Baru | Siapkan course dalam satu form: isi informasi dan target peserta, susun sesi dan materi, lalu atur evaluasi serta status publikasi.
+Informasi & Target Peserta;;main form section:first-of-type;;1. Isi informasi kursus dan tentukan pesertanya;;Masukkan kode, judul, dan kategori kursus. Pilih divisi target bila diperlukan, tentukan cakupan peserta, lalu pilih Teacher penanggung jawab sesuai kebutuhan publikasi.;;top;;start
 Sesi & Materi;;main form section:nth-of-type(2);;2. Susun alur belajar;;Tambahkan sesi Pretest, modul, dan Post Test. Di setiap modul, masukkan materi dalam urutan yang akan dipelajari peserta.;;top;;start
-Import & Template Excel;;main header;;3. Gunakan template untuk menyiapkan banyak konten;;Unduh template Excel untuk mengisi data course, sesi, materi, dan soal pada sheet terpisah. Setelah diimpor, tinjau hasilnya di form sebelum menyimpan. Lampiran file materi tetap diunggah dari form.;;bottom;;end
+Import & Template Excel;;main header;;3. Gunakan template untuk menyiapkan banyak konten;;Unduh template Excel untuk mengisi data kursus, sesi, materi, dan soal pada sheet terpisah. Setelah diimpor, tinjau hasilnya di form sebelum menyimpan. Lampiran file materi tetap diunggah dari form.;;bottom;;end
 Status & Simpan Course;;main form button[type="submit"];;4. Tinjau status lalu simpan;;Pilih Simpan sebagai Draft, Ajukan ke Reviewer, atau Publish sesuai hak akses dan kesiapan konten. Periksa kembali data sebelum menekan tombol simpan.;;top;;end
 
-=== /quizzes | Kelola Quiz & Evaluasi Akhir | Atur paket evaluasi, kelola soal dan nilai kelulusan, lalu pantau kesiapan quiz pada course.
+=== /quizzes | Kelola Quiz & Evaluasi Akhir | Atur paket evaluasi, kelola soal dan nilai kelulusan, lalu pantau kesiapan quiz pada kursus.
 Header & Ringkasan Quiz;;main header;;1. Manajemen Evaluasi Akhir Kursus;;Kelola kuis pilihan ganda yang wajib diselesaikan siswa sebagai syarat kelulusan dan penerbitan sertifikat.;;bottom;;start
 4 Kartu KPI Evaluasi;;main section:first-of-type;;2. Metrik Kuis, Status & Percobaan Peserta;;Pantau total kursus terdaftar, kuis yang berstatus Terbit, kuis Draft/Belum Dibuat, dan akumulasi total percobaan pengerjaan oleh siswa.;;bottom;;start
 Pencarian & Filter Status;;#quizzes-list;;3. Filter Status (Terbit / Draft) & Pencarian;;Saring kursus yang kuisnya sudah siap diuji atau yang masih berstatus draft, serta cari berdasarkan judul atau kode kursus.;;bottom;;start
@@ -50,11 +50,11 @@ Tombol Buat / Edit Quiz;;#quizzes-list button:has(svg);;5. Editor Pengaturan & S
 === /grades | Kelola Nilai & Capaian Peserta | Gunakan halaman ini untuk meninjau progres belajar, nilai evaluasi, status kelulusan, dan laporan peserta.
 Header & Ekspor Laporan Excel/CSV;;main header;;1. Header Rekapitulasi & Ekspor Laporan;;Gunakan tombol "Ekspor Laporan" untuk mengunduh rekapitulasi nilai seluruh peserta ke format Microsoft Excel (.xlsx) atau CSV yang siap diarsipkan ke HRD.;;bottom;;start
 4 Kartu KPI Nilai & Progres;;main section:first-of-type;;2. Statistik Capaian & Rata-rata Skor;;Pantau total baris rekap nilai, jumlah peserta yang telah menuntaskan kursus, rata-rata persentase progres belajar, dan rata-rata skor kuis.;;bottom;;start
-Filter Kursus & Status Kelulusan;;#grades-list;;3. Filter Kursus, Status Kelulusan & Pencarian;;Pilih kursus spesifik dari dropdown, saring status (Course Selesai vs Sedang Berjalan), dan cari nama siswa atau NPK tertentu.;;bottom;;start
+Filter Kursus & Status Kelulusan;;#grades-list;;3. Filter Kursus, Status Kelulusan & Pencarian;;Pilih kursus spesifik dari dropdown, saring status (Kursus Selesai vs Sedang Berjalan), dan cari nama siswa atau NPK tertentu.;;bottom;;start
 Tabel Rekap Nilai Peserta (Klik Baris untuk Detail);;#grades-list table tbody tr;;4. Baris Data Interaktif & Modal Detail Nilai;;Klik baris siswa mana saja untuk membuka Modal Detail Nilai: periksa capaian skor kuis, progres persentase belajar, catatan feedback instruktur, dan waktu pembaruan.;;top;;start
 Input Nilai Akhir Instruktur;;#grades-list input[type="number"], #grades-list td:has(input);;5. Input Langsung Nilai Akhir (0–100);;Ketik nilai evaluasi akhir kursus langsung pada kolom input tabel, lalu tekan tombol centang simpan untuk memperbarui nilai siswa ke sistem.;;top;;start
 
-=== /certificates | Sertifikat & Dokumen Penghargaan | Kelola dokumen sertifikat dan penghargaan, periksa penerima serta course terkait, lalu buka atau unduh berkasnya.
+=== /certificates | Sertifikat & Dokumen Penghargaan | Kelola dokumen sertifikat dan penghargaan, periksa penerima serta kursus terkait, lalu buka atau unduh berkasnya.
 Header & Kirim Sertifikat Baru;;main > div > div:first-child;;1. Formulir Penerbitan Sertifikat / Penghargaan;;Klik tombol "+ Kirim Sertifikat / Penghargaan" untuk memilih siswa penerima, kursus terkait, mengunggah berkas PDF/gambar, dan memasukkan nomor seri unik sertifikat.;;bottom;;start
 3 Kartu KPI Sertifikat;;main .grid-cols-1.sm\:grid-cols-3;;2. Ringkasan Dokumen Terkirim;;Pantau total dokumen yang telah diterbitkan, total sertifikat kelulusan kursus, serta piagam penghargaan dan dokumen resmi lainnya.;;bottom;;start
 Pencarian & Filter Jenis Dokumen;;main input[placeholder*="nomor sertifikat"], main select;;3. Pencarian Berkas & Filter Kategori Dokumen;;Cari berdasarkan nama siswa, NPK, nomor sertifikat, atau saring jenis penghargaan (Sertifikat Pelatihan, Penghargaan / Apresiasi, Dokumen Resmi).;;bottom;;start
@@ -69,7 +69,7 @@ Impor Massal & Ekspor CSV;;#add-user, main .flex.flex-wrap:has(button);;4. Impor
 Tabel Direktori Pengguna (Klik Baris untuk Detail);;#users-list table tbody tr;;5. Baris Interaktif & Modal Detail Profil Lengkap;;Klik baris pengguna mana saja untuk membuka Modal Detail Profil: lihat inisial avatar, NPK, nama lengkap, role, email, nomor HP, departemen, tanggal dibuat, dan tombol ubah.;;top;;start
 Aksi Ubah & Nonaktifkan Akun;;#users-list td:last-child;;6. Menu Aksi Pengguna;;Gunakan tombol di ujung kanan baris untuk mengubah data profil, mereset kata sandi, atau menonaktifkan status akses akun.;;top;;end
 
-=== /enrollments | Persetujuan Pendaftaran Course | Tinjau permintaan akses course, baca alasan pengajuan, lalu catat keputusan untuk satu atau beberapa peserta.
+=== /enrollments | Persetujuan Pendaftaran Course | Tinjau permintaan akses kursus, baca alasan pengajuan, lalu catat keputusan untuk satu atau beberapa peserta.
 Header & Ringkasan Antrean;;main header;;1. Manajemen Persetujuan Akses Pelatihan;;Memoderasi pendaftaran kursus karyawan sebelum peserta dapat mengakses materi pembelajaran dan kuis.;;bottom;;start
 3 Kartu Status Permintaan;;main section:first-of-type;;2. Indikator Status Permintaan Pendaftaran;;Pantau jumlah pendaftaran yang Menunggu Keputusan (Pending), Disetujui (Approved), dan Ditolak (Rejected).;;bottom;;start
 Formulir Rekomendasi Siswa;;#recommend-student;;3. Formulir Rekomendasi Peserta oleh Trainer;;Trainer dapat memilih siswa dan kursus tujuan, menambahkan catatan instruktur, lalu mengirim rekomendasi agar siswa langsung didaftarkan.;;bottom;;start
@@ -82,7 +82,7 @@ Header & Tambah Reviewer Baru;;main header;;1. Kelola Peninjau Materi Independen
 Tabel Reviewer (Klik Baris untuk Detail);;#reviewers-list table tbody tr;;3. Baris Interaktif & Modal Detail Reviewer;;Klik baris reviewer untuk membuka Modal Detail Reviewer: lihat nama lengkap, jabatan, departemen, email, no HP, beban review aktif, dan total riwayat review.;;top;;start
 Aksi Alih Tugas & Kirim Email Kredensial;;#reviewers-list td:last-child;;4. Menu Aksi Reviewer;;Ubah profil reviewer, kirim ulang detail login via email resmi, atau gunakan fitur "Alihkan Tugas" untuk memindahkan seluruh review yang sedang pending ke reviewer lain bila reviewer berhalangan.;;top;;end
 
-=== /forum | Forum Diskusi Sesi Pelatihan | Ikuti diskusi berdasarkan course dan sesi, baca konteks percakapan, lalu tanggapi atau moderasi topik.
+=== /forum | Forum Diskusi Sesi Pelatihan | Ikuti diskusi berdasarkan kursus dan sesi, baca konteks percakapan, lalu tanggapi atau moderasi topik.
 Pemilihan Kursus & Sesi Pertemuan;;main select, #forum-course-select;;1. Pilih Ruang Diskusi Kursus & Sesi;;Pilih kursus dan sesi pertemuan spesifik yang ingin Anda buka atau periksa diskusinya.;;bottom;;start
 Sakelar Buka / Tutup Forum;;main label:has(input[type="checkbox"]);;2. Kontrol Akses Forum Sesi;;Aktifkan atau nonaktifkan sakelar ini. Jika ditutup, siswa hanya dapat membaca arsip diskusi tanpa bisa mengirimkan pertanyaan baru.;;bottom;;start
 Mulai Topik Utas Baru (WebP Image);;#new-thread;;3. Buat Utas Baru dengan Lampiran Gambar;;Buat topik diskusi baru lengkap dengan lampiran gambar (diagram mesin, alur SOP). Sistem otomatis mengonversi gambar ke format WebP yang efisien.;;bottom;;start
@@ -120,13 +120,13 @@ Pintasan Pemulihan Data (Restore);;main section:last-of-type;;2. Menu Pemulihan 
 Unggah Berkas Backup JSON;;main form, main label:has(input[type="file"]);;1. Unggah Berkas JSON Cadangan;;Pilih berkas JSON hasil ekspor backup resmi DENSO LMS. Sistem secara ketat memeriksa integritas struktur data sebelum proses pemulihan dimulai.;;bottom;;start
 Validasi & Eksekusi Pemulihan;;main button[type="submit"];;2. Konfirmasi & Pulihkan Database;;Tekan tombol "Pulihkan Data". Data yang dipulihkan akan diselaraskan secara aman tanpa merusak integritas foreign key sistem.;;top;;end
 
-=== /support-chat | Pusat Bantuan (Live Chat Help) | Buka percakapan yang masuk, baca pesan terakhir, lalu balas dari panel percakapan.
+=== /support-chat | Pusat Bantuan (Bantuan Live Chat) | Buka percakapan yang masuk, baca pesan terakhir, lalu balas dari panel percakapan.
 Antrean Percakapan Siswa;;main aside;;1. Daftar Percakapan & Status Online;;Pilih nama siswa di panel kiri untuk membuka riwayat pesan. Titik hijau menandakan siswa sedang aktif berada di portal belajar.;;right;;start
 Ruang Obrolan & Balas Pesan;;main section;;2. Panel Balasan Real-Time & Riwayat Obrolan;;Ketik pesan balasan dan tekan Kirim untuk menjawab pertanyaan siswa secara langsung, atau gunakan tombol bersihkan obrolan bila kendala telah selesai.;;left;;start
 
 === /help | Pusat Panduan & Bantuan DENSO LMS | Cari panduan berdasarkan fitur, ikuti langkah kerja, atau buka FAQ untuk menemukan jawaban singkat.
 Header & Tur Interaktif;;main header;;1. Pusat Dokumentasi Terpadu;;Gunakan tombol "Mulai Tur Interaktif Halaman" untuk mendapatkan panduan visual langkah demi langkah pada setiap halaman portal.;;bottom;;start
-Pencarian Dokumentasi & Prosedur;;main .border:has(input[type="text"]), main input[placeholder*="panduan"];;2. Pencarian Instan Solusi Kendala;;Ketik modul yang ingin dipelajari (misal: "Course", "Materi", "Quiz", "Nilai", "Sertifikat", "RBAC") untuk langsung menemukan panduannya.;;bottom;;start
+Pencarian Dokumentasi & Prosedur;;main .border:has(input[type="text"]), main input[placeholder*="panduan"];;2. Pencarian Instan Solusi Kendala;;Ketik modul yang ingin dipelajari (misal: "Kursus", "Materi", "Quiz", "Nilai", "Sertifikat", "RBAC") untuk langsung menemukan panduannya.;;bottom;;start
 Temukan panduan fitur;;main .flex:has(button);;3. Pilih topik yang ingin dipelajari;;Gunakan filter dan daftar modul untuk menemukan panduan yang sesuai dengan pekerjaan Anda.;;bottom;;start
 Daftar Accordion Panduan Modul;;#overview;;4. Panduan Prosedur Langkah demi Langkah;;Buka modul yang diinginkan untuk membaca uraian tahapan, alur kerja, dan tips operasional sistem secara gamblang.;;top;;start
 Tanya Jawab yang Sering Diajukan (FAQ);;#faq;;5. Tanya Jawab Cepat (FAQ);;Kumpulan jawaban atas pertanyaan operasional yang paling sering ditanyakan mengenai batas file video, sertifikat, dan akun.;;top;;start
@@ -171,7 +171,7 @@ Panel Langkah Cepat;;#quick-actions;;9. Akses Cepat Fitur Utama;;Pintasan satu k
     return {
       pageName: 'Detail Kursus & Manajemen Sesi',
       roleSummary:
-        'Halaman detail menyatukan informasi course, pengajar, sesi, materi, evaluasi, dan status kesiapan pembelajaran.',
+        'Halaman detail menyatukan informasi kursus, pengajar, sesi, materi, evaluasi, dan status kesiapan pembelajaran.',
       steps:
         decodeSteps(`Banner & Sampul Kursus;;main section:first-of-type;;1. Informasi Kurikulum & Foto Sampul;;Menampilkan kode unik kursus, kategori pelatihan, nama trainer pengampu, dan foto sampul resmi. Klik tombol "Edit Kursus" atau "Unggah Sampul" untuk memperbarui data.;;bottom;;start
 Manajemen Sesi Pertemuan;;#course-sessions;;2. Daftar Sesi & Urutan Pertemuan;;Kelola sesi pertemuan (Sesi 1, Sesi 2, dst.). Anda dapat menambahkan sesi baru, menyusun urutan materi, dan mengubah judul fokus sesi.;;top;;start

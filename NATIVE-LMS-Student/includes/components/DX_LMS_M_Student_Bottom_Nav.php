@@ -154,7 +154,7 @@ function dlsRenderBottomNavTabs(
 ): void {
     $notifCountText = $notifCount > 99 ? '99+' : $notifCount;
     $showNotifDot = ($notifCount > 0 && $activeTab !== 'notifikasi');
-    $mobileShortLabels = ['beranda' => 'Home', 'course' => 'Course', 'catalog' => 'Catalog', 'nilai' => 'Nilai'];
+    $mobileShortLabels = ['beranda' => 'Beranda', 'course' => 'Kursus', 'catalog' => 'Katalog', 'nilai' => 'Nilai'];
 
     foreach ($tabs as $tab) {
         if ($tab['id'] === 'profil') {
@@ -265,8 +265,8 @@ function dlsRenderComponentDxLmsMStudentBottomNav(array $dlsVars = []): void
     $studentNpk = (string) ($_SESSION['student_npk'] ?? ($_SESSION['user']['npk'] ?? 'Student'));
 
     $tabSpecs = [
-        ['beranda', 'dashboard', 'Home', ''],
-        ['course', 'menu_book', 'Course Saya', '/courses'],
+        ['beranda', 'dashboard', 'Beranda', ''],
+        ['course', 'menu_book', 'Kursus Saya', '/courses'],
         ['catalog', 'explore', 'Katalog', '/catalog'],
         ['nilai', 'workspace_premium', 'Nilai', '/nilai'],
         ['riwayat', 'history', 'Riwayat', '/riwayat'],

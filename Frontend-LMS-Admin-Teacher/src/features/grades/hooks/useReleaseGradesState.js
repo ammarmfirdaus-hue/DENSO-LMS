@@ -135,14 +135,14 @@ export function useReleaseGradesState({ rows, courseFilter, onReleased }) {
     let blockingError = '';
     if (!hasEligibleCourses) {
       blockingError =
-        'Belum ada course yang memenuhi syarat (minimal 1 student mencapai progres 100% dan menyelesaikan seluruh Pretest, Quiz Modul, dan Post Test).';
+        'Belum ada kursus yang memenuhi syarat (minimal 1 student mencapai progres 100% dan menyelesaikan seluruh Pretest, Quiz Modul, dan Post Test).';
     } else if (!hasCourseSelection) {
-      blockingError = 'Pilih minimal 1 course siap publikasi atau pilih mode Semua Course.';
+      blockingError = 'Pilih minimal 1 course siap publikasi atau pilih mode Semua Kursus.';
     } else if (!hasStudentSelection) {
       blockingError = 'Pilih minimal 1 student yang akan menerima publikasi nilai.';
     } else if (invalidWeightRows.length > 0) {
       const badCodes = Array.from(new Set(invalidWeightRows.map((r) => r.course_code))).join(', ');
-      blockingError = `Total bobot soal evaluasi pada course ${badCodes} belum tepat 100 poin. Perbaiki bobot soal di menu Kelola Course sebelum mempublikasikan nilai.`;
+      blockingError = `Total bobot soal evaluasi pada kursus ${badCodes} belum tepat 100 poin. Perbaiki bobot soal di menu Kelola Kursus sebelum mempublikasikan nilai.`;
     } else if (ungradedManualRows.length > 0) {
       const sample = ungradedManualRows
         .slice(0, 2)
@@ -202,7 +202,7 @@ export function useReleaseGradesState({ rows, courseFilter, onReleased }) {
       });
       void showAlert.success(
         'Nilai Berhasil Dipublikasikan',
-        `${res.releasedAttempts || 0} evaluasi pada ${res.releasedCourses || 0} course untuk ${res.releasedStudents || 0} student telah dipublikasikan beserta modal & notifikasi real-time.`
+        `${res.releasedAttempts || 0} evaluasi pada ${res.releasedCourses || 0} kursus untuk ${res.releasedStudents || 0} student telah dipublikasikan beserta modal & notifikasi real-time.`
       );
       setReleaseModalOpen(false);
       setReleaseSubmitAttempted(false);
@@ -224,7 +224,7 @@ export function useReleaseGradesState({ rows, courseFilter, onReleased }) {
     if (releaseValidation.allAlreadyReleased) {
       const confirmed = await showAlert.confirm(
         'Nilai Sudah Dipublikasikan',
-        `Seluruh ${releaseValidation.totalAttemptCount} evaluasi pada ${activeReleaseCourseCodes.length} course dan ${releaseValidation.uniqueTargetStudents} student terpilih sudah pernah dipublikasikan sebelumnya. Tetap kirim ulang modal & notifikasi real-time?`,
+        `Seluruh ${releaseValidation.totalAttemptCount} evaluasi pada ${activeReleaseCourseCodes.length} kursus dan ${releaseValidation.uniqueTargetStudents} student terpilih sudah pernah dipublikasikan sebelumnya. Tetap kirim ulang modal & notifikasi real-time?`,
         'Ya, Kirim Ulang',
         'Batal'
       );

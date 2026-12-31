@@ -107,11 +107,11 @@ export function useCreateCourseState({ draft, setDraft, trainerNpk, canAssignTra
     e.preventDefault();
     e.stopPropagation();
     if (newSessionCategory === 'pretest' && hasOtherPretestSession) {
-      void showAlert.warning('Batas Sesi Pretest', 'Sesi Pretest hanya boleh dibuat maksimal 1 kali per course.');
+      void showAlert.warning('Batas Sesi Pretest', 'Sesi Pretest hanya boleh dibuat maksimal 1 kali per kursus.');
       return;
     }
     if (newSessionCategory === 'posttest' && hasOtherPosttestSession) {
-      void showAlert.warning('Batas Sesi Posttest', 'Sesi Posttest hanya boleh dibuat maksimal 1 kali per course.');
+      void showAlert.warning('Batas Sesi Posttest', 'Sesi Posttest hanya boleh dibuat maksimal 1 kali per kursus.');
       return;
     }
     const cleanTitle = newSessionTitle.trim();

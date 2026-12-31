@@ -184,7 +184,7 @@ function apiStartStudentCourseQuiz(string $courseCode, int $studentId, ?int $qui
     $query->execute($params);
     $quiz = $query->fetch();
     if (!$quiz) {
-        throw new DlsQuizException('Quiz belum tersedia atau akses course belum aktif.');
+        throw new DlsQuizException('Quiz belum tersedia atau akses kursus belum aktif.');
     }
     $existingSql = 'SELECT session_token,started_at,expires_at,'
         . 'COALESCE(violation_count,0) AS violation_count,'
@@ -209,7 +209,7 @@ function apiStartStudentCourseQuiz(string $courseCode, int $studentId, ?int $qui
         ->execute(['token' => $token, 'quiz_id' => $quiz['quiz_id'], 'student_id' => $studentId]);
     $read = $connection->prepare('SELECT session_token,started_at,expires_at,COALESCE(violation_count,0) AS violation_count FROM course_quiz_attempt_sessions WHERE session_token=:token');
     $read->execute(['token' => $token]);
-    return $read->fetch() ?: throw new DlsQuizException('Session quiz tidak dapat dibuat.');
+    return $read->fetch() ?: throw new DlsQuizException('Sesi quiz tidak dapat dibuat.');
 }
 
 // Atomically increments tab/focus violation count for an active quiz session and caps log history at 50 entries.
@@ -260,7 +260,7 @@ function apiRecordStudentQuizViolation(string $token, int $studentId, string $vi
 function apiValidateStudentQuizTimer(string $token, int $studentId): void
 {
     if (!preg_match('/^[a-f0-9-]{36}$/i', $token)) {
-        throw new DlsQuizException('Session quiz tidak valid.');
+        throw new DlsQuizException('Sesi quiz tidak valid.');
     }
     $timerSql = 'SELECT expires_at, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) AS remaining_seconds '
         . "FROM course_quiz_attempt_sessions WHERE session_token=:token AND student_id=:student_id AND status='active' LIMIT 1";

@@ -242,7 +242,7 @@ function dlsRenderPartialDxLmsMCourseDetailMateri(array $dlsVars = []): void
         ?>
 <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-10 text-center">
     <span class="material-symbols-outlined text-[36px] text-[#8f8f8f] mb-2" aria-hidden="true">hourglass_empty</span>
-    <p class="text-sm text-[#666d75] dark:text-[#8f8f8f]">Sesi belum tersedia untuk course ini.</p>
+    <p class="text-sm text-[#666d75] dark:text-[#8f8f8f]">Sesi belum tersedia untuk kursus ini.</p>
 </div>
         <?php
         return;

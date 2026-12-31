@@ -465,7 +465,7 @@ function registerGradeSummaryRoutes(router) {
         if (!access.recordset.length)
           return res
             .status(404)
-            .json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
+            .json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan atau di luar akses Anda.' } });
 
         const transaction = new db.sql.Transaction(db.pool);
         await transaction.begin();
@@ -528,7 +528,7 @@ function registerGradeSummaryRoutes(router) {
       if (!enrollRows.length) {
         return res
           .status(404)
-          .json({ error: { code: 'NOT_FOUND', message: 'Data enrollment student pada course ini tidak ditemukan.' } });
+          .json({ error: { code: 'NOT_FOUND', message: 'Data enrollment student pada kursus ini tidak ditemukan.' } });
       }
 
       const enrollment = enrollRows[0];

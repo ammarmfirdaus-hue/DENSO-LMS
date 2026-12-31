@@ -63,7 +63,7 @@ function dlsRenderHistoryMateriFooterRow(array $session, string $sessCat, array 
             '?route=/student/quiz&amp;id=' . e($coursePublicId) . '&amp;type=quiz' . $quizSuffix,
             'assignment_turned_in',
             $ptReleased,
-            (string) ($course['quiz']['title'] ?? 'Post Test Course'),
+            (string) ($course['quiz']['title'] ?? 'Post Test Kursus'),
             (int) ($course['quiz']['question_count'] ?? 0),
             $ptScoreText
         );
@@ -152,7 +152,7 @@ function dlsRenderPartialDxLmsTRiwayatMateri(array $dlsVars = []): void
         ?>
 <div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-10 text-center">
     <span class="material-symbols-outlined text-[36px] text-[#8f8f8f] mb-2" aria-hidden="true">menu_book</span>
-    <p class="text-sm text-[#666d75] dark:text-[#8f8f8f]">Materi course belum tersedia.</p>
+    <p class="text-sm text-[#666d75] dark:text-[#8f8f8f]">Materi kursus belum tersedia.</p>
 </div>
         <?php
         return;

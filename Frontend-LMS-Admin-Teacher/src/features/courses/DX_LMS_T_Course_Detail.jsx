@@ -112,7 +112,7 @@ export default function CourseDetailPage() {
       applyDetailResponse(response);
     } catch (e) {
       setError(e.message);
-      void showAlert.error('Gagal Memuat Detail Course', e.message);
+      void showAlert.error('Gagal Memuat Detail Kursus', e.message);
     }
   }, [id, applyDetailResponse]);
 
@@ -150,7 +150,7 @@ export default function CourseDetailPage() {
       } catch (e) {
         if (!active) return;
         setError(e.message);
-        void showAlert.error('Gagal Memuat Detail Course', e.message);
+        void showAlert.error('Gagal Memuat Detail Kursus', e.message);
       }
     })();
     return () => {
@@ -262,7 +262,7 @@ export default function CourseDetailPage() {
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
         >
           <ArrowLeft className="size-4" />
-          Kembali ke daftar course
+          Kembali ke daftar kursus
         </Link>
         <div
           role="alert"
@@ -277,7 +277,7 @@ export default function CourseDetailPage() {
   if (!detail) {
     return (
       <div className="dls-card-surface grid min-h-64 place-items-center rounded-xl text-sm text-muted">
-        Memuat detail course...
+        Memuat detail kursus...
       </div>
     );
   }

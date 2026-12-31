@@ -191,7 +191,7 @@ function UserActivityModalContent({ selectedUser, onClose }) {
       isOpen={Boolean(selectedUser)}
       onClose={onClose}
       title="Riwayat Aktivitas Lengkap Pengguna"
-      subtitle="Rekam jejak lintas modul: ujian, proctoring, course, materi, sertifikat, forum, sesi login, & antrean proses."
+      subtitle="Rekam jejak lintas modul: ujian, proctoring, kursus, materi, sertifikat, forum, sesi login, & antrean proses."
       maxWidth="5xl"
       icon={<Activity className="size-5" />}
       footer={
@@ -285,7 +285,7 @@ function UserActivityModalContent({ selectedUser, onClose }) {
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                 <KpiTile label="Total Event" value={stats.total_events || 0} subtext="Timeline gabungan" />
                 <KpiTile
-                  label="Course"
+                  label="Kursus"
                   value={`${stats.completed_courses || 0}/${stats.total_courses || 0}`}
                   subtext="Selesai / diikuti"
                   toneClass="text-blue-600 dark:text-blue-400"
@@ -322,7 +322,7 @@ function UserActivityModalContent({ selectedUser, onClose }) {
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                 <KpiTile label="Total Event" value={stats.total_events || 0} subtext="Timeline gabungan" />
                 <KpiTile
-                  label="Course"
+                  label="Kursus"
                   value={stats.courses_count || 0}
                   subtext={`${stats.published_courses || 0} published`}
                   toneClass="text-blue-600 dark:text-blue-400"
@@ -385,7 +385,7 @@ function UserActivityModalContent({ selectedUser, onClose }) {
                         setSearchQuery('');
                         setVisibleLimit(TIMELINE_PAGE_STEP);
                       }}
-                      placeholder="Cari ujian, course, materi, sumber..."
+                      placeholder="Cari ujian, kursus, materi, sumber..."
                       aria-label="Cari dalam timeline"
                       className="h-10 w-full rounded-md border border-outline bg-surface-lowest pl-9 text-xs font-medium text-on-surface outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
                     />

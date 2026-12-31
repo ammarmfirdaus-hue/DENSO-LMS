@@ -197,7 +197,7 @@ function registerGradeReleaseRoutes(router) {
           return res.status(404).json({
             error: {
               code: 'NOT_FOUND',
-              message: `Course ${unauthorizedCodes.join(', ')} tidak ditemukan atau di luar akses Anda.`,
+              message: `Kursus ${unauthorizedCodes.join(', ')} tidak ditemukan atau di luar akses Anda.`,
             },
           });
         }
@@ -209,7 +209,7 @@ function registerGradeReleaseRoutes(router) {
       if (!targetCourses.length) {
         return res
           .status(404)
-          .json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
+          .json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan atau di luar akses Anda.' } });
       }
 
       const studentPool = studentAuth.getStudentManagementPool();

@@ -632,7 +632,7 @@ export default function JobsCenter() {
       ref={panelRef}
       style={floatingPosition}
       className="fixed bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] right-[max(0.75rem,env(safe-area-inset-right))] z-[60] w-[min(22rem,calc(100vw-1.5rem))] max-h-[min(28rem,calc(100dvh-7rem))] overflow-hidden rounded-xl border border-outline bg-white shadow-[0_12px_28px_rgba(0,0,0,0.16)] sm:bottom-20 sm:right-6 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] text-xs"
-      aria-label="Progress antrean"
+      aria-label="Progres antrean"
     >
       <div className={`flex items-center justify-between gap-1.5 border-b px-3 py-2 text-white ${headerThemeClass}`}>
         <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">

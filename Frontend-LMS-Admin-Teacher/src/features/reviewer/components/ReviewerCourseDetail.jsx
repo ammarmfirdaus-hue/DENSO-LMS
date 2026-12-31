@@ -47,9 +47,9 @@ export default function ReviewerCourseDetail({
         <div className="grid min-h-64 place-items-center p-8 text-center">
           <div>
             <ClipboardCheck className="mx-auto size-10 text-muted/60" />
-            <h2 className="mt-3 text-base font-bold text-on-surface">Pilih course untuk ditinjau</h2>
+            <h2 className="mt-3 text-base font-bold text-on-surface">Pilih kursus untuk ditinjau</h2>
             <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-muted">
-              Klik salah satu course di sebelah kiri untuk meninjau seluruh sesi, materi, dan Post Test.
+              Klik salah satu kursus di sebelah kiri untuk meninjau seluruh sesi, materi, dan Post Test.
             </p>
           </div>
         </div>
@@ -68,7 +68,7 @@ export default function ReviewerCourseDetail({
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted">
             <span className="font-mono font-semibold text-primary">{course.course_code}</span>
             <span>·</span>
-            <span>{course.category === 'Pilihan' ? 'Opsional (Catalog)' : 'Mandatory (My Course)'}</span>
+            <span>{course.category === 'Pilihan' ? 'Opsional (Catalog)' : 'Wajib (Kursus Saya)'}</span>
             <span>·</span>
             <span className="inline-flex items-center gap-1">
               <Users className="size-3.5" />
@@ -328,7 +328,7 @@ export default function ReviewerCourseDetail({
               })}
             </div>
           ) : (
-            <p className="mt-2 text-xs italic text-muted">Belum ada soal Post Test pada course ini.</p>
+            <p className="mt-2 text-xs italic text-muted">Belum ada soal Post Test pada kursus ini.</p>
           )}
         </div>
 

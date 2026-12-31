@@ -157,7 +157,7 @@
                 }).join('');
 
                 var extraCount = weekCourses.length > 3
-                    ? '<div style="padding:0 8px;font-size:10px;font-weight:600;color:#64748b;">+' + (weekCourses.length - 3) + ' course lainnya</div>'
+                    ? '<div style="padding:0 8px;font-size:10px;font-weight:600;color:#64748b;">+' + (weekCourses.length - 3) + ' kursus lainnya</div>'
                     : '';
 
                 html += '<div class="sched-week-row"><div class="sched-week-bg">' + bgHtml + '</div>' +
@@ -288,7 +288,7 @@
                 resetDayBtn?.classList.remove('hidden');
                 return items;
             }
-            if (filterNote) filterNote.textContent = 'Menampilkan ' + items.length + ' course yang Anda ikuti';
+            if (filterNote) filterNote.textContent = 'Menampilkan ' + items.length + ' kursus yang Anda ikuti';
             resetDayBtn?.classList.add('hidden');
             return items;
         }
@@ -300,8 +300,8 @@
             if (!items.length) {
                 listEl.innerHTML = '<div class="sched-course-card" style="text-align:center;padding:24px 16px;color:#64748b;font-size:12.5px;">' +
                     (scheduleCourses.length === 0
-                        ? 'Anda belum mengikuti course apa pun. Daftar course terlebih dahulu untuk melihat jadwal belajar Anda.'
-                        : 'Tidak ada jadwal course pada tanggal atau filter ini.') +
+                        ? 'Anda belum mengikuti kursus apa pun. Daftar kursus terlebih dahulu untuk melihat jadwal belajar Anda.'
+                        : 'Tidak ada jadwal kursus pada tanggal atau filter ini.') +
                     '</div>';
                 return;
             }

@@ -32,14 +32,14 @@ const ROLE_OPTIONS = [
   {
     value: 'student',
     label: 'Student',
-    description: 'Mengikuti course dan mengerjakan kuis.',
+    description: 'Mengikuti kursus dan mengerjakan kuis.',
     Icon: GraduationCap,
     color: 'blue',
   },
   {
     value: 'teacher',
     label: 'Teacher',
-    description: 'Mengelola course dan materi pembelajaran.',
+    description: 'Mengelola kursus dan materi pembelajaran.',
     Icon: Presentation,
     color: 'emerald',
   },

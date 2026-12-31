@@ -135,7 +135,7 @@ export default function ParticipantsPanel({
 }) {
   return (
     <Card
-      title="Daftar Student & Progres Course"
+      title="Daftar Student & Progres Kursus"
       actions={
         <Button type="button" variant="outline" size="sm" loading={participantsLoading} onClick={loadParticipants}>
           Muat Ulang

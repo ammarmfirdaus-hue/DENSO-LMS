@@ -98,7 +98,7 @@ export function computeContentCompleteness(detail) {
   const scoresExact100 = hasPretest && hasPostTest && invalidScoreQuizzes.length === 0;
 
   const missing = [];
-  if (!hasTeacher) missing.push('Teacher Penanggung Jawab (pilih Teacher pengampu course terlebih dahulu)');
+  if (!hasTeacher) missing.push('Teacher Penanggung Jawab (pilih Teacher pengampu kursus terlebih dahulu)');
   if (!hasPretest) missing.push('Pretest (minimal 1 sesi Pretest berstatus Aktif beserta minimal 1 soal)');
   if (!hasModuleMaterial)
     missing.push('Modul / Materi (minimal 1 sesi Modul berstatus Aktif beserta minimal 1 konten materi)');

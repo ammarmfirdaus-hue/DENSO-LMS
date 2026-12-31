@@ -150,7 +150,7 @@
                     var isToday = btn.getAttribute('data-day-today') === '1';
                     var lbl = btn.getAttribute('data-day-label') || '';
                     dayNote.innerHTML = isToday
-                        ? 'Hari ini: <strong class="font-semibold text-[#25292e] dark:text-[#ededed]">' + Number(summary.activeCount || 0) + ' course aktif</strong> &middot; ' + Number(summary.doneModules || 0) + '/' + Number(summary.totalModules || 0) + ' modul selesai.'
+                        ? 'Hari ini: <strong class="font-semibold text-[#25292e] dark:text-[#ededed]">' + Number(summary.activeCount || 0) + ' kursus aktif</strong> &middot; ' + Number(summary.doneModules || 0) + '/' + Number(summary.totalModules || 0) + ' modul selesai.'
                         : '<strong class="font-semibold text-[#25292e] dark:text-[#ededed]">' + escHtml(lbl) + '</strong> &middot; Progres total saat ini ' + Number(summary.overallPct || 0) + '%.';
                 }
             });
@@ -178,15 +178,15 @@
         }
 
         function resolveCourseCtaText(payload) {
-            if (payload.status === 'selesai') return 'Lihat Detail Course';
-            return payload.progress > 0 ? 'Lanjutkan Belajar' : 'Mulai Course';
+            if (payload.status === 'selesai') return 'Lihat Detail Kursus';
+            return payload.progress > 0 ? 'Lanjutkan Belajar' : 'Mulai Kursus';
         }
 
         function buildCourseStatContent(payload) {
             var sm = statusLabel(payload.status);
             var pct = Number(payload.progress || 0);
             return {
-                title: payload.title || 'Detail Course',
+                title: payload.title || 'Detail Kursus',
                 sub: (payload.category || 'Wajib') + ' · Ringkasan progres belajar',
                 body:
                     '<div class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#242424] p-4 space-y-3">' +
@@ -210,10 +210,10 @@
                 ? courseData.filter(function (c) { return c.status !== 'selesai'; })
                 : courseData.filter(function (c) { return c.status === 'berjalan'; });
             return {
-                title: kind === 'active' ? 'Course Aktif' : 'Sedang Berjalan',
+                title: kind === 'active' ? 'Kursus Aktif' : 'Sedang Berjalan',
                 sub: (kind === 'active' ? activeCountVal : activeList.length) + ' course dalam daftar belajarmu',
-                body: renderCourseRows(activeList, 'Tidak ada course yang sedang berjalan saat ini.'),
-                ctaText: 'Buka Course Saya',
+                body: renderCourseRows(activeList, 'Tidak ada kursus yang sedang berjalan saat ini.'),
+                ctaText: 'Buka Kursus Saya',
                 ctaHref: '?route=/student/courses',
                 filterStatus: 'berjalan'
             };
@@ -242,7 +242,7 @@
             var certCourses = courseData.filter(function (c) { return c.status === 'selesai'; });
             var certBody = certCountVal > 0
                 ? renderCourseRows(certCourses, 'Sertifikat dapat diunduh dari halaman Riwayat & Sertifikat.')
-                : '<div class="rounded-lg border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] p-6 text-center text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada sertifikat. Selesaikan course dan lulus Post Test untuk memperoleh sertifikat.</div>';
+                : '<div class="rounded-lg border border-dashed border-[#e2dfda] dark:border-[#2e2e2e] p-6 text-center text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada sertifikat. Selesaikan kursus dan lulus Post Test untuk memperoleh sertifikat.</div>';
             return {
                 title: 'Sertifikat Diperoleh',
                 sub: certCountVal + ' sertifikat tersedia',
@@ -260,9 +260,9 @@
             if (kind === 'status_selesai' || kind === 'completed') {
                 var doneList = courseData.filter(function (c) { return c.status === 'selesai'; });
                 return {
-                    title: 'Course Selesai',
-                    sub: completedCountVal + ' course telah tuntas',
-                    body: renderCourseRows(doneList, 'Belum ada course yang selesai. Lanjutkan belajarmu untuk menuntaskan modul.'),
+                    title: 'Kursus Selesai',
+                    sub: completedCountVal + ' kursus telah tuntas',
+                    body: renderCourseRows(doneList, 'Belum ada kursus yang selesai. Lanjutkan belajarmu untuk menuntaskan modul.'),
                     ctaText: 'Lihat Riwayat & Sertifikat',
                     ctaHref: '?route=/student/riwayat',
                     filterStatus: 'selesai'
@@ -276,8 +276,8 @@
                 return {
                     title: 'Belum Dimulai',
                     sub: notStartedList.length + ' course siap untuk dimulai',
-                    body: renderCourseRows(notStartedList, 'Semua course sudah kamu mulai.'),
-                    ctaText: 'Buka Course Saya',
+                    body: renderCourseRows(notStartedList, 'Semua kursus sudah kamu mulai.'),
+                    ctaText: 'Buka Kursus Saya',
                     ctaHref: '?route=/student/courses',
                     filterStatus: 'belum'
                 };

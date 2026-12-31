@@ -47,7 +47,7 @@ export default function CertificateSendModal({
     () =>
       eligibleStudents.map((s) => ({
         value: String(s.student_id),
-        label: `${s.fullname} (${s.employee_npk}) — ${s.completed_courses_count} course selesai`,
+        label: `${s.fullname} (${s.employee_npk}) — ${s.completed_courses_count} kursus selesai`,
       })),
     [eligibleStudents]
   );
@@ -60,7 +60,7 @@ export default function CertificateSendModal({
         value: String(c.course_id),
         label: `${c.title} (${c.course_code})${c.has_certificate ? ' — sudah ada' : ''}`,
       }));
-    return [{ value: '', label: 'Penghargaan Umum (Semua Course Selesai)' }, ...list];
+    return [{ value: '', label: 'Penghargaan Umum (Semua Kursus Selesai)' }, ...list];
   }, [selectedStudent]);
 
   const fieldClass =
@@ -96,7 +96,7 @@ export default function CertificateSendModal({
       <form id="cert-send-form" onSubmit={onSubmit} className="space-y-4">
         {!eligibleStudents.length ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
-            Belum ada student yang menyelesaikan course 100%. Penghargaan hanya dapat diberikan setelah progres course
+            Belum ada student yang menyelesaikan course 100%. Penghargaan hanya dapat diberikan setelah progres kursus
             mencapai 100%.
           </div>
         ) : null}
@@ -146,14 +146,14 @@ export default function CertificateSendModal({
           </div>
 
           <div>
-            <span className="mb-1.5 block text-xs font-semibold text-on-surface-variant">Course Selesai (100%)</span>
+            <span className="mb-1.5 block text-xs font-semibold text-on-surface-variant">Kursus Selesai (100%)</span>
             <SearchableSelect
               options={courseOptions}
               value={courseId}
               disabled={!selectedStudent}
               onChange={(e) => setCertDraft((prev) => ({ ...prev, courseId: e.target.value }))}
-              placeholder={selectedStudent ? 'Pilih course yang telah selesai...' : 'Pilih student terlebih dahulu'}
-              title="Pilih Course Selesai"
+              placeholder={selectedStudent ? 'Pilih kursus yang telah selesai...' : 'Pilih student terlebih dahulu'}
+              title="Pilih Kursus Selesai"
               className={`${fieldClass} cursor-pointer`}
             />
           </div>

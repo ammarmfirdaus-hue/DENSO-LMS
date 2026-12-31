@@ -128,7 +128,7 @@ describe('AppLayout SSE/popup/theme and StudentAnswerFilePreview edge paths', ()
     expect(await screen.findByText(/Pengumuman/)).toBeTruthy();
     const closePopupBtn = screen.getByRole('button', { name: /Tutup/i });
     fireEvent.click(closePopupBtn);
-    expect(document.title).toContain('Buat Course Baru');
+    expect(document.title).toContain('Buat Kursus Baru');
   });
 
   // covers StudentAnswerFilePreview empty state and fetch error.

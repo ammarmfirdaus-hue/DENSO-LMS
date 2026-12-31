@@ -149,7 +149,7 @@ export default function EnrollmentsPage() {
   async function recommend(event) {
     event.preventDefault();
     if (!selectedStudent || !courseCode) {
-      const msg = 'Pilih satu Student dan course terlebih dahulu.';
+      const msg = 'Pilih satu Student dan kursus terlebih dahulu.';
       setError(msg);
       void showAlert.warning('Data Belum Lengkap', msg);
       return;
@@ -168,7 +168,7 @@ export default function EnrollmentsPage() {
       await loadRequests(true);
       void showAlert.success(
         'Rekomendasi Dikirim',
-        'Admin dapat meninjau rekomendasi ini pada halaman Persetujuan Course.'
+        'Admin dapat meninjau rekomendasi ini pada halaman Persetujuan Kursus.'
       );
     } catch (requestError) {
       setError(requestError.message);
@@ -195,7 +195,7 @@ export default function EnrollmentsPage() {
       }
     } else {
       const confirmed = await showAlert.confirm({
-        title: 'Setujui Akses Course?',
+        title: 'Setujui Akses Kursus?',
         text: `${request.student_name} akan mendapatkan akses ke ${request.course_title}.`,
         confirmText: 'Setujui Akses',
         cancelText: 'Periksa Kembali',
@@ -213,7 +213,7 @@ export default function EnrollmentsPage() {
       });
       await loadRequests(true);
       void showAlert.success(
-        action === 'approved' ? 'Akses Course Disetujui' : 'Permintaan Ditolak',
+        action === 'approved' ? 'Akses Kursus Disetujui' : 'Permintaan Ditolak',
         action === 'approved'
           ? 'Course sekarang tampil dan dapat dipelajari oleh Student.'
           : 'Alasan penolakan tersimpan dan terlihat oleh Student.'
@@ -229,12 +229,12 @@ export default function EnrollmentsPage() {
   async function queueBatchApprove() {
     const pendingRequests = requests.filter((r) => r.status === 'pending');
     if (!pendingRequests.length) {
-      void showAlert.error('Tidak Ada Permintaan', 'Tidak ada permintaan pending untuk disetujui.');
+      void showAlert.error('Tidak Ada Permintaan', 'Tidak ada permintaan menunggu untuk disetujui.');
       return;
     }
     const confirmed = await showAlert.confirm({
       title: 'Proses Antrean Persetujuan Massal?',
-      text: `${pendingRequests.length} permintaan pending akan diproses di latar belakang secara realtime.`,
+      text: `${pendingRequests.length} permintaan menunggu akan diproses di latar belakang secara realtime.`,
       confirmText: 'Jalankan Antrean',
       icon: 'question',
     });
@@ -259,7 +259,7 @@ export default function EnrollmentsPage() {
       } catch {}
       void showAlert.success(
         'Antrean Dimulai',
-        `Antrean #${result.jobId} untuk ${result.total} pendaftaran course sedang diproses secara realtime.`
+        `Antrean #${result.jobId} untuk ${result.total} pendaftaran kursus sedang diproses secara realtime.`
       );
       await loadRequests(true);
     } catch (jobErr) {
@@ -273,7 +273,7 @@ export default function EnrollmentsPage() {
   async function handleBulkEnroll(event) {
     event.preventDefault();
     if (!bulkCourseCode) {
-      void showAlert.warning('Pilih Course', 'Pilih course yang ingin diatur target pesertanya.');
+      void showAlert.warning('Pilih Kursus', 'Pilih kursus yang ingin diatur target pesertanya.');
       return;
     }
     if (bulkScope === 'specific' && !bulkTargetNpks.length) {
@@ -310,8 +310,8 @@ export default function EnrollmentsPage() {
     <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Manajemen Pendaftaran"
-        title="Persetujuan Course"
-        description="Kelola target peserta dan persetujuan akses course."
+        title="Persetujuan Kursus"
+        description="Kelola target peserta dan persetujuan akses kursus."
         onRefresh={() => loadRequests(false)}
         refreshing={loading}
         actions={
@@ -326,7 +326,7 @@ export default function EnrollmentsPage() {
                 onClick={queueBatchApprove}
                 disabled={busy}
                 className="gap-1.5 row-auto"
-                title="Proses seluruh permintaan pending lewat antrean background realtime"
+                title="Proses seluruh permintaan menunggu lewat antrean background realtime"
               >
                 <Check className="size-4" />
                 <span>Setujui Semua ({pendingCount})</span>
@@ -356,7 +356,7 @@ export default function EnrollmentsPage() {
                 htmlFor="bulk-course-select"
                 className="mb-1.5 block text-xs font-semibold text-on-surface-variant"
               >
-                Pilih Course <span className="text-red-600">*</span>
+                Pilih Kursus <span className="text-red-600">*</span>
               </label>
               <select
                 id="bulk-course-select"
@@ -369,7 +369,7 @@ export default function EnrollmentsPage() {
                 }}
                 className={INPUT_CLASS}
               >
-                <option value="">-- Pilih Course --</option>
+                <option value="">-- Pilih Kursus --</option>
                 {courses.map((c) => (
                   <option key={c.course_code} value={c.course_code}>
                     {c.title} ({c.course_code}) · {c.category === 'Pilihan' ? 'Opsional' : 'Mandatory'}
@@ -415,7 +415,7 @@ export default function EnrollmentsPage() {
         id="enrollments-list"
         className="scroll-mt-20"
         noPadding
-        title={isAdmin ? 'Daftar Permintaan Akses Course' : 'Rekomendasi Saya'}
+        title={isAdmin ? 'Daftar Permintaan Akses Kursus' : 'Rekomendasi Saya'}
         subtitle={
           isAdmin
             ? `${pendingCount} permintaan sedang menunggu tinjauan Admin.`
@@ -455,7 +455,7 @@ export default function EnrollmentsPage() {
         <DataTable
           columns={[
             { key: 'student', label: 'Student', align: 'center', className: 'w-[280px] min-w-[260px]' },
-            { key: 'course', label: 'Course', align: 'center' },
+            { key: 'course', label: 'Kursus', align: 'center' },
             { key: 'source', label: 'Sumber Permintaan', align: 'center' },
             { key: 'status', label: 'Status', align: 'center' },
             { key: 'date', label: 'Tanggal', align: 'center' },
@@ -464,7 +464,7 @@ export default function EnrollmentsPage() {
           loading={loading || page.listLoading}
           empty={!requests.length}
           emptyMessage="Belum ada permintaan akses pada filter status ini."
-          ariaLabel="Tabel permintaan akses course"
+          ariaLabel="Tabel permintaan akses kursus"
           className="mx-4 my-4 rounded-lg shadow-none sm:mx-6 sm:my-5"
         >
           {page.pagedItems.map((request) => (

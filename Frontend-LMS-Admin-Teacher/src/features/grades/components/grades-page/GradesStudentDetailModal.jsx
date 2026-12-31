@@ -382,14 +382,14 @@ export default function GradesStudentDetailModal({
                 type="text"
                 value={modalCourseSearch}
                 onChange={(e) => setModalCourseSearch(e.target.value)}
-                placeholder="Cari kode atau nama course student ini..."
+                placeholder="Cari kode atau nama kursus student ini..."
                 className="h-10 w-full rounded-xl border border-outline bg-surface-lowest pl-9 pr-3 text-xs text-on-surface outline-none transition focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
               />
             </div>
             <SearchableSelect
               value={modalCourseStatus}
               onChange={(e) => setModalCourseStatus(e.target.value)}
-              title="Filter Status Course"
+              title="Filter Status Kursus"
               placeholder="Semua Status"
               clearable={false}
               className="h-10 w-full rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
@@ -402,7 +402,7 @@ export default function GradesStudentDetailModal({
             <SearchableSelect
               value={modalCourseCategory}
               onChange={(e) => setModalCourseCategory(e.target.value)}
-              title="Filter Kategori Course"
+              title="Filter Kategori Kursus"
               placeholder="Semua Kategori"
               clearable={false}
               className="h-10 w-full rounded-xl border border-outline bg-white px-3 text-xs font-medium text-on-surface dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
@@ -419,7 +419,7 @@ export default function GradesStudentDetailModal({
               <thead className="sticky top-0 z-10">
                 <tr className="border-b border-outline bg-[#f3f1ee] text-[10.5px] font-bold uppercase tracking-wider text-[#25292e] dark:border-[#2e2e2e] dark:bg-[#202020] dark:text-[#ededed]">
                   <th className="w-[92px] !px-2 py-2.5 text-center">Kode</th>
-                  <th className="min-w-[175px] !px-2.5 py-2.5 text-center">Nama Course</th>
+                  <th className="min-w-[175px] !px-2.5 py-2.5 text-center">Nama Kursus</th>
                   <th className="w-[84px] !px-2 py-2.5 text-center">Kategori</th>
                   <th className="w-[126px] !px-2 py-2.5 text-center">Waktu Dibuka</th>
                   <th className="w-[104px] !px-2 py-2.5 text-center">Post Test</th>
@@ -449,7 +449,7 @@ export default function GradesStudentDetailModal({
                     <td colSpan={10} className="dls-empty-cell px-4 py-10 text-center text-muted">
                       <div className="dls-empty-state flex w-full flex-col items-center justify-center text-center">
                         <p className="text-sm font-medium text-muted">
-                          Tidak ada course yang cocok dengan filter pencarian.
+                          Tidak ada kursus yang cocok dengan filter pencarian.
                         </p>
                       </div>
                     </td>

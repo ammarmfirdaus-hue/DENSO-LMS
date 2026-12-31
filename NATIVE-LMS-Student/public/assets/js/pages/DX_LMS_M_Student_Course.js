@@ -323,13 +323,13 @@
             if (isUnpublished) {
                 var label = unpublishedTitle ? ('"' + unpublishedTitle + '" ') : '';
                 window.DLS.warning(
-                    'Course Sedang Diperbarui',
+                    'Kursus Sedang Diperbarui',
                     'Course ' + label + 'sedang ditarik sementara dari publikasi oleh Admin/Trainer untuk pembaruan materi/soal. Progres belajar Anda tetap tersimpan aman.'
                 );
             } else if (isEnrolled) {
-                window.DLS.success('Berhasil Mendaftar!', 'Course baru berhasil ditambahkan ke My Course Anda.');
+                window.DLS.success('Berhasil Mendaftar!', 'Kursus baru berhasil ditambahkan ke Kursus Saya Anda.');
             } else if (isError) {
-                window.DLS.error('Gagal Mendaftar', enrollReason || 'Course belum dapat didaftarkan. Silakan coba kembali.');
+                window.DLS.error('Gagal Mendaftar', enrollReason || 'Kursus belum dapat didaftarkan. Silakan coba kembali.');
             } else {
                 /* Guarded above by !isEnrolled && !isError && !isUnpublished */
             }

@@ -26,7 +26,7 @@
     if (course.has_access) return 'Buka course';
     if (course.access_status === 'pending') return 'Menunggu persetujuan Admin';
     if (course.access_status === 'rejected') return 'Lihat alasan & ajukan ulang';
-    return 'Minta akses course';
+    return 'Minta akses kursus';
   }
 
   // Builds fallback course cards via safe DOM APIs when the server did not render any.
@@ -36,7 +36,7 @@
     if (!courses.length) {
       const empty = document.createElement('p');
       empty.className = 'col-span-full rounded-xl border border-outline-variant bg-surface-container-lowest p-6 text-center text-on-surface-variant';
-      empty.textContent = 'Belum ada course yang tersedia.';
+      empty.textContent = 'Belum ada kursus yang tersedia.';
       target.append(empty);
       return;
     }
@@ -66,7 +66,7 @@
       code.textContent = course.course_code;
       const description = document.createElement('p');
       description.className = 'mt-3 line-clamp-3 text-sm text-on-surface-variant';
-      description.textContent = course.description || 'Materi pembelajaran tersedia di dalam course.';
+      description.textContent = course.description || 'Materi pembelajaran tersedia di dalam kursus.';
       const progress = document.createElement('p');
       progress.className = 'mt-4 text-sm font-semibold text-tertiary';
       const percentage = Math.max(0, Math.min(100, Number(course.progress) || 0));

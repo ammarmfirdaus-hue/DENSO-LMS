@@ -169,7 +169,7 @@ export default function ReviewerPortalPage() {
       setComment(savedComment || data?.course?.reviewer_comment || '');
     } catch (e) {
       setError(e.message);
-      void showAlert.error('Gagal Memuat Detail Course', e.message);
+      void showAlert.error('Gagal Memuat Detail Kursus', e.message);
     }
   }
 
@@ -234,7 +234,7 @@ export default function ReviewerPortalPage() {
       } catch {}
       void showAlert.success(
         isApprove ? 'Course Disetujui' : 'Catatan Revisi Dikirim',
-        isApprove ? 'Course telah disetujui dan siap diterbitkan Admin.' : 'Course dikembalikan untuk diperbaiki.'
+        isApprove ? 'Kursus telah disetujui dan siap diterbitkan Admin.' : 'Course dikembalikan untuk diperbaiki.'
       );
       await loadQueue(sessionToken);
       setOverview(await api(`/courses/${targetId}/review-overview`, tokOpt));
@@ -304,7 +304,7 @@ export default function ReviewerPortalPage() {
             Review Course, Sesi &amp; Post Test
           </h1>
           <p className="mt-1 text-xs text-muted sm:text-sm">
-            Periksa kelayakan course, sesi materi, dan evaluasi sebelum dipublikasikan.
+            Periksa kelayakan kursus, sesi materi, dan evaluasi sebelum dipublikasikan.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">

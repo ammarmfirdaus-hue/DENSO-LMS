@@ -39,7 +39,7 @@ function dlsRenderRiwayatTopSummary(array $stats, array $completedCourses, array
             <p class="text-sm font-semibold text-[#25292e] dark:text-white">Riwayat &amp; Sertifikat</p>
             <label class="relative w-full sm:w-64">
                 <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[17px] text-[#666d75]" aria-hidden="true">search</span>
-                <input id="searchInput" type="search" class="h-9 w-full rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] pl-9 pr-3 text-xs text-[#25292e] dark:text-white" placeholder="Cari riwayat course...">
+                <input id="searchInput" type="search" class="h-9 w-full rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] pl-9 pr-3 text-xs text-[#25292e] dark:text-white" placeholder="Cari riwayat kursus...">
             </label>
         </div>
     </section>
@@ -58,7 +58,7 @@ function dlsRenderRiwayatTopSummary(array $stats, array $completedCourses, array
                 </div>
             </div>
             <div class="grid w-full grid-cols-2 items-center gap-2.5 shrink-0 sm:flex sm:w-auto">
-                <a href="?route=/student/courses" class="dls-riwayat-cta inline-flex h-10 items-center justify-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-4 text-xs font-semibold text-[#181824] dark:text-[#ededed] transition hover:border-[#d71920]">Semua Course</a>
+                <a href="?route=/student/courses" class="dls-riwayat-cta inline-flex h-10 items-center justify-center rounded-lg border border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#242424] px-4 text-xs font-semibold text-[#181824] dark:text-[#ededed] transition hover:border-[#d71920]">Semua Kursus</a>
                 <a href="?route=/student/course/detail&amp;id=<?= urlencode($quickResumeCoursePublicId) ?>" class="dls-riwayat-cta inline-flex h-10 items-center justify-center rounded-lg bg-[#d71920] px-4 text-xs font-bold text-white transition hover:bg-[#b9141b]"><?= $resumeLabel ?></a>
             </div>
         </div>
@@ -87,14 +87,14 @@ function dlsRenderRiwayatCoursesAndCerts(array $completedCourses, array $certifi
         if (empty($completedCourses)) : ?>
         <div class="flex <?= $emptyCardCls ?>">
             <span class="material-symbols-outlined mb-3 block text-[40px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">history_edu</span>
-            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Belum ada riwayat course selesai.</p>
-            <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Course yang telah Anda selesaikan akan tampil di sini.</p>
+            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Belum ada riwayat kursus selesai.</p>
+            <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Kursus yang telah Anda selesaikan akan tampil di sini.</p>
         </div>
         <?php else : ?>
         <div id="riwayatFilterEmpty" class="hidden [&:not(.hidden)]:flex <?= $emptyCardCls ?>">
             <span class="material-symbols-outlined mb-3 block text-[40px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">search_off</span>
-            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Tidak ada riwayat course yang cocok dengan kriteria pencarian.</p>
-            <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Coba ubah kata kunci pencarian untuk melihat course lainnya.</p>
+            <p class="text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Tidak ada riwayat kursus yang cocok dengan kriteria pencarian.</p>
+            <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]">Coba ubah kata kunci pencarian untuk melihat kursus lainnya.</p>
         </div>
         <?php endif; ?>
     </section>
@@ -104,7 +104,7 @@ function dlsRenderRiwayatCoursesAndCerts(array $completedCourses, array $certifi
             <div>
                 <p class="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d71920] dark:text-[#ff5f63]">Pencapaian &amp; Penghargaan</p>
                 <h2 class="mt-0.5 text-lg font-bold text-[#25292e] dark:text-[#ededed]">Sertifikat &amp; Penghargaan Saya</h2>
-                <p class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]">Dokumen penghargaan yang diterbitkan untuk course yang telah Anda selesaikan 100%.</p>
+                <p class="mt-0.5 text-xs text-[#666d75] dark:text-[#8f8f8f]">Dokumen penghargaan yang diterbitkan untuk kursus yang telah Anda selesaikan 100%.</p>
             </div>
             <span class="inline-flex items-center rounded-full border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-3 py-1 text-xs font-semibold tabular-nums text-[#25292e] dark:text-[#ededed]"><?= count($certificates) ?> Dokumen</span>
         </div>
@@ -118,7 +118,7 @@ function dlsRenderRiwayatCoursesAndCerts(array $completedCourses, array $certifi
         <div class="rounded-xl border border-dashed border-[#e2dfda] dark:border-[#3f3f3f] bg-white dark:bg-[#1a1a1a] p-8 text-center">
             <span class="mx-auto grid size-12 place-items-center rounded-xl bg-[#f8f7f5] dark:bg-[#242424] text-[#666d75] dark:text-[#8f8f8f]"><span class="material-symbols-outlined text-[26px]" aria-hidden="true">workspace_premium</span></span>
             <p class="mt-3 text-sm font-semibold text-[#25292e] dark:text-[#ededed]">Belum ada sertifikat atau penghargaan yang diterbitkan</p>
-            <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]"><?= $riwDone > 0 ? 'Course yang telah selesai 100% akan mendapatkan sertifikat/penghargaan setelah diterbitkan oleh Teacher atau Admin.' : 'Selesaikan course hingga 100% agar berhak menerima sertifikat dan penghargaan.' ?></p>
+            <p class="mt-1 text-xs text-[#666d75] dark:text-[#8f8f8f]"><?= $riwDone > 0 ? 'Kursus yang telah selesai 100% akan mendapatkan sertifikat/penghargaan setelah diterbitkan oleh Teacher atau Admin.' : 'Selesaikan course hingga 100% agar berhak menerima sertifikat dan penghargaan.' ?></p>
         </div>
         <?php endif; ?>
     </section>
@@ -235,9 +235,9 @@ function dlsRenderViewDxLmsTStudentRiwayat(array $dlsVars = []): void
     <main class="dls-main flex-1 pt-[72px] pb-32 lg:ml-[240px] transition-all duration-300">
         <?php dlsRenderComponent('DX_LMS_M_Workspace_Topbar', [
             'topbar_title' => 'Riwayat Belajar',
-            'topbar_subtitle' => 'Pantau course yang telah Anda selesaikan dan pencapaian nilainya.',
+            'topbar_subtitle' => 'Pantau kursus yang telah Anda selesaikan dan pencapaian nilainya.',
             'topbar_search_id' => 'searchInput',
-            'topbar_search_placeholder' => 'Cari riwayat course...',
+            'topbar_search_placeholder' => 'Cari riwayat kursus...',
         ]); ?>
         <?php dlsRenderRiwayatTopSummary($statsArr, $completedArr, $certsArr, $quickCourse, $quickPublicId); ?>
         <?php dlsRenderRiwayatCoursesAndCerts($completedArr, $certsArr, $riwDone); ?>

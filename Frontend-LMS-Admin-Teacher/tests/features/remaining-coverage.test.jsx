@@ -28,7 +28,7 @@ describe('RecommendationCard', () => {
       />
     );
 
-    expect(screen.getByText('Belum ada course aktif yang ditugaskan atau dibuat oleh Anda.')).toBeTruthy();
+    expect(screen.getByText('Belum ada kursus aktif yang ditugaskan atau dibuat oleh Anda.')).toBeTruthy();
     fireEvent.click(screen.getByText('Dina Student'));
     expect(setSelectedStudent).toHaveBeenCalledWith({ npk: '400001', fullname: 'Dina Student' });
     expect(setStudentSearch).toHaveBeenCalledWith('Dina Student (400001)');

@@ -43,8 +43,8 @@ function CoursesCatalogContent({ listLoading, coursesLength, pagedItems, cardPro
     );
   }
   const emptyTitle = coursesLength
-    ? 'Tidak ada course yang cocok dengan pencarian atau filter kategori.'
-    : 'Belum ada course yang terdaftar untuk akun ini.';
+    ? 'Tidak ada kursus yang cocok dengan pencarian atau filter kategori.'
+    : 'Belum ada kursus yang terdaftar untuk akun ini.';
   return (
     <Card className="w-full border-dashed text-center">
       <div className="flex w-full flex-col items-center justify-center py-8 text-center text-muted">
@@ -167,7 +167,7 @@ export default function CoursesPage() {
         if (seq !== loadSeqRef.current) return;
         if (!silent) {
           setError(e.message);
-          void showAlert.error('Gagal Memuat Daftar Course', e.message);
+          void showAlert.error('Gagal Memuat Daftar Kursus', e.message);
         }
       } finally {
         setLoading(false);
@@ -189,7 +189,7 @@ export default function CoursesPage() {
       } catch (e) {
         if (!active || seq !== loadSeqRef.current) return;
         setError(e.message);
-        void showAlert.error('Gagal Memuat Daftar Course', e.message);
+        void showAlert.error('Gagal Memuat Daftar Kursus', e.message);
       } finally {
         if (active) setLoading(false);
       }
@@ -276,10 +276,10 @@ export default function CoursesPage() {
         method: 'PUT',
         body: JSON.stringify({ trainerNpk: assignments[course.course_id] ?? course.assigned_trainer_npk ?? '' }),
       });
-      setNotice('Teacher course berhasil diperbarui.');
+      setNotice('Teacher kursus berhasil diperbarui.');
       void showAlert.success(
         'Teacher Berhasil Ditugaskan',
-        `Penugasan teacher untuk course "${course.title}" telah diperbarui.`
+        `Penugasan teacher untuk kursus "${course.title}" telah diperbarui.`
       );
       await load();
     } catch (e) {
@@ -295,12 +295,12 @@ export default function CoursesPage() {
     const learnerCount = Number(course.active_learners_count || 0) + Number(course.completed_learners_count || 0);
     const learnerHint =
       learnerCount > 0
-        ? ` Saat ini terdapat ${learnerCount} student terdaftar yang memiliki progres/nilai pada course ini.`
+        ? ` Saat ini terdapat ${learnerCount} student terdaftar yang memiliki progres/nilai pada kursus ini.`
         : '';
     const confirmed = await showAlert.confirm({
-      title: 'Hapus Course Permanen?',
+      title: 'Hapus Kursus Permanen?',
       text: `Course "${course.title}" (${course.course_code}) beserta seluruh sesi, materi, soal Pretest/Quiz/Post Test, forum, dan data enrollment terkait akan dihapus permanen.${learnerHint} Tindakan ini tidak dapat dibatalkan.`,
-      confirmText: 'Ya, Hapus Course',
+      confirmText: 'Ya, Hapus Kursus',
       cancelText: 'Batal',
       danger: true,
     });
@@ -328,8 +328,8 @@ export default function CoursesPage() {
     <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Manajemen Pembelajaran"
-        title="Manajemen Course"
-        description="Katalog course, trainer, sesi, dan status review."
+        title="Manajemen Kursus"
+        description="Katalog kursus, trainer, sesi, dan status review."
         onRefresh={() => load()}
         refreshing={loading}
         actions={
@@ -354,12 +354,12 @@ export default function CoursesPage() {
                 className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-container"
               >
                 <Plus className="size-4" />
-                Buat Course Baru
+                Buat Kursus Baru
               </Link>
             )}
             <span className="inline-flex items-center gap-2 rounded-lg border border-outline/60 bg-surface-lowest px-3.5 py-2 text-xs font-semibold text-on-surface-variant dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#dedede]">
               <BookOpen className="size-3.5 text-primary" />
-              Total {courses.length} course terdaftar
+              Total {courses.length} kursus terdaftar
             </span>
           </div>
         }
@@ -381,12 +381,12 @@ export default function CoursesPage() {
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
-          label="Total Course"
+          label="Total Kursus"
           to="/courses#courses-list"
           value={summary.total}
           icon={<BookOpen className="size-5" />}
           tone="secondary"
-          subtext="Seluruh course aktif di katalog"
+          subtext="Seluruh kursus aktif di katalog"
           loading={loading}
         />
         <StatCard
@@ -404,7 +404,7 @@ export default function CoursesPage() {
           value={summary.totalSessions}
           icon={<Layers className="size-5" />}
           tone="info"
-          subtext="Pertemuan di semua course"
+          subtext="Pertemuan di semua kursus"
           loading={loading}
         />
         <StatCard
@@ -421,9 +421,9 @@ export default function CoursesPage() {
       <section id="courses-list" className="scroll-mt-20 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-on-surface">Katalog Course</h2>
+            <h2 className="text-lg font-bold text-on-surface">Katalog Kursus</h2>
             <p className="text-xs text-muted">
-              Menampilkan {filteredCourses.length} dari {courses.length} course yang tersedia.
+              Menampilkan {filteredCourses.length} dari {courses.length} kursus yang tersedia.
             </p>
           </div>
           {isAdmin && filteredCourses.length > 0 && (
@@ -496,7 +496,7 @@ export default function CoursesPage() {
         <ListFilterBar
           search={courseSearch}
           onSearch={setCourseSearch}
-          placeholder="Cari kode course, judul, deskripsi, atau teacher..."
+          placeholder="Cari kode kursus, judul, deskripsi, atau teacher..."
           filter={category === 'Pilihan' ? 'Opsional' : category}
           onFilter={setCategory}
           label="Filter kategori"

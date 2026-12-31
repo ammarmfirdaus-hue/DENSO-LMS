@@ -37,16 +37,16 @@ const GUIDES = [
       'Panduan lengkap membuat kurikulum pelatihan, mengatur sesi pertemuan, mengunggah sampul, dan menugaskan pengampu.',
     steps: [
       {
-        title: 'Membuat Course Baru',
-        desc: 'Buka menu Pembelajaran > Kelola Course, lalu klik tombol "+ Buat Course Baru". Masukkan kode unik course (contoh: DENSO-MFG-01), judul lengkap, deskripsi tujuan pelatihan, kategori (Wajib bagi seluruh karyawan atau Opsional untuk pengembangan mandiri), dan pilih Trainer pengampu.',
+        title: 'Membuat Kursus Baru',
+        desc: 'Buka menu Pembelajaran > Kelola Kursus, lalu klik tombol "+ Buat Kursus Baru". Masukkan kode unik course (contoh: DENSO-MFG-01), judul lengkap, deskripsi tujuan pelatihan, kategori (Wajib bagi seluruh karyawan atau Opsional untuk pengembangan mandiri), dan pilih Trainer pengampu.',
       },
       {
         title: 'Menyusun Sesi Pertemuan & Modul',
-        desc: 'Pada halaman Detail Course, gunakan panel "Manajemen Sesi Pertemuan" untuk menambahkan sesi pertemuan (Sesi 1, Sesi 2, dst.). Setiap sesi dapat memiliki judul fokus pembahasan dan urutan yang fleksibel.',
+        desc: 'Pada halaman Detail Kursus, gunakan panel "Manajemen Sesi Pertemuan" untuk menambahkan sesi pertemuan (Sesi 1, Sesi 2, dst.). Setiap sesi dapat memiliki judul fokus pembahasan dan urutan yang fleksibel.',
       },
       {
         title: 'Mengunggah Foto Sampul Course',
-        desc: 'Klik tombol "Unggah Sampul" pada kartu header course. Sistem mendukung gambar format JPG, PNG, atau WebP. Gambar sampul akan otomatis dioptimasi dan ditampilkan pada katalog siswa.',
+        desc: 'Klik tombol "Unggah Sampul" pada kartu header kursus. Sistem mendukung gambar format JPG, PNG, atau WebP. Gambar sampul akan otomatis dioptimasi dan ditampilkan pada katalog siswa.',
       },
     ],
   },
@@ -60,7 +60,7 @@ const GUIDES = [
     steps: [
       {
         title: 'Pengajuan Materi oleh Trainer',
-        desc: 'Trainer membuka menu Kelola Materi > "+ Ajukan Materi Baru". Pilih course dan sesi pertemuan tujuan, tentukan format materi (Video MP4/WebM hingga 250 MB, Dokumen PDF/Docx, Teks Pelatihan, atau Tautan Interaktif), isi ringkasan materi, lalu kirim ke antrean.',
+        desc: 'Trainer membuka menu Kelola Materi > "+ Ajukan Materi Baru". Pilih kursus dan sesi pertemuan tujuan, tentukan format materi (Video MP4/WebM hingga 250 MB, Dokumen PDF/Docx, Teks Pelatihan, atau Tautan Interaktif), isi ringkasan materi, lalu kirim ke antrean.',
       },
       {
         title: 'Pemeriksaan Pra-Review oleh Admin',
@@ -86,7 +86,7 @@ const GUIDES = [
     steps: [
       {
         title: 'Menyusun Paket Quiz Course',
-        desc: 'Pada menu Kelola Quiz, pilih course yang ingin dievaluasi lalu klik "Buat Quiz" atau "Edit Quiz". Atur judul kuis, petunjuk pengerjaan, nilai kelulusan minimal (Passing Score, misal 75), dan tambahkan pertanyaan pilihan ganda (opsi A hingga D) beserta kunci jawaban yang benar.',
+        desc: 'Pada menu Kelola Quiz, pilih kursus yang ingin dievaluasi lalu klik "Buat Quiz" atau "Edit Quiz". Atur judul kuis, petunjuk pengerjaan, nilai kelulusan minimal (Passing Score, misal 75), dan tambahkan pertanyaan pilihan ganda (opsi A hingga D) beserta kunci jawaban yang benar.',
       },
       {
         title: 'Pemantauan Capaian & Input Nilai Akhir Siswa',
@@ -104,7 +104,7 @@ const GUIDES = [
   },
   {
     id: 'enrollments-approval',
-    title: '4. Pendaftaran Siswa & Persetujuan Course (Enrollments)',
+    title: '4. Pendaftaran Siswa & Persetujuan Kursus (Enrollments)',
     roles: ['admin', 'teacher'],
     icon: UserCheck,
     summary: 'Mekanisme penerimaan siswa baik melalui permintaan mandiri maupun rekomendasi langsung instruktur.',
@@ -115,7 +115,7 @@ const GUIDES = [
       },
       {
         title: 'Rekomendasi Langsung oleh Trainer',
-        desc: 'Trainer dapat merekomendasikan siswa tertentu agar dimasukkan ke dalam kelas pelatihan dengan mengisi formulir "Rekomendasikan Student" pada halaman Persetujuan Course.',
+        desc: 'Trainer dapat merekomendasikan siswa tertentu agar dimasukkan ke dalam kelas pelatihan dengan mengisi formulir "Rekomendasikan Student" pada halaman Persetujuan Kursus.',
       },
       {
         title: 'Persetujuan / Penolakan Akses',
@@ -132,7 +132,7 @@ const GUIDES = [
     steps: [
       {
         title: 'Manajemen Forum Diskusi per Sesi Pertemuan',
-        desc: 'Pilih course dan sesi pertemuan pada menu Forum Diskusi. Instruktur dapat mengaktifkan sakelar "Forum Dibuka" agar peserta dapat bertanya. Pesan balasan masuk secara real-time melalui koneksi Server-Sent Events (SSE).',
+        desc: 'Pilih kursus dan sesi pertemuan pada menu Forum Diskusi. Instruktur dapat mengaktifkan sakelar "Forum Dibuka" agar peserta dapat bertanya. Pesan balasan masuk secara real-time melalui koneksi Server-Sent Events (SSE).',
       },
       {
         title: 'Kirim Notifikasi Broadcast & Checklist Anggota Spesifik',

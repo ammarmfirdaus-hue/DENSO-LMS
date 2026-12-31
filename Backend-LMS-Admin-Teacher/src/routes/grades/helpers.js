@@ -224,7 +224,7 @@ async function notifyStudentGradePublished({
   });
   const title = `Nilai Course Telah Dipublikasi: ${courseTitle}`.slice(0, 180);
   const message = [
-    `Halo, nilai evaluasi Anda pada course "${courseTitle}" (${courseCode}) telah dikoreksi dan dipublikasikan oleh ${actor.name || actor.sub}.`,
+    `Halo, nilai evaluasi Anda pada kursus "${courseTitle}" (${courseCode}) telah dikoreksi dan dipublikasikan oleh ${actor.name || actor.sub}.`,
     lines.length ? '\nRincian Nilai:\n' + lines.join('\n') : '',
     '\nSilakan buka menu Detail Riwayat / Nilai untuk melihat rincian lengkap skor Pretest, Quiz Modul, dan Post Test Anda.',
   ]
@@ -259,7 +259,7 @@ async function resolveAuthorizedGradeContext(req, res) {
       WHERE c.course_code=@courseCode
         AND (@isAdmin=1 OR c.created_by=@teacher OR c.assigned_trainer_npk=@teacher)`);
   if (!access.recordset.length) {
-    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan atau di luar akses Anda.' } });
     return null;
   }
   const studentPool = studentAuth.getStudentManagementPool();

@@ -31,7 +31,7 @@ function registerPublicRoutes(router) {
   router.post('/review-links/redeem', async (req, res, next) => {
     const token = z.string().trim().min(20).max(200).safeParse(req.body?.token);
     if (!token.success)
-      return res.status(400).json({ error: { code: 'INVALID_TOKEN', message: 'Token review course tidak valid.' } });
+      return res.status(400).json({ error: { code: 'INVALID_TOKEN', message: 'Token review kursus tidak valid.' } });
     const tokenHash = crypto.createHash('sha256').update(token.data).digest('hex');
     try {
       const result = await pool.request().input('hash', sql.Char(64), tokenHash).query(`
@@ -42,7 +42,7 @@ function registerPublicRoutes(router) {
       if (!link)
         return res
           .status(401)
-          .json({ error: { code: 'TOKEN_EXPIRED', message: 'Link review course sudah digunakan atau kedaluwarsa.' } });
+          .json({ error: { code: 'TOKEN_EXPIRED', message: 'Link review kursus sudah digunakan atau kedaluwarsa.' } });
 
       const reviewerResult = await pool
         .request()
@@ -58,7 +58,7 @@ function registerPublicRoutes(router) {
         includeSubmissions: false,
         user: { role: 'reviewer', sub: reviewer.employee_npk },
       });
-      if (!overview) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!overview) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan.' } });
 
       const reviewToken = jwt.sign(
         {

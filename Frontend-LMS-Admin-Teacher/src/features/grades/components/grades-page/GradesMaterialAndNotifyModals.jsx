@@ -145,7 +145,7 @@ function renderCourseMaterialDetailBody({
               <tr className="dls-empty-row">
                 <td colSpan={5} className="dls-empty-cell px-4 py-10 text-center text-muted">
                   <div className="dls-empty-state flex w-full flex-col items-center justify-center text-center">
-                    <p className="text-sm font-medium text-muted">Belum ada materi aktif pada course ini.</p>
+                    <p className="text-sm font-medium text-muted">Belum ada materi aktif pada kursus ini.</p>
                   </div>
                 </td>
               </tr>
@@ -255,8 +255,8 @@ export function GradesNotifyModal({ notifying, sendEmail, setSendEmail, busy, on
               rows="4"
               defaultValue={
                 notifying.score == null
-                  ? `Mohon selesaikan tugas pada course ${notifying.course_title || notifying.course_code}.`
-                  : `Nilai Anda untuk course ${notifying.course_title || notifying.course_code} adalah ${notifying.score}. ${notifying.grade_feedback || ''}`
+                  ? `Mohon selesaikan tugas pada kursus ${notifying.course_title || notifying.course_code}.`
+                  : `Nilai Anda untuk kursus ${notifying.course_title || notifying.course_code} adalah ${notifying.score}. ${notifying.grade_feedback || ''}`
               }
               className="mt-1.5 w-full rounded-md border border-outline bg-surface-lowest p-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-[#3f3f3f] dark:bg-[#1a1a1a] dark:text-[#ededed]"
             />

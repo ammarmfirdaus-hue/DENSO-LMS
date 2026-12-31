@@ -70,7 +70,7 @@ function dlsRenderViewDxLmsTStudentForumCategory(array $dlsVars = []): void
             <?php if ($isRiwayatFlag) : ?>
             <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
                 <span class="material-symbols-outlined shrink-0 text-[18px] text-slate-500" aria-hidden="true">lock_clock</span>
-                <span>Course telah tuntas. Forum ini bersifat arsip (hanya baca).</span>
+                <span>Kursus telah tuntas. Forum ini bersifat arsip (hanya baca).</span>
             </div>
             <?php elseif ($isLockedFlag) : ?>
             <div class="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">

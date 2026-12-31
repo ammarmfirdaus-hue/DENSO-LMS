@@ -246,7 +246,7 @@ describe('overall grading panel, modals, and JobsCenter', () => {
       submitReleaseGrades,
     };
     render(<GradesReleaseModal state={state} />);
-    fireEvent.click(screen.getByText(/Semua Course/i));
+    fireEvent.click(screen.getByText(/Semua Kursus/i));
     fireEvent.click(screen.getByText(/Semua Student/i));
     fireEvent.submit(screen.getByText(/1\. Cakupan Course/i).closest('form'));
     expect(setReleaseCourseScope).toHaveBeenCalledWith('all_courses');

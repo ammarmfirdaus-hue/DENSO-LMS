@@ -188,7 +188,7 @@ function dlsRenderProfilDetailInfoSections(array $p, array $ls): void
             <?php if (($ls['mandatory_incomplete'] ?? 0) > 0) : ?>
             <div class="flex items-center gap-3 bg-error/[0.04] border border-error/15 rounded-xl p-3">
                 <span class="material-symbols-outlined text-error text-[20px]" style="font-variation-settings:'FILL' 1;">warning</span>
-                <div class="flex-1"><p class="text-[13px] text-on-surface font-semibold"><?= $ls['mandatory_incomplete'] ?> Course Wajib Belum Selesai</p><p class="text-[11px] text-on-surface-variant">Segera selesaikan untuk memenuhi target pembelajaran Anda.</p></div>
+                <div class="flex-1"><p class="text-[13px] text-on-surface font-semibold"><?= $ls['mandatory_incomplete'] ?> Kursus Wajib Belum Selesai</p><p class="text-[11px] text-on-surface-variant">Segera selesaikan untuk memenuhi target pembelajaran Anda.</p></div>
                 <a href="?route=/student/courses" class="shrink-0 text-primary font-label-sm font-bold hover:underline">Lihat</a>
             </div>
             <?php endif; ?>

@@ -147,7 +147,7 @@ export default function QuizDetailModal({ course, details, loading, canManageQui
         ) : (
           <div className="rounded-lg border border-dashed border-outline/60 p-6 text-center text-sm text-muted">
             <ClipboardCheck className="mx-auto size-8 text-muted/60" />
-            <p className="mt-2 font-medium">Belum ada quiz yang dikonfigurasi untuk course ini.</p>
+            <p className="mt-2 font-medium">Belum ada quiz yang dikonfigurasi untuk kursus ini.</p>
             <p className="mt-0.5 text-xs">Klik tombol Buat Quiz untuk membuat soal evaluasi bagi peserta.</p>
           </div>
         )}

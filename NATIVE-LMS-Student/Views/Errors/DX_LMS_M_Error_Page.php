@@ -29,7 +29,7 @@ function dlsRenderViewDxLmsMErrorPage(array $dlsVars = []): void
     $translatedTitle = class_exists('Lang') ? Lang::get($displayTitle) : $displayTitle;
     $isAuthed = !empty($_SESSION['user']);
     $homeHref = $isAuthed ? '?route=/student/courses' : '?route=/login';
-    $homeLabel = $isAuthed ? 'Ke My Course' : 'Ke Halaman Login';
+    $homeLabel = $isAuthed ? 'Ke Kursus Saya' : 'Ke Halaman Login';
     $langCode = class_exists('Lang') ? Lang::locale() : 'id';
     $titleOut = class_exists('Lang') ? Lang::get($displayTitle) : $displayTitle;
     $msgOut = class_exists('Lang') ? Lang::get($displayMessage) : $displayMessage;

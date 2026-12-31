@@ -674,7 +674,7 @@ describe('Final over-80% push across modals, settings, and edge cases', () => {
     // CreateCoursePage full submit success (L791, L793) & fail (L796) + generateNextCode (L820)
     cleanup();
     wrapOutlet(<CreateCoursePage />);
-    expect(await screen.findByText(/Buat Course/i)).toBeTruthy();
+    expect(await screen.findByText(/Buat Kursus/i)).toBeTruthy();
     const genBtn = screen.queryAllByRole('button').find((b) => /Generate|Otomatis/i.test(b.textContent || ''));
     if (genBtn) fireEvent.click(genBtn);
     const ccCode = document.querySelector('input[name="courseCode"], input[placeholder*="DX-"]');

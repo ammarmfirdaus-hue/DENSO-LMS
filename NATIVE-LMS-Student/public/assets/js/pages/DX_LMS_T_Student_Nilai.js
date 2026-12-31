@@ -72,7 +72,7 @@
 
     function renderEvaluationsHtml(evals) {
         if (!evals.length) {
-            return '<div class="sn-detail-empty">Belum ada evaluasi (Pretest, Quiz Modul, atau Post Test) pada course ini.</div>';
+            return '<div class="sn-detail-empty">Belum ada evaluasi (Pretest, Quiz Modul, atau Post Test) pada kursus ini.</div>';
         }
         return '<div style="display:flex;flex-direction:column;gap:10px;">' + evals.map(renderEvalCard).join('') + '</div>';
     }

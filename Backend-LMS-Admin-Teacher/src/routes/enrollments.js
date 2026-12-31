@@ -93,7 +93,7 @@ router.post(
         return res.status(404).json({
           error: {
             code: 'COURSE_NOT_FOUND',
-            message: 'Course tidak ditemukan atau tidak berada dalam tanggung jawab Anda.',
+            message: 'Kursus tidak ditemukan atau tidak berada dalam tanggung jawab Anda.',
           },
         });
       const requestId = await createTeacherRecommendation({ studentNpk, courseCode, teacherNpk: req.user.sub, note });
@@ -204,7 +204,7 @@ router.post(
       if (!course)
         return res
           .status(404)
-          .json({ error: { code: 'COURSE_NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
+          .json({ error: { code: 'COURSE_NOT_FOUND', message: 'Kursus tidak ditemukan atau di luar akses Anda.' } });
 
       await pool
         .request()

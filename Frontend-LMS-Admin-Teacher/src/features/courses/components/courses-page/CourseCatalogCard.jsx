@@ -35,7 +35,7 @@ function CourseCoverThumbnail({ course }) {
   return (
     <Link
       to={`/courses/view/${course.public_id || course.course_id}`}
-      aria-label={`Buka detail course ${course.title}`}
+      aria-label={`Buka detail kursus ${course.title}`}
       className="relative block aspect-video w-full overflow-hidden bg-slate-900"
     >
       {src && !failed ? (
@@ -156,7 +156,7 @@ export default function CourseCatalogCard({
         </h3>
 
         <p className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-muted">
-          {course.description || 'Belum ada deskripsi ringkas untuk course ini.'}
+          {course.description || 'Belum ada deskripsi ringkas untuk kursus ini.'}
         </p>
 
         <div className="mt-auto pt-4">
@@ -214,7 +214,7 @@ export default function CourseCatalogCard({
               data-dls-action-ignore="true"
               className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-transparent bg-[#25292e] px-4 text-sm font-semibold text-white transition hover:bg-[#d71920] dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#ededed] dark:hover:border-[#d71920] dark:hover:bg-[#d71920] dark:hover:text-white"
             >
-              <span className="truncate">Buka Detail Course</span>
+              <span className="truncate">Buka Detail Kursus</span>
               <ArrowRight className="size-4 shrink-0" />
             </Link>
             {isAdmin && (

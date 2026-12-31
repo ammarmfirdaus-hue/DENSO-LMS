@@ -127,7 +127,7 @@ function sessionInput(req, res, next) {
   const sessionCode = sessionCodeSchema.safeParse(
     req.params.sessionCode || req.body?.sessionCode || req.query.sessionCode
   );
-  if (!courseCode.success || !sessionCode.success) return inputError(res, 'Course atau sesi forum tidak valid.');
+  if (!courseCode.success || !sessionCode.success) return inputError(res, 'Kursus atau sesi forum tidak valid.');
   req.forumContext = { courseCode: courseCode.data, sessionCode: sessionCode.data };
   next();
 }

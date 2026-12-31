@@ -86,8 +86,8 @@ export function useCourseDetailDerived({
   const isCoursePendingReview = courseReviewStatus === 'pending_review' || courseReviewStatus === 'pending_admin';
   const isCourseEditLocked = isCoursePublished || isCoursePendingReview;
   const editLockTitle = isCoursePendingReview
-    ? 'Course sedang menunggu pemeriksaan Reviewer — penyuntingan dikunci sementara'
-    : 'Tarik course dari publikasi terlebih dahulu untuk mengedit';
+    ? 'Kursus sedang menunggu pemeriksaan Reviewer — penyuntingan dikunci sementara'
+    : 'Tarik kursus dari publikasi terlebih dahulu untuk mengedit';
   const canUnpublishCourse = canPublishMaterial || canSendToReviewer || hasPermission(user, 'courses.create');
   const canDeleteAny = Boolean(
     course &&

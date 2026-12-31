@@ -85,7 +85,7 @@ function dlsRenderViewDxLmsMVerifyCertificate(array $dlsVars = []): void
                     <dd class="mt-0.5 font-semibold" data-no-i18n="true"><?= e((string) ($verifyCert['recipient_name'] ?? '-')) ?></dd>
                 </div>
                 <div>
-                    <dt class="text-[11px] font-semibold uppercase text-[#666d75] dark:text-[#8f8f8f]">Course</dt>
+                    <dt class="text-[11px] font-semibold uppercase text-[#666d75] dark:text-[#8f8f8f]">Kursus</dt>
                     <dd class="mt-0.5 font-semibold" data-no-i18n="true"><?= e((string) ($verifyCert['course_title'] ?? 'DENSO LMS')) ?></dd>
                 </div>
                 <div>

@@ -37,8 +37,8 @@ function ReleaseCoursePickerSection({
   };
 
   const emptyText = allEligibleReleaseCourses.length
-    ? 'Tidak ada course siap publikasi yang cocok dengan pencarian.'
-    : 'Belum ada course yang memiliki student mencapai progres 100% dan menyelesaikan seluruh evaluasi.';
+    ? 'Tidak ada kursus siap publikasi yang cocok dengan pencarian.'
+    : 'Belum ada kursus yang memiliki student mencapai progres 100% dan menyelesaikan seluruh evaluasi.';
   const boxTone =
     releaseSubmitAttempted && !hasCourseSelection
       ? 'border-red-400 bg-red-50/40 ring-2 ring-red-200 dark:border-red-700 dark:bg-red-950/20 dark:ring-red-900/40'
@@ -48,7 +48,7 @@ function ReleaseCoursePickerSection({
     <div className={`space-y-2 rounded-xl border p-3.5 transition dark:bg-[#242424]/30 ${boxTone}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-bold text-on-surface">
-          Pilih Course Siap Publikasi — Progres 100% &amp; Semua Test Selesai ({validSelectedCourses.length} dipilih)
+          Pilih Kursus Siap Publikasi — Progres 100% &amp; Semua Test Selesai ({validSelectedCourses.length} dipilih)
         </span>
         <div className="flex items-center gap-2">
           <button
@@ -80,7 +80,7 @@ function ReleaseCoursePickerSection({
         value={releaseCourseSearch}
         onChange={(e) => setReleaseCourseSearch(e.target.value)}
         onClear={() => setReleaseCourseSearch('')}
-        placeholder="Cari judul atau kode course..."
+        placeholder="Cari judul atau kode kursus..."
         iconClassName="left-2.5 size-3.5 text-muted"
         className="h-9 w-full rounded-lg border border-outline bg-surface-lowest pl-8 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
       />
@@ -190,14 +190,14 @@ function ReleaseStudentsListBody({
   if (!activeReleaseCourseCodes.length) {
     return (
       <p className="p-4 text-center text-xs text-muted">
-        Pilih minimal 1 course pada langkah 1 untuk menampilkan daftar student siap publikasi.
+        Pilih minimal 1 kursus pada langkah 1 untuk menampilkan daftar student siap publikasi.
       </p>
     );
   }
   if (!visibleStudents.length) {
     const msg = allReleaseCourseStudents.length
       ? 'Tidak ada student yang cocok dengan pencarian.'
-      : 'Tidak ada student yang memenuhi syarat (progres 100% + semua test selesai) pada course pilihan.';
+      : 'Tidak ada student yang memenuhi syarat (progres 100% + semua test selesai) pada kursus pilihan.';
     return <p className="p-4 text-center text-xs text-muted">{msg}</p>;
   }
   return (
@@ -403,7 +403,7 @@ export default function GradesReleaseModal({ state }) {
                 { id: 'selected_courses', label: 'Beberapa Course', sub: 'Pilih course tertentu', Icon: BookOpen },
                 {
                   id: 'all_courses',
-                  label: `Semua Course (${allEligibleReleaseCourses.length})`,
+                  label: `Semua Kursus (${allEligibleReleaseCourses.length})`,
                   sub: 'Seluruh course siap',
                   Icon: ClipboardList,
                 },

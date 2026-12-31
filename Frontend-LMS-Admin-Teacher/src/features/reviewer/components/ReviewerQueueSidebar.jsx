@@ -32,20 +32,20 @@ export default function ReviewerQueueSidebar({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onClear={() => setSearch('')}
-          placeholder="Cari judul atau kode course…"
+          placeholder="Cari judul atau kode kursus…"
           className="h-10 w-full rounded-md border border-outline bg-white pl-9 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
         />
         <div className="mt-2.5">
           <SearchableSelect
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            title="Filter Status Course"
+            title="Filter Status Kursus"
             placeholder="Perlu ditinjau"
             clearable={false}
-            aria-label="Filter status course"
+            aria-label="Filter status kursus"
             className="h-10 w-full cursor-pointer rounded-md border border-outline bg-white px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             options={[
-              { value: 'all', label: 'Semua riwayat course' },
+              { value: 'all', label: 'Semua riwayat kursus' },
               { value: 'pending_review', label: 'Perlu ditinjau' },
               { value: 'approved', label: 'Disetujui' },
               { value: 'revision_requested', label: 'Perlu revisi' },
@@ -110,7 +110,7 @@ export default function ReviewerQueueSidebar({
             {!reviewerPage.pagedItems.length && (
               <div className="p-8 text-center">
                 <p className="text-sm font-semibold text-on-surface">
-                  {coursesCount ? 'Tidak ada course yang cocok.' : 'Belum ada course yang ditugaskan.'}
+                  {coursesCount ? 'Tidak ada kursus yang cocok.' : 'Belum ada kursus yang ditugaskan.'}
                 </p>
               </div>
             )}

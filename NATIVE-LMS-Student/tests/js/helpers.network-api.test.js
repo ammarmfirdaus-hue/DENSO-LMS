@@ -199,7 +199,7 @@ test('DX_LMS_M_Student_Api.js hydrates dashboard stats and edge cases', async ()
       : { ok: true, headers: new win.Headers({ 'content-type': 'application/json' }), json: async () => ({ data: [] }) };
     win.document.dispatchEvent(new win.Event('DOMContentLoaded'));
     await new Promise((r) => setTimeout(r, 25));
-    expect(list.textContent).toContain('Belum ada course');
+    expect(list.textContent).toContain('Belum ada kursus');
 
     const errs = [];
     win.DLS = { error: (t, m) => errs.push([t, m]) };

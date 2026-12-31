@@ -8,8 +8,8 @@
 function dlsRenderSettingsNotificationPrefsCard(array $prefs): void
 {
     $notifPrefs = [
-        ['id' => 'notif_course', 'icon' => 'school', 'label' => 'Notifikasi Course Baru', 'desc' => 'Diberitahu saat ditugaskan course baru'],
-        ['id' => 'notif_remind', 'icon' => 'alarm', 'label' => 'Pengingat Belajar', 'desc' => 'Reminder untuk melanjutkan course yang tertunda'],
+        ['id' => 'notif_course', 'icon' => 'school', 'label' => 'Notifikasi Kursus Baru', 'desc' => 'Diberitahu saat ditugaskan kursus baru'],
+        ['id' => 'notif_remind', 'icon' => 'alarm', 'label' => 'Pengingat Belajar', 'desc' => 'Reminder untuk melanjutkan kursus yang tertunda'],
         ['id' => 'notif_quiz', 'icon' => 'assignment_turned_in', 'label' => 'Hasil Quiz & Assessment', 'desc' => 'Pemberitahuan saat hasil quiz/assessment keluar'],
         ['id' => 'notif_system', 'icon' => 'campaign', 'label' => 'Pengumuman Sistem', 'desc' => 'Pemeliharaan server, update, dan info penting'],
         ['id' => 'notif_forum', 'icon' => 'forum', 'label' => 'Forum Diskusi', 'desc' => 'Balasan dan mention di forum diskusi'],

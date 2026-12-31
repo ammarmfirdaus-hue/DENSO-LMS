@@ -311,7 +311,7 @@ test('DX_LMS_T_Student_Nilai.js & DX_LMS_M_Student_Course.js cover', () => {
   try {
     loadFresh('../../public/assets/js/pages/DX_LMS_M_Student_Course.js');
     assert.equal(wC.document.getElementById('courseFilterEmpty').style.display, 'flex');
-    assert.ok(toasts.some((t) => t.includes('Course Sedang Diperbarui')));
+    assert.ok(toasts.some((t) => t.includes('Kursus Sedang Diperbarui')));
   } finally {
     wC.close();
   }

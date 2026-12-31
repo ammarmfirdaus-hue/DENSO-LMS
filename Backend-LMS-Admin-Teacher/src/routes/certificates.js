@@ -258,7 +258,7 @@ async function resolveCertificateCourse(courseId, user) {
       'SELECT course_id, course_code, title, created_by, assigned_trainer_npk, validity_days FROM dbo.courses WHERE course_id = @course_id'
     );
   const courseRow = courseRes.recordset[0];
-  if (!courseRow) return { error: { status: 404, code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } };
+  if (!courseRow) return { error: { status: 404, code: 'NOT_FOUND', message: 'Kursus tidak ditemukan.' } };
   if (String(user?.role || '').toLowerCase() === 'teacher') {
     const actor = String(user?.sub || '');
     if (String(courseRow.created_by || '') !== actor && String(courseRow.assigned_trainer_npk || '') !== actor) {
@@ -266,7 +266,7 @@ async function resolveCertificateCourse(courseId, user) {
         error: {
           status: 403,
           code: 'FORBIDDEN',
-          message: 'Anda tidak berhak menerbitkan sertifikat untuk course ini.',
+          message: 'Anda tidak berhak menerbitkan sertifikat untuk kursus ini.',
         },
       };
     }

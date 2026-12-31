@@ -162,7 +162,7 @@ describe('frontend translator, components, and helpers', () => {
         <DashboardRecentLists loading={false} courses={[]} activities={[]} />
       </MemoryRouter>
     );
-    expect(screen.getByText(/Belum ada course/i)).toBeTruthy();
+    expect(screen.getByText(/Belum ada kursus/i)).toBeTruthy();
 
     rerender(
       <MemoryRouter>
@@ -431,7 +431,7 @@ describe('frontend translator, components, and helpers', () => {
     expect(getChildBadge('courses', '/courses', null)).toBeNull();
 
     expect(formatActivityType('')).toBe('Aktivitas');
-    expect(formatActivityType('course_completed')).toBe('Course Selesai');
+    expect(formatActivityType('course_completed')).toBe('Kursus Selesai');
     expect(formatActivityType('custom_event')).toBe('Custom Event');
     exportUsersExcel([
       {

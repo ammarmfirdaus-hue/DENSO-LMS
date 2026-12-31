@@ -96,7 +96,7 @@
       return { href: '?route=/student/nilai', label: 'Lihat Nilai', icon: 'grade' };
     }
     if (item.category === 'course') {
-      return { href: '?route=/student/courses', label: 'Buka My Course', icon: 'school' };
+      return { href: '?route=/student/courses', label: 'Buka Kursus Saya', icon: 'school' };
     }
     return null;
   }

@@ -137,7 +137,7 @@ function registerQueryRoutes(router) {
     if (!id.success) return res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID course tidak valid.' } });
     try {
       if (!(await courseAccess(id.data, req.user)))
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan.' } });
       const result = await pool.request().input('id', sql.BigInt, id.data)
         .query(`SELECT s.session_id, s.title, s.sort_order, s.status, COUNT(m.material_id) AS material_count
           FROM dbo.course_sessions s LEFT JOIN dbo.course_materials m ON m.session_id=s.session_id
@@ -156,9 +156,9 @@ function registerQueryRoutes(router) {
       if (!(await courseAccess(id.data, req.user)))
         return res
           .status(404)
-          .json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau tidak ditugaskan kepada Anda.' } });
+          .json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan atau tidak ditugaskan kepada Anda.' } });
       const overview = await loadCourseOverview(id.data, { includeSubmissions: true, user: req.user });
-      if (!overview) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!overview) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan.' } });
       res.json(overview);
     } catch (error) {
       next(error);
@@ -172,14 +172,14 @@ function registerQueryRoutes(router) {
       if (!(await courseAccess(id.data, req.user))) {
         return res
           .status(404)
-          .json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau tidak ditugaskan kepada Anda.' } });
+          .json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan atau tidak ditugaskan kepada Anda.' } });
       }
       const courseRes = await pool
         .request()
         .input('id', sql.BigInt, id.data)
         .query(`SELECT course_id, course_code, title FROM dbo.courses WHERE course_id=@id`);
       const courseRow = courseRes.recordset[0];
-      if (!courseRow) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan.' } });
+      if (!courseRow) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan.' } });
 
       const studentPool = getStudentManagementPool();
       const [rows] = await studentPool.execute(

@@ -15,7 +15,7 @@ export const jobTypeLabels = {
   users: 'Kelola Pengguna',
   user_import: 'Impor Pengguna',
   records_delete: 'Hapus Data Massal',
-  enrollments_decision: 'Persetujuan Course',
+  enrollments_decision: 'Persetujuan Kursus',
   notifications_broadcast: 'Notifikasi Broadcast',
   backup_restore: 'Pemulihan Data Backup',
   demo_account_email: 'Email Akun Demo',

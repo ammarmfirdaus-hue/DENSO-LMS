@@ -271,7 +271,7 @@ function BuilderSessionBody({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-medium text-muted">
-                    {courseTitle || 'Course Baru'} &rsaquo; Sesi {sIdx + 1}: {sess.title} &rsaquo; Materi {mIdx + 1}
+                    {courseTitle || 'Kursus Baru'} &rsaquo; Sesi {sIdx + 1}: {sess.title} &rsaquo; Materi {mIdx + 1}
                   </p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2">
                     <h4 className="text-sm font-bold text-on-surface">{mat.title}</h4>
@@ -383,7 +383,7 @@ export default function CourseBuilderSessionsCard({
 
   return (
     <Card
-      title="Sesi & Materi Course"
+      title="Sesi & Materi Kursus"
       subtitle="Kelola daftar sesi, klik header sesi untuk buka/tutup hierarki materi |__>, dan atur Pretest, Quiz Modul, serta Post Test."
       action={
         <div className="flex flex-wrap items-center gap-2">

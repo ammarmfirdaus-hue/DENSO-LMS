@@ -245,7 +245,7 @@ function dlsResolveLearningNextCta(array $bar): array
         return [
             $bar['nextUrl'],
             '',
-            $isCompleted ? 'Kembali ke Riwayat' : 'Kembali ke Detail Course',
+            $isCompleted ? 'Kembali ke Riwayat' : 'Kembali ke Detail Kursus',
             $isCompleted ? 'history' : 'arrow_forward',
         ];
     }

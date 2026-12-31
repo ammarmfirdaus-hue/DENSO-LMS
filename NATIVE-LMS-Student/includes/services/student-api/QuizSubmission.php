@@ -84,7 +84,7 @@ function assertPostTestMaterialsCompleted(PDO $connection, int $courseId, int $s
     $materialQuery->execute(['student_id' => $studentId, 'course_id' => $courseId]);
     $materials = $materialQuery->fetch() ?: ['total' => 0, 'completed' => 0];
     if ((int) $materials['total'] < 1 || (int) $materials['completed'] !== (int) $materials['total']) {
-        throw new DlsQuizException('Selesaikan dan tandai semua materi course sebelum mengerjakan Post Test.');
+        throw new DlsQuizException('Selesaikan dan tandai semua materi kursus sebelum mengerjakan Post Test.');
     }
 }
 
@@ -112,7 +112,7 @@ function fetchAndValidateSubmittableQuiz(PDO $connection, string $courseCode, in
     $quiz = $quizQuery->fetch();
     $isSessionQuiz = $quiz && (((int) ($quiz['session_id'] ?? 0)) > 0 || ($quiz['quiz_type'] ?? '') === 'module_quiz');
     if (!$quiz || $quiz['status'] === 'inactive' || (!$isSessionQuiz && $quiz['status'] !== 'published')) {
-        throw new DlsQuizException('Quiz belum tersedia untuk course ini.');
+        throw new DlsQuizException('Quiz belum tersedia untuk kursus ini.');
     }
 
     $attemptQuery = $connection->prepare('SELECT attempt_id FROM course_quiz_attempts WHERE quiz_id=:quiz_id AND student_id=:student_id LIMIT 1');

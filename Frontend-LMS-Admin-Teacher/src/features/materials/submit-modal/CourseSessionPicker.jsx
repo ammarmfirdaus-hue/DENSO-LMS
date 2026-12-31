@@ -22,7 +22,7 @@ function renderSessionInputField({
   if (!selectedCourseId) {
     return (
       <div className="flex h-10 items-center rounded-md border border-dashed border-outline bg-surface-lowest px-3 text-xs text-muted dark:border-[#3f3f3f] dark:bg-[#1a1a1a]">
-        Pilih course terlebih dahulu
+        Pilih kursus terlebih dahulu
       </div>
     );
   }
@@ -109,15 +109,15 @@ export default function CourseSessionPicker({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
           <span className="mb-1.5 block text-xs font-bold text-on-surface-variant">
-            Pilih Course Pembelajaran <span className="text-red-600">*</span>
+            Pilih Kursus Pembelajaran <span className="text-red-600">*</span>
           </span>
           <SearchableSelect
-            title="Pilih Course Pembelajaran"
+            title="Pilih Kursus Pembelajaran"
             value={selectedCourseId}
             onChange={(e) => setSelectedCourseId(e.target.value)}
             disabled={loadingCourses || busy}
             options={courses.map((c) => ({ value: String(c.course_id), label: `[${c.course_code}] ${c.title}` }))}
-            placeholder={loadingCourses ? 'Memuat daftar course...' : 'Cari course berdasarkan kode atau nama...'}
+            placeholder={loadingCourses ? 'Memuat daftar kursus...' : 'Cari course berdasarkan kode atau nama...'}
             className={MATERIAL_FIELD_CLASS}
           />
         </div>

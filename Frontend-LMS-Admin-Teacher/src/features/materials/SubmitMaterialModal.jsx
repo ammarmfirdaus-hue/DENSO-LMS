@@ -80,7 +80,7 @@ function validateAndPrepareMaterialPayload({
   titleInputRef,
 }) {
   if (!selectedCourseId) {
-    void showAlert.warning('Course Belum Dipilih', 'Silakan pilih course terlebih dahulu.');
+    void showAlert.warning('Course Belum Dipilih', 'Silakan pilih kursus terlebih dahulu.');
     return null;
   }
   if (!selectedSessionId) {
@@ -209,7 +209,7 @@ export default function SubmitMaterialModal({
         }
       } catch (err) {
         if (active) {
-          const msg = err.message || 'Gagal memuat daftar course.';
+          const msg = err.message || 'Gagal memuat daftar kursus.';
           setError(msg);
           void showAlert.error('Gagal Memuat Course', msg);
         }
@@ -248,7 +248,7 @@ export default function SubmitMaterialModal({
         }
       } catch (err) {
         if (active) {
-          const msg = err.message || 'Gagal memuat sesi course.';
+          const msg = err.message || 'Gagal memuat sesi kursus.';
           setError(msg);
           void showAlert.error('Gagal Memuat Sesi', msg);
         }
@@ -292,7 +292,7 @@ export default function SubmitMaterialModal({
       if (created) setSelectedSessionId(String(created.session_id));
       setNewSessionTitle('');
       setShowNewSessionInput(false);
-      void showAlert.success('Sesi Berhasil Dibuat', 'Sesi pembelajaran baru telah ditambahkan ke course.');
+      void showAlert.success('Sesi Berhasil Dibuat', 'Sesi pembelajaran baru telah ditambahkan ke kursus.');
     } catch (err) {
       void showAlert.error('Gagal Membuat Sesi', err.message);
     } finally {
@@ -372,7 +372,7 @@ export default function SubmitMaterialModal({
       title={directCourseMode ? 'Tambah Konten ke Sesi' : 'Tambah & Ajukan Materi Pembelajaran'}
       subtitle={
         directCourseMode
-          ? 'Konten langsung tersimpan ke dalam sesi course ini (urutan dapat diatur ulang kapan saja).'
+          ? 'Konten langsung tersimpan ke dalam sesi kursus ini (urutan dapat diatur ulang kapan saja).'
           : 'Pilih course & sesi untuk mengajukan satu atau beberapa materi ke antrean persetujuan Admin.'
       }
       maxWidth="4xl"

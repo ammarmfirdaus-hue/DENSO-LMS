@@ -24,11 +24,11 @@ export const MENU_GROUPS = [
         id: 'courses',
         baseTo: '/courses',
         Icon: BookOpen,
-        label: 'Manajemen Course',
+        label: 'Manajemen Kursus',
         permission: 'courses.view',
         children: [
-          { to: '/courses', label: 'Semua Course' },
-          { to: '/courses?category=Wajib#courses-list', label: 'Mandatory (My Course)' },
+          { to: '/courses', label: 'Semua Kursus' },
+          { to: '/courses?category=Wajib#courses-list', label: 'Wajib (Kursus Saya)' },
           { to: '/courses?category=Opsional#courses-list', label: 'Opsional (Catalog)' },
         ],
       },
@@ -40,7 +40,7 @@ export const MENU_GROUPS = [
         permission: 'grades.view',
         children: [
           { to: '/grades', label: 'Rekap Semua Nilai' },
-          { to: '/grades?status=completed#grades-list', label: 'Course Selesai' },
+          { to: '/grades?status=completed#grades-list', label: 'Kursus Selesai' },
           { to: '/grades?status=active#grades-list', label: 'Sedang Berjalan' },
           { to: '/certificates', label: 'Sertifikat & Penghargaan', adminOrTeacherOnly: true },
         ],

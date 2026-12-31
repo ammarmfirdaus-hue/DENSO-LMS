@@ -14,7 +14,7 @@ export function exportCoursesExcel(filteredCourses, { selectedOnly = false } = {
   const prefix = selectedOnly ? 'daftar-course-terpilih-denso-lms' : 'daftar-course-denso-lms';
 
   downloadStyledXlsx(`${prefix}-${exportedAt.toISOString().slice(0, 10)}.xlsx`, {
-    sheetName: 'Daftar Course',
+    sheetName: 'Daftar Kursus',
     tableName: 'DaftarCourse',
     title: selectedOnly ? 'DAFTAR COURSE TERPILIH — DENSO LMS' : 'DAFTAR COURSE — DENSO LMS',
     subtitle: `Diekspor pada ${exportTime}`,

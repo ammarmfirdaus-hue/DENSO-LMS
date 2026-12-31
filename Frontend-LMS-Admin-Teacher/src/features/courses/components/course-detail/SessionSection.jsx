@@ -576,7 +576,7 @@ function renderSessionsListContent({
           <p className="mt-1 text-sm text-muted">
             {sessionsLength
               ? 'Ubah kata kunci pencarian untuk melihat sesi lainnya.'
-              : 'Tambahkan sesi pertama untuk mulai menyusun konten materi pada course ini.'}
+              : 'Tambahkan sesi pertama untuk mulai menyusun konten materi pada kursus ini.'}
           </p>
         </div>
       </Card>
@@ -710,7 +710,7 @@ export default function SessionSection({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">Struktur Pembelajaran</p>
-          <h2 className="mt-1 text-xl font-bold text-on-surface">Sesi &amp; Materi Course</h2>
+          <h2 className="mt-1 text-xl font-bold text-on-surface">Sesi &amp; Materi Kursus</h2>
           <p className="mt-1 text-sm text-muted">
             Klik header sesi untuk membuka atau menyembunyikan konten materi dan evaluasi.
           </p>

@@ -214,7 +214,7 @@ export default function DX_LMS_T_Certificates({ session }) {
   const studentColumns = [
     { key: 'student', label: 'Student', align: 'center', className: 'min-w-[190px]' },
     { key: 'department', label: 'Departemen & Jabatan', align: 'center', className: 'min-w-[160px]' },
-    { key: 'completed', label: 'Course Selesai 100%', align: 'center', className: 'whitespace-nowrap' },
+    { key: 'completed', label: 'Kursus Selesai 100%', align: 'center', className: 'whitespace-nowrap' },
     { key: 'certs', label: 'Sertifikat / Penghargaan', align: 'center', className: 'whitespace-nowrap' },
     { key: 'latest', label: 'Selesai Terbaru', align: 'center', className: 'whitespace-nowrap' },
     { key: 'actions', label: 'Aksi', align: 'center', className: 'w-[140px] whitespace-nowrap' },
@@ -316,8 +316,8 @@ export default function DX_LMS_T_Certificates({ session }) {
               onClear={() => setSearchQuery('')}
               id="cert-search-input"
               name="cert_search"
-              aria-label="Cari sertifikat berdasarkan nama, NPK, course, atau judul"
-              placeholder="Cari nama, NPK, course, atau judul..."
+              aria-label="Cari sertifikat berdasarkan nama, NPK, kursus, atau judul"
+              placeholder="Cari nama, NPK, kursus, atau judul..."
               className="h-10 w-full rounded-lg border border-outline bg-surface-lowest pl-9 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#242424] dark:text-[#ededed]"
             />
             {activeTab === 'students' ? (
@@ -411,7 +411,7 @@ export default function DX_LMS_T_Certificates({ session }) {
                         type="button"
                         variant="outline"
                         size="sm"
-                        title="Lihat detail course selesai & sertifikat"
+                        title="Lihat detail kursus selesai & sertifikat"
                         aria-label={`Detail ${student.fullname}`}
                         icon={<Eye className="size-4" />}
                         onClick={() => setViewingStudentId(student.student_id)}

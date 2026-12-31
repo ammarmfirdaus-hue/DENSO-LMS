@@ -8,7 +8,7 @@ import TargetStudentSelector from '../TargetStudentSelector';
 import { FIELD_CLASS } from '../../constants/createCourseConstants';
 
 function resolveStepperPublishDetail(effectivePublishMode) {
-  if (effectivePublishMode === 'publish_now') return 'Langsung Publish ke Student';
+  if (effectivePublishMode === 'publish_now') return 'Langsung Terbitkan ke Student';
   if (effectivePublishMode === 'submit_review') return 'Ajukan Review ke Reviewer';
   return 'Simpan sebagai Draft';
 }
@@ -226,7 +226,7 @@ export function CourseInfoCard({
       title="Informasi & Target Enrollment Course"
       subtitle={
         <>
-          Field bertanda <span className="text-red-600">*</span> wajib diisi untuk mengidentifikasi course dan
+          Field bertanda <span className="text-red-600">*</span> wajib diisi untuk mengidentifikasi kursus dan
           menentukan peserta.
         </>
       }
@@ -242,7 +242,7 @@ export function CourseInfoCard({
 
         <div className="grid gap-4 border-t border-outline/50 pt-5 md:grid-cols-2 dark:border-[#2e2e2e]">
           <label className="block text-xs font-semibold text-on-surface-variant">
-            Kode Course <span className="text-red-600">*</span>
+            Kode Kursus <span className="text-red-600">*</span>
             <div className="mt-1 flex items-center gap-2">
               <input
                 name="courseCode"
@@ -262,7 +262,7 @@ export function CourseInfoCard({
                 disabled={generatingCode}
                 onClick={onGenerateCode}
                 icon={<RefreshCw className="size-3.5" />}
-                title="Generate kode course berurutan berikutnya"
+                title="Generate kode kursus berurutan berikutnya"
                 className="h-10 shrink-0"
               >
                 Generate
@@ -270,7 +270,7 @@ export function CourseInfoCard({
             </div>
           </label>
           <label className="block text-xs font-semibold text-on-surface-variant">
-            Judul Course <span className="text-red-600">*</span>
+            Judul Kursus <span className="text-red-600">*</span>
             <input
               name="title"
               required
@@ -282,7 +282,7 @@ export function CourseInfoCard({
             />
           </label>
           <label className="block text-xs font-semibold text-on-surface-variant">
-            <span>Kategori Course</span>
+            <span>Kategori Kursus</span>
             <select
               name="category"
               value={category}
@@ -294,7 +294,7 @@ export function CourseInfoCard({
               }
               className={`${FIELD_CLASS} mt-1`}
             >
-              <option value="Wajib">Mandatory (My Course Student)</option>
+              <option value="Wajib">Mandatory (Kursus Saya Student)</option>
               <option value="Pilihan">Opsional (Catalog Student)</option>
             </select>
           </label>
@@ -315,8 +315,8 @@ export function CourseInfoCard({
             </select>
             <span className="mt-1 block text-[11px] font-normal text-muted">
               {category === 'Wajib'
-                ? 'Course wajib akan di-highlight untuk Student di divisi terpilih; divisi lain tetap dapat melihatnya.'
-                : 'Pengaturan divisi diterapkan saat kategori course diubah menjadi Wajib.'}
+                ? 'Kursus wajib akan di-highlight untuk Student di divisi terpilih; divisi lain tetap dapat melihatnya.'
+                : 'Pengaturan divisi diterapkan saat kategori kursus diubah menjadi Wajib.'}
             </span>
           </label>
           <label
@@ -344,7 +344,7 @@ export function CourseInfoCard({
               rows="3"
               value={description}
               onChange={(e) => setDraft({ description: e.target.value })}
-              placeholder="Tujuan dan cakupan materi course"
+              placeholder="Tujuan dan cakupan materi kursus"
               className={`${FIELD_CLASS} mt-1 h-auto py-2.5`}
             />
           </label>
@@ -391,7 +391,7 @@ export function CoursePublishOptionsCard({
       ? [
           {
             id: 'publish_now',
-            label: 'Langsung Publish ke Student',
+            label: 'Langsung Terbitkan ke Student',
             desc: 'Khusus Admin: terbitkan langsung ke portal Student tanpa menunggu persetujuan Reviewer.',
             Icon: CheckCircle2,
           },
@@ -404,7 +404,7 @@ export function CoursePublishOptionsCard({
       title="Opsi Status & Publikasi Course"
       subtitle={
         isAdmin
-          ? 'Sebagai Admin, Anda dapat menyimpan sebagai Draft, mengajukan Review dulu ke Reviewer, atau Langsung Publish ke Student.'
+          ? 'Sebagai Admin, Anda dapat menyimpan sebagai Draft, mengajukan Review dulu ke Reviewer, atau Langsung Terbitkan ke Student.'
           : 'Sebagai Teacher, Anda dapat menyimpan sebagai Draft terlebih dahulu atau mengajukan ke Reviewer sebelum dipublikasikan.'
       }
     >
@@ -467,7 +467,7 @@ export function CoursePublishOptionsCard({
                 maxLength="1000"
                 value={reviewComment}
                 onChange={(e) => setDraft({ reviewComment: e.target.value })}
-                placeholder="Contoh: Mohon tinjau struktur materi & evaluasi course ini..."
+                placeholder="Contoh: Mohon tinjau struktur materi & evaluasi kursus ini..."
                 className={`${FIELD_CLASS} mt-1`}
               />
             </label>

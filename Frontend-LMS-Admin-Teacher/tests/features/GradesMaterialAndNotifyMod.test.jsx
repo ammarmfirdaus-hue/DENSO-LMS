@@ -203,7 +203,7 @@ describe('reviewer portal, grade modals, and overall grading hook', () => {
         onDecide={onDecide}
       />
     );
-    expect(screen.getByText(/Pilih course untuk ditinjau/i)).toBeTruthy();
+    expect(screen.getByText(/Pilih kursus untuk ditinjau/i)).toBeTruthy();
 
     const baseOverview = {
       course: {

@@ -82,8 +82,8 @@ function dlsRenderSupportChatDialog(string $dlsStudentName, string $dlsLogoDark,
           Selamat datang di Live Support DENSO LMS. Ada kendala belajar atau teknis? Pilih topik cepat di bawah atau tulis pesan langsung ke Admin.
         </p>
         <div id="dlsSupportQuickTopics" class="dls-chat-topics">
-          <button type="button" data-dls-action-ignore="true" class="dls-chat-topic-btn" data-topic="Halo Admin, saya mengalami kendala akses course.">
-            Kendala Akses Course
+          <button type="button" data-dls-action-ignore="true" class="dls-chat-topic-btn" data-topic="Halo Admin, saya mengalami kendala akses kursus.">
+            Kendala Akses Kursus
           </button>
           <button type="button" data-dls-action-ignore="true" class="dls-chat-topic-btn" data-topic="Halo Admin, saya ingin bertanya terkait quiz atau nilai.">
             Pertanyaan Quiz / Nilai

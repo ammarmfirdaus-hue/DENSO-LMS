@@ -6,7 +6,7 @@ const COURSE_CATEGORY_LABELS = {
 };
 
 const GRADE_STATUS_LABELS = {
-  completed: 'Course Selesai',
+  completed: 'Kursus Selesai',
   active: 'Sedang Berjalan',
 };
 
@@ -26,7 +26,7 @@ const NOTIFICATION_FILTER_LABELS = {
   unread: 'Belum Dibaca',
   important: 'Penting',
   announcement: 'Pengumuman',
-  course: 'Course',
+  course: 'Kursus',
   assessment: 'Assessment',
   forum: 'Forum',
   system: 'System',
@@ -42,14 +42,14 @@ function appendSubCrumb(crumbs, parentLabel, parentTo, childLabel) {
 
 function resolveCourseBreadcrumbs(crumbs, pathname, params) {
   if (pathname === '/courses/new' || pathname === '/courses/create') {
-    crumbs.push({ label: 'Manajemen Course', to: '/courses' }, { label: 'Buat Course Baru' });
+    crumbs.push({ label: 'Manajemen Kursus', to: '/courses' }, { label: 'Buat Kursus Baru' });
     return;
   }
   if (pathname.startsWith('/courses/')) {
-    crumbs.push({ label: 'Manajemen Course', to: '/courses' }, { label: 'Detail Course' });
+    crumbs.push({ label: 'Manajemen Kursus', to: '/courses' }, { label: 'Detail Kursus' });
     return;
   }
-  appendSubCrumb(crumbs, 'Manajemen Course', '/courses', COURSE_CATEGORY_LABELS[params.get('category')]);
+  appendSubCrumb(crumbs, 'Manajemen Kursus', '/courses', COURSE_CATEGORY_LABELS[params.get('category')]);
 }
 
 function resolveActivityBreadcrumbs(crumbs, params) {
@@ -94,13 +94,13 @@ function resolveStaticBreadcrumbs(crumbs, pathname, params) {
       crumbs.push({ label: 'Backup & Pemulihan Data', to: '/settings/backup' }, { label: 'Pemulihan Data' });
       return true;
     case '/enrollments':
-      crumbs.push({ label: 'Persetujuan Course' });
+      crumbs.push({ label: 'Persetujuan Kursus' });
       return true;
     case '/reviewers':
       crumbs.push({ label: 'Manajemen Pengguna', to: '/users' }, { label: 'Manajemen Reviewer' });
       return true;
     case '/quizzes':
-      crumbs.push({ label: 'Manajemen Course', to: '/courses' }, { label: 'Manajemen Quiz' });
+      crumbs.push({ label: 'Manajemen Kursus', to: '/courses' }, { label: 'Manajemen Quiz' });
       return true;
     case '/help':
       crumbs.push({ label: 'Pusat Panduan LMS' });

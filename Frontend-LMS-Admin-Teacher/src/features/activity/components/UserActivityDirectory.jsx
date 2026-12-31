@@ -217,7 +217,7 @@ export default function UserActivityDirectory({ isAdmin, refreshSignal, onSelect
         className="scroll-mt-20"
         noPadding
         title="Daftar Aktivitas Pengguna"
-        subtitle={`Menampilkan ${users.length} dari ${pagination.total} pengguna. Klik baris atau ikon detail untuk membuka riwayat aktivitas lengkap (ujian, course, materi, forum, sesi login, & lainnya).`}
+        subtitle={`Menampilkan ${users.length} dari ${pagination.total} pengguna. Klik baris atau ikon detail untuk membuka riwayat aktivitas lengkap (ujian, kursus, materi, forum, sesi login, & lainnya).`}
       >
         <div className="border-b border-outline/40 p-4 sm:p-5 dark:border-[#2e2e2e]">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12">

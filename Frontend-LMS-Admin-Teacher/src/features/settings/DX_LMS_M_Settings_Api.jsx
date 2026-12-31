@@ -243,7 +243,7 @@ export default function ApiSettingsPage() {
 
         <Card
           title="Sinkronisasi Native Student"
-          subtitle="Sinkronisasi dua arah course, sesi, materi, progres belajar, dan nilai antara SQL Server & MySQL."
+          subtitle="Sinkronisasi dua arah kursus, sesi, materi, progres belajar, dan nilai antara SQL Server & MySQL."
           action={<StatusBadge {...getSyncBadgeProps(sync)} />}
         >
           {renderSyncBody(loading, sync)}

@@ -11,7 +11,7 @@ function dlsGetStudentHelpContent(): array
     $accountCategory = 'akun_&_keamanan';
     $quizCategory = 'quiz_&_evaluasi';
     $categories = [
-        ['icon' => 'school', 'label' => 'Memulai Course'],
+        ['icon' => 'school', 'label' => 'Memulai Kursus'],
         ['icon' => 'assignment', 'label' => 'Quiz & Evaluasi'],
         ['icon' => 'workspace_premium', 'label' => 'Sertifikat'],
         ['icon' => 'key', 'label' => 'Akun & Keamanan'],
@@ -19,12 +19,12 @@ function dlsGetStudentHelpContent(): array
         ['icon' => 'settings', 'label' => 'Pengaturan'],
     ];
     $faqRows = [
-        ['Bagaimana cara memulai course baru?', 'Buka menu <strong>Course</strong> untuk melihat course wajib maupun pilihan yang aktif. Untuk menambah course pilihan lain, buka menu <strong>Menu &rarr; Katalog</strong> lalu daftar dengan 1 klik. Urutan belajar terdiri dari <strong>Pretest</strong>, materi modul (video, PDF, atau bacaan dengan timer minimal), hingga <strong>Post Test</strong>.', 'memulai_course'],
-        ['Bagaimana cara menggunakan tombol Jadwal?', 'Di halaman <strong>Course Saya</strong>, tekan tombol <strong>Jadwal</strong> di kanan atas untuk melihat daftar course aktif beserta target dan tenggat penyelesaian Anda.', 'memulai_course'],
-        ['Apa perbedaan Pretest, Quiz Modul, dan Post Test?', '<strong>Pretest</strong> dan <strong>Quiz Modul</strong> berfungsi untuk pemetaan awal serta latihan pemahaman sehingga <strong>tidak memakai batas KKM kelulusan akhir</strong>. Nilai kelulusan resmi (KKM) hanya dinilai pada <strong>Post Test</strong> di akhir course.', $quizCategory],
+        ['Bagaimana cara memulai kursus baru?', 'Buka menu <strong>Kursus</strong> untuk melihat kursus wajib maupun pilihan yang aktif. Untuk menambah kursus pilihan lain, buka menu <strong>Menu &rarr; Katalog</strong> lalu daftar dengan 1 klik. Urutan belajar terdiri dari <strong>Pretest</strong>, materi modul (video, PDF, atau bacaan dengan timer minimal), hingga <strong>Post Test</strong>.', 'memulai_course'],
+        ['Bagaimana cara menggunakan tombol Jadwal?', 'Di halaman <strong>Kursus Saya</strong>, tekan tombol <strong>Jadwal</strong> di kanan atas untuk melihat daftar kursus aktif beserta target dan tenggat penyelesaian Anda.', 'memulai_course'],
+        ['Apa perbedaan Pretest, Quiz Modul, dan Post Test?', '<strong>Pretest</strong> dan <strong>Quiz Modul</strong> berfungsi untuk pemetaan awal serta latihan pemahaman sehingga <strong>tidak memakai batas KKM kelulusan akhir</strong>. Nilai kelulusan resmi (KKM) hanya dinilai pada <strong>Post Test</strong> di akhir kursus.', $quizCategory],
         ['Bagaimana cara mengerjakan Post Test?', 'Selesaikan seluruh materi modul terlebih dahulu untuk membuka <strong>Post Test</strong>. Tipe soal dapat berupa pilihan ganda, esai, atau unggah file. Perhatikan batas peringatan pindah tab selama evaluasi berlangsung. Hasil dan riwayat evaluasi (termasuk Pretest) tersedia di halaman <strong>Nilai</strong> dan <strong>Riwayat</strong>.', $quizCategory],
         ['Bagaimana cara melihat dan memverifikasi sertifikat?', 'Setelah menyelesaikan seluruh materi dan lulus <strong>Post Test</strong> sesuai KKM, sertifikat atau penghargaan yang diterbitkan Admin/Teacher dapat dilihat dan diunduh di halaman <strong>Riwayat</strong>. Setiap sertifikat memiliki <strong>kode &amp; QR verifikasi</strong> yang dapat dicek keasliannya melalui halaman <strong>Verifikasi Sertifikat</strong>.', 'sertifikat'],
-        ['Bagaimana cara menggunakan forum diskusi?', 'Buka tab <strong>Forum</strong> pada detail course atau menu <strong>Forum Diskusi</strong> untuk memilih kategori course, membuat topik baru, membalas diskusi, memberi suka (like), serta melampirkan gambar.', 'forum_diskusi'],
+        ['Bagaimana cara menggunakan forum diskusi?', 'Buka tab <strong>Forum</strong> pada detail kursus atau menu <strong>Forum Diskusi</strong> untuk memilih kategori kursus, membuat topik baru, membalas diskusi, memberi suka (like), serta melampirkan gambar.', 'forum_diskusi'],
         ['Bagaimana cara mengubah password?', 'Password akun peserta dikelola secara terpusat. Jika lupa atau perlu mengubah password, silakan hubungi Admin LMS melalui tombol <strong>Mulai Chat Dengan Admin</strong> di bawah halaman ini.', $accountCategory],
         ['Bagaimana cara mengaktifkan verifikasi 2 langkah (2FA)?', 'Buka menu <strong>Menu &rarr; Pengaturan</strong> lalu aktifkan opsi <strong>Verifikasi 2 Langkah (Email OTP)</strong>. Kode OTP akan dikirim ke email terdaftar Anda setiap kali login.', $accountCategory],
         ['Apakah data Nama dan NPK bisa diubah sendiri?', 'Tidak. <strong>Nama</strong> dan <strong>NPK</strong> adalah data master yang dikelola oleh Admin. Anda tetap dapat memperbarui foto profil dan informasi kontak pendukung di halaman <strong>Profil</strong>, atau mengajukan koreksi data melalui <strong>Mulai Chat Dengan Admin</strong>.', $accountCategory],
@@ -33,8 +33,8 @@ function dlsGetStudentHelpContent(): array
         ['Bagaimana cara melihat riwayat belajar & memasang aplikasi di HP?', 'Buka <strong>Menu &rarr; Riwayat</strong> untuk melihat seluruh riwayat Pretest, Post Test, progres materi, dan sertifikat. DENSO LMS juga mendukung <strong>PWA</strong> sehingga dapat dipasang ke layar utama HP melalui menu browser <em>Tambahkan ke Layar Utama</em>.', 'memulai_course'],
     ];
     $guides = [
-        ['icon' => 'auto_stories', 'title' => 'Panduan Lengkap LMS', 'desc' => 'Pelajari alur lengkap dari Home, My Course, Katalog, Nilai, Riwayat, Forum, hingga Verifikasi Sertifikat.'],
-        ['icon' => 'play_circle', 'title' => 'Cara Memulai & Menyelesaikan Course', 'desc' => 'Ikuti urutan Pretest, materi video/PDF/bacaan (dengan timer baca minimal), hingga membuka Post Test.'],
+        ['icon' => 'auto_stories', 'title' => 'Panduan Lengkap LMS', 'desc' => 'Pelajari alur lengkap dari Beranda, Kursus Saya, Katalog, Nilai, Riwayat, Forum, hingga Verifikasi Sertifikat.'],
+        ['icon' => 'play_circle', 'title' => 'Cara Memulai & Menyelesaikan Kursus', 'desc' => 'Ikuti urutan Pretest, materi video/PDF/bacaan (dengan timer baca minimal), hingga membuka Post Test.'],
         ['icon' => 'assignment', 'title' => 'Cara Mengerjakan Pretest, Quiz & Post Test', 'desc' => 'Pahami perbedaan latihan tanpa KKM vs Post Test ber-KKM, tipe soal PG/esai/upload, serta aturan pindah tab.'],
         ['icon' => 'forum', 'title' => 'Cara Menggunakan Forum Diskusi', 'desc' => 'Buat topik diskusi, kirim balasan, lampirkan gambar, dan berdiskusi per sesi bersama sesama peserta.'],
         ['icon' => 'workspace_premium', 'title' => 'Sertifikat & Verifikasi QR', 'desc' => 'Cara mengunduh sertifikat PDF setelah lulus Post Test dan memeriksa keasliannya lewat kode atau QR.'],

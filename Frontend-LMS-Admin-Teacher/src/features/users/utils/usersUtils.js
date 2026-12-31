@@ -1,7 +1,7 @@
 import { downloadStyledXlsx, formatNpkAndName } from '../../../utils/xlsx-export';
 
 const ACTIVITY_TYPE_LABELS = {
-  course_completed: 'Course Selesai',
+  course_completed: 'Kursus Selesai',
   course_enrolled: 'Terdaftar Course',
   material_completed: 'Materi Selesai',
   quiz_completed: 'Quiz Selesai',

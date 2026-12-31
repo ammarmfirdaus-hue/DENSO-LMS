@@ -5,7 +5,7 @@ export const CATEGORIES = [
   ['unread', 'Belum dibaca'],
   ['important', 'Penting'],
   ['announcement', 'Pengumuman'],
-  ['course', 'Course'],
+  ['course', 'Kursus'],
   ['assessment', 'Assessment'],
   ['forum', 'Forum'],
   ['system', 'System'],

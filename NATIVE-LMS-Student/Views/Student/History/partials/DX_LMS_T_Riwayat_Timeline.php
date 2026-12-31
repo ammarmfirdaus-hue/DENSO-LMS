@@ -74,7 +74,7 @@ function dlsCollectRiwayatTimelineData(array $dlsVars): array
         $tsOpen = $toLocalTimestamp((string) $course['opened_at']);
         if ($tsOpen !== null) {
             $activities[] = [
-                'title' => 'Membuka Course Pertama Kali',
+                'title' => 'Membuka Kursus Pertama Kali',
                 'desc' => (string) ($course['title'] ?? ''),
                 'ts' => $tsOpen,
                 'date_label' => $formatLocalDateTime((string) $course['opened_at']),
@@ -90,7 +90,7 @@ function dlsCollectRiwayatTimelineData(array $dlsVars): array
         $tsDone = $toLocalTimestamp($rawCompletedAt);
         if ($tsDone !== null) {
             $activities[] = [
-                'title' => 'Menyelesaikan Seluruh Course (100%)',
+                'title' => 'Menyelesaikan Seluruh Kursus (100%)',
                 'desc' => (string) ($course['title'] ?? ''),
                 'ts' => $tsDone,
                 'date_label' => $formatLocalDateTime($rawCompletedAt) ?? '-',
@@ -190,7 +190,7 @@ function dlsRenderPartialDxLmsTRiwayatTimeline(array $dlsVars = []): void
     </button>
     <div id="rd-riwayat-qa" class="border-t border-[#f3f1ee] dark:border-[#2e2e2e] divide-y divide-[#f3f1ee] dark:divide-[#2e2e2e]">
         <?php if (empty($attemptedEvals)) : ?>
-        <p class="p-4 sm:p-5 text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada evaluasi yang dikerjakan pada course ini.</p>
+        <p class="p-4 sm:p-5 text-xs text-[#666d75] dark:text-[#8f8f8f]">Belum ada evaluasi yang dikerjakan pada kursus ini.</p>
         <?php else :
             foreach ($attemptedEvals as $ev) {
                 dlsRenderRiwayatEvaluatedAttemptRow($ev, $coursePublicId, $formatLocalDateTime);

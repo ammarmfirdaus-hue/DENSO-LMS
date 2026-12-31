@@ -93,7 +93,7 @@ function dlsRenderRealQuizAttemptCard(array $realQuiz, string $evalLabel, string
     <div class="eb-result-actions">
         <a href="<?= e($backUrl) ?>" class="eb-btn-primary">
             <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">arrow_back</span>
-            <span>Kembali ke Course</span>
+            <span>Kembali ke Kursus</span>
         </a>
         <a href="?route=/student/nilai" class="eb-btn-secondary">
             <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">grade</span>
@@ -213,7 +213,7 @@ function dlsRenderRealQuizStatusGateIfClosed(array $quizData, string $evalLabelS
 <div class="eb-alert eb-alert-danger">
     <span class="material-symbols-outlined" style="color:#d71920;font-size:22px;flex-shrink:0;">gpp_maybe</span>
     <div>
-        <strong style="display:block;margin-bottom:2px;"><?= e($evalLabelStr) ?> Dikirim Otomatis (Auto-Submit)</strong>
+        <strong style="display:block;margin-bottom:2px;"><?= e($evalLabelStr) ?> Dikirim Otomatis (Kirim Otomatis)</strong>
         Batas toleransi pelanggaran fokus / integritas evaluasi telah terlampaui atau Anda mengonfirmasi keluar, sehingga seluruh jawaban yang tersedia langsung dikirim otomatis ke server.
     </div>
 </div>
@@ -231,7 +231,7 @@ function dlsRenderRealQuizStatusGateIfClosed(array $quizData, string $evalLabelS
     <span class="material-symbols-outlined" style="font-size:44px;color:#94a3b8;">assignment_late</span>
     <h3 style="margin:10px 0 4px;font-size:18px;font-weight:700;"><?= e($evalLabelStr) ?> belum tersedia</h3>
     <p style="margin:0;font-size:14px;color:#64748b;">Pengajar belum menerbitkan soal untuk evaluasi ini.</p>
-    <div style="margin-top:20px;"><a href="<?= e($backHref) ?>" class="eb-btn-primary">Kembali ke Course</a></div>
+    <div style="margin-top:20px;"><a href="<?= e($backHref) ?>" class="eb-btn-primary">Kembali ke Kursus</a></div>
 </section>
     <?php elseif (!empty($quizData['attempt'])) :
         dlsRenderRealQuizAttemptCard($quizData, $evalLabelStr, $backHref);
@@ -247,7 +247,7 @@ function dlsRenderRealQuizStatusGateIfClosed(array $quizData, string $evalLabelS
         <?php if ($isDraftOrInactive) : ?>
             Pengajar belum menerbitkan evaluasi ini.
         <?php else : ?>
-            Selesaikan dan tandai seluruh <?= (int) ($quizData['total_materials'] ?? 0) ?> materi course sebagai selesai. Saat ini <?= (int) ($quizData['completed_materials'] ?? 0) ?> materi sudah selesai.
+            Selesaikan dan tandai seluruh <?= (int) ($quizData['total_materials'] ?? 0) ?> materi kursus sebagai selesai. Saat ini <?= (int) ($quizData['completed_materials'] ?? 0) ?> materi sudah selesai.
         <?php endif; ?>
     </p>
     <div style="margin-top:22px;"><a href="<?= e($backHref) ?>" class="eb-btn-primary">Kembali ke Materi</a></div>

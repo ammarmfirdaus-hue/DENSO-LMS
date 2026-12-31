@@ -86,7 +86,7 @@ function dlsExtractGradeChartItem(array $g): ?array
     $kkm = $resolved['kkm'];
     $source = $resolved['source'];
 
-    $t = trim((string) ($g['course_title'] ?? $g['title'] ?? 'Course'));
+    $t = trim((string) ($g['course_title'] ?? $g['title'] ?? 'Kursus'));
     $roundedScore = round($score, 1);
     return [
         'raw_score' => $score,
@@ -109,7 +109,7 @@ function dlsExtractReleasedEvaluationItems(array $g): array
     if (empty($evals)) {
         return [];
     }
-    $courseTitle = trim((string) ($g['course_title'] ?? $g['title'] ?? 'Course'));
+    $courseTitle = trim((string) ($g['course_title'] ?? $g['title'] ?? 'Kursus'));
     $courseCode = trim((string) ($g['course_code'] ?? ''));
     $items = [];
     foreach ($evals as $ev) {
@@ -478,9 +478,9 @@ function dlsRenderViewDxLmsTStudentNilai(array $dlsVars = []): void
         <div class="w-full min-w-0 max-w-none">
             <?php dlsRenderComponent('DX_LMS_M_Workspace_Topbar', [
                 'topbar_title' => $sectionLabel,
-                'topbar_subtitle' => 'Rincian nilai Pretest, Quiz Modul, Post Test, dan progres belajar Anda pada setiap course.',
+                'topbar_subtitle' => 'Rincian nilai Pretest, Quiz Modul, Post Test, dan progres belajar Anda pada setiap kursus.',
                 'topbar_search_id' => 'nilaiQuickSearch',
-                'topbar_search_placeholder' => 'Cari judul atau kode course...',
+                'topbar_search_placeholder' => 'Cari judul atau kode kursus...',
                 'notif_count' => $notifCount,
                 'stats' => $stats ?? [],
             ]); ?>
@@ -501,7 +501,7 @@ function dlsRenderViewDxLmsTStudentNilai(array $dlsVars = []): void
             <div class="sn-toolbar">
                 <div class="sn-search-wrap">
                     <span class="material-symbols-outlined sn-search-icon" aria-hidden="true">search</span>
-                    <input type="search" id="nilaiTableSearch" aria-label="Cari nama course atau kode course" placeholder="Cari nama course atau kode course..." class="sn-filter-select sn-search-input">
+                    <input type="search" id="nilaiTableSearch" aria-label="Cari nama kursus atau kode kursus" placeholder="Cari nama kursus atau kode kursus..." class="sn-filter-select sn-search-input">
                 </div>
                 <div class="sn-filter-group">
                     <select id="nilaiCategoryFilter" class="sn-filter-select sn-select" aria-label="Filter kategori">
@@ -530,7 +530,7 @@ function dlsRenderViewDxLmsTStudentNilai(array $dlsVars = []): void
                 <div class="sn-table-scroll">
                     <table class="sn-table">
                         <thead>
-                            <tr><th>Course</th><th>Nilai Evaluasi</th><th>Progres</th><th>Status</th><th>Aksi</th></tr>
+                            <tr><th>Kursus</th><th>Nilai Evaluasi</th><th>Progres</th><th>Status</th><th>Aksi</th></tr>
                         </thead>
                         <tbody>
                         <?php foreach ($gradesList as $grade) :
@@ -551,7 +551,7 @@ function dlsRenderViewDxLmsTStudentNilai(array $dlsVars = []): void
                 <?php if (!$gradesList) : ?>
                 <div class="flex w-full flex-col items-center justify-center px-6 py-12 text-center">
                     <span class="material-symbols-outlined text-[36px] text-[#666d75] dark:text-[#8f8f8f] opacity-60" aria-hidden="true">school</span>
-                    <p class="mt-2.5 text-sm font-medium text-[#666d75] dark:text-[#8f8f8f]">Belum ada course atau nilai untuk ditampilkan.</p>
+                    <p class="mt-2.5 text-sm font-medium text-[#666d75] dark:text-[#8f8f8f]">Belum ada kursus atau nilai untuk ditampilkan.</p>
                 </div>
                 <?php endif; ?>
             </div>

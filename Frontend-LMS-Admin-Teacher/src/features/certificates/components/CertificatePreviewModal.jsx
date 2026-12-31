@@ -123,7 +123,7 @@ export default function CertificatePreviewModal({ cert, onClose, canDelete, onDe
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">Terkait Course</span>
             <p className="mt-0.5 text-sm font-semibold text-on-surface">
-              {cert.course_title || 'Umum (Semua Course Selesai)'}
+              {cert.course_title || 'Umum (Semua Kursus Selesai)'}
             </p>
             {cert.course_code && <span className="font-mono text-xs text-muted">{cert.course_code}</span>}
           </div>

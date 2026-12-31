@@ -32,7 +32,7 @@ function getRemainingViolationsHint(val) {
   const normalized = val === '' || val === null || val === undefined ? 3 : val;
   const maxViolations = Number(normalized);
   if (maxViolations > 0) {
-    return `Berlaku untuk semua evaluasi course (Pretest, Quiz & Post Test) — ke-${maxViolations + 1} auto-submit.`;
+    return `Berlaku untuk semua evaluasi kursus (Pretest, Quiz & Post Test) — ke-${maxViolations + 1} auto-submit.`;
   }
   return '0 = pelanggaran fokus/window/shortcut langsung auto-submit.';
 }

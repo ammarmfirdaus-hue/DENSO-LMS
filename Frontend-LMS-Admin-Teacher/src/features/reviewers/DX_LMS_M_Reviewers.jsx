@@ -548,7 +548,7 @@ export default function ReviewersPage() {
           loading={loading}
         />
         <StatCard
-          label="Total Course Direview"
+          label="Total Kursus Direview"
           to="/courses?reviewStatus=pending_review#courses-list"
           value={summary.totalReviews}
           icon={<ClipboardCheck className="size-5" />}

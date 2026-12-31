@@ -58,10 +58,10 @@ function renderDirectorySidebarRows({
   onToggleCourseAttempts,
 }) {
   if (loading && !courseList.length) {
-    return <p className="p-4 text-center text-xs text-muted">Memuat course...</p>;
+    return <p className="p-4 text-center text-xs text-muted">Memuat kursus...</p>;
   }
   if (!courseList.length) {
-    return <p className="p-4 text-center text-xs text-muted">Course tidak ditemukan.</p>;
+    return <p className="p-4 text-center text-xs text-muted">Kursus tidak ditemukan.</p>;
   }
   return courseList.map((c) => {
     const isActive = activeCourseCode === c.course_code;
@@ -136,7 +136,7 @@ export default function CourseDirectorySidebar({
       <div className="space-y-2.5 border-b border-outline/60 p-3 dark:border-[#2e2e2e]">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-xs font-bold uppercase tracking-wider text-on-surface">
-            Daftar Course ({courseList.length})
+            Daftar Kursus ({courseList.length})
           </h4>
           <button
             type="button"
@@ -155,7 +155,7 @@ export default function CourseDirectorySidebar({
           value={courseSearch}
           onChange={(e) => setCourseSearch(e.target.value)}
           onClear={() => setCourseSearch('')}
-          placeholder="Cari kode / nama course..."
+          placeholder="Cari kode / nama kursus..."
           iconClassName="left-2.5 size-3.5 text-muted"
           className="h-8.5 w-full rounded-lg border border-outline bg-surface-lowest pl-8 text-xs text-on-surface outline-none focus:border-primary dark:border-[#3f3f3f] dark:bg-[#1a1a1a]"
         />

@@ -96,7 +96,7 @@ const PATTERN_RULES = [
   [/^(\d+)\s+menit\s+yang\s+lalu$/i, (m) => `${m[1]} minutes ago`],
   [/^Daftar\s+Course\s*\((\d+)\)$/i, (m) => `Course List (${m[1]})`],
   [/^Ujian\s*\((\d+)\)$/i, (m) => `Exams (${m[1]})`],
-  [/^Total\s+(\d+)\s+course$/i, (m) => `${m[1]} total courses`],
+  [/^Total\s+(\d+)\s+(?:course|kursus)$/i, (m) => `${m[1]} total courses`],
   [/^(\d+)\s+Course$/i, (m) => `${m[1]} Courses`],
   [/^Sesi\s+(\d{1,6})\s+·\s+([^\n]{1,160})$/i, (m) => `Session ${m[1]} · ${m[2]}`],
   [/^([^()\n]{1,160})\s{0,4}\((\d{1,8})\s+berjalan\)$/i, (m) => `${m[1].trim()} (${m[2]} in progress)`],
@@ -105,8 +105,11 @@ const PATTERN_RULES = [
   [/^Nilai\s+([0-9.,]+)$/i, (m) => `Score ${m[1]}`],
   [/^(\d+)\s+selesai\s+dari\s+(\d+)\s+Aktivitas$/i, (m) => `${m[1]} completed of ${m[2]} Activities`],
   [/^(\d+)\s+kejadian$/i, (m) => `${m[1]} events`],
-  [/^(\d+)\s+course\s+menunggu\s+persetujuan\s+reviewer$/i, (m) => `${m[1]} courses awaiting reviewer approval`],
-  [/^(\d+)\s+permintaan\s+akses\s+course\s*→$/i, (m) => `${m[1]} course access requests →`],
+  [
+    /^(\d+)\s+(?:course|kursus)\s+menunggu\s+persetujuan\s+reviewer$/i,
+    (m) => `${m[1]} courses awaiting reviewer approval`,
+  ],
+  [/^(\d+)\s+permintaan\s+akses\s+(?:course|kursus)\s*→$/i, (m) => `${m[1]} course access requests →`],
   [/^(\d+)\s+permintaan$/i, (m) => `${m[1]} requests`],
   [
     /^(\d+)\s+hari\s+lalu$/i,
@@ -176,7 +179,7 @@ const PATTERN_RULES = [
   [/^Pilih\s+Semua\s*\((\d+)\)$/i, (m) => `Select All (${m[1]})`],
   [/^Hapus\s+Terpilih\s*\((\d+)\)$/i, (m) => `Delete Selected (${m[1]})`],
   [
-    /^(\d+)\s+course\s+dipilih\s+untuk\s+dihapus\s+lewat\s+antrean\.?$/i,
+    /^(\d+)\s+(?:course|kursus)\s+dipilih\s+untuk\s+dihapus\s+lewat\s+antrean\.?$/i,
     (m) => `${m[1]} course(s) selected for queue deletion.`,
   ],
   [
@@ -253,7 +256,7 @@ const PATTERN_RULES = [
   [/^(\d+)\s+student\s+aktif$/i, (m) => `${m[1]} active students`],
   // Dynamic alerts, confirms, and queue notifications
   [
-    /^Antrean\s+#([a-z0-9-]+)\s+memproses\s+penghapusan\s+(\d+)\s+course\s+secara\s+bertahap\s+dan\s+real-time\.?$/i,
+    /^Antrean\s+#([a-z0-9-]+)\s+memproses\s+penghapusan\s+(\d+)\s+(?:course|kursus)\s+secara\s+bertahap\s+dan\s+real-time\.?$/i,
     (m) => `Queue #${m[1]} is deleting ${m[2]} course(s) incrementally in real time.`,
   ],
   [
@@ -266,7 +269,7 @@ const PATTERN_RULES = [
       `Queue #${m[1]} running for ${m[2]} account(s) in real time${m[3].replace(/baris dilewati karena tidak valid/i, 'rows skipped as invalid')}`,
   ],
   [
-    /^Antrean\s+#([a-z0-9-]+)\s+untuk\s+(\d+)\s+pendaftaran\s+course\s+sedang\s+diproses\s+secara\s+realtime\.?$/i,
+    /^Antrean\s+#([a-z0-9-]+)\s+untuk\s+(\d+)\s+pendaftaran\s+(?:course|kursus)\s+sedang\s+diproses\s+secara\s+realtime\.?$/i,
     (m) => `Queue #${m[1]} for ${m[2]} course enrollment(s) is processing in real time.`,
   ],
   [
@@ -274,7 +277,7 @@ const PATTERN_RULES = [
     (m) => `${m[1]} pending request(s) will be processed in the background in real time.`,
   ],
   [
-    /^Penugasan\s+teacher\s+untuk\s+course\s+"(.+)"\s+telah\s+diperbarui\.?$/i,
+    /^Penugasan\s+teacher\s+untuk\s+(?:course|kursus)\s+"(.+)"\s+telah\s+diperbarui\.?$/i,
     (m) => `Instructor assignment for course "${m[1]}" has been updated.`,
   ],
   [
@@ -452,7 +455,10 @@ const PATTERN_RULES = [
   [/^([A-Z0-9-]+)\s*·\s*UJIAN\s*\((\d+)\)$/i, (m) => `${m[1]} · EXAMS (${m[2]})`],
   [/^Student\s+Selesai\s+100%\s*\((\d+)\)$/i, (m) => `100% Completed Students (${m[1]})`],
   [/^Semua\s+Dokumen\s+Terkirim\s*\((\d+)\)$/i, (m) => `All Sent Documents (${m[1]})`],
-  [/^([^—\n]{1,120})\s{0,4}—\s{0,4}(\d{1,8})\s+course\s+selesai$/i, (m) => `${m[1]} — ${m[2]} courses completed`],
+  [
+    /^([^—\n]{1,120})\s{0,4}—\s{0,4}(\d{1,8})\s+(?:course|kursus)\s+selesai$/i,
+    (m) => `${m[1]} — ${m[2]} courses completed`,
+  ],
   [/^Semua\s+Modul\s*\((\d+)\)$/i, (m) => `All Modules (${m[1]})`],
   [/^Menampilkan\s+(\d+)\s+dari\s+(\d+)\s+izin\s+sistem\.?$/i, (m) => `Showing ${m[1]} of ${m[2]} system permissions.`],
   [/^PERCAKAPAN\s+SISWA\s*\((\d+)\)$/i, (m) => `STUDENT CONVERSATIONS (${m[1]})`],
@@ -476,19 +482,19 @@ const PATTERN_RULES = [
   [/^Ketik\s+nomor\s+halaman\s*\((.+)\)\s+lalu\s+tekan\s+Enter$/i, (m) => `Type page number (${m[1]}) and press Enter`],
   [/^Sampul\s+([^\n]{1,160})$/i, (m) => `Cover for ${m[1]}`],
   [
-    /^Hapus\s+(course|akun)\s+([^\n]{1,160})$/i,
-    (m) => `Delete ${m[1].toLowerCase() === 'course' ? 'course' : 'account'} ${m[2]}`,
+    /^Hapus\s+(course|kursus|akun)\s+([^\n]{1,160})$/i,
+    (m) => `Delete ${['course', 'kursus'].includes(m[1].toLowerCase()) ? 'course' : 'account'} ${m[2]}`,
   ],
   [/^Pilih\s+akun\s+([^\n]{1,160})$/i, (m) => `Select account ${m[1]}`],
   [/^Kirim\s+sertifikat\s+untuk\s+([^\n]{1,160})$/i, (m) => `Send certificate for ${m[1]}`],
   [/^Ekspor\s+nilai\s+([^\n]{1,160})$/i, (m) => `Export grades for ${m[1]}`],
   [/^Masuk\s+forum\s+([^\n]{1,160})$/i, (m) => `Enter forum ${m[1]}`],
   [
-    /^Showing\s+(\d+)\s+of\s+(\d+)\s+course\s+yang\s+tersedia\.?$/i,
+    /^Showing\s+(\d+)\s+of\s+(\d+)\s+(?:course|kursus)\s+yang\s+tersedia\.?$/i,
     (m) => `Showing ${m[1]} of ${m[2]} available courses.`,
   ],
   [/^(\d+)\s+of\s+(\d+)\s+akun$/i, (m) => `${m[1]} of ${m[2]} accounts`],
-  [/^course\s+yang\s+tersedia\.?$/i, () => 'available courses.'],
+  [/^(?:course|kursus)\s+yang\s+tersedia\.?$/i, () => 'available courses.'],
   [/^akun$/i, () => 'accounts'],
   [/^Status:\s*Dipublikasikan$/i, () => 'Status: Published'],
   [/^(\d+)\s+Sesi\s*·\s*(\d+)\s+(Materi|Materials)$/i, (m) => `${m[1]} Sessions · ${m[2]} Materials`],

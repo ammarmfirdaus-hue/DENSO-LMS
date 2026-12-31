@@ -27,7 +27,7 @@ const {
 } = require('./helpers');
 const { upsertCourseQuizInline } = require('./overview');
 
-const COURSE_NOT_FOUND_MSG = 'Course tidak ditemukan.';
+const COURSE_NOT_FOUND_MSG = 'Kursus tidak ditemukan.';
 
 async function resolveEffectiveTrainer(req, trainerNpk) {
   const isTeacher = req.user.role === 'teacher';
@@ -462,7 +462,7 @@ function registerMutationRoutes(router) {
       if (!(await courseAccess(id.data, req.user))) {
         return res
           .status(404)
-          .json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau tidak ditugaskan kepada Anda.' } });
+          .json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan atau tidak ditugaskan kepada Anda.' } });
       }
       const trainerNpk = input.data.trainerNpk || null;
       if (trainerNpk) {

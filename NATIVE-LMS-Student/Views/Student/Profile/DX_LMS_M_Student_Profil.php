@@ -70,7 +70,7 @@ function dlsRenderStudentProfilColumns(array $profile, array $state): void
             <section class="rounded-xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-5">
                 <h2 class="mb-3 text-[15px] font-bold text-[#25292e] dark:text-white">Ringkasan Belajar</h2>
                 <div class="grid grid-cols-2 gap-3">
-                    <div class="<?= $statBoxCls ?>"><p class="<?= $statLblCls ?>">Course Aktif</p><p class="mt-0.5 text-xl font-bold tabular-nums text-[#25292e] dark:text-white"><?= $state['activeCourses'] ?></p></div>
+                    <div class="<?= $statBoxCls ?>"><p class="<?= $statLblCls ?>">Kursus Aktif</p><p class="mt-0.5 text-xl font-bold tabular-nums text-[#25292e] dark:text-white"><?= $state['activeCourses'] ?></p></div>
                     <div class="<?= $statBoxCls ?>"><p class="<?= $statLblCls ?>">Selesai</p><p class="mt-0.5 text-xl font-bold tabular-nums <?= $state['completedCourses'] > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#25292e] dark:text-white' ?>"><?= $state['completedCourses'] ?></p></div>
                     <div class="<?= $statBoxCls ?>"><p class="<?= $statLblCls ?>">Rata-Rata Nilai</p><p class="mt-0.5 text-xl font-bold tabular-nums text-[#25292e] dark:text-white"><?= $state['avgScoreText'] ?></p></div>
                     <div class="<?= $statBoxCls ?>"><p class="<?= $statLblCls ?>">Sertifikat</p><p class="mt-0.5 text-xl font-bold tabular-nums text-[#25292e] dark:text-white"><?= $state['certCount'] ?></p></div>

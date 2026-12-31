@@ -61,7 +61,7 @@ function registerNotificationCrudRoutes(router) {
         ok: true,
         certificates,
         mandatoryCourses,
-        message: `Pengingat selesai: ${mandatoryCourses.notified || 0} course wajib, ${certificates.notified || 0} sertifikat kedaluwarsa.`,
+        message: `Pengingat selesai: ${mandatoryCourses.notified || 0} kursus wajib, ${certificates.notified || 0} sertifikat kedaluwarsa.`,
       });
     } catch (error) {
       return next(error);

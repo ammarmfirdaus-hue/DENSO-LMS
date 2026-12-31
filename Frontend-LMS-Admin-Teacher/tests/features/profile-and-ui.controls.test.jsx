@@ -188,7 +188,7 @@ describe('UI controls, profile helpers, tabs, and course sidebar', () => {
         onToggleCourseAttempts={onToggleCourseAttempts}
       />
     );
-    expect(screen.getByText('Memuat course...')).toBeTruthy();
+    expect(screen.getByText('Memuat kursus...')).toBeTruthy();
 
     rerender(
       <CourseDirectorySidebar
@@ -203,7 +203,7 @@ describe('UI controls, profile helpers, tabs, and course sidebar', () => {
         onToggleCourseAttempts={onToggleCourseAttempts}
       />
     );
-    expect(screen.getByText('Course tidak ditemukan.')).toBeTruthy();
+    expect(screen.getByText('Kursus tidak ditemukan.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Semua \(0\)/i }));
     expect(setActiveCourseCode).toHaveBeenCalledWith('__ALL__');
 
@@ -255,7 +255,7 @@ describe('UI controls, profile helpers, tabs, and course sidebar', () => {
     expect(screen.getByText('Terpublikasi')).toBeTruthy();
     expect(screen.getByText('Belum ada ujian')).toBeTruthy();
 
-    fireEvent.change(screen.getByPlaceholderText('Cari kode / nama course...'), { target: { value: 'DX-02' } });
+    fireEvent.change(screen.getByPlaceholderText('Cari kode / nama kursus...'), { target: { value: 'DX-02' } });
     expect(setCourseSearch).toHaveBeenCalledWith('DX-02');
 
     fireEvent.keyDown(screen.getByText('Kaizen Basic'), { key: 'Enter' });

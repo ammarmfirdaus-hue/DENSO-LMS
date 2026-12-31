@@ -260,7 +260,7 @@ describe('exportCoursesExcel, SubmissionCard, and edge cases', () => {
     const qeView = render(
       <QuizEditorModal editor={editorState} setEditor={setEditor} busy={false} onClose={jest.fn()} onSave={onSave} />
     );
-    fireEvent.change(screen.getByPlaceholderText(/Evaluasi akhir course/i), { target: { value: 'Quiz Baru' } });
+    fireEvent.change(screen.getByPlaceholderText(/Evaluasi akhir kursus/i), { target: { value: 'Quiz Baru' } });
     fireEvent.submit(screen.getByRole('dialog').querySelector('form'));
     expect(onSave).toHaveBeenCalled();
     qeView.unmount();

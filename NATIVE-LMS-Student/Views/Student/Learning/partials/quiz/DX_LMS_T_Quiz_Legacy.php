@@ -166,7 +166,7 @@ function dlsRenderLegacyQuizHeaderBanner(string $evalType, int $qCount): void
     </div>
     <div class="bg-[#DBEAFE] border-l-[3px] border-[#d71920] p-[12px] sm:p-[18px] rounded-r-[12px] text-[14px] leading-[22px] text-[#0F2744]">
         <?php if ($evalType === 'final_assessment') : ?>
-        <p>Pilih atau tuliskan jawaban yang paling tepat untuk setiap pertanyaan. Nilai minimal 75 diwajibkan untuk lulus dari course ini. Selamat mengerjakan dan semoga sukses!</p>
+        <p>Pilih atau tuliskan jawaban yang paling tepat untuk setiap pertanyaan. Nilai minimal 75 diwajibkan untuk lulus dari kursus ini. Selamat mengerjakan dan semoga sukses!</p>
         <?php else : ?>
         <p>Pilih atau tuliskan jawaban yang paling tepat untuk setiap pertanyaan. Ujian ini dirancang khusus untuk mengukur tingkat pemahaman Anda terhadap materi. Selamat mengerjakan!</p>
         <?php endif; ?>
@@ -218,7 +218,7 @@ function dlsRenderPartialDxLmsTQuizLegacy(array $dlsVars = []): void
     } elseif ($qCount > 0) {
         dlsRenderLegacyQuizHeaderBanner((string) $evalType, $qCount);
     } else { ?>
-<output class="dls-feature-note block mb-6">Belum ada soal yang tersedia untuk evaluasi ini. Silakan kembali ke detail course atau hubungi Admin LMS.</output>
+<output class="dls-feature-note block mb-6">Belum ada soal yang tersedia untuk evaluasi ini. Silakan kembali ke detail kursus atau hubungi Admin LMS.</output>
     <?php }
 
     if ($isHistory || $qCount > 0) : ?>

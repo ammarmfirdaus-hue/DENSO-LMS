@@ -18,8 +18,8 @@ export default function EnrollmentDetailModal({ viewingRequest, canDecide, busy,
     <Modal
       isOpen={Boolean(viewingRequest)}
       onClose={onClose}
-      title="Detail Permintaan Akses Course"
-      subtitle="Informasi lengkap pengajuan akses course pembelajaran."
+      title="Detail Permintaan Akses Kursus"
+      subtitle="Informasi lengkap pengajuan akses kursus pembelajaran."
       maxWidth="2xl"
     >
       {viewingRequest && (

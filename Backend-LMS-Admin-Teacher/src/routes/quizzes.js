@@ -38,14 +38,14 @@ router.get('/images/:filename', async (req, res, next) => {
 // Rejects quiz mutations when the parent course is published or locked under review.
 function guardEditableQuizCourse(course, res, verb = 'mengubah') {
   if (!course) {
-    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan atau di luar akses Anda.' } });
     return false;
   }
   if ((course.review_status || 'draft') === 'published') {
     res.status(409).json({
       error: {
         code: 'COURSE_PUBLISHED_LOCKED',
-        message: `Course sedang dipublikasikan dan aktif di portal Student. Tarik course dari publikasi terlebih dahulu sebelum ${verb} Quiz.`,
+        message: `Kursus sedang dipublikasikan dan aktif di portal Student. Tarik kursus dari publikasi terlebih dahulu sebelum ${verb} Quiz.`,
       },
     });
     return false;
@@ -54,7 +54,7 @@ function guardEditableQuizCourse(course, res, verb = 'mengubah') {
     res.status(409).json({
       error: {
         code: 'COURSE_IN_REVIEW_LOCKED',
-        message: `Course sedang menunggu pemeriksaan Reviewer. Aksi ${verb} Quiz dikunci sementara sampai Reviewer selesai memberikan keputusan.`,
+        message: `Kursus sedang menunggu pemeriksaan Reviewer. Aksi ${verb} Quiz dikunci sementara sampai Reviewer selesai memberikan keputusan.`,
       },
     });
     return false;
@@ -232,7 +232,7 @@ router.get('/:courseCode', requirePermission('quizzes.view'), async (req, res, n
     if (!course)
       return res
         .status(404)
-        .json({ error: { code: 'NOT_FOUND', message: 'Course tidak ditemukan atau di luar akses Anda.' } });
+        .json({ error: { code: 'NOT_FOUND', message: 'Kursus tidak ditemukan atau di luar akses Anda.' } });
     const [quizRows] = await getQuizStore().execute(
       `SELECT q.quiz_id,q.session_id,q.quiz_type,q.title,q.description,q.passing_score,q.max_tab_violations,q.status,q.updated_at
       FROM course_quizzes q JOIN courses c ON c.course_id=q.course_id

@@ -283,13 +283,13 @@ function dlsRenderPartialDxLmsTLearningSyllabus(array $dlsVars = []): void
         : (int) $courseProgressPct;
     $barCls = $outlinePct === 100 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-[#d71920]';
     ?>
-<aside id="curriculumDropdown" data-open="false" data-dls-spin-ignore="true" aria-label="Daftar Materi Course">
+<aside id="curriculumDropdown" data-open="false" data-dls-spin-ignore="true" aria-label="Daftar Materi Kursus">
     <div class="shrink-0 border-b border-[#e2dfda] dark:border-[#2e2e2e] px-4 pt-3.5 pb-3 bg-[#f8f7f5] dark:bg-[#202020]">
         <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
                 <h2 class="text-[13.5px] font-bold text-[#25292e] dark:text-[#ededed] flex items-center gap-2">
                     <span class="material-symbols-outlined text-[18px] text-[#d71920] dark:text-[#ff5f63]" aria-hidden="true">menu_book</span>
-                    <span>Daftar Materi Course</span>
+                    <span>Daftar Materi Kursus</span>
                 </h2>
                 <p class="mt-0.5 text-[11px] font-medium text-[#666d75] dark:text-[#8f8f8f] tabular-nums">
                     <?= $outlineDoneItems ?> dari <?= $outlineTotalItems ?> item selesai &middot; <?= $outlinePct ?>%

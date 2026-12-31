@@ -12,7 +12,7 @@ export default function GradesStudentRow({ student, onOpenOverallGrading, onOpen
         if (!e.target.closest('input, button, a, select')) onOpenStudentDetail(student.student_npk);
       }}
       className="group cursor-pointer transition hover:bg-surface-low/50 dark:hover:bg-[#242424]/50"
-      title="Klik untuk melihat rincian daftar nilai seluruh course student ini"
+      title="Klik untuk melihat rincian daftar nilai seluruh kursus student ini"
     >
       <td className="max-w-[190px] !px-2.5 py-3 text-left align-middle">
         <div className="flex items-center gap-2.5">

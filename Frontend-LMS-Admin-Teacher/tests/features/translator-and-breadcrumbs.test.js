@@ -303,21 +303,21 @@ describe('buildHeaderBreadcrumbs', () => {
     expect(buildHeaderBreadcrumbs('/')).toEqual([{ label: 'Dashboard' }]);
     expect(buildHeaderBreadcrumbs('/courses/new')).toEqual([
       { label: 'Dashboard', to: '/' },
-      { label: 'Manajemen Course', to: '/courses' },
-      { label: 'Buat Course Baru' },
+      { label: 'Manajemen Kursus', to: '/courses' },
+      { label: 'Buat Kursus Baru' },
     ]);
     expect(buildHeaderBreadcrumbs('/courses/42', '', { includeDashboard: false })).toEqual([
-      { label: 'Manajemen Course', to: '/courses' },
-      { label: 'Detail Course' },
+      { label: 'Manajemen Kursus', to: '/courses' },
+      { label: 'Detail Kursus' },
     ]);
     expect(buildHeaderBreadcrumbs('/courses', '?category=Wajib')).toEqual([
       { label: 'Dashboard', to: '/' },
-      { label: 'Manajemen Course', to: '/courses' },
+      { label: 'Manajemen Kursus', to: '/courses' },
       { label: 'Mandatory' },
     ]);
     expect(buildHeaderBreadcrumbs('/courses')).toEqual([
       { label: 'Dashboard', to: '/' },
-      { label: 'Manajemen Course' },
+      { label: 'Manajemen Kursus' },
     ]);
     expect(buildHeaderBreadcrumbs('/activity', '?view=users')).toEqual([
       { label: 'Dashboard', to: '/' },
@@ -331,7 +331,7 @@ describe('buildHeaderBreadcrumbs', () => {
     ]);
 
     const staticCases = [
-      ['/grades', '?status=completed', 'Course Selesai'],
+      ['/grades', '?status=completed', 'Kursus Selesai'],
       ['/certificates', '', 'Sertifikat & Penghargaan'],
       ['/users', '?role=reviewer', 'Reviewer (HRD)'],
       ['/roles', '', 'Role & Hak Akses'],
@@ -341,7 +341,7 @@ describe('buildHeaderBreadcrumbs', () => {
       ['/settings/api', '', 'Integrasi API'],
       ['/settings/backup', '', 'Backup & Pemulihan Data'],
       ['/settings/backup/restore', '', 'Pemulihan Data'],
-      ['/enrollments', '', 'Persetujuan Course'],
+      ['/enrollments', '', 'Persetujuan Kursus'],
       ['/reviewers', '', 'Manajemen Reviewer'],
       ['/quizzes', '', 'Manajemen Quiz'],
       ['/help', '', 'Pusat Panduan LMS'],
