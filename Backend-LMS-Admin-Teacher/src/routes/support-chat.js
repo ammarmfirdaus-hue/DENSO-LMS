@@ -431,14 +431,14 @@ router.delete('/conversations/:studentId', trustedWriteOrigin, async (req, res, 
   }
 });
 
-// Streams live presence, message, and cleared events over SSE (max 3 concurrent streams per user).
+// Streams live presence, message, and cleared events over SSE (max 10 concurrent streams per user).
 router.get('/stream', async (req, res) => {
   if (!isStudent(req) && !isAdmin(req)) {
     return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Akses stream ditolak.' } });
   }
   const userKey = `${roleOf(req)}:${req.user.sub || req.user.student_id}`;
   const currentCount = activeChatStreams.get(userKey) || 0;
-  if (currentCount >= 3) {
+  if (currentCount >= 10) {
     return res.status(429).json({ error: { code: 'TOO_MANY_STREAMS', message: 'Terlalu banyak koneksi chat aktif.' } });
   }
   activeChatStreams.set(userKey, currentCount + 1);

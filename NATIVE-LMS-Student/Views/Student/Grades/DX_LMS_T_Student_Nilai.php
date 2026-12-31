@@ -500,18 +500,23 @@ function dlsRenderViewDxLmsTStudentNilai(array $dlsVars = []): void
             <?php dlsRenderStudentNilaiOverview($metrics); ?>
 
             <div class="sn-toolbar">
-                <input type="search" id="nilaiTableSearch" aria-label="Cari nama course atau kode course" placeholder="Cari nama course atau kode course..." class="sn-filter-select" style="flex:1;min-width:220px;font-weight:500;">
-                <select id="nilaiCategoryFilter" class="sn-filter-select" aria-label="Filter kategori">
-                    <option value="all">Semua Kategori</option>
-                    <option value="Wajib">Wajib (Mandatory)</option>
-                    <option value="Pilihan">Pilihan (Opsional)</option>
-                </select>
-                <select id="nilaiStatusFilter" class="sn-filter-select" aria-label="Filter status">
-                    <option value="all">Semua Status</option>
-                    <option value="completed">Selesai / Lulus</option>
-                    <option value="pending">Menunggu Penilaian</option>
-                    <option value="in_progress">Belum Selesai</option>
-                </select>
+                <div class="sn-search-wrap">
+                    <span class="material-symbols-outlined sn-search-icon" aria-hidden="true">search</span>
+                    <input type="search" id="nilaiTableSearch" aria-label="Cari nama course atau kode course" placeholder="Cari nama course atau kode course..." class="sn-filter-select sn-search-input">
+                </div>
+                <div class="sn-filter-group">
+                    <select id="nilaiCategoryFilter" class="sn-filter-select sn-select" aria-label="Filter kategori">
+                        <option value="all">Semua Kategori</option>
+                        <option value="Wajib">Wajib (Mandatory)</option>
+                        <option value="Pilihan">Pilihan (Opsional)</option>
+                    </select>
+                    <select id="nilaiStatusFilter" class="sn-filter-select sn-select" aria-label="Filter status">
+                        <option value="all">Semua Status</option>
+                        <option value="completed">Selesai / Lulus</option>
+                        <option value="pending">Menunggu Penilaian</option>
+                        <option value="in_progress">Belum Selesai</option>
+                    </select>
+                </div>
             </div>
 
             <div id="dlsNilaiTableSkeleton" data-dls-content-skeleton aria-hidden="true" class="grid grid-cols-1 gap-2.5">

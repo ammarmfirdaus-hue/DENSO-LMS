@@ -347,7 +347,10 @@
         if (init && getHeaderValue(init.headers, 'x-dls-soft-nav') === '1') return false;
         var url = extractFetchUrl(input);
         if (!url) return true;
-        if (/\/(?:heartbeat|presence|events|stream)(?:[/?#]|$)/i.test(url)) return false;
+        if (/\/(?:heartbeat|presence|events|stream|unread-count)(?:[/?#]|$)/i.test(url)) return false;
+        if (/\/support-chat\/messages(?:[/?#]|$)/i.test(url) && (!init || !init.method || String(init.method).toUpperCase() === 'GET')) {
+            return false;
+        }
         return !/text\/event-stream/i.test(String(init ? getHeaderValue(init.headers, 'accept') : ''));
     }
 
