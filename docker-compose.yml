@@ -145,7 +145,7 @@ services:
       dockerfile: Dockerfile
     container_name: denso-lms-frontend
     ports:
-      - "${BIND_HOST:-127.0.0.1}:5173:5173"
+      - "${FRONTEND_BIND_HOST:-127.0.0.1}:5173:5173"
     mem_limit: 256m
     cpus: 0.5
     depends_on:
