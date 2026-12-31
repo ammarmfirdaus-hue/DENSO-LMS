@@ -109,7 +109,7 @@ export default function PwaInstallPrompt() {
         {isIOSPrompt && (
           <div className="dls-pwa-steps">
             Di browser iPhone/iPad, ketuk <strong>Bagikan</strong>, lalu pilih <strong>Tambahkan ke Layar Utama</strong>
-            .
+            {'.'}
           </div>
         )}
         <div className="dls-pwa-actions">

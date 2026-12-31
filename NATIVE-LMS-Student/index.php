@@ -80,7 +80,16 @@ foreach ($routes as $path => $action) {
     $router->add($path, $action);
 }
 
-$route = $_GET['route'] ?? '/';
+$route = $_GET['route'] ?? null;
+if (!is_string($route) || $route === '') {
+    $reqPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+    $route = is_string($reqPath) && $reqPath !== '' ? $reqPath : '/';
+    if ($route !== '/index.php' && $route !== '/') {
+        $route = rtrim($route, '/') ?: '/';
+    } else {
+        $route = '/';
+    }
+}
 if ($route === '/lang/switch') {
     startAppSession();
     Lang::handleSwitchRequest();

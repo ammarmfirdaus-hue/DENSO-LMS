@@ -8,6 +8,97 @@ import SubmitMaterialModal from '../../../materials/SubmitMaterialModal';
 import PostTestEditor from '../../../quizzes/components/PostTestEditor';
 import { INPUT_CLASS } from '../../utils/courseDetailUtils';
 
+const SESSION_CATEGORY_OPTIONS = [
+  {
+    id: 'pretest',
+    label: 'Pretest',
+    desc: 'Evaluasi awal sebelum materi modul dimulai.',
+    Icon: ClipboardCheck,
+  },
+  {
+    id: 'modul',
+    label: 'Modul',
+    desc: 'Sesi pembelajaran inti berisi materi & quiz modul.',
+    Icon: Layers,
+  },
+  {
+    id: 'posttest',
+    label: 'Posttest',
+    desc: 'Evaluasi akhir setelah seluruh modul selesai.',
+    Icon: CheckCircle2,
+  },
+];
+
+function SessionCategoryPicker({
+  selected,
+  onSelect,
+  originalCategory = null,
+  hasPretestSession,
+  hasPosttestSession,
+  badgeLabel,
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      {SESSION_CATEGORY_OPTIONS.map((cat) => {
+        const isOrig = originalCategory !== null && cat.id === String(originalCategory).toLowerCase();
+        const isLimitReached =
+          !isOrig && ((cat.id === 'pretest' && hasPretestSession) || (cat.id === 'posttest' && hasPosttestSession));
+        const active = !isLimitReached && selected === cat.id;
+        const Icon = cat.Icon;
+        let cardStyleClass =
+          'cursor-pointer border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]';
+        if (isLimitReached) {
+          cardStyleClass =
+            'cursor-not-allowed border-outline/50 bg-surface-low/60 opacity-60 dark:border-[#2e2e2e] dark:bg-[#242424]/40';
+        } else if (active) {
+          cardStyleClass =
+            'cursor-pointer border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30';
+        }
+        return (
+          <button
+            key={cat.id}
+            type="button"
+            data-dls-action-ignore="true"
+            disabled={isLimitReached}
+            onClick={() => {
+              if (!isLimitReached) onSelect(cat.id);
+            }}
+            className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${cardStyleClass}`}
+          >
+            <span
+              className={`grid size-9 shrink-0 place-items-center rounded-lg ${
+                active ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-[#242424]'
+              }`}
+            >
+              <Icon className="size-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm font-bold text-on-surface">{cat.label}</span>
+                {isLimitReached && (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                    {badgeLabel}
+                  </span>
+                )}
+              </span>
+              <span className="mt-0.5 block text-xs leading-snug text-muted">{cat.desc}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+SessionCategoryPicker.propTypes = {
+  selected: PropTypes.string,
+  onSelect: PropTypes.func.isRequired,
+  originalCategory: PropTypes.string,
+  hasPretestSession: PropTypes.bool,
+  hasPosttestSession: PropTypes.bool,
+  badgeLabel: PropTypes.string,
+};
+
 // Aggregates all Course Detail modal dialogs: add session, module quiz/pretest, material CRUD, and admin rejection.
 export default function CourseModals({
   id,
@@ -64,73 +155,13 @@ export default function CourseModals({
             <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
               1. Kategori Sesi <span className="text-red-600">*</span>
             </span>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[
-                {
-                  id: 'pretest',
-                  label: 'Pretest',
-                  desc: 'Evaluasi awal sebelum materi modul dimulai.',
-                  Icon: ClipboardCheck,
-                },
-                {
-                  id: 'modul',
-                  label: 'Modul',
-                  desc: 'Sesi pembelajaran inti berisi materi & quiz modul.',
-                  Icon: Layers,
-                },
-                {
-                  id: 'posttest',
-                  label: 'Posttest',
-                  desc: 'Evaluasi akhir setelah seluruh modul selesai.',
-                  Icon: CheckCircle2,
-                },
-              ].map((cat) => {
-                const isLimitReached =
-                  (cat.id === 'pretest' && hasPretestSession) || (cat.id === 'posttest' && hasPosttestSession);
-                const active = !isLimitReached && newSessionCategory === cat.id;
-                const Icon = cat.Icon;
-                let cardStyleClass =
-                  'cursor-pointer border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]';
-                if (isLimitReached) {
-                  cardStyleClass =
-                    'cursor-not-allowed border-outline/50 bg-surface-low/60 opacity-60 dark:border-[#2e2e2e] dark:bg-[#242424]/40';
-                } else if (active) {
-                  cardStyleClass =
-                    'cursor-pointer border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30';
-                }
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    data-dls-action-ignore="true"
-                    disabled={isLimitReached}
-                    onClick={() => {
-                      if (!isLimitReached) setNewSessionCategory(cat.id);
-                    }}
-                    className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${cardStyleClass}`}
-                  >
-                    <span
-                      className={`grid size-9 shrink-0 place-items-center rounded-lg ${
-                        active ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-[#242424]'
-                      }`}
-                    >
-                      <Icon className="size-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-bold text-on-surface">{cat.label}</span>
-                        {isLimitReached && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-                            Sudah ada (Maks. 1)
-                          </span>
-                        )}
-                      </span>
-                      <span className="mt-0.5 block text-xs leading-snug text-muted">{cat.desc}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <SessionCategoryPicker
+              selected={newSessionCategory}
+              onSelect={setNewSessionCategory}
+              hasPretestSession={hasPretestSession}
+              hasPosttestSession={hasPosttestSession}
+              badgeLabel="Sudah ada (Maks. 1)"
+            />
           </div>
 
           <div>
@@ -218,71 +249,14 @@ export default function CourseModals({
               <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted">
                 1. Kategori Sesi <span className="text-red-600">*</span>
               </span>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {[
-                  {
-                    id: 'pretest',
-                    label: 'Pretest',
-                    desc: 'Evaluasi awal sebelum materi modul dimulai.',
-                    Icon: ClipboardCheck,
-                  },
-                  {
-                    id: 'modul',
-                    label: 'Modul',
-                    desc: 'Sesi pembelajaran inti berisi materi & quiz modul.',
-                    Icon: Layers,
-                  },
-                  {
-                    id: 'posttest',
-                    label: 'Posttest',
-                    desc: 'Evaluasi akhir setelah seluruh modul selesai.',
-                    Icon: CheckCircle2,
-                  },
-                ].map((cat) => {
-                  const origCat = String(editingSession.originalCategory || 'modul').toLowerCase();
-                  const isLimitReached =
-                    cat.id !== origCat &&
-                    ((cat.id === 'pretest' && hasPretestSession) || (cat.id === 'posttest' && hasPosttestSession));
-                  const active = editingSession.sessionCategory === cat.id;
-                  const Icon = cat.Icon;
-                  let cardStyleClass =
-                    'cursor-pointer border-outline/70 bg-surface-lowest hover:border-primary/40 hover:bg-surface-low/60 dark:border-[#3f3f3f] dark:bg-[#1a1a1a]';
-                  if (isLimitReached) {
-                    cardStyleClass =
-                      'cursor-not-allowed border-outline/50 bg-surface-low/60 opacity-60 dark:border-[#2e2e2e] dark:bg-[#242424]/40';
-                  } else if (active) {
-                    cardStyleClass =
-                      'cursor-pointer border-primary bg-primary/[0.06] shadow-xs ring-2 ring-primary/20 dark:bg-red-950/30';
-                  }
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      data-dls-action-ignore="true"
-                      disabled={isLimitReached}
-                      onClick={() => setEditingSession((prev) => ({ ...prev, sessionCategory: cat.id }))}
-                      className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${cardStyleClass}`}
-                    >
-                      <span
-                        className={`grid size-9 shrink-0 place-items-center rounded-lg ${active ? 'bg-primary text-white' : 'bg-surface-low text-muted dark:bg-[#242424]'}`}
-                      >
-                        <Icon className="size-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-bold text-on-surface">{cat.label}</span>
-                          {isLimitReached && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-                              Sudah ada
-                            </span>
-                          )}
-                        </span>
-                        <span className="mt-0.5 block text-xs leading-snug text-muted">{cat.desc}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <SessionCategoryPicker
+                selected={editingSession.sessionCategory}
+                onSelect={(catId) => setEditingSession((prev) => ({ ...prev, sessionCategory: catId }))}
+                originalCategory={editingSession.originalCategory || 'modul'}
+                hasPretestSession={hasPretestSession}
+                hasPosttestSession={hasPosttestSession}
+                badgeLabel="Sudah ada"
+              />
             </div>
 
             <div>

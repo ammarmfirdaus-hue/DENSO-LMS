@@ -1,5 +1,6 @@
 // Unit tests for SectionErrorBoundary, DeferredViewport, TopProgressBar, and BatchItemCard.
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import PropTypes from 'prop-types';
 import { MemoryRouter } from 'react-router-dom';
 import { SectionErrorBoundary } from '../../src/errors/ErrorPage';
 import DeferredViewport from '../../src/components/DeferredViewport';
@@ -11,6 +12,10 @@ function Boom({ shouldThrow }) {
   if (shouldThrow) throw new Error('Simulated crash');
   return <div>Safe Content</div>;
 }
+
+Boom.propTypes = {
+  shouldThrow: PropTypes.bool,
+};
 
 describe('SectionErrorBoundary', () => {
   const origError = console.error;
