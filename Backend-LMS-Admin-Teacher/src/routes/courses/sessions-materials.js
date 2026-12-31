@@ -23,6 +23,24 @@ const {
 
 const MANAGE_SESSIONS_PERM = 'courses.manage_sessions';
 
+async function loadEditableSession(req, res, sessionIdValue) {
+  const ownerRes = await pool
+    .request()
+    .input('sid', sql.BigInt, sessionIdValue)
+    .query('SELECT course_id, title FROM dbo.course_sessions WHERE session_id=@sid');
+  const row = ownerRes.recordset[0];
+  if (!row || !(await courseAccess(row.course_id, req.user))) {
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sesi tidak ditemukan.' } });
+    return null;
+  }
+  const lock = await getCourseEditLock(row.course_id);
+  if (lock) {
+    sendCoursePublishedLock(res, lock);
+    return null;
+  }
+  return row;
+}
+
 function validateSessionMaterialPayload({ type, content, file }) {
   if (type === 'text' && content.trim().length < 5) {
     return { code: 'INVALID_CONTENT', message: 'Isi teks materi minimal 5 karakter.' };
@@ -104,24 +122,6 @@ function registerSessionMaterialRoutes(router) {
       next(error);
     }
   });
-
-  async function loadEditableSession(req, res, sessionIdValue) {
-    const ownerRes = await pool
-      .request()
-      .input('sid', sql.BigInt, sessionIdValue)
-      .query('SELECT course_id, title FROM dbo.course_sessions WHERE session_id=@sid');
-    const row = ownerRes.recordset[0];
-    if (!row || !(await courseAccess(row.course_id, req.user))) {
-      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Sesi tidak ditemukan.' } });
-      return null;
-    }
-    const lock = await getCourseEditLock(row.course_id);
-    if (lock) {
-      sendCoursePublishedLock(res, lock);
-      return null;
-    }
-    return row;
-  }
 
   router.put('/sessions/:sessionId', requirePermission(MANAGE_SESSIONS_PERM), async (req, res, next) => {
     const sessionId = z.coerce.number().int().positive().safeParse(req.params.sessionId);

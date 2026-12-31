@@ -8,6 +8,26 @@ const { paginateCollection } = require('../../middleware/pagination');
 const { sendReviewInvitation } = require('../../services/mail/review-mail');
 const { sendStoredFile } = require('./helpers');
 
+async function fetchReviewerSubmission(req, res, selectCols, notFoundMessage) {
+  const id = z.coerce.number().int().positive().safeParse(req.params.id);
+  if (!id.success) {
+    res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID materi tidak valid.' } });
+    return null;
+  }
+  const canWideReview = req.user.role === 'admin';
+  const result = await pool
+    .request()
+    .input('id', sql.BigInt, id.data)
+    .input('npk', sql.VarChar(50), req.user.sub || '')
+    .input('wide', sql.Bit, canWideReview ? 1 : 0)
+    .query(selectCols);
+  if (!result.recordset[0]) {
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: notFoundMessage } });
+    return null;
+  }
+  return result.recordset[0];
+}
+
 // Registers reviewer invitation links, reviewer queue inspection, and review decision routes.
 function registerReviewRoutes(router) {
   router.post(
@@ -170,26 +190,6 @@ function registerReviewRoutes(router) {
       next(error);
     }
   });
-
-  async function fetchReviewerSubmission(req, res, selectCols, notFoundMessage) {
-    const id = z.coerce.number().int().positive().safeParse(req.params.id);
-    if (!id.success) {
-      res.status(400).json({ error: { code: 'INVALID_ID', message: 'ID materi tidak valid.' } });
-      return null;
-    }
-    const canWideReview = req.user.role === 'admin';
-    const result = await pool
-      .request()
-      .input('id', sql.BigInt, id.data)
-      .input('npk', sql.VarChar(50), req.user.sub || '')
-      .input('wide', sql.Bit, canWideReview ? 1 : 0)
-      .query(selectCols);
-    if (!result.recordset[0]) {
-      res.status(404).json({ error: { code: 'NOT_FOUND', message: notFoundMessage } });
-      return null;
-    }
-    return result.recordset[0];
-  }
 
   router.get(
     '/reviewer/submissions/:id',

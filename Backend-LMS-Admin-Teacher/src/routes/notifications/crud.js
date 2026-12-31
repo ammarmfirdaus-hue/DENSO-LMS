@@ -18,6 +18,37 @@ function isTestRuntime() {
   return process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined;
 }
 
+async function handleSingleNotificationAction(req, res, next, { targetTable, responsePayload, excludeDeleted }) {
+  const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
+  if (!id.success)
+    return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'ID notifikasi tidak valid.' } });
+  try {
+    const deletedClause = excludeDeleted
+      ? `AND NOT EXISTS (SELECT 1 FROM dbo.lms_notification_deletes d WHERE d.notification_id = n.notification_id AND d.recipient_role = @role AND d.recipient_npk = @npk)`
+      : '';
+    const result = await pool
+      .request()
+      .input('id', sql.BigInt, id.data)
+      .input('role', sql.VarChar(20), req.user.role)
+      .input('npk', sql.VarChar(50), req.user.sub)
+      .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_notifications n WHERE n.notification_id = @id AND n.audience_role = @role AND (n.recipient_npk IS NULL OR n.recipient_npk = @npk) ${deletedClause})
+        SELECT CAST(0 AS BIT) AS available;
+      ELSE BEGIN
+        MERGE ${targetTable} WITH (HOLDLOCK) AS target
+        USING (SELECT @id AS notification_id, @role AS recipient_role, @npk AS recipient_npk) AS source
+          ON target.notification_id = source.notification_id AND target.recipient_role = source.recipient_role AND target.recipient_npk = source.recipient_npk
+        WHEN NOT MATCHED THEN INSERT (notification_id, recipient_role, recipient_npk) VALUES (source.notification_id, source.recipient_role, source.recipient_npk);
+        SELECT CAST(1 AS BIT) AS available;
+      END`);
+    if (!result.recordset[0]?.available)
+      return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Notifikasi tidak ditemukan.' } });
+    publishNotificationEvent({ roles: [req.user.role], recipientNpk: req.user.sub });
+    res.json(responsePayload);
+  } catch (error) {
+    next(error);
+  }
+}
+
 // Registers notification listing, unread count, member lookup, read receipts, and soft-delete tombstones.
 function registerNotificationCrudRoutes(router) {
   router.post('/run-reminders', allowRoles('admin'), trustedWriteOrigin, async (_req, res, next) => {
@@ -174,37 +205,6 @@ function registerNotificationCrudRoutes(router) {
       next(error);
     }
   });
-
-  async function handleSingleNotificationAction(req, res, next, { targetTable, responsePayload, excludeDeleted }) {
-    const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).safeParse(req.params.id);
-    if (!id.success)
-      return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'ID notifikasi tidak valid.' } });
-    try {
-      const deletedClause = excludeDeleted
-        ? `AND NOT EXISTS (SELECT 1 FROM dbo.lms_notification_deletes d WHERE d.notification_id = n.notification_id AND d.recipient_role = @role AND d.recipient_npk = @npk)`
-        : '';
-      const result = await pool
-        .request()
-        .input('id', sql.BigInt, id.data)
-        .input('role', sql.VarChar(20), req.user.role)
-        .input('npk', sql.VarChar(50), req.user.sub)
-        .query(`IF NOT EXISTS (SELECT 1 FROM dbo.lms_notifications n WHERE n.notification_id = @id AND n.audience_role = @role AND (n.recipient_npk IS NULL OR n.recipient_npk = @npk) ${deletedClause})
-          SELECT CAST(0 AS BIT) AS available;
-        ELSE BEGIN
-          MERGE ${targetTable} WITH (HOLDLOCK) AS target
-          USING (SELECT @id AS notification_id, @role AS recipient_role, @npk AS recipient_npk) AS source
-            ON target.notification_id = source.notification_id AND target.recipient_role = source.recipient_role AND target.recipient_npk = source.recipient_npk
-          WHEN NOT MATCHED THEN INSERT (notification_id, recipient_role, recipient_npk) VALUES (source.notification_id, source.recipient_role, source.recipient_npk);
-          SELECT CAST(1 AS BIT) AS available;
-        END`);
-      if (!result.recordset[0]?.available)
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Notifikasi tidak ditemukan.' } });
-      publishNotificationEvent({ roles: [req.user.role], recipientNpk: req.user.sub });
-      res.json(responsePayload);
-    } catch (error) {
-      next(error);
-    }
-  }
 
   router.post('/:id/read', requirePermission(NOTIFICATIONS_VIEW_PERM), trustedWriteOrigin, (req, res, next) =>
     handleSingleNotificationAction(req, res, next, {
