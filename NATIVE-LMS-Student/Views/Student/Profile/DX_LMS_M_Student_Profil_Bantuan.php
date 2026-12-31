@@ -5,36 +5,40 @@
  * usage guides, and the live-chat support entry point.
  */
 
-// Returns static help categories, FAQ entries, and usage guides.
+// Returns help categories, up-to-date FAQ entries, and usage guides matching current LMS features.
 function dlsGetStudentHelpContent(): array
 {
     $accountCategory = 'akun_&_keamanan';
-    $quizCategory = 'quiz_&_assessment';
+    $quizCategory = 'quiz_&_evaluasi';
     $categories = [
         ['icon' => 'school', 'label' => 'Memulai Course'],
-        ['icon' => 'assignment', 'label' => 'Quiz & Assessment'],
+        ['icon' => 'assignment', 'label' => 'Quiz & Evaluasi'],
         ['icon' => 'workspace_premium', 'label' => 'Sertifikat'],
         ['icon' => 'key', 'label' => 'Akun & Keamanan'],
         ['icon' => 'forum', 'label' => 'Forum Diskusi'],
         ['icon' => 'settings', 'label' => 'Pengaturan'],
     ];
     $faqRows = [
-        ['Bagaimana cara memulai course baru?', 'Buka menu <strong>Course</strong>, pilih course yang tersedia, lalu buka sesi dan materi yang ingin dipelajari. Kemajuan course ditampilkan pada halaman Course.', 'memulai_course'],
-        ['Bagaimana cara mengubah password?', 'Akun peserta memakai login terpusat DENSO. Perubahan password dilakukan melalui portal identitas perusahaan atau dengan bantuan Admin LMS.', $accountCategory],
-        ['Bagaimana cara mengerjakan quiz?', 'Selesaikan seluruh materi course untuk membuka Quiz Course. Jawab setiap pertanyaan dengan saksama. Quiz hanya dapat dikirim satu kali dan hasilnya tersedia di halaman Nilai.', $quizCategory],
-        ['Apa itu Final Assessment?', 'Final Assessment adalah evaluasi akhir dari sebuah course. Berbeda dengan quiz sesi, assessment ini mencakup seluruh materi dari semua sesi. Anda harus menyelesaikan seluruh sesi terlebih dahulu sebelum dapat mengerjakan Final Assessment.', $quizCategory],
-        ['Bagaimana cara melihat sertifikat?', 'Setelah menyelesaikan course dan lulus Final Assessment, sertifikat akan tersedia di halaman <strong>Riwayat</strong>. Tekan tombol <strong>"Lihat Sertifikat"</strong> pada detail course yang telah selesai. Fitur sertifikat akan aktif sepenuhnya pada versi mendatang.', 'sertifikat'],
-        ['Bagaimana cara membuka forum diskusi?', 'Buka tab <strong>Forum</strong> pada detail course untuk melihat diskusi yang tersedia. Pengiriman topik dan balasan belum aktif pada portal peserta.', 'forum_diskusi'],
-        ['Bagaimana cara menghubungi Admin?', 'Hubungi Admin LMS melalui kanal komunikasi internal resmi perusahaan. Detail kontak dikelola oleh perusahaan.', $accountCategory],
-        ['Bagaimana cara melaporkan masalah teknis?', 'Catat halaman, waktu, dan langkah yang memicu masalah, lalu kirimkan informasinya melalui kanal bantuan internal perusahaan.', 'pengaturan'],
-        ['Apakah data Nama dan NPK bisa diubah sendiri?', 'Tidak. Data <strong>Nama</strong> dan <strong>NPK</strong> adalah data master yang dikelola oleh Admin HR. Jika terdapat kesalahan, silakan ajukan perubahan melalui menu Bantuan atau hubungi Admin secara langsung.', $accountCategory],
-        ['Bagaimana cara melihat riwayat belajar?', 'Tekan menu <strong>Riwayat</strong> di navigasi bawah. Di sana Anda dapat melihat semua course yang sudah selesai, termasuk skor, tanggal selesai, dan detail sesi yang telah dipelajari.', 'memulai_course'],
+        ['Bagaimana cara memulai course baru?', 'Buka menu <strong>Course</strong> untuk melihat course wajib maupun pilihan yang aktif. Untuk menambah course pilihan lain, buka menu <strong>Menu &rarr; Katalog</strong> lalu daftar dengan 1 klik. Urutan belajar terdiri dari <strong>Pretest</strong>, materi modul (video, PDF, atau bacaan dengan timer minimal), hingga <strong>Post Test</strong>.', 'memulai_course'],
+        ['Bagaimana cara menggunakan tombol Jadwal?', 'Di halaman <strong>Course Saya</strong>, tekan tombol <strong>Jadwal</strong> di kanan atas untuk melihat daftar course aktif beserta target dan tenggat penyelesaian Anda.', 'memulai_course'],
+        ['Apa perbedaan Pretest, Quiz Modul, dan Post Test?', '<strong>Pretest</strong> dan <strong>Quiz Modul</strong> berfungsi untuk pemetaan awal serta latihan pemahaman sehingga <strong>tidak memakai batas KKM kelulusan akhir</strong>. Nilai kelulusan resmi (KKM) hanya dinilai pada <strong>Post Test</strong> di akhir course.', $quizCategory],
+        ['Bagaimana cara mengerjakan Post Test?', 'Selesaikan seluruh materi modul terlebih dahulu untuk membuka <strong>Post Test</strong>. Tipe soal dapat berupa pilihan ganda, esai, atau unggah file. Perhatikan batas peringatan pindah tab selama evaluasi berlangsung. Hasil dan riwayat evaluasi (termasuk Pretest) tersedia di halaman <strong>Nilai</strong> dan <strong>Riwayat</strong>.', $quizCategory],
+        ['Bagaimana cara melihat dan memverifikasi sertifikat?', 'Setelah menyelesaikan seluruh materi dan lulus <strong>Post Test</strong> sesuai KKM, sertifikat atau penghargaan yang diterbitkan Admin/Teacher dapat dilihat dan diunduh di halaman <strong>Riwayat</strong>. Setiap sertifikat memiliki <strong>kode &amp; QR verifikasi</strong> yang dapat dicek keasliannya melalui halaman <strong>Verifikasi Sertifikat</strong>.', 'sertifikat'],
+        ['Bagaimana cara menggunakan forum diskusi?', 'Buka tab <strong>Forum</strong> pada detail course atau menu <strong>Forum Diskusi</strong> untuk memilih kategori course, membuat topik baru, membalas diskusi, memberi suka (like), serta melampirkan gambar.', 'forum_diskusi'],
+        ['Bagaimana cara mengubah password?', 'Password akun peserta dikelola secara terpusat. Jika lupa atau perlu mengubah password, silakan hubungi Admin LMS melalui tombol <strong>Mulai Chat Dengan Admin</strong> di bawah halaman ini.', $accountCategory],
+        ['Bagaimana cara mengaktifkan verifikasi 2 langkah (2FA)?', 'Buka menu <strong>Menu &rarr; Pengaturan</strong> lalu aktifkan opsi <strong>Verifikasi 2 Langkah (Email OTP)</strong>. Kode OTP akan dikirim ke email terdaftar Anda setiap kali login.', $accountCategory],
+        ['Apakah data Nama dan NPK bisa diubah sendiri?', 'Tidak. <strong>Nama</strong> dan <strong>NPK</strong> adalah data master yang dikelola oleh Admin. Anda tetap dapat memperbarui foto profil dan informasi kontak pendukung di halaman <strong>Profil</strong>, atau mengajukan koreksi data melalui <strong>Mulai Chat Dengan Admin</strong>.', $accountCategory],
+        ['Bagaimana cara menghubungi Admin atau melaporkan masalah teknis?', 'Tekan tombol <strong>Mulai Chat Dengan Admin</strong> di bagian bawah halaman ini (atau ikon chat melayang) untuk mengirim pesan realtime dan melampirkan screenshot kendala Anda.', 'pengaturan'],
+        ['Bagaimana cara mengganti bahasa, tema gelap, dan notifikasi?', 'Gunakan tombol bendera <strong>ID / EN</strong> di header untuk mengganti bahasa. Pengaturan <strong>Mode Gelap/Terang</strong> dan preferensi notifikasi per kategori tersedia di menu <strong>Menu &rarr; Pengaturan</strong>.', 'pengaturan'],
+        ['Bagaimana cara melihat riwayat belajar & memasang aplikasi di HP?', 'Buka <strong>Menu &rarr; Riwayat</strong> untuk melihat seluruh riwayat Pretest, Post Test, progres materi, dan sertifikat. DENSO LMS juga mendukung <strong>PWA</strong> sehingga dapat dipasang ke layar utama HP melalui menu browser <em>Tambahkan ke Layar Utama</em>.', 'memulai_course'],
     ];
     $guides = [
-        ['icon' => 'auto_stories', 'title' => 'Panduan Lengkap LMS', 'desc' => 'Pelajari semua fitur dan alur penggunaan Learning Management System secara menyeluruh.'],
-        ['icon' => 'play_circle', 'title' => 'Cara Memulai & Menyelesaikan Course', 'desc' => 'Langkah demi langkah mulai dari mendaftar course hingga mendapatkan sertifikat.'],
-        ['icon' => 'assignment', 'title' => 'Cara Mengerjakan Quiz & Final Assessment', 'desc' => 'Pahami jenis soal, batas waktu, dan tips mengerjakan evaluasi dengan optimal.'],
-        ['icon' => 'forum', 'title' => 'Cara Menggunakan Forum Diskusi', 'desc' => 'Berdiskusi, bertanya, dan berbagi pengetahuan dengan sesama peserta learning.'],
+        ['icon' => 'auto_stories', 'title' => 'Panduan Lengkap LMS', 'desc' => 'Pelajari alur lengkap dari Home, My Course, Katalog, Nilai, Riwayat, Forum, hingga Verifikasi Sertifikat.'],
+        ['icon' => 'play_circle', 'title' => 'Cara Memulai & Menyelesaikan Course', 'desc' => 'Ikuti urutan Pretest, materi video/PDF/bacaan (dengan timer baca minimal), hingga membuka Post Test.'],
+        ['icon' => 'assignment', 'title' => 'Cara Mengerjakan Pretest, Quiz & Post Test', 'desc' => 'Pahami perbedaan latihan tanpa KKM vs Post Test ber-KKM, tipe soal PG/esai/upload, serta aturan pindah tab.'],
+        ['icon' => 'forum', 'title' => 'Cara Menggunakan Forum Diskusi', 'desc' => 'Buat topik diskusi, kirim balasan, lampirkan gambar, dan berdiskusi per sesi bersama sesama peserta.'],
+        ['icon' => 'workspace_premium', 'title' => 'Sertifikat & Verifikasi QR', 'desc' => 'Cara mengunduh sertifikat PDF setelah lulus Post Test dan memeriksa keasliannya lewat kode atau QR.'],
+        ['icon' => 'security', 'title' => 'Keamanan Akun & Email OTP 2FA', 'desc' => 'Cara mengaktifkan verifikasi 2 langkah via email OTP, memperbarui profil, dan mengatur preferensi notifikasi.'],
     ];
     return [$categories, $faqRows, $guides];
 }
@@ -108,7 +112,7 @@ function dlsRenderStudentHelpBody(array $categories, array $faqRows, array $guid
             <span class="material-symbols-outlined text-[24px] text-[#d71920] shrink-0 mt-0.5" aria-hidden="true">chat</span>
             <div><h2 class="text-[15px] font-bold text-[#25292e] dark:text-white">Butuh Bantuan Langsung?</h2><p class="text-[13px] text-[#666d75] dark:text-slate-400 mt-0.5">Hubungi Admin LMS secara realtime melalui jendela Live Chat.</p></div>
         </div>
-        <button type="button" data-open-support-chat="1" onclick="if (typeof window.openStudentSupportChat === 'function') window.openStudentSupportChat();" class="px-4 py-2.5 rounded-lg bg-[#d71920] hover:bg-[#b9141b] text-white text-[13px] font-semibold transition-colors shrink-0 cursor-pointer">Mulai Live Chat Admin</button>
+        <button type="button" data-open-support-chat="1" onclick="if (typeof window.openStudentSupportChat === 'function') window.openStudentSupportChat();" class="px-4 py-2.5 rounded-lg bg-[#d71920] hover:bg-[#b9141b] text-white text-[13px] font-semibold transition-colors shrink-0 cursor-pointer">Mulai Chat Dengan Admin</button>
     </section>
     <?php
 }
@@ -140,7 +144,12 @@ function dlsRenderStudentHelpScript(): void
         document.querySelectorAll('.faq-category').forEach(btn => {
             btn.addEventListener('click', function() {
                 const cat = this.dataset.category;
+                const isAlreadyActive = this.classList.contains('ring-2');
                 document.querySelectorAll('.faq-category').forEach(b => b.classList.remove('ring-2', 'ring-primary'));
+                if (isAlreadyActive) {
+                    document.querySelectorAll('.faq-item').forEach(item => { item.style.display = ''; });
+                    return;
+                }
                 this.classList.add('ring-2', 'ring-primary');
                 document.querySelectorAll('.faq-item').forEach(item => { item.style.display = (item.dataset.category === cat) ? '' : 'none'; });
                 document.querySelector('.faq-list')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
