@@ -1,6 +1,7 @@
 require('dotenv').config();
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const cluster = require('node:cluster');
 const os = require('node:os');
 const zlib = require('node:zlib');
@@ -220,8 +221,15 @@ async function collectJobQueueStats() {
   return stats;
 }
 
+function isValidMetricsToken(authHeader, expectedToken) {
+  if (!expectedToken) return false;
+  const actual = Buffer.from(String(authHeader || ''), 'utf8');
+  const expected = Buffer.from(`Bearer ${expectedToken}`, 'utf8');
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
 app.get('/metrics', async (req, res) => {
-  if (env.METRICS_TOKEN && String(req.get('authorization') || '') !== `Bearer ${env.METRICS_TOKEN}`) {
+  if (!isValidMetricsToken(req.get('authorization'), env.METRICS_TOKEN)) {
     return res.sendStatus(401);
   }
   const jobStats = await collectJobQueueStats();

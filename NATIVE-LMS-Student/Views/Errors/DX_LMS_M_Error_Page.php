@@ -43,14 +43,14 @@ function dlsRenderViewDxLmsMErrorPage(array $dlsVars = []): void
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <title><?= htmlspecialchars((string) $statusCode, ENT_QUOTES, 'UTF-8') ?> - <?= htmlspecialchars($translatedTitle, ENT_QUOTES, 'UTF-8') ?> | DENSO LMS</title>
-    <link rel="icon" type="image/png" href="assets/img/icon/denso-vector-logo.png">
-    <link rel="stylesheet" href="assets/css/DX_LMS_M_Tailwind_Output.css">
+    <link rel="icon" type="image/png" href="/assets/img/icon/denso-vector-logo.png">
+    <link rel="stylesheet" href="/assets/css/DX_LMS_M_Tailwind_Output.css">
     <?php if (class_exists('Lang') && Lang::locale() === 'en') :
         $i18nVer = (int) @filemtime(__DIR__ . '/../../public/assets/js/utils/dls-i18n.js'); ?>
-    <script>window.DLS_I18N={locale:"en",dict:<?= json_encode(Lang::all('en'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>};</script>
-    <script src="assets/js/utils/dls-i18n.js?v=<?= $i18nVer ?>" defer></script>
+    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">window.DLS_I18N={locale:"en",dict:<?= json_encode(Lang::all('en'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>};</script>
+    <script src="/assets/js/utils/dls-i18n.js?v=<?= $i18nVer ?>" defer></script>
     <?php endif; ?>
-    <script>
+    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
         (function () {
             try {
                 if (localStorage.getItem('dls_theme_light_init') !== '1') {
@@ -77,8 +77,8 @@ function dlsRenderViewDxLmsMErrorPage(array $dlsVars = []): void
     </div>
     <main class="w-full max-w-lg rounded-2xl border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] p-8 sm:p-10 shadow-sm text-center">
         <div class="mb-6 flex justify-center">
-            <img src="assets/img/icon/denso-vector-logo.png" alt="Logo DENSO" class="h-10 w-auto object-contain dark:hidden">
-            <img src="assets/img/icon/denso-vector-logo-dark.png" alt="Logo DENSO" class="hidden h-10 w-auto object-contain dark:block">
+            <img src="/assets/img/icon/denso-vector-logo.png" alt="Logo DENSO" class="h-10 w-auto object-contain dark:hidden">
+            <img src="/assets/img/icon/denso-vector-logo-dark.png" alt="Logo DENSO" class="hidden h-10 w-auto object-contain dark:block">
         </div>
 
         <div class="mx-auto mb-4 inline-flex items-center gap-3 rounded-full border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 px-4 py-1.5 text-[#d71920] dark:text-red-400">

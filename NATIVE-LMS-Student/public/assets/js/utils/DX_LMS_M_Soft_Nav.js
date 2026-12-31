@@ -303,6 +303,9 @@
             var code = old.textContent || '';
             if (!code.trim()) return;
             var inline = document.createElement('script');
+            var activeNonceEl = document.querySelector('script[nonce]');
+            var activeNonce = activeNonceEl ? activeNonceEl.nonce || activeNonceEl.getAttribute('nonce') || '' : '';
+            if (activeNonce) inline.nonce = activeNonce;
             inline.textContent = '(function(){\n' + code + '\n})();';
             document.body.appendChild(inline);
             inline.remove();

@@ -383,6 +383,16 @@ function redirectRoute(string $routeAndQuery, int $status = 303): never
     redirectTo($prefix . $routeAndQuery, $status);
 }
 
+// Returns a per-request Base64 CSP nonce shared between the HTTP header and inline <script> tags.
+function dlsCspNonce(): string
+{
+    static $nonce = null;
+    if (!is_string($nonce) || $nonce === '') {
+        $nonce = base64_encode(random_bytes(16));
+    }
+    return $nonce;
+}
+
 // Emits a no-store JSON response with defensive headers and terminates execution.
 function jsonResponse(array $payload, int $status = 200): never
 {

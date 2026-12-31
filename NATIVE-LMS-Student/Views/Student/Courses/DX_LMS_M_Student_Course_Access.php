@@ -185,7 +185,7 @@ function dlsRenderViewDxLmsMStudentCourseAccess(array $dlsVars = []): void
       </div>
     </main>
     <?php dlsRenderComponent('DX_LMS_M_Student_Bottom_Nav', ['active_tab' => 'course', 'notif_count' => $notifCount]); ?>
-    <script>
+    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
         (() => {
             const note = document.getElementById('access-request-note');
             const counter = document.getElementById('access-request-count');

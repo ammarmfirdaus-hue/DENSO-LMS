@@ -117,7 +117,7 @@ function dlsRenderStudentHelpBody(array $categories, array $faqRows, array $guid
 function dlsRenderStudentHelpScript(): void
 {
     ?>
-    <script>
+    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
         function toggleFaq(btn) {
             const item = btn.closest('.faq-item');
             const answer = item.querySelector('.faq-answer');

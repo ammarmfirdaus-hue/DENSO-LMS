@@ -176,7 +176,7 @@ function dlsRenderFooterLocationCol(): void
 function dlsRenderFooterMapScript(): void
 {
     ?>
-<script>
+<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
 (function() {
     var zoom = 14, lat = -6.2088, lng = 106.8456;
     function buildEmbedUrl() {

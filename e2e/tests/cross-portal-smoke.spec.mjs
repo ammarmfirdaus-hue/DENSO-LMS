@@ -18,6 +18,9 @@ test.describe('Cross-Portal DENSO LMS Smoke E2E', () => {
 
     const scormGuard = await request.get(`${API_URL}/api/v1/scorm/packages`);
     expect(scormGuard.status()).toBe(401);
+
+    const metricsGuard = await request.get(`${API_URL}/metrics`);
+    expect(metricsGuard.status()).toBe(401);
   });
 
   test('Admin/Teacher portal renders login without errors, handles overflow, and protects routes', async ({ page }) => {
@@ -63,7 +66,21 @@ test.describe('Cross-Portal DENSO LMS Smoke E2E', () => {
       }
     });
 
-    await page.goto(`${STUDENT_URL}/login`, { waitUntil: 'networkidle' });
+    const loginRes = await page.goto(`${STUDENT_URL}/login`, { waitUntil: 'networkidle' });
+    expect(loginRes?.status()).toBe(200);
+    const headersArray = await loginRes.headersArray();
+    const headerCounts = {};
+    for (const { name } of headersArray) {
+      const lower = name.toLowerCase();
+      headerCounts[lower] = (headerCounts[lower] || 0) + 1;
+    }
+    expect(headerCounts['x-content-type-options']).toBe(1);
+    expect(headerCounts['referrer-policy']).toBe(1);
+    expect(headerCounts['permissions-policy']).toBe(1);
+    expect(headerCounts['x-xss-protection'] || 0).toBe(0);
+    const csp = loginRes.headers()['content-security-policy'] || '';
+    expect(csp).toContain("script-src 'self' 'nonce-");
+    expect(csp).not.toMatch(/\bscript-src\s[^;]*'unsafe-inline'/);
     await expect(page.locator('input[type="password"]')).toBeVisible();
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -30,7 +30,7 @@ function dlsRenderRiwayatTopSummary(array $stats, array $completedCourses, array
                 <div class="flex items-center justify-between gap-1"><p class="text-[11px] sm:text-xs font-medium text-[#666d75] dark:text-slate-400 truncate">Rata-Rata</p><span class="hidden sm:inline-flex material-symbols-outlined text-[18px] text-[#94a3b8] dark:text-slate-500" aria-hidden="true">grade</span></div>
                 <p class="<?= $kpiValCls ?>"><?= $avgText ?></p>
             </div>
-            <a href="#student-certificates-section" class="<?= $kpiCardCls ?> transition hover:border-[#d71920]/50">
+            <a href="?route=/student/riwayat#student-certificates-section" class="<?= $kpiCardCls ?> transition hover:border-[#d71920]/50">
                 <div class="flex items-center justify-between gap-1"><p class="text-[11px] sm:text-xs font-medium text-[#666d75] dark:text-slate-400 truncate">Sertifikat</p><span class="hidden sm:inline-flex material-symbols-outlined text-[18px] text-[#d71920] dark:text-[#ff5f63]" aria-hidden="true">workspace_premium</span></div>
                 <p class="<?= $kpiValCls ?>"><?= $riwCerts ?></p>
             </a>
@@ -129,7 +129,7 @@ function dlsRenderRiwayatCoursesAndCerts(array $completedCourses, array $certifi
 function dlsRenderRiwayatFilterScript(): void
 {
     ?>
-    <script>
+    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
         (function() {
             function syncDots() {
                 if (localStorage.getItem('hasUnreadNotifications') === 'false') {
@@ -144,7 +144,7 @@ function dlsRenderRiwayatFilterScript(): void
             document.querySelectorAll('.notification-dot').forEach(dot => dot.classList.add('hidden'));
         }
     </script>
-    <script>
+    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
         (function() {
             function initRiwayatFilter() {
             const searchInput = document.getElementById('searchInput');

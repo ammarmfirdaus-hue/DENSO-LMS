@@ -50,7 +50,8 @@ $frontendUrl = defined('SSO_FRONTEND_URL') ? SSO_FRONTEND_URL : '';
 $frontendOriginsList = $buildOriginAliases($frontendUrl, []);
 $localApiWildcard = APP_ENV === 'production' ? '' : ' http://127.0.0.1:* http://localhost:*';
 $formActionCsp = trim("'self' " . implode(' ', $frontendOriginsList) . $localApiWildcard);
-header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com https://player.vimeo.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action {$formActionCsp}; connect-src 'self' https: {$apiOriginsCsp}{$localApiWildcard}; img-src 'self' data: blob: https: {$apiOriginsCsp}{$localApiWildcard}; media-src 'self' data: blob: https: {$apiOriginsCsp}{$localApiWildcard}; frame-src 'self' blob: https: {$apiOriginsCsp}{$localApiWildcard}");
+$cspNonce = dlsCspNonce();
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-{$cspNonce}' https://www.youtube.com https://s.ytimg.com https://player.vimeo.com https://static.cloudflareinsights.com; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action {$formActionCsp}; connect-src 'self' https: {$apiOriginsCsp}{$localApiWildcard}; img-src 'self' data: blob: https: {$apiOriginsCsp}{$localApiWildcard}; media-src 'self' data: blob: https: {$apiOriginsCsp}{$localApiWildcard}; frame-src 'self' blob: https: {$apiOriginsCsp}{$localApiWildcard}");
 if (APP_ENV === 'production' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')) {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }

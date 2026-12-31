@@ -53,8 +53,9 @@ class DxLmsMRouter
     {
         $cleanUri = strtok($uri, '?');
         $cleanUri = is_string($cleanUri) ? $cleanUri : '';
-        $scriptName = dirname((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
-        if ($scriptName !== '/' && $scriptName !== '\\') {
+        $rawScript = (string) ($_SERVER['SCRIPT_NAME'] ?? '');
+        $scriptName = str_ends_with($rawScript, '.php') ? dirname($rawScript) : '';
+        if ($scriptName !== '' && $scriptName !== '/' && $scriptName !== '\\' && $scriptName !== '.') {
             $cleanUri = str_replace($scriptName, '', $cleanUri);
         }
         return empty($cleanUri) ? '/' : $cleanUri;

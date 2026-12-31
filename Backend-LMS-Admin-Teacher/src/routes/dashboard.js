@@ -293,11 +293,11 @@ function subscribeRoleActivityHub(role, initialKey, res) {
   };
 }
 
-// SSE feed backed by a shared per-role poller (max 5 concurrent streams per user, expires with JWT).
+// SSE feed backed by a shared per-role poller (max 10 concurrent streams per user, expires with JWT).
 router.get('/activity/events', requirePermission('activity.view'), async (req, res, next) => {
   const streamKey = `${req.user.role}:${req.user.sub}`;
   const current = activeActivityStreams.get(streamKey) || 0;
-  if (current >= 5)
+  if (current >= 10)
     return res
       .status(429)
       .json({ error: { code: 'STREAM_LIMIT', message: 'Batas koneksi aktivitas realtime tercapai.' } });

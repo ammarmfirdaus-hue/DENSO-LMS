@@ -215,7 +215,7 @@ function dlsRenderProfilDetailInfoSections(array $p, array $ls): void
 function dlsRenderProfilDetailScripts(): void
 {
     ?>
-    <script>
+    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
         (function () {
             var deptSel = document.getElementById('studentDepartmentSelect');
             var posSel = document.getElementById('studentPositionSelect');

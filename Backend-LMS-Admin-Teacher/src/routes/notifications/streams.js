@@ -66,7 +66,7 @@ function registerNotificationMediaAndStreamRoutes(router) {
   router.get('/events', requirePermission('notifications.view'), (req, res) => {
     const streamKey = `${req.user.role}:${req.user.sub}`;
     const current = activeStreams.get(streamKey) || 0;
-    if (current >= 3)
+    if (current >= 10)
       return res.status(429).json({ error: { code: 'STREAM_LIMIT', message: 'Batas koneksi realtime tercapai.' } });
     activeStreams.set(streamKey, current + 1);
     res.status(200).set({

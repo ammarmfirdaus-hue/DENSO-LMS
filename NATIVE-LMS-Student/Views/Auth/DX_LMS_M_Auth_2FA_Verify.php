@@ -8,7 +8,7 @@
 function dlsRender2faClientScript(string $csrfToken, int $remainingSeconds, int $resendCooldown, int $lockoutLevel): void
 {
     ?>
-    <script>
+    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
     (function () {
         var csrf = <?= json_encode($csrfToken) ?>;
         var remaining = <?= $remainingSeconds ?>;

@@ -30,7 +30,6 @@ final class DxLmsMRequestMiddleware
         header('Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()');
         header('Cross-Origin-Opener-Policy: same-origin');
         header('Cross-Origin-Resource-Policy: same-origin');
-        header('X-XSS-Protection: 1; mode=block');
         header('Cache-Control: no-store, private');
     }
 

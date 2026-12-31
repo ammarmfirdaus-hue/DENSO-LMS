@@ -352,3 +352,30 @@ test('auth routes cover login, student-mode/teacher-mode, and edge cases', async
     pool.request = origReq;
   }
 });
+
+// Verifies /metrics fails closed without a token and accepts only the matching Bearer token.
+test('metrics endpoint requires a matching Bearer METRICS_TOKEN', async () => {
+  const prevToken = env.METRICS_TOKEN;
+  try {
+    env.METRICS_TOKEN = '';
+    expect((await fetch(`${baseUrl}/metrics`)).status).toBe(401);
+
+    env.METRICS_TOKEN = 'test-metrics-secret-token-value-123456';
+    expect((await fetch(`${baseUrl}/metrics`)).status).toBe(401);
+    expect(
+      (
+        await fetch(`${baseUrl}/metrics`, {
+          headers: { Authorization: 'Bearer wrong-token' },
+        })
+      ).status
+    ).toBe(401);
+
+    const okRes = await fetch(`${baseUrl}/metrics`, {
+      headers: { Authorization: `Bearer ${env.METRICS_TOKEN}` },
+    });
+    expect(okRes.status).toBe(200);
+    expect(await okRes.text()).toContain('http_requests_total');
+  } finally {
+    env.METRICS_TOKEN = prevToken;
+  }
+});
