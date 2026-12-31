@@ -80,8 +80,11 @@ class DxLmsMStudentProfil extends DxLmsMController
             if ($isAjax) {
                 jsonResponse(['ok' => false, 'message' => 'Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.'], 403);
             }
-            http_response_code(403);
-            exit('Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.');
+            renderStudentErrorPage(
+                403,
+                'Sesi Formulir Kedaluwarsa',
+                'Sesi formulir tidak valid atau telah kedaluwarsa. Muat ulang halaman lalu coba kembali.'
+            );
         }
         $input = $this->extractValidatedProfileInput();
         if (!$input['valid']) {

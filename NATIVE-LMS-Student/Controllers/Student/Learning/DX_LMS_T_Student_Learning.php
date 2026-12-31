@@ -29,8 +29,11 @@ class DxLmsTStudentLearning extends DxLmsMController
             return '';
         }
         if (!$isLiveCourse || !verifyCsrf()) {
-            http_response_code(403);
-            exit('Permintaan tidak valid. Muat ulang halaman lalu coba kembali.');
+            renderStudentErrorPage(
+                403,
+                'Permintaan Tidak Valid',
+                'Token keamanan telah kedaluwarsa atau kursus tidak tersedia. Muat ulang halaman lalu coba kembali.'
+            );
         }
         require_once APP_ROOT . self::STUDENT_API_PATH;
         $pubStatus = apiGetCoursePublishStatus($id);

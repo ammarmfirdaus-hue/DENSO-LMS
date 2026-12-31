@@ -16,6 +16,7 @@ function dlsRenderViewDxLmsMErrorPage(array $dlsVars = []): void
         400 => ['Permintaan Tidak Valid', 'Format permintaan tidak valid atau tidak dapat dibaca. Periksa kembali input Anda.'],
         413 => ['Request Terlalu Besar', 'Ukuran data yang dikirim melebihi batas server. Kurangi ukuran lalu coba lagi.'],
         404 => ['Halaman Tidak Ditemukan', 'Halaman yang Anda cari tidak tersedia, telah dipindahkan, atau alamat URL tidak valid.'],
+        405 => ['Metode Tidak Didukung', 'Metode permintaan yang digunakan tidak didukung untuk halaman ini.'],
         419 => ['Sesi Halaman Kedaluwarsa', 'Token keamanan formulir telah kedaluwarsa. Muat ulang halaman lalu coba kembali.'],
         429 => ['Terlalu Banyak Permintaan', 'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Silakan tunggu beberapa saat.'],
         500 => ['Kesalahan Server Internal', 'Terjadi gangguan pada server saat memproses permintaan Anda. Tim kami sedang menanganinya.'],
@@ -27,7 +28,7 @@ function dlsRenderViewDxLmsMErrorPage(array $dlsVars = []): void
     $displayTitle = $rawTitle !== '' ? $rawTitle : $metaTitle;
     $displayMessage = $rawMessage !== '' ? $rawMessage : $metaMessage;
     $translatedTitle = class_exists('Lang') ? Lang::get($displayTitle) : $displayTitle;
-    $isAuthed = !empty($_SESSION['user']);
+    $isAuthed = !empty($_SESSION['student_id']) || !empty($_SESSION['user']);
     $homeHref = $isAuthed ? '?route=/student/courses' : '?route=/login';
     $homeLabel = $isAuthed ? 'Ke Kursus Saya' : 'Ke Halaman Login';
     $langCode = class_exists('Lang') ? Lang::locale() : 'id';

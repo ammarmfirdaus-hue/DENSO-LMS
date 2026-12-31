@@ -140,9 +140,20 @@ class DxLmsMAuth extends DxLmsMController
     public function processLogin(): void
     {
         startAppSession();
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf()) {
-            http_response_code(403);
-            exit('Permintaan tidak valid. Muat ulang halaman lalu coba kembali.');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Allow: POST');
+            renderStudentErrorPage(
+                405,
+                'Akses Tidak Didukung',
+                'Halaman ini hanya digunakan untuk memproses pengiriman formulir login. Silakan masuk melalui halaman login.'
+            );
+        }
+        if (!verifyCsrf()) {
+            renderStudentErrorPage(
+                403,
+                'Permintaan Tidak Valid',
+                'Token keamanan formulir telah kedaluwarsa atau tidak valid. Muat ulang halaman lalu coba kembali.'
+            );
         }
         $npkInput = $_POST['npk'] ?? '';
         $passwordInput = $_POST['password'] ?? '';
@@ -321,14 +332,20 @@ class DxLmsMAuth extends DxLmsMController
         }
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             header('Allow: GET, POST');
-            http_response_code(405);
-            exit('Metode permintaan tidak didukung.');
+            renderStudentErrorPage(
+                405,
+                'Metode Tidak Didukung',
+                'Metode permintaan tidak didukung untuk tindakan ini.'
+            );
         }
         // Idempotent logout: if the PHP session has already expired, clean cookies and return to login
         // instead of stranding the user on a 403 CSRF error page.
         if (!empty($_SESSION['student_id']) && !verifyCsrf()) {
-            http_response_code(403);
-            exit('Sesi formulir tidak valid atau kedaluwarsa. Muat ulang halaman lalu coba kembali.');
+            renderStudentErrorPage(
+                403,
+                'Sesi Formulir Kedaluwarsa',
+                'Sesi formulir tidak valid atau telah kedaluwarsa. Muat ulang halaman lalu coba kembali.'
+            );
         }
         // Always revoke the student-scoped SSO cookie (even when Admin/Teacher shares 127.0.0.1).
         destroyStudentSessionAndCookies();
