@@ -291,7 +291,6 @@ html.dark #dlsEditProfileModal .dls-ep-dialog {
 }
 
 html.dark .dls-mobile-menu-backdrop { background: rgba(0, 0, 0, 0.62); }
-html.dark #dlsStudentMapIframe { filter: invert(0.92) hue-rotate(180deg) brightness(0.92) contrast(0.92); }
 
 /* Comprehensive Quiz / ExamBro Dark Mode Consistency (body.eb-body) */
 html.dark body.eb-body .eb-alert-warn { background: var(--se-amber-soft) !important; border-color: rgba(251, 191, 36, 0.35) !important; color: var(--se-amber) !important; }

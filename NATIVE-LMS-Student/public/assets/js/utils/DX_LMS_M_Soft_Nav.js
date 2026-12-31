@@ -163,7 +163,7 @@
     }
 
     function isShellInlineScript(code) {
-        return /dlsStudentDetectLocation|dlsStudentZoomMap|DLS_Theme|DLS_I18N|DLS_NOTIF_PREFS|dlsSupportToggleBtn/.test(code);
+        return /DLS_Theme|DLS_I18N|DLS_NOTIF_PREFS|dlsSupportToggleBtn/.test(code);
     }
 
     function collectPageScripts(nextDoc, nextMain) {
