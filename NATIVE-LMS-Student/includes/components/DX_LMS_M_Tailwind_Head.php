@@ -14,6 +14,12 @@ function dlsAssetMtime(string $fullPath): int
     return $mtimes[$fullPath];
 }
 
+// Resolves the document base href so relative assets work on nested clean URLs.
+function dlsResolveBaseHref(string $basePath): string
+{
+    return $basePath !== '' ? $basePath : '/';
+}
+
 // Emits document metadata, OpenGraph/Twitter tags, canonical link, and <title>.
 function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $iconPath, bool $skipHeadTitle, bool $skipI18n = false): void
 {
@@ -29,7 +35,7 @@ function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $
     }
     ?>
 <meta charset="UTF-8">
-<base href="<?= htmlspecialchars($basePath === '' ? '/' : $basePath, ENT_QUOTES, 'UTF-8') ?>">
+<base href="<?= htmlspecialchars(dlsResolveBaseHref($basePath), ENT_QUOTES, 'UTF-8') ?>">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="Learning Management System DENSO untuk pembelajaran dan pelatihan.">
 <meta name="application-name" content="DENSO LMS">
