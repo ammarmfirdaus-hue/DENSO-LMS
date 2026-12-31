@@ -116,9 +116,36 @@ html.dark body.dls-app-shell .text-\[\#b9141b\]:not(.bg-\[\#d71920\]):not(.text-
 html.dark body.dls-app-shell .text-\[\#991B1B\],
 html.dark body.dls-app-shell .text-\[\#DC2626\],
 html.dark body.dls-app-shell .text-red-600,
-html.dark body.dls-app-shell .text-red-700,
-html.dark #bottomNavBar .dls-mobile-profile-trigger.is-active {
+html.dark body.dls-app-shell .text-red-700 {
     color: var(--se-primary-text) !important;
+}
+@media (max-width: 1023px) {
+    html.dark #bottomNavBar {
+        background: rgba(31, 34, 41, 0.92) !important;
+        border-color: rgba(255, 255, 255, 0.09) !important;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+    }
+    html.dark #bottomNavBar .dls-nav-item,
+    html.dark #bottomNavBar .dls-mobile-profile-trigger {
+        color: rgba(255, 255, 255, 0.68) !important;
+    }
+    html.dark #bottomNavBar .dls-nav-item.is-active,
+    html.dark #bottomNavBar .dls-mobile-profile-trigger.is-active {
+        background: rgba(255, 255, 255, 0.14) !important;
+        color: #ffffff !important;
+    }
+    html.dark #bottomNavBar .dls-nav-avatar-ring {
+        border-color: rgba(255, 255, 255, 0.25);
+        background: #2b2f38;
+        color: #ffffff;
+    }
+    html.dark #bottomNavBar .dls-nav-avatar-ring.is-active {
+        border-color: #ffffff;
+        box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+    }
+    html.dark #bottomNavBar .dls-profile-nav-badge {
+        border-color: #1f2229;
+    }
 }
 html.dark body.dls-app-shell .text-\[\#15803D\],
 html.dark body.dls-app-shell .text-\[\#16A34A\],

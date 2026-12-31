@@ -31,7 +31,7 @@
     --se-muted: #666d75;
     --se-sidebar-w: 228px;
     --se-topbar-h: 64px;
-    --se-bottomnav-h: 68px;
+    --se-bottomnav-h: 78px;
     --se-radius-card: 12px;
     --se-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
     --se-shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.06);
@@ -224,9 +224,9 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
 @media (max-width: 360px) {
     .se-topbar-inner { gap: 8px; padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); }
     .se-page-title { font-size: 16px !important; }
-    #bottomNavBar { padding-left: 4px !important; padding-right: 4px !important; gap: 2px !important; }
-    #bottomNavBar .dls-nav-item, #bottomNavBar .dls-mobile-profile-trigger { font-size: 10.5px !important; }
-    #bottomNavBar .dls-nav-icon-pill { width: 44px !important; height: 28px !important; }
+    #bottomNavBar { width: calc(100% - 16px) !important; height: 58px !important; padding: 4px !important; gap: 2px !important; }
+    #bottomNavBar .dls-nav-item, #bottomNavBar .dls-mobile-profile-trigger { font-size: 9.5px !important; padding: 3px 4px !important; }
+    #bottomNavBar .dls-nav-icon-pill { height: 22px !important; }
 }
 @media (max-height: 520px) and (max-width: 1023px) {
     :root { --se-topbar-h: 52px; --se-bottomnav-h: 58px; }
@@ -267,48 +267,129 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
 .dls-profile-nav-badge { position: absolute; top: 4px; right: calc(50% - 18px); min-width: 16px; height: 16px; font-size: 9.5px; }
 .se-notif-badge[hidden], .dls-notification-count[hidden], .dls-sidebar-notif-pill[hidden], .dls-profile-nav-badge[hidden] { display: none !important; }
 
-/* Sidebar (Desktop) & Bottom Nav (Mobile: 4 Clean Roomy Tabs with Pill Indicator) */
+/* Sidebar (Desktop) & Floating Pill Bottom Nav (Mobile: IG-inspired with labels) */
 #bottomNavBar {
-    position: fixed; left: 0; bottom: 0; width: 100%;
-    height: calc(var(--se-bottomnav-h) + env(safe-area-inset-bottom, 0px));
-    padding: 4px 10px env(safe-area-inset-bottom, 0px);
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 24px);
+    max-width: 440px;
+    height: 62px;
+    padding: 5px 6px;
     z-index: 50;
-    display: flex; align-items: center; justify-content: space-around; gap: 4px;
-    background: var(--se-surface); border-top: 1px solid var(--se-border);
-    box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    border-radius: 9999px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: rgba(255, 255, 255, 0.92);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
 }
 #bottomNavBar .dls-nav-icon-center { display: none !important; }
 #bottomNavBar .dls-nav-icon-default { display: inline-flex; margin-bottom: 0; }
 #bottomNavBar .dls-nav-icon-pill {
     position: relative;
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 52px; height: 30px; border-radius: 9999px;
-    background: transparent; transition: background-color 0.16s ease, transform 0.12s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    height: 24px;
+    border-radius: 9999px;
+    background: transparent;
+    transition: transform 0.12s ease;
+}
+#bottomNavBar .dls-nav-avatar-ring {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    overflow: hidden;
+    border: 1.5px solid rgba(15, 23, 42, 0.18);
+    background: #f1f5f9;
+    color: #111827;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+}
+#bottomNavBar .dls-nav-avatar-ring.is-active {
+    border-color: #111827;
+    box-shadow: 0 0 0 1.5px rgba(17, 24, 39, 0.18);
+}
+#bottomNavBar .dls-nav-avatar-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 9999px;
+}
+#bottomNavBar .dls-nav-avatar-fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
 }
 #bottomNavBar .dls-nav-item, #bottomNavBar .dls-mobile-profile-trigger {
-    flex: 1 1 0%; min-width: 0; max-width: 96px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    margin: 0; padding: 4px 2px; border-radius: 12px; border: none; background: transparent;
-    color: var(--se-muted); font-size: 11px; font-weight: 500; line-height: 1.15;
-    text-decoration: none; cursor: pointer; position: relative;
+    flex: 1 1 0%;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    margin: 0;
+    padding: 4px 6px;
+    border-radius: 9999px;
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+    cursor: pointer;
+    position: relative;
+    transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
 }
 #bottomNavBar .dls-nav-item .material-symbols-outlined,
-#bottomNavBar .dls-mobile-profile-trigger .material-symbols-outlined { font-size: 21px; }
+#bottomNavBar .dls-mobile-profile-trigger .material-symbols-outlined { font-size: 22px; }
 #bottomNavBar .dls-nav-label {
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 #bottomNavBar .dls-nav-item.is-active, #bottomNavBar .dls-mobile-profile-trigger.is-active {
-    background: transparent; color: var(--se-primary); font-weight: 700;
+    background: rgba(15, 23, 42, 0.09);
+    color: #111827;
+    font-weight: 700;
 }
 #bottomNavBar .dls-nav-item.is-active .dls-nav-icon-pill,
 #bottomNavBar .dls-mobile-profile-trigger.is-active .dls-nav-icon-pill {
-    background: var(--se-primary-soft);
+    background: transparent;
 }
-#bottomNavBar .dls-nav-item:active .dls-nav-icon-pill,
-#bottomNavBar .dls-mobile-profile-trigger:active .dls-nav-icon-pill { transform: scale(0.94); }
+#bottomNavBar .dls-nav-item:active,
+#bottomNavBar .dls-mobile-profile-trigger:active { transform: scale(0.95); }
 #bottomNavBar .dls-profile-nav-badge {
-    position: absolute; top: -2px; right: 6px; min-width: 16px; height: 16px; font-size: 9.5px;
-    border: 2px solid var(--se-surface);
+    position: absolute;
+    bottom: -2px;
+    right: -4px;
+    top: auto;
+    min-width: 10px;
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    font-size: 0;
+    border-radius: 9999px;
+    background: #ef4444;
+    border: 2px solid #ffffff;
 }
 @media (max-width: 1023px) {
     /* Keep bottom nav strictly 4 clean roomy tabs: Home, Course, Nilai, Menu */
@@ -323,9 +404,12 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
 
 @media (min-width: 1024px) {
     #bottomNavBar {
-        top: 0; bottom: 0; width: var(--se-sidebar-w); height: 100vh; height: 100dvh;
+        top: 0; bottom: 0; left: 0; transform: none; max-width: none; border-radius: 0;
+        width: var(--se-sidebar-w); height: 100vh; height: 100dvh;
         flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 3px;
-        padding: 16px 12px; border-top: none; border-right: 1px solid var(--se-border);
+        padding: 16px 12px; border: none; border-right: 1px solid var(--se-border);
+        background: var(--se-surface); -webkit-backdrop-filter: none; backdrop-filter: none;
+        box-shadow: none;
         overflow-y: auto; transition: transform 0.2s ease;
     }
     #bottomNavBar .dls-nav-icon-pill { display: contents; }

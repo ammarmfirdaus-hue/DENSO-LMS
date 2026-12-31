@@ -58,9 +58,15 @@ function dlsBuildStudentInitials(string $studentName): string
     return $initials !== '' ? $initials : 'ST';
 }
 
-// Renders the mobile-only bottom-sheet menu trigger for the profile tab.
-function dlsRenderBottomNavProfileTrigger(string $activeTab, bool $showNotifDot, string|int $notifCountText, string $hiddenAttr): void
-{
+// Renders the mobile-only bottom-sheet menu trigger (IG-style avatar + red dot + label).
+function dlsRenderBottomNavProfileTrigger(
+    string $activeTab,
+    bool $showNotifDot,
+    string|int $notifCountText,
+    string $hiddenAttr,
+    string $sbPhoto = '',
+    string $sbInitials = 'ST'
+): void {
     $isActive = $activeTab === 'profil';
     $isMenuActive = in_array($activeTab, ['catalog', 'riwayat', 'notifikasi', 'profil'], true);
     ?>
@@ -75,7 +81,20 @@ function dlsRenderBottomNavProfileTrigger(string $activeTab, bool $showNotifDot,
         <?= $isActive ? 'aria-current="page"' : '' ?>
        aria-controls="studentMobileProfileDropup">
         <span class="dls-nav-icon-pill">
-            <span class="material-symbols-outlined" style="font-size:21px;font-variation-settings: 'FILL' <?= $isMenuActive ? '1' : '0' ?>;">grid_view</span>
+            <span class="dls-nav-avatar-ring<?= $isMenuActive ? ' is-active' : '' ?>" aria-hidden="true">
+                <?php if ($sbPhoto !== '') : ?>
+                    <img
+                        src="<?= htmlspecialchars($sbPhoto, ENT_QUOTES, 'UTF-8') ?>"
+                        alt=""
+                        width="22"
+                        height="22"
+                        class="dls-nav-avatar-img"
+                        loading="lazy"
+                        decoding="async"
+                        data-img-fallback="remove-show-next">
+                <?php endif; ?>
+                <span class="dls-nav-avatar-fallback"<?= $sbPhoto !== '' ? ' style="display:none;"' : '' ?>><?= htmlspecialchars($sbInitials, ENT_QUOTES, 'UTF-8') ?></span>
+            </span>
             <span data-notification-count class="dls-profile-nav-badge" aria-hidden="true"<?= $showNotifDot ? '' : $hiddenAttr ?>><?= $notifCountText ?></span>
         </span>
         <span class="dls-nav-label">Menu</span>
@@ -125,15 +144,21 @@ function dlsRenderBottomNavLink(array $tab, string $activeTab, bool $showNotifDo
 }
 
 // Renders individual navigation links and the mobile menu trigger button.
-function dlsRenderBottomNavTabs(array $tabs, string $activeTab, int $notifCount, string $hiddenAttr): void
-{
+function dlsRenderBottomNavTabs(
+    array $tabs,
+    string $activeTab,
+    int $notifCount,
+    string $hiddenAttr,
+    string $sbPhoto = '',
+    string $sbInitials = 'ST'
+): void {
     $notifCountText = $notifCount > 99 ? '99+' : $notifCount;
     $showNotifDot = ($notifCount > 0 && $activeTab !== 'notifikasi');
     $mobileShortLabels = ['beranda' => 'Home', 'course' => 'Course', 'catalog' => 'Catalog', 'nilai' => 'Nilai'];
 
     foreach ($tabs as $tab) {
         if ($tab['id'] === 'profil') {
-            dlsRenderBottomNavProfileTrigger($activeTab, $showNotifDot, $notifCountText, $hiddenAttr);
+            dlsRenderBottomNavProfileTrigger($activeTab, $showNotifDot, $notifCountText, $hiddenAttr, $sbPhoto, $sbInitials);
         } else {
             dlsRenderBottomNavLink($tab, $activeTab, $showNotifDot, $notifCountText, $hiddenAttr, $mobileShortLabels);
         }
@@ -307,7 +332,7 @@ function dlsRenderComponentDxLmsMStudentBottomNav(array $dlsVars = []): void
     </a>
 
     <?php
-    dlsRenderBottomNavTabs($tabs, $activeTab, $notifCountVal, $hiddenAttr);
+    dlsRenderBottomNavTabs($tabs, $activeTab, $notifCountVal, $hiddenAttr, $sbPhoto, $sbInitials);
     dlsRenderMobileProfileMenu([
         'active_tab' => $activeTab,
         'notif_count' => $notifCountVal,
