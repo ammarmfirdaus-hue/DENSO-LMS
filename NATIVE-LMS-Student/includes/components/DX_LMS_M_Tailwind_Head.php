@@ -64,7 +64,7 @@ function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $
         $activeLocale = Lang::locale();
         $dictJson = $activeLocale === 'en' ? json_encode(Lang::all('en'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '{}';
         ?>
-<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">window.DLS_I18N={locale:<?= json_encode($activeLocale) ?>,dict:<?= $dictJson ?>};</script>
+<script <?= dlsCspNonceAttr() ?>>window.DLS_I18N={locale:<?= json_encode($activeLocale) ?>,dict:<?= $dictJson ?>};</script>
         <?php if ($activeLocale === 'en') : ?>
 <script src="<?= htmlspecialchars($basePath . 'assets/js/utils/dls-i18n.js?v=' . (int) @filemtime(__DIR__ . '/../../public/assets/js/utils/dls-i18n.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
         <?php endif;
@@ -175,7 +175,7 @@ function dlsRenderTailwindHeadScripts(string $basePath, bool $skipHeavyPlugins, 
     require_once APP_ROOT . '/includes/services/DX_LMS_M_Notification_Prefs.php';
     $notifPrefs = dlsGetNotificationPrefs((int) ($_SESSION['student_id'] ?? 0));
     ?>
-<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+<script <?= dlsCspNonceAttr() ?>>
 (function() {
     'use strict';
     window.DLS_NOTIF_PREFS = <?= json_encode($notifPrefs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -195,7 +195,7 @@ function dlsRenderTailwindHeadScripts(string $basePath, bool $skipHeavyPlugins, 
     };
 })();
 </script>
-<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+<script <?= dlsCspNonceAttr() ?>>
 (function() {
     'use strict';
     var forceLight = <?= $forceLight ? 'true' : 'false' ?>;
@@ -271,7 +271,7 @@ function dlsRenderTailwindHeadRuntime(string $basePath): void
         && in_array((string) ($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true)
         && in_array($devHost, ['127.0.0.1', 'localhost'], true);
     ?>
-<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+<script <?= dlsCspNonceAttr() ?>>
 (function() {
     'use strict';
     function initializeApp() {
@@ -290,7 +290,7 @@ function dlsRenderTailwindHeadRuntime(string $basePath): void
 })();
 </script>
     <?php if ($isDevAutoReload) : ?>
-<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+<script <?= dlsCspNonceAttr() ?>>
 (function() {
     var currentVersion = null;
     var timer = null;
@@ -328,7 +328,7 @@ html.dark .dls-lazy-host { background-color: #1E293B; }
 img.dls-lazy-img { opacity: 0; }
 img.dls-lazy-img.is-loaded { opacity: 1; }
 </style>
-<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+<script <?= dlsCspNonceAttr() ?>>
 (function() {
     var root = document.documentElement;
     var safetyTimer = null;

@@ -9,7 +9,7 @@
 function dlsRenderWorkspaceTopbarScript(): void
 {
     ?>
-<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+<script <?= dlsCspNonceAttr() ?>>
 (function() {
     var tools = document.getElementById('dlsWorkspaceFloatingTools');
     if (tools) tools.style.display = 'none';

@@ -64,7 +64,7 @@ function dlsRenderFilterCourseCard(array $course): void
 function dlsRenderStudentFiltersScript(array $courses): void
 {
     ?>
-    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+    <script <?= dlsCspNonceAttr() ?>>
         function markNotificationsRead() {
             localStorage.setItem('hasUnreadNotifications', 'false');
             document.querySelectorAll('.notification-dot').forEach(dot => dot.classList.add('hidden'));

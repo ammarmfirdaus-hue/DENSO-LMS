@@ -129,7 +129,7 @@ function dlsRenderRiwayatCoursesAndCerts(array $completedCourses, array $certifi
 function dlsRenderRiwayatFilterScript(): void
 {
     ?>
-    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+    <script <?= dlsCspNonceAttr() ?>>
         (function() {
             function syncDots() {
                 if (localStorage.getItem('hasUnreadNotifications') === 'false') {
@@ -144,7 +144,7 @@ function dlsRenderRiwayatFilterScript(): void
             document.querySelectorAll('.notification-dot').forEach(dot => dot.classList.add('hidden'));
         }
     </script>
-    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+    <script <?= dlsCspNonceAttr() ?>>
         (function() {
             function initRiwayatFilter() {
             const searchInput = document.getElementById('searchInput');

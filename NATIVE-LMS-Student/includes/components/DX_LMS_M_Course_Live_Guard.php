@@ -12,7 +12,7 @@ function dlsRenderComponentDxLmsMCourseLiveGuard(array $dlsVars = []): void
         return;
     }
     ?>
-<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+<script <?= dlsCspNonceAttr() ?>>
 (function () {
     'use strict';
     if (window.__dlsCourseLiveGuardActive) return;

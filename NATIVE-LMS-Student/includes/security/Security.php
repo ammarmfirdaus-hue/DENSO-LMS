@@ -393,6 +393,12 @@ function dlsCspNonce(): string
     return $nonce;
 }
 
+// Returns the formatted HTML nonce attribute for inline <script> tags.
+function dlsCspNonceAttr(): string
+{
+    return 'nonce="' . htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') . '"';
+}
+
 // Emits a no-store JSON response with defensive headers and terminates execution.
 function jsonResponse(array $payload, int $status = 200): never
 {

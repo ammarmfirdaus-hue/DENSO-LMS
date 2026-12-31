@@ -47,10 +47,10 @@ function dlsRenderViewDxLmsMErrorPage(array $dlsVars = []): void
     <link rel="stylesheet" href="/assets/css/DX_LMS_M_Tailwind_Output.css">
     <?php if (class_exists('Lang') && Lang::locale() === 'en') :
         $i18nVer = (int) @filemtime(__DIR__ . '/../../public/assets/js/utils/dls-i18n.js'); ?>
-    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">window.DLS_I18N={locale:"en",dict:<?= json_encode(Lang::all('en'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>};</script>
+    <script <?= dlsCspNonceAttr() ?>>window.DLS_I18N={locale:"en",dict:<?= json_encode(Lang::all('en'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>};</script>
     <script src="/assets/js/utils/dls-i18n.js?v=<?= $i18nVer ?>" defer></script>
     <?php endif; ?>
-    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+    <script <?= dlsCspNonceAttr() ?>>
         (function () {
             try {
                 if (localStorage.getItem('dls_theme_light_init') !== '1') {

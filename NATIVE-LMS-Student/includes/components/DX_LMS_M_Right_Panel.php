@@ -136,7 +136,7 @@ function dlsRenderRightPanelAside(string $rpName, string $rpNpk, string $rpPhoto
     </div>
 </aside>
 
-<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+<script <?= dlsCspNonceAttr() ?>>
 (function() {
     var titleEl = document.getElementById('dlsCalTitle');
     var daysEl = document.getElementById('dlsCalDays');

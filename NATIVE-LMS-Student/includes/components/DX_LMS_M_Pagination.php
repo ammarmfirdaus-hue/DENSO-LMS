@@ -26,7 +26,7 @@ function dlsRenderComponentDxLmsMPagination(array $dlsVars = []): void
         <button type="button" id="nextPageBtn" class="inline-flex h-8 items-center gap-1 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40">Selanjutnya</button>
     </div>
 </nav>
-<script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+<script <?= dlsCspNonceAttr() ?>>
     (() => {
         const nav = document.currentScript.previousElementSibling;
         const select = nav?.querySelector('#pageSizeSelect');

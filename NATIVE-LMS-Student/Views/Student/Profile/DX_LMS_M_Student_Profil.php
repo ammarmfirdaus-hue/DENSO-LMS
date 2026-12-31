@@ -156,7 +156,7 @@ function dlsRenderViewDxLmsMStudentProfil(array $dlsVars = []): void
     <?php dlsRenderComponent('DX_LMS_M_Student_Bottom_Nav', ['active_tab' => 'profil']); ?>
     <?php dlsRenderComponent('DX_LMS_M_Edit_Profile_Modal'); ?>
     <form id="logoutForm" class="hidden" method="POST" action="?route=/auth/logout"><input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>"></form>
-    <script nonce="<?= function_exists('dlsCspNonce') ? htmlspecialchars(dlsCspNonce(), ENT_QUOTES, 'UTF-8') : '' ?>">
+    <script <?= dlsCspNonceAttr() ?>>
         document.getElementById('btn-keluar')?.addEventListener('click', function() {
             if (typeof window.confirmStudentLogout === 'function') { window.confirmStudentLogout(); return; }
             document.getElementById('logoutForm')?.requestSubmit();
