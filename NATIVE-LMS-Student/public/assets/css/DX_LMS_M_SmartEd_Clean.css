@@ -379,16 +379,17 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
 #bottomNavBar .dls-mobile-profile-trigger:active { transform: scale(0.95); }
 #bottomNavBar .dls-profile-nav-badge {
     position: absolute;
-    bottom: -2px;
-    right: -4px;
-    top: auto;
-    min-width: 10px;
-    width: 10px;
-    height: 10px;
-    padding: 0;
-    font-size: 0;
+    top: -4px;
+    right: -10px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1;
     border-radius: 9999px;
     background: #ef4444;
+    color: #ffffff;
     border: 2px solid #ffffff;
 }
 @media (max-width: 1023px) {
@@ -517,6 +518,18 @@ body.dls-app-shell main.dls-main-sub > #dlsStudentFooter {
 .fd-btn-primary, .dls-btn-primary { background: var(--se-primary); color: #fff; }
 .fd-btn-primary:hover, .dls-btn-primary:hover { background: var(--se-primary-dark); }
 .fd-btn-secondary, .dls-btn-secondary { background: var(--se-surface); color: var(--se-ink); border-color: var(--se-border); }
+.dls-course-sort-select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 30px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    background-size: 15px 15px;
+}
+html.dark .dls-course-sort-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
 .filter-chip, .fd-filter-chip, .notification-filter {
     display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; border-radius: 8px;
     border: 1px solid var(--se-border); background: var(--se-surface); color: var(--se-muted);
