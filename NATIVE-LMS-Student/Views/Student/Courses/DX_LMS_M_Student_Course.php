@@ -63,12 +63,12 @@ function dlsRenderStudentCourseToolbar(bool $isCatalogPage, array $courses, arra
             <?php else : ?>
             <p class="text-xs font-medium text-[#666d75] dark:text-slate-400">Menampilkan <strong class="text-[#25292e] dark:text-white"><?= count($courses) ?></strong> course tersedia</p>
             <?php endif; ?>
-            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                <label class="relative flex-1 sm:flex-none sm:w-56">
-                    <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[17px] text-[#666d75]" aria-hidden="true">search</span>
-                    <input id="inlineCourseSearch" type="search" oninput="var s=document.getElementById('searchInput');if(s){s.value=this.value;s.dispatchEvent(new Event('input'));}" class="h-9 w-full rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] pl-9 pr-3 text-xs text-[#25292e] dark:text-white" placeholder="Cari judul course...">
+            <div class="flex flex-nowrap items-center gap-2 w-full sm:w-auto">
+                <label class="relative flex-1 min-w-0 sm:flex-none sm:w-56">
+                    <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#666d75]" aria-hidden="true">search</span>
+                    <input id="inlineCourseSearch" type="search" oninput="var s=document.getElementById('searchInput');if(s){s.value=this.value;s.dispatchEvent(new Event('input'));}" class="h-10 w-full rounded-[10px] border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] pl-9 pr-3 text-[13px] text-[#25292e] dark:text-white outline-none focus:border-[#d71920]" placeholder="Cari judul course...">
                 </label>
-                <select id="courseSortSelect" aria-label="Urutkan course" class="h-9 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] px-2.5 text-xs font-semibold text-[#25292e] dark:text-[#ededed] cursor-pointer">
+                <select id="courseSortSelect" aria-label="Urutkan course" class="h-10 shrink-0 rounded-[10px] border border-[#e2dfda] dark:border-[#2e2e2e] bg-[#f8f7f5] dark:bg-[#121212] px-3 text-[13px] font-semibold text-[#25292e] dark:text-[#ededed] cursor-pointer outline-none focus:border-[#d71920]">
                     <option value="default">Urutkan</option>
                     <?php if (!$isCatalogPage) : ?>
                     <option value="progress_desc">Progres Tertinggi</option>
@@ -186,16 +186,16 @@ function dlsRenderViewDxLmsMStudentCourse(array $dlsVars = []): void
             'stats' => $stats ?? [],
         ]); ?>
 
-        <section class="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
+        <section class="flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
                 <h2 class="hidden lg:block text-xl font-bold tracking-tight text-[#25292e] dark:text-slate-100"><?= $isCatalogPage ? 'Katalog Course' : 'My Courses' ?></h2>
-                <p class="text-sm text-[#666d75] dark:text-slate-400"><?= $introSubtitle ?></p>
+                <p class="text-[13px] leading-snug sm:text-sm text-[#666d75] dark:text-slate-400"><?= $introSubtitle ?></p>
             </div>
             <?php if (!$isCatalogPage) : ?>
-            <button type="button" id="btnOpenCourseSchedule" data-dls-action-ignore="true" class="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-3.5 text-xs font-semibold text-[#25292e] dark:text-slate-200 transition hover:border-[#d71920] hover:text-[#d71920] cursor-pointer">
-                <span class="material-symbols-outlined text-[17px] text-[#d71920]" aria-hidden="true">calendar_month</span>
+            <button type="button" id="btnOpenCourseSchedule" data-dls-action-ignore="true" class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#e2dfda] dark:border-[#2e2e2e] bg-white dark:bg-[#1a1a1a] px-3.5 text-xs font-semibold text-[#25292e] dark:text-slate-200 shadow-sm transition hover:border-[#d71920] hover:text-[#d71920] cursor-pointer">
+                <span class="material-symbols-outlined text-[16px] text-[#d71920]" aria-hidden="true">calendar_month</span>
                 <span>Jadwal</span>
-                <span class="rounded bg-[#f3f1ee] dark:bg-[#2e2e2e] px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums"><?= count($scheduleItems) ?></span>
+                <span class="rounded-full bg-[#f3f1ee] dark:bg-[#2e2e2e] px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums"><?= count($scheduleItems) ?></span>
             </button>
             <?php endif; ?>
         </section>
