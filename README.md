@@ -149,7 +149,7 @@ node loadtest/security-probe.mjs http://127.0.0.1:3001
 - [Database Migrations Guide](Backend-LMS-Admin-Teacher/database/README.md) — versioned migration runner (`migrate.js`) for admin and student schemas.
 - [Load Testing Guide](loadtest/README.md) — zero-dependency Node simulators, k6 profiles, concurrency SLOs, and tuning notes.
 - [Postman Collection](postman/DENSO-LMS-Backend.postman_collection.json) — full REST API request collection with local environment ([`DENSO-LMS-Local.postman_environment.json`](postman/DENSO-LMS-Local.postman_environment.json)).
-- [Role Flowcharts](docs/Flowchart/) — Draw.io diagrams and exported PNG flows for **Admin**, **Teacher**, **Student**, and **Reviewer**.
+- [Role Flowcharts](docs/flowcharts/) — Draw.io diagrams and exported PNG flows for **Admin**, **Teacher**, **Student**, and **Reviewer**.
 
 ## Project Structure
 
