@@ -48,7 +48,7 @@ final class EnterpriseComplianceTest extends TestCase
     public function testInstantEnrollBlocksIncompletePrerequisitesAndAllowsCompletedOnes(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/StudentApi.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Api.php';
 
         $pdo = db();
         $pdo->prepare("INSERT INTO courses (course_id, course_code, title, category, enrollment_scope, status)

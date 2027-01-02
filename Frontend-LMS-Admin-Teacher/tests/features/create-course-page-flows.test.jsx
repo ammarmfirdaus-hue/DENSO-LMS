@@ -135,8 +135,8 @@ jest.mock('../../src/components/TinyEditor', () => ({
   ),
 }));
 
-const CreateCoursePage = require('../../src/features/courses/CreateCoursePage.jsx').default;
-const CreateUserPage = require('../../src/features/users/CreateUserPage.jsx').default;
+const CreateCoursePage = require('../../src/features/courses/DX_LMS_T_Course_Create.jsx').default;
+const CreateUserPage = require('../../src/features/users/DX_LMS_M_User_Create.jsx').default;
 const SubmitMaterialModal = require('../../src/features/materials/SubmitMaterialModal.jsx').default;
 const PostTestEditor = require('../../src/features/quizzes/components/PostTestEditor.jsx').default;
 const QuestionFormModal = require('../../src/features/quizzes/components/QuestionFormModal.jsx').default;

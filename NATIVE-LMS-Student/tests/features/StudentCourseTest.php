@@ -29,7 +29,7 @@ final class StudentCourseTest extends TestCase
         $viewMethod = new ReflectionMethod($ctrl, 'view');
         $modelMethod = new ReflectionMethod($ctrl, 'model');
 
-        $html = $this->captureOutput(fn () => $viewMethod->invoke($ctrl, 'DX_LMS_M_Student_Profil_Detail', [
+        $html = $this->captureOutput(fn () => $viewMethod->invoke($ctrl, 'DX_LMS_M_Student_Profil', [
             'stats' => ['totalCourses' => 1, 'completedCourses' => 0, 'inProgressCourses' => 1, 'avgScore' => 80, 'unreadNotifications' => 0],
             'profile' => ['id' => 1, 'npk' => '400001', 'fullname' => 'Dina Student', 'email' => 'dina@denso.co.id', 'department' => 'Engineering', 'position_name' => 'Operator', 'phone_number' => '', 'birth_date' => '', 'birth_place' => '', 'plant' => 'Fajar', 'avatar_path' => '', 'status' => 'active'],
             'careerHistory' => [],
@@ -97,10 +97,10 @@ final class StudentCourseTest extends TestCase
 
             $ctrl = new DxLmsMStudentCourse();
             $myHtml = $this->captureOutput(fn () => $ctrl->index());
-            $this->assertStringContainsString('Course', $myHtml);
+            $this->assertStringContainsString('Kursus', $myHtml);
 
             $catHtml = $this->captureOutput(fn () => $ctrl->catalog());
-            $this->assertStringContainsString('Catalog', $catHtml);
+            $this->assertStringContainsString('Katalog', $catHtml);
         } finally {
             $_SESSION = $origSession;
             $_COOKIE = $origCookie;

@@ -279,7 +279,7 @@ function dlsRenderRiwayatRightSummaryRail(array $course, array $summary, string 
 // Renders the full Course History Detail view.
 function dlsRenderViewDxLmsTStudentRiwayatDetail(array $dlsVars = []): void
 {
-    require_once APP_ROOT . '/includes/services/StudentApi.php';
+    require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Api.php';
     extract($dlsVars, EXTR_SKIP);
     $courseArr = is_array($course ?? null) ? $course : [];
     $statsArr = is_array($stats ?? null) ? $stats : [];

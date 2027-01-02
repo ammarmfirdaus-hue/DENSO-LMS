@@ -38,7 +38,7 @@ const UsersPage = require('../../src/features/users/DX_LMS_M_Users.jsx').default
 const ReviewersPage = require('../../src/features/reviewers/DX_LMS_M_Reviewers.jsx').default;
 const EnrollmentsPage = require('../../src/features/enrollments/DX_LMS_T_Enrollments.jsx').default;
 const CoursesPage = require('../../src/features/courses/DX_LMS_T_Courses.jsx').default;
-const CreateCoursePage = require('../../src/features/courses/CreateCoursePage.jsx').default;
+const CreateCoursePage = require('../../src/features/courses/DX_LMS_T_Course_Create.jsx').default;
 const SubmitMaterialModal = require('../../src/features/materials/SubmitMaterialModal.jsx').default;
 
 function wrapOutlet(el, user = SUITE_ADMIN_USER) {

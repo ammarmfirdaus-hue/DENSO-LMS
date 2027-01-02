@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { api, fetchApi } from '../../src/api/client';
 import showAlert from '../../src/utils/alert';
 import AutoBackupStatusCard from '../../src/features/settings/components/AutoBackupStatusCard';
-import CertificateVerifyPage from '../../src/features/certificates/CertificateVerifyPage';
+import CertificateVerifyPage from '../../src/features/certificates/DX_LMS_T_Certificate_Verify';
 import VideoPreviewBox from '../../src/features/materials/VideoPreviewBox';
 import FinalMaterialDetailModal from '../../src/features/materials/FinalMaterialDetailModal';
 

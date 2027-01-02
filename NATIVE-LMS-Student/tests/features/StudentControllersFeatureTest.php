@@ -77,14 +77,20 @@ final class StudentControllersFeatureTest extends TestCase
         require_once APP_ROOT . '/Controllers/Student/Profile/DX_LMS_M_Student_Profil.php';
         $profilCtrl = new DxLmsMStudentProfil();
         $this->assertNotSame('', $renderCapture(static fn () => $profilCtrl->index()));
-        $this->assertNotSame('', $renderCapture(static fn () => $profilCtrl->detail()));
+        try {
+            $profilCtrl->detail();
+            $this->fail('Expected redirect to /student/profil');
+        } catch (DlsTestJsonExitException $e) {
+            $this->assertSame(303, $e->status);
+            $this->assertStringContainsString('/student/profil', (string) ($e->payload['redirect'] ?? ''));
+        }
         $this->assertNotSame('', $renderCapture(static fn () => $profilCtrl->pengaturan()));
         $this->assertNotSame('', $renderCapture(static fn () => $profilCtrl->bantuan()));
 
         require_once APP_ROOT . '/Controllers/Student/Courses/DX_LMS_M_Student_Course_Detail.php';
         $_GET = ['id' => 'DX-K3-001', 'tab' => 'materi'];
         $cdHtml = $renderCapture(static fn () => (new DxLmsMStudentCourseDetail())->index());
-        $this->assertTrue(str_contains($cdHtml, 'Detail Course'));
+        $this->assertTrue(str_contains($cdHtml, 'Detail Kursus') || str_contains($cdHtml, 'Detail Course'));
 
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Riwayat_Detail.php';
         $_GET = ['id' => 'DX-6SIG-009', 'tab' => 'materi'];

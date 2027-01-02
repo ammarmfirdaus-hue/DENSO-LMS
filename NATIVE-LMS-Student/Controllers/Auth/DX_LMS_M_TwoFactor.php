@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/config/Database.php';
 require_once __DIR__ . '/../../includes/security/Security.php';
-require_once __DIR__ . '/../../includes/services/EmailOtp2FA.php';
+require_once __DIR__ . '/../../includes/services/DX_LMS_M_Email_Otp_2FA.php';
 require_once __DIR__ . '/two-factor/LoginChallengeTrait.php';
 require_once __DIR__ . '/two-factor/SettingsAndRegistrationTrait.php';
 

@@ -11,7 +11,7 @@ final class EmailOtp2FATest extends TestCase
     // Verifies email masking, invalid email/cooldown errors, expired/wrong OTP rejections, and single-use consumption.
     public function testEmailOtpCooldownAndExpiryBranches(): void
     {
-        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
 
         $pdo = new PDO('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

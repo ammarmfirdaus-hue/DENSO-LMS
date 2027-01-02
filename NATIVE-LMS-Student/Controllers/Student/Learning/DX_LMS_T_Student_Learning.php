@@ -6,7 +6,7 @@ class DxLmsTStudentLearning extends DxLmsMController
     private const SESSION_ID_PARAM = '&session_id=';
     private const ROUTE_COURSE_DETAIL = '?route=/student/course/detail&id=';
     private const ROUTE_RIWAYAT_DETAIL = '?route=/student/riwayat/detail&id=';
-    private const STUDENT_API_PATH = '/includes/services/StudentApi.php';
+    private const STUDENT_API_PATH = '/includes/services/DX_LMS_M_Student_Api.php';
 
     private function buildLearningMaterialUrl(string $encodedCourseId, string $encodedSessionId, int $materialIndex): string
     {

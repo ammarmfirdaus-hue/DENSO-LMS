@@ -13,7 +13,7 @@ jest.mock('../../src/utils/alert', () => ({
   default: { warning: jest.fn(), success: jest.fn(), error: jest.fn(), confirm: jest.fn(async () => true) },
 }));
 
-import CreateCoursePage from '../../src/features/courses/CreateCoursePage';
+import CreateCoursePage from '../../src/features/courses/DX_LMS_T_Course_Create';
 
 describe('course-excel template, workbook parser, and edge cases', () => {
   beforeEach(() => {

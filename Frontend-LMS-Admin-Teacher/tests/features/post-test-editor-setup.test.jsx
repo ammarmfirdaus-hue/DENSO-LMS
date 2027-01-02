@@ -158,7 +158,7 @@ const {
   default: PostTestEditor,
   resolveQuizImageUrl,
 } = require('../../src/features/quizzes/components/PostTestEditor.jsx');
-const CreateUserPage = require('../../src/features/users/CreateUserPage.jsx').default;
+const CreateUserPage = require('../../src/features/users/DX_LMS_M_User_Create.jsx').default;
 const BackupPage = require('../../src/features/settings/DX_LMS_M_Backup.jsx').default;
 const NotificationsPage = require('../../src/features/notifications/DX_LMS_T_Notifications.jsx').default;
 const ReviewerPortalPage = require('../../src/features/reviewer/DX_LMS_M_Reviewer_Portal.jsx').default;

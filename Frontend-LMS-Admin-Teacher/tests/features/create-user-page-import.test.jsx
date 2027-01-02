@@ -27,7 +27,7 @@ jest.mock('../../src/utils/alert', () => ({
 }));
 
 const { api } = require('../../src/api/client');
-const CreateUserPage = require('../../src/features/users/CreateUserPage').default;
+const CreateUserPage = require('../../src/features/users/DX_LMS_M_User_Create').default;
 const showAlert = require('../../src/utils/alert').default;
 
 // Wrap Outlet context properly via a parent Route

@@ -96,7 +96,7 @@ final class RequestMiddlewareTest extends TestCase
         $profileSaved = true;
 
         ob_start();
-        dlsRenderViewFile(APP_ROOT . '/Views/Student/Profile/DX_LMS_M_Student_Profil_Detail.php', 'DX_LMS_M_Student_Profil_Detail', get_defined_vars());
+        dlsRenderViewFile(APP_ROOT . '/Views/Student/Profile/DX_LMS_M_Student_Profil.php', 'DX_LMS_M_Student_Profil', get_defined_vars());
         $detailHtml = (string) ob_get_clean();
         $this->assertStringContainsString('Dina Student', $detailHtml);
 

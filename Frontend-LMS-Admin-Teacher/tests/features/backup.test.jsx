@@ -159,7 +159,7 @@ jest.mock('../../src/utils/alert', () => ({ __esModule: true, default: mockAlert
 jest.mock('../../src/utils/userGuide', () => ({ startUserGuide: jest.fn() }));
 
 const BackupPage = require('../../src/features/settings/DX_LMS_M_Backup.jsx').default;
-const CreateCoursePage = require('../../src/features/courses/CreateCoursePage.jsx').default;
+const CreateCoursePage = require('../../src/features/courses/DX_LMS_T_Course_Create.jsx').default;
 const ReviewersPage = require('../../src/features/reviewers/DX_LMS_M_Reviewers.jsx').default;
 const SettingsApiPage = require('../../src/features/settings/DX_LMS_M_Settings_Api.jsx').default;
 const UsersPage = require('../../src/features/users/DX_LMS_M_Users.jsx').default;

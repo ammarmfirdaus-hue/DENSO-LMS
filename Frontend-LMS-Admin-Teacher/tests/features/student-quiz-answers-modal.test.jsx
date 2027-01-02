@@ -372,7 +372,7 @@ const SupportChatPage = require('../../src/features/support-chat/DX_LMS_M_Suppor
 const UsersPage = require('../../src/features/users/DX_LMS_M_Users.jsx').default;
 const ReviewersPage = require('../../src/features/reviewers/DX_LMS_M_Reviewers.jsx').default;
 const RoleAccessPage = require('../../src/features/roles/DX_LMS_M_Role_Access.jsx').default;
-const CreateCoursePage = require('../../src/features/courses/CreateCoursePage.jsx').default;
+const CreateCoursePage = require('../../src/features/courses/DX_LMS_T_Course_Create.jsx').default;
 const AppLayout = require('../../src/layouts/AppLayout.jsx').default;
 
 function wrapOutlet(el, path = '/', routePath = '*') {

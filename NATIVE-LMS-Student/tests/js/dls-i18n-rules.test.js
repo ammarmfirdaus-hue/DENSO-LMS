@@ -33,7 +33,7 @@ describe('dls-i18n dynamic rules', () => {
     globalThis.requestAnimationFrame = win.requestAnimationFrame;
 
     jest.resetModules();
-    require('../../public/assets/js/utils/dls-i18n.js');
+    require('../../public/assets/js/utils/DX_LMS_M_I18n.js');
 
     const cases = [
       ['Halo, Dina', 'Hello, Dina'],

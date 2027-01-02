@@ -292,8 +292,8 @@ const ForumPage = require('../../src/features/forum/DX_LMS_T_Forum.jsx').default
 const QuizzesPage = require('../../src/features/quizzes/DX_LMS_T_Quizzes.jsx').default;
 const RoleAccessPage = require('../../src/features/roles/DX_LMS_M_Role_Access.jsx').default;
 const ActivityPage = require('../../src/features/activity/DX_LMS_T_Activity.jsx').default;
-const CreateCoursePage = require('../../src/features/courses/CreateCoursePage.jsx').default;
-const CreateUserPage = require('../../src/features/users/CreateUserPage.jsx').default;
+const CreateCoursePage = require('../../src/features/courses/DX_LMS_T_Course_Create.jsx').default;
+const CreateUserPage = require('../../src/features/users/DX_LMS_M_User_Create.jsx').default;
 const SubmitMaterialModal = require('../../src/features/materials/SubmitMaterialModal.jsx').default;
 const AppLayout = require('../../src/layouts/AppLayout.jsx').default;
 

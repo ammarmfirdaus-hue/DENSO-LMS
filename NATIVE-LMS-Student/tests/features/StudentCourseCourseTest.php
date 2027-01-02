@@ -79,7 +79,7 @@ final class StudentCourseCourseTest extends TestCase
 
         $profilCtrl = new DxLmsMStudentProfil();
         $_GET = [];
-        foreach (['index', 'detail', 'pengaturan'] as $method) {
+        foreach (['index', 'pengaturan'] as $method) {
             ob_start();
             try {
                 $profilCtrl->{$method}();
@@ -89,13 +89,19 @@ final class StudentCourseCourseTest extends TestCase
             }
             $this->assertNotEmpty($pHtml);
         }
+        try {
+            $profilCtrl->detail();
+            $this->fail('Expected redirect to /student/profil');
+        } catch (DlsTestJsonExitException $e) {
+            $this->assertSame(303, $e->status);
+        }
     }
 
     // Verifies EmailOtp2FA lockout & hashing helpers and completed course detail view rendering.
     public function testTwoFactorHelpersAndCourseDetailView(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
 
         $lockAfterReset = DlsEmailOtp2FA::getLockoutState(['two_factor_failed_attempts' => 0, 'two_factor_lockout_level' => 0, 'two_factor_locked_until' => null]);
         $this->assertFalse($lockAfterReset['locked']);

@@ -56,7 +56,7 @@ jest.mock('../../src/features/quizzes/utils/quiz-excel', () => ({
   }),
 }));
 
-const CreateCoursePage = require('../../src/features/courses/CreateCoursePage').default;
+const CreateCoursePage = require('../../src/features/courses/DX_LMS_T_Course_Create').default;
 
 function renderCreateCourse() {
   const user = {

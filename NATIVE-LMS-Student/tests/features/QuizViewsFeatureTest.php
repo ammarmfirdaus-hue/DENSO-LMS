@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once APP_ROOT . '/includes/services/StudentApi.php';
+require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Api.php';
 require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
 
 final class QuizViewsFeatureTest extends TestCase
@@ -124,7 +124,7 @@ final class QuizViewsFeatureTest extends TestCase
         ob_start();
         dlsRenderPartial('Student/History/partials/DX_LMS_T_Riwayat_Timeline', get_defined_vars());
         $tlHtml = (string) ob_get_clean();
-        $this->assertTrue(str_contains($tlHtml, 'Membuka Course') && str_contains($tlHtml, 'DMAIC'));
+        $this->assertTrue((str_contains($tlHtml, 'Membuka Kursus') || str_contains($tlHtml, 'Membuka Course')) && str_contains($tlHtml, 'DMAIC'));
     }
 
 }

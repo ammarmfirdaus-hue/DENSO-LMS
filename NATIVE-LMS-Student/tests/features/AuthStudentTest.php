@@ -163,8 +163,8 @@ final class AuthStudentTest extends TestCase
         ]);
         $this->assertStringContainsString('Safety LOTO', $nilaiHtml);
 
-        // Profile detail view
-        $profilHtml = $renderPublic('DX_LMS_M_Student_Profil_Detail', [
+        // Profile view
+        $profilHtml = $renderPublic('DX_LMS_M_Student_Profil', [
             'profile' => [
                 'name' => 'Dina Rahmawati',
                 'fullname' => 'Dina Rahmawati',

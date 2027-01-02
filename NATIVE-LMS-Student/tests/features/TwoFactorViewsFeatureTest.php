@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once APP_ROOT . '/includes/security/Security.php';
 require_once APP_ROOT . '/includes/utils/DevLogger.php';
-require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
 require_once APP_ROOT . '/Core/DX_LMS_M_Controller.php';
 require_once APP_ROOT . '/Core/DX_LMS_M_Request_Middleware.php';
 require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_TwoFactor.php';

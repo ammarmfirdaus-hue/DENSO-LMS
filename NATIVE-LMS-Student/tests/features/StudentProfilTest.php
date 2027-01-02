@@ -11,7 +11,7 @@ final class StudentProfilTest extends TestCase
     // Verifies email masking, OTP hashing, resend cooldowns, single-use consumption, expiration, and invalid email rejection.
     public function testOtpMaskHashAndSqliteConsume(): void
     {
-        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
 
         $this->assertSame('***', DlsEmailOtp2FA::maskEmail('invalid'));
         $this->assertSame('a**@denso.co.id', DlsEmailOtp2FA::maskEmail('ab@denso.co.id'));

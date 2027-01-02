@@ -29,7 +29,7 @@ final class AuthDevTest extends TestCase
     // Verifies email masking, invalid/expired/wrong/valid OTP verification states, and resend cooldown enforcement.
     public function testEmailOtp2FaHelpersAndConsumeStates(): void
     {
-        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
 
         $hash = DlsEmailOtp2FA::hashCode(10, '123456', 'login');
         $this->assertSame(64, strlen($hash));

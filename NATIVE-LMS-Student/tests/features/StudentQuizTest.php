@@ -26,7 +26,7 @@ final class StudentQuizTest extends TestCase
     public function testTwoFactorLockoutState(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
 
         $pdo = db();
         DlsEmailOtp2FA::resetLockout($pdo, 1);
@@ -50,7 +50,7 @@ final class StudentQuizTest extends TestCase
     public function testEmailOtp2FaDevLoggerAndRequestMiddlewareHelpers(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
         require_once APP_ROOT . '/includes/utils/DevLogger.php';
         require_once APP_ROOT . '/Core/DX_LMS_M_Request_Middleware.php';
 

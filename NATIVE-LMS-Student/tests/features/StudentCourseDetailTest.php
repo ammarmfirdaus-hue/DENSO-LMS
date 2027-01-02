@@ -137,8 +137,13 @@ final class StudentCourseDetailTest extends TestCase
 
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_GET = [];
-        $detailHtml = $this->captureOutput(fn () => $profil->detail());
-        $this->assertStringContainsString('Dina Student', $detailHtml);
+        try {
+            $profil->detail();
+            $this->fail('Expected 303 redirect to /student/profil');
+        } catch (DlsTestJsonExitException $e) {
+            $this->assertSame(303, $e->status);
+            $this->assertStringContainsString('/student/profil', (string) ($e->payload['redirect'] ?? ''));
+        }
 
         // AJAX POST validation error (422) then successful update (200) and restore
         $_SERVER['REQUEST_METHOD'] = 'POST';

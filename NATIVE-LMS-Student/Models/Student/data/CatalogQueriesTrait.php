@@ -51,7 +51,7 @@ trait StudentCatalogQueriesTrait
         }
         $result = [];
         try {
-            require_once dirname(__DIR__, 3) . '/includes/services/StudentApi.php';
+            require_once dirname(__DIR__, 3) . '/includes/services/DX_LMS_M_Student_Api.php';
             $list = publishedStudentCourses($studentId);
             if ($canMemoize) {
                 $requestCache[$studentId] = $list;
@@ -80,7 +80,7 @@ trait StudentCatalogQueriesTrait
         $studentId = (int) ($_SESSION['student_id'] ?? 0);
         if ($studentId > 0) {
             try {
-                require_once dirname(__DIR__, 3) . '/includes/services/StudentApi.php';
+                require_once dirname(__DIR__, 3) . '/includes/services/DX_LMS_M_Student_Api.php';
                 return publishedStudentCourse((string) $id, $studentId, $markOpened);
             } catch (Throwable $error) {
                 error_log('Live course lookup failed: ' . $error->getMessage());

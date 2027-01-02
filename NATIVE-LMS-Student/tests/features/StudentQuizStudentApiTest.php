@@ -32,7 +32,7 @@ final class StudentQuizStudentApiTest extends TestCase
     public function testApiSubmitStudentQuizAttempts(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/StudentApi.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Api.php';
 
         // Seed course + active quiz with PG + Essay questions via clean PDO fixture
         $pdo = db();
@@ -111,7 +111,7 @@ final class StudentQuizStudentApiTest extends TestCase
     public function testQuizControllerViolationsAndSubmit(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/StudentApi.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Api.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Quiz.php';
 

@@ -51,7 +51,7 @@ class DxLmsTStudentQuiz extends DxLmsMController
                 'Token keamanan formulir telah kedaluwarsa atau tidak valid. Muat ulang halaman lalu coba kembali.'
             );
         }
-        require_once APP_ROOT . '/includes/services/StudentApi.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Api.php';
         $postAction = (string) ($_GET['action'] ?? ($_POST['action'] ?? ''));
         if ($postAction === 'record_violation') {
             $vToken = is_string($_POST['_quiz_session'] ?? null) ? $_POST['_quiz_session'] : '';

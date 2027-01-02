@@ -10,7 +10,7 @@ import ErrorPage, { ErrorBoundary } from './errors/ErrorPage';
 const AppLayout = React.lazy(() => import('./layouts/AppLayout'));
 const DashboardPage = React.lazy(() => import('./features/dashboard/DX_LMS_T_Dashboard'));
 const CoursesPage = React.lazy(() => import('./features/courses/DX_LMS_T_Courses'));
-const CreateCoursePage = React.lazy(() => import('./features/courses/CreateCoursePage'));
+const CreateCoursePage = React.lazy(() => import('./features/courses/DX_LMS_T_Course_Create'));
 const CourseDetailPage = React.lazy(() => import('./features/courses/DX_LMS_T_Course_Detail'));
 const ActivityPage = React.lazy(() => import('./features/activity/DX_LMS_T_Activity'));
 const GradesPage = React.lazy(() => import('./features/grades/DX_LMS_T_Grades'));
@@ -23,7 +23,7 @@ const ApiSettingsPage = React.lazy(() => import('./features/settings/DX_LMS_M_Se
 const BackupPage = React.lazy(() => import('./features/settings/DX_LMS_M_Backup'));
 const BackupRestorePage = React.lazy(() => import('./features/settings/DX_LMS_M_Backup_Restore'));
 const CertificatesPage = React.lazy(() => import('./features/certificates/DX_LMS_T_Certificates'));
-const CertificateVerifyPage = React.lazy(() => import('./features/certificates/CertificateVerifyPage'));
+const CertificateVerifyPage = React.lazy(() => import('./features/certificates/DX_LMS_T_Certificate_Verify'));
 const ReviewerPortalPage = React.lazy(() => import('./features/reviewer/DX_LMS_M_Reviewer_Portal'));
 import { canAccessStaffPortal, hasPermission } from './utils/access-control';
 const PwaInstallPrompt = React.lazy(() => import('./components/PwaInstallPrompt'));

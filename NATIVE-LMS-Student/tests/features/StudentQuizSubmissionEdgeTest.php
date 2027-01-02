@@ -12,7 +12,7 @@ final class StudentQuizSubmissionEdgeTest extends TestCase
     public function testSaveQuizAnswerFileGuardsAndPartialSubmitValidation(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/StudentApi.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Api.php';
 
         $savedPaths = [];
 

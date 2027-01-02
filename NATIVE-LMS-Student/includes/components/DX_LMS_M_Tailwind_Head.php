@@ -72,7 +72,7 @@ function dlsRenderTailwindHeadMeta(string $pageTitle, string $basePath, string $
         ?>
 <script <?= dlsCspNonceAttr() ?>>window.DLS_I18N={locale:<?= json_encode($activeLocale) ?>,dict:<?= $dictJson ?>};</script>
         <?php if ($activeLocale === 'en') : ?>
-<script src="<?= htmlspecialchars($basePath . 'assets/js/utils/dls-i18n.js?v=' . (int) @filemtime(__DIR__ . '/../../public/assets/js/utils/dls-i18n.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+<script src="<?= htmlspecialchars($basePath . 'assets/js/utils/DX_LMS_M_I18n.js?v=' . (int) @filemtime(__DIR__ . '/../../public/assets/js/utils/DX_LMS_M_I18n.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
         <?php endif;
     endif;
     if (!$skipHeadTitle) : ?>

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import * as clientModule from '../../src/api/client';
 import { I18nProvider } from '../../src/context/i18n';
 import LoginPage from '../../src/features/auth/DX_LMS_M_Auth_Login';
-import CertificateVerifyPage from '../../src/features/certificates/CertificateVerifyPage';
+import CertificateVerifyPage from '../../src/features/certificates/DX_LMS_T_Certificate_Verify';
 import SecurityControlsCard from '../../src/components/profile-modal/SecurityControlsCard';
 import * as sentryModule from '../../src/services/sentry';
 import showAlert from '../../src/utils/alert';

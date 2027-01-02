@@ -122,14 +122,12 @@ final class AuthTest extends TestCase
         $r3 = $this->captureRedirect(static fn () => $quiz->index());
         $this->assertStringContainsString('/student/courses', (string) ($r3->payload['redirect'] ?? ''));
 
-        // Profile detail validation error branch (missing email) & AJAX error branch
+        // Profile detail validation error branch (missing email) redirects back to profile with error
         $profil = new DxLmsMStudentProfil();
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_POST = ['_csrf' => $_SESSION['csrf_token'], 'fullname' => 'Dina', 'email' => 'not-an-email', 'department' => 'Produksi', 'position' => 'Operator'];
-        ob_start();
-        $profil->detail();
-        $profErrHtml = (string) ob_get_clean();
-        $this->assertNotEmpty($profErrHtml);
+        $rProf = $this->captureRedirect(static fn () => $profil->detail());
+        $this->assertStringContainsString('/student/profil', (string) ($rProf->payload['redirect'] ?? ''));
 
         // CourseDetail invalid id & RiwayatDetail invalid id redirect safely
         $cd = new DxLmsMStudentCourseDetail();

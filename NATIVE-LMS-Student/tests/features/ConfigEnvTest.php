@@ -89,7 +89,7 @@ final class ConfigEnvTest extends TestCase
     public function testQuizUploadAndTwoFactorLockoutHelpers(): void
     {
         require_once APP_ROOT . '/includes/services/student-api/QuizSubmission.php';
-        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
 
         $saved = [];
         try {

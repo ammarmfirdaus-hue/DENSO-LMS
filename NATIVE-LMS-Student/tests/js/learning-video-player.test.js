@@ -72,7 +72,7 @@ test('dls-i18n translates DOM subtrees, attributes, and edge cases', () => {
     }
   };
   jest.resetModules();
-  require('../../public/assets/js/utils/dls-i18n.js');
+  require('../../public/assets/js/utils/DX_LMS_M_I18n.js');
 
   assert.equal(win.document.documentElement.getAttribute('lang'), 'en');
   assert.match(win.document.title, /Course Detail/);

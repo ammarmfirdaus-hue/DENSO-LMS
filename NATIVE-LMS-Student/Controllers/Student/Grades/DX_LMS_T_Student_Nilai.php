@@ -7,7 +7,7 @@ class DxLmsTStudentNilai extends DxLmsMController
     {
         startAppSession();
         requireStudent();
-        require_once dirname(__DIR__, 3) . '/includes/services/StudentApi.php';
+        require_once dirname(__DIR__, 3) . '/includes/services/DX_LMS_M_Student_Api.php';
         $gradeError = '';
         try {
             $grades = apiStudentGrades((int) $_SESSION['student_id']);

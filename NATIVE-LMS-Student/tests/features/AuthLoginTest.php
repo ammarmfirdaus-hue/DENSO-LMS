@@ -45,7 +45,7 @@ final class AuthLoginTest extends TestCase
     public function testAuthLoginGuardsProcessLoginErrorsAndLogoutBranches(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
         require_once APP_ROOT . '/Controllers/Auth/DX_LMS_M_Auth.php';
 
         $auth = new DxLmsMAuth();
@@ -131,7 +131,7 @@ final class AuthLoginTest extends TestCase
     public function testCertificateFileGuardsEmailOtpFlowDevLoggerAndLang(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
         require_once APP_ROOT . '/includes/utils/DevLogger.php';
         require_once APP_ROOT . '/includes/utils/Lang.php';
         require_once APP_ROOT . '/Controllers/Student/History/DX_LMS_T_Student_Certificate_File.php';

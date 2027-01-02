@@ -15,7 +15,7 @@ final class EmailOtp2FASendTest extends TestCase
     protected function setUp(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/EmailOtp2FA.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Email_Otp_2FA.php';
         $pdo = db();
         $pdo->exec('CREATE TABLE IF NOT EXISTS student_2fa_email_otps (
             id INT AUTO_INCREMENT PRIMARY KEY,

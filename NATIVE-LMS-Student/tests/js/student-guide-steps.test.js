@@ -260,7 +260,7 @@ test('Student portal browser JS suite executes interactive UI flows', async () =
   win.document.title = 'Detail Course | Course Saya | Katalog Course | Pengaturan | Notifikasi | Riwayat | Nilai | Profil | Pusat Bantuan';
 
   // Load Student scripts in real Node/V8 execution so checks traces every invoked line
-  require('../../public/assets/js/utils/dls-i18n.js');
+  require('../../public/assets/js/utils/DX_LMS_M_I18n.js');
   require('../../public/assets/js/guide/DX_LMS_M_Student_Guide_Steps.js');
   require('../../public/assets/js/components/DX_LMS_M_Student_User_Guide.js');
   require('../../public/assets/js/components/DX_LMS_M_Support_Chat_Helpers.js');

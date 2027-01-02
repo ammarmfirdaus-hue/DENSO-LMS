@@ -108,7 +108,7 @@ class DxLmsMAuth extends DxLmsMController
 
     private function dispatchInitialLoginOtp(PDO $pdo, array $tfRow): string
     {
-        require_once __DIR__ . '/../../includes/services/EmailOtp2FA.php';
+        require_once __DIR__ . '/../../includes/services/DX_LMS_M_Email_Otp_2FA.php';
         $lock = DlsEmailOtp2FA::getLockoutState($tfRow);
         if ($lock['locked'] || DlsEmailOtp2FA::resendRemainingSeconds($pdo, (int) $tfRow['student_id'], 'login') !== 0) {
             return '';

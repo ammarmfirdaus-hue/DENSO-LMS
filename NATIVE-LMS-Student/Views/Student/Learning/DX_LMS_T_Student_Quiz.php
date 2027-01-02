@@ -88,8 +88,8 @@ function dlsRenderViewDxLmsTStudentQuiz(array $dlsVars = []): void
     $isRealQuizFlag = !empty($isRealCourseQuiz);
     $state = dlsBuildStudentQuizState($dlsVars);
     $pageTitle = 'LMS - ' . e($state['title']);
-    $ebLayoutCss = $basePathStr . 'assets/css/pages/exambro-layout.css?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/pages/exambro-layout.css');
-    $ebPanelsCss = $basePathStr . 'assets/css/pages/exambro-panels.css?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/pages/exambro-panels.css');
+    $ebLayoutCss = $basePathStr . 'assets/css/pages/DX_LMS_T_Exambro_Layout.css?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/pages/DX_LMS_T_Exambro_Layout.css');
+    $ebPanelsCss = $basePathStr . 'assets/css/pages/DX_LMS_T_Exambro_Panels.css?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/pages/DX_LMS_T_Exambro_Panels.css');
     $ebDraftsJs = $basePathStr . 'assets/js/pages/exambro/DX_LMS_T_Quiz_Drafts.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/exambro/DX_LMS_T_Quiz_Drafts.js');
     $ebProctorJs = $basePathStr . 'assets/js/pages/exambro/DX_LMS_T_Quiz_Proctoring.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/exambro/DX_LMS_T_Quiz_Proctoring.js');
     $ebRunnerJs = $basePathStr . 'assets/js/pages/exambro/DX_LMS_T_Quiz_Runner.js?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/pages/exambro/DX_LMS_T_Quiz_Runner.js');

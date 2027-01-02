@@ -29,7 +29,7 @@ final class StudentQuizApiTest extends TestCase
     public function testApiSubmitModuleAndPostTestQuiz(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/StudentApi.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Api.php';
         $pdo = db();
 
         $pdo->exec('DELETE FROM course_quiz_attempts WHERE student_id = 1');
@@ -76,7 +76,7 @@ final class StudentQuizApiTest extends TestCase
     public function testStudentQuizControllerRendersAndRecordsViolation(): void
     {
         require_once APP_ROOT . '/includes/config/Database.php';
-        require_once APP_ROOT . '/includes/services/StudentApi.php';
+        require_once APP_ROOT . '/includes/services/DX_LMS_M_Student_Api.php';
         require_once APP_ROOT . '/Models/Student/DX_LMS_M_Student_Data.php';
         require_once APP_ROOT . '/Controllers/Student/Learning/DX_LMS_T_Student_Quiz.php';
 
