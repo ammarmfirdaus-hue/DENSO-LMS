@@ -86,11 +86,13 @@ final class QuizViewsFeatureTest extends TestCase
         $quizSession = ['session_token' => 'tok-1', 'remaining_seconds' => 300, 'violation_count' => 0, 'max_tab_violations' => 3];
         $submittedAnswers = ['1' => '0', '2' => 'Jawaban essay'];
 
-        foreach ([
+        foreach (
+            [
             ['', ['has_quiz' => false]],
             ['Gagal waktu', ['has_quiz' => true, 'passing_score' => 75, 'attempt' => ['score_released' => 0, 'score' => null, 'total_questions' => 2, 'submitted_at' => '2026-12-23 08:00:00']]],
             ['', ['has_quiz' => true, 'passing_score' => 80, 'attempt' => ['score_released' => 1, 'score' => 60, 'total_questions' => 2, 'submitted_at' => '2026-12-23 08:00:00', 'released_at' => '2026-12-23 09:00:00', 'grader_feedback' => 'Tingkatkan lagi']]],
-        ] as [$quizError, $realQuiz]) {
+            ] as [$quizError, $realQuiz]
+        ) {
             $_GET['auto_submitted'] = '1';
             ob_start();
             dlsRenderPartial('Student/Learning/partials/quiz/DX_LMS_T_Quiz_Real', get_defined_vars());
@@ -104,11 +106,13 @@ final class QuizViewsFeatureTest extends TestCase
             ['id' => 1, 'type' => 'pg_image', 'question' => 'Soal gambar?', 'image_url' => '/assets/img/q.png', 'options' => ['Opt A', 'Opt B'], 'correct_answer' => 0, 'weight' => 50],
             ['id' => 2, 'type' => 'essay', 'question' => 'Jelaskan 5S!', 'options' => [], 'correct_answer' => '', 'weight' => 50],
         ];
-        foreach ([
+        foreach (
+            [
             [true, ['score' => 85, 'attempt' => 1, 'date' => '2026-12-23', 'review_status' => 'under_review', 'user_answers' => [1 => 0, 2 => 'Seiri Seiton']], 2],
             [false, [], 2],
             [false, [], 0],
-        ] as [$isHistoryMode, $historyAttempt, $totalQuestions]) {
+            ] as [$isHistoryMode, $historyAttempt, $totalQuestions]
+        ) {
             ob_start();
             dlsRenderPartial('Student/Learning/partials/quiz/DX_LMS_T_Quiz_Legacy', get_defined_vars());
             $this->assertTrue(strlen((string) ob_get_clean()) > 20);
@@ -126,5 +130,4 @@ final class QuizViewsFeatureTest extends TestCase
         $tlHtml = (string) ob_get_clean();
         $this->assertTrue((str_contains($tlHtml, 'Membuka Kursus') || str_contains($tlHtml, 'Membuka Course')) && str_contains($tlHtml, 'DMAIC'));
     }
-
 }

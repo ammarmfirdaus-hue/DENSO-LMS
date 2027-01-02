@@ -1,4 +1,4 @@
-// Covers dynamic English translation rules in dls-i18n.js.
+// Covers dynamic English translation rules in DX_LMS_M_I18n.js.
 import { describe, test, expect, afterEach } from '@jest/globals';
 
 const { JSDOM } = require('jsdom');
